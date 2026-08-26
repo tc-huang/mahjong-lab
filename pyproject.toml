@@ -1,0 +1,45 @@
+[project]
+name = "hands-on-robot-learning"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "lerobot[pusht]==0.6.1",
+    "wandb>=0.28.2",
+]
+
+[dependency-groups]
+dev = [
+    "debugpy>=1.8.21",
+    "ipykernel>=7.3.0",
+    "mypy>=2.3.1",
+    "pre-commit>=4.6.2",
+    "pytest>=9.1.1",
+    "ruff>=0.16.3",
+    "sympy>=1.14.0",
+]
+
+[tool.mypy]
+# Third-party robotics/ML deps (torchvision, lerobot, gym_pusht, tqdm) ship no
+# py.typed marker, so their imports are unresolvable noise.
+ignore_missing_imports = true
+# Project is not installed as a package; resolve first-party imports from src/.
+mypy_path = "src"
+explicit_package_bases = true
+# Without this, bodies of unannotated functions (e.g. train.main) are skipped
+# entirely, so type errors there pass the hook unnoticed.
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+# Same reason as mypy_path above: src/ is not installed, so pytest needs it on
+# sys.path to import first-party modules.
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+# Only src/ holds first-party code. Without this, ruff's default src = [".",
+# "src"] also treats gitignored root directories (wandb/, outputs/) as
+# first-party packages, so import sorting differs between a populated working
+# tree and a fresh clone.
+src = ["src"]
