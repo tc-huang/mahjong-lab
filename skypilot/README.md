@@ -1,3 +1,3 @@
 ```
-sky launch --secret-file .env -r exp/train.yaml
+sky launch --secret-file .env -r skypilot/train.yaml
 ```
