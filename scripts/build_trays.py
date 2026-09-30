@@ -44,6 +44,9 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "assets/lightbox"
 
 # Millimeters from here on, except in the USD writer.
 TILE = (29.0, 22.0, 17.0)  # long, short, thickness; lying flat, face up
+# Sized to the SO-101's open-loop placement error (STS3215 backlash), not
+# print tolerance; asymmetric because a symmetric 5 mm let a 90-degree tile
+# drop in. See "Design rationale" in assets/lightbox/README.md.
 RECT_CLEARANCE = (5.0, 3.0)  # along, across the tile's long side
 ROUND_CLEARANCE = 5.0
 FLOOR = 3.0
@@ -51,12 +54,13 @@ DEPTH = 8.0
 HEIGHT = FLOOR + DEPTH
 TOP_CHAMFER = 1.0
 RIM_BREAK = 0.4  # edge break for a clean print, too small to guide a tile
-RIM = 8.0  # wall from the pocket to the outer edge
+RIM = 8.0  # wall from the pocket to the outer edge; see README for the sizing
 RELIEF_BACK_WALL = 4.0  # wall left behind a finger relief
 FOOT = (8.0, 1.0)  # diameter, depth of recesses for silicone bumper feet
 FOOT_INSET = 6.0  # from the outer edge to a foot's center
 # Width along the pocket, reach beyond the wall, height of the ledge above the
-# pocket floor.
+# pocket floor. The ledge exists because a full-depth relief let a turned
+# tile's corner settle at the seated height; see README for the failure mode.
 FINGER_RELIEF = (14.0, 6.0, 4.0)
 SEGMENTS = 96
 
