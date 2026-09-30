@@ -1,0 +1,31 @@
+# Interactive GPU box: provisions resources and the project environment, runs
+# nothing. Drive it with `sky exec dev -- ...` or `ssh dev`.
+resources:
+  cpus: 16+
+  memory: 24+
+  disk_size: 100
+  use_spot: false
+  max_hourly_cost: 1.0
+  autostop:
+    idle_minutes: 30
+    down: true
+  any_of:
+    - {infra: vast, accelerators: RTX3090:1}
+    - {infra: vast, accelerators: RTX4090:1}
+    - {infra: vast, accelerators: RTX5090:1}
+    - {infra: vast, accelerators: L40S:1}
+    - {infra: vast, accelerators: RTX5880-Ada:1}
+    - {infra: runpod, accelerators: RTXPRO4500:1}
+    - {infra: runpod, accelerators: RTXPRO4500-SE:1}
+
+workdir: .
+
+setup: |
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  # sky exec shells do not read the installer's PATH change.
+  uv_bin="$(command -v uv)"
+  [ "$uv_bin" = /usr/local/bin/uv ] || sudo ln -sf "$uv_bin" /usr/local/bin/uv
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq libgl1 libglib2.0-0
+  uv sync
