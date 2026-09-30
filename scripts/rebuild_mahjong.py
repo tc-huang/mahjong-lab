@@ -41,7 +41,7 @@ def main():
         for name in ("numpy", "Pillow", "scipy", "opencv-python", "shapely")
     }
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("README.md", "ARTWORK_NOTICE.md"):
+    for name in ("README.md", "DESIGN.md", "ARTWORK_NOTICE.md"):
         if output != ROOT:
             shutil.copyfile(ROOT / name, output / name)
 
