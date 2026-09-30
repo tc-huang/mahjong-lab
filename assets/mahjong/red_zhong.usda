@@ -1,0 +1,12 @@
+#usda 1.0
+(
+    defaultPrim = "Mahjong"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Mahjong" (
+    prepend references = @recessed/dragon_red.usdc@
+)
+{
+}

@@ -1,0 +1,1737 @@
+#usda 1.0
+(
+    defaultPrim = "MahjongSet"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "MahjongSet"
+{
+    def Xform "Tile_000_characters_1" (
+        customData = {
+            string tileId = "characters_1"
+            string tileLabel = "一萬"
+        }
+        prepend references = @tiles/characters_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_001_characters_1" (
+        customData = {
+            string tileId = "characters_1"
+            string tileLabel = "一萬"
+        }
+        prepend references = @tiles/characters_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_002_characters_1" (
+        customData = {
+            string tileId = "characters_1"
+            string tileLabel = "一萬"
+        }
+        prepend references = @tiles/characters_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_003_characters_1" (
+        customData = {
+            string tileId = "characters_1"
+            string tileLabel = "一萬"
+        }
+        prepend references = @tiles/characters_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_004_characters_2" (
+        customData = {
+            string tileId = "characters_2"
+            string tileLabel = "二萬"
+        }
+        prepend references = @tiles/characters_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_005_characters_2" (
+        customData = {
+            string tileId = "characters_2"
+            string tileLabel = "二萬"
+        }
+        prepend references = @tiles/characters_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_006_characters_2" (
+        customData = {
+            string tileId = "characters_2"
+            string tileLabel = "二萬"
+        }
+        prepend references = @tiles/characters_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_007_characters_2" (
+        customData = {
+            string tileId = "characters_2"
+            string tileLabel = "二萬"
+        }
+        prepend references = @tiles/characters_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_008_characters_3" (
+        customData = {
+            string tileId = "characters_3"
+            string tileLabel = "三萬"
+        }
+        prepend references = @tiles/characters_3.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_009_characters_3" (
+        customData = {
+            string tileId = "characters_3"
+            string tileLabel = "三萬"
+        }
+        prepend references = @tiles/characters_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_010_characters_3" (
+        customData = {
+            string tileId = "characters_3"
+            string tileLabel = "三萬"
+        }
+        prepend references = @tiles/characters_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_011_characters_3" (
+        customData = {
+            string tileId = "characters_3"
+            string tileLabel = "三萬"
+        }
+        prepend references = @tiles/characters_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_012_characters_4" (
+        customData = {
+            string tileId = "characters_4"
+            string tileLabel = "四萬"
+        }
+        prepend references = @tiles/characters_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_013_characters_4" (
+        customData = {
+            string tileId = "characters_4"
+            string tileLabel = "四萬"
+        }
+        prepend references = @tiles/characters_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_014_characters_4" (
+        customData = {
+            string tileId = "characters_4"
+            string tileLabel = "四萬"
+        }
+        prepend references = @tiles/characters_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_015_characters_4" (
+        customData = {
+            string tileId = "characters_4"
+            string tileLabel = "四萬"
+        }
+        prepend references = @tiles/characters_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_016_characters_5" (
+        customData = {
+            string tileId = "characters_5"
+            string tileLabel = "五萬"
+        }
+        prepend references = @tiles/characters_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_017_characters_5" (
+        customData = {
+            string tileId = "characters_5"
+            string tileLabel = "五萬"
+        }
+        prepend references = @tiles/characters_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, 0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_018_characters_5" (
+        customData = {
+            string tileId = "characters_5"
+            string tileLabel = "五萬"
+        }
+        prepend references = @tiles/characters_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_019_characters_5" (
+        customData = {
+            string tileId = "characters_5"
+            string tileLabel = "五萬"
+        }
+        prepend references = @tiles/characters_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_020_characters_6" (
+        customData = {
+            string tileId = "characters_6"
+            string tileLabel = "六萬"
+        }
+        prepend references = @tiles/characters_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_021_characters_6" (
+        customData = {
+            string tileId = "characters_6"
+            string tileLabel = "六萬"
+        }
+        prepend references = @tiles/characters_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_022_characters_6" (
+        customData = {
+            string tileId = "characters_6"
+            string tileLabel = "六萬"
+        }
+        prepend references = @tiles/characters_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_023_characters_6" (
+        customData = {
+            string tileId = "characters_6"
+            string tileLabel = "六萬"
+        }
+        prepend references = @tiles/characters_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_024_characters_7" (
+        customData = {
+            string tileId = "characters_7"
+            string tileLabel = "七萬"
+        }
+        prepend references = @tiles/characters_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_025_characters_7" (
+        customData = {
+            string tileId = "characters_7"
+            string tileLabel = "七萬"
+        }
+        prepend references = @tiles/characters_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_026_characters_7" (
+        customData = {
+            string tileId = "characters_7"
+            string tileLabel = "七萬"
+        }
+        prepend references = @tiles/characters_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_027_characters_7" (
+        customData = {
+            string tileId = "characters_7"
+            string tileLabel = "七萬"
+        }
+        prepend references = @tiles/characters_7.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_028_characters_8" (
+        customData = {
+            string tileId = "characters_8"
+            string tileLabel = "八萬"
+        }
+        prepend references = @tiles/characters_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_029_characters_8" (
+        customData = {
+            string tileId = "characters_8"
+            string tileLabel = "八萬"
+        }
+        prepend references = @tiles/characters_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_030_characters_8" (
+        customData = {
+            string tileId = "characters_8"
+            string tileLabel = "八萬"
+        }
+        prepend references = @tiles/characters_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_031_characters_8" (
+        customData = {
+            string tileId = "characters_8"
+            string tileLabel = "八萬"
+        }
+        prepend references = @tiles/characters_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_032_characters_9" (
+        customData = {
+            string tileId = "characters_9"
+            string tileLabel = "九萬"
+        }
+        prepend references = @tiles/characters_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_033_characters_9" (
+        customData = {
+            string tileId = "characters_9"
+            string tileLabel = "九萬"
+        }
+        prepend references = @tiles/characters_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_034_characters_9" (
+        customData = {
+            string tileId = "characters_9"
+            string tileLabel = "九萬"
+        }
+        prepend references = @tiles/characters_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_035_characters_9" (
+        customData = {
+            string tileId = "characters_9"
+            string tileLabel = "九萬"
+        }
+        prepend references = @tiles/characters_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, 0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_036_dots_1" (
+        customData = {
+            string tileId = "dots_1"
+            string tileLabel = "一筒"
+        }
+        prepend references = @tiles/dots_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_037_dots_1" (
+        customData = {
+            string tileId = "dots_1"
+            string tileLabel = "一筒"
+        }
+        prepend references = @tiles/dots_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_038_dots_1" (
+        customData = {
+            string tileId = "dots_1"
+            string tileLabel = "一筒"
+        }
+        prepend references = @tiles/dots_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_039_dots_1" (
+        customData = {
+            string tileId = "dots_1"
+            string tileLabel = "一筒"
+        }
+        prepend references = @tiles/dots_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_040_dots_2" (
+        customData = {
+            string tileId = "dots_2"
+            string tileLabel = "二筒"
+        }
+        prepend references = @tiles/dots_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_041_dots_2" (
+        customData = {
+            string tileId = "dots_2"
+            string tileLabel = "二筒"
+        }
+        prepend references = @tiles/dots_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_042_dots_2" (
+        customData = {
+            string tileId = "dots_2"
+            string tileLabel = "二筒"
+        }
+        prepend references = @tiles/dots_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_043_dots_2" (
+        customData = {
+            string tileId = "dots_2"
+            string tileLabel = "二筒"
+        }
+        prepend references = @tiles/dots_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_044_dots_3" (
+        customData = {
+            string tileId = "dots_3"
+            string tileLabel = "三筒"
+        }
+        prepend references = @tiles/dots_3.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_045_dots_3" (
+        customData = {
+            string tileId = "dots_3"
+            string tileLabel = "三筒"
+        }
+        prepend references = @tiles/dots_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_046_dots_3" (
+        customData = {
+            string tileId = "dots_3"
+            string tileLabel = "三筒"
+        }
+        prepend references = @tiles/dots_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_047_dots_3" (
+        customData = {
+            string tileId = "dots_3"
+            string tileLabel = "三筒"
+        }
+        prepend references = @tiles/dots_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_048_dots_4" (
+        customData = {
+            string tileId = "dots_4"
+            string tileLabel = "四筒"
+        }
+        prepend references = @tiles/dots_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_049_dots_4" (
+        customData = {
+            string tileId = "dots_4"
+            string tileLabel = "四筒"
+        }
+        prepend references = @tiles/dots_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_050_dots_4" (
+        customData = {
+            string tileId = "dots_4"
+            string tileLabel = "四筒"
+        }
+        prepend references = @tiles/dots_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_051_dots_4" (
+        customData = {
+            string tileId = "dots_4"
+            string tileLabel = "四筒"
+        }
+        prepend references = @tiles/dots_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_052_dots_5" (
+        customData = {
+            string tileId = "dots_5"
+            string tileLabel = "五筒"
+        }
+        prepend references = @tiles/dots_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_053_dots_5" (
+        customData = {
+            string tileId = "dots_5"
+            string tileLabel = "五筒"
+        }
+        prepend references = @tiles/dots_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, 0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_054_dots_5" (
+        customData = {
+            string tileId = "dots_5"
+            string tileLabel = "五筒"
+        }
+        prepend references = @tiles/dots_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_055_dots_5" (
+        customData = {
+            string tileId = "dots_5"
+            string tileLabel = "五筒"
+        }
+        prepend references = @tiles/dots_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_056_dots_6" (
+        customData = {
+            string tileId = "dots_6"
+            string tileLabel = "六筒"
+        }
+        prepend references = @tiles/dots_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_057_dots_6" (
+        customData = {
+            string tileId = "dots_6"
+            string tileLabel = "六筒"
+        }
+        prepend references = @tiles/dots_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_058_dots_6" (
+        customData = {
+            string tileId = "dots_6"
+            string tileLabel = "六筒"
+        }
+        prepend references = @tiles/dots_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_059_dots_6" (
+        customData = {
+            string tileId = "dots_6"
+            string tileLabel = "六筒"
+        }
+        prepend references = @tiles/dots_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_060_dots_7" (
+        customData = {
+            string tileId = "dots_7"
+            string tileLabel = "七筒"
+        }
+        prepend references = @tiles/dots_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_061_dots_7" (
+        customData = {
+            string tileId = "dots_7"
+            string tileLabel = "七筒"
+        }
+        prepend references = @tiles/dots_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_062_dots_7" (
+        customData = {
+            string tileId = "dots_7"
+            string tileLabel = "七筒"
+        }
+        prepend references = @tiles/dots_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_063_dots_7" (
+        customData = {
+            string tileId = "dots_7"
+            string tileLabel = "七筒"
+        }
+        prepend references = @tiles/dots_7.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_064_dots_8" (
+        customData = {
+            string tileId = "dots_8"
+            string tileLabel = "八筒"
+        }
+        prepend references = @tiles/dots_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_065_dots_8" (
+        customData = {
+            string tileId = "dots_8"
+            string tileLabel = "八筒"
+        }
+        prepend references = @tiles/dots_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_066_dots_8" (
+        customData = {
+            string tileId = "dots_8"
+            string tileLabel = "八筒"
+        }
+        prepend references = @tiles/dots_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_067_dots_8" (
+        customData = {
+            string tileId = "dots_8"
+            string tileLabel = "八筒"
+        }
+        prepend references = @tiles/dots_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_068_dots_9" (
+        customData = {
+            string tileId = "dots_9"
+            string tileLabel = "九筒"
+        }
+        prepend references = @tiles/dots_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_069_dots_9" (
+        customData = {
+            string tileId = "dots_9"
+            string tileLabel = "九筒"
+        }
+        prepend references = @tiles/dots_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_070_dots_9" (
+        customData = {
+            string tileId = "dots_9"
+            string tileLabel = "九筒"
+        }
+        prepend references = @tiles/dots_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_071_dots_9" (
+        customData = {
+            string tileId = "dots_9"
+            string tileLabel = "九筒"
+        }
+        prepend references = @tiles/dots_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, 0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_072_bamboo_1" (
+        customData = {
+            string tileId = "bamboo_1"
+            string tileLabel = "一索"
+        }
+        prepend references = @tiles/bamboo_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_073_bamboo_1" (
+        customData = {
+            string tileId = "bamboo_1"
+            string tileLabel = "一索"
+        }
+        prepend references = @tiles/bamboo_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_074_bamboo_1" (
+        customData = {
+            string tileId = "bamboo_1"
+            string tileLabel = "一索"
+        }
+        prepend references = @tiles/bamboo_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_075_bamboo_1" (
+        customData = {
+            string tileId = "bamboo_1"
+            string tileLabel = "一索"
+        }
+        prepend references = @tiles/bamboo_1.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_076_bamboo_2" (
+        customData = {
+            string tileId = "bamboo_2"
+            string tileLabel = "二索"
+        }
+        prepend references = @tiles/bamboo_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_077_bamboo_2" (
+        customData = {
+            string tileId = "bamboo_2"
+            string tileLabel = "二索"
+        }
+        prepend references = @tiles/bamboo_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_078_bamboo_2" (
+        customData = {
+            string tileId = "bamboo_2"
+            string tileLabel = "二索"
+        }
+        prepend references = @tiles/bamboo_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_079_bamboo_2" (
+        customData = {
+            string tileId = "bamboo_2"
+            string tileLabel = "二索"
+        }
+        prepend references = @tiles/bamboo_2.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_080_bamboo_3" (
+        customData = {
+            string tileId = "bamboo_3"
+            string tileLabel = "三索"
+        }
+        prepend references = @tiles/bamboo_3.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_081_bamboo_3" (
+        customData = {
+            string tileId = "bamboo_3"
+            string tileLabel = "三索"
+        }
+        prepend references = @tiles/bamboo_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_082_bamboo_3" (
+        customData = {
+            string tileId = "bamboo_3"
+            string tileLabel = "三索"
+        }
+        prepend references = @tiles/bamboo_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_083_bamboo_3" (
+        customData = {
+            string tileId = "bamboo_3"
+            string tileLabel = "三索"
+        }
+        prepend references = @tiles/bamboo_3.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_084_bamboo_4" (
+        customData = {
+            string tileId = "bamboo_4"
+            string tileLabel = "四索"
+        }
+        prepend references = @tiles/bamboo_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_085_bamboo_4" (
+        customData = {
+            string tileId = "bamboo_4"
+            string tileLabel = "四索"
+        }
+        prepend references = @tiles/bamboo_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_086_bamboo_4" (
+        customData = {
+            string tileId = "bamboo_4"
+            string tileLabel = "四索"
+        }
+        prepend references = @tiles/bamboo_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_087_bamboo_4" (
+        customData = {
+            string tileId = "bamboo_4"
+            string tileLabel = "四索"
+        }
+        prepend references = @tiles/bamboo_4.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_088_bamboo_5" (
+        customData = {
+            string tileId = "bamboo_5"
+            string tileLabel = "五索"
+        }
+        prepend references = @tiles/bamboo_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_089_bamboo_5" (
+        customData = {
+            string tileId = "bamboo_5"
+            string tileLabel = "五索"
+        }
+        prepend references = @tiles/bamboo_5.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, -0.018, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_090_bamboo_5" (
+        customData = {
+            string tileId = "bamboo_5"
+            string tileLabel = "五索"
+        }
+        prepend references = @tiles/bamboo_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_091_bamboo_5" (
+        customData = {
+            string tileId = "bamboo_5"
+            string tileLabel = "五索"
+        }
+        prepend references = @tiles/bamboo_5.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_092_bamboo_6" (
+        customData = {
+            string tileId = "bamboo_6"
+            string tileLabel = "六索"
+        }
+        prepend references = @tiles/bamboo_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_093_bamboo_6" (
+        customData = {
+            string tileId = "bamboo_6"
+            string tileLabel = "六索"
+        }
+        prepend references = @tiles/bamboo_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_094_bamboo_6" (
+        customData = {
+            string tileId = "bamboo_6"
+            string tileLabel = "六索"
+        }
+        prepend references = @tiles/bamboo_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_095_bamboo_6" (
+        customData = {
+            string tileId = "bamboo_6"
+            string tileLabel = "六索"
+        }
+        prepend references = @tiles/bamboo_6.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_096_bamboo_7" (
+        customData = {
+            string tileId = "bamboo_7"
+            string tileLabel = "七索"
+        }
+        prepend references = @tiles/bamboo_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_097_bamboo_7" (
+        customData = {
+            string tileId = "bamboo_7"
+            string tileLabel = "七索"
+        }
+        prepend references = @tiles/bamboo_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_098_bamboo_7" (
+        customData = {
+            string tileId = "bamboo_7"
+            string tileLabel = "七索"
+        }
+        prepend references = @tiles/bamboo_7.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_099_bamboo_7" (
+        customData = {
+            string tileId = "bamboo_7"
+            string tileLabel = "七索"
+        }
+        prepend references = @tiles/bamboo_7.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_100_bamboo_8" (
+        customData = {
+            string tileId = "bamboo_8"
+            string tileLabel = "八索"
+        }
+        prepend references = @tiles/bamboo_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_101_bamboo_8" (
+        customData = {
+            string tileId = "bamboo_8"
+            string tileLabel = "八索"
+        }
+        prepend references = @tiles/bamboo_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_102_bamboo_8" (
+        customData = {
+            string tileId = "bamboo_8"
+            string tileLabel = "八索"
+        }
+        prepend references = @tiles/bamboo_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_103_bamboo_8" (
+        customData = {
+            string tileId = "bamboo_8"
+            string tileLabel = "八索"
+        }
+        prepend references = @tiles/bamboo_8.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_104_bamboo_9" (
+        customData = {
+            string tileId = "bamboo_9"
+            string tileLabel = "九索"
+        }
+        prepend references = @tiles/bamboo_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_105_bamboo_9" (
+        customData = {
+            string tileId = "bamboo_9"
+            string tileLabel = "九索"
+        }
+        prepend references = @tiles/bamboo_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_106_bamboo_9" (
+        customData = {
+            string tileId = "bamboo_9"
+            string tileLabel = "九索"
+        }
+        prepend references = @tiles/bamboo_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_107_bamboo_9" (
+        customData = {
+            string tileId = "bamboo_9"
+            string tileLabel = "九索"
+        }
+        prepend references = @tiles/bamboo_9.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, -0.05399999999999999, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_108_wind_east" (
+        customData = {
+            string tileId = "wind_east"
+            string tileLabel = "東"
+        }
+        prepend references = @tiles/wind_east.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_109_wind_east" (
+        customData = {
+            string tileId = "wind_east"
+            string tileLabel = "東"
+        }
+        prepend references = @tiles/wind_east.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_110_wind_east" (
+        customData = {
+            string tileId = "wind_east"
+            string tileLabel = "東"
+        }
+        prepend references = @tiles/wind_east.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_111_wind_east" (
+        customData = {
+            string tileId = "wind_east"
+            string tileLabel = "東"
+        }
+        prepend references = @tiles/wind_east.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_112_wind_south" (
+        customData = {
+            string tileId = "wind_south"
+            string tileLabel = "南"
+        }
+        prepend references = @tiles/wind_south.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_113_wind_south" (
+        customData = {
+            string tileId = "wind_south"
+            string tileLabel = "南"
+        }
+        prepend references = @tiles/wind_south.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_114_wind_south" (
+        customData = {
+            string tileId = "wind_south"
+            string tileLabel = "南"
+        }
+        prepend references = @tiles/wind_south.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_115_wind_south" (
+        customData = {
+            string tileId = "wind_south"
+            string tileLabel = "南"
+        }
+        prepend references = @tiles/wind_south.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_116_wind_west" (
+        customData = {
+            string tileId = "wind_west"
+            string tileLabel = "西"
+        }
+        prepend references = @tiles/wind_west.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_117_wind_west" (
+        customData = {
+            string tileId = "wind_west"
+            string tileLabel = "西"
+        }
+        prepend references = @tiles/wind_west.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_118_wind_west" (
+        customData = {
+            string tileId = "wind_west"
+            string tileLabel = "西"
+        }
+        prepend references = @tiles/wind_west.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_119_wind_west" (
+        customData = {
+            string tileId = "wind_west"
+            string tileLabel = "西"
+        }
+        prepend references = @tiles/wind_west.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_120_wind_north" (
+        customData = {
+            string tileId = "wind_north"
+            string tileLabel = "北"
+        }
+        prepend references = @tiles/wind_north.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_121_wind_north" (
+        customData = {
+            string tileId = "wind_north"
+            string tileLabel = "北"
+        }
+        prepend references = @tiles/wind_north.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_122_wind_north" (
+        customData = {
+            string tileId = "wind_north"
+            string tileLabel = "北"
+        }
+        prepend references = @tiles/wind_north.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_123_wind_north" (
+        customData = {
+            string tileId = "wind_north"
+            string tileLabel = "北"
+        }
+        prepend references = @tiles/wind_north.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_124_dragon_red" (
+        customData = {
+            string tileId = "dragon_red"
+            string tileLabel = "中"
+        }
+        prepend references = @tiles/dragon_red.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_125_dragon_red" (
+        customData = {
+            string tileId = "dragon_red"
+            string tileLabel = "中"
+        }
+        prepend references = @tiles/dragon_red.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, -0.09, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_126_dragon_red" (
+        customData = {
+            string tileId = "dragon_red"
+            string tileLabel = "中"
+        }
+        prepend references = @tiles/dragon_red.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.23800000000000002, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_127_dragon_red" (
+        customData = {
+            string tileId = "dragon_red"
+            string tileLabel = "中"
+        }
+        prepend references = @tiles/dragon_red.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.21, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_128_dragon_green" (
+        customData = {
+            string tileId = "dragon_green"
+            string tileLabel = "發"
+        }
+        prepend references = @tiles/dragon_green.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.182, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_129_dragon_green" (
+        customData = {
+            string tileId = "dragon_green"
+            string tileLabel = "發"
+        }
+        prepend references = @tiles/dragon_green.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.154, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_130_dragon_green" (
+        customData = {
+            string tileId = "dragon_green"
+            string tileLabel = "發"
+        }
+        prepend references = @tiles/dragon_green.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.126, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_131_dragon_green" (
+        customData = {
+            string tileId = "dragon_green"
+            string tileLabel = "發"
+        }
+        prepend references = @tiles/dragon_green.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.098, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_132_dragon_white" (
+        customData = {
+            string tileId = "dragon_white"
+            string tileLabel = "白"
+        }
+        prepend references = @tiles/dragon_white.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.07, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_133_dragon_white" (
+        customData = {
+            string tileId = "dragon_white"
+            string tileLabel = "白"
+        }
+        prepend references = @tiles/dragon_white.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.042, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_134_dragon_white" (
+        customData = {
+            string tileId = "dragon_white"
+            string tileLabel = "白"
+        }
+        prepend references = @tiles/dragon_white.usda@
+    )
+    {
+        double3 xformOp:translate = (-0.014, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_135_dragon_white" (
+        customData = {
+            string tileId = "dragon_white"
+            string tileLabel = "白"
+        }
+        prepend references = @tiles/dragon_white.usda@
+    )
+    {
+        double3 xformOp:translate = (0.014, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_136_flower_plum" (
+        customData = {
+            string tileId = "flower_plum"
+            string tileLabel = "梅"
+        }
+        prepend references = @tiles/flower_plum.usda@
+    )
+    {
+        double3 xformOp:translate = (0.042, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_137_flower_orchid" (
+        customData = {
+            string tileId = "flower_orchid"
+            string tileLabel = "蘭"
+        }
+        prepend references = @tiles/flower_orchid.usda@
+    )
+    {
+        double3 xformOp:translate = (0.07, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_138_flower_chrysanthemum" (
+        customData = {
+            string tileId = "flower_chrysanthemum"
+            string tileLabel = "菊"
+        }
+        prepend references = @tiles/flower_chrysanthemum.usda@
+    )
+    {
+        double3 xformOp:translate = (0.098, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_139_flower_bamboo" (
+        customData = {
+            string tileId = "flower_bamboo"
+            string tileLabel = "竹"
+        }
+        prepend references = @tiles/flower_bamboo.usda@
+    )
+    {
+        double3 xformOp:translate = (0.126, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_140_season_spring" (
+        customData = {
+            string tileId = "season_spring"
+            string tileLabel = "春"
+        }
+        prepend references = @tiles/season_spring.usda@
+    )
+    {
+        double3 xformOp:translate = (0.154, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_141_season_summer" (
+        customData = {
+            string tileId = "season_summer"
+            string tileLabel = "夏"
+        }
+        prepend references = @tiles/season_summer.usda@
+    )
+    {
+        double3 xformOp:translate = (0.182, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_142_season_autumn" (
+        customData = {
+            string tileId = "season_autumn"
+            string tileLabel = "秋"
+        }
+        prepend references = @tiles/season_autumn.usda@
+    )
+    {
+        double3 xformOp:translate = (0.21, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Tile_143_season_winter" (
+        customData = {
+            string tileId = "season_winter"
+            string tileLabel = "冬"
+        }
+        prepend references = @tiles/season_winter.usda@
+    )
+    {
+        double3 xformOp:translate = (0.23800000000000002, -0.126, 0.0085)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}

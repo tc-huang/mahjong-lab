@@ -1,0 +1,16 @@
+#usda 1.0
+(
+    defaultPrim = "Mahjong"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Mahjong" (
+    customData = {
+        string tileId = "characters_7"
+        string tileLabel = "七萬"
+    }
+    prepend references = @../recessed/characters_7.usdc@
+)
+{
+}

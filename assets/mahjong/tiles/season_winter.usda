@@ -1,0 +1,16 @@
+#usda 1.0
+(
+    defaultPrim = "Mahjong"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Mahjong" (
+    customData = {
+        string tileId = "season_winter"
+        string tileLabel = "冬"
+    }
+    prepend references = @../recessed/season_winter.usdc@
+)
+{
+}

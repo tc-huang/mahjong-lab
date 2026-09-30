@@ -1,0 +1,16 @@
+#usda 1.0
+(
+    defaultPrim = "Mahjong"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Mahjong" (
+    customData = {
+        string tileId = "wind_south"
+        string tileLabel = "南"
+    }
+    prepend references = @../recessed/wind_south.usdc@
+)
+{
+}

@@ -1,0 +1,1409 @@
+{
+  "unique_faces": 42,
+  "tile_count": 144,
+  "back_srgb": "#6A8F50",
+  "face_srgb": "#F3F3F1",
+  "style": "Photo-extracted outlines; true recessed geometry with glossy ink",
+  "artwork_source": "https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg",
+  "artwork_source_sha256": "135ffd0c91bb5ccae3ad12da583d361854c8fd1e68827d72d1337b5302d2ffd8",
+  "artwork_author": "Cangjie6",
+  "artwork_license": "CC-BY-SA-4.0",
+  "artwork_notice": "ARTWORK_NOTICE.md",
+  "physical_face_mm": [
+    22,
+    29
+  ],
+  "material": {
+    "ink_roughness": 0.16,
+    "face_roughness": 0.34,
+    "metallic": 0,
+    "normal_or_displacement_maps": false
+  },
+  "tiles": [
+    {
+      "id": "characters_1",
+      "label": "一萬",
+      "suit": "characters",
+      "number": 1,
+      "count": 4,
+      "texture": "textures/characters_1.png",
+      "sha256": "c3474d2b39cda536489d1aade3a2978ec0ede23a89c756b70881088735c01073",
+      "roughness_texture": "roughness/characters_1.png",
+      "roughness_texture_sha256": "365785b60c6a526766d6bde5e26a9a4bd252b4baa204e027276617993d151e1f",
+      "ink_mask": "ink_masks/characters_1.png",
+      "ink_mask_sha256": "61757af3ee5865d74e082276ad06c75b753d53ee4b65621c1409d804c111e102",
+      "source_quad": [
+        [
+          7,
+          554
+        ],
+        [
+          7,
+          815
+        ],
+        [
+          196,
+          815
+        ],
+        [
+          196,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_1.usda",
+      "blender_library": "blender_tiles/characters_1.blend"
+    },
+    {
+      "id": "characters_2",
+      "label": "二萬",
+      "suit": "characters",
+      "number": 2,
+      "count": 4,
+      "texture": "textures/characters_2.png",
+      "sha256": "2542a520ca649e65c3664f30eba18d99953b4173f51ac7e7c4ef84aaee157f4a",
+      "roughness_texture": "roughness/characters_2.png",
+      "roughness_texture_sha256": "65f99db4afb49bdb2b1303cd8592ca1bb449ce69bd6a370248add5a2aa6d29e0",
+      "ink_mask": "ink_masks/characters_2.png",
+      "ink_mask_sha256": "31bb55f91306dcc1ae5da3d2f12a3902a4c4cbf15dff4b0ddc64aafae23e177b",
+      "source_quad": [
+        [
+          210,
+          554
+        ],
+        [
+          210,
+          815
+        ],
+        [
+          398,
+          815
+        ],
+        [
+          398,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_2.usda",
+      "blender_library": "blender_tiles/characters_2.blend"
+    },
+    {
+      "id": "characters_3",
+      "label": "三萬",
+      "suit": "characters",
+      "number": 3,
+      "count": 4,
+      "texture": "textures/characters_3.png",
+      "sha256": "7adb0060c5d92381e2536217242344c7d50f5523e36f5823c7b7ee0d7b2c259d",
+      "roughness_texture": "roughness/characters_3.png",
+      "roughness_texture_sha256": "bd7f110dbc213eb307420eec8126deb214c90a08091a527e076f61c25f84da11",
+      "ink_mask": "ink_masks/characters_3.png",
+      "ink_mask_sha256": "b7669eaa9c2837d41bc0a81c28beefb8196b106426282c4bd344dab5db35313c",
+      "source_quad": [
+        [
+          412,
+          554
+        ],
+        [
+          412,
+          815
+        ],
+        [
+          600,
+          815
+        ],
+        [
+          600,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_3.usda",
+      "blender_library": "blender_tiles/characters_3.blend"
+    },
+    {
+      "id": "characters_4",
+      "label": "四萬",
+      "suit": "characters",
+      "number": 4,
+      "count": 4,
+      "texture": "textures/characters_4.png",
+      "sha256": "cc24024b2dba19ea77b717b3ede1d7487750818a615aa792f30351f3278a293d",
+      "roughness_texture": "roughness/characters_4.png",
+      "roughness_texture_sha256": "a1afd300da3c5a24ad3b86abe6abc34da87447dede6860f9986151b99a201333",
+      "ink_mask": "ink_masks/characters_4.png",
+      "ink_mask_sha256": "b7cba93f9cf6dbbffd61dcd272982cf020b4718bd9fe4eafca7f18b804501f2f",
+      "source_quad": [
+        [
+          614,
+          554
+        ],
+        [
+          614,
+          815
+        ],
+        [
+          802,
+          815
+        ],
+        [
+          802,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_4.usda",
+      "blender_library": "blender_tiles/characters_4.blend"
+    },
+    {
+      "id": "characters_5",
+      "label": "五萬",
+      "suit": "characters",
+      "number": 5,
+      "count": 4,
+      "texture": "textures/characters_5.png",
+      "sha256": "b2eb4ff8a1c52fdbc44106b328de6bd90d0358932523534853b8ed011bc3b671",
+      "roughness_texture": "roughness/characters_5.png",
+      "roughness_texture_sha256": "7b10a487f2539c1e2917e112f14be89fc5969f97e7512d6b98588d9e8116e17e",
+      "ink_mask": "ink_masks/characters_5.png",
+      "ink_mask_sha256": "4293fcec24819096d15d29cf835611d72272e70007d44b5e7fe8bffc120ace19",
+      "source_quad": [
+        [
+          817,
+          554
+        ],
+        [
+          817,
+          812
+        ],
+        [
+          1007,
+          812
+        ],
+        [
+          1007,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_5.usda",
+      "blender_library": "blender_tiles/characters_5.blend"
+    },
+    {
+      "id": "characters_6",
+      "label": "六萬",
+      "suit": "characters",
+      "number": 6,
+      "count": 4,
+      "texture": "textures/characters_6.png",
+      "sha256": "af25a512f673f215154211139a5fa850f2f48974d6ea21cb5a8272b4c2c20afb",
+      "roughness_texture": "roughness/characters_6.png",
+      "roughness_texture_sha256": "8fbd8f8dd9634ad4565d2d160930900c1eac3e5be6abe30d21098037acc931a1",
+      "ink_mask": "ink_masks/characters_6.png",
+      "ink_mask_sha256": "3207a2c4c03dda4b4a7c990b38ae572971bbdfab8c7904a1c642ba99d9afffef",
+      "source_quad": [
+        [
+          1020,
+          554
+        ],
+        [
+          1020,
+          815
+        ],
+        [
+          1208,
+          815
+        ],
+        [
+          1208,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_6.usda",
+      "blender_library": "blender_tiles/characters_6.blend"
+    },
+    {
+      "id": "characters_7",
+      "label": "七萬",
+      "suit": "characters",
+      "number": 7,
+      "count": 4,
+      "texture": "textures/characters_7.png",
+      "sha256": "f0edb12db08eb1a8c901c53915e3a0275608d5e8adfb6a3aa319ba5b2ded7273",
+      "roughness_texture": "roughness/characters_7.png",
+      "roughness_texture_sha256": "6eea8f957b1a75257560e8b5f3171baa8d8ed40e7bc684d82bbd9b8ddd7d4c2a",
+      "ink_mask": "ink_masks/characters_7.png",
+      "ink_mask_sha256": "8aa2a2fd43926619393023d0a4adb86fda93dda94e0a6ac36e68bdfb5195d910",
+      "source_quad": [
+        [
+          1222,
+          554
+        ],
+        [
+          1222,
+          815
+        ],
+        [
+          1411,
+          815
+        ],
+        [
+          1411,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_7.usda",
+      "blender_library": "blender_tiles/characters_7.blend"
+    },
+    {
+      "id": "characters_8",
+      "label": "八萬",
+      "suit": "characters",
+      "number": 8,
+      "count": 4,
+      "texture": "textures/characters_8.png",
+      "sha256": "d63497952581becc50b20b0c02f37476ca8790e4474866c1815ac002357c170a",
+      "roughness_texture": "roughness/characters_8.png",
+      "roughness_texture_sha256": "a3e257ffdf4bb4f27235471a6b85307522cb3f7decf9eefbfaf57a9394e9e038",
+      "ink_mask": "ink_masks/characters_8.png",
+      "ink_mask_sha256": "a17e12b1611901e1dd8337255d95fb42e085ebc7ae176097317d1279e5e7a6c5",
+      "source_quad": [
+        [
+          1425,
+          554
+        ],
+        [
+          1425,
+          815
+        ],
+        [
+          1613,
+          815
+        ],
+        [
+          1613,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_8.usda",
+      "blender_library": "blender_tiles/characters_8.blend"
+    },
+    {
+      "id": "characters_9",
+      "label": "九萬",
+      "suit": "characters",
+      "number": 9,
+      "count": 4,
+      "texture": "textures/characters_9.png",
+      "sha256": "129cd2da344b2572218f5f32f18d3c35c3c2ff7e1b4d03a23b4c6be95f90b60a",
+      "roughness_texture": "roughness/characters_9.png",
+      "roughness_texture_sha256": "78014f0b90571ff704975e868e31919b19769ea44ffdace9337e127d71e7fa90",
+      "ink_mask": "ink_masks/characters_9.png",
+      "ink_mask_sha256": "6cc3e0832c3fa55236d3931ea7de9ae12cd5cd017974f2500992b8c9c11dd6af",
+      "source_quad": [
+        [
+          1627,
+          554
+        ],
+        [
+          1627,
+          815
+        ],
+        [
+          1817,
+          815
+        ],
+        [
+          1817,
+          554
+        ]
+      ],
+      "usd": "tiles/characters_9.usda",
+      "blender_library": "blender_tiles/characters_9.blend"
+    },
+    {
+      "id": "dots_1",
+      "label": "一筒",
+      "suit": "dots",
+      "number": 1,
+      "count": 4,
+      "texture": "textures/dots_1.png",
+      "sha256": "89a366e1ad1949af2dfc5126770484106e5bce8c69351951ae0b1044ffeea351",
+      "roughness_texture": "roughness/dots_1.png",
+      "roughness_texture_sha256": "7c2d71bccfdabac2778c25657d635fda89b4bafe465063ad5ad76bcec650fd9e",
+      "ink_mask": "ink_masks/dots_1.png",
+      "ink_mask_sha256": "4c0fa74d8ef7b91069435cbd21085e72031dd6fafe0de193c8b78fc72ddcf344",
+      "source_quad": [
+        [
+          7,
+          6
+        ],
+        [
+          7,
+          267
+        ],
+        [
+          196,
+          267
+        ],
+        [
+          196,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_1.usda",
+      "blender_library": "blender_tiles/dots_1.blend"
+    },
+    {
+      "id": "dots_2",
+      "label": "二筒",
+      "suit": "dots",
+      "number": 2,
+      "count": 4,
+      "texture": "textures/dots_2.png",
+      "sha256": "ef83d7ef10118e5af8428438d87eb6e896db16fc45d845c88a24be47bd0de0f5",
+      "roughness_texture": "roughness/dots_2.png",
+      "roughness_texture_sha256": "6ef4cd0de5694ae68df197fc3ef947193a9006341a1007d513414570438512b7",
+      "ink_mask": "ink_masks/dots_2.png",
+      "ink_mask_sha256": "60520b9b033b39a2d4986e0c7e3f1d28efb2e97b59cfcd4f928bf331f80275fb",
+      "source_quad": [
+        [
+          210,
+          6
+        ],
+        [
+          210,
+          267
+        ],
+        [
+          398,
+          267
+        ],
+        [
+          398,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_2.usda",
+      "blender_library": "blender_tiles/dots_2.blend"
+    },
+    {
+      "id": "dots_3",
+      "label": "三筒",
+      "suit": "dots",
+      "number": 3,
+      "count": 4,
+      "texture": "textures/dots_3.png",
+      "sha256": "f664bcb606995202e169247eb127e77f24db5ee6488ce16bad1053700a5273b9",
+      "roughness_texture": "roughness/dots_3.png",
+      "roughness_texture_sha256": "cebfaa5a76c5c925958ecc6c46301ad85be819325edbe93ea12bc2a192c77039",
+      "ink_mask": "ink_masks/dots_3.png",
+      "ink_mask_sha256": "7987dff5f583b8138b4f8493a0e6e41172b6f110b74deb276305de3aeda3e71c",
+      "source_quad": [
+        [
+          412,
+          6
+        ],
+        [
+          412,
+          267
+        ],
+        [
+          600,
+          267
+        ],
+        [
+          600,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_3.usda",
+      "blender_library": "blender_tiles/dots_3.blend"
+    },
+    {
+      "id": "dots_4",
+      "label": "四筒",
+      "suit": "dots",
+      "number": 4,
+      "count": 4,
+      "texture": "textures/dots_4.png",
+      "sha256": "19b625cdebd830fc27c794d0eb4c319ecc949860e2ae4cf380c30aa1383fe4d8",
+      "roughness_texture": "roughness/dots_4.png",
+      "roughness_texture_sha256": "98ba59208823c8aac85caa09bd88f3045f62c2ae28fb01ab5b69f6f45c87f5fb",
+      "ink_mask": "ink_masks/dots_4.png",
+      "ink_mask_sha256": "3ae523072eee6f316f2f0af26fde39dc9a19ffc8cbcf6018bb1d04e80544405f",
+      "source_quad": [
+        [
+          614,
+          6
+        ],
+        [
+          614,
+          267
+        ],
+        [
+          802,
+          267
+        ],
+        [
+          802,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_4.usda",
+      "blender_library": "blender_tiles/dots_4.blend"
+    },
+    {
+      "id": "dots_5",
+      "label": "五筒",
+      "suit": "dots",
+      "number": 5,
+      "count": 4,
+      "texture": "textures/dots_5.png",
+      "sha256": "6f4e53104ef9131875cb241fd61ec210d52c3f55c25586a1303416936ef80073",
+      "roughness_texture": "roughness/dots_5.png",
+      "roughness_texture_sha256": "379f7c41d333bb1a881d16e94eb30329dda948a07b64e559b97c4e09c33c3974",
+      "ink_mask": "ink_masks/dots_5.png",
+      "ink_mask_sha256": "51e524138219c7d326eb108cd039466a909b7f3868e7f7122ef4b09b90c0f82f",
+      "source_quad": [
+        [
+          816,
+          6
+        ],
+        [
+          816,
+          267
+        ],
+        [
+          1006,
+          267
+        ],
+        [
+          1006,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_5.usda",
+      "blender_library": "blender_tiles/dots_5.blend"
+    },
+    {
+      "id": "dots_6",
+      "label": "六筒",
+      "suit": "dots",
+      "number": 6,
+      "count": 4,
+      "texture": "textures/dots_6.png",
+      "sha256": "1cca540128516ebecd3c41613954e91e40a34c33b4f0f70cd9a1606741ab415d",
+      "roughness_texture": "roughness/dots_6.png",
+      "roughness_texture_sha256": "11780cc6653a5b22c320ecead4b0475d071c3ec4202a2af7a8e76a120a010234",
+      "ink_mask": "ink_masks/dots_6.png",
+      "ink_mask_sha256": "58c5d195d00a34c53626916116853d9a473975fc1811adc700786760eb6dcd7f",
+      "source_quad": [
+        [
+          1020,
+          6
+        ],
+        [
+          1020,
+          267
+        ],
+        [
+          1208,
+          267
+        ],
+        [
+          1208,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_6.usda",
+      "blender_library": "blender_tiles/dots_6.blend"
+    },
+    {
+      "id": "dots_7",
+      "label": "七筒",
+      "suit": "dots",
+      "number": 7,
+      "count": 4,
+      "texture": "textures/dots_7.png",
+      "sha256": "b6bad9978310f481ffaf5928534cd9758d4e378a452c670f39d18ee7fd22f98a",
+      "roughness_texture": "roughness/dots_7.png",
+      "roughness_texture_sha256": "8dca4e0e821daa1e019a65ba2bfcbe1c6de2f3112a4917801dfaf870029addd6",
+      "ink_mask": "ink_masks/dots_7.png",
+      "ink_mask_sha256": "4f2cff4eeb77daf76853a9f115677220dbf3cbe1c5e819b400a17d60866ac540",
+      "source_quad": [
+        [
+          1222,
+          6
+        ],
+        [
+          1222,
+          267
+        ],
+        [
+          1411,
+          267
+        ],
+        [
+          1411,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_7.usda",
+      "blender_library": "blender_tiles/dots_7.blend"
+    },
+    {
+      "id": "dots_8",
+      "label": "八筒",
+      "suit": "dots",
+      "number": 8,
+      "count": 4,
+      "texture": "textures/dots_8.png",
+      "sha256": "c7965b0d7827dfe1e77b5b58d047271a192f880866e5f4cfb7adbb14d039f6f7",
+      "roughness_texture": "roughness/dots_8.png",
+      "roughness_texture_sha256": "1adb8cffebe63bec6c88e0a1ab215864eba2565e13893d0a50062ea93121eefe",
+      "ink_mask": "ink_masks/dots_8.png",
+      "ink_mask_sha256": "37b34b5fce4d5601109ae3f0a9829097c34cf0ad1ebb43e8ff9507f1753a7c7b",
+      "source_quad": [
+        [
+          1425,
+          6
+        ],
+        [
+          1425,
+          267
+        ],
+        [
+          1613,
+          267
+        ],
+        [
+          1613,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_8.usda",
+      "blender_library": "blender_tiles/dots_8.blend"
+    },
+    {
+      "id": "dots_9",
+      "label": "九筒",
+      "suit": "dots",
+      "number": 9,
+      "count": 4,
+      "texture": "textures/dots_9.png",
+      "sha256": "2c3e025e75a3d7fe4c17cf98f726a55930564d11daa6ada9e1f40bf84808d9c3",
+      "roughness_texture": "roughness/dots_9.png",
+      "roughness_texture_sha256": "b1c747ff8f845b434d27217bdb3b66067d79475adc76fa1b73531b08d9a465b4",
+      "ink_mask": "ink_masks/dots_9.png",
+      "ink_mask_sha256": "d40d6f728243ff11fbdcf955c50932a78c4cc00d5cacee535cf2c95801c43b69",
+      "source_quad": [
+        [
+          1627,
+          6
+        ],
+        [
+          1627,
+          267
+        ],
+        [
+          1817,
+          267
+        ],
+        [
+          1817,
+          6
+        ]
+      ],
+      "usd": "tiles/dots_9.usda",
+      "blender_library": "blender_tiles/dots_9.blend"
+    },
+    {
+      "id": "bamboo_1",
+      "label": "一索",
+      "suit": "bamboo",
+      "number": 1,
+      "count": 4,
+      "texture": "textures/bamboo_1.png",
+      "sha256": "0c691e09d39a3bec32631048053315ad6015263e473ee9509d28aec48e3554c0",
+      "roughness_texture": "roughness/bamboo_1.png",
+      "roughness_texture_sha256": "7b970eeba482982a58a0579a467b038525c17800e67e050d190985d667eb5748",
+      "ink_mask": "ink_masks/bamboo_1.png",
+      "ink_mask_sha256": "559725a028fcb3a90ec1a02faff642420ac12a3566d2b02ab91de7ccd5175144",
+      "source_quad": [
+        [
+          7,
+          280
+        ],
+        [
+          7,
+          541
+        ],
+        [
+          196,
+          541
+        ],
+        [
+          196,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_1.usda",
+      "blender_library": "blender_tiles/bamboo_1.blend"
+    },
+    {
+      "id": "bamboo_2",
+      "label": "二索",
+      "suit": "bamboo",
+      "number": 2,
+      "count": 4,
+      "texture": "textures/bamboo_2.png",
+      "sha256": "7a78703db8bd954a6d7f34cdd02656f9cfb4692cf65746ba3826af8fcb7b01e3",
+      "roughness_texture": "roughness/bamboo_2.png",
+      "roughness_texture_sha256": "7230ef7b10eca9ea93bea37132afe64935a0b7a9f11035c07507a1514082f491",
+      "ink_mask": "ink_masks/bamboo_2.png",
+      "ink_mask_sha256": "556d960796e7a0f4a4e8f7151ce7e1ca11dee36ff8f20da4d224ea41fe2ba016",
+      "source_quad": [
+        [
+          210,
+          280
+        ],
+        [
+          210,
+          541
+        ],
+        [
+          398,
+          541
+        ],
+        [
+          398,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_2.usda",
+      "blender_library": "blender_tiles/bamboo_2.blend"
+    },
+    {
+      "id": "bamboo_3",
+      "label": "三索",
+      "suit": "bamboo",
+      "number": 3,
+      "count": 4,
+      "texture": "textures/bamboo_3.png",
+      "sha256": "c8ae14c94a0370907cd4e90927f1d0beefa0b888fef5b496d507c3673fa70932",
+      "roughness_texture": "roughness/bamboo_3.png",
+      "roughness_texture_sha256": "89be9d6d41ee490679e7e929ddcbd317d504b29319188aa0e3ee72f15151ac70",
+      "ink_mask": "ink_masks/bamboo_3.png",
+      "ink_mask_sha256": "1019f28c795f0f20d16f7029316042e4ddbb3f76a5e7dc8bd22e5138cb3bcd06",
+      "source_quad": [
+        [
+          412,
+          280
+        ],
+        [
+          412,
+          541
+        ],
+        [
+          600,
+          541
+        ],
+        [
+          600,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_3.usda",
+      "blender_library": "blender_tiles/bamboo_3.blend"
+    },
+    {
+      "id": "bamboo_4",
+      "label": "四索",
+      "suit": "bamboo",
+      "number": 4,
+      "count": 4,
+      "texture": "textures/bamboo_4.png",
+      "sha256": "36e1d61e33852407c544854aae045d260913ce35db00cfa065b8e4dd95d49804",
+      "roughness_texture": "roughness/bamboo_4.png",
+      "roughness_texture_sha256": "2c3042f5a315535127f15849a0c25b995be14f51b96099bb428f83bd316788f7",
+      "ink_mask": "ink_masks/bamboo_4.png",
+      "ink_mask_sha256": "543daa748d28f8103e75c569e9706cbf1f18edaee2b8f1d28b6053879d4e48f6",
+      "source_quad": [
+        [
+          614,
+          280
+        ],
+        [
+          614,
+          541
+        ],
+        [
+          802,
+          541
+        ],
+        [
+          802,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_4.usda",
+      "blender_library": "blender_tiles/bamboo_4.blend"
+    },
+    {
+      "id": "bamboo_5",
+      "label": "五索",
+      "suit": "bamboo",
+      "number": 5,
+      "count": 4,
+      "texture": "textures/bamboo_5.png",
+      "sha256": "5d5d4950b76ba2c57b4f8406a7ce745390b3a1b42e403de5ac3471af1caac195",
+      "roughness_texture": "roughness/bamboo_5.png",
+      "roughness_texture_sha256": "1f055030dec58e21703271f0178c0a0c7237a9f621932856d6a9255db4601b0e",
+      "ink_mask": "ink_masks/bamboo_5.png",
+      "ink_mask_sha256": "97c884908c7fb020192820b1b9f1634d8d3d80bb0951944ca712762922aa61cc",
+      "source_quad": [
+        [
+          816,
+          280
+        ],
+        [
+          816,
+          541
+        ],
+        [
+          1006,
+          541
+        ],
+        [
+          1006,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_5.usda",
+      "blender_library": "blender_tiles/bamboo_5.blend"
+    },
+    {
+      "id": "bamboo_6",
+      "label": "六索",
+      "suit": "bamboo",
+      "number": 6,
+      "count": 4,
+      "texture": "textures/bamboo_6.png",
+      "sha256": "364b1488c59f17992d9406cd378848bb763d7b030789ca3fed712ae56e0bf3b1",
+      "roughness_texture": "roughness/bamboo_6.png",
+      "roughness_texture_sha256": "fc3b046cb7e8e3300a28c12c5bcc0804ca5dd6666e3bb6b1eede74c3130cc814",
+      "ink_mask": "ink_masks/bamboo_6.png",
+      "ink_mask_sha256": "474d0ab0f09558e1a449932d86f4a8bb19f2735ad5924660ee70cec240fa73a9",
+      "source_quad": [
+        [
+          1020,
+          280
+        ],
+        [
+          1020,
+          541
+        ],
+        [
+          1208,
+          541
+        ],
+        [
+          1208,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_6.usda",
+      "blender_library": "blender_tiles/bamboo_6.blend"
+    },
+    {
+      "id": "bamboo_7",
+      "label": "七索",
+      "suit": "bamboo",
+      "number": 7,
+      "count": 4,
+      "texture": "textures/bamboo_7.png",
+      "sha256": "75c0612b49f9220586caa331d3e1bfb87b5f8cf1d7a987b1e077d801cf74cb06",
+      "roughness_texture": "roughness/bamboo_7.png",
+      "roughness_texture_sha256": "fc796d254b350f0bab75715fadd61ca0f63bf2fdebb85ef3f512a84dfa491242",
+      "ink_mask": "ink_masks/bamboo_7.png",
+      "ink_mask_sha256": "87f5f8d65823e6bce20405518e26ce35bf0e576ffd762d62cf6157ad0af4ba31",
+      "source_quad": [
+        [
+          1222,
+          280
+        ],
+        [
+          1222,
+          541
+        ],
+        [
+          1411,
+          541
+        ],
+        [
+          1411,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_7.usda",
+      "blender_library": "blender_tiles/bamboo_7.blend"
+    },
+    {
+      "id": "bamboo_8",
+      "label": "八索",
+      "suit": "bamboo",
+      "number": 8,
+      "count": 4,
+      "texture": "textures/bamboo_8.png",
+      "sha256": "d2ed061ecad3d0045a704723c89caaf2f0700e80183f35ed2a85b1019de05b77",
+      "roughness_texture": "roughness/bamboo_8.png",
+      "roughness_texture_sha256": "0ade190f5c5f8f1b3681876b34ada4fc6fe7d389484600a442e708e4c58112c8",
+      "ink_mask": "ink_masks/bamboo_8.png",
+      "ink_mask_sha256": "dd6522330b504ea1ca4e4d2adf61ccbd4fe791fcc5062ae1bec88d291bac34e4",
+      "source_quad": [
+        [
+          1425,
+          280
+        ],
+        [
+          1425,
+          541
+        ],
+        [
+          1613,
+          541
+        ],
+        [
+          1613,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_8.usda",
+      "blender_library": "blender_tiles/bamboo_8.blend"
+    },
+    {
+      "id": "bamboo_9",
+      "label": "九索",
+      "suit": "bamboo",
+      "number": 9,
+      "count": 4,
+      "texture": "textures/bamboo_9.png",
+      "sha256": "690791221feaf733853c2d54d3c56b4aaa94ee62222d9687fa928bef1b9e8ed7",
+      "roughness_texture": "roughness/bamboo_9.png",
+      "roughness_texture_sha256": "9b9c0eab2e020df0b2b592c738f973a8489ec860a1904f54c35b503ba4cdef17",
+      "ink_mask": "ink_masks/bamboo_9.png",
+      "ink_mask_sha256": "47c506b43b4467df6e487ea0cabe059acb5195cd55c253cf0100fc0ae782d3ce",
+      "source_quad": [
+        [
+          1627,
+          280
+        ],
+        [
+          1627,
+          541
+        ],
+        [
+          1817,
+          541
+        ],
+        [
+          1817,
+          280
+        ]
+      ],
+      "usd": "tiles/bamboo_9.usda",
+      "blender_library": "blender_tiles/bamboo_9.blend"
+    },
+    {
+      "id": "wind_east",
+      "label": "東",
+      "suit": "wind",
+      "count": 4,
+      "texture": "textures/wind_east.png",
+      "sha256": "b7832ba6c82b1f6eba7371e482c733766c9288aebad00405e41ae00fc47a334c",
+      "roughness_texture": "roughness/wind_east.png",
+      "roughness_texture_sha256": "17fa5de4b195f3d89154c34beabe4c6569a13ce341edbd47f72fb83b201bd243",
+      "ink_mask": "ink_masks/wind_east.png",
+      "ink_mask_sha256": "db66ab82473597a6f6b57d99f30f7480eccc0c6821ba07c12ee520fd90dac868",
+      "source_quad": [
+        [
+          8,
+          829
+        ],
+        [
+          7,
+          1086
+        ],
+        [
+          195,
+          1086
+        ],
+        [
+          195,
+          829
+        ]
+      ],
+      "usd": "tiles/wind_east.usda",
+      "blender_library": "blender_tiles/wind_east.blend"
+    },
+    {
+      "id": "wind_south",
+      "label": "南",
+      "suit": "wind",
+      "count": 4,
+      "texture": "textures/wind_south.png",
+      "sha256": "bd4f9d8e883e58667b3032e28578e303512bf5c41ec4eb5dd956b1d0e4175c67",
+      "roughness_texture": "roughness/wind_south.png",
+      "roughness_texture_sha256": "16ed71a37ebf1d03a98d06dc893edb4422934ddfef820858f0c6784ec385ff3c",
+      "ink_mask": "ink_masks/wind_south.png",
+      "ink_mask_sha256": "5c96cf597515a486c7547c26c3a7f6d7e40036a874077cdf6ca5d57dec21f37d",
+      "source_quad": [
+        [
+          210,
+          828
+        ],
+        [
+          210,
+          1089
+        ],
+        [
+          398,
+          1089
+        ],
+        [
+          398,
+          828
+        ]
+      ],
+      "usd": "tiles/wind_south.usda",
+      "blender_library": "blender_tiles/wind_south.blend"
+    },
+    {
+      "id": "wind_west",
+      "label": "西",
+      "suit": "wind",
+      "count": 4,
+      "texture": "textures/wind_west.png",
+      "sha256": "1973b927b10229521601a081c64a37b24ad1d98a42617790fe943b403bdeb029",
+      "roughness_texture": "roughness/wind_west.png",
+      "roughness_texture_sha256": "d4c733d5d997b80b6f7d80b83ef7db188ea454f11c0be47716f81e560c3346ad",
+      "ink_mask": "ink_masks/wind_west.png",
+      "ink_mask_sha256": "7adce7eeb900c38a958747b53e56d5daec99042166bdc36a427bd5808cbacb1b",
+      "source_quad": [
+        [
+          412,
+          828
+        ],
+        [
+          412,
+          1089
+        ],
+        [
+          600,
+          1089
+        ],
+        [
+          600,
+          828
+        ]
+      ],
+      "usd": "tiles/wind_west.usda",
+      "blender_library": "blender_tiles/wind_west.blend"
+    },
+    {
+      "id": "wind_north",
+      "label": "北",
+      "suit": "wind",
+      "count": 4,
+      "texture": "textures/wind_north.png",
+      "sha256": "ec079bbef04dab6896f4e0454439d61a1a9076243bf43c9b7d56f1a2453bb872",
+      "roughness_texture": "roughness/wind_north.png",
+      "roughness_texture_sha256": "d6ea7014d26f1652d6afe62302d58412a937172bea4ade5a9451e21ae687faf2",
+      "ink_mask": "ink_masks/wind_north.png",
+      "ink_mask_sha256": "bef08fdf587f750a3be8944e58b88c98a93eb91d966173012cfc875d8cfe5f66",
+      "source_quad": [
+        [
+          614,
+          828
+        ],
+        [
+          614,
+          1089
+        ],
+        [
+          802,
+          1089
+        ],
+        [
+          802,
+          828
+        ]
+      ],
+      "usd": "tiles/wind_north.usda",
+      "blender_library": "blender_tiles/wind_north.blend"
+    },
+    {
+      "id": "dragon_red",
+      "label": "中",
+      "suit": "dragon",
+      "count": 4,
+      "texture": "textures/dragon_red.png",
+      "sha256": "91c391b9e8a8eb59cf855903aaf4e0b468dd4de76062ddaa730aa781f3b0c7a4",
+      "roughness_texture": "roughness/dragon_red.png",
+      "roughness_texture_sha256": "50a3cbb10afc0e6b61ffb911f29d902729fb861659102c9a652b4158818f404c",
+      "ink_mask": "ink_masks/dragon_red.png",
+      "ink_mask_sha256": "13d625236b9c28d279268a2c983cd344f25754e81d3aa6bb5085c2261f98fe12",
+      "source_quad": [
+        [
+          819,
+          828
+        ],
+        [
+          818,
+          1087
+        ],
+        [
+          1009,
+          1087
+        ],
+        [
+          1008,
+          828
+        ]
+      ],
+      "usd": "tiles/dragon_red.usda",
+      "blender_library": "blender_tiles/dragon_red.blend"
+    },
+    {
+      "id": "dragon_green",
+      "label": "發",
+      "suit": "dragon",
+      "count": 4,
+      "texture": "textures/dragon_green.png",
+      "sha256": "7006b83c8835b6c2425f371830d72a525a699818af8dd76ccc69a4a01bab9618",
+      "roughness_texture": "roughness/dragon_green.png",
+      "roughness_texture_sha256": "056f734b9e193232e603fa12b3933839ea5c83bce04e1c1cdb3cda5f60081495",
+      "ink_mask": "ink_masks/dragon_green.png",
+      "ink_mask_sha256": "d52dbfdc1989e94666cd6e723daa541aabe20213bf80d1fe0bede92ef0fc37de",
+      "source_quad": [
+        [
+          1021,
+          828
+        ],
+        [
+          1021,
+          1087
+        ],
+        [
+          1210,
+          1087
+        ],
+        [
+          1210,
+          828
+        ]
+      ],
+      "usd": "tiles/dragon_green.usda",
+      "blender_library": "blender_tiles/dragon_green.blend"
+    },
+    {
+      "id": "dragon_white",
+      "label": "白",
+      "suit": "dragon",
+      "count": 4,
+      "texture": "textures/dragon_white.png",
+      "sha256": "8875b4589919b74b4eadc6345d950eb1d7b428de12fe91a634b4d48d56724fba",
+      "roughness_texture": "roughness/dragon_white.png",
+      "roughness_texture_sha256": "6111c2681e5dd11f239a88b9f5e5674a85c7e0219d63e9c8371329e73abe7ea0",
+      "ink_mask": "ink_masks/dragon_white.png",
+      "ink_mask_sha256": "2f89f6cb69acd99bf01b0a38819d9bd92ad8631bd3454e50b5d584457d040069",
+      "source_quad": [
+        [
+          1222,
+          828
+        ],
+        [
+          1222,
+          1089
+        ],
+        [
+          1411,
+          1089
+        ],
+        [
+          1411,
+          828
+        ]
+      ],
+      "usd": "tiles/dragon_white.usda",
+      "blender_library": "blender_tiles/dragon_white.blend"
+    },
+    {
+      "id": "flower_plum",
+      "label": "梅",
+      "suit": "flower",
+      "number": 1,
+      "count": 1,
+      "texture": "textures/flower_plum.png",
+      "sha256": "466b7958f0a93cdf8cd78d850b3e1364bd4284dcc0b2c4dd269df3b28bb21311",
+      "roughness_texture": "roughness/flower_plum.png",
+      "roughness_texture_sha256": "52dcb2802b18279252657360d4402764195cace56505d7f4053643189acc9ef6",
+      "ink_mask": "ink_masks/flower_plum.png",
+      "ink_mask_sha256": "1365f03822a692e34bd3285ddbefe059330bdef36d93ea240395bd1d28cca159",
+      "source_quad": [
+        [
+          816,
+          1102
+        ],
+        [
+          816,
+          1361
+        ],
+        [
+          1006,
+          1361
+        ],
+        [
+          1006,
+          1102
+        ]
+      ],
+      "usd": "tiles/flower_plum.usda",
+      "blender_library": "blender_tiles/flower_plum.blend"
+    },
+    {
+      "id": "flower_orchid",
+      "label": "蘭",
+      "suit": "flower",
+      "number": 2,
+      "count": 1,
+      "texture": "textures/flower_orchid.png",
+      "sha256": "2b45e787ddf4bdd2a4f372537fe50189925d9d17a59ce87f024dad674236a9b9",
+      "roughness_texture": "roughness/flower_orchid.png",
+      "roughness_texture_sha256": "3418fd093a156a56943022a36be19b5e90911d3f6ebe5dd63a1ba0d7ed440146",
+      "ink_mask": "ink_masks/flower_orchid.png",
+      "ink_mask_sha256": "3bb59f9ad443a0f781c0c0ecae3a1405afbfdee038b4a0f3dea0699a587bc665",
+      "source_quad": [
+        [
+          1020,
+          1102
+        ],
+        [
+          1020,
+          1361
+        ],
+        [
+          1208,
+          1361
+        ],
+        [
+          1208,
+          1102
+        ]
+      ],
+      "usd": "tiles/flower_orchid.usda",
+      "blender_library": "blender_tiles/flower_orchid.blend"
+    },
+    {
+      "id": "flower_chrysanthemum",
+      "label": "菊",
+      "suit": "flower",
+      "number": 3,
+      "count": 1,
+      "texture": "textures/flower_chrysanthemum.png",
+      "sha256": "86a8fa2e3ee70315854e265cbbdb8781a8a9479c854fa964e204a283c3a47498",
+      "roughness_texture": "roughness/flower_chrysanthemum.png",
+      "roughness_texture_sha256": "e56a47e1a024b0c3f2ef11f3ffce56d0802e74e3d3afd45c69ef3f35464f3852",
+      "ink_mask": "ink_masks/flower_chrysanthemum.png",
+      "ink_mask_sha256": "f3c40ea454619f958464e369c8cae669c49317609885a07e1e8fb0398d19c714",
+      "source_quad": [
+        [
+          1222,
+          1102
+        ],
+        [
+          1222,
+          1361
+        ],
+        [
+          1411,
+          1361
+        ],
+        [
+          1411,
+          1102
+        ]
+      ],
+      "usd": "tiles/flower_chrysanthemum.usda",
+      "blender_library": "blender_tiles/flower_chrysanthemum.blend"
+    },
+    {
+      "id": "flower_bamboo",
+      "label": "竹",
+      "suit": "flower",
+      "number": 4,
+      "count": 1,
+      "texture": "textures/flower_bamboo.png",
+      "sha256": "f561cbd7efc29c5d87fbda0b0e187d58ab834f491221fa7c77eb868a80c27b5e",
+      "roughness_texture": "roughness/flower_bamboo.png",
+      "roughness_texture_sha256": "f7c4d6ac8cc4bb6b971d59c9028970ce7af9f0f387461ac7b1f7b014e213784f",
+      "ink_mask": "ink_masks/flower_bamboo.png",
+      "ink_mask_sha256": "fe81a883bdb622bee0d4f31a1f33116203826f82b56d4ef6c9fa9de613d296a3",
+      "source_quad": [
+        [
+          1425,
+          1102
+        ],
+        [
+          1425,
+          1361
+        ],
+        [
+          1613,
+          1361
+        ],
+        [
+          1613,
+          1102
+        ]
+      ],
+      "usd": "tiles/flower_bamboo.usda",
+      "blender_library": "blender_tiles/flower_bamboo.blend"
+    },
+    {
+      "id": "season_spring",
+      "label": "春",
+      "suit": "season",
+      "number": 1,
+      "count": 1,
+      "texture": "textures/season_spring.png",
+      "sha256": "f3bb23a5f3efa0ff39ad94145672396758b9b8a8a0b32b29c042518f546e95a1",
+      "roughness_texture": "roughness/season_spring.png",
+      "roughness_texture_sha256": "694c326f435f7a5add7e35d1e6c2b1e9dec201dfe183616105c7f15124724d44",
+      "ink_mask": "ink_masks/season_spring.png",
+      "ink_mask_sha256": "7f66740766c74c89e58832e680dc64d71e666cef642c6455cb91d1073b360819",
+      "source_quad": [
+        [
+          7,
+          1102
+        ],
+        [
+          7,
+          1361
+        ],
+        [
+          196,
+          1361
+        ],
+        [
+          196,
+          1102
+        ]
+      ],
+      "usd": "tiles/season_spring.usda",
+      "blender_library": "blender_tiles/season_spring.blend"
+    },
+    {
+      "id": "season_summer",
+      "label": "夏",
+      "suit": "season",
+      "number": 2,
+      "count": 1,
+      "texture": "textures/season_summer.png",
+      "sha256": "e0733f2859958a6f1d84687ff1cc18b4a8a56a7e8295dd5dea5701a4e61f51e5",
+      "roughness_texture": "roughness/season_summer.png",
+      "roughness_texture_sha256": "f0be1ae383ae66c8a3c6ae8ff04d5a984f4da139fb8bc1189e83b003a4b3cb00",
+      "ink_mask": "ink_masks/season_summer.png",
+      "ink_mask_sha256": "95a3a10839934cd055795dfef2e50c8fd3f6e431cd15d36b11a28a8474a5a80a",
+      "source_quad": [
+        [
+          210,
+          1102
+        ],
+        [
+          210,
+          1361
+        ],
+        [
+          398,
+          1361
+        ],
+        [
+          398,
+          1102
+        ]
+      ],
+      "usd": "tiles/season_summer.usda",
+      "blender_library": "blender_tiles/season_summer.blend"
+    },
+    {
+      "id": "season_autumn",
+      "label": "秋",
+      "suit": "season",
+      "number": 3,
+      "count": 1,
+      "texture": "textures/season_autumn.png",
+      "sha256": "72cbaf6e513418e3398d6fc9ed602029fd796bcf1efb42d19d061c8ed4346927",
+      "roughness_texture": "roughness/season_autumn.png",
+      "roughness_texture_sha256": "d26d262a859d80772591d46f19e40ffc871511b094bd36991f0005d2d7f42e96",
+      "ink_mask": "ink_masks/season_autumn.png",
+      "ink_mask_sha256": "8895d0fdae556b557edb999cd2c2d3ee64a722967bf112f1d57a63922a9eacb6",
+      "source_quad": [
+        [
+          412,
+          1102
+        ],
+        [
+          412,
+          1361
+        ],
+        [
+          600,
+          1361
+        ],
+        [
+          600,
+          1102
+        ]
+      ],
+      "usd": "tiles/season_autumn.usda",
+      "blender_library": "blender_tiles/season_autumn.blend"
+    },
+    {
+      "id": "season_winter",
+      "label": "冬",
+      "suit": "season",
+      "number": 4,
+      "count": 1,
+      "texture": "textures/season_winter.png",
+      "sha256": "06284e446d46c2eeaa4f2390029a5cf19bac9529c63e1941293b6404ea0de41a",
+      "roughness_texture": "roughness/season_winter.png",
+      "roughness_texture_sha256": "76f605d20a4c1af0cb4d37afd2fd50fad20dea202c133e987d2cb8c864c9065b",
+      "ink_mask": "ink_masks/season_winter.png",
+      "ink_mask_sha256": "582ac8124177a4222bcba8acba3b1131ffd8759fbbf38f0083a357c591c089cf",
+      "source_quad": [
+        [
+          614,
+          1102
+        ],
+        [
+          614,
+          1361
+        ],
+        [
+          802,
+          1361
+        ],
+        [
+          802,
+          1102
+        ]
+      ],
+      "usd": "tiles/season_winter.usda",
+      "blender_library": "blender_tiles/season_winter.blend"
+    }
+  ],
+  "scenes": {
+    "full": "mahjong_144.usda",
+    "catalog": "mahjong_42.usda"
+  },
+  "recess_depth_mm": 0.25,
+  "rounded_transition_width_mm": 0.1
+}

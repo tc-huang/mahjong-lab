@@ -1,0 +1,21 @@
+{
+  "python": "3.13.13",
+  "packages": {
+    "numpy": "2.2.6",
+    "Pillow": "12.3.0",
+    "scipy": "1.18.1",
+    "opencv-python": "5.0.0.93",
+    "shapely": "2.1.2"
+  },
+  "blender": "Blender 5.2.0 LTS",
+  "zstd": "1.5.7",
+  "source": "bundled source/Mahjong_eg_TW.jpg.part-{a,b,c}",
+  "passed": [
+    "42 texture sets",
+    "42 watertight recessed meshes",
+    "144 rigid-body composition",
+    "OpenUSD compliance",
+    "G back color",
+    "1 MiB per file"
+  ]
+}

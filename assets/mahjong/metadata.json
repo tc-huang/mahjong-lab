@@ -1,0 +1,21 @@
+{
+  "dimensions_mm_xyz": [
+    22.0,
+    29.0,
+    17.0
+  ],
+  "white_mm": 5.0,
+  "green_mm": 12.0,
+  "radius_mm": 1.0,
+  "face_direction": "+Z",
+  "origin": "geometric center",
+  "mass_g_provisional": 14.0,
+  "static_friction_provisional": 0.5,
+  "dynamic_friction_provisional": 0.4,
+  "visual_vertices": 3277,
+  "collision_vertices": 96,
+  "back_srgb": "#6A8F50",
+  "face_srgb": "#F3F3F1",
+  "recess_depth_mm": 0.25,
+  "rounded_transition_width_mm": 0.1
+}

@@ -1,0 +1,16 @@
+#usda 1.0
+(
+    defaultPrim = "Mahjong"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Mahjong" (
+    customData = {
+        string tileId = "flower_plum"
+        string tileLabel = "梅"
+    }
+    prepend references = @../recessed/flower_plum.usdc@
+)
+{
+}

@@ -1,0 +1,267 @@
+{
+  "dimensions_mm_xyz": [
+    22,
+    29,
+    17
+  ],
+  "recess_depth_mm": 0.25,
+  "rounded_transition_width_mm": 0.1,
+  "collision": "unchanged convex outer envelope",
+  "tiles": [
+    {
+      "id": "characters_1",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5196,
+      "surface_triangles": 10386
+    },
+    {
+      "id": "characters_2",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5471,
+      "surface_triangles": 10936
+    },
+    {
+      "id": "characters_3",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6372,
+      "surface_triangles": 12738
+    },
+    {
+      "id": "characters_4",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6530,
+      "surface_triangles": 13054
+    },
+    {
+      "id": "characters_5",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6233,
+      "surface_triangles": 12460
+    },
+    {
+      "id": "characters_6",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6477,
+      "surface_triangles": 12948
+    },
+    {
+      "id": "characters_7",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6363,
+      "surface_triangles": 12720
+    },
+    {
+      "id": "characters_8",
+      "artwork_scale": 1.0,
+      "surface_vertices": 4941,
+      "surface_triangles": 9876
+    },
+    {
+      "id": "characters_9",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5813,
+      "surface_triangles": 11620
+    },
+    {
+      "id": "dots_1",
+      "artwork_scale": 0.981740315359159,
+      "surface_vertices": 12816,
+      "surface_triangles": 25626
+    },
+    {
+      "id": "dots_2",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5040,
+      "surface_triangles": 10074
+    },
+    {
+      "id": "dots_3",
+      "artwork_scale": 0.981740315359159,
+      "surface_vertices": 6830,
+      "surface_triangles": 13654
+    },
+    {
+      "id": "dots_4",
+      "artwork_scale": 1.0,
+      "surface_vertices": 7174,
+      "surface_triangles": 14342
+    },
+    {
+      "id": "dots_5",
+      "artwork_scale": 1.0,
+      "surface_vertices": 8524,
+      "surface_triangles": 17042
+    },
+    {
+      "id": "dots_6",
+      "artwork_scale": 1.0,
+      "surface_vertices": 10474,
+      "surface_triangles": 20942
+    },
+    {
+      "id": "dots_7",
+      "artwork_scale": 0.9841192138794903,
+      "surface_vertices": 11597,
+      "surface_triangles": 23188
+    },
+    {
+      "id": "dots_8",
+      "artwork_scale": 1.0,
+      "surface_vertices": 12413,
+      "surface_triangles": 24820
+    },
+    {
+      "id": "dots_9",
+      "artwork_scale": 0.9734028179888052,
+      "surface_vertices": 13399,
+      "surface_triangles": 26792
+    },
+    {
+      "id": "bamboo_1",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6977,
+      "surface_triangles": 13948
+    },
+    {
+      "id": "bamboo_2",
+      "artwork_scale": 1.0,
+      "surface_vertices": 3510,
+      "surface_triangles": 7014
+    },
+    {
+      "id": "bamboo_3",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5539,
+      "surface_triangles": 11072
+    },
+    {
+      "id": "bamboo_4",
+      "artwork_scale": 1.0,
+      "surface_vertices": 7151,
+      "surface_triangles": 14296
+    },
+    {
+      "id": "bamboo_5",
+      "artwork_scale": 1.0,
+      "surface_vertices": 8368,
+      "surface_triangles": 16730
+    },
+    {
+      "id": "bamboo_6",
+      "artwork_scale": 1.0,
+      "surface_vertices": 10766,
+      "surface_triangles": 21526
+    },
+    {
+      "id": "bamboo_7",
+      "artwork_scale": 0.9882454998915636,
+      "surface_vertices": 9651,
+      "surface_triangles": 19296
+    },
+    {
+      "id": "bamboo_8",
+      "artwork_scale": 1.0,
+      "surface_vertices": 11557,
+      "surface_triangles": 23108
+    },
+    {
+      "id": "bamboo_9",
+      "artwork_scale": 0.9800272420962076,
+      "surface_vertices": 12549,
+      "surface_triangles": 25092
+    },
+    {
+      "id": "wind_east",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5157,
+      "surface_triangles": 10308
+    },
+    {
+      "id": "wind_south",
+      "artwork_scale": 1.0,
+      "surface_vertices": 4668,
+      "surface_triangles": 9330
+    },
+    {
+      "id": "wind_west",
+      "artwork_scale": 1.0,
+      "surface_vertices": 4128,
+      "surface_triangles": 8250
+    },
+    {
+      "id": "wind_north",
+      "artwork_scale": 1.0,
+      "surface_vertices": 3287,
+      "surface_triangles": 6568
+    },
+    {
+      "id": "dragon_red",
+      "artwork_scale": 1.0,
+      "surface_vertices": 2757,
+      "surface_triangles": 5508
+    },
+    {
+      "id": "dragon_green",
+      "artwork_scale": 1.0,
+      "surface_vertices": 5422,
+      "surface_triangles": 10838
+    },
+    {
+      "id": "dragon_white",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6927,
+      "surface_triangles": 13848
+    },
+    {
+      "id": "flower_plum",
+      "artwork_scale": 1.0,
+      "surface_vertices": 9290,
+      "surface_triangles": 18574
+    },
+    {
+      "id": "flower_orchid",
+      "artwork_scale": 1.0,
+      "surface_vertices": 6191,
+      "surface_triangles": 12376
+    },
+    {
+      "id": "flower_chrysanthemum",
+      "artwork_scale": 1.0,
+      "surface_vertices": 9111,
+      "surface_triangles": 18216
+    },
+    {
+      "id": "flower_bamboo",
+      "artwork_scale": 1.0,
+      "surface_vertices": 7989,
+      "surface_triangles": 15972
+    },
+    {
+      "id": "season_spring",
+      "artwork_scale": 1.0,
+      "surface_vertices": 12355,
+      "surface_triangles": 24704
+    },
+    {
+      "id": "season_summer",
+      "artwork_scale": 1.0,
+      "surface_vertices": 8316,
+      "surface_triangles": 16626
+    },
+    {
+      "id": "season_autumn",
+      "artwork_scale": 1.0,
+      "surface_vertices": 12893,
+      "surface_triangles": 25780
+    },
+    {
+      "id": "season_winter",
+      "artwork_scale": 1.0,
+      "surface_vertices": 10580,
+      "surface_triangles": 21154
+    }
+  ],
+  "artwork_source": "https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg",
+  "artwork_author": "Cangjie6",
+  "artwork_license": "CC-BY-SA-4.0"
+}
