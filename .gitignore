@@ -223,3 +223,6 @@ __marimo__/
 # Training artifacts (model checkpoints, rollout videos, logs)
 outputs/
 wandb/
+
+# Recorded datasets stay local
+/dataset/
