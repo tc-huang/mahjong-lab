@@ -65,19 +65,21 @@ other scripts are its steps.
 
 ## Newton viewers, recording and training
 
-| Script                       | Runs on   | Does                                                             | Guide                                                                 |
-| ---------------------------- | --------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image     | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                    | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                     | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
-| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset            | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| Script                       | Runs on   | Does                                                                   | Guide                                                                 |
+| ---------------------------- | --------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image           | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image       | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                          | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                           | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
+| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset                  | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `benchmark_newton_levels.sh` | host      | runs the L3a to L6 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 
 ## README GIFs
 
 Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
 
-| Script           | Runs on              | Does                                         |
-| ---------------- | -------------------- | -------------------------------------------- |
-| `record_page.py` | Playwright container | records a web viewer page into a `.webm`     |
-| `to_gif.sh`      | host, ffmpeg         | turns a clip into a GIF under the 1 MB limit |
+| Script                  | Runs on                    | Does                                                           |
+| ----------------------- | -------------------------- | -------------------------------------------------------------- |
+| `record_page.py`        | Playwright container       | records a web viewer page into a `.webm`                       |
+| `record_newton_view.sh` | host, Playwright container | records a Newton viewer from one of its camera presets         |
+| `to_gif.sh`             | host, ffmpeg               | turns a clip into a GIF under the 1 MB limit, sped up if asked |

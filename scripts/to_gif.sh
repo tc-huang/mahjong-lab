@@ -3,8 +3,10 @@
 # Converts a recorded clip into a looping GIF small enough for the repo's
 # 1 MB pre-commit limit.
 #
-# Usage: to_gif.sh INPUT OUTPUT.gif START_SECONDS DURATION_SECONDS [WIDTH] [FPS] [CROP]
-#   CROP is an ffmpeg crop spec, w:h:x:y, applied before scaling.
+# Usage: to_gif.sh INPUT OUTPUT.gif START_SECONDS DURATION_SECONDS [WIDTH] [FPS] [CROP] [SPEED]
+#   CROP is an ffmpeg crop spec, w:h:x:y, applied before scaling; "" for none.
+#   SPEED plays the clip that many times faster; DURATION_SECONDS is of the
+#   clip, before the speed-up.
 
 set -euo pipefail
 
@@ -15,8 +17,9 @@ dur="$4"
 width="${5:-640}"
 fps="${6:-10}"
 crop="${7:-}"
+speed="${8:-1}"
 
-filters="fps=${fps}"
+filters="setpts=PTS/${speed},fps=${fps}"
 if [[ -n "${crop}" ]]; then
   filters="crop=${crop},${filters}"
 fi

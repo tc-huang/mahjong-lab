@@ -62,19 +62,21 @@
 
 ## Newton viewer、錄製與訓練
 
-| 腳本                         | 執行環境  | 用途                                               | 說明文件                                                                   |
-| ---------------------------- | --------- | -------------------------------------------------- | -------------------------------------------------------------------------- |
-| `newton_view.sh`             | host      | 在 Newton CPU image 中啟動燈箱或麻將 viewer        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
-| `record_pick_place.sh`       | host      | 在 Newton CPU image 中錄製腳本化的夾取放置 episode | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
-| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD            | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
-| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面                          | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)              |
-| `train_lerobot.sh`           | host      | 用本機資料集訓練 LeRobot ACT 或 PI0 policy         | [README](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
+| 腳本                         | 執行環境  | 用途                                                 | 說明文件                                                                   |
+| ---------------------------- | --------- | ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| `newton_view.sh`             | host      | 在 Newton CPU image 中啟動燈箱或麻將 viewer          | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `record_pick_place.sh`       | host      | 在 Newton CPU image 中錄製腳本化的夾取放置 episode   | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD              | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面                            | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)              |
+| `train_lerobot.sh`           | host      | 用本機資料集訓練 LeRobot ACT 或 PI0 policy           | [README](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
+| `benchmark_newton_levels.sh` | host      | headless 跑 L3a 到 L6 的 scripted policy，印出成功率 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)         |
 
 ## README 中的 GIF
 
 說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
 
-| 腳本             | 執行環境             | 用途                           |
-| ---------------- | -------------------- | ------------------------------ |
-| `record_page.py` | Playwright container | 把 web viewer 頁面錄成 `.webm` |
-| `to_gif.sh`      | host、ffmpeg         | 把影片片段轉成 1 MB 以內的 GIF |
+| 腳本                    | 執行環境                   | 用途                                   |
+| ----------------------- | -------------------------- | -------------------------------------- |
+| `record_page.py`        | Playwright container       | 把 web viewer 頁面錄成 `.webm`         |
+| `record_newton_view.sh` | host、Playwright container | 用 Newton viewer 的其中一個視角錄影    |
+| `to_gif.sh`             | host、ffmpeg               | 把影片片段轉成 1 MB 以內的 GIF，可加速 |
