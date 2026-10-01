@@ -132,6 +132,16 @@ python scripts/rebuild_mahjong.py \
 `check_mahjong_textures.py` 使用 Pillow、NumPy，保留四張核准輪廓的 IoU 測試。
 四支檢查程式都可用 `--output` 指定待測資產目錄。
 
+`check_mahjong_rebuild.py` 不在入口流程內。重建到獨立目錄後，用它比對兩次建置，通常是拿正式資產當基準；
+比對不受 USD 內部識別資料影響：每種牌面的貼圖、粗糙度與字漆遮罩位元組，以及顯示與碰撞網格的頂點、面、法線、UV 與材質分區。
+背面顏色刻意不比，由 `check_mahjong_set.py` 檢查。同樣需要具備 `pxr` 的 Python：
+
+```sh
+/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 \
+  scripts/check_mahjong_rebuild.py \
+  --reference assets/objects/mahjong --rebuilt /absolute/path/to/empty-output
+```
+
 ## 已清理的試作
 
 已退役的配色比較、早期字型試作、兩張凹刻試作、舊字型與其專用程式不屬於正式重建流程。

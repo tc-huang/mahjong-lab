@@ -1,0 +1,80 @@
+# scripts
+
+[English](README.md) | 繁體中文
+
+獨立工具，一律在 repository 根目錄執行。它們不和 `src/` 共用任何 import，
+而且各自使用不同的 interpreter：
+
+- **uv**：有 PEP 723 標頭（`# /// script`）的檔案，以 `uv run scripts/<name>.py`
+  執行，Python 3.13。uv 會安裝標頭列出的套件。
+- **Blender**：`blender --background --factory-startup --python scripts/<name>.py`。
+- **mahjong env**：既有的隔離 Python 3.13 環境，套件依 `requirements-mahjong.txt`。
+- **`pxr` Python**：含 OpenUSD `pxr` 的 Python，例如 Blender 內建的 Python。
+- **Isaac Sim**：在 Isaac Sim container 內的 `/isaac-sim/python.sh`。
+- **host**：shell script，在 host 上用 Docker 或 ffmpeg 執行。
+
+何時執行、怎麼執行，請看每張表標示的說明文件。
+
+## SO follower 機械手臂
+
+說明文件：[assets/robots/so_follower](../assets/robots/so_follower/README_zh_hant.md)。
+
+| 腳本                   | 執行環境 | 用途                                                                |
+| ---------------------- | -------- | ------------------------------------------------------------------- |
+| `fetch_so_arm.py`      | uv       | 下載固定版本的 upstream 輸入到 `assets/robots/so_follower/upstream` |
+| `build_so_follower.py` | uv       | 建立裝上 12 V 伺服參數與 Vinmooog 腕部 webcam 的手臂                |
+| `check_so_follower.py` | uv       | 重新量測 upstream 網格，檢查 mount 與 webcam 的配合                 |
+
+## 燈箱場景與其中物件
+
+說明文件：[assets/scenes/lightbox](../assets/scenes/lightbox/README_zh_hant.md)。
+
+| 腳本                         | 執行環境 | 用途                                               |
+| ---------------------------- | -------- | -------------------------------------------------- |
+| `fetch_bambu_pla_colors.py`  | uv       | 下載 Bambu Lab PLA 色票；因為是 AGPL-3.0，不進版控 |
+| `build_trays.py`             | uv       | 產生放置托盤的 STL 與 USD                          |
+| `build_rack.py`              | uv       | 產生麻將牌架的 STL 與 USD                          |
+| `build_c920.py`              | uv       | 繪製側邊的 Logitech C920 攝影機                    |
+| `build_lightbox.py`          | uv       | 產生燈箱、泡棉墊，以及使用它們的場景與預覽         |
+| `render_lightbox_blender.py` | Blender  | 用 Cycles 算出色彩準確的場景預覽                   |
+
+## 麻將牌
+
+說明文件：[assets/objects/mahjong](../assets/objects/mahjong/README_zh_hant.md)
+的「重建與檢查」。`rebuild_mahjong.py` 會跑完整個流程，其他腳本是其中的步驟。
+
+| 腳本                        | 執行環境     | 用途                                            |
+| --------------------------- | ------------ | ----------------------------------------------- |
+| `rebuild_mahjong.py`        | mahjong env  | 離線重建並檢查全部麻將資產                      |
+| `extract_mahjong_faces.py`  | mahjong env  | 從原始照片擷取 42 種牌面，產生貼圖              |
+| `prepare_mahjong_recess.py` | mahjong env  | 產生凹刻字形網格                                |
+| `build_mahjong_set.py`      | Blender      | 寫出各牌面的 USD 與 144 張牌的場景              |
+| `build_mahjong.py`          | Blender      | 建立單張牌；也是其他 Blender 腳本 import 的模組 |
+| `render_mahjong_gloss.py`   | Blender      | 算出字漆光澤特寫                                |
+| `check_mahjong.py`          | `pxr` Python | 檢查單張牌的 USD                                |
+| `check_mahjong_set.py`      | `pxr` Python | 檢查牌數、貼圖引用與 USD 組合                   |
+| `check_mahjong_recess.py`   | `pxr` Python | 檢查 42 種凹刻網格與碰撞體                      |
+| `check_mahjong_textures.py` | mahjong env  | 用核准輪廓檢查貼圖                              |
+| `check_mahjong_rebuild.py`  | `pxr` Python | 比對兩次建置結果，不在重建流程內                |
+| `mahjong_config.py`         | （模組）     | 色票、牌組清單與裁切座標                        |
+| `mahjong_recess_mesh.py`    | （模組）     | 在 Blender 中把凹刻面片接到牌身                 |
+| `requirements-mahjong.txt`  |              | mahjong env 的套件版本                          |
+
+## Newton viewer、錄製與訓練
+
+| 腳本                         | 執行環境  | 用途                                               | 說明文件                                                                   |
+| ---------------------------- | --------- | -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `newton_view.sh`             | host      | 在 Newton CPU image 中啟動燈箱或麻將 viewer        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `record_pick_place.sh`       | host      | 在 Newton CPU image 中錄製腳本化的夾取放置 episode | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD            | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                  |
+| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面                          | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)              |
+| `train_lerobot.sh`           | host      | 用本機資料集訓練 LeRobot ACT 或 PI0 policy         | [README](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
+
+## README 中的 GIF
+
+說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
+
+| 腳本             | 執行環境             | 用途                           |
+| ---------------- | -------------------- | ------------------------------ |
+| `record_page.py` | Playwright container | 把 web viewer 頁面錄成 `.webm` |
+| `to_gif.sh`      | host、ffmpeg         | 把影片片段轉成 1 MB 以內的 GIF |

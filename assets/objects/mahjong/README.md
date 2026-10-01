@@ -251,6 +251,20 @@ Python with `pxr`. `check_mahjong_textures.py` uses Pillow and NumPy and keeps
 the IoU test against the four approved outlines. All four checks take
 `--output` to point at the asset directory under test.
 
+`check_mahjong_rebuild.py` is not part of the entry point. After a rebuild into
+a separate directory, it compares that build with another one, usually the
+official assets, independent of USD's internal identifiers: per face, the
+texture, roughness and ink mask bytes, and the visual and collision meshes'
+points, faces, normals, UVs and material partitions. The back color is left
+out on purpose, since `check_mahjong_set.py` checks it. It also needs a Python
+with `pxr`:
+
+```sh
+/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 \
+  scripts/check_mahjong_rebuild.py \
+  --reference assets/objects/mahjong --rebuilt /absolute/path/to/empty-output
+```
+
 ## Removed prototypes
 
 The retired color comparisons, early font prototypes, two recess prototypes,

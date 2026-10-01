@@ -1,0 +1,83 @@
+# scripts
+
+English | [繁體中文](README_zh_hant.md)
+
+Standalone tools, run from the repository root. They share no imports with
+`src/`, and they run on different interpreters:
+
+- **uv**: files with a PEP 723 header (`# /// script`), as
+  `uv run scripts/<name>.py`, Python 3.13. uv installs what the header lists.
+- **Blender**: `blender --background --factory-startup --python scripts/<name>.py`.
+- **mahjong env**: an existing isolated Python 3.13 environment with
+  `requirements-mahjong.txt`.
+- **`pxr` Python**: a Python with OpenUSD's `pxr`, such as Blender's bundled
+  Python.
+- **Isaac Sim**: `/isaac-sim/python.sh`, inside the Isaac Sim container.
+- **host**: shell scripts, on the host with Docker or ffmpeg.
+
+The guide named in each table explains when and how to run each script.
+
+## SO follower arm
+
+Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
+
+| Script                 | Runs on | Does                                                                         |
+| ---------------------- | ------- | ---------------------------------------------------------------------------- |
+| `fetch_so_arm.py`      | uv      | fetches the pinned upstream inputs into `assets/robots/so_follower/upstream` |
+| `build_so_follower.py` | uv      | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
+| `check_so_follower.py` | uv      | re-measures the upstream meshes and checks how the mount and webcam fit      |
+
+## Light box scenes and their objects
+
+Guide: [assets/scenes/lightbox](../assets/scenes/lightbox/README.md).
+
+| Script                       | Runs on | Does                                                                          |
+| ---------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `fetch_bambu_pla_colors.py`  | uv      | fetches Bambu Lab PLA colors, gitignored for their AGPL-3.0                   |
+| `build_trays.py`             | uv      | builds the placement trays as STL and USD                                     |
+| `build_rack.py`              | uv      | builds the mahjong rack as STL and USD                                        |
+| `build_c920.py`              | uv      | draws the Logitech C920 side camera                                           |
+| `build_lightbox.py`          | uv      | builds the light box, the foam pad, and the scenes and previews that use them |
+| `render_lightbox_blender.py` | Blender | renders color-true previews of the scenes with Cycles                         |
+
+## Mahjong tiles
+
+Guide: [assets/objects/mahjong](../assets/objects/mahjong/README.md), section
+"Rebuilding and checking". `rebuild_mahjong.py` runs the whole pipeline; the
+other scripts are its steps.
+
+| Script                      | Runs on      | Does                                                              |
+| --------------------------- | ------------ | ----------------------------------------------------------------- |
+| `rebuild_mahjong.py`        | mahjong env  | rebuilds and checks every mahjong asset, offline                  |
+| `extract_mahjong_faces.py`  | mahjong env  | extracts the 42 faces from the source photo into textures         |
+| `prepare_mahjong_recess.py` | mahjong env  | builds the recessed glyph meshes                                  |
+| `build_mahjong_set.py`      | Blender      | writes the per-face USDs and the 144-tile scenes                  |
+| `build_mahjong.py`          | Blender      | builds one tile; also the module the other Blender scripts import |
+| `render_mahjong_gloss.py`   | Blender      | renders the ink gloss close-ups                                   |
+| `check_mahjong.py`          | `pxr` Python | checks one tile's USD                                             |
+| `check_mahjong_set.py`      | `pxr` Python | checks the inventory, texture references and compositions         |
+| `check_mahjong_recess.py`   | `pxr` Python | checks the 42 recessed meshes and their colliders                 |
+| `check_mahjong_textures.py` | mahjong env  | checks the textures against the approved outlines                 |
+| `check_mahjong_rebuild.py`  | `pxr` Python | compares two builds, outside the pipeline                         |
+| `mahjong_config.py`         | (module)     | palette, inventory and crop coordinates                           |
+| `mahjong_recess_mesh.py`    | (module)     | joins the recessed patches to the tile bodies, in Blender         |
+| `requirements-mahjong.txt`  |              | the mahjong env's package versions                                |
+
+## Newton viewers, recording and training
+
+| Script                       | Runs on   | Does                                                             | Guide                                                                 |
+| ---------------------------- | --------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image     | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                    | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                     | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
+| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset            | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+
+## README GIFs
+
+Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
+
+| Script           | Runs on              | Does                                         |
+| ---------------- | -------------------- | -------------------------------------------- |
+| `record_page.py` | Playwright container | records a web viewer page into a `.webm`     |
+| `to_gif.sh`      | host, ffmpeg         | turns a clip into a GIF under the 1 MB limit |
