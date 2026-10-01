@@ -190,26 +190,54 @@ gripper's `Max_Torque_Limit` at 500 of 1000. `SERVO` and
 `GRIPPER_TORQUE_FRACTION` in `scripts/build_so_follower.py` override the
 actuators and joints of `so101.usda` with:
 
-| Parameter          | Value           | Set on                       | Source                                                                        |
-| ------------------ | --------------- | ---------------------------- | ----------------------------------------------------------------------------- |
-| kp                 | 16.94 N m/rad   | actuator `gainPrm`/`biasPrm` | BAM's 12 V m1 fit, exported by `bam.to_mujoco --kp 16 --vin 12`               |
-| kv                 | 0               | actuator `biasPrm`           | `bam.to_mujoco` puts the back-EMF in the joint damping instead                |
-| damping            | 1.259 N m s/rad | joint                        | the same export: viscous friction plus kt² / R                                |
-| armature           | 0.0280 kg m²    | joint                        | the same export                                                               |
-| frictionloss       | 0.200 N m       | joint                        | the same export                                                               |
-| forcerange         | ±6.58 N m       | actuator, five arm joints    | the same export: 12 V × kt / R                                                |
-| forcerange gripper | ±3.29 N m       | actuator `gripper`           | half of the above, as LeRobot's `Max_Torque_Limit` 500 of 1000 on the gripper |
+| Parameter          | Value            | Set on                       | From m1                                                                       |
+| ------------------ | ---------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| kp                 | 18.2335 N m/rad  | actuator `gainPrm`/`biasPrm` | error_gain × error_gain_ratio × P × 12 V × kt / R                             |
+| kv                 | 0                | actuator `biasPrm`           | the back-EMF is in the joint damping instead                                  |
+| damping            | 1.2586 N m s/rad | joint                        | friction_viscous + kt² / R                                                    |
+| armature           | 0.028 kg m²      | joint                        | armature                                                                      |
+| frictionloss       | 0.2 N m          | joint                        | friction_base                                                                 |
+| forcerange         | ±6.3796 N m      | actuator, five arm joints    | max_pwm × 12 V × kt / R                                                       |
+| forcerange gripper | ±3.1898 N m      | actuator `gripper`           | half of the above, as LeRobot's `Max_Torque_Limit` 500 of 1000 on the gripper |
+| max_velocity       | 4.9398 rad/s     | `customData["servo"]` only   | max_velocity                                                                  |
+| command_delay      | 0.0041 s         | `customData["servo"]` only   | command_delay                                                                 |
 
-`newton:damping` gets the damping per degree, as the converter wrote it; the
-other `newton:` joint attributes get the same numbers as the `mjc:` ones.
+kt, R, error_gain_ratio and the rest are m1's fitted values, in `BAM_M1` in
+the build script; error_gain 0.166 and max_pwm 0.97 are `STS3215Actuator`'s
+constants in `bam/feetech/actuator.py` at the same commit. `newton:damping`
+gets the damping per degree, as the converter wrote it; the other `newton:`
+joint attributes get the same numbers as the `mjc:` ones.
 `src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD
 drives.
 
-Reproduce the export in a checkout of Rhoban/bam at PR #20's `ca3b3a3`:
+### Mapping m1 onto MuJoCo
+
+`STS3215Actuator.compute_control` runs the firmware's proportional law on the
+duty cycle, and `VoltageControlledActuator.compute_torque` the motor:
 
 ```
-python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 --vin 12
+duty   = clip(error_gain × error_gain_ratio × P × (goal − q), ±max_pwm)
+torque = kt × (12 V × duty − kt × q̇) / R
 ```
+
+Below saturation that is a torque of kp × (goal − q) − (kt² / R) × q̇, with kp
+as in the table, and saturated, ±max_pwm × 12 V × kt / R, the forcerange. A
+MuJoCo position actuator with that kp and forcerange, and the kt² / R in the
+joint damping, is the same law.
+
+BAM's own `python -m bam.to_mujoco --kp 16 --vin 12` at `ca3b3a3` gives kp
+16.94 and forcerange 6.58, which this arm used before. Its
+`voltage_controlled_to_mujoco` differs from the law above in two places: it
+multiplies kp by max_pwm, which is a clip and not a gain, and leaves out
+error_gain_ratio, which `compute_control` multiplies in; and it leaves max_pwm
+out of the forcerange. Its damping, armature and frictionloss agree.
+
+Two parts of m1 have no MuJoCo counterpart. The firmware moves an internal
+goal toward the commanded one at most at max_velocity, and the command takes
+command_delay to arrive. `Sim` in `src/env/lightbox/newton/scene.py` applies
+both from `customData["servo"]`: the rate limit at every substep, and the
+delay rounded to whole substeps, one at 240 Hz. m1's q_offset is the encoder
+offset of the fitted servo and is left out.
 
 ### Why these
 
@@ -217,13 +245,14 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
   to pendulum recordings. PR #20 adds a fit of the STS3215 12 V from 97
   recordings (tip masses 0.21 to 0.61 kg, firmware P 4 to 32) and publishes
   the recordings. It is the only source found that measured the 12 V version.
-- **m1.** It is the model `bam.to_mujoco` exports exactly; for the others it
-  warns that they cannot be, since MuJoCo joints have only Coulomb and viscous
-  friction.
+- **m1.** Its friction is a constant Coulomb and viscous term, which MuJoCo
+  joints have; `bam.to_mujoco` warns that the other models cannot be mapped
+  exactly, since their friction depends on the load.
 - **P 16.** LeRobot's default. kp scales with P: at the servo's factory 32 it
-  would be 33.9.
-- **The same method as TheRobotStudio's original kp 17.8**, which came from
-  BAM's 7.4 V fit (below), here with the 12 V fit and P 16.
+  would be 36.5.
+- **The same source as TheRobotStudio's original kp 17.8**, which came from
+  `bam.to_mujoco` of BAM's 7.4 V fit (below), here with the 12 V fit, P 16 and
+  the two corrections above.
 
 ### What was not used
 
@@ -236,17 +265,18 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ### Limits
 
-- `bam.to_mujoco` is an approximation, and BAM marks it deprecated. A MuJoCo
-  position actuator has no firmware rate limit (4.9 rad/s in this fit), no
-  command delay (4 to 6 ms in the 12 V fits) and no saturating duty cycle.
+- The mapping is exact for m1 only up to what lives outside the USD: the rate
+  limit and the delay are applied by `Sim`, so another simulator loading this
+  arm gets neither. BAM marks `bam.to_mujoco` deprecated in favor of running
+  its model at every step.
 - PR #20's m1 friction (0.19999) and position offset (−0.09999) sit at the
   fit's bounds of 0.2 and ±0.1. The friction is a lower limit; a refit with
   wider bounds may raise it.
 - BAM records with D 0 (`bam/feetech/record.py` writes `D_Coefficient` 0);
   LeRobot runs D 32, which nothing here models.
 - The fit is of someone else's servos; this arm's may differ.
-- forcerange 6.58 N m is the model's 12 V × kt / R. It is above the C047
-  datasheet's stall torque of 30 kg cm (2.94 N m), as quoted by
+- forcerange 6.38 N m is the model's max_pwm × 12 V × kt / R. It is above the
+  C047 datasheet's stall torque of 30 kg cm (2.94 N m), as quoted by
   `calc_actuator_model.py`.
 - On the gripper only `Max_Torque_Limit` is modeled; LeRobot's
   `Protection_Current` 250 and `Overload_Torque` 25 % are not.
@@ -257,17 +287,24 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 Measured on 2026-10-01 in the `isaaclab3-newton-cpu:c9f9e22` image, with
 `src/env/lightbox/newton/scene.py`'s scene. Newton's MuJoCo model gets every
-value above. Holding the zero pose for 2 s, `shoulder_lift` sags 2.05°,
-`elbow_flex` 1.69° and `wrist_flex` 0.38°, and the arm's bodies move up to
-16.9 mm. That is above the 2 mm limit of `env.lightbox.newton.scene
---headless`. The scripted policies assume the arm reaches its IK targets:
-pick-and-place and the rack each failed 5 of 5 episodes at seed 0. They need
-targets that make up for the sag before they record data again.
+value above. With the zero pose as its goal for 2 s, `shoulder_lift` sags
+1.93°, `elbow_flex` 1.59° and `wrist_flex` 0.36°, and the arm's bodies move
+up to 15.9 mm: the servo has no integral term, so it holds short of its goal
+by the load over kp. On the real arm too, then, a goal is not where the arm
+ends up.
 
-For comparison, the same arm with Menagerie's servo parameters moved
-0.33 mm, and the scene check and all four scripted policies (pick-and-place,
-standing the tile, the hand of two and the rack) passed, 20 of 20 episodes
-each at seed 0.
+The scripted policies plan the joint positions they want and send goals that
+make up for the difference, as a policy on the real arm can:
+`ServoFeedforward` in `scene.py` adds to each goal the model's gravity torque
+and the back-EMF damping times the planned velocity, over kp. With it the arm
+holds the zero pose to 0.09 mm, under the 2 mm limit of `env.lightbox.newton.scene
+--headless`, and tracks moving goals to about 1° a joint. What it cannot know
+is the sign of the friction, up to 0.2 N m over kp, about 0.6° a joint, or the
+contact loads; the policies leave margin for those (see
+`assets/scenes/lightbox/README.md`).
+
+For comparison, Menagerie's kp 998.22 holds the zero pose to 0.33 mm with the
+pose itself as the goal, which no STS3215 at P 16 does.
 
 ## Models available
 

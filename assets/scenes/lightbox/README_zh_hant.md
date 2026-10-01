@@ -38,7 +38,7 @@ bash scripts/newton_view.sh rack --task pick              # watch one tile picke
 bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
 ```
 
-要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:c9f9e22` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
+要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:c9f9e22` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂在目標經 `ServoFeedforward` 補償後維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
 
 | 檔案                                   | 內容                                                                               |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 手臂的位置是從它 base link 的 bounding box 算出來的，所以底板會貼在燈箱底板上，而不是陷進去 2.4 mm。
 
-手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架。下面的 scripted policy 是在 Menagerie 的支架上調好的；換成 webcam 之後，每個 policy 在 seed 0 下都 20 個 episode 全數成功。
+手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架，並用 LeRobot 驅動下的 STS3215 伺服馬達參數取代 Menagerie 偏硬的參數。下面的 scripted policy 是在 Menagerie 的支架和伺服參數上調好的。換成 webcam、STS3215 伺服馬達並加上 `ServoFeedforward` 之後，pick-and-place 和立牌的結果如下文。在 seed 0 下用 `scripts/benchmark_newton_levels.sh` 各跑 100 個 episode：兩種托盤、立牌，以及只放紅中的牌架（`--task rack_one`）都是 100 個全部成功，紅中、青發都放進牌架則是 99 個成功。兩張牌的手牌在 5 個 episode 的檢查中只有 1 個成功，間隙 3.5 到 4.3 mm，超過 3 mm 的上限。下文中兩張牌的手牌、牌架和從多張牌中挑選的其他結果，都是在偏硬的伺服參數下量的。
 
 ## 材質與室內光
 
@@ -197,17 +197,23 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 ## Scripted pick-and-place policy
 
-`src/env/lightbox/newton/pick_place.py` 把牌以隨機位置和 yaw 放到墊子上，再用 scripted policy 把它夾起來放進托盤。policy 從模擬器讀取牌和托盤的姿勢，輸出六個關節的位置目標，順序是 `shoulder_pan`、`shoulder_lift`、`elbow_flex`、`wrist_flex`、`wrist_roll`、`gripper`。
+`src/env/lightbox/newton/pick_place.py` 把牌以隨機位置和 yaw 放到墊子上，再用 scripted policy 把它夾起來放進托盤。policy 從模擬器讀取牌和托盤的姿勢，輸出六個伺服馬達的目標位置，順序是 `shoulder_pan`、`shoulder_lift`、`elbow_flex`、`wrist_flex`、`wrist_roll`、`gripper`。
 
 1. 在關節空間移動到墊子上方的預備姿勢，同時張開 gripper。
-2. 移到牌上方 4 cm，gripper 垂直朝下，夾爪橫跨牌 22 mm 的寬度，然後下降並閉合。
+2. 移到牌上方 4 cm，gripper 垂直朝下，夾爪在牌中心上方 5 mm 處橫跨牌 22 mm 的寬度，然後下降並閉合。
 3. 抬起，並讀取牌在手中實際的位置。
-4. 把牌帶到凹槽上方 2.5 cm，轉到讓牌的長邊和凹槽對齊，放到凹槽底面，夾爪張開約 3 mm，再退出。
+4. 把牌帶到凹槽上方 2.5 cm，轉到讓牌的長邊和凹槽對齊，降到凹槽底面下方 1.5 mm，活動夾爪往手指凹槽張開約 7 mm，再退出。
 
 IK 是在 solver 的 MuJoCo 模型上做 damped least squares。手臂的兩個限制影響了 script 的設計：
 
 - 在牌的高度從上往下夾時，最遠只到離 `shoulder_pan` 軸 0.25 m，懸停越高越近，因為 `wrist_flex` 會碰到極限。所以牌只在墊子離該軸 0.24 m 以內的區域取樣，大約是墊子靠近手臂的一半。托盤離軸 8 到 12 cm，需要上臂往後仰，所以在它上方懸停的高度比較低。
 - 在托盤上方時，腕部相機支架如果朝向底座，會撞到肩部外殼，所以 policy 會選讓它朝外的 gripper yaw。
+
+手臂的伺服馬達是 LeRobot 以 P 16 驅動的 STS3215（見 `assets/robots/so_follower/README_zh_hant.md` 的「伺服馬達」）：只有比例控制，kp 18.2 N m/rad，所以會停在目標前方，差距是負載除以 kp，碰到接觸時也會退讓。每個 scripted policy 都先規劃想要的關節位置，再送出經 `ServoFeedforward`（`scene.py`）補償的目標，也就是加上模型的重力扭矩和反電動勢 damping 再除以 kp，實體手臂上也能這樣做。剩下的是摩擦（每個關節最多約 0.6 度）和接觸，放牌的動作是針對這兩者設計的：
+
+- 托盤的手指凹槽在凹槽底面上方 4 mm 處有一道 ledge，所以指尖夾牌的位置必須高於這個高度。最初的寫法在牌中心夾取，指尖只在牌底上方 2.4 mm：夾爪會先落在 ledge 上，牌懸在底面上方 1.4 mm。之前偏硬的伺服馬達則是硬把它壓了下去。
+- 放牌時瞄準底面下方 1.5 mm，不論摩擦讓伺服馬達停在哪一側，都會把牌壓到底面上。
+- 夾爪只張開 3 mm 時，會拖動在凹槽間隙內轉動的牌，牌卡在兩個指尖之間，加上手臂柔軟會退讓，6 個 episode 中有 5 個把牌帶出托盤。張開 7 mm（gripper 目標 0.12 和 0.14 rad 都是 6 個全部成功，採用 0.13）時，指尖就能離開牌。超過約 0.15 rad，活動夾爪會碰到手指凹槽的後牆。
 
 `--headless` 會跑 20 個 episode，托盤姿勢也從 `tray_randomization` 取樣，並確認成功率達 90 %：
 
@@ -218,7 +224,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
-用 seed 0 和 1 時，在 `rect_5x3mm` 上 70 個 episode 全部放好；用 seed 2 時，在 `round_5mm`（`--tray round_5mm`）上 20 個全部放好。放手前牌都保持在離凹槽中心 1 mm 以內，放手後最後停在橫向偏離約 2 mm 處：活動夾爪張開時，牌會跟著它往側邊移，3 mm 的間隙吸收了這段位移。viewer 模式會在 `scene.usda` 預設的托盤位置上重複播放 episode。
+用 seed 0（20 個 episode）和 1（50 個）時，在 `rect_5x3mm` 上 70 個全部放好；用 seed 2 時，在 `round_5mm`（`--tray round_5mm`）上 20 個全部放好，每個 episode 的模擬時間是 7.3 到 9.2 秒。牌最後沿凹槽方向離中心 1.9 mm 以內、橫向 2.9 mm 以內：活動夾爪張開時，牌會跟著它往側邊移，3 mm 的間隙吸收了這段位移。viewer 模式會在 `scene.usda` 預設的托盤位置上重複播放 episode。
 
 ## 把牌立起來
 
@@ -245,7 +251,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.stand_tile --headless
 ```
 
-用 seed 0（20 個 episode）和 1（50 個）時，70 個全部成功立起，牌面朝向和手臂的偏差在 6.6 度以內，中心離目標在 12 mm 以內，中位數 2.3 mm；有 12 個 episode 需要先轉向。每個 episode 都建立自己的模擬，所以同一個 seed 會重現相同結果。
+用 seed 0（20 個 episode）和 1（50 個）時，70 個全部成功立起，牌面朝向和手臂的偏差在 7.7 度以內，中心離目標在 5.2 mm 以內，中位數分別是 3.7 和 3.2 mm；有 12 個 episode 需要先轉向。換成 STS3215 伺服馬達並加上 `ServoFeedforward` 之後，script 不需要修改。每個 episode 都建立自己的模擬，所以同一個 seed 會重現相同結果。
 
 ## 兩張牌的手牌
 

@@ -10,17 +10,19 @@ def Xform "so101" (
     customData = {
         dictionary servo = {
             double armature = 0.028
-            double damping = 1.259
-            double forcerange = 6.58
+            double command_delay = 0.0041
+            double damping = 1.2586
+            double forcerange = 6.3796
             double frictionloss = 0.2
             double gripper_torque_fraction = 0.5
-            double kp = 16.94
+            double kp = 18.2335
+            double max_velocity = 4.9398
         }
         dictionary sources = {
             string arm = "newton-physics/newton-assets robotstudio_so101/usd_structured/so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; referenced, not copied"
             string mount = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0"
             string mount_fitting = "the same directory's README.md and stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and cam_mount2.jpg at the same commit"
-            string servo = "Rhoban/bam pull request 20 at ca3b3a3, bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; exported with that commit's bam.to_mujoco at firmware P 16 and 12 V. Gripper torque from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py"
+            string servo = "Rhoban/bam pull request 20 at ca3b3a3, bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; that commit's STS3215Actuator control law at firmware P 16 and 12 V, mapped onto a MuJoCo position actuator. Gripper torque from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py"
             string webcam = "Amazon listing ASIN B0BG1YJWFN (Vinmooog), product drawing and specifications, read 2026-09-30; the model is drawn here"
         }
         dictionary wrist_camera = {
@@ -184,10 +186,10 @@ def Xform "so101" (
                                 over "wrist_roll"
                                 {
                                     uniform double mjc:armature = 0.028
-                                    uniform double mjc:damping = 1.259
+                                    uniform double mjc:damping = 1.2586
                                     uniform double mjc:frictionloss = 0.2
                                     float newton:armature = 0.028
-                                    float newton:damping = 0.021973696
+                                    float newton:damping = 0.021966714
                                     float newton:friction = 0.2
                                 }
 
@@ -196,10 +198,10 @@ def Xform "so101" (
                                     over "gripper"
                                     {
                                         uniform double mjc:armature = 0.028
-                                        uniform double mjc:damping = 1.259
+                                        uniform double mjc:damping = 1.2586
                                         uniform double mjc:frictionloss = 0.2
                                         float newton:armature = 0.028
-                                        float newton:damping = 0.021973696
+                                        float newton:damping = 0.021966714
                                         float newton:friction = 0.2
                                     }
                                 }
@@ -208,10 +210,10 @@ def Xform "so101" (
                             over "wrist_flex"
                             {
                                 uniform double mjc:armature = 0.028
-                                uniform double mjc:damping = 1.259
+                                uniform double mjc:damping = 1.2586
                                 uniform double mjc:frictionloss = 0.2
                                 float newton:armature = 0.028
-                                float newton:damping = 0.021973696
+                                float newton:damping = 0.021966714
                                 float newton:friction = 0.2
                             }
                         }
@@ -219,10 +221,10 @@ def Xform "so101" (
                         over "elbow_flex"
                         {
                             uniform double mjc:armature = 0.028
-                            uniform double mjc:damping = 1.259
+                            uniform double mjc:damping = 1.2586
                             uniform double mjc:frictionloss = 0.2
                             float newton:armature = 0.028
-                            float newton:damping = 0.021973696
+                            float newton:damping = 0.021966714
                             float newton:friction = 0.2
                         }
                     }
@@ -230,10 +232,10 @@ def Xform "so101" (
                     over "shoulder_lift"
                     {
                         uniform double mjc:armature = 0.028
-                        uniform double mjc:damping = 1.259
+                        uniform double mjc:damping = 1.2586
                         uniform double mjc:frictionloss = 0.2
                         float newton:armature = 0.028
-                        float newton:damping = 0.021973696
+                        float newton:damping = 0.021966714
                         float newton:friction = 0.2
                     }
                 }
@@ -241,10 +243,10 @@ def Xform "so101" (
                 over "shoulder_pan"
                 {
                     uniform double mjc:armature = 0.028
-                    uniform double mjc:damping = 1.259
+                    uniform double mjc:damping = 1.2586
                     uniform double mjc:frictionloss = 0.2
                     float newton:armature = 0.028
-                    float newton:damping = 0.021973696
+                    float newton:damping = 0.021966714
                     float newton:friction = 0.2
                 }
             }
@@ -271,50 +273,50 @@ def Xform "so101" (
     {
         over "shoulder_pan"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 6.58
-            uniform double mjc:forceRange:min = -6.58
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.3796
+            uniform double mjc:forceRange:min = -6.3796
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
 
         over "shoulder_lift"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 6.58
-            uniform double mjc:forceRange:min = -6.58
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.3796
+            uniform double mjc:forceRange:min = -6.3796
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
 
         over "elbow_flex"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 6.58
-            uniform double mjc:forceRange:min = -6.58
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.3796
+            uniform double mjc:forceRange:min = -6.3796
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
 
         over "wrist_flex"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 6.58
-            uniform double mjc:forceRange:min = -6.58
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.3796
+            uniform double mjc:forceRange:min = -6.3796
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
 
         over "wrist_roll"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 6.58
-            uniform double mjc:forceRange:min = -6.58
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.3796
+            uniform double mjc:forceRange:min = -6.3796
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
 
         over "gripper"
         {
-            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:forceRange:max = 3.29
-            uniform double mjc:forceRange:min = -3.29
-            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 3.1898
+            uniform double mjc:forceRange:min = -3.1898
+            uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
     }
 }

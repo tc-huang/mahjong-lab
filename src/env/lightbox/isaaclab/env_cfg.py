@@ -53,12 +53,13 @@ DECIMATION = 4
 # STS3215 12 V at LeRobot's P 16) as Isaac Lab PD drives: kp, the joint's
 # damping (the actuator has no kv), armature and the force range, half of it on
 # the gripper as LeRobot sets. MuJoCo's frictionloss (0.2 N m) has no match:
-# Isaac Lab's joint friction is a unitless PhysX coefficient.
-_KP = 16.94
-_KD = 1.259
-_ARMATURE = 0.0280
-_EFFORT_LIMIT = 6.58
-_GRIPPER_EFFORT_LIMIT = 6.58 * 0.5
+# Isaac Lab's joint friction is a unitless PhysX coefficient. Nor does the
+# firmware's rate limit and command delay, which Newton's Sim applies.
+_KP = 18.2335
+_KD = 1.2586
+_ARMATURE = 0.028
+_EFFORT_LIMIT = 6.3796
+_GRIPPER_EFFORT_LIMIT = 6.3796 * 0.5
 
 SO101_CFG = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(

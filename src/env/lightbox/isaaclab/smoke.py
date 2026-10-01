@@ -1,7 +1,9 @@
 """Load a mahjong task, hold the arm where it starts and let the tiles settle.
 
 Checks that the scene came up as the Newton examples expect: the arm keeps
-its pose under gravity and every tile rests on the pad. Takes Isaac Lab's
+its pose under gravity and every tile rests on the pad. The arm's goals are
+offset by the Newton examples' ServoFeedforward, as their policies send them:
+the STS3215 servos hold short of a goal by the load over kp. Takes Isaac Lab's
 launcher arguments (--device, --viz) and presets (physics=...), e.g.
 
     python -m env.lightbox.isaaclab.smoke --task Mahjong-L6-RackTwo-SO101-v0 \
@@ -18,6 +20,7 @@ import time
 from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
+import numpy as np
 import torch
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
@@ -64,6 +67,15 @@ def main():
         robot = scene["robot"]
         joints, _ = robot.find_joints(list(JOINTS), preserve_order=True)
         hold = as_torch(robot.data.joint_pos)[:, joints].clone()
+        from env.lightbox.newton.scene import ServoFeedforward, Sim, open_scene
+
+        feedforward = ServoFeedforward(Sim(open_scene()).solver.mj_model)
+        q = hold.cpu().numpy().astype(float)
+        goals = torch.tensor(
+            np.stack([feedforward(row, 0.0 * row) for row in q]),
+            dtype=hold.dtype,
+            device=hold.device,
+        )
         # InteractiveScene has no __iter__; iterating it indexes 0, 1, ...
         tiles = [name for name in scene.keys() if name.startswith("tile_")]  # noqa: SIM118
         arm_start = as_torch(robot.data.body_pos_w).clone()
@@ -73,7 +85,7 @@ def main():
         start = time.monotonic()
         for _ in range(steps):
             with torch.inference_mode():
-                env.step(hold)
+                env.step(goals)
         wall = time.monotonic() - start
 
         arm_drift = (as_torch(robot.data.body_pos_w) - arm_start).norm(dim=-1)
@@ -121,7 +133,7 @@ def main():
         sim = env.unwrapped.sim
         while args.hold and sim.is_headless_or_exist_active_visualizer():
             with torch.inference_mode():
-                env.step(hold)
+                env.step(goals)
     return 0 if ok else 1
 
 

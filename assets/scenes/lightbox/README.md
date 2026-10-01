@@ -46,7 +46,7 @@ To check the physics without a viewer, run
 `python -m env.lightbox.newton.scene --headless` in the
 `isaaclab3-newton-cpu:c9f9e22` image, with `PYTHONPATH` set to `src/`. It
 simulates 2 s with Newton's MuJoCo solver and asserts that the arm holds its
-pose and the tile stays on the pad, that both cameras render and see what they
+pose, with goals offset by `ServoFeedforward`, and the tile stays on the pad, that both cameras render and see what they
 should, then drops the tile into each tray on and off target and asserts the
 outcome of `tile_seated()`. Pass `--tray round_5mm` to the viewer to show the
 round tray.
@@ -89,9 +89,16 @@ base plate rests on the box floor instead of sinking 2.4 mm into it.
 
 The arm is [`assets/robots/so_follower`](../../robots/so_follower/README.md): the SO-101
 model that stands for the real SO-100 here, with a Vinmooog webcam on The Robot Studio's wrist mount for
-it instead of Menagerie's camera mount. The scripted policies below were
-tuned on Menagerie's mount; with the webcam, each passed 20 of 20 episodes
-at seed 0.
+it instead of Menagerie's camera mount, and the STS3215 servos as LeRobot
+runs them instead of Menagerie's stiff ones. The scripted policies below were
+tuned on Menagerie's mount and servos. With the webcam, the STS3215 servos and
+`ServoFeedforward`, pick-and-place and standing the tile pass as reported
+below. At seed 0, `scripts/benchmark_newton_levels.sh` seated or set the tile
+in 100 of 100 episodes for both trays, standing it up and the rack with the
+red dragon alone (`--task rack_one`), and in 99 of 100 for the rack with both
+dragons. In a check of 5 episodes, the hand of two passed 1, its gap 3.5 to
+4.3 mm against the 3 mm limit. The other results reported for the hand, the
+rack and picking out of several are from the stiff servos.
 
 ## Materials and room light
 
@@ -444,16 +451,17 @@ frustums in the scene, and refresh them twice per simulated second.
 `src/env/lightbox/newton/pick_place.py` drops the tile at a random position and yaw
 on the pad, then picks it up and seats it in the tray with a scripted policy.
 The policy reads the tile and tray poses from the simulator and outputs the six
-joint position targets, in the order `shoulder_pan`, `shoulder_lift`,
+servo goal positions, in the order `shoulder_pan`, `shoulder_lift`,
 `elbow_flex`, `wrist_flex`, `wrist_roll`, `gripper`.
 
 1. Move in joint space to a ready pose above the pad, opening the gripper.
 2. Move 4 cm above the tile, the gripper pointing straight down and its jaws
-   across the tile's 22 mm width, then descend and close.
+   across the tile's 22 mm width 5 mm above its center, then descend and
+   close.
 3. Lift, and read where the tile actually sits in the hand.
 4. Carry it 2.5 cm above the pocket, turned so its long side lies along the
-   pocket, lower it onto the pocket floor, open the jaws by about 3 mm, and
-   back out.
+   pocket, lower it to 1.5 mm below the pocket floor, open the moving jaw by
+   about 7 mm into the finger relief, and back out.
 
 IK is damped least squares on the solver's MuJoCo model. Two limits of the
 arm shape the script:
@@ -466,6 +474,27 @@ arm shape the script:
 - Over the tray, the wrist camera mount hits the shoulder housing if it faces
   the base, so the policy picks the gripper yaw that turns it outward.
 
+The arm's servos are the STS3215 at LeRobot's P 16 (see
+`assets/robots/so_follower/README.md`, "Servos"): proportional only, kp
+18.2 N m/rad, so they hold short of a goal by the load over kp and give way to
+contact. Every scripted policy plans the joint positions it wants and sends
+goals offset by `ServoFeedforward` (`scene.py`), the model's gravity torque and
+back-EMF damping over kp, as it could on the real arm. That leaves the
+friction, up to about 0.6 degrees a joint, and the contacts, and the place is
+written for them:
+
+- The tray's finger reliefs end at a ledge 4 mm above the pocket floor, so the
+  fingertips must hold the tile higher than that. Grasped at its center, as
+  first written, they held it 2.4 mm up: the jaws came down on the ledges and
+  the tile hung 1.4 mm above the floor. Stiff servos had pushed it past them.
+- The place aims 1.5 mm below the floor so that the servos press the tile
+  onto it, whichever way their friction holds them.
+- Opened by 3 mm, the jaws dragged the tile, turned in the pocket's
+  clearance, and it stayed wedged between the fingertips as the soft arm gave
+  way; 5 of 6 episodes carried it out of the tray. Opened by 7 mm (gripper
+  goal 0.12 and 0.14 rad, 6 of 6 each; 0.13 is used) the fingertips clear it.
+  Past about 0.15 rad the moving jaw would reach the relief's back wall.
+
 `--headless` runs 20 episodes, also drawing the tray pose from
 `tray_randomization`, and asserts a 90 % success rate:
 
@@ -476,12 +505,12 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
-With seeds 0 and 1 it seated 70 of 70 episodes on `rect_5x3mm`, and with seed
-2, 20 of 20 on `round_5mm` (`--tray round_5mm`). The tile is held to within
-1 mm of the pocket center until it is let go, then ends up about 2 mm across
-from it: as the moving jaw opens, the tile follows it sideways, and the 3 mm
-clearance takes that up. The viewer mode loops episodes with the tray where
-`scene.usda` puts it.
+With seeds 0 (20 episodes) and 1 (50) it seated 70 of 70 on `rect_5x3mm`,
+and with seed 2, 20 of 20 on `round_5mm` (`--tray round_5mm`), in 7.3 to 9.2 s
+of simulated time each. The tile ends within 1.9 mm of the pocket center along
+the pocket and 2.9 mm across it: as the moving jaw opens, the tile follows it
+sideways, and the 3 mm clearance takes that up. The viewer mode loops episodes
+with the tray where `scene.usda` puts it.
 
 ## Standing the tile up
 
@@ -539,9 +568,10 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 ```
 
 With seeds 0 (20 episodes) and 1 (50) it stood the tile up in 70 of 70, the
-face within 6.6 degrees of the arm and the center within 12 mm of the target,
-2.3 mm in the median; 12 episodes needed a turn first. Each episode builds its
-own simulation, so a seed replays the same.
+face within 7.7 degrees of the arm and the center within 5.2 mm of the
+target, 3.7 and 3.2 mm in the medians; 12 episodes needed a turn first. With
+the STS3215 servos and `ServoFeedforward` the script needed no change. Each
+episode builds its own simulation, so a seed replays the same.
 
 ## A hand of two
 

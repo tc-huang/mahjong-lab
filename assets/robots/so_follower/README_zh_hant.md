@@ -93,30 +93,41 @@ uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
 
 六顆伺服馬達是 Feetech STS3215 的 12 V 版本，由 LeRobot 0.6.1 的 `so_follower` 以預設值驅動：position mode，P 16、I 0、D 32，gripper 的 `Max_Torque_Limit` 為 1000 中的 500。`scripts/build_so_follower.py` 裡的 `SERVO` 和 `GRIPPER_TORQUE_FRACTION` 會用下列數值覆蓋 `so101.usda` 的 actuator 和關節：
 
-| 參數               | 數值            | 設定位置                     | 來源                                                                   |
-| ------------------ | --------------- | ---------------------------- | ---------------------------------------------------------------------- |
-| kp                 | 16.94 N m/rad   | actuator `gainPrm`/`biasPrm` | BAM 的 12 V m1 擬合，由 `bam.to_mujoco --kp 16 --vin 12` 匯出          |
-| kv                 | 0               | actuator `biasPrm`           | `bam.to_mujoco` 把反電動勢改放進關節 damping                           |
-| damping            | 1.259 N m s/rad | 關節                         | 同一次匯出：黏滯摩擦加上 kt² / R                                       |
-| armature           | 0.0280 kg m²    | 關節                         | 同一次匯出                                                             |
-| frictionloss       | 0.200 N m       | 關節                         | 同一次匯出                                                             |
-| forcerange         | ±6.58 N m       | actuator，手臂的五個關節     | 同一次匯出：12 V × kt / R                                              |
-| forcerange gripper | ±3.29 N m       | actuator `gripper`           | 上一列的一半，對應 LeRobot 在 gripper 設的 `Max_Torque_Limit` 500/1000 |
+| 參數               | 數值             | 設定位置                     | 由 m1 算出                                                             |
+| ------------------ | ---------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| kp                 | 18.2335 N m/rad  | actuator `gainPrm`/`biasPrm` | error_gain × error_gain_ratio × P × 12 V × kt / R                      |
+| kv                 | 0                | actuator `biasPrm`           | 反電動勢改放在關節 damping                                             |
+| damping            | 1.2586 N m s/rad | 關節                         | friction_viscous + kt² / R                                             |
+| armature           | 0.028 kg m²      | 關節                         | armature                                                               |
+| frictionloss       | 0.2 N m          | 關節                         | friction_base                                                          |
+| forcerange         | ±6.3796 N m      | actuator，手臂的五個關節     | max_pwm × 12 V × kt / R                                                |
+| forcerange gripper | ±3.1898 N m      | actuator `gripper`           | 上一列的一半，對應 LeRobot 在 gripper 設的 `Max_Torque_Limit` 500/1000 |
+| max_velocity       | 4.9398 rad/s     | 只在 `customData["servo"]`   | max_velocity                                                           |
+| command_delay      | 0.0041 s         | 只在 `customData["servo"]`   | command_delay                                                          |
 
-`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/env/lightbox/isaaclab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
+kt、R、error_gain_ratio 等是 m1 的擬合值，放在 build script 的 `BAM_M1`；error_gain 0.166 和 max_pwm 0.97 是同一個 commit 裡 `bam/feetech/actuator.py` 的 `STS3215Actuator` 常數。`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/env/lightbox/isaaclab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
 
-在 Rhoban/bam PR #20 的 `ca3b3a3` checkout 裡重現這次匯出：
+### 把 m1 對應到 MuJoCo
+
+`STS3215Actuator.compute_control` 對 duty cycle 執行韌體的比例控制律，`VoltageControlledActuator.compute_torque` 則是馬達本身：
 
 ```
-python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 --vin 12
+duty   = clip(error_gain × error_gain_ratio × P × (goal − q), ±max_pwm)
+torque = kt × (12 V × duty − kt × q̇) / R
 ```
+
+未飽和時，扭矩是 kp × (goal − q) − (kt² / R) × q̇，kp 如上表；飽和時是 ±max_pwm × 12 V × kt / R，也就是 forcerange。一個用這組 kp 和 forcerange、再把 kt² / R 放進關節 damping 的 MuJoCo position actuator，就是同一條控制律。
+
+BAM 自己在 `ca3b3a3` 的 `python -m bam.to_mujoco --kp 16 --vin 12` 會給出 kp 16.94 和 forcerange 6.58，這支手臂之前用的就是這組。它的 `voltage_controlled_to_mujoco` 和上面的控制律有兩處不同：kp 多乘了 max_pwm（這是飽和上限，不是增益），又漏掉 `compute_control` 會乘上的 error_gain_ratio；forcerange 則沒有乘上 max_pwm。它的 damping、armature 和 frictionloss 是一致的。
+
+m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多 max_velocity 的速度移向指令目標，指令也要經過 command_delay 才會送達。`src/env/lightbox/newton/scene.py` 的 `Sim` 從 `customData["servo"]` 讀取這兩項並套用：速率限制在每個 substep 套用，延遲則四捨五入成整數個 substep，在 240 Hz 下是一個。m1 的 q_offset 是被擬合那顆伺服馬達的編碼器偏移，所以沒有採用。
 
 ### 為什麼選這組
 
 - **在 12 V 伺服馬達上量測。** BAM（Rhoban，ICRA 2025）用擺錘的錄製資料擬合伺服馬達模型。PR #20 加入了 STS3215 12 V 的擬合結果，使用 97 筆錄製資料（末端質量 0.21 到 0.61 kg，韌體 P 4 到 32），並公開了這些錄製資料。這是唯一找到的、實際量測 12 V 版本的來源。
-- **m1。** 這是 `bam.to_mujoco` 能精確匯出的模型；其他模型它會警告無法精確匯出，因為 MuJoCo 的關節只有庫倫摩擦和黏滯摩擦。
-- **P 16。** LeRobot 的預設值。kp 和 P 成正比：用伺服馬達出廠的 32 會是 33.9。
-- **和 TheRobotStudio 原本 kp 17.8 的做法相同**，那個數值來自 BAM 的 7.4 V 擬合（見下表），這裡改用 12 V 擬合和 P 16。
+- **m1。** 它的摩擦是固定的庫倫摩擦加黏滯摩擦，MuJoCo 的關節也有這兩項；其他模型的摩擦和負載有關，`bam.to_mujoco` 會警告它們無法精確對應。
+- **P 16。** LeRobot 的預設值。kp 和 P 成正比：用伺服馬達出廠的 32 會是 36.5。
+- **和 TheRobotStudio 原本 kp 17.8 的來源相同**，那個數值是 BAM 的 7.4 V 擬合經 `bam.to_mujoco` 匯出的結果（見下表），這裡改用 12 V 擬合、P 16，並做了上面兩處修正。
 
 ### 沒採用的數值
 
@@ -129,19 +140,21 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ### 限制
 
-- `bam.to_mujoco` 只是近似，BAM 也已將它標為 deprecated。MuJoCo 的 position actuator 沒有韌體的速率上限（此擬合為 4.9 rad/s）、沒有指令延遲（12 V 擬合為 4 到 6 ms），也沒有 duty cycle 飽和。
+- 這個對應只有在 USD 之外的部分也一起套用時，才和 m1 完全一致：速率限制和延遲是由 `Sim` 套用的，其他模擬器載入這支手臂時兩者都不會有。BAM 已把 `bam.to_mujoco` 標為 deprecated，建議改成每一步都執行它的模型。
 - PR #20 的 m1 摩擦（0.19999）和位置偏移（−0.09999）都落在擬合邊界 0.2 和 ±0.1 上。摩擦值是下限；放寬邊界重新擬合可能會更高。
 - BAM 錄製時用的是 D 0（`bam/feetech/record.py` 把 `D_Coefficient` 寫成 0）；LeRobot 用的是 D 32，這裡沒有任何地方模擬這一點。
 - 擬合用的是別人的伺服馬達；這支手臂的可能不同。
-- forcerange 6.58 N m 是模型的 12 V × kt / R。它高於 `calc_actuator_model.py` 引用的 C047 datasheet 堵轉扭矩 30 kg cm（2.94 N m）。
+- forcerange 6.38 N m 是模型的 max_pwm × 12 V × kt / R。它高於 `calc_actuator_model.py` 引用的 C047 datasheet 堵轉扭矩 30 kg cm（2.94 N m）。
 - gripper 只模擬了 `Max_Torque_Limit`；LeRobot 的 `Protection_Current` 250 和 `Overload_Torque` 25 % 都沒有模擬。
 - Isaac Lab 沒有 frictionloss：它的關節摩擦是沒有單位的 PhysX 係數。
 
 ### 影響
 
-2026-10-01 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。維持零點姿勢 2 秒後，`shoulder_lift` 下垂 2.05°、`elbow_flex` 1.69°、`wrist_flex` 0.38°，手臂各 body 最多移動 16.9 mm，超過了 `env.lightbox.newton.scene --headless` 的 2 mm 上限。scripted policy 假設手臂能到達 IK 目標：pick-and-place 和牌架在 seed 0 下 5 個 episode 都失敗。要再錄資料之前，需要先讓目標位置補償下垂量。
+2026-10-01 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.93°、`elbow_flex` 1.59°、`wrist_flex` 0.36°，手臂各 body 最多移動 15.9 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
 
-作為對照，同一支手臂用 Menagerie 的伺服參數時只移動 0.33 mm，場景檢查和四個 scripted policy（pick-and-place、立牌、兩張牌的手牌、牌架）都通過，在 seed 0 下各 20 個 episode 全數成功。
+scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：`scene.py` 裡的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.09 mm，低於 `env.lightbox.newton.scene --headless` 的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕（見 `assets/scenes/lightbox/README_zh_hant.md`）。
+
+作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的。
 
 ## 現有的模型
 

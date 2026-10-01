@@ -99,17 +99,49 @@ WEBCAM_CAMERA = {
 }
 
 # The STS3215 12 V servos as LeRobot's so_follower drives them (firmware P 16):
-# Rhoban/bam's m1 model identified on the 12 V servo, exported with BAM's own
-# `python -m bam.to_mujoco --kp 16 --vin 12`. so101.usda carries Menagerie's
-# kp 998.22, kv 2.731 and forcerange 2.94 instead, which come from datasheet
-# values and an assumed 1 ohm winding. Units: N m/rad, N m s/rad, kg m^2, N m.
-# Why these, and what they leave out: assets/robots/so_follower/README.md, "Servos".
+# Rhoban/bam's m1 model identified on the 12 V servo, mapped onto a MuJoCo
+# position actuator below. so101.usda carries Menagerie's kp 998.22, kv 2.731
+# and forcerange 2.94 instead, which come from datasheet values and an assumed
+# 1 ohm winding. Why these, and what they leave out:
+# assets/robots/so_follower/README.md, "Servos".
+#
+# bam/params/feetech_sts3215_12V/m1.json, Rhoban/bam pull request 20 at ca3b3a3.
+BAM_M1 = {
+    "kt": 2.2261708626710552,
+    "R": 4.061801280762969,
+    "error_gain_ratio": 1.0438063094224284,
+    "armature": 0.027981751468093476,
+    "friction_base": 0.19999999999986195,
+    "friction_viscous": 0.03853392354141533,
+    "max_velocity": 4.939844309274142,
+    "command_delay": 0.004074305535195527,
+}
+# STS3215Actuator in bam/feetech/actuator.py at the same commit: the duty cycle
+# per radian of error and unit of firmware P, and the largest duty cycle.
+BAM_ERROR_GAIN = 0.166
+BAM_MAX_PWM = 0.97
+FIRMWARE_P = 16
+SUPPLY_V = 12.0
+# m1's firmware is duty = clip(error_gain * ratio * P * error, +-max_pwm) and
+# its motor kt * (V * duty - kt * qd) / R; a MuJoCo position actuator with this
+# kp and forcerange, plus the back-EMF kt^2 / R in the joint damping, is the
+# same law. bam.to_mujoco at ca3b3a3 differs from it in two places: it
+# multiplies kp by max_pwm and leaves out error_gain_ratio (kp 16.94), and
+# leaves max_pwm out of forcerange (6.58). The firmware's rate limit on its
+# internal target and the command delay have no MuJoCo counterpart; they are
+# recorded for the simulator to apply (src/env/lightbox/newton/scene.py).
+# Units: N m/rad, N m s/rad, kg m^2, N m, rad/s, s.
+_STALL_TORQUE = SUPPLY_V * BAM_M1["kt"] / BAM_M1["R"]
 SERVO = {
-    "kp": 16.94,
-    "damping": 1.259,
-    "armature": 0.0280,
-    "frictionloss": 0.200,
-    "forcerange": 6.58,
+    "kp": round(
+        BAM_ERROR_GAIN * BAM_M1["error_gain_ratio"] * FIRMWARE_P * _STALL_TORQUE, 4
+    ),
+    "damping": round(BAM_M1["friction_viscous"] + BAM_M1["kt"] ** 2 / BAM_M1["R"], 4),
+    "armature": round(BAM_M1["armature"], 4),
+    "frictionloss": round(BAM_M1["friction_base"], 4),
+    "forcerange": round(BAM_MAX_PWM * _STALL_TORQUE, 4),
+    "max_velocity": round(BAM_M1["max_velocity"], 4),
+    "command_delay": round(BAM_M1["command_delay"], 4),
 }
 # LeRobot writes Max_Torque_Limit 500 (of 1000) to the gripper servo only.
 GRIPPER_TORQUE_FRACTION = 0.5
@@ -129,8 +161,9 @@ SOURCES = {
     "webcam": "Amazon listing ASIN B0BG1YJWFN (Vinmooog), product drawing and "
     "specifications, read 2026-09-30; the model is drawn here",
     "servo": "Rhoban/bam pull request 20 at ca3b3a3, "
-    "bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; exported "
-    "with that commit's bam.to_mujoco at firmware P 16 and 12 V. Gripper torque "
+    "bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; that "
+    "commit's STS3215Actuator control law at firmware P 16 and 12 V, mapped onto "
+    "a MuJoCo position actuator. Gripper torque "
     "from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py",
 }
 

@@ -9,11 +9,13 @@ tile_seated() against the expected outcome.
 """
 
 import argparse
+import collections
 import json
 import math
 import struct
 import time
 
+import mujoco
 import newton
 import numpy as np
 import trimesh
@@ -37,6 +39,16 @@ VIEWS = {
 }
 FRAME_DT = 1.0 / 60
 SUBSTEPS = 4
+ARM = "/Scene/SO101"
+# The servo-driven joints, in the order of the MuJoCo actuators.
+JOINTS = (
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper",
+)
 
 
 def srgb_to_linear(c):
@@ -311,8 +323,49 @@ class CameraFeeds:
             frustum.wxyz = (-x, w, z, -y)
 
 
+class ServoFeedforward:
+    """Servo goal positions that make up for the arm's own load.
+
+    The STS3215 is a proportional controller with no integral term, so at P 16
+    it holds a pose short of its goal by the joint torque over kp, about 2
+    degrees at the shoulder under gravity, and lags a moving goal by the
+    back-EMF damping times the velocity over kp. A policy on the real arm can
+    offset its goals by the same model torques, read from the arm's model;
+    this computes them on the solver's MuJoCo model. Coulomb friction and
+    contact loads are left out: their sign is not known from the goal alone.
+    """
+
+    def __init__(self, mj_model):
+        self.model = mj_model
+        self.data = mujoco.MjData(mj_model)
+        joints = mj_model.actuator_trnid[:, 0]
+        self.qpos = mj_model.jnt_qposadr[joints]
+        self.dof = mj_model.jnt_dofadr[joints]
+        self.kp = mj_model.actuator_gainprm[:, 0].copy()
+        self.damping = mj_model.dof_damping[self.dof].copy()
+        self._bias = np.zeros(mj_model.nv)
+
+    def __call__(self, q, qd):
+        """Goals for the actuated joints to reach positions q at velocities qd."""
+        self.data.qpos[self.qpos] = q
+        self.data.qvel[:] = 0.0
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_comPos(self.model, self.data)
+        mujoco.mj_rne(self.model, self.data, 0, self._bias)
+        torque = self._bias[self.dof] + self.damping * qd
+        return q + torque / self.kp
+
+
 class Sim:
-    """The scene in Newton, stepped by MuJoCo on the CPU."""
+    """The scene in Newton, stepped by MuJoCo on the CPU.
+
+    The arm's MuJoCo position actuators carry the STS3215 firmware's
+    proportional law. What they cannot, Sim adds from the arm's
+    customData["servo"]: the firmware moves an internal goal toward the
+    commanded one at most at max_velocity, and the command arrives
+    command_delay late, here rounded to whole substeps. Write the commanded
+    goals to control.joint_target_q before step(); it leaves them there.
+    """
 
     def __init__(self, stage):
         builder = newton.ModelBuilder()
@@ -335,10 +388,35 @@ class Sim:
         newton.eval_fk(self.model, self.model.joint_q, self.model.joint_qd, self.state)
         self.solver = newton.solvers.SolverMuJoCo(self.model, use_mujoco_cpu=True)
 
+        labels = self.model.joint_label
+        q_start = self.model.joint_q_start.numpy()
+        self.servo_index = np.array(
+            [
+                q_start[i]
+                for j in JOINTS
+                for i, label in enumerate(labels)
+                if label.startswith(f"{ARM}/") and label.endswith(f"/{j}")
+            ]
+        )
+        assert len(self.servo_index) == len(JOINTS), self.servo_index
+        servo = stage.GetPrimAtPath(ARM).GetCustomDataByKey("servo")
+        substep = FRAME_DT / SUBSTEPS
+        self.servo_max_step = servo["max_velocity"] * substep
+        self.servo_delay = round(servo["command_delay"] / substep)
+        self._reset_servos()
+
+    def _reset_servos(self):
+        """Power-on: the firmware's goal and the commands in flight are where
+        the joints are."""
+        q = self.state.joint_q.numpy()[self.servo_index]
+        self._servo_goal = q.copy()
+        self._in_flight = collections.deque([q.copy()] * self.servo_delay)
+
     def reset(self):
         self.state.joint_q.assign(self.model.joint_q)
         self.state.joint_qd.zero_()
         newton.eval_fk(self.model, self.state.joint_q, self.state.joint_qd, self.state)
+        self._reset_servos()
 
     def body(self, label):
         return self.model.body_label.index(label)
@@ -347,12 +425,25 @@ class Sim:
         return self.state.body_q.numpy()[self.body(label)].astype(float)
 
     def step(self, frames=1):
+        targets = self.control.joint_target_q.numpy()
+        command = targets[self.servo_index].copy()
         for _ in range(frames * SUBSTEPS):
+            self._in_flight.append(command)
+            arrived = self._in_flight.popleft()
+            self._servo_goal = np.clip(
+                arrived,
+                self._servo_goal - self.servo_max_step,
+                self._servo_goal + self.servo_max_step,
+            )
+            targets[self.servo_index] = self._servo_goal
+            self.control.joint_target_q.assign(targets)
             self.state.clear_forces()
             self.solver.step(
                 self.state, self._next, self.control, None, FRAME_DT / SUBSTEPS
             )
             self.state, self._next = self._next, self.state
+        targets[self.servo_index] = command
+        self.control.joint_target_q.assign(targets)
 
     def place(self, label, position, quat_xyzw):
         """Teleport a free body at rest."""
@@ -372,6 +463,12 @@ class Sim:
 def check_rest():
     stage = open_scene()
     sim = Sim(stage)
+    # The arm holds its zero pose with goals that make up for its own weight,
+    # as a policy sends them.
+    targets = sim.control.joint_target_q.numpy()
+    q = sim.state.joint_q.numpy()[sim.servo_index]
+    targets[sim.servo_index] = ServoFeedforward(sim.solver.mj_model)(q, 0.0 * q)
+    sim.control.joint_target_q.assign(targets)
     arm = [i for i, label in enumerate(sim.model.body_label) if "/SO101/" in label]
     start = sim.state.body_q.numpy().copy()
     tile_rest_z = start[sim.body("/Scene/Mahjong"), 2]

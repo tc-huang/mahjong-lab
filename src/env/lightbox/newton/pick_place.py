@@ -25,9 +25,11 @@ from pxr import Gf, UsdGeom
 
 from env.lightbox.newton.scene import (
     FRAME_DT,
+    JOINTS,
     SCENE,
     CameraFeeds,
     Cameras,
+    ServoFeedforward,
     Sim,
     make_viewer,
     open_scene,
@@ -37,14 +39,6 @@ from env.lightbox.newton.scene import (
     yaw_quat,
 )
 
-JOINTS = (
-    "shoulder_pan",
-    "shoulder_lift",
-    "elbow_flex",
-    "wrist_flex",
-    "wrist_roll",
-    "gripper",
-)
 GRIPPER_BODY = "/Scene/SO101/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper"
 TILE = "/Scene/Mahjong"
 # Gripper joint targets in radians. At 0.35 the jaw tips are about 45 mm apart;
@@ -52,9 +46,15 @@ TILE = "/Scene/Mahjong"
 # at its force limit.
 GRIPPER_OPEN = 0.35
 GRIPPER_CLOSED = -0.17
-# In the pocket the jaws only part about 3 mm from the tile; opened wide, the
-# moving jaw hits the pocket wall and shoves the arm and the tile sideways.
+# Letting go of a standing tile, the jaws only part about 3 mm from it.
 GRIPPER_RELEASE = 0.10
+# Letting go in the tray's pocket, the moving jaw opens about 7 mm into the
+# finger relief. The arm's soft servos give way as the jaw drags the tile:
+# opened only to GRIPPER_RELEASE, the tile, turned in the pocket's clearance,
+# stayed wedged between the fingertips and came out with them, 5 of 6
+# episodes. 0.12 and 0.14 both let go of it, 6 of 6; wider than about 0.15
+# would reach the relief's back wall.
+POCKET_RELEASE = 0.13
 # In the gripper body frame the fingers point along -z and the moving jaw
 # closes along -x toward the fixed jaw, whose inner face is at x = -8 mm. The
 # grasp point puts the tile center 4 mm clear of that face and the lowest
@@ -73,8 +73,17 @@ READY = np.radians([0.0, 0.0, 3.0, 87.0, 0.0])
 NEAR = np.radians([0.0, -60.0, 73.0, 76.0, 0.0])
 # The tile is let go resting on the pocket floor, already inside the pocket.
 # It still follows the opening moving jaw about 2 mm sideways, which the 3 mm
-# clearance across the pocket absorbs.
-RELEASE_GAP = 0.0
+# clearance across the pocket absorbs. The place aims this far below the
+# floor, so the soft servos press it there: they stop short of their goals by
+# up to their friction over kp, about 0.6 degrees a joint.
+RELEASE_GAP = -0.0015
+# The tray's finger reliefs stop at a ledge 4 mm above the pocket floor, so the
+# fingertips must hold the tile at least that high (scripts/build_trays.py).
+# GRASP_POINT puts them 2.4 mm above its bottom face; the pick grasps this far
+# above the tile center instead. Grasped lower, the jaws came down on the
+# ledges and held the tile 1.4 mm above the floor; the stiff servos this
+# policy was first written for had pushed it down past them.
+POCKET_GRASP_RAISE = 0.005
 TRAVEL_SPEED = 0.15
 APPROACH_SPEED = 0.05
 MIN_MOVE_TIME = 0.4
@@ -185,8 +194,11 @@ class ScriptedPolicy:
 
     Observations are a dict with "q" (the six joint positions) and "tile" (a
     Newton transform: px, py, pz, qx, qy, qz, qw), plus what the task adds.
-    act() returns the six targets; done turns True once the arm is back at its
-    start pose. Subclasses write the script in _run().
+    act() returns the six servo goals; done turns True once the arm is back at
+    its start pose. Subclasses write the script in _run(), as the joint
+    positions the arm should reach; act() offsets the arm joints' goals by
+    ServoFeedforward, so the soft servos reach them. The gripper's goal is
+    sent as planned: closing, it is meant to fall short and squeeze.
     """
 
     def __init__(self, kinematics, dt=FRAME_DT):
@@ -195,12 +207,24 @@ class ScriptedPolicy:
         self.done = False
         self.phase = "start"
         self._script = None
+        self._feedforward = ServoFeedforward(kinematics.model)
+        self._planned = None
 
     def act(self, obs):
         if self._script is None:
             self._script = self._run(obs)
-            return next(self._script)
-        return self._script.send(obs)
+            planned = next(self._script)
+        else:
+            planned = self._script.send(obs)
+        velocity = (
+            np.zeros_like(planned)
+            if self._planned is None
+            else (planned - self._planned) / self.dt
+        )
+        self._planned = np.array(planned, dtype=float)
+        goals = self._feedforward(self._planned, velocity)
+        goals[5] = self._planned[5]
+        return goals
 
     def _run(self, obs):
         raise NotImplementedError
@@ -384,7 +408,9 @@ class PickPlacePolicy(ScriptedPolicy):
         tile_yaw = yaw_of(rotation(self._tile(obs)[3:]))
         # Close the jaws across the tile's width, its x axis.
         obs, yaw, above = yield from self._pick(
-            obs, np.zeros(3), [tile_yaw, tile_yaw + math.pi]
+            obs,
+            np.array([0.0, 0.0, POCKET_GRASP_RAISE]),
+            [tile_yaw, tile_yaw + math.pi],
         )
 
         in_hand, in_hand_rot = self._in_hand(obs)
@@ -406,7 +432,7 @@ class PickPlacePolicy(ScriptedPolicy):
         obs = yield from self._move(in_hand, seated, yaw, APPROACH_SPEED)
         obs = yield from self._hold(0.2)
         self.phase = "release"
-        obs = yield from self._hold(0.3, GRIPPER_RELEASE)
+        obs = yield from self._hold(0.3, POCKET_RELEASE)
         obs = yield from self._hold(0.3)
         self.phase = "retreat"
         obs = yield from self._move(in_hand, above, yaw, APPROACH_SPEED)
