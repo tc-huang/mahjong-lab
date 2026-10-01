@@ -43,9 +43,12 @@ Notes:
 
 ## Test on cloud GPUs with SkyPilot
 
-Launches on vast.ai or RunPod, whichever is cheapest, capped at $1/hour.
-Clusters tear down after they go idle. Run every command from the repository
-root.
+Launches on RunPod, capped at $1/hour ($1.50 for PI0). The tasks also list
+vast.ai GPUs, but Vast does not work with SkyPilot 0.13: those candidates fail
+before any machine is created, and the launch fails over to RunPod. Do not
+upgrade `vastai-sdk` to 1.x, which can rent any GPU past the price cap; see
+[skypilot/isaac/README.md](skypilot/isaac/README.md). Clusters tear down after
+they go idle. Run every command from the repository root.
 
 Set up SkyPilot once:
 
