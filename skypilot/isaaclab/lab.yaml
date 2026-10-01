@@ -110,22 +110,17 @@ run: |
   export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
   export PYTHONPATH=~/sky_workdir/src
   cd ~/sky_workdir
-  # lab.sh gui passes DISPLAY=:1, the VNC display. It has no window manager,
-  # and SimulationApp resets its window while starting, so keep fitting Kit's
-  # window to the display until this shell ends. Started from a subshell, as
-  # in setup, so this interactive bash does not wait on it.
+  # lab.sh gui passes DISPLAY=:1, the VNC display. Kit's window is sized to it
+  # at launch: resizing it afterwards, with no window manager, undocks Kit's
+  # panels into overlapping windows. This --kit_args wins over one in CMD.
+  kit_window=()
   if [ -n "${DISPLAY:-}" ]; then
     [ -e ~/.cache/lab-kit-started ] ||
       echo "[lab] A pod's first Kit start compiles shaders: 3 to 4 minutes before the viewport draws."
-    # shellcheck disable=SC2016  # expanded by the inner bash
-    (setsid bash -c 'while kill -0 "$0" 2>/dev/null; do
-      id=$(xdotool search --onlyvisible --name Isaac 2>/dev/null | head -n1 || true)
-      [ -z "$id" ] || xdotool getwindowgeometry "$id" | grep -q "Geometry: 1600x900" ||
-        xdotool windowmove "$id" 0 0 windowsize "$id" 1600 900
-      sleep 5
-    done' "$$" </dev/null >/dev/null 2>&1 &)
+    kit_window=(--kit_args "--/app/window/width=1600 --/app/window/height=900")
   fi
   # PhysX tensors warns about every prim that is not a rigid body, thousands of
   # lines at each start, which bury the output.
-  ~/IsaacLab/.venv/bin/python $CMD 2>&1 | grep --line-buffered -v 'Failed to find rigid body at'
+  ~/IsaacLab/.venv/bin/python $CMD "${kit_window[@]}" 2>&1 |
+    grep --line-buffered -v 'Failed to find rigid body at'
   [ -z "${DISPLAY:-}" ] || { mkdir -p ~/.cache && touch ~/.cache/lab-kit-started; }
