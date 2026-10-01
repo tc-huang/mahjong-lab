@@ -176,6 +176,32 @@ Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba5383
 - **執行方式**：見第 7 節。
 - **另外踩到的小坑**：`build_lightbox.py` 裡 `Usd.Stage.Open(...)` 或 `open_arm()` 的回傳值如果沒有存成變數，stage 會立刻被回收，prim 就失效（`Accessed schema on invalid prim`、`Accessed invalid expired prim`）。這次在 `build_lab()` 和 `lab_cameras()` 各踩了一次，都改成先把 stage 存成變數。
 
+### 3.12 L4 的牌面朝向一致偏 -6.6°（10-02，原因已確認）
+
+- **現象**：PhysX 上 L4 的 4 回合都成功，但 `face_error_deg` 都在 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。Newton 自寫模擬 12 回合是 -5.7° 到 +0.3°，平均約 -2.2°，同樣偏負，但比較散。
+- **量測**：每個控制步記錄關節目標值、實際值，以及牌的姿態（scratch script，沒有進 repo）。
+  - 關節追蹤不是原因：`wrist_roll` 和 `shoulder_pan` 的穩態誤差都在 0.12° 以內。`shoulder_lift`、`elbow_flex`、`wrist_flex` 差 0.5° 到 2°，是重力負載下 servo 差一點到位，`ServoFeedforward` 本來就有考慮。
+  - 夾爪放開前，牌面朝向和目標只差不到 1°。
+  - policy 讓牌往外傾斜 20°（`STAND_TILT`）時放開，牌以貼在墊子上的底邊為支點倒回直立。倒回的那 0.3 秒內，4 回合都繞垂直軸轉了 +5.7° 到 +6.0°。最後量到的 -6.6° 就是這一段造成的。
+  - PhysX 跑在 CPU 或 GPU 上，結果都一樣（CPU 4 回合是 -6.55° 到 -6.76°）。
+- **試過**：在 Newton 上把 `STAND_TILT` 改小，20° 是 8/8，15° 只有 5/8，10° 是 0/8，失敗的回合都轉了好幾十度。所以維持 20°，policy 不改。
+- **結論**：牌倒回直立時的接觸行為，PhysX 讓牌轉得比 Newton 多。偏差還在容許範圍內；要再縮小，可能得調整牌和墊子在 PhysX 裡的摩擦或接觸參數。
+
+### 3.13 PhysX 每步的時間：環境少時 CPU 比 GPU 快（10-02）
+
+- **現象**：smoke 每個 env.step 約 38 ms，而且 1 個環境和 4 個環境差不多。
+- **量測**：包住 env 各部分的方法直接計時。cProfile 在 Kit 底下不可靠，Kit 會換掉 profile hook，只抓得到一半的時間。L4 跑 8 秒模擬（480 個 env.step），A40 的 pod：
+
+  | 環境數 | GPU（`cuda:0`） | CPU（`--device cpu`） |
+  | ------ | --------------- | --------------------- |
+  | 1      | 40.1 ms         | 9.6 ms                |
+  | 4      | 40.6 ms         | 20.9 ms               |
+  | 16     | 41.7 ms         | 30.2 ms               |
+  - GPU 的 40 ms 裡，約 31 ms 是 4 個物理 substep 的 `simulate` 加 `fetch_results`，每個 substep 約 7.8 ms，而且和環境數無關。這麼小的場景，時間是每一步固定的 GPU 開銷，不是物理運算本身。
+  - CPU 完整跑 L4 和 L6（各 4 個環境）也都是 4/4。L4 的 wall time 從約 75 s 降到 35 s。
+
+- **建議**：環境不多的 scripted 驗證或除錯，加上 `--device cpu`。只量了 headless；要錄 RTX 相機時能不能搭配 CPU 物理，還沒驗證。Newton CPU 的 37 ms 則幾乎都花在 MuJoCo-Warp 的 CPU kernel launch 上，和 PhysX 這邊無關。
+
 ## 4. 本機錄 LeRobot dataset（Newton）
 
 ### 4.1 另一個 session 已經錄好的資料
@@ -286,6 +312,10 @@ pod 在驗證前就關機了，以下改動只做過本機檢查。
 | 5.10 | 從 Blender 載入 `render_lightbox_blender.py` 時，repo 的預覽圖被整批重算覆寫                                             | 腳本結尾直接呼叫 `main()`                                                                                                                                                                      | 加上 `if __name__ == "__main__":`；tracked 的預覽圖已用 git 還原                                                                                                                                          |
 | 5.11 | TigerVNC 連不上（`Connection refused`）                                                                                  | viewer 在 SSH tunnel 建好之前就連了，而且不會重試                                                                                                                                              | `lab.sh vnc` 改成等到 `nc -z 127.0.0.1 5901` 成功才開 viewer                                                                                                                                              |
 | 5.12 | 雲端缺手臂 mesh                                                                                                          | `assets/so_arm/*/` 被 `.gitignore` 排除，SkyPilot 同步時會跳過                                                                                                                                 | setup 階段跑 `scripts/fetch_so_arm.py` 抓同樣釘住 commit 的版本                                                                                                                                           |
+| 5.13 | 新 pod 的 setup 在 `build_so_follower.py` 失敗：`usd-core==25.11 has no wheels ... cp314`                                | pod 上沒有 Python，uv 依 `>=3.13` 下載了最新的 3.14                                                                                                                                            | 用到 `usd-core==25.11` 的 script，header 改成 `>=3.13,<3.14`                                                                                                                                              |
+| 5.14 | setup 印完錯誤卻一直停在 `SETTING_UP`                                                                                    | SkyPilot 用 `bash -i` 跑 setup，背景啟動的 `Xtigervnc` 成了這個 shell 的 job，shell 卡在 `do_wait`                                                                                             | 在 subshell 裡啟動：`( ... &)`                                                                                                                                                                            |
+| 5.15 | VNC 上的 Kit 只看到白牆                                                                                                  | 共用視角的 eye/lookat 是世界座標，多個環境時會落在環境之間的牆裡                                                                                                                               | `--viz kit` 時改用 `KitVisualizerCfg(origin_type="env")`，並給 Kit 較遠的視角                                                                                                                             |
+| 5.16 | Kit 的面板變成互相重疊的浮動視窗，擋住 viewport                                                                          | 啟動後才用 xdotool 改主視窗大小；VNC 上沒有 window manager                                                                                                                                     | `lab.yaml` 改用 `--kit_args` 在啟動時指定視窗大小                                                                                                                                                         |
 
 ## 6. 還沒做 / 待研究清單
 
@@ -295,9 +325,9 @@ pod 在驗證前就關機了，以下改動只做過本機檢查。
 4. ~~驗證 RTX 雙相機錄影~~（10-01 完成，見 3.11）。Newton 後端（Warp renderer）下的相機還沒測。
 5. ~~在 Isaac Lab 裡錄 LeRobot dataset~~（10-01 完成 4 回合，見 4.4；加速測試見 4.5）。後續：驗證 4.7 的程式（邊錄邊寫磁碟、`lab.sh convert`）、16 個環境的完整回合、tiled rendering、新 PD 參數下重測。
 6. 畫面真實感（4.6）：先取得 C920 實拍照片，再決定紋理、HDRI、相機模型的優先順序。
-7. 把 `uv sync --extra isaacsim` 做成 image，縮短雲端的 setup 時間（目前每台新 pod 都要重裝，粗估約 5 分鐘）。
+7. ~~把 `uv sync --extra isaacsim` 做成 image~~（10-02 放棄）：實測 setup 只占全新開機 13 分鐘裡的約 3 分鐘，其餘是開機和拉 image；預裝會讓 image 再大十幾 GB，而且 GitHub runner 解壓 base image 時就磁碟不足。
 8. 4.3：30 Hz 控制下 sequence 成功率下降的原因。
-9. VNC 的 Isaac Sim GUI 只在修正 drive **之前**開過（手臂會垂下來）。修正後還沒用 GUI 看過，下次開機用 `lab.sh gui` 加上 `lab.sh vnc`。
+9. ~~修正 drive 後用 VNC 的 GUI 看一次~~（10-02 完成：L3a 到 L6 都在 VNC 上看過，見 5.15、5.16）。
 
 ## 7. 可以重現結果的指令
 
