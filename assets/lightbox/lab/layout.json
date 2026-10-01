@@ -1,0 +1,326 @@
+{
+  "tile_names": {
+    "/Scene/Mahjong": "dragon_red",
+    "/Scene/Mahjong2": "dragon_green",
+    "/Scene/Tiles/characters_1": "characters_1",
+    "/Scene/Tiles/characters_2": "characters_2",
+    "/Scene/Tiles/characters_3": "characters_3",
+    "/Scene/Tiles/dots_2": "dots_2",
+    "/Scene/Tiles/bamboo_2": "bamboo_2"
+  },
+  "cameras": {
+    "resolution": [
+      640,
+      480
+    ],
+    "clipping_range": [
+      0.01,
+      10.0
+    ],
+    "side_cam": {
+      "prim": "Env/side_cam"
+    },
+    "gripper_cam": {
+      "prim": "Robot/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/gripper_cam",
+      "focal_length": 3.6,
+      "horizontal_aperture": 4.32,
+      "vertical_aperture": 3.2400000000000007
+    }
+  },
+  "rack": {
+    "scene": "scene_rack.usda",
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Mahjong",
+        "/Scene/Mahjong2"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "table_top_z_m": 0.605,
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "pick": {
+    "scene": "scene_pick.usda",
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Tiles/characters_2"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2"
+      ]
+    },
+    "table_top_z_m": 0.605,
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "sequence": {
+    "scene": "scene_sequence.usda",
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2"
+      ]
+    },
+    "table_top_z_m": 0.605,
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  }
+}

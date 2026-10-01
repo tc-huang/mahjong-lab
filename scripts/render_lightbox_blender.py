@@ -6,7 +6,9 @@ is Standard, with no filmic curve, the camera is white-balanced to the tube,
 and the exposure is metered on the tube's light at the box floor, so a card
 there reads at about its own albedo. Layout, materials and lights come from
 the scene USD; this script fills in what Blender's importer drops and sets up
-the cameras. The tray close-up is rendered once per variant of /Scene/Tray.
+the cameras. The tray close-up is rendered once per variant of /Scene/Tray,
+the rack's close-ups from preview_rack.usda, a finished hand in the rack, and
+the pad of scene_sequence.usda with its five tiles.
 
 Run with: blender --background --factory-startup --python scripts/render_lightbox_blender.py
 """
@@ -32,6 +34,18 @@ VIEWS = {
 }
 # Other tray variants: output name for the tray close-up.
 TRAY_VARIANTS = {"round_5mm": "preview_tray_round.jpg"}
+# scene_rack.usda with both tiles in the rack; see scripts/build_lightbox.py.
+RACK_SCENE = ROOT / "assets/lightbox/preview_rack.usda"
+RACK_VIEWS = {
+    # From the arm's left: the stop, the glyphs and the low walls.
+    "preview_rack.jpg": ((-0.20, 0.20, 0.76), (-0.105, 0.02, 0.622), 50),
+    # Down the groove from its open right end: the profile and the lean.
+    "preview_rack_end.jpg": ((-0.125, -0.23, 0.655), (-0.105, 0.03, 0.618), 60),
+}
+# The five tiles of scene_pick.usda and scene_sequence.usda on the pad, and
+# the empty rack, framed as preview_pad.jpg.
+SEQUENCE_SCENE = ROOT / "assets/lightbox/scene_sequence.usda"
+SEQUENCE_VIEWS = {"preview_sequence.jpg": VIEWS["preview_pad.jpg"]}
 
 
 def lux_per_nit(width, length, distance, n=400):
@@ -144,6 +158,8 @@ def render(usd_path, views):
 
 def main():
     render(SCENE, VIEWS)
+    render(RACK_SCENE, RACK_VIEWS)
+    render(SEQUENCE_SCENE, SEQUENCE_VIEWS)
     with tempfile.TemporaryDirectory() as tmp:
         for variant, name in TRAY_VARIANTS.items():
             override = Path(tmp) / f"scene_{variant}.usda"
@@ -159,4 +175,5 @@ def main():
             render(override, {name: VIEWS["preview_tray.jpg"]})
 
 
-main()
+if __name__ == "__main__":
+    main()
