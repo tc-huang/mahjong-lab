@@ -590,7 +590,8 @@ def view_episodes(stage, sim, run, args, label, pad_note):
                 frames += 1
                 feeds.update(frames * FRAME_DT)
                 status.content = (
-                    f"第 {episodes + 1} 回合：`{run.policy.phase}`\n\n"
+                    f"第 {episodes + 1} 回合：`{run.policy.phase}`，"
+                    f"{steps * FRAME_DT:.1f} s\n\n"
                     f"成功 {successes} / {episodes}"
                 )
                 viewer.begin_frame(tick - start)

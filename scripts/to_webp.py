@@ -12,10 +12,12 @@ no libwebp.
 
 Usage:
     uv run scripts/to_webp.py INPUT OUTPUT.webp [--start S] [--duration S] \
-        [--width PX] [--fps N] [--speed X] [--quality Q]
+        [--width PX] [--fps N] [--speed X] [--quality Q] [--crop W:H:X:Y]
 
 --speed plays the clip that many times faster; --start and --duration are of
-the clip, before the speed-up.
+the clip, before the speed-up. --crop is an ffmpeg crop spec, applied before
+scaling, e.g. 1280:720:0:0 for the canvas of scripts/record_newton_view.sh's
+clips.
 """
 
 import argparse
@@ -60,9 +62,13 @@ def main() -> None:
     parser.add_argument("--fps", type=int, default=10)
     parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--quality", type=int, default=70)
+    parser.add_argument("--crop", default=None)
     args = parser.parse_args()
 
-    src_width, src_height = clip_size(args.input)
+    if args.crop:
+        src_width, src_height = (int(v) for v in args.crop.split(":")[:2])
+    else:
+        src_width, src_height = clip_size(args.input)
     # Even dimensions, as ffmpeg's scale=-2 rounds them.
     height = round(src_height * args.width / src_width / 2) * 2
     cmd = ["ffmpeg", "-loglevel", "error", "-ss", str(args.start)]
@@ -73,7 +79,8 @@ def main() -> None:
         str(args.input),
         "-vf",
         (
-            f"setpts=PTS/{args.speed},fps={args.fps},"
+            (f"crop={args.crop}," if args.crop else "")
+            + f"setpts=PTS/{args.speed},fps={args.fps},"
             f"scale={args.width}:{height}:flags=lanczos"
         ),
         "-f",

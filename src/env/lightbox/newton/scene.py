@@ -12,6 +12,7 @@ import argparse
 import collections
 import json
 import math
+import os
 import struct
 import time
 
@@ -36,7 +37,14 @@ VIEWS = {
     "燈箱": ((-1.25, -0.55, 1.22), (0.0, 0.0, 0.8)),
     "泡棉墊特寫": ((-0.29, -0.22, 0.845), (0.019, 0.0, 0.615)),
     "托盤特寫": ((-0.17, -0.24, 0.80), (-0.133, 0.0, 0.615)),
+    # KIT_EYE and KIT_LOOKAT in src/env/lightbox/isaaclab/env_cfg.py, so the
+    # README's clips from both simulators share a view.
+    "Isaac Lab": ((-0.65, 0.35, 1.10), (-0.10, 0.0, 0.70)),
 }
+# Vertical field of view; Viser's default for all views but "Isaac Lab", which
+# gets that of Kit's default lens, 60 degrees across, on a 16:9 viewport.
+FOV = 0.75
+VIEW_FOVS = {"Isaac Lab": 2 * math.atan(math.tan(math.radians(30)) * 9 / 16)}
 FRAME_DT = 1.0 / 60
 SUBSTEPS = 4
 ARM = "/Scene/SO101"
@@ -632,14 +640,19 @@ def make_viewer(stage, sim, port, label, pad_note):
         position=tuple(tube_pos),
     )
     server.initial_camera.position, server.initial_camera.look_at = VIEWS["全景"]
-    server.initial_camera.fov = 0.75
+    server.initial_camera.fov = FOV
     server.initial_camera.near = 0.005
+    # scripts/record_newton_view.sh sets "fixed" to dock the panel beside the
+    # canvas instead of over it.
+    if layout := os.environ.get("VISER_CONTROL_LAYOUT"):
+        server.gui.configure_theme(control_layout=layout)
     view = server.gui.add_dropdown("視角", options=list(VIEWS))
 
     @view.on_update
     def _(_):
         for client in server.get_clients().values():
             client.camera.position, client.camera.look_at = VIEWS[view.value]
+            client.camera.fov = VIEW_FOVS.get(view.value, FOV)
 
     server.gui.add_markdown(
         "## SO-101 燈箱\n"
