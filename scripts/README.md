@@ -73,6 +73,7 @@ other scripts are its steps.
 | `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                           | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
 | `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset                  | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 | `benchmark_newton_levels.sh` | host      | runs the L3a to L6 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
+| `plot_tray_place.py`         | uv        | plots an L3b episode's tile height on MuJoCo C and MuJoCo-Warp         | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 
 ## README GIFs
 
