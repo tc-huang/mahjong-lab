@@ -1,3 +1,5 @@
+English | [繁體中文](README_zh_hant.md)
+
 ```
 sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
 ```

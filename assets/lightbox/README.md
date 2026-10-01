@@ -1,5 +1,7 @@
 # Light box scene
 
+English | [繁體中文](README_zh_hant.md)
+
 An SO-101 tabletop scene modeled on NVIDIA's
 [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop):
 an open-front light box with a ceiling light, a black mat in front of the arm,

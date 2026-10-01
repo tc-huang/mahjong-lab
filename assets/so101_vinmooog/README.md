@@ -1,5 +1,7 @@
 # SO-101 with a Vinmooog wrist webcam
 
+English | [繁體中文](README_zh_hant.md)
+
 The SO-101 as it is set up here: newton-assets' `so101.usda` with
 Menagerie's camera mount swapped for The Robot Studio's
 [Vinmooog webcam wrist mount](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam)

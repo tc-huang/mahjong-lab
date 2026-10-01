@@ -1,0 +1,138 @@
+# hands-on-robot-learning
+
+[English](README.md) | 繁體中文
+
+## Repository 地圖
+
+這個 repository 分成四個部分。它們之間會傳遞資料檔，但沒有共用任何 Python import，而且各自用自己的 interpreter 執行。
+
+| 部分         | 目錄                                                  | 從這裡開始                                                                                                                         | 執行環境                                                        |
+| ------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Policy 訓練  | `src/`、`conf/`、`tests/`                             | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.13                                   |
+| 麻將燈箱     | `assets/`、`scripts/`、`examples/`、`lab/`、`docker/` | [assets/lightbox](assets/lightbox/README_zh_hant.md)、[lab](lab/README_zh_hant.md)                                                 | 好幾種 interpreter，見下表                                      |
+| 課程         | `courses/`                                            | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md) | 各子專案自己的 `pyproject.toml` 或 container，見各自的 README   |
+| 雲端基礎設施 | `skypilot/`、`.github/workflows/`                     | [在雲端 GPU 上測試](#用-skypilot-在雲端-gpu-上測試)、[skypilot/isaac](skypilot/isaac/README_zh_hant.md)                            | 根目錄 uv 專案裡的 SkyPilot CLI；image 在 GitHub Actions 上建置 |
+
+麻將燈箱的程式碼使用以下 interpreter：
+
+| 程式碼                                                              | Interpreter                                                                                                                                       |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `examples/`、`lab/`                                                 | Isaac Lab 的 venv，Python 3.12（Isaac Lab 要求 `>=3.12,<3.13`）：在 CPU 上用下面的 Docker image，在雲端 GPU 上用 `skypilot/isaaclab/lab.yaml`     |
+| `scripts/` 裡有 PEP 723 header 的檔案，例如 `build_lightbox.py`     | `uv run scripts/<name>.py`，Python 3.13                                                                                                           |
+| 其他的 `scripts/*mahjong*.py`、`scripts/render_lightbox_blender.py` | Blender 內建的 Python，或用 `scripts/requirements-mahjong.txt` 建立的隔離 Python 3.13 環境；見 [assets/mahjong](assets/mahjong/README_zh_hant.md) |
+| `scripts/render_replay_isaac_sim.py`                                | Isaac Sim 的 `/isaac-sim/python.sh`，透過 `skypilot/render_replay.yaml` 執行                                                                      |
+
+## 用 Docker 在本機測試（CPU，Newton）
+
+在只用 CPU 的 Isaac Lab Newton image 裡執行 repository 的程式碼；不需要 GPU，也不需要 Isaac Sim。細節見 [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/README_zh_hant.md)。所有指令都在 repository 根目錄執行。
+
+```sh
+docker build -t isaaclab3-newton-cpu:develop \
+  --build-arg ISAACLAB_REF=develop \
+  --build-arg ISAACLAB_EXTRAS="--extra importers --extra tetrahedralization" \
+  docker/isaaclab-newton-cpu
+```
+
+在 image 裡執行 repository 的 script。repository 以唯讀方式掛載在 `/workspace`；把 script 路徑換成你自己的。這個範例會在 CPU 上執行一個 Warp kernel：
+
+```sh
+docker run --rm --cpus 2 --memory 4g \
+  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python docker/isaaclab-newton-cpu/warp_cpu_check.py
+```
+
+如果 script 會提供 viser viewer，就開放 port，再打開 <http://localhost:8080>：
+
+```sh
+docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
+  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python path/to/your_script.py
+```
+
+注意事項：
+
+- image 內建 Python 3.12，而 `pyproject.toml` 要求 `>=3.13`；測試結果只適用於 image 的 runtime。
+- 第一次執行最多會花兩分鐘編譯 Warp kernel；`isaaclab-cpu-cache` volume 會把它們保留給之後使用。
+
+## 用 SkyPilot 在雲端 GPU 上測試
+
+會開在 RunPod 上，每小時上限 $1（PI0 為 $1.50）。task 裡也列了 vast.ai 的 GPU，但 Vast 無法搭配 SkyPilot 0.13 使用：這些候選會在建立任何機器之前失敗，接著 failover 到 RunPod。不要把 `vastai-sdk` 升級到 1.x，那個版本可能無視價格上限租到任意 GPU；詳見 [skypilot/isaac/README_zh_hant.md](skypilot/isaac/README_zh_hant.md)。叢集閒置後會自動關閉。所有指令都在 repository 根目錄執行。
+
+SkyPilot 只需要設定一次：
+
+```sh
+uv sync
+source .venv/bin/activate
+sky check vast runpod
+```
+
+launch 前先在本機跑單元測試：
+
+```sh
+uv run pytest
+```
+
+### 訓練一個實驗
+
+`EXP` 指定 `conf/experiment/<EXP>.yaml`。`.env` 裡必須定義 `WANDB_API_KEY`。見 [skypilot/README_zh_hant.md](skypilot/README_zh_hant.md) 和 [conf/experiment/README_zh_hant.md](conf/experiment/README_zh_hant.md)。
+
+```sh
+sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
+```
+
+### 在 SO-101 dataset 上訓練 LeRobot ACT 或 PI0
+
+`scripts/train_lerobot.sh` 會在本機的 LeRobot dataset `dataset/so101_pick_place_sim`（由 `src/data/sim_to_lerobot.py` 產生）上執行 `lerobot-train`。policy 名稱後面的 flag 會覆蓋 script 裡的預設值。checkpoint 會存到 `outputs/lerobot/<job name>/checkpoints/`。
+
+```sh
+scripts/train_lerobot.sh act
+scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
+scripts/train_lerobot.sh pi0 --wandb.enable=true
+```
+
+本機執行時，只有加上 `--wandb.enable=true` 才會記錄到 wandb，這需要先執行一次 `uv run wandb login`。
+
+PI0 會 fine-tune `lerobot/pi0_base`（下載 14 GB，Gemma 授權），並從需要申請存取的 `google/paligemma-3b-pt-224` 載入 tokenizer：請在 Hugging Face 上接受該授權，並設定 `HF_TOKEN`。預設設定需要 48 GB 的 GPU；用 24 GB 的 GPU 時，請加上 `--policy.train_expert_only=true` 或調低 `--batch_size`。
+
+> [!NOTE]
+> 目前只實際跑過 ACT，也就是上面那個兩步的 smoke test。PI0 的預設設定能通過 `lerobot-train` 的參數解析，但還沒真正訓練過，batch 32 能放進 48 GB 也只是估計。正式訓練前，請先跑一次 `--steps=500` 之類的短訓練。
+
+從最後一個 checkpoint 接續訓練：
+
+```sh
+uv run lerobot-train --resume=true \
+  --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
+```
+
+在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。`.env` 裡必須定義 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。額外的 flag 透過 `TRAIN_ARGS` 傳入。
+
+```sh
+sky launch --secret-file .env -r skypilot/train_act.yaml
+sky launch --secret-file .env --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+```
+
+叢集閒置後會自動關閉，所以 wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
+
+```sh
+uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
+  <wandb entity>/lerobot/<job name>:latest
+```
+
+### 在 dev 叢集上執行自己的程式碼
+
+`skypilot/dev.yaml` 會開一台 GPU 機器、同步 repository 並執行 `uv sync`，除此之外什麼都不跑。閒置 30 分鐘後會自動關閉；開著的 SSH session 算是有在使用。
+
+```sh
+sky launch -c dev skypilot/dev.yaml
+sky exec dev -- uv run python path/to/your_script.py
+```
+
+每次 `sky exec` 都會先重新同步 working tree。同步永遠不會刪除遠端的檔案，所以過時的輸出要自己手動刪。其他常用指令：
+
+```sh
+ssh dev           # interactive shell; the code is in ~/sky_workdir
+sky status        # list clusters
+sky down dev      # tear down now
+```

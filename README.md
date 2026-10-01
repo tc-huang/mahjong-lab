@@ -1,5 +1,7 @@
 # hands-on-robot-learning
 
+English | [繁體中文](README_zh_hant.md)
+
 ## Repository map
 
 The repository has four parts. They pass data files to each other but share

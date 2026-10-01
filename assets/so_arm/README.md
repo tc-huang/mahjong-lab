@@ -1,5 +1,7 @@
 # SO-ARM100 / SO-101 robot descriptions
 
+English | [繁體中文](README_zh_hant.md)
+
 URDF, MJCF and USD models of The Robot Studio's SO-ARM100 and SO-101 arms,
 pinned to exact upstream commits. The model files are not committed: they total
 about 98 MB, and most meshes are over the 1 MiB `check-added-large-files`
