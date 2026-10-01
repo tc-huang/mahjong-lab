@@ -76,7 +76,7 @@ uv run python src/data/sim_to_lerobot.py
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `physics=`   | `isaacsim_physx`（預設，需要 Isaac Sim）、`newton_mjwarp`（kitless，本機 CPU 也能跑）                                               |
 | `--viz`      | `none`、`viser`（網頁，port 8080）、`kit`（Isaac Sim GUI，要有顯示器，雲端用 VNC）、`newton_gl`（要有顯示器）；可以用逗號同時開多個 |
-| `--device`   | `cpu`、`cuda:0`                                                                                                                     |
+| `--device`   | `cpu`、`cuda:0`；PhysX 在 16 個環境以內時，`cpu` 每步比 `cuda:0` 快 1.4 到 4 倍（notes 3.13）                                       |
 | `--num_envs` | 平行環境數                                                                                                                          |
 
 ## Isaac Lab 模組

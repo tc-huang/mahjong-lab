@@ -113,7 +113,7 @@ Every Isaac Lab module uses Isaac Lab's own CLI:
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `physics=`   | `isaacsim_physx` (default, needs Isaac Sim), `newton_mjwarp` (kit-less, also runs on a local CPU)                                                             |
 | `--viz`      | `none`, `viser` (browser, port 8080), `kit` (Isaac Sim GUI; needs a display, VNC on the cloud), `newton_gl` (needs a display); comma-separate to open several |
-| `--device`   | `cpu`, `cuda:0`                                                                                                                                               |
+| `--device`   | `cpu`, `cuda:0`; with PhysX and up to 16 environments, `cpu` steps 1.4 to 4 times faster than `cuda:0` (notes 3.13)                                           |
 | `--num_envs` | number of parallel environments                                                                                                                               |
 
 ## Isaac Lab modules
