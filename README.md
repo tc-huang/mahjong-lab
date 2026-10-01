@@ -1,5 +1,26 @@
 # hands-on-robot-learning
 
+## Repository map
+
+The repository has four parts. They pass data files to each other but share
+no Python imports, and each runs on its own interpreter.
+
+| Part                 | Directories                                           | Start with                                                                                                         | Runs on                                                                   |
+| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Policy training      | `src/`, `conf/`, `tests/`                             | `src/train.py`, `scripts/train_lerobot.sh`                                                                         | The root uv project, Python 3.13                                          |
+| Mahjong light box    | `assets/`, `scripts/`, `examples/`, `lab/`, `docker/` | [assets/lightbox](assets/lightbox/README.md), [lab](lab/README.md)                                                 | Several interpreters; see below                                           |
+| Courses              | `courses/`                                            | [sim-to-real-so-101](courses/sim-to-real-so-101/README.md), [isaac-sim-basics](courses/isaac-sim-basics/README.md) | Each subproject's own `pyproject.toml` or container; see its README       |
+| Cloud infrastructure | `skypilot/`, `.github/workflows/`                     | [Test on cloud GPUs](#test-on-cloud-gpus-with-skypilot), [skypilot/isaac](skypilot/isaac/README.md)                | The SkyPilot CLI from the root uv project; images build on GitHub Actions |
+
+The mahjong light box code runs on these interpreters:
+
+| Code                                                                   | Interpreter                                                                                                                                              |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `examples/`, `lab/`                                                    | Isaac Lab's venv, Python 3.12 (Isaac Lab requires `>=3.12,<3.13`): the Docker image below on a CPU, `skypilot/isaaclab/lab.yaml` on a cloud GPU          |
+| `scripts/` files with a PEP 723 header, such as `build_lightbox.py`    | `uv run scripts/<name>.py`, Python 3.13                                                                                                                  |
+| The other `scripts/*mahjong*.py`, `scripts/render_lightbox_blender.py` | Blender's bundled Python, or an isolated Python 3.13 environment from `scripts/requirements-mahjong.txt`; see [assets/mahjong](assets/mahjong/README.md) |
+| `scripts/render_replay_isaac_sim.py`                                   | Isaac Sim's `/isaac-sim/python.sh`, through `skypilot/render_replay.yaml`                                                                                |
+
 ## Test locally with Docker (CPU, Newton)
 
 Runs repository code inside the CPU-only Isaac Lab Newton image; no GPU or
