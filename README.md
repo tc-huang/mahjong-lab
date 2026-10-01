@@ -206,6 +206,40 @@ sky status        # list clusters
 sky down dev      # tear down now
 ```
 
+## LeRobot and Isaac Lab dependency conflict
+
+LeRobot and Isaac Lab cannot be installed into the same Python environment:
+LeRobot pins `torch` and `numpy` below the versions Isaac Lab ships with.
+
+| Package | LeRobot 0.6.1 requires | Isaac Lab venv (`c9f9e22`) |
+| ------- | ---------------------- | -------------------------- |
+| `torch` | `>=2.7,<2.12.0`        | 2.12.0                     |
+| `numpy` | `>=2.0.0,<2.3.0`       | 2.5.1                      |
+
+The requirements come from LeRobot 0.6.1's package metadata, and the
+installed versions from the CPU image `isaaclab3-newton-cpu:c9f9e22`. The
+cloud pod installs Isaac Lab at the same commit, but its versions have not
+been checked. Installing LeRobot with `--no-deps` might run, but it would
+run untested, so a wrong result could look like a policy that is just bad.
+
+The repository therefore keeps two environments and never imports one from
+the other:
+
+| Environment                                            | Holds                        | Runs                                                                             |
+| ------------------------------------------------------ | ---------------------------- | -------------------------------------------------------------------------------- |
+| Isaac Lab's venv (`/opt/IsaacLab/.venv`, `~/IsaacLab`) | Isaac Sim, Isaac Lab, Newton | `src/env/lightbox/`: the tasks, scripted policies, recording                     |
+| The root uv project (`.venv`)                          | LeRobot, its PyTorch         | `src/data/`, `src/train.py`: converting recordings to LeRobot datasets, training |
+
+The two pass files: Isaac Lab writes episodes (`.npz` or HDF5), and the uv
+project converts them, which is why `skypilot/isaaclab/lab.sh convert` runs
+on the pod in the uv project rather than in Isaac Lab's venv. Evaluating a
+trained policy in Isaac Lab needs the two to run together:
+`env.lightbox.isaaclab.serve` runs the task as a server in Isaac Lab's venv,
+and `lerobot-eval` drives it from the uv project through `src/env/remote/`,
+which passes tensors as safetensors over WebSocket, without pickle, so neither
+side depends on the other's packages. See
+[Evaluating a LeRobot policy](src/env/lightbox/README.md#evaluating-a-lerobot-policy).
+
 ## Mahjong
 
 The SO-101 handles mahjong tiles in the light box: it seats a tile in a tray,

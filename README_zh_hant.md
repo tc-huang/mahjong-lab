@@ -157,6 +157,26 @@ sky status        # list clusters
 sky down dev      # tear down now
 ```
 
+## LeRobot 與 Isaac Lab 的依賴衝突
+
+LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 和 `numpy` 限制在 Isaac Lab 所附版本以下。
+
+| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab venv（`c9f9e22`） |
+| ------- | -------------------- | --------------------------- |
+| `torch` | `>=2.7,<2.12.0`      | 2.12.0                      |
+| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                       |
+
+要求取自 LeRobot 0.6.1 的套件 metadata，安裝的版本取自 CPU image `isaaclab3-newton-cpu:c9f9e22`。雲端 pod 安裝同一個 commit 的 Isaac Lab，但版本還沒在 pod 上確認。用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好，很難察覺。
+
+所以 repository 維持兩個環境，彼此不互相 import：
+
+| 環境                                                     | 內容                         | 執行                                                         |
+| -------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| Isaac Lab 的 venv（`/opt/IsaacLab/.venv`、`~/IsaacLab`） | Isaac Sim、Isaac Lab、Newton | `src/env/lightbox/`：任務、scripted policy、錄製             |
+| 根目錄的 uv 專案（`.venv`）                              | LeRobot 和它的 PyTorch       | `src/data/`、`src/train.py`：把錄製轉成 LeRobot 資料集、訓練 |
+
+兩邊透過檔案交換資料：Isaac Lab 輸出回合（`.npz` 或 HDF5），uv 專案負責轉換；這也是 `skypilot/isaaclab/lab.sh convert` 在 pod 上用 uv 專案、而不是 Isaac Lab venv 執行的原因。在 Isaac Lab 裡評估訓練好的 policy 需要兩邊同時執行：`env.lightbox.isaaclab.serve` 在 Isaac Lab 的 venv 把任務跑成 server，uv 專案的 `lerobot-eval` 透過 `src/env/remote/` 驅動它；tensor 以 safetensors 格式經 WebSocket 傳輸，不用 pickle，兩邊都不必依賴對方的套件。見[評估 LeRobot policy](src/env/lightbox/README_zh_hant.md#評估-lerobot-policy)。
+
 ## 麻將
 
 讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。同一組場景有兩套模擬，Newton 版直接用 Newton 跑 scripted policy，Isaac Lab 版把同樣的任務註冊成 gym task。指令與細節見 [src/env/lightbox](src/env/lightbox/README_zh_hant.md)。
