@@ -1,10 +1,12 @@
-# Isaac Lab with Isaac Sim on a RunPod GPU, for the mahjong tasks in lab/.
-# Isaac Lab is the commit docker/isaaclab-newton-cpu is built from, so lab/
-# runs unchanged on the CPU image (Newton) and here (PhysX or Newton, with
-# Isaac Sim's RTX renderer); this adds only Isaac Lab's `isaacsim` extra.
+# Isaac Lab with Isaac Sim on a RunPod GPU, for the light box tasks in
+# src/env/lightbox/isaaclab/. Isaac Lab is the commit docker/isaaclab-newton-cpu
+# is built from, so the tasks run unchanged on the CPU image (Newton) and here
+# (PhysX or Newton, with Isaac Sim's RTX renderer); this adds only Isaac Lab's
+# `isaacsim` extra.
 # Use skypilot/isaaclab/lab.sh rather than calling sky directly:
 #   bash skypilot/isaaclab/lab.sh up
-#   bash skypilot/isaaclab/lab.sh run lab/scripts/smoke.py --num_envs 4 physics=isaacsim_physx
+#   bash skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --num_envs 4 \
+#     physics=isaacsim_physx
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT
   # cleared and USER root (skypilot/isaac/Dockerfile.3.0), used for
@@ -37,8 +39,8 @@ envs:
   # this production driver for Isaac Sim 6.1 on Linux.
   MIN_DRIVER: "580.95.05"
   ISAACLAB_REF: c9f9e22c613c3646ba538352de46cbd170560770
-  # The command lab.sh run passes, relative to the repository.
-  CMD: lab/scripts/smoke.py --num_envs 4 --viz none
+  # The arguments lab.sh run passes to python, from the repository root.
+  CMD: -m env.lightbox.isaaclab.smoke --num_envs 4 --viz none
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block. The
@@ -85,6 +87,6 @@ run: |
   set -euo pipefail
   # Kit reads these for a non-interactive start; the pod runs as root.
   export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
-  export PYTHONPATH=~/sky_workdir/lab
+  export PYTHONPATH=~/sky_workdir/src
   cd ~/sky_workdir
   ~/IsaacLab/.venv/bin/python $CMD

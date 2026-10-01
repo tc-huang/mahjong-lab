@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Records scripted pick-and-place episodes into dataset/sim_raw/pick_place,
 # or OUT_DIR if set.
-# Extra arguments go to examples/record_pick_place.py, e.g. --episodes 50.
+# Extra arguments go to env.lightbox.newton.record_pick_place, e.g.
+# --episodes 50.
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -13,6 +14,7 @@ docker run --rm \
   -v "${project_root}:/workspace:ro" \
   -v "${out_dir}:/out" \
   -v isaaclab-cpu-cache:/root/.cache \
+  -w /workspace -e PYTHONPATH=/workspace/src \
   isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python /workspace/examples/record_pick_place.py \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.record_pick_place \
   --out /out "$@"

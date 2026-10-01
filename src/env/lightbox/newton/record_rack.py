@@ -1,10 +1,10 @@
 """Record scripted rack episodes for a LeRobot dataset.
 
-The rack-task counterpart of examples/record_pick_place.py, and its output
-format: runs examples/lightbox_rack.py's policy for --task at CONTROL_HZ,
-renders the scene cameras at every control step, and saves each episode under
---out as a compressed .npz in simulator units (radians), which
-src/data/sim_to_lerobot.py turns into a LeRobot dataset.
+The rack-task counterpart of record_pick_place.py, and its output format: runs
+rack.py's policy for --task at CONTROL_HZ, renders the scene cameras at every
+control step, and saves each episode under --out as a compressed .npz in
+simulator units (radians), which src/data/sim_to_lerobot.py turns into a
+LeRobot dataset.
 
 Each episode lays the tiles as the rack task's headless run does. Failed
 episodes are saved too, flagged by `success`. Per step, `state` is the six
@@ -19,10 +19,11 @@ from pathlib import Path
 
 import numpy as np
 import warp as wp
-from lightbox_newton import FRAME_DT, Cameras, Sim, open_scene
-from lightbox_pick_place import JOINTS
-from lightbox_rack import TASKS, RackEpisode, RackPolicy
-from record_pick_place import CONTROL_HZ, SIM_FRAMES
+
+from env.lightbox.newton.pick_place import JOINTS
+from env.lightbox.newton.rack import TASKS, RackEpisode, RackPolicy
+from env.lightbox.newton.record_pick_place import CONTROL_HZ, SIM_FRAMES
+from env.lightbox.newton.scene import FRAME_DT, Cameras, Sim, open_scene
 
 INSTRUCTIONS = {
     "rack": "Set the red dragon and then the green dragon in the rack, from the left.",

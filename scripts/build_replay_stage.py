@@ -4,7 +4,7 @@
 # ///
 """Bundle recorded light box episodes as one animated USD, for rendering.
 
-Takes the .npz recordings of examples/lightbox_record.py, one per episode,
+Takes the .npz recordings of src/env/lightbox/newton/record.py, one per episode,
 and writes a self-contained directory: the scene they were recorded in and
 every file it depends on, at their paths relative to the repository, plus
 replay/replay.usdc, which places one copy of the scene per recording side by

@@ -1,6 +1,6 @@
 """Record scripted rack episodes as per-frame rigid body poses, for replay.
 
-Runs examples/lightbox_rack.py's scripted policy headless, the same way its
+Runs rack.py's scripted policy headless, the same way its
 --headless mode does, and saves every body's world pose at --fps to one .npz
 per episode in --out: `labels` (the bodies' prim paths), `poses` (frames x
 bodies x 7, px py pz qx qy qz qw, as Newton's body_q), `fps`, `ok` and the
@@ -13,8 +13,9 @@ from pathlib import Path
 
 import numpy as np
 import warp as wp
-from lightbox_newton import FRAME_DT, Sim, open_scene
-from lightbox_rack import TASKS, RackEpisode
+
+from env.lightbox.newton.rack import TASKS, RackEpisode
+from env.lightbox.newton.scene import FRAME_DT, Sim, open_scene
 
 # Hold the finished scene this long after the policy is done.
 TAIL_SECONDS = 1.5

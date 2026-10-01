@@ -2,10 +2,10 @@
 
 Sets each environment's arm to random joint angles, updates kinematics without
 stepping, and compares every link's world pose from Isaac Lab with forward
-kinematics of mahjong_lab.kinematics.arm_mj_model(), placed where the layout
+kinematics of env.lightbox.isaaclab.kinematics.arm_mj_model(), placed where the layout
 puts the arm. Takes Isaac Lab's launcher arguments and presets, e.g.
 
-    python lab/scripts/check_kinematics.py --num_envs 8 --device cpu \
+    python -m env.lightbox.isaaclab.check_kinematics --num_envs 8 --device cpu \
         --viz none physics=newton_mjwarp
 """
 
@@ -13,18 +13,23 @@ import argparse
 import contextlib
 import math
 import sys
+from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
-import mahjong_lab  # noqa: F401  (registers the tasks)
 import mujoco
 import numpy as np
 import torch
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
-from mahjong_lab.env_cfg import JOINTS
-from mahjong_lab.kinematics import LINKS, arm_mj_model, mj_body_name
-from mahjong_lab.layout import read_layout
+
+import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+from env.lightbox.isaaclab.env_cfg import JOINTS
+from env.lightbox.isaaclab.kinematics import LINKS, arm_mj_model, mj_body_name
+from env.lightbox.isaaclab.layout import read_layout
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 # Stay this far inside each joint's limits.
 LIMIT_MARGIN = math.radians(5)
@@ -63,7 +68,9 @@ def main():
     rng = np.random.default_rng(args.seed)
     with (
         launch_simulation(env_cfg, args),
-        contextlib.closing(gym.make(args.task, cfg=env_cfg)) as env,
+        contextlib.closing(
+            cast("ManagerBasedRLEnv", gym.make(args.task, cfg=env_cfg))
+        ) as env,
     ):
         env.reset()
         # After the launch: Newton reads the USD with pxr, which comes with Kit.

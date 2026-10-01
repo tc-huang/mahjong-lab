@@ -10,9 +10,9 @@ starts, so this module must not import pxr.
 import json
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from env.paths import ROOT
+
 LIGHTBOX = ROOT / "assets/lightbox"
 LAB_ASSETS = LIGHTBOX / "lab"
 

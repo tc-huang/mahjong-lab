@@ -41,7 +41,7 @@ everything but the box top and the manipulated objects.
   previews show; training uses scene.usda.
 - preview_rack.usda: scene_rack.usda with both tiles resting in the rack as
   a finished hand, for the rack's preview.
-- lab/: wrappers for Isaac Lab (lab/mahjong_lab), which spawns the static
+- lab/: wrappers for Isaac Lab (src/env/lightbox/isaaclab), which spawns the static
   scene, the arm and the tiles separately; see build_lab().
 
 Frame: lightbox.usda and foam_pad.usda put their origin at the center of their
@@ -185,7 +185,7 @@ TILE_SEQUENCE = {
         [TILE_PATHS[name] for name in ("characters_1", "characters_2", "characters_3")]
     ),
 }
-# The rack tasks Isaac Lab gets (lab/mahjong_lab): scene and task key.
+# The rack tasks Isaac Lab gets (src/env/lightbox/isaaclab): scene and task key.
 LAB_TASKS = {
     "rack": ("scene_rack.usda", "tile_rack"),
     "pick": ("scene_pick.usda", "tile_pick"),
@@ -882,7 +882,7 @@ def build_lab():
       without its fixed joint to the world.
     - lab/tile_<name>.usda: each tile with the box collider the scenes use.
     - lab/layout.json: per rack task, where the scene puts the arm and each
-      tile, and its task customLayerData, read by lab/mahjong_lab. Isaac Lab
+      tile, and its task customLayerData, read by src/env/lightbox/isaaclab. Isaac Lab
       builds its configs before Kit starts, so they cannot import pxr.
     """
     (OUT_DIR / "lab").mkdir(exist_ok=True)

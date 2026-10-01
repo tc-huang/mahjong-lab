@@ -7,7 +7,7 @@ tile in the order of the scene's tile_rack customLayerData, left to right as
 seen from the arm, the policy:
 
 1. stands it up on the pad, glyph facing the arm, as
-   examples/lightbox_stand_tile.py does;
+   stand_tile.py does;
 2. grasps it top-down by the top of its face and back and lowers it upright
    into the rack's groove, a few millimeters right of its place;
 3. slides it left, still held, until it meets the rack's end stop or the tile
@@ -36,9 +36,9 @@ import math
 
 import numpy as np
 import warp as wp
-from lightbox_hand import HandEpisode
-from lightbox_newton import FRAME_DT, ROOT, Sim, open_scene, prim_pose, rotation
-from lightbox_pick_place import (
+
+from env.lightbox.newton.hand import HandEpisode
+from env.lightbox.newton.pick_place import (
     APPROACH_SPEED,
     GRIPPER_CLOSED,
     GRIPPER_OPEN,
@@ -49,7 +49,15 @@ from lightbox_pick_place import (
     view_episodes,
     yaw_of,
 )
-from lightbox_stand_tile import GRIPPER_EMPTY, StandTilePolicy
+from env.lightbox.newton.scene import (
+    FRAME_DT,
+    ROOT,
+    Sim,
+    open_scene,
+    prim_pose,
+    rotation,
+)
+from env.lightbox.newton.stand_tile import GRIPPER_EMPTY, StandTilePolicy
 
 # Per --task: the scene, its task customLayerData key, the default
 # --max-seconds, and the viewer's title and pad note.

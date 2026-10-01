@@ -4,23 +4,28 @@ Holds the arm at its start pose for 30 control steps and prints, at steps 0,
 5 and 29, the joint positions, their targets, and Isaac Lab's applied and
 computed torques; then the USD drive and joint attributes of the spawned arm
 and the physics scene's gravity. It found the PhysX sag of 2026-10-01
-(lab/notes/2026-10-01-isaaclab-bringup.md): targets reached the joints but
+(src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md): targets reached the joints but
 the arm's USD had no UsdPhysics drive, so PhysX applied none. Note that
 applied_torque is Isaac Lab's estimate, not what PhysX applied.
 
-    python lab/tools/diag_drives.py --viz none [physics=newton_mjwarp]
+    python -m env.lightbox.isaaclab.diag_drives --viz none [physics=newton_mjwarp]
 """
 
 import argparse
 import contextlib
 import sys
+from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
-import mahjong_lab  # noqa: F401  (registers the tasks)
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
-from mahjong_lab.env_cfg import JOINTS
+
+import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+from env.lightbox.isaaclab.env_cfg import JOINTS
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 TASK = "Mahjong-Sequence-SO101-v0"
 
@@ -42,7 +47,7 @@ def main():
     args.device = cfg.sim.device
     with (
         launch_simulation(cfg, args),
-        contextlib.closing(gym.make(TASK, cfg=cfg)) as env,
+        contextlib.closing(cast("ManagerBasedRLEnv", gym.make(TASK, cfg=cfg))) as env,
     ):
         env.reset()
         robot = env.unwrapped.scene["robot"]

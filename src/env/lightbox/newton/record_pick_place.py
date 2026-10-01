@@ -1,6 +1,6 @@
 """Record scripted pick-and-place episodes for a LeRobot dataset.
 
-Runs the policy of examples/lightbox_pick_place.py at CONTROL_HZ, renders the
+Runs the policy of pick_place.py at CONTROL_HZ, renders the
 scene cameras at every control step, and saves each episode under --out as a
 compressed .npz in simulator units (radians). src/data/sim_to_lerobot.py turns
 them into a LeRobot dataset on the host, where LeRobot is installed; its torch
@@ -18,8 +18,14 @@ from pathlib import Path
 
 import numpy as np
 import warp as wp
-from lightbox_newton import FRAME_DT, SCENE, Cameras, Sim, open_scene
-from lightbox_pick_place import JOINTS, PickPlaceEpisode, PickPlacePolicy, with_tray_at
+
+from env.lightbox.newton.pick_place import (
+    JOINTS,
+    PickPlaceEpisode,
+    PickPlacePolicy,
+    with_tray_at,
+)
+from env.lightbox.newton.scene import FRAME_DT, SCENE, Cameras, Sim, open_scene
 
 # LeRobot's SO-101 datasets, real and simulated, are all recorded at 30 fps.
 CONTROL_HZ = 30

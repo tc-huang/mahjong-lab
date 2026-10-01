@@ -1,9 +1,10 @@
 """Load the mahjong asset in an existing Isaac Lab 2.x installation."""
 
 import argparse
-from pathlib import Path
 
 from isaaclab.app import AppLauncher
+
+from env.paths import ROOT
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--steps", type=int, default=600)
@@ -24,7 +25,7 @@ def main():
     ground.func("/World/Ground", ground)
     light = sim_utils.DomeLightCfg(intensity=2000.0)
     light.func("/World/Light", light)
-    asset = Path(__file__).resolve().parents[1] / "assets/mahjong/red_zhong.usdc"
+    asset = ROOT / "assets/mahjong/red_zhong.usdc"
     tile = RigidObject(
         RigidObjectCfg(
             prim_path="/World/Mahjong",

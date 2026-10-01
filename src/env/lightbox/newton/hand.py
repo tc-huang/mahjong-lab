@@ -3,7 +3,7 @@
 assets/lightbox/scene_hand.usda has a red dragon and a green dragon. Each
 episode drops both face up at random positions and yaws on the reachable part
 of the foam pad, clear of each other and of the row. The policy stands each up
-as examples/lightbox_stand_tile.py does, glyph facing the arm, then pushes the
+as stand_tile.py does, glyph facing the arm, then pushes the
 left one against the right one. tiles_in_hand() judges the row against the
 scene's tile_hand customLayerData, whose `order` lists the tiles left to right
 as seen from the arm.
@@ -23,8 +23,8 @@ import math
 
 import numpy as np
 import warp as wp
-from lightbox_newton import FRAME_DT, ROOT, Sim, open_scene, rotation, yaw_quat
-from lightbox_pick_place import (
+
+from env.lightbox.newton.pick_place import (
     APPROACH_SPEED,
     GRIPPER_CLOSED,
     GRIPPER_OPEN,
@@ -33,7 +33,15 @@ from lightbox_pick_place import (
     Episode,
     view_episodes,
 )
-from lightbox_stand_tile import StandTilePolicy, tile_standing
+from env.lightbox.newton.scene import (
+    FRAME_DT,
+    ROOT,
+    Sim,
+    open_scene,
+    rotation,
+    yaw_quat,
+)
+from env.lightbox.newton.stand_tile import StandTilePolicy, tile_standing
 
 SCENE_HAND = ROOT / "assets/lightbox/scene_hand.usda"
 # Gap between the tiles' sides as the second one goes down. The moving jaw sits
@@ -192,7 +200,7 @@ class HandEpisode(Episode):
         """A pose per tile on the pad, apart from each other and from the row."""
         target = np.asarray(self.spec["target_xy_m"], dtype=float)
         out, left = row_axes(target, self.kin.pan_axis)
-        placements = []
+        placements: list[tuple[np.ndarray, float]] = []
         while len(placements) < len(self.on_pad):
             pos, yaw = self.sample_tile(rng)
             offset = pos[:2] - target
@@ -214,7 +222,8 @@ class HandEpisode(Episode):
     def reset_random(self, rng):
         self.reset(self.sample_tiles(rng))
 
-    def reset(self, placements):
+    # Takes every tile's placement where Episode.reset takes one tile's pose.
+    def reset(self, placements):  # type: ignore[override]
         self.sim.reset()
         self.sim.control.joint_target_q.assign(self.sim.model.joint_q)
         for path, (pos, yaw) in zip(self.on_pad, placements):

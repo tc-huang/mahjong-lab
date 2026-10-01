@@ -1,4 +1,4 @@
-"""Convert episodes from examples/record_pick_place.py into a local LeRobot dataset.
+"""Convert episodes from env.lightbox.newton.record_pick_place into a LeRobot dataset.
 
 Joint positions follow the LeRobot SO-101 follower with use_degrees=True, the
 default since LeRobot v0.5.0: the five arm joints in degrees and the gripper

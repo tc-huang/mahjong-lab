@@ -1,4 +1,4 @@
-"""Run examples/lightbox_rack.py's scripted policy in the Isaac Lab mahjong tasks.
+"""Run src/env/lightbox/newton/rack.py's scripted policy in the Isaac Lab mahjong tasks.
 
 The policy, its kinematics, the tile sampling and the success check are the
 Newton examples' own: a RackEpisode is built on the scene USD only for them,
@@ -7,7 +7,7 @@ chosen; observations are converted to the scene's frame (world minus the
 environment's origin), where the policy works. Every environment runs one
 episode in lockstep with the others. E.g., on the CPU image:
 
-    python lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 \
+    python -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 \
         --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 
 --video_dir adds the scenes' side_cam and gripper_cam and records each
@@ -16,7 +16,7 @@ environment's episode from both at 30 fps, as <env>_side_cam.mp4,
 telling which succeeded.
 
 --dataset_dir adds the cameras too, and saves each environment's episode as
-examples/record_rack.py does, for src/data/sim_to_lerobot.py: at 30 fps, the
+env.lightbox.newton.record_rack does, for src/data/sim_to_lerobot.py: at 30 fps, the
 camera frames and joint positions observed and the joint targets then sent,
 every other control step until the policy is done. Frames go to disk as they
 come, so the episodes of many environments need no memory, and are saved
@@ -26,6 +26,7 @@ timing.json breaks down where the wall time went.
 
 import argparse
 import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -33,16 +34,21 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
-import mahjong_lab  # noqa: F401  (registers the tasks)
 import numpy as np
 import torch
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
-from mahjong_lab.env_cfg import JOINTS, add_cameras
-from mahjong_lab.layout import ROOT, tile_name
+
+import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras
+from env.lightbox.isaaclab.layout import tile_name
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 # Task ids by the examples' --task names.
 TASKS = {
@@ -79,16 +85,18 @@ class Encoder:
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE)
 
     def write(self, rgb):
+        assert self.process.stdin is not None
         self.process.stdin.write(np.ascontiguousarray(rgb).tobytes())
 
     def close(self):
+        assert self.process.stdin is not None
         self.process.stdin.close()
         if self.process.wait() != 0:
             raise RuntimeError("ffmpeg failed")
 
 
 class EpisodeWriter:
-    """One environment's episode as examples/record_rack.py saves it: an
+    """One environment's episode as src/env/lightbox/newton/record_rack.py saves it: an
     uncompressed .npz, as np.savez writes it. Per-frame arrays are appended to
     raw files as they come, and packed when the episode is done."""
 
@@ -137,7 +145,7 @@ def as_numpy(value):
 
 
 def main():
-    sys.stdout.reconfigure(line_buffering=True)
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", default="Mahjong-Sequence-SO101-v0", choices=TASKS)
     parser.add_argument("--num_envs", type=int, default=4)
@@ -161,14 +169,15 @@ def main():
         args.enable_cameras = True
     with (
         launch_simulation(env_cfg, args),
-        contextlib.closing(gym.make(args.task, cfg=env_cfg)) as env,
+        contextlib.closing(
+            cast("ManagerBasedRLEnv", gym.make(args.task, cfg=env_cfg))
+        ) as env,
     ):
         # After the launch: in Kit, pxr and friends come with the app.
-        sys.path.insert(0, str(ROOT / "examples"))
-        from lightbox_newton import Sim, open_scene
-        from lightbox_newton import yaw_quat as yaw_quat_xyzw
-        from lightbox_rack import TASKS as EXAMPLE_TASKS
-        from lightbox_rack import RackEpisode, tiles_in_rack
+        from env.lightbox.newton.rack import TASKS as EXAMPLE_TASKS
+        from env.lightbox.newton.rack import RackEpisode, tiles_in_rack
+        from env.lightbox.newton.scene import Sim, open_scene
+        from env.lightbox.newton.scene import yaw_quat as yaw_quat_xyzw
 
         task = TASKS[args.task]
         scene_path, key, max_seconds = EXAMPLE_TASKS[task][:3]
@@ -234,7 +243,7 @@ def main():
 
         episodes = []
         if args.dataset_dir:
-            from record_rack import INSTRUCTIONS
+            from env.lightbox.newton.record_rack import INSTRUCTIONS
 
             width, height = scene[CAMERAS[0]].cfg.width, scene[CAMERAS[0]].cfg.height
             frame_shapes = {
@@ -276,7 +285,7 @@ def main():
             return out
 
         policies = [helper.make_policy() for _ in range(n)]
-        errors = [None] * n
+        errors: list[str | None] = [None] * n
         actions = hold.clone()
         start, steps = time.monotonic(), 0
         while steps < limit and not all(

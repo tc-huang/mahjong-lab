@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import time
-from pathlib import Path
 
 import newton
 import numpy as np
@@ -12,6 +11,8 @@ import warp as wp
 from newton.viewer import ViewerViser
 from PIL import Image
 from trimesh.visual.material import PBRMaterial
+
+from env.paths import ROOT
 
 
 class MahjongViewer(ViewerViser):
@@ -63,7 +64,7 @@ def main():
     args = parser.parse_args()
     wp.init()
     wp.set_device("cpu")
-    assets = Path(__file__).resolve().parents[1] / "assets/mahjong"
+    assets = ROOT / "assets/mahjong"
     asset = (
         assets
         / {

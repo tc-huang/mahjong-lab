@@ -21,7 +21,9 @@ import time
 import mujoco
 import numpy as np
 import warp as wp
-from lightbox_newton import (
+from pxr import Gf, UsdGeom
+
+from env.lightbox.newton.scene import (
     FRAME_DT,
     SCENE,
     CameraFeeds,
@@ -34,7 +36,6 @@ from lightbox_newton import (
     tile_seated,
     yaw_quat,
 )
-from pxr import Gf, UsdGeom
 
 JOINTS = (
     "shoulder_pan",

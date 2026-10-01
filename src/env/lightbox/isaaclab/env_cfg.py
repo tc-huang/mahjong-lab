@@ -2,7 +2,7 @@
 
 One environment per scene of scripts/build_lightbox.py that has the rack:
 the static scene, the SO-101 and every tile on the pad, with absolute joint
-position targets as the action, as examples/lightbox_rack.py's scripted
+position targets as the action, as src/env/lightbox/newton/rack.py's scripted
 policy sends them. Physics is a preset chosen at launch:
 
 - physics=isaacsim_physx (default): PhysX, with Isaac Sim.

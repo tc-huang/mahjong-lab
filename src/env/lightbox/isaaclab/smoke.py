@@ -4,24 +4,30 @@ Checks that the scene came up as the Newton examples expect: the arm keeps
 its pose under gravity and every tile rests on the pad. Takes Isaac Lab's
 launcher arguments (--device, --viz) and presets (physics=...), e.g.
 
-    python lab/scripts/smoke.py --task Mahjong-Sequence-SO101-v0 --num_envs 4 \
-        --device cpu --viz none physics=newton_mjwarp
+    python -m env.lightbox.isaaclab.smoke --task Mahjong-Sequence-SO101-v0 \
+        --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 
 --hold keeps stepping after the checks, for watching in a visualizer.
 """
 
 import argparse
 import contextlib
+import io
 import sys
 import time
+from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
-import mahjong_lab  # noqa: F401  (registers the tasks)
 import torch
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
-from mahjong_lab.env_cfg import JOINTS
+
+import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+from env.lightbox.isaaclab.env_cfg import JOINTS
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 
 def as_torch(value):
@@ -31,7 +37,7 @@ def as_torch(value):
 
 def main():
     # --hold never returns; print as it goes, also to a pipe or `docker logs`.
-    sys.stdout.reconfigure(line_buffering=True)
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", default="Mahjong-Sequence-SO101-v0")
     parser.add_argument("--num_envs", type=int, default=4)
@@ -49,7 +55,9 @@ def main():
     args.device = env_cfg.sim.device
     with (
         launch_simulation(env_cfg, args),
-        contextlib.closing(gym.make(args.task, cfg=env_cfg)) as env,
+        contextlib.closing(
+            cast("ManagerBasedRLEnv", gym.make(args.task, cfg=env_cfg))
+        ) as env,
     ):
         env.reset()
         scene = env.unwrapped.scene

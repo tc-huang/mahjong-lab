@@ -13,18 +13,18 @@ import json
 import math
 import struct
 import time
-from pathlib import Path
 
 import newton
 import numpy as np
 import trimesh
 import warp as wp
-from mahjong_newton import MahjongViewer
 from newton.usd import SchemaResolverMjc, SchemaResolverNewton
 from pxr import Gf, Usd, UsdGeom, UsdLux
 from trimesh.visual.material import PBRMaterial
 
-ROOT = Path(__file__).resolve().parents[1]
+from env.mahjong.viewer import MahjongViewer
+from env.paths import ROOT
+
 SCENE = ROOT / "assets/lightbox/scene.usda"
 # SCENE plus a second tile seated in the tray, for the viewer only.
 PREVIEW = ROOT / "assets/lightbox/preview.usda"

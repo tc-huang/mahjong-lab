@@ -29,8 +29,8 @@ import math
 
 import numpy as np
 import warp as wp
-from lightbox_newton import FRAME_DT, ROOT, Sim, open_scene, rotation
-from lightbox_pick_place import (
+
+from env.lightbox.newton.pick_place import (
     APPROACH_SPEED,
     GRASP_POINT,
     GRIPPER_OPEN,
@@ -45,6 +45,7 @@ from lightbox_pick_place import (
     view_episodes,
     yaw_of,
 )
+from env.lightbox.newton.scene import FRAME_DT, ROOT, Sim, open_scene, rotation
 
 SCENE_STAND = ROOT / "assets/lightbox/scene_stand.usda"
 # How far the tile leans away from the arm when it is let go. The set-down

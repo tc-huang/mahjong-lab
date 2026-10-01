@@ -3,26 +3,32 @@
 Prints each link's runtime center of mass, then holds the arm for 1 s and
 prints the joint errors. --no_gravity turns the arm's gravity off; --drive
 force|acceleration authors that UsdPhysics drive type on its joints. On
-2026-10-01 (lab/notes/2026-10-01-isaaclab-bringup.md), PhysX and Newton had
-the same masses and centers of mass, the sag vanished without gravity, and a
-force drive held the arm as Newton does (errors under 1 mrad); an
-acceleration drive held it about 20 times looser.
+2026-10-01 (src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md), PhysX
+and Newton had the same masses and centers of mass, the sag vanished without
+gravity, and a force drive held the arm as Newton does (errors under 1 mrad);
+an acceleration drive held it about 20 times looser.
 
-    python lab/tools/diag_mass_and_drive.py --viz none [--no_gravity] [--drive force]
+    python -m env.lightbox.isaaclab.diag_mass_and_drive --viz none \
+        [--no_gravity] [--drive force]
 """
 
 import argparse
 import contextlib
 import sys
+from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
 import isaaclab.sim as sim_utils
-import mahjong_lab  # noqa: F401  (registers the tasks)
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_physx.sim.schemas import PhysxRigidBodyCfg
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
-from mahjong_lab.env_cfg import JOINTS
+
+import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+from env.lightbox.isaaclab.env_cfg import JOINTS
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 TASK = "Mahjong-Sequence-SO101-v0"
 
@@ -54,7 +60,7 @@ def main():
         spawn.joint_drive_props_create_if_missing = True
     with (
         launch_simulation(cfg, args),
-        contextlib.closing(gym.make(TASK, cfg=cfg)) as env,
+        contextlib.closing(cast("ManagerBasedRLEnv", gym.make(TASK, cfg=cfg))) as env,
     ):
         env.reset()
         robot = env.unwrapped.scene["robot"]

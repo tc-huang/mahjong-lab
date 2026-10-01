@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # scene.usda plus a tile seated in the tray; see scripts/build_lightbox.py.
 SCENE = ROOT / "assets/lightbox/preview.usda"
 # Output name: (camera position, look-at point, focal length in mm).
-# Keep in sync with VIEWS in examples/lightbox_newton.py.
+# Keep in sync with VIEWS in src/env/lightbox/newton/scene.py.
 VIEWS = {
     "preview.jpg": ((-2.3, -1.05, 1.45), (0.0, 0.0, 0.6), 30),
     "preview_box.jpg": ((-1.25, -0.55, 1.22), (0.0, 0.0, 0.8), 30),

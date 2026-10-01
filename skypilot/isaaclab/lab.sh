@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Develop the Isaac Lab mahjong tasks (lab/) on a RunPod GPU with SkyPilot.
-# Run from the repository root. Scripts take Isaac Lab's launcher arguments and
+# Develop the light box Isaac Lab tasks (src/env/lightbox) on RunPod via SkyPilot.
+# Run from the repository root. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
 #   ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up        provision, install, smoke test
-#   skypilot/isaaclab/lab.sh run <script> [args]     sync the repo, run headless
-#   skypilot/isaaclab/lab.sh viser <script> [args]   run with --viz viser, tunnel :8080
-#   skypilot/isaaclab/lab.sh gui <script> [args]     run on the VNC display (--viz kit)
+#   skypilot/isaaclab/lab.sh run -m <module> [args]  sync the repo, run headless
+#   skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
+#   skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
 #   skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
 #   skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
 #   skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
 #   skypilot/isaaclab/lab.sh down
 #
-# e.g. skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py \
+# e.g. skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack \
 #        --task Mahjong-Pick-SO101-v0 --num_envs 4 physics=isaacsim_physx
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
@@ -74,7 +74,7 @@ gui() {
   # shellcheck disable=SC2029
   ssh "${CLUSTER}" 'bash -s --' env -C /root/sky_workdir \
     OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1 \
-    PYTHONPATH=/root/sky_workdir/lab "${VENV_PYTHON}" "$@" \
+    PYTHONPATH=/root/sky_workdir/src "${VENV_PYTHON}" "$@" \
     <skypilot/isaac/gui.sh
   err "Open it with: skypilot/isaaclab/lab.sh vnc"
 }
