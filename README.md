@@ -43,7 +43,8 @@ environments. `src/env/` holds one package per environment: `pusht/` wraps a
 Gymnasium environment for training, while `lightbox/` and `mahjong/` are built
 in this repository and run in Isaac Lab's Python.
 `assets/` is split by kind instead: `robots/` (the arm), `objects/` (mahjong
-tiles, trays, the rack, the side camera) and `scenes/` (the light box).
+tiles, trays, the rack, the side camera), `scenes/` (the light box) and
+`media/` (GIFs shown in the READMEs).
 
 | Part                 | Directories                                                               | Start with                                                                                                         | Runs on                                                                   |
 | -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
