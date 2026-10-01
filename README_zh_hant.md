@@ -29,12 +29,12 @@
 `src/` 同時是 policy 訓練和模擬環境的 import 根目錄。`src/env/` 裡每個環境一個套件：`pusht/` 是給訓練用的 Gymnasium 環境包裝，`lightbox/` 和 `mahjong/` 則是在這個 repository 裡建立、在 Isaac Lab 的 Python 裡執行的環境。
 `assets/` 則依種類分成 `robots/`（手臂）、`objects/`（麻將牌、托盤、牌架、側面相機）、`scenes/`（燈箱）和 `media/`（README 裡的 GIF）。
 
-| 部分         | 目錄                                                                      | 從這裡開始                                                                                                                         | 執行環境                                                        |
-| ------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Policy 訓練  | `src/`、`conf/`、`tests/`                                                 | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.12                                   |
-| 麻將燈箱     | `src/env/lightbox/`、`src/env/mahjong/`、`assets/`、`scripts/`、`docker/` | [src/env/lightbox](src/env/lightbox/README_zh_hant.md)、[assets/scenes/lightbox](assets/scenes/lightbox/README_zh_hant.md)         | 好幾種 interpreter，見下表                                      |
-| 課程         | `courses/`                                                                | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md) | 各子專案自己的 `pyproject.toml` 或 container，見各自的 README   |
-| 雲端基礎設施 | `skypilot/`、`.github/workflows/`                                         | [在雲端 GPU 上測試](#用-skypilot-在雲端-gpu-上測試)、[skypilot/isaac](skypilot/isaac/README_zh_hant.md)                            | 根目錄 uv 專案裡的 SkyPilot CLI；image 在 GitHub Actions 上建置 |
+| 部分         | 目錄                                                                                          | 從這裡開始                                                                                                                         | 執行環境                                                        |
+| ------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Policy 訓練  | `src/`、`conf/`、`tests/`                                                                     | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.12                                   |
+| 麻將燈箱     | `src/env/lightbox/`、`src/env/mahjong/`、`assets/`、`scripts/`、`docker/isaaclab-newton-cpu/` | [src/env/lightbox](src/env/lightbox/README_zh_hant.md)、[assets/scenes/lightbox](assets/scenes/lightbox/README_zh_hant.md)         | 好幾種 interpreter，見下表                                      |
+| 課程         | `courses/`                                                                                    | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md) | 各子專案自己的 `pyproject.toml` 或 container，見各自的 README   |
+| 雲端基礎設施 | `skypilot/`、`docker/isaac-lab/`、`.github/workflows/`                                        | [在雲端 GPU 上測試](#用-skypilot-在雲端-gpu-上測試)、[skypilot](skypilot/README_zh_hant.md)                                        | 根目錄 uv 專案裡的 SkyPilot CLI；image 在 GitHub Actions 上建置 |
 
 麻將燈箱的程式碼使用以下 interpreter：
 

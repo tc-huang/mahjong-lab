@@ -9,7 +9,7 @@
 #     physics=isaacsim_physx
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT
-  # cleared and USER root (skypilot/isaac/Dockerfile.3.0), used for
+  # cleared and USER root (docker/isaac-lab/Dockerfile.3.0.0-rc1), used for
   # what the host needs to expose to it: NVIDIA_DRIVER_CAPABILITIES=all for
   # RTX, and Kit's system libraries. Its own Isaac Lab and Isaac Sim are not
   # used; setup installs the pinned ones below.
