@@ -36,6 +36,7 @@ bash scripts/newton_view.sh lightbox                      # simulate and orbit o
 bash scripts/newton_view.sh pick_place                    # watch the scripted policy (see below)
 bash scripts/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
 bash scripts/newton_view.sh hand                          # watch a hand of two being set up (see below)
+bash scripts/newton_view.sh rack --task rack_one          # watch one tile set in the rack
 bash scripts/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
 bash scripts/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
 bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
@@ -58,6 +59,7 @@ round tray.
 | `preview.usda`                         | `scene.usda` plus a second tile seated in the tray; the previews load it, training uses `scene.usda` |
 | `scene_stand.usda`                     | `scene.usda` without the tray, for standing the tile up; the pad stays where it is                   |
 | `scene_hand.usda`                      | `scene_stand.usda` plus a green dragon, for standing both up side by side                            |
+| `scene_rack_one.usda`                  | `scene_stand.usda` plus the mahjong rack, for setting the one tile in it against the stop            |
 | `scene_rack.usda`                      | `scene_hand.usda` plus the mahjong rack, for setting both up in it as a hand                         |
 | `scene_pick.usda`                      | the rack and five tiles on the pad, for setting the 2 of characters alone in the rack                |
 | `scene_sequence.usda`                  | `scene_pick.usda`'s layout, for setting the 1, 2 and 3 of characters in the rack in that order       |
@@ -72,15 +74,15 @@ stand. In all three, +z is up, +x runs from the open front toward the back
 wall, and the long side is along y. In the scene the box floor is at
 z = 0.605 m.
 
-| Item      | Placement                                                                                                                                                                                | Physics                                  |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Stand     | a 90 × 55 × 60 cm grey cube with the box's footprint                                                                                                                                     | static                                   |
-| Light box | on the stand; 90 (y) × 55 (x) × 61 (z) cm outside, 5 mm boards, open front                                                                                                               | static; no collider on the top           |
-| SO-101    | middle of the open long edge, base plate's rear edge flush with it (the driver board mount overhangs 8.6 mm), facing +x                                                                  | its own fixed joint and MuJoCo actuators |
-| Foam pad  | landscape, centered on the arm, its near edge 5 mm beyond the tray even with the tray jittered toward it                                                                                 | static                                   |
-| Mahjong   | `assets/objects/mahjong/red_zhong.usdc`, center of the pad, glyph reading from the arm                                                                                                   | rigid body, box collider (see below)     |
-| Tray      | 12 cm in front of the arm base, centered on it, square to the box with the pocket's long axis along x; variant set `tray` picks the pocket                                               | static (see below)                       |
-| Rack      | `scene_rack.usda`, `scene_pick.usda` and `scene_sequence.usda` only: centered on the arm, groove along y, its back 5 mm short of the pad's near edge, 9.4 to 12.2 cm from `shoulder_pan` | static                                   |
+| Item      | Placement                                                                                                                                                                                                       | Physics                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Stand     | a 90 × 55 × 60 cm grey cube with the box's footprint                                                                                                                                                            | static                                   |
+| Light box | on the stand; 90 (y) × 55 (x) × 61 (z) cm outside, 5 mm boards, open front                                                                                                                                      | static; no collider on the top           |
+| SO-101    | middle of the open long edge, base plate's rear edge flush with it (the driver board mount overhangs 8.6 mm), facing +x                                                                                         | its own fixed joint and MuJoCo actuators |
+| Foam pad  | landscape, centered on the arm, its near edge 5 mm beyond the tray even with the tray jittered toward it                                                                                                        | static                                   |
+| Mahjong   | `assets/objects/mahjong/red_zhong.usdc`, center of the pad, glyph reading from the arm                                                                                                                          | rigid body, box collider (see below)     |
+| Tray      | 12 cm in front of the arm base, centered on it, square to the box with the pocket's long axis along x; variant set `tray` picks the pocket                                                                      | static (see below)                       |
+| Rack      | `scene_rack_one.usda`, `scene_rack.usda`, `scene_pick.usda` and `scene_sequence.usda` only: centered on the arm, groove along y, its back 5 mm short of the pad's near edge, 9.4 to 12.2 cm from `shoulder_pan` | static                                   |
 
 The arm's position is computed from the bounding box of its base link, so the
 base plate rests on the box floor instead of sinking 2.4 mm into it.

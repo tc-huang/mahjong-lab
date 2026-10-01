@@ -50,7 +50,7 @@ def quat_angle(a_xyzw, b_xyzw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", default="Mahjong-Sequence-SO101-v0")
+    parser.add_argument("--task", default="Mahjong-L6-RackTwo-SO101-v0")
     parser.add_argument("--num_envs", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--disable_fabric", action="store_true", default=False)
@@ -59,7 +59,7 @@ def main():
     args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
     sys.argv = [sys.argv[0]] + hydra_args
 
-    arm = read_layout("sequence").arm
+    arm = read_layout("rack").arm
 
     env_cfg, _ = resolve_task_config(args.task, "")
     apply_env_overrides(args, env_cfg)

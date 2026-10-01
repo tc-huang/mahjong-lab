@@ -13,8 +13,8 @@
 #   skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
 #   skypilot/isaaclab/lab.sh down
 #
-# e.g. skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack \
-#        --task Mahjong-Pick-SO101-v0 --num_envs 4 physics=isaacsim_physx
+# e.g. skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
+#        --task Mahjong-L5-RackOne-SO101-v0 --num_envs 4 physics=isaacsim_physx
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
 # viewers go through SSH tunnels to localhost.
@@ -111,7 +111,7 @@ pull() {
   rsync -avz "${CLUSTER}:sky_workdir/${remote%/}/" "${local_dir}/"
 }
 
-# The episodes of scripted_rack.py --dataset_dir to a LeRobot dataset, made
+# The episodes of scripted.py --dataset_dir to a LeRobot dataset, made
 # on the pod (the raw episodes are gigabytes each) and pulled to dataset/<name>.
 convert() {
   [[ $# -ge 2 ]] || usage

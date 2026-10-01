@@ -7,7 +7,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | 套件        | 執行環境                                               | 內容                                                                                                                                                |
 | ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `newton/`   | 直接用 Newton，不經過 Isaac Lab 或 Kit                 | 場景、相機和 viewer（`scene`）、scripted policy（`pick_place`、`stand_tile`、`hand`、`rack`）、錄製（`record_pick_place`、`record_rack`、`record`） |
-| `isaaclab/` | Isaac Lab，可用 Newton（本機 CPU）或 PhysX（雲端 GPU） | 下面三個任務、它們的配置和 IK model，以及 [Isaac Lab 模組](#isaac-lab-模組)                                                                         |
+| `isaaclab/` | Isaac Lab，可用 Newton（本機 CPU）或 PhysX（雲端 GPU） | 下面的任務、它們的配置、成功判定和 IK model，以及 [Isaac Lab 模組](#isaac-lab-模組)                                                                 |
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
 
@@ -24,7 +24,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `env.lightbox.newton.pick_place`                                           | 夾起一張牌，放進托盤                                               |
 | `env.lightbox.newton.stand_tile`                                           | 把一張牌以短邊立起來                                               |
 | `env.lightbox.newton.hand`                                                 | 把兩張牌並排立起來，組成手牌                                       |
-| `env.lightbox.newton.rack`                                                 | 把牌立進牌架；`--task rack`、`pick` 或 `sequence`                  |
+| `env.lightbox.newton.rack`                                                 | 把牌立進牌架；`--task rack_one`、`rack`、`pick` 或 `sequence`      |
 | `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
 | `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/build_replay_stage.py` 重播              |
 
@@ -45,13 +45,26 @@ uv run python src/data/sim_to_lerobot.py
 
 ## Isaac Lab 任務
 
-| Task id                     | 場景                  | 內容                         |
-| --------------------------- | --------------------- | ---------------------------- |
-| `Mahjong-Rack-SO101-v0`     | `scene_rack.usda`     | 紅中、青發依序立進架子       |
-| `Mahjong-Pick-SO101-v0`     | `scene_pick.usda`     | 五張牌中只把二萬放進架子     |
-| `Mahjong-Sequence-SO101-v0` | `scene_sequence.usda` | 一萬、二萬、三萬依序排進架子 |
+由易到難排列；task id 裡的等級就是任務在這個順序中的位置。
 
-- import `env.lightbox.isaaclab` 時就會註冊這些任務。
+| Task id                          | 場景                            | 內容                             | 時限 |
+| -------------------------------- | ------------------------------- | -------------------------------- | ---- |
+| `Mahjong-L3a-TrayRound-SO101-v0` | `scene.usda`，托盤 `round_5mm`  | 紅中放進圓形托盤的凹槽，yaw 不限 | 20 s |
+| `Mahjong-L3b-TrayRect-SO101-v0`  | `scene.usda`，托盤 `rect_5x3mm` | 紅中轉到對齊後放進牌形托盤的凹槽 | 20 s |
+| `Mahjong-L4-Stand-SO101-v0`      | `scene_stand.usda`              | 紅中立起來，字面朝向手臂         | 30 s |
+| `Mahjong-L5-RackOne-SO101-v0`    | `scene_rack_one.usda`           | 紅中立進架子，靠著端擋           | 50 s |
+| `Mahjong-L6-RackTwo-SO101-v0`    | `scene_rack.usda`               | 紅中、青發依序立進架子           | 90 s |
+
+暫時擱置、放在 `isaaclab/shelved/` 的任務；這兩個需要辨識牌面：
+
+| Task id                        | 場景                  | 內容                         | 時限  |
+| ------------------------------ | --------------------- | ---------------------------- | ----- |
+| `Mahjong-L7-Pick-SO101-v0`     | `scene_pick.usda`     | 五張牌中只把二萬放進架子     | 60 s  |
+| `Mahjong-L8-Sequence-SO101-v0` | `scene_sequence.usda` | 一萬、二萬、三萬依序排進架子 | 130 s |
+
+- import `env.lightbox.isaaclab` 時就會註冊上面的任務；import `env.lightbox.isaaclab.shelved` 會連擱置的任務一起註冊。
+- 時間到，或任務的成功判定通過時，回合就結束。`terminations.py` 是把 Newton 範例的判定（`tile_seated()`、`tile_standing()`、`tiles_in_rack()`）改寫成 torch 的批次版本。目前還沒有 reward；reset 會把牌和托盤放回場景原本的位置。
+- 托盤任務把托盤 spawn 成 kinematic rigid body（`lab/tray_<variant>.usda`），runner 可以每回合移動它。
 - 資產和配置由 `scripts/build_lightbox.py` 產生到 `assets/scenes/lightbox/lab/`（`build_lab()`），不要手改。
 - Action 是 6 個關節的絕對位置目標，順序是 `shoulder_pan` 到 `gripper`；控制 60 Hz、物理 240 Hz，和 `newton/` 的模組相同。
 
@@ -68,12 +81,12 @@ uv run python src/data/sim_to_lerobot.py
 
 ## Isaac Lab 模組
 
-| 模組                                                                             | 用途                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env.lightbox.isaaclab.smoke`                                                    | 手臂維持初始姿勢、牌自然靜置，檢查手臂漂移 < 2 mm、牌移動 < 1 mm；`--hold` 會持續播放給 viewer 看                                                                                                                                                                                                                                             |
-| `env.lightbox.isaaclab.check_kinematics`                                         | 比對 Isaac Lab articulation 的 link 位姿和 policy 用的 IK model 的 FK                                                                                                                                                                                                                                                                         |
-| `env.lightbox.isaaclab.scripted_rack`                                            | 在 Isaac Lab 裡跑 `env.lightbox.newton.rack` 的 scripted policy，所有環境同步推進，最後判定成敗。`--video_dir` 會錄下 `side_cam` 和 `gripper_cam` 的 RTX 影片（notes 3.11）；`--dataset_dir` 邊錄邊寫磁碟，每個環境輸出一個給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset 的 npz（notes 4.4、4.7），另外寫 `timing.json` 記錄各階段耗時 |
-| `env.lightbox.isaaclab.diag_drives`、`env.lightbox.isaaclab.diag_mass_and_drive` | 除錯用：查關節 drive、質量與質心、重力的影響                                                                                                                                                                                                                                                                                                  |
+| 模組                                                                             | 用途                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env.lightbox.isaaclab.smoke`                                                    | 手臂維持初始姿勢、牌自然靜置，檢查手臂漂移 < 2 mm、牌移動 < 1 mm；`--hold` 會持續播放給 viewer 看                                                                                                                                                                                                                                                                                                                |
+| `env.lightbox.isaaclab.check_kinematics`                                         | 比對 Isaac Lab articulation 的 link 位姿和 policy 用的 IK model 的 FK                                                                                                                                                                                                                                                                                                                                            |
+| `env.lightbox.isaaclab.scripted`                                                 | 在 Isaac Lab 裡跑任務對應的 Newton scripted policy（`pick_place`、`stand_tile` 或 `rack`），所有環境同步推進，關掉任務的 termination，最後用任務的成功判定判定成敗。`--video_dir` 會錄下 `side_cam` 和 `gripper_cam` 的 RTX 影片（notes 3.11）；`--dataset_dir` 邊錄邊寫磁碟，每個環境輸出一個給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset 的 npz（notes 4.4、4.7），另外寫 `timing.json` 記錄各階段耗時 |
+| `env.lightbox.isaaclab.diag_drives`、`env.lightbox.isaaclab.diag_mass_and_drive` | 除錯用：查關節 drive、質量與質心、重力的影響                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## 本機 CPU（Newton）
 
@@ -93,7 +106,7 @@ Image 由 `docker/isaaclab-newton-cpu/Dockerfile` 產生，Isaac Lab 是 `develo
 
 ```sh
 ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # 開機、安裝、跑 PhysX smoke test
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 --num_envs 4 --viz none
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L6-RackTwo-SO101-v0 --num_envs 4 --viz none
 skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # 同一台，改用 Newton
 skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # 瀏覽器：http://localhost:8080
 skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # 在 VNC 顯示器上開 Isaac Sim GUI
@@ -104,7 +117,7 @@ skypilot/isaaclab/lab.sh down
 ### 錄 LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 \
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L8-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + RTX 雙相機，30 fps
 skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # 在 pod 上轉換，拉回 dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \

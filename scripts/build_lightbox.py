@@ -26,9 +26,12 @@ everything but the box top and the manipulated objects.
 - scene_hand.usda: scene_stand.usda plus a green dragon, for standing both
   tiles up side by side like a hand; customLayerData["tile_hand"] holds the
   target and the tolerances.
-- scene_rack.usda: scene_hand.usda plus the rack from scripts/build_rack.py
-  just off the pad's near edge, for setting both tiles up in it as a hand;
-  customLayerData["tile_rack"] holds the order and the tolerances.
+- scene_rack_one.usda: scene_stand.usda plus the rack from
+  scripts/build_rack.py just off the pad's near edge, for setting the one tile
+  up in it against the stop; customLayerData["tile_rack_one"].
+- scene_rack.usda: scene_hand.usda plus the rack, for setting both tiles up
+  in it as a hand; customLayerData["tile_rack"] holds the order and the
+  tolerances.
 - scene_pick.usda: the rack and five tiles on the pad, 1, 2 and 3 of
   characters, 2 of dots and 2 of bamboo, for setting the 2 of characters
   alone in the rack; customLayerData["tile_pick"] lists the tiles on the pad
@@ -168,6 +171,8 @@ TILE_RACK = {
     "height_tolerance_m": 0.0015,
     "max_gap_m": 0.002,
 }
+# scene_rack_one.usda's task: the rack task with the red dragon alone.
+TILE_RACK_ONE = {**TILE_RACK, "order": Vt.StringArray(["/Scene/Mahjong"])}
 # scene_pick.usda and scene_sequence.usda: the rack task with more tiles on the
 # pad than go into the rack. `tiles` lists every tile on the pad, `order` the
 # ones to set in the rack from the arm's left; the rest stay out of it. The
@@ -187,11 +192,24 @@ TILE_SEQUENCE = {
         [TILE_PATHS[name] for name in ("characters_1", "characters_2", "characters_3")]
     ),
 }
-# The rack tasks Isaac Lab gets (src/env/lightbox/isaaclab): scene and task key.
+# The tasks Isaac Lab gets (src/env/lightbox/isaaclab): the scene, the key of
+# its task customLayerData, and the tray variant. The tray tasks have no task
+# customLayerData; theirs is the tray's tile_tray customData.
 LAB_TASKS = {
-    "rack": ("scene_rack.usda", "tile_rack"),
-    "pick": ("scene_pick.usda", "tile_pick"),
-    "sequence": ("scene_sequence.usda", "tile_sequence"),
+    "tray_round": ("scene.usda", None, "round_5mm"),
+    "tray_rect": ("scene.usda", None, "rect_5x3mm"),
+    "stand": ("scene_stand.usda", "tile_stand", None),
+    "rack_one": ("scene_rack_one.usda", "tile_rack_one", None),
+    "rack": ("scene_rack.usda", "tile_rack", None),
+    "pick": ("scene_pick.usda", "tile_pick", None),
+    "sequence": ("scene_sequence.usda", "tile_sequence", None),
+}
+# Isaac Lab's static scenes (lab/env_<name>.usda): the scene each is cut from,
+# and the prims taken out of it, which Isaac Lab spawns itself or which the
+# tasks do not have. "open" has neither tray nor rack.
+LAB_ENVS = {
+    "open": ("scene_stand.usda", ("PhysicsScene", "SO101", "Mahjong")),
+    "rack": ("scene_sequence.usda", ("PhysicsScene", "SO101", "Tiles")),
 }
 # Depth of the collider that backs the pad in the Isaac Lab scene (build_lab).
 PAD_COLLIDER_DEPTH = 0.05
@@ -507,9 +525,9 @@ def build_scene(filename="scene.usda", task="tray"):
     """The box, the arm, the pad, the tiles and the cameras, for one task.
 
     "tray" adds the placement tray, "stand" leaves it out, and "hand" also adds
-    a second tile, the green dragon; "rack" adds the rack to "hand". "pick"
-    and "sequence" have the rack and SELECT_TILES on the pad instead of the
-    dragons. The pad stays where the tray layout puts it in all of them, so
+    a second tile, the green dragon; "rack_one" adds the rack to "stand", and
+    "rack" to "hand". "pick" and "sequence" have the rack and SELECT_TILES on
+    the pad instead of the dragons. The pad stays where the tray layout puts it in all of them, so
     the scenes share one layout.
     """
     stage = new_stage(filename, "Scene")
@@ -593,11 +611,12 @@ def build_scene(filename="scene.usda", task="tray"):
         key, spec = {
             "stand": ("tile_stand", TILE_STAND),
             "hand": ("tile_hand", TILE_HAND),
+            "rack_one": ("tile_rack_one", TILE_RACK_ONE),
             "rack": ("tile_rack", TILE_RACK),
             "pick": ("tile_pick", TILE_PICK),
             "sequence": ("tile_sequence", TILE_SEQUENCE),
         }[task]
-        if task in ("rack", "pick", "sequence"):
+        if task in ("rack_one", "rack", "pick", "sequence"):
             add_rack(stage, pad_near)
         stage.GetRootLayer().customLayerData = {
             "table_top_z_m": TABLE_TOP,
@@ -873,41 +892,28 @@ def build_preview_rack():
 
 
 def build_lab():
-    """Wrappers for Isaac Lab, which spawns the static scene, the arm and each
-    tile as separate assets and drives the arm with its own actuators.
+    """Wrappers for Isaac Lab, which spawns the static scene, the arm, each
+    tile and the tray as separate assets and drives the arm with its own
+    actuators.
 
-    - lab/env_rack.usda: scene_sequence.usda without its physics scene, arm and
-      tiles; the box, the pad, the rack, the C920 and side_cam stay. An
-      invisible PAD_COLLIDER_DEPTH box under the pad's top backs its 2 mm
-      collider: under MuJoCo-Warp in Isaac Lab, a tile set down on the pad
-      sank through it and the box floor.
+    - lab/env_<name>.usda, one per LAB_ENVS: a scene without its physics
+      scene, arm and tiles; the box, the pad, the rack if any, the C920 and
+      side_cam stay. An invisible PAD_COLLIDER_DEPTH box under the pad's top
+      backs its 2 mm collider: under MuJoCo-Warp in Isaac Lab, a tile set down
+      on the pad sank through it and the box floor.
     - lab/so101.usda: the arm with the scene's gold PLA, without its MuJoCo
       actuators, so PhysX and Newton get the same Isaac Lab PD drives, and
       without its fixed joint to the world.
     - lab/tile_<name>.usda: each tile with the box collider the scenes use.
-    - lab/layout.json: per rack task, where the scene puts the arm and each
-      tile, and its task customLayerData, read by src/env/lightbox/isaaclab. Isaac Lab
-      builds its configs before Kit starts, so they cannot import pxr.
+    - lab/tray_<variant>.usda: each tray as a kinematic rigid body, so that
+      a reset can move it.
+    - lab/layout.json: per task, where the scene puts the arm, each tile and
+      the tray, and its task spec, read by src/env/lightbox/isaaclab. Isaac
+      Lab builds its configs before Kit starts, so they cannot import pxr.
     """
     (OUT_DIR / "lab").mkdir(exist_ok=True)
-    stage = new_stage("lab/env_rack.usda", "Env")
-    stage.GetDefaultPrim().GetReferences().AddReference("../scene_sequence.usda")
-    for name in ("PhysicsScene", "SO101", "Tiles"):
-        stage.OverridePrim(f"/Env/{name}").SetActive(False)
-    # Keep the stage referenced; its prims expire when it is collected.
-    scene = Usd.Stage.Open(str(OUT_DIR / "scene_sequence.usda"))
-    pad = scene.GetPrimAtPath("/Scene/FoamPad")
-    x, y, z = (
-        UsdGeom.Xformable(pad).ComputeLocalToWorldTransform(0).ExtractTranslation()
-    )
-    top = z + PAD_SIZE[2]
-    backing = UsdGeom.Cube.Define(stage, "/Env/PadCollider")
-    backing.CreateSizeAttr(1.0)
-    backing.CreatePurposeAttr(UsdGeom.Tokens.guide)
-    backing.AddTranslateOp().Set(Gf.Vec3d(x, y, top - PAD_COLLIDER_DEPTH / 2))
-    backing.AddScaleOp().Set(Gf.Vec3f(PAD_SIZE[0], PAD_SIZE[1], PAD_COLLIDER_DEPTH))
-    UsdPhysics.CollisionAPI.Apply(backing.GetPrim())
-    save(stage)
+    for name, (scene_file, inactive) in LAB_ENVS.items():
+        write_lab_env(name, scene_file, inactive)
 
     arm = open_arm()
     stage = new_stage("lab/so101.usda", "so101")
@@ -938,7 +944,37 @@ def build_lab():
             "physics:approximation", Sdf.ValueTypeNames.Token, custom=False
         ).Set(UsdPhysics.Tokens.boundingCube)
         save(stage)
+
+    for variant in TRAY_VARIANTS:
+        stage = new_stage(f"lab/tray_{variant}.usda", "Tray")
+        tray = stage.GetDefaultPrim()
+        tray.GetReferences().AddReference(
+            os.path.relpath(TRAY_DIR / f"tray_{variant}.usda", OUT_DIR / "lab")
+        )
+        UsdPhysics.RigidBodyAPI.Apply(tray).CreateKinematicEnabledAttr(True)
+        save(stage)
     write_lab_layout()
+
+
+def write_lab_env(name, scene_file, inactive):
+    stage = new_stage(f"lab/env_{name}.usda", "Env")
+    stage.GetDefaultPrim().GetReferences().AddReference(f"../{scene_file}")
+    for prim in inactive:
+        stage.OverridePrim(f"/Env/{prim}").SetActive(False)
+    # Keep the stage referenced; its prims expire when it is collected.
+    scene = Usd.Stage.Open(str(OUT_DIR / scene_file))
+    pad = scene.GetPrimAtPath("/Scene/FoamPad")
+    x, y, z = (
+        UsdGeom.Xformable(pad).ComputeLocalToWorldTransform(0).ExtractTranslation()
+    )
+    top = z + PAD_SIZE[2]
+    backing = UsdGeom.Cube.Define(stage, "/Env/PadCollider")
+    backing.CreateSizeAttr(1.0)
+    backing.CreatePurposeAttr(UsdGeom.Tokens.guide)
+    backing.AddTranslateOp().Set(Gf.Vec3d(x, y, top - PAD_COLLIDER_DEPTH / 2))
+    backing.AddScaleOp().Set(Gf.Vec3f(PAD_SIZE[0], PAD_SIZE[1], PAD_COLLIDER_DEPTH))
+    UsdPhysics.CollisionAPI.Apply(backing.GetPrim())
+    save(stage)
 
 
 def _json_value(value):
@@ -961,7 +997,7 @@ def _lab_pose(prim):
 
 def lab_cameras():
     """The scenes' two cameras, by where Isaac Lab finds or puts them: side_cam
-    stays in lab/env_rack.usda; gripper_cam goes under the arm's webcam, whose
+    stays in lab/env_<name>.usda; gripper_cam goes under the arm's webcam, whose
     frame is already a camera frame, as build_scene puts it."""
     arm = open_arm()  # keep the stage referenced while reading its prims
     wrist = arm.GetDefaultPrim().GetCustomDataByKey("wrist_camera")
@@ -983,21 +1019,47 @@ def write_lab_layout():
     tile_names = {"/Scene/Mahjong": "dragon_red", "/Scene/Mahjong2": "dragon_green"}
     tile_names |= {path: name for name, path in TILE_PATHS.items()}
     layout = {"tile_names": tile_names, "cameras": lab_cameras()}
-    for task, (scene_file, key) in LAB_TASKS.items():
+    arm = open_arm()  # keep the stage referenced while reading its prims
+    for task, (scene_file, key, tray) in LAB_TASKS.items():
         # Keep the stage referenced; its prims expire when it is collected.
         scene = Usd.Stage.Open(str(OUT_DIR / scene_file))
+        if tray:
+            scene.SetEditTarget(scene.GetSessionLayer())
+            prim = scene.GetPrimAtPath("/Scene/Tray")
+            prim.GetVariantSet("tray").SetVariantSelection(tray)
         data = scene.GetRootLayer().customLayerData
-        spec = _json_value(dict(data[key]))
-        layout[task] = {
+        arm_pose = _lab_pose(scene.GetPrimAtPath("/Scene/SO101"))
+        entry = {
             "scene": scene_file,
-            "task": spec,
+            "env": f"env_{'rack' if scene.GetPrimAtPath('/Scene/Rack') else 'open'}.usda",
             "table_top_z_m": data["table_top_z_m"],
-            "arm": _lab_pose(scene.GetPrimAtPath("/Scene/SO101")),
-            "tiles": {
-                tile_names[path]: _lab_pose(scene.GetPrimAtPath(path))
-                for path in spec.get("tiles", spec["order"])
-            },
+            "pan_axis_xy_m": list(pan_axis_xy(arm, arm_pose["pos"])),
+            "arm": arm_pose,
         }
+        if tray:
+            spec = _json_value(dict(prim.GetCustomDataByKey("tile_tray")))
+            paths = ["/Scene/Mahjong"]
+            entry["tray"] = {
+                "variant": tray,
+                **_lab_pose(prim),
+                "randomization": _json_value(
+                    dict(prim.GetCustomDataByKey("tray_randomization"))
+                ),
+            }
+        else:
+            spec = _json_value(dict(data[key]))
+            paths = spec.get("tiles", spec.get("order", ["/Scene/Mahjong"]))
+        if "rack" in spec:
+            rack = scene.GetPrimAtPath(spec["rack"])
+            entry["rack"] = {
+                **_lab_pose(rack),
+                "spec": _json_value(dict(rack.GetCustomDataByKey("tile_rack"))),
+            }
+        entry["task"] = spec
+        entry["tiles"] = {
+            tile_names[path]: _lab_pose(scene.GetPrimAtPath(path)) for path in paths
+        }
+        layout[task] = entry
     path = OUT_DIR / "lab/layout.json"
     path.write_text(json.dumps(layout, indent=2) + "\n")
     print(f"Wrote {path}")
@@ -1010,6 +1072,7 @@ def main():
     build_scene()
     build_scene("scene_stand.usda", task="stand")
     build_scene("scene_hand.usda", task="hand")
+    build_scene("scene_rack_one.usda", task="rack_one")
     build_scene("scene_rack.usda", task="rack")
     build_scene("scene_pick.usda", task="pick")
     build_scene("scene_sequence.usda", task="sequence")

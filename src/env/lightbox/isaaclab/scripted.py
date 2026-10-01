@@ -1,14 +1,20 @@
-"""Run src/env/lightbox/newton/rack.py's scripted policy in the Isaac Lab mahjong tasks.
+"""Run the Newton examples' scripted policies in the Isaac Lab mahjong tasks.
 
-The policy, its kinematics, the tile sampling and the success check are the
-Newton examples' own: a RackEpisode is built on the scene USD only for them,
-and never stepped. Isaac Lab simulates, with whichever physics preset is
-chosen; observations are converted to the scene's frame (world minus the
+Each task takes the policy of the example it comes from: pick_place.py's for
+the trays, stand_tile.py's for standing the tile up and rack.py's for the
+rack. The policy, its kinematics and the tile and tray sampling are the
+example's own: its Episode is built on the scene USD only for them, and never
+stepped. Isaac Lab simulates, with whichever physics preset is chosen;
+observations are converted to the scene's frame (world minus the
 environment's origin), where the policy works. Every environment runs one
-episode in lockstep with the others. E.g., on the CPU image:
+episode in lockstep with the others, without the task's terminations; the
+task's success check (terminations.py) judges it at the end. E.g., on the
+CPU image:
 
-    python -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 \
+    python -m env.lightbox.isaaclab.scripted --task Mahjong-L6-RackTwo-SO101-v0 \
         --num_envs 4 --device cpu --viz none physics=newton_mjwarp
+
+--task takes the shelved tasks too.
 
 --video_dir adds the scenes' side_cam and gripper_cam and records each
 environment's episode from both at 30 fps, as <env>_side_cam.mp4,
@@ -43,18 +49,20 @@ from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
-import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
+import env.lightbox.isaaclab.shelved  # noqa: F401  (registers every task)
+from env.lightbox.isaaclab import terminations
 from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras
-from env.lightbox.isaaclab.layout import tile_name
+from env.lightbox.isaaclab.layout import Layout, read_layout
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-# Task ids by the examples' --task names.
-TASKS = {
-    "Mahjong-Rack-SO101-v0": "rack",
-    "Mahjong-Pick-SO101-v0": "pick",
-    "Mahjong-Sequence-SO101-v0": "sequence",
+TASKS = sorted(task for task in gym.registry if task.startswith("Mahjong-"))
+# The dataset's task strings of the tasks record_rack.py does not record.
+INSTRUCTIONS = {
+    "tray_round": "Pick up the red dragon tile and place it in the round tray.",
+    "tray_rect": "Pick up the red dragon tile and place it in the tray.",
+    "stand": "Stand the red dragon tile up on its end, its face toward the arm.",
 }
 SETTLE_STEPS = 10
 RESULT_SETTLE_STEPS = 60
@@ -144,10 +152,58 @@ def as_numpy(value):
     return value.detach().cpu().numpy().astype(float)
 
 
+def newton_episode(task: str, layout: Layout):
+    """The Newton example's Episode of the task, for its kinematics, sampling
+    and policy. Imports pxr: call it after the launch."""
+    from env.lightbox.newton.scene import SCENE, Sim, open_scene
+
+    if layout.kind == "tray":
+        from env.lightbox.newton.pick_place import PickPlaceEpisode
+
+        assert layout.tray is not None
+        stage = open_scene(layout.tray.variant, SCENE)
+        return PickPlaceEpisode(stage, Sim(stage))
+    if layout.kind == "stand":
+        from env.lightbox.newton.stand_tile import SCENE_STAND, StandEpisode
+
+        stage = open_scene(path=SCENE_STAND)
+        return StandEpisode(stage, Sim(stage))
+    from env.lightbox.newton.rack import TASKS as RACK_TASKS
+    from env.lightbox.newton.rack import RackEpisode
+
+    scene, key = RACK_TASKS[task][:2]
+    stage = open_scene(path=scene)
+    return RackEpisode(stage, Sim(stage), key)
+
+
+def sample(helper, layout: Layout, rng):
+    """One episode's start: a (position, yaw in degrees) per tile on the pad,
+    in the layout's order, and the tray's position, if any."""
+    if layout.kind == "rack":
+        return helper.sample_tiles(rng), None
+    tiles = [helper.sample_tile(rng)]
+    if layout.tray is None:
+        return tiles, None
+    tray = np.array(
+        [rng.uniform(*layout.tray.x_range), rng.uniform(*layout.tray.y_range)]
+    )
+    return tiles, np.array([*tray, layout.tray.pose.pos[2]])
+
+
+def observation(layout: Layout, q, tiles, tray):
+    """What the kind's policy observes; tiles in the layout's `order`."""
+    if layout.kind == "rack":
+        return {"q": q, "tiles": list(tiles)}
+    obs = {"q": q, "tile": tiles[0]}
+    if tray is not None:
+        obs["tray"] = tray
+    return obs
+
+
 def main():
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", default="Mahjong-Sequence-SO101-v0", choices=TASKS)
+    parser.add_argument("--task", default="Mahjong-L6-RackTwo-SO101-v0", choices=TASKS)
     parser.add_argument("--num_envs", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max_seconds", type=float, default=None)
@@ -162,6 +218,11 @@ def main():
     launch_start = time.monotonic()
     env_cfg, _ = resolve_task_config(args.task, "")
     apply_env_overrides(args, env_cfg)
+    task, max_seconds = env_cfg.task, env_cfg.episode_length_s
+    layout = read_layout(task)
+    # The runner ends and judges the episodes itself.
+    env_cfg.terminations.time_out = None
+    env_cfg.terminations.success = None
     # The Kit launcher needs a device; take the one the config resolved.
     args.device = env_cfg.sim.device
     if args.video_dir or args.dataset_dir:
@@ -174,47 +235,47 @@ def main():
         ) as env,
     ):
         # After the launch: in Kit, pxr and friends come with the app.
-        from env.lightbox.newton.rack import TASKS as EXAMPLE_TASKS
-        from env.lightbox.newton.rack import RackEpisode, tiles_in_rack
-        from env.lightbox.newton.scene import Sim, open_scene
         from env.lightbox.newton.scene import yaw_quat as yaw_quat_xyzw
 
-        task = TASKS[args.task]
-        scene_path, key, max_seconds = EXAMPLE_TASKS[task][:3]
-        stage = open_scene(path=scene_path)
-        # Kinematics, tile sampling and the rack's geometry; never stepped.
-        helper = RackEpisode(stage, Sim(stage), key)
+        # Kinematics, sampling and the policy; never stepped.
+        helper = newton_episode(task, layout)
 
         unwrapped = env.unwrapped
         scene, device = unwrapped.scene, unwrapped.device
         n = scene.num_envs
         robot = scene["robot"]
         joint_ids, _ = robot.find_joints(list(JOINTS), preserve_order=True)
-        on_pad = [f"tile_{tile_name(p)}" for p in helper.on_pad]
-        order = [f"tile_{tile_name(p)}" for p in helper.paths]
+        on_pad = [f"tile_{name}" for name in layout.tiles]
+        order = [f"tile_{name}" for name in layout.order]
         origins = as_numpy(scene.env_origins)
         env_ids = torch.arange(n, device=device)
 
-        rng = np.random.default_rng(args.seed)
-        placements = [helper.sample_tiles(rng) for _ in range(n)]
-        env.reset()
-        for i, name in enumerate(on_pad):
-            pose = np.array(
-                [
-                    [
-                        *(placements[e][i][0] + origins[e]),
-                        *yaw_quat_xyzw(placements[e][i][1]),
-                    ]
-                    for e in range(n)
-                ]
-            )
+        def write_poses(name, poses):
+            """Teleport an entity to (num_envs, 7) poses in the scene frame."""
+            poses = np.array(poses, dtype=float)
+            poses[:, :3] += origins
             scene[name].write_root_pose_to_sim_index(
-                root_pose=torch.tensor(pose, dtype=torch.float32, device=device),
+                root_pose=torch.tensor(poses, dtype=torch.float32, device=device),
                 env_ids=env_ids,
             )
             scene[name].write_root_velocity_to_sim_index(
                 root_velocity=torch.zeros(n, 6, device=device), env_ids=env_ids
             )
+
+        rng = np.random.default_rng(args.seed)
+        starts = [sample(helper, layout, rng) for _ in range(n)]
+        env.reset()
+        for i, name in enumerate(on_pad):
+            write_poses(
+                name,
+                [[*tiles[i][0], *yaw_quat_xyzw(tiles[i][1])] for tiles, _ in starts],
+            )
+        # The tray is kinematic: it stays where it is put, so the policy is
+        # handed where that was.
+        trays = None
+        if layout.tray is not None:
+            trays = [np.array([*tray, *layout.tray.pose.rot]) for _, tray in starts]
+            write_poses("tray", trays)
         hold = torch.tensor(
             as_numpy(robot.data.joint_pos)[:, joint_ids],
             dtype=torch.float32,
@@ -241,15 +302,18 @@ def main():
                 path = args.video_dir / f"env{e}_both.mp4"
                 encoders[e, "both"] = Encoder(path, 2 * width, height, VIDEO_FPS)
 
+        # env_state: the tiles on the pad, then the tray, if any.
+        tracked = on_pad + (["tray"] if trays is not None else [])
         episodes = []
         if args.dataset_dir:
-            from env.lightbox.newton.record_rack import INSTRUCTIONS
+            from env.lightbox.newton.record_rack import INSTRUCTIONS as RACK
 
+            instruction = INSTRUCTIONS.get(task) or RACK[task]
             width, height = scene[CAMERAS[0]].cfg.width, scene[CAMERAS[0]].cfg.height
             frame_shapes = {
                 "state": ((len(JOINTS),), np.float32),
                 "action": ((len(JOINTS),), np.float32),
-                "env_state": ((7 * len(on_pad),), np.float32),
+                "env_state": ((7 * len(tracked),), np.float32),
                 **{f"image_{c}": ((height, width, 3), np.uint8) for c in CAMERAS},
             }
             for e in range(n):
@@ -278,8 +342,8 @@ def main():
             timing["encode"] += time.monotonic() - tic
 
         def poses(names):
-            """Per environment, the tiles' poses in the scene frame (x, y, z,
-            qx, qy, qz, qw), as the policy observes them."""
+            """Per environment, the entities' poses in the scene frame (x, y,
+            z, qx, qy, qz, qw), as the policy observes them."""
             out = np.stack([as_numpy(scene[t].data.root_pose_w) for t in names], axis=1)
             out[:, :, :3] -= origins[:, None, :]
             return out
@@ -299,9 +363,10 @@ def main():
                 if policy.done or errors[e]:
                     continue
                 try:
-                    actions[e] = torch.tensor(
-                        policy.act({"q": q[e], "tiles": list(tiles[e])}), device=device
+                    obs = observation(
+                        layout, q[e], tiles[e], None if trays is None else trays[e]
                     )
+                    actions[e] = torch.tensor(policy.act(obs), device=device)
                     acted.append(e)
                 except RuntimeError as error:
                     errors[e] = str(error)
@@ -311,7 +376,7 @@ def main():
                 if encoders:
                     encode(frames)
                 if episodes:
-                    pad = poses(on_pad).reshape(n, -1)
+                    pad = poses(tracked).reshape(n, -1)
                     target = as_numpy(actions)
                     for e in acted:
                         episodes[e].append(
@@ -336,25 +401,21 @@ def main():
         for encoder in encoders.values():
             encoder.close()
 
-        rack_poses, all_poses = poses(order), poses(on_pad)
-        successes = 0
+        ok, measured_t = terminations.check(unwrapped, task)
+        passed = ok.cpu().tolist()
+        details = {k: v.cpu().numpy() for k, v in measured_t.items()}
+        successes = sum(passed)
         results = []
         for e in range(n):
-            ok, details = tiles_in_rack(list(rack_poses[e]), helper.rack, helper.spec)
-            strays = [
-                name
-                for name, pose in zip(on_pad, all_poses[e])
-                if name not in order and helper.rack.holds(pose)
-            ]
-            ok = ok and not strays
-            successes += ok
             results.append(
-                {"env": e, "ok": bool(ok), "phase": errors[e] or policies[e].phase}
+                {"env": e, "ok": passed[e], "phase": errors[e] or policies[e].phase}
             )
-            gaps = ", ".join(f"{g * 1000:+4.1f}" for g in details["gaps_m"])
+            measured = "  ".join(
+                f"{k} {(np.round(v[e], 4) if v.dtype.kind == 'f' else v[e]).tolist()}"
+                for k, v in details.items()
+            )
             print(
-                f"[scripted] env {e}: ok={ok!s:5s} gaps {gaps} mm"
-                f"{f'  strays {strays}' if strays else ''}  "
+                f"[scripted] env {e}: ok={passed[e]!s:5s} {measured}  "
                 f"phase={errors[e] or policies[e].phase}"
             )
         wall = time.monotonic() - start
@@ -376,10 +437,10 @@ def main():
                     path,
                     joint_names=np.array(JOINTS),
                     joint_range=joint_range,
-                    tiles=np.array(helper.on_pad),
+                    tiles=np.array(tracked),
                     fps=VIDEO_FPS,
                     success=results[e]["ok"],
-                    task=INSTRUCTIONS[task],
+                    task=instruction,
                 )
                 results[e]["frames"] = episode.frames
             shutil.rmtree(args.dataset_dir / ".partial")

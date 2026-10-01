@@ -1,17 +1,29 @@
-"""Isaac Lab tasks for the SO-101 mahjong light box; importing registers them."""
+"""Isaac Lab tasks for the SO-101 mahjong light box; importing registers them.
+
+The task ids carry their level, easier to harder. Tasks set aside for now are
+in the shelved subpackage, which registers them when imported.
+"""
 
 import gymnasium as gym
 
 _TASKS = {
-    "Mahjong-Rack-SO101-v0": "MahjongRackEnvCfg",
-    "Mahjong-Pick-SO101-v0": "MahjongPickEnvCfg",
-    "Mahjong-Sequence-SO101-v0": "MahjongSequenceEnvCfg",
+    "Mahjong-L3a-TrayRound-SO101-v0": "MahjongTrayRoundEnvCfg",
+    "Mahjong-L3b-TrayRect-SO101-v0": "MahjongTrayRectEnvCfg",
+    "Mahjong-L4-Stand-SO101-v0": "MahjongStandEnvCfg",
+    "Mahjong-L5-RackOne-SO101-v0": "MahjongRackOneEnvCfg",
+    "Mahjong-L6-RackTwo-SO101-v0": "MahjongRackTwoEnvCfg",
 }
 
-for _task_id, _cfg in _TASKS.items():
-    gym.register(
-        id=_task_id,
-        entry_point="isaaclab.envs:ManagerBasedRLEnv",
-        disable_env_checker=True,
-        kwargs={"env_cfg_entry_point": f"{__name__}.env_cfg:{_cfg}"},
-    )
+
+def register(tasks: dict[str, str], module: str) -> None:
+    """Register task ids by the name of their env config class in module."""
+    for task_id, cfg in tasks.items():
+        gym.register(
+            id=task_id,
+            entry_point="isaaclab.envs:ManagerBasedRLEnv",
+            disable_env_checker=True,
+            kwargs={"env_cfg_entry_point": f"{module}:{cfg}"},
+        )
+
+
+register(_TASKS, f"{__name__}.env_cfg")

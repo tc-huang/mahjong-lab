@@ -30,7 +30,7 @@ from env.lightbox.isaaclab.env_cfg import JOINTS
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-TASK = "Mahjong-Sequence-SO101-v0"
+TASK = "Mahjong-L6-RackTwo-SO101-v0"
 
 
 def as_torch(value):

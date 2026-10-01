@@ -26,6 +26,7 @@ from env.lightbox.newton.record_pick_place import CONTROL_HZ, SIM_FRAMES
 from env.lightbox.newton.scene import FRAME_DT, Cameras, Sim, open_scene
 
 INSTRUCTIONS = {
+    "rack_one": "Set the red dragon in the rack, against the stop.",
     "rack": "Set the red dragon and then the green dragon in the rack, from the left.",
     "pick": "Pick up the 2 of characters and set it in the rack, against the stop.",
     "sequence": (

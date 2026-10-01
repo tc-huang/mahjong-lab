@@ -32,6 +32,7 @@ bash scripts/newton_view.sh lightbox                      # simulate and orbit o
 bash scripts/newton_view.sh pick_place                    # watch the scripted policy (see below)
 bash scripts/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
 bash scripts/newton_view.sh hand                          # watch a hand of two being set up (see below)
+bash scripts/newton_view.sh rack --task rack_one          # watch one tile set in the rack
 bash scripts/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
 bash scripts/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
 bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
@@ -47,6 +48,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 | `preview.usda`                         | `scene.usda` 再加上第二張已放進托盤的牌；預覽圖載入這個檔，訓練用的是 `scene.usda` |
 | `scene_stand.usda`                     | 拿掉托盤的 `scene.usda`，用來把牌立起來；墊子位置不變                              |
 | `scene_hand.usda`                      | `scene_stand.usda` 再加一張青發，用來把兩張牌並排立起來                            |
+| `scene_rack_one.usda`                  | `scene_stand.usda` 再加上麻將牌架，用來把一張牌立進牌架、靠著端擋                  |
 | `scene_rack.usda`                      | `scene_hand.usda` 再加上麻將牌架，用來把兩張牌當作手牌立進牌架                     |
 | `scene_pick.usda`                      | 牌架和墊子上的五張牌，用來只把二萬放進牌架                                         |
 | `scene_sequence.usda`                  | 和 `scene_pick.usda` 相同的配置，用來依序把一萬、二萬、三萬放進牌架                |
@@ -57,15 +59,15 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 座標系：`lightbox.usda` 和 `foam_pad.usda` 的原點在底面中心；`scene.usda` 的原點在地面上、台座中心的正下方。三者都是 +z 朝上，+x 從開口的前方指向後牆，長邊沿 y 方向。在場景中，燈箱底板位於 z = 0.605 m。
 
-| 物件   | 位置                                                                                                                                                      | 物理                                  |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 台座   | 90 × 55 × 60 cm 的灰色方塊，和燈箱底面一樣大                                                                                                              | static                                |
-| 燈箱   | 放在台座上；外尺寸 90（y）× 55（x）× 61（z）cm，板厚 5 mm，前方開口                                                                                       | static；頂板沒有 collider             |
-| SO-101 | 開口長邊的中央，底板後緣和長邊齊平（驅動板支架突出 8.6 mm），面向 +x                                                                                      | 自己的 fixed joint 和 MuJoCo actuator |
-| 泡棉墊 | 橫向擺放，以手臂為中心；即使托盤朝它偏移，近端邊緣仍在托盤外 5 mm                                                                                         | static                                |
-| 麻將   | `assets/objects/mahjong/red_zhong.usdc`，放在墊子中央，字樣從手臂方向看是正的                                                                             | 剛體，box collider（見下文）          |
-| 托盤   | 手臂底座前方 12 cm，以手臂為中心，和燈箱對正，凹槽長軸沿 x；variant set `tray` 決定凹槽形狀                                                               | static（見下文）                      |
-| 牌架   | 只出現在 `scene_rack.usda`、`scene_pick.usda` 和 `scene_sequence.usda`：以手臂為中心，凹槽沿 y，背面距墊子近端邊緣 5 mm，離 `shoulder_pan` 9.4 到 12.2 cm | static                                |
+| 物件   | 位置                                                                                                                                                                             | 物理                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 台座   | 90 × 55 × 60 cm 的灰色方塊，和燈箱底面一樣大                                                                                                                                     | static                                |
+| 燈箱   | 放在台座上；外尺寸 90（y）× 55（x）× 61（z）cm，板厚 5 mm，前方開口                                                                                                              | static；頂板沒有 collider             |
+| SO-101 | 開口長邊的中央，底板後緣和長邊齊平（驅動板支架突出 8.6 mm），面向 +x                                                                                                             | 自己的 fixed joint 和 MuJoCo actuator |
+| 泡棉墊 | 橫向擺放，以手臂為中心；即使托盤朝它偏移，近端邊緣仍在托盤外 5 mm                                                                                                                | static                                |
+| 麻將   | `assets/objects/mahjong/red_zhong.usdc`，放在墊子中央，字樣從手臂方向看是正的                                                                                                    | 剛體，box collider（見下文）          |
+| 托盤   | 手臂底座前方 12 cm，以手臂為中心，和燈箱對正，凹槽長軸沿 x；variant set `tray` 決定凹槽形狀                                                                                      | static（見下文）                      |
+| 牌架   | 只出現在 `scene_rack_one.usda`、`scene_rack.usda`、`scene_pick.usda` 和 `scene_sequence.usda`：以手臂為中心，凹槽沿 y，背面距墊子近端邊緣 5 mm，離 `shoulder_pan` 9.4 到 12.2 cm | static                                |
 
 手臂的位置是從它 base link 的 bounding box 算出來的，所以底板會貼在燈箱底板上，而不是陷進去 2.4 mm。
 

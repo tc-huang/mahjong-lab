@@ -16,7 +16,8 @@ seen from the arm, the policy:
 tiles_in_rack() judges the result. --headless runs --episodes episodes and
 asserts the success rate. Without it the policy loops in the Viser viewer.
 
---task picks the scene. "rack" is the above. "pick" and "sequence" lay five
+--task picks the scene. "rack" is the above; "rack_one" the same with the
+red dragon alone, in scene_rack_one.usda. "pick" and "sequence" lay five
 tiles on the pad, 1, 2 and 3 of characters, 2 of dots and 2 of bamboo, and
 set only some of them in the rack, in their customLayerData's `order`: the 2
 of characters alone in scene_pick.usda, the 1, 2 and 3 of characters in
@@ -62,6 +63,13 @@ from env.lightbox.newton.stand_tile import GRIPPER_EMPTY, StandTilePolicy
 # Per --task: the scene, its task customLayerData key, the default
 # --max-seconds, and the viewer's title and pad note.
 TASKS = {
+    "rack_one": (
+        ROOT / "assets/scenes/lightbox/scene_rack_one.usda",
+        "tile_rack_one",
+        50.0,
+        "SO-101 rack one tile | Newton CPU",
+        "A4 黑色泡棉墊 2 mm，紅中每回合隨機擺放，要立進墊子前緣外的麻將架、靠左",
+    ),
     "rack": (
         ROOT / "assets/scenes/lightbox/scene_rack.usda",
         "tile_rack",

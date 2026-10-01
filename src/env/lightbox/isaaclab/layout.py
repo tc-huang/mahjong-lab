@@ -1,10 +1,10 @@
-"""The light box layout of the rack tasks, as scripts/build_lightbox.py lays out the scenes.
+"""The light box layout of the mahjong tasks, as scripts/build_lightbox.py lays out the scenes.
 
-Isaac Lab spawns the static scene, the arm and the tiles as separate assets
-(assets/scenes/lightbox/lab/). Where they go, and the task, come from the scene USDs
-that the Newton examples load too, so both share one layout. build_lightbox
-writes them to lab/layout.json: Isaac Lab builds its configs before Kit
-starts, so this module must not import pxr.
+Isaac Lab spawns the static scene, the arm, the tiles and the tray as separate
+assets (assets/scenes/lightbox/lab/). Where they go, and the task, come from
+the scene USDs that the Newton examples load too, so both share one layout.
+build_lightbox writes them to lab/layout.json: Isaac Lab builds its configs
+before Kit starts, so this module must not import pxr.
 """
 
 import json
@@ -25,15 +25,39 @@ class Pose:
 
 
 @dataclass(frozen=True)
+class Tray:
+    variant: str
+    pose: Pose
+    x_range: tuple[float, float]
+    y_range: tuple[float, float]
+    """Where a reset may put the tray's origin; it stays square to the box."""
+
+
+@dataclass(frozen=True)
+class Rack:
+    pose: Pose
+    spec: dict
+    """The rack's tile_rack customData: its groove's geometry."""
+
+
+@dataclass(frozen=True)
 class Layout:
+    kind: str
+    """"tray", "stand" or "rack": which success check the task takes."""
+    env: str
+    """The static scene's file in LAB_ASSETS."""
     task: dict
-    """The scene's task customLayerData, e.g. tile_sequence."""
+    """The task spec: the tray's tile_tray customData for the tray tasks, the
+    scene's task customLayerData (e.g. tile_sequence) for the others."""
     arm: Pose
+    pan_axis_xy: tuple[float, float]
     tiles: dict[str, Pose]
     """Every tile on the pad by name, in the task's `tiles` order."""
     order: list[str]
-    """Names of the tiles to set in the rack, from the arm's left."""
+    """Names of the tiles the task moves; in a rack task, from the arm's left."""
     table_top_z: float
+    tray: Tray | None
+    rack: Rack | None
 
 
 @cache
@@ -50,16 +74,34 @@ def _pose(data: dict) -> Pose:
     return Pose(tuple(data["pos"]), tuple(data["rot"]))
 
 
+@cache
 def read_layout(task: str) -> Layout:
-    """The layout of a task of layout.json: rack, pick or sequence."""
+    """The layout of a task of layout.json, e.g. tray_round or rack."""
     data = _data()[task]
     spec = data["task"]
+    tray = data.get("tray")
+    rack = data.get("rack")
+    tiles = {name: _pose(pose) for name, pose in data["tiles"].items()}
     return Layout(
+        kind="tray" if tray else "rack" if rack else "stand",
+        env=data["env"],
         task=spec,
         arm=_pose(data["arm"]),
-        tiles={name: _pose(pose) for name, pose in data["tiles"].items()},
-        order=[tile_name(path) for path in spec["order"]],
+        pan_axis_xy=tuple(data["pan_axis_xy_m"]),
+        tiles=tiles,
+        order=[tile_name(path) for path in spec["order"]]
+        if "order" in spec
+        else list(tiles),
         table_top_z=data["table_top_z_m"],
+        tray=Tray(
+            variant=tray["variant"],
+            pose=_pose(tray),
+            x_range=tuple(tray["randomization"]["x_range_m"]),
+            y_range=tuple(tray["randomization"]["y_range_m"]),
+        )
+        if tray
+        else None,
+        rack=Rack(pose=_pose(rack), spec=rack["spec"]) if rack else None,
     )
 
 

@@ -1,9 +1,11 @@
-"""Isaac Lab environments of the SO-101 light box rack tasks.
+"""Isaac Lab environments of the SO-101 light box mahjong tasks.
 
-One environment per scene of scripts/build_lightbox.py that has the rack:
-the static scene, the SO-101 and every tile on the pad, with absolute joint
-position targets as the action, as src/env/lightbox/newton/rack.py's scripted
-policy sends them. Physics is a preset chosen at launch:
+One environment per task of layout.json: the static scene (with the rack for
+the rack tasks), the SO-101, every tile on the pad and, for the tray tasks,
+the tray, with absolute joint position targets as the action, as the Newton
+examples' scripted policies send them. An episode ends when the task's
+success check passes (terminations.py) or its time runs out. Physics is a
+preset chosen at launch:
 
 - physics=isaacsim_physx (default): PhysX, with Isaac Sim.
 - physics=newton_mjwarp: Newton's MuJoCo-Warp solver; runs kit-less, also on
@@ -21,6 +23,7 @@ from isaaclab.envs import ManagerBasedRLEnvCfg, mdp
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
 from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
+from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils import configclass
@@ -32,6 +35,7 @@ from isaaclab_physx.sim.schemas import PhysxArticulationCfg
 from isaaclab_tasks.utils import preset
 from isaaclab_tasks.utils.presets import set_isaac_rtx_global_settings
 
+from . import terminations
 from .layout import LAB_ASSETS, cameras, read_layout
 
 JOINTS = (
@@ -117,13 +121,14 @@ PHYSICS = preset(
 
 @configclass
 class MahjongSceneCfg(InteractiveSceneCfg):
-    """The static scene and the arm; the tiles are added per task."""
+    """The static scene and the arm; the static scene's file, the tiles and the
+    tray are set per task."""
 
     env_spacing = 1.2
     replicate_physics = True
     lightbox = AssetBaseCfg(
         prim_path="{ENV_REGEX_NS}/Env",
-        spawn=sim_utils.UsdFileCfg(usd_path=str(LAB_ASSETS / "env_rack.usda")),
+        spawn=sim_utils.UsdFileCfg(usd_path=str(LAB_ASSETS / "env_open.usda")),
     )
     robot: ArticulationCfg = SO101_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
 
@@ -160,25 +165,48 @@ class ObservationsCfg:
 
 
 @configclass
-class NoTermsCfg:
-    """No rewards or terminations: a scripted runner scores and ends episodes."""
+class NoRewardsCfg:
+    """No rewards yet: the tasks are run by scripted policies."""
+
+
+@configclass
+class TerminationsCfg:
+    time_out = DoneTerm(func=mdp.time_out, time_out=True)
+    # Set per task; a scripted runner that judges episodes itself drops it.
+    success: DoneTerm | None = None
 
 
 @configclass
 class MahjongEnvCfg(ManagerBasedRLEnvCfg):
-    """A rack task's scene; subclasses name the task (see layout.SCENES)."""
+    """A task's scene; subclasses name the task, a key of layout.json, and
+    give it its time."""
 
-    task: str = "sequence"
+    task: str = "rack"
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=4)
     actions: ActionsCfg = ActionsCfg()
     observations: ObservationsCfg = ObservationsCfg()
-    rewards: NoTermsCfg = NoTermsCfg()
-    terminations: NoTermsCfg = NoTermsCfg()
+    rewards: NoRewardsCfg = NoRewardsCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
 
     def __post_init__(self) -> None:
         layout = read_layout(self.task)
+        self.scene.lightbox = AssetBaseCfg(
+            prim_path="{ENV_REGEX_NS}/Env",
+            spawn=sim_utils.UsdFileCfg(usd_path=str(LAB_ASSETS / layout.env)),
+        )
         self.scene.robot.init_state.pos = layout.arm.pos
         self.scene.robot.init_state.rot = layout.arm.rot
+        if layout.tray:
+            # Kinematic: it stays put, but a reset can move it.
+            self.scene.tray = RigidObjectCfg(
+                prim_path="{ENV_REGEX_NS}/Tray",
+                spawn=sim_utils.UsdFileCfg(
+                    usd_path=str(LAB_ASSETS / f"tray_{layout.tray.variant}.usda")
+                ),
+                init_state=RigidObjectCfg.InitialStateCfg(
+                    pos=layout.tray.pose.pos, rot=layout.tray.pose.rot
+                ),
+            )
         for name, pose in layout.tiles.items():
             setattr(
                 self.scene,
@@ -193,9 +221,10 @@ class MahjongEnvCfg(ManagerBasedRLEnvCfg):
                     ),
                 ),
             )
+        self.terminations.success = DoneTerm(
+            func=terminations.task_success, params={"task": self.task}
+        )
         self.decimation = DECIMATION
-        # Scripted episodes run to completion; the runner ends them.
-        self.episode_length_s = 600.0
         self.sim.dt = SIM_DT
         self.sim.render_interval = DECIMATION
         self.sim.physics = PHYSICS
@@ -205,19 +234,48 @@ class MahjongEnvCfg(ManagerBasedRLEnvCfg):
         )
 
 
+# The tasks, easier to harder. Each gets the time the Newton example's
+# scripted policy is given.
+
+
 @configclass
-class MahjongRackEnvCfg(MahjongEnvCfg):
+class MahjongTrayRoundEnvCfg(MahjongEnvCfg):
+    """Seat the red dragon in the round tray's pocket, at any yaw."""
+
+    task: str = "tray_round"
+    episode_length_s: float = 20.0
+
+
+@configclass
+class MahjongTrayRectEnvCfg(MahjongEnvCfg):
+    """Seat the red dragon in the tile-shaped tray's pocket, turned to fit."""
+
+    task: str = "tray_rect"
+    episode_length_s: float = 20.0
+
+
+@configclass
+class MahjongStandEnvCfg(MahjongEnvCfg):
+    """Stand the red dragon up on its end at the target, glyph facing the arm."""
+
+    task: str = "stand"
+    episode_length_s: float = 30.0
+
+
+@configclass
+class MahjongRackOneEnvCfg(MahjongEnvCfg):
+    """Set the red dragon in the rack against the stop."""
+
+    task: str = "rack_one"
+    episode_length_s: float = 50.0
+
+
+@configclass
+class MahjongRackTwoEnvCfg(MahjongEnvCfg):
+    """Set the red dragon, then the green dragon, in the rack from the left."""
+
     task: str = "rack"
-
-
-@configclass
-class MahjongPickEnvCfg(MahjongEnvCfg):
-    task: str = "pick"
-
-
-@configclass
-class MahjongSequenceEnvCfg(MahjongEnvCfg):
-    task: str = "sequence"
+    episode_length_s: float = 90.0
 
 
 def add_cameras(cfg: MahjongEnvCfg) -> None:
