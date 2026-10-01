@@ -66,7 +66,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "assets/lightbox"
-SO101 = ROOT / "assets/so101_vinmooog/so101_vinmooog.usda"
+SO101 = ROOT / "assets/so100_follower/so101_vinmooog.usda"
 MAHJONG = ROOT / "assets/mahjong/red_zhong.usdc"
 MAHJONG_FA = ROOT / "assets/mahjong/tiles/dragon_green.usda"
 RACK = OUT_DIR / "rack.usda"

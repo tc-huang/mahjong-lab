@@ -14,7 +14,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 所有程式都在 Isaac Lab 的 Python 3.12 venv 裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`docker/isaaclab-newton-cpu/` 裡的 wrapper 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
-> 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/so101_vinmooog` 的[影響](../../../assets/so101_vinmooog/README_zh_hant.md#影響)一節。
+> 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/so100_follower` 的[影響](../../../assets/so100_follower/README_zh_hant.md#影響)一節。
 
 ## Newton 模組
 

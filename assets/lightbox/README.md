@@ -87,7 +87,7 @@ z = 0.605 m.
 The arm's position is computed from the bounding box of its base link, so the
 base plate rests on the box floor instead of sinking 2.4 mm into it.
 
-The arm is [`assets/so101_vinmooog`](../so101_vinmooog/README.md): the SO-101
+The arm is [`assets/so100_follower`](../so100_follower/README.md): the SO-101
 as set up here, with a Vinmooog webcam on The Robot Studio's wrist mount for
 it instead of Menagerie's camera mount. The scripted policies below were
 tuned on Menagerie's mount; with the webcam, each passed 20 of 20 episodes
@@ -366,7 +366,7 @@ are in `customData["camera"]`.
 - **Wrist camera.** The Vinmooog webcam, mounted upside down, so the jaws
   show at the bottom of the image. The focal length, 3.6 mm, is the
   listing's; the sensor size is a guess. See
-  [`assets/so101_vinmooog`](../so101_vinmooog/README.md) to calibrate it.
+  [`assets/so100_follower`](../so100_follower/README.md) to calibrate it.
 - **Side camera.** A Logitech C920. Logitech gives a 3.67 mm focal length
   and, at 1080p, a 70.42 by 43.3 degree field of view (source: [C920
   Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications),

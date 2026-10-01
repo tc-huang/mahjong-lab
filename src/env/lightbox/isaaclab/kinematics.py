@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .layout import ROOT
 
-ARM_USD = ROOT / "assets/so101_vinmooog/so101_vinmooog.usda"
+ARM_USD = ROOT / "assets/so100_follower/so101_vinmooog.usda"
 # The arm's links, by their prim path in ARM_USD.
 LINKS = {
     "base": "/so101/Geometry/base",

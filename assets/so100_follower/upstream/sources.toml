@@ -1,7 +1,7 @@
 # Upstream SO-ARM100 / SO-101 robot descriptions, pinned to exact commits.
 # Fetch them with `uv run scripts/fetch_so_arm.py`; see README.md.
 #
-# Each table is one destination directory under assets/so_arm/.
+# Each table is one destination directory under assets/so100_follower/upstream/.
 #   repo:    GitHub owner/name.
 #   commit:  full commit SHA; never a branch name.
 #   root:    upstream directory mirrored into the destination.

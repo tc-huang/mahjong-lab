@@ -10,11 +10,11 @@ uv run scripts/build_so101_vinmooog.py   # the three files below
 uv run scripts/check_so101_vinmooog.py   # re-measure the inputs, check the fit
 ```
 
-| 檔案                      | 內容                                                                             | 是否追蹤                    |
-| ------------------------- | -------------------------------------------------------------------------------- | --------------------------- |
-| `so101_vinmooog.usda`     | 手臂；引用 `../so_arm/newton_robotstudio_so101/usd_structured/so101.usda`        | 是                          |
-| `webcam.usda`             | webcam，在 `scripts/build_so101_vinmooog.py` 裡繪製                              | 是                          |
-| `webcam_mount_wrist.usdc` | 上游的 `Webcam_Mount_Wrist.stl`，換算成公尺、維持 STL 座標系，由 script 轉換產生 | 否，和 `assets/so_arm` 一樣 |
+| 檔案                      | 內容                                                                             | 是否追蹤                |
+| ------------------------- | -------------------------------------------------------------------------------- | ----------------------- |
+| `so101_vinmooog.usda`     | 手臂；引用 `upstream/newton_robotstudio_so101/usd_structured/so101.usda`         | 是                      |
+| `webcam.usda`             | webcam，在 `scripts/build_so101_vinmooog.py` 裡繪製                              | 是                      |
+| `webcam_mount_wrist.usdc` | 上游的 `Webcam_Mount_Wrist.stl`，換算成公尺、維持 STL 座標系，由 script 轉換產生 | 否，和 `upstream/` 一樣 |
 
 手臂保留 `so101.usda` 的 prim 路徑、關節和 actuator，只改了兩處。第一是 `gripper` 底下的 `camera_mount` body：停用它的 Menagerie mesh 和兩個 box collider，改掛上支架、webcam、四個和 `so101.usda` gripper collider 相同設定方式的 box collider，以及它們的質量。它仍然固定在 `gripper` 上。第二是六個 actuator 和對應關節的伺服參數，見[伺服馬達](#伺服馬達)。`/so101` 上的 `customData["sources"]`、`customData["servo"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了下面提到的各項輸入。
 
@@ -141,4 +141,4 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ## 授權
 
-支架 STL 來自 TheRobotStudio/SO-ARM100，授權為 Apache-2.0，採下載方式取得而不 commit；`webcam_mount_wrist.usdc` 由它衍生（縮放成公尺），基於相同理由列入 gitignore。webcam 模型是這裡自己畫的；除了上面列出的尺寸與規格，沒有從商品頁複製任何內容。`so101_vinmooog.usda` 只引用並 override newton-assets 以 Apache-2.0 授權的 `so101.usda`；見 `assets/so_arm/README_zh_hant.md`。
+支架 STL 來自 TheRobotStudio/SO-ARM100，授權為 Apache-2.0，採下載方式取得而不 commit；`webcam_mount_wrist.usdc` 由它衍生（縮放成公尺），基於相同理由列入 gitignore。webcam 模型是這裡自己畫的；除了上面列出的尺寸與規格，沒有從商品頁複製任何內容。`so101_vinmooog.usda` 只引用並 override newton-assets 以 Apache-2.0 授權的 `so101.usda`；見 `upstream/README_zh_hant.md`。

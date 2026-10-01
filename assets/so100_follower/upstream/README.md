@@ -31,7 +31,7 @@ re-downloaded when its entry in `sources.toml` changes, or with `--force`.
 The SO-101 superseded the SO-100. Pick the SO-100 models only if the hardware
 is an SO-100. `therobotstudio_wrist_cam_vinmooog` is not a robot description
 but the wrist webcam mount that `scripts/build_so101_vinmooog.py` puts on
-`newton_robotstudio_so101`; see [`../so101_vinmooog`](../so101_vinmooog/README.md).
+`newton_robotstudio_so101`; see [the arm model](../README.md).
 
 ## Provenance
 

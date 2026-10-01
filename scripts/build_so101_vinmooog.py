@@ -18,13 +18,13 @@ wrist mount for it, instead of Menagerie's camera mount.
   are deactivated, and the mount, the webcam, their box colliders and their
   mass take their place.
 
-Outputs, in assets/so101_vinmooog/:
+Outputs, in assets/so100_follower/:
 - so101_vinmooog.usda: the arm; reference it where so101.usda was.
 - webcam.usda: the webcam, drawn here. Its frame is the camera's, as USD
   cameras have it: origin at the front of the lens, looking down -z, +y up in
   the image.
 - webcam_mount_wrist.usdc: the upstream mount converted to meters, in its
-  STL frame. Generated and gitignored, like the rest of assets/so_arm/.
+  STL frame. Generated and gitignored, like the rest of assets/so100_follower/upstream/.
 
 Usage:
     uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
@@ -47,11 +47,10 @@ from build_trays import (
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_DIR = ROOT / "assets/so101_vinmooog"
-SO101 = ROOT / "assets/so_arm/newton_robotstudio_so101/usd_structured/so101.usda"
-MOUNT_STL = (
-    ROOT / "assets/so_arm/therobotstudio_wrist_cam_vinmooog/stl/Webcam_Mount_Wrist.stl"
-)
+OUT_DIR = ROOT / "assets/so100_follower"
+UPSTREAM = OUT_DIR / "upstream"
+SO101 = UPSTREAM / "newton_robotstudio_so101/usd_structured/so101.usda"
+MOUNT_STL = UPSTREAM / "therobotstudio_wrist_cam_vinmooog/stl/Webcam_Mount_Wrist.stl"
 GRIPPER = "/so101/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper"
 CAMERA_MOUNT = f"{GRIPPER}/camera_mount"
 FOLLOWER = f"{GRIPPER}/wrist_roll_follower_so101_v1"
@@ -103,7 +102,7 @@ WEBCAM_CAMERA = {
 # `python -m bam.to_mujoco --kp 16 --vin 12`. so101.usda carries Menagerie's
 # kp 998.22, kv 2.731 and forcerange 2.94 instead, which come from datasheet
 # values and an assumed 1 ohm winding. Units: N m/rad, N m s/rad, kg m^2, N m.
-# Why these, and what they leave out: assets/so101_vinmooog/README.md, "Servos".
+# Why these, and what they leave out: assets/so100_follower/README.md, "Servos".
 SERVO = {
     "kp": 16.94,
     "damping": 1.259,
@@ -115,7 +114,7 @@ SERVO = {
 GRIPPER_TORQUE_FRACTION = 0.5
 
 # Where every input came from; written into the USD files' customData. See
-# assets/so101_vinmooog/README.md for reliability and what was taken.
+# assets/so100_follower/README.md for reliability and what was taken.
 SOURCES = {
     "arm": "newton-physics/newton-assets robotstudio_so101/usd_structured/"
     "so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; "

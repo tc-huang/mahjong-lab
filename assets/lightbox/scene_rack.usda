@@ -100,7 +100,7 @@ def Xform "Scene"
     }
 
     def Xform "SO101" (
-        prepend references = @../so101_vinmooog/so101_vinmooog.usda@
+        prepend references = @../so100_follower/so101_vinmooog.usda@
     )
     {
         double3 xformOp:translate = (-0.2526349992400408, 0, 0.6073999999999997)

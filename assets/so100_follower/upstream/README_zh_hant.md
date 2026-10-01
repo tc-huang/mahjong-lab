@@ -21,7 +21,7 @@ script 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS
 | URDF 工具（ROS、Pinocchio、Rerun、IK） | `therobotstudio_so101/so101_new_calib.urdf`                                  |
 | 實體硬體是 SO-100                      | `menagerie_trs_so_arm100/so_arm100.xml` 或 `therobotstudio_so100/so100.urdf` |
 
-SO-101 是 SO-100 的後繼型號。只有硬體真的是 SO-100 時才選 SO-100 的模型。`therobotstudio_wrist_cam_vinmooog` 不是機器人模型，而是 `scripts/build_so101_vinmooog.py` 裝到 `newton_robotstudio_so101` 上的腕部 webcam 支架；見 [`../so101_vinmooog`](../so101_vinmooog/README_zh_hant.md)。
+SO-101 是 SO-100 的後繼型號。只有硬體真的是 SO-100 時才選 SO-100 的模型。`therobotstudio_wrist_cam_vinmooog` 不是機器人模型，而是 `scripts/build_so101_vinmooog.py` 裝到 `newton_robotstudio_so101` 上的腕部 webcam 支架；見[手臂模型](../README_zh_hant.md)。
 
 ## 來源
 

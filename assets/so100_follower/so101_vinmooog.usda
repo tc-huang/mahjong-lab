@@ -35,7 +35,7 @@ def Xform "so101" (
             double webcam_mass_kg = 0.03
         }
     }
-    prepend references = @../so_arm/newton_robotstudio_so101/usd_structured/so101.usda@
+    prepend references = @upstream/newton_robotstudio_so101/usd_structured/so101.usda@
 )
 {
     over "Geometry"

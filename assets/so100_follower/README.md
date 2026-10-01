@@ -14,11 +14,11 @@ uv run scripts/build_so101_vinmooog.py   # the three files below
 uv run scripts/check_so101_vinmooog.py   # re-measure the inputs, check the fit
 ```
 
-| File                      | Contents                                                                                   | Tracked                  |
-| ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
-| `so101_vinmooog.usda`     | the arm; references `../so_arm/newton_robotstudio_so101/usd_structured/so101.usda`         | yes                      |
-| `webcam.usda`             | the webcam, drawn in `scripts/build_so101_vinmooog.py`                                     | yes                      |
-| `webcam_mount_wrist.usdc` | the upstream `Webcam_Mount_Wrist.stl` in meters, in its STL frame, converted by the script | no, like `assets/so_arm` |
+| File                      | Contents                                                                                   | Tracked              |
+| ------------------------- | ------------------------------------------------------------------------------------------ | -------------------- |
+| `so101_vinmooog.usda`     | the arm; references `upstream/newton_robotstudio_so101/usd_structured/so101.usda`          | yes                  |
+| `webcam.usda`             | the webcam, drawn in `scripts/build_so101_vinmooog.py`                                     | yes                  |
+| `webcam_mount_wrist.usdc` | the upstream `Webcam_Mount_Wrist.stl` in meters, in its STL frame, converted by the script | no, like `upstream/` |
 
 The arm keeps the prim paths, joints and actuators of `so101.usda`. Two things
 change. The `camera_mount` body under `gripper`: its Menagerie mesh and its two
@@ -246,4 +246,4 @@ not committed; `webcam_mount_wrist.usdc` is derived from it (scaled to
 meters) and gitignored for the same reason. The webcam model is drawn here;
 nothing from the listing is copied beyond the dimensions and specifications
 above. `so101_vinmooog.usda` only references and overrides newton-assets'
-Apache-2.0 `so101.usda`; see `assets/so_arm/README.md`.
+Apache-2.0 `so101.usda`; see `upstream/README.md`.
