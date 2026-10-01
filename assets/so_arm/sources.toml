@@ -22,6 +22,15 @@ root = "Simulation/SO100"
 include = ["so100.urdf", "assets/*"]
 license = "LICENSE"
 
+[therobotstudio_wrist_cam_vinmooog]
+repo = "TheRobotStudio/SO-ARM100"
+commit = "5f6d2b876a53a4872e405b991dd925556c9e38a4"
+root = "Optional/Wrist_Cam_Mount_Vinmooog_Webcam"
+# Updated_Wrist_Camera_Insert is the SO-100 fixed jaw the mount was drawn for;
+# scripts/check_so101_vinmooog.py locates its nut pocket on the SO-101's.
+include = ["README.md", "stl/*.stl"]
+license = "LICENSE"
+
 [menagerie_robotstudio_so101]
 repo = "google-deepmind/mujoco_menagerie"
 commit = "4d038b3feae26ec82b46a4d586379114012a8ac7"

@@ -7,7 +7,7 @@ limit. Only this README, [`sources.toml`](sources.toml) and `.gitignore` are
 tracked.
 
 ```
-uv run scripts/fetch_so_arm.py                            # all six, ~98 MB
+uv run scripts/fetch_so_arm.py                            # all seven, ~98 MB
 uv run scripts/fetch_so_arm.py menagerie_robotstudio_so101  # just one
 ```
 
@@ -27,7 +27,9 @@ re-downloaded when its entry in `sources.toml` changes, or with `--force`.
 | Real hardware is an SO-100                   | `menagerie_trs_so_arm100/so_arm100.xml` or `therobotstudio_so100/so100.urdf` |
 
 The SO-101 superseded the SO-100. Pick the SO-100 models only if the hardware
-is an SO-100.
+is an SO-100. `therobotstudio_wrist_cam_vinmooog` is not a robot description
+but the wrist webcam mount that `scripts/build_so101_vinmooog.py` puts on
+`newton_robotstudio_so101`; see [`../so101_vinmooog`](../so101_vinmooog/README.md).
 
 ## Provenance
 
@@ -43,14 +45,15 @@ SO-ARM100 SolidWorks URDF (The Robot Studio, older layout)
 therobotstudio_so100               URDF, current upstream SO-100 file
 ```
 
-| Directory                     | Upstream                                                                                                                                           | Maintainer       | Formats    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------- |
-| `therobotstudio_so101`        | [TheRobotStudio/SO-ARM100 `Simulation/SO101`](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO101)                              | The Robot Studio | URDF, MJCF |
-| `therobotstudio_so100`        | [TheRobotStudio/SO-ARM100 `Simulation/SO100`](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO100)                              | The Robot Studio | URDF       |
-| `menagerie_robotstudio_so101` | [mujoco_menagerie `robotstudio_so101`](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101)                            | Google DeepMind  | MJCF       |
-| `menagerie_trs_so_arm100`     | [mujoco_menagerie `trs_so_arm100`](https://github.com/google-deepmind/mujoco_menagerie/tree/main/trs_so_arm100)                                    | Google DeepMind  | MJCF       |
-| `newton_robotstudio_so101`    | [newton-assets `robotstudio_so101`](https://github.com/newton-physics/newton-assets/tree/main/robotstudio_so101)                                   | Newton           | USD        |
-| `nvidia_workshop_so101`       | [Sim-to-Real-SO-101-Workshop `assets/usd`](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/tree/main/source/sim_to_real_so101/assets/usd) | NVIDIA           | USD        |
+| Directory                           | Upstream                                                                                                                                                              | Maintainer       | Formats    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------- |
+| `therobotstudio_so101`              | [TheRobotStudio/SO-ARM100 `Simulation/SO101`](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO101)                                                 | The Robot Studio | URDF, MJCF |
+| `therobotstudio_so100`              | [TheRobotStudio/SO-ARM100 `Simulation/SO100`](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO100)                                                 | The Robot Studio | URDF       |
+| `menagerie_robotstudio_so101`       | [mujoco_menagerie `robotstudio_so101`](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101)                                               | Google DeepMind  | MJCF       |
+| `menagerie_trs_so_arm100`           | [mujoco_menagerie `trs_so_arm100`](https://github.com/google-deepmind/mujoco_menagerie/tree/main/trs_so_arm100)                                                       | Google DeepMind  | MJCF       |
+| `newton_robotstudio_so101`          | [newton-assets `robotstudio_so101`](https://github.com/newton-physics/newton-assets/tree/main/robotstudio_so101)                                                      | Newton           | USD        |
+| `nvidia_workshop_so101`             | [Sim-to-Real-SO-101-Workshop `assets/usd`](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/tree/main/source/sim_to_real_so101/assets/usd)                    | NVIDIA           | USD        |
+| `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        |
 
 Exact commits are in [`sources.toml`](sources.toml). Each fetched directory
 also holds `.source.json`, the entry it was fetched from.

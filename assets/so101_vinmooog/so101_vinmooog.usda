@@ -1,0 +1,320 @@
+#usda 1.0
+(
+    defaultPrim = "so101"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "so101" (
+    customData = {
+        dictionary servo = {
+            double armature = 0.028
+            double damping = 1.259
+            double forcerange = 6.58
+            double frictionloss = 0.2
+            double gripper_torque_fraction = 0.5
+            double kp = 16.94
+        }
+        dictionary sources = {
+            string arm = "newton-physics/newton-assets robotstudio_so101/usd_structured/so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; referenced, not copied"
+            string mount = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0"
+            string mount_fitting = "the same directory's README.md and stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and cam_mount2.jpg at the same commit"
+            string servo = "Rhoban/bam pull request 20 at ca3b3a3, bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; exported with that commit's bam.to_mujoco at firmware P 16 and 12 V. Gripper torque from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py"
+            string webcam = "Amazon listing ASIN B0BG1YJWFN (Vinmooog), product drawing and specifications, read 2026-09-30; the model is drawn here"
+        }
+        dictionary wrist_camera = {
+            double focal_length = 3.6
+            double horizontal_aperture = 4.32
+            double3 lens_in_gripper_m = (-0.005, 0.06851642553961938, -0.02695773675479704)
+            string mount = "TheRobotStudio Wrist_Cam_Mount_Vinmooog_Webcam, one M3 x 12"
+            double mount_mass_kg = 0.026713422745826793
+            string mount_material = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
+            string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam"
+            string source = "Vinmooog webcam, f from the listing, aperture estimated"
+            double webcam_mass_kg = 0.03
+        }
+    }
+    prepend references = @../so_arm/newton_robotstudio_so101/usd_structured/so101.usda@
+)
+{
+    over "Geometry"
+    {
+        over "base"
+        {
+            over "shoulder"
+            {
+                over "upper_arm"
+                {
+                    over "lower_arm"
+                    {
+                        over "wrist"
+                        {
+                            over "gripper"
+                            {
+                                over "camera_mount"
+                                {
+                                    point3f physics:centerOfMass = (-0.004999972, 0.06860107, -0.016725384)
+                                    float3 physics:diagonalInertia = (0.000019354555, 0.000020045885, 0.000031677977)
+                                    float physics:mass = 0.05671342
+                                    quatf physics:principalAxes = (0.014068856, 0.70698255, 0.7069511, -0.014068324)
+
+                                    over "wrist_roll_follower_so101_camera_mount" (
+                                        active = false
+                                    )
+                                    {
+                                    }
+
+                                    over "camera_box1" (
+                                        active = false
+                                    )
+                                    {
+                                    }
+
+                                    over "camera_box2" (
+                                        active = false
+                                    )
+                                    {
+                                    }
+
+                                    def Xform "webcam_mount" (
+                                        prepend references = @./webcam_mount_wrist.usdc@
+                                    )
+                                    {
+                                        matrix4d xformOp:transform = ( (-1, 0, 0, 0), (0, -0.8320502943378436, 0.5547001962252293, 0), (0, 0.5547001962252293, 0.8320502943378436, 0), (-0.012805, 0.06699099999999998, -0.06440000000000001, 1) )
+                                        uniform token[] xformOpOrder = ["xformOp:transform"]
+
+                                        over "Mesh" (
+                                            prepend apiSchemas = ["MaterialBindingAPI"]
+                                        )
+                                        {
+                                            rel material:binding = </so101/Looks/PLABlack>
+                                        }
+                                    }
+
+                                    def Xform "webcam" (
+                                        prepend references = @./webcam.usda@
+                                    )
+                                    {
+                                        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 0.8320502943378436, -0.5547001962252293, 0), (0, 0.5547001962252293, 0.8320502943378436, 0), (-0.005, 0.06851642553961938, -0.02695773675479704, 1) )
+                                        uniform token[] xformOpOrder = ["xformOp:transform"]
+                                    }
+
+                                    def Cube "webcam_box" (
+                                        prepend apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "MjcCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+                                    )
+                                    {
+                                        rel material:binding:physics = </so101/Physics/PhysicsMaterial_1>
+                                        uniform int mjc:condim = 6
+                                        uniform int mjc:group = 3
+                                        uniform int mjc:priority = 1
+                                        uniform double[] mjc:solref = [0.01, 1]
+                                        float newton:contactGap = 0
+                                        float physics:mass = 0
+                                        color3f[] primvars:displayColor = [(1, 0, 0)]
+                                        uniform token purpose = "guide"
+                                        double size = 2
+                                        quatf xformOp:orient = (0.95709205, -0.28978416, 0, 0)
+                                        float3 xformOp:scale = (0.035, 0.013, 0.01)
+                                        double3 xformOp:translate = (-0.005, 0.07572752809054735, -0.016141082928405073)
+                                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                    }
+
+                                    def Cube "cradle_box" (
+                                        prepend apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "MjcCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+                                    )
+                                    {
+                                        rel material:binding:physics = </so101/Physics/PhysicsMaterial_1>
+                                        uniform int mjc:condim = 6
+                                        uniform int mjc:group = 3
+                                        uniform int mjc:priority = 1
+                                        uniform double[] mjc:solref = [0.01, 1]
+                                        float newton:contactGap = 0
+                                        float physics:mass = 0
+                                        color3f[] primvars:displayColor = [(1, 0, 0)]
+                                        uniform token purpose = "guide"
+                                        double size = 2
+                                        quatf xformOp:orient = (0, 0, 0.28978416, 0.95709205)
+                                        float3 xformOp:scale = (0.0202, 0.02005, 0.0163)
+                                        double3 xformOp:translate = (-0.005005, 0.07551951551696288, -0.015641852751802368)
+                                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                    }
+
+                                    def Cube "tab_box" (
+                                        prepend apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "MjcCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+                                    )
+                                    {
+                                        rel material:binding:physics = </so101/Physics/PhysicsMaterial_1>
+                                        uniform int mjc:condim = 6
+                                        uniform int mjc:group = 3
+                                        uniform int mjc:priority = 1
+                                        uniform double[] mjc:solref = [0.01, 1]
+                                        float newton:contactGap = 0
+                                        float physics:mass = 0
+                                        color3f[] primvars:displayColor = [(1, 0, 0)]
+                                        uniform token purpose = "guide"
+                                        double size = 2
+                                        quatf xformOp:orient = (0, 0, 1, 0)
+                                        float3 xformOp:scale = (0.011, 0.0085, 0.004)
+                                        double3 xformOp:translate = (-0.005, 0.028001999999999996, -0.025900000000000006)
+                                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                    }
+
+                                    def Cube "arm_box" (
+                                        prepend apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "MjcCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+                                    )
+                                    {
+                                        rel material:binding:physics = </so101/Physics/PhysicsMaterial_1>
+                                        uniform int mjc:condim = 6
+                                        uniform int mjc:group = 3
+                                        uniform int mjc:priority = 1
+                                        uniform double[] mjc:solref = [0.01, 1]
+                                        float newton:contactGap = 0
+                                        float physics:mass = 0
+                                        color3f[] primvars:displayColor = [(1, 0, 0)]
+                                        uniform token purpose = "guide"
+                                        double size = 2
+                                        quatf xformOp:orient = (0, 0, 0.96520215, 0.2615049)
+                                        float3 xformOp:scale = (0.011, 0.01393734, 0.006335735)
+                                        double3 xformOp:translate = (-0.004999999814033508, 0.03833156311048165, -0.013496473422295886)
+                                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                    }
+                                }
+
+                                over "wrist_roll"
+                                {
+                                    uniform double mjc:armature = 0.028
+                                    uniform double mjc:damping = 1.259
+                                    uniform double mjc:frictionloss = 0.2
+                                    float newton:armature = 0.028
+                                    float newton:damping = 0.021973696
+                                    float newton:friction = 0.2
+                                }
+
+                                over "moving_jaw_so101_v1"
+                                {
+                                    over "gripper"
+                                    {
+                                        uniform double mjc:armature = 0.028
+                                        uniform double mjc:damping = 1.259
+                                        uniform double mjc:frictionloss = 0.2
+                                        float newton:armature = 0.028
+                                        float newton:damping = 0.021973696
+                                        float newton:friction = 0.2
+                                    }
+                                }
+                            }
+
+                            over "wrist_flex"
+                            {
+                                uniform double mjc:armature = 0.028
+                                uniform double mjc:damping = 1.259
+                                uniform double mjc:frictionloss = 0.2
+                                float newton:armature = 0.028
+                                float newton:damping = 0.021973696
+                                float newton:friction = 0.2
+                            }
+                        }
+
+                        over "elbow_flex"
+                        {
+                            uniform double mjc:armature = 0.028
+                            uniform double mjc:damping = 1.259
+                            uniform double mjc:frictionloss = 0.2
+                            float newton:armature = 0.028
+                            float newton:damping = 0.021973696
+                            float newton:friction = 0.2
+                        }
+                    }
+
+                    over "shoulder_lift"
+                    {
+                        uniform double mjc:armature = 0.028
+                        uniform double mjc:damping = 1.259
+                        uniform double mjc:frictionloss = 0.2
+                        float newton:armature = 0.028
+                        float newton:damping = 0.021973696
+                        float newton:friction = 0.2
+                    }
+                }
+
+                over "shoulder_pan"
+                {
+                    uniform double mjc:armature = 0.028
+                    uniform double mjc:damping = 1.259
+                    uniform double mjc:frictionloss = 0.2
+                    float newton:armature = 0.028
+                    float newton:damping = 0.021973696
+                    float newton:friction = 0.2
+                }
+            }
+        }
+    }
+
+    def "Looks"
+    {
+        def Material "PLABlack"
+        {
+            token outputs:surface.connect = </so101/Looks/PLABlack/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.019377891, 0.019377891, 0.019377891)
+                float inputs:roughness = 0.35
+                token outputs:surface
+            }
+        }
+    }
+
+    over "Physics"
+    {
+        over "shoulder_pan"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.58
+            uniform double mjc:forceRange:min = -6.58
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+
+        over "shoulder_lift"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.58
+            uniform double mjc:forceRange:min = -6.58
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+
+        over "elbow_flex"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.58
+            uniform double mjc:forceRange:min = -6.58
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+
+        over "wrist_flex"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.58
+            uniform double mjc:forceRange:min = -6.58
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+
+        over "wrist_roll"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 6.58
+            uniform double mjc:forceRange:min = -6.58
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+
+        over "gripper"
+        {
+            uniform double[] mjc:biasPrm = [0, -16.94, 0, 0, 0, 0, 0, 0, 0, 0]
+            uniform double mjc:forceRange:max = 3.29
+            uniform double mjc:forceRange:min = -3.29
+            uniform double[] mjc:gainPrm = [16.94, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+    }
+}
