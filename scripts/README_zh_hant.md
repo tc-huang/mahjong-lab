@@ -76,8 +76,9 @@
 
 說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
 
-| 腳本                    | 執行環境                   | 用途                                   |
-| ----------------------- | -------------------------- | -------------------------------------- |
-| `record_page.py`        | Playwright container       | 把 web viewer 頁面錄成 `.webm`         |
-| `record_newton_view.sh` | host、Playwright container | 用 Newton viewer 的其中一個視角錄影    |
-| `to_gif.sh`             | host、ffmpeg               | 把影片片段轉成 1 MB 以內的 GIF，可加速 |
+| 腳本                    | 執行環境                   | 用途                                                  |
+| ----------------------- | -------------------------- | ----------------------------------------------------- |
+| `record_page.py`        | Playwright container       | 把 web viewer 頁面錄成 `.webm`                        |
+| `record_newton_view.sh` | host、Playwright container | 用 Newton viewer 的其中一個視角錄影                   |
+| `to_gif.sh`             | host、ffmpeg               | 把影片片段轉成 1 MB 以內的 GIF，可加速                |
+| `to_webp.py`            | uv、ffmpeg                 | 把影片片段轉成 animated WebP，檔案只有 GIF 的幾分之一 |
