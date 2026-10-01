@@ -3,8 +3,9 @@
 The SO-101 holds its zero pose with the MuJoCo actuators from its USD, the
 mahjong tile rests on the foam pad, and a static placement tray sits beside
 the pad.
---headless checks that at rest, then drops the tile into each tray variant
-from on and off target and checks tile_seated() against the expected outcome.
+--headless checks that at rest, renders the scene's two cameras, then drops
+the tile into each tray variant from on and off target and checks
+tile_seated() against the expected outcome.
 """
 
 import argparse
@@ -20,7 +21,7 @@ import trimesh
 import warp as wp
 from mahjong_newton import MahjongViewer
 from newton.usd import SchemaResolverMjc, SchemaResolverNewton
-from pxr import Usd, UsdGeom, UsdLux
+from pxr import Gf, Usd, UsdGeom, UsdLux
 from trimesh.visual.material import PBRMaterial
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,6 +172,145 @@ def tile_seated(tile_pose, tray_pose, spec):
     return seated, {"inside": inside, "height_error_m": height_error, "tilt_deg": tilt}
 
 
+class Cameras:
+    """The scene's USD cameras, ray traced by Newton's SensorTiledCamera.
+
+    A camera under a rigid body's prim, like the wrist camera, follows that
+    body; any other stays where the stage puts it. Newton does not import
+    UsdLux lights, so a downward light stands in for the tube.
+    """
+
+    def __init__(self, stage, sim):
+        self.sim = sim
+        prims = [p for p in stage.Traverse() if p.IsA(UsdGeom.Camera)]
+        self.names = [p.GetName() for p in prims]
+        self.vertical_fovs = [
+            2
+            * math.atan(
+                c.GetVerticalApertureAttr().Get() / 2 / c.GetFocalLengthAttr().Get()
+            )
+            for c in map(UsdGeom.Camera, prims)
+        ]
+        sizes = {tuple(p.GetCustomDataByKey("camera")["resolution"]) for p in prims}
+        assert len(sizes) == 1, f"cameras differ in resolution: {sizes}"
+        self.width, self.height = sizes.pop()
+        labels = sim.model.body_label
+        self._mounts = []
+        for prim in prims:
+            world = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(
+                Usd.TimeCode.Default()
+            )
+            parent = prim.GetParent()
+            while parent and str(parent.GetPath()) not in labels:
+                parent = parent.GetParent()
+            if parent:
+                body = UsdGeom.Xformable(parent).ComputeLocalToWorldTransform(
+                    Usd.TimeCode.Default()
+                )
+                local = world * body.GetInverse()
+                self._mounts.append((labels.index(str(parent.GetPath())), local))
+            else:
+                self._mounts.append((-1, world))
+        self.sensor = newton.sensors.SensorTiledCamera(sim.model)
+        config = self.sensor.default_render_config
+        config.enable_textures = True
+        config.enable_shadows = True
+        self.sensor.utils.create_default_light(
+            enable_shadows=True, direction=wp.vec3f(0.0, 0.0, -1.0)
+        )
+        self.rays = self.sensor.utils.compute_camera_rays_usd_pinhole(
+            self.width, self.height, prims
+        )
+        utils, count = self.sensor.utils, len(prims)
+        self.color = utils.create_color_image_output(self.width, self.height, count)
+        self.depth = utils.create_depth_image_output(self.width, self.height, count)
+        self.shape_index = utils.create_shape_index_image_output(
+            self.width, self.height, count
+        )
+
+    def poses(self):
+        """Camera-to-world transforms (px, py, pz, qx, qy, qz, qw)."""
+        body_q = self.sim.state.body_q.numpy()
+        poses = []
+        for body, local in self._mounts:
+            matrix = local
+            if body >= 0:
+                p, q = body_q[body][:3], body_q[body][3:]
+                to_world = Gf.Matrix4d(1)
+                to_world.SetRotateOnly(Gf.Quatd(float(q[3]), *map(float, q[:3])))
+                to_world.SetTranslateOnly(Gf.Vec3d(*map(float, p)))
+                matrix = local * to_world
+            quat = matrix.ExtractRotationQuat()
+            poses.append(
+                [*matrix.ExtractTranslation(), *quat.GetImaginary(), quat.GetReal()]
+            )
+        return np.array(poses, dtype=np.float32)
+
+    def render(self):
+        """Per camera name: rgb (H, W, 3) uint8, depth (H, W) in meters, and
+        shape_index (H, W), each pixel's Newton shape."""
+        state = self.sim.state
+        self.sim.model.bvh_refit_shapes(state)
+        transforms = wp.array(self.poses()[:, None, :], dtype=wp.transformf)
+        self.sensor.update(
+            state,
+            transforms,
+            self.rays,
+            color_image=self.color,
+            depth_image=self.depth,
+            shape_index_image=self.shape_index,
+        )
+        rgba = self.sensor.utils.to_rgba_from_color(self.color).numpy()
+        depth, index = self.depth.numpy()[0], self.shape_index.numpy()[0]
+        return {
+            name: {"rgb": rgba[i, ..., :3], "depth": depth[i], "shape_index": index[i]}
+            for i, name in enumerate(self.names)
+        }
+
+
+class CameraFeeds:
+    """Color images of the scene cameras in the viewer's GUI, and their frustums.
+
+    Ray tracing both cameras takes about 0.2 s on two CPU cores, so the feeds
+    refresh every `period` seconds of simulated time.
+    """
+
+    def __init__(self, server, cameras, period=0.5):
+        self.cameras = cameras
+        self.period = period
+        self._due = 0.0
+        blank = np.zeros((cameras.height, cameras.width, 3), dtype=np.uint8)
+        self.images = {
+            name: server.gui.add_image(blank, label=name, format="jpeg")
+            for name in cameras.names
+        }
+        self.frustums = {
+            name: server.scene.add_camera_frustum(
+                f"/cameras/{name}",
+                fov=fov,
+                aspect=cameras.width / cameras.height,
+                scale=0.04,
+                thickness=0.002,
+                color=(230, 80, 40),
+            )
+            for name, fov in zip(cameras.names, cameras.vertical_fovs)
+        }
+
+    def update(self, sim_time):
+        if sim_time < self._due:
+            return
+        self._due = sim_time + self.period
+        frames = self.cameras.render()
+        for name, pose in zip(self.cameras.names, self.cameras.poses()):
+            self.images[name].image = frames[name]["rgb"]
+            # USD cameras look down -z with +y up; viser's frustums use
+            # OpenCV's +z forward, +y down: a half turn about x.
+            x, y, z, w = pose[3:]
+            frustum = self.frustums[name]
+            frustum.position = pose[:3]
+            frustum.wxyz = (-x, w, z, -y)
+
+
 class Sim:
     """The scene in Newton, stepped by MuJoCo on the CPU."""
 
@@ -182,6 +322,13 @@ class Sim:
         builder.add_usd(
             stage, schema_resolvers=[SchemaResolverMjc(), SchemaResolverNewton()]
         )
+        # MuJoCo sites such as gripperframe are reference points, not objects;
+        # keep them out of the viewer and the camera images. The camera's BVH
+        # is built in finalize(), so this has to happen before it.
+        site, visible = int(newton.ShapeFlags.SITE), int(newton.ShapeFlags.VISIBLE)
+        builder.shape_flags = [
+            flags & ~visible if flags & site else flags for flags in builder.shape_flags
+        ]
         self.model = builder.finalize(device="cpu")
         self.state, self._next = self.model.state(), self.model.state()
         self.control = self.model.control()
@@ -241,6 +388,37 @@ def check_rest():
     assert sim.solver.mj_model.nu == 6, "SO-101 actuators were not imported"
     assert arm_drift < 0.002, "arm does not hold its pose"
     assert abs(tile_z - tile_rest_z) < 0.001, "tile is not resting on the pad"
+
+
+def check_cameras():
+    """Both cameras render, side_cam sees the tile and the tray, and the wrist
+    camera sees both jaws."""
+    stage = open_scene()
+    sim = Sim(stage)
+    cameras = Cameras(stage, sim)
+    start = time.monotonic()
+    frames = cameras.render()
+    elapsed = time.monotonic() - start
+    labels = np.array(sim.model.shape_label)
+
+    def seen(name, prefix):
+        index = np.unique(frames[name]["shape_index"])
+        index = index[index < len(labels)]
+        return sum(label.startswith(prefix) for label in labels[index])
+
+    gripper = "/Scene/SO101/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper"
+    expected = {
+        "side_cam": ("/Scene/Mahjong", "/Scene/Tray"),
+        "gripper_cam": (f"{gripper}/wrist_roll", f"{gripper}/moving_jaw"),
+    }
+    print(
+        f"cameras {cameras.names} at {cameras.width} x {cameras.height}, "
+        f"rendered in {elapsed:.2f} s",
+        flush=True,
+    )
+    for name, prefixes in expected.items():
+        for prefix in prefixes:
+            assert seen(name, prefix), f"{name} does not see {prefix}"
 
 
 def check_placements():
@@ -303,23 +481,11 @@ def check_placements():
         assert not failures, f"unexpected placement outcomes: {failures}"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument("--duration", type=float, default=900)
-    parser.add_argument("--headless", action="store_true")
-    parser.add_argument("--tray", choices=("rect_5x3mm", "round_5mm"), default=None)
-    args = parser.parse_args()
-    wp.init()
-    wp.set_device("cpu")
+def make_viewer(stage, sim, port, label, pad_note):
+    """Viser viewer of the scene with the tube and room lights mirrored.
 
-    if args.headless:
-        check_rest()
-        check_placements()
-        print("PASS", flush=True)
-        return
-
-    stage = open_scene(args.tray, PREVIEW)
+    pad_note is the GUI line describing what is on the pad.
+    """
     table_top = stage.GetRootLayer().customLayerData["table_top_z_m"]
     tube = next(
         UsdLux.RectLight(p) for p in stage.Traverse() if p.IsA(UsdLux.RectLight)
@@ -328,10 +494,8 @@ def main():
         UsdGeom.Xformable(tube).ComputeLocalToWorldTransform(0).ExtractTranslation()
     )
     tube_spec = tube.GetPrim().GetCustomDataByKey("ulanzi_tube")
-    tray_variant = (
-        stage.GetPrimAtPath("/Scene/Tray").GetVariantSet("tray").GetVariantSelection()
-    )
-    sim = Sim(stage)
+    tray = stage.GetPrimAtPath("/Scene/Tray")
+    tray_variant = tray.GetVariantSet("tray").GetVariantSelection() if tray else None
     model = sim.model
     print(
         f"bodies={model.body_count}, joints={model.joint_count}, "
@@ -345,9 +509,7 @@ def main():
     model.shape_color.assign(srgb_to_linear(model.shape_color.numpy()))
     # Newton's textured meshes reach viser as fully metallic and render black;
     # this viewer makes them dielectric and restores the tiles' ink roughness.
-    viewer = MahjongViewer(
-        ROOT / "assets/mahjong", port=args.port, label="SO-101 light box | Newton CPU"
-    )
+    viewer = MahjongViewer(ROOT / "assets/mahjong", port=port, label=label)
     glow_diffuser(model, viewer._server, stage)
     viewer.set_model(model)
     assert viewer.painted_mesh_count > 0, "tile face kept the metallic default"
@@ -390,17 +552,54 @@ def main():
         f"{tube.GetColorTemperatureAttr().Get():.0f} K，單面朝下\n\n"
         f"室內天花板燈 {room_lux:.0f} lux、"
         f"{room.GetColorTemperatureAttr().Get():.0f} K（典型值，未量測）\n\n"
-        "A4 黑色泡棉墊 2 mm，上面一顆紅中；托盤裡另一顆是坐好的示意\n\n"
-        f"托盤：`{tray_variant}`，Bambu PLA Basic Black（`--tray` 可切換）\n\n"
-        "手臂 3D 列印件：Bambu PLA Basic Gold (10401) `#E4BD68`\n\n"
+        f"{pad_note}\n\n"
+        + (
+            f"托盤：`{tray_variant}`，Bambu PLA Basic Black（`--tray` 可切換）\n\n"
+            if tray
+            else ""
+        )
+        + "手臂 3D 列印件：Bambu PLA Basic Gold (10401) `#E4BD68`\n\n"
         "瀏覽器畫面有 ACES tone mapping，顏色僅供參考；"
         "準色預覽見 `assets/lightbox/preview.jpg`。"
     )
+    return viewer
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--duration", type=float, default=900)
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--tray", choices=("rect_5x3mm", "round_5mm"), default=None)
+    args = parser.parse_args()
+    wp.init()
+    wp.set_device("cpu")
+
+    if args.headless:
+        check_rest()
+        check_cameras()
+        check_placements()
+        print("PASS", flush=True)
+        return
+
+    stage = open_scene(args.tray, PREVIEW)
+    sim = Sim(stage)
+    viewer = make_viewer(
+        stage,
+        sim,
+        args.port,
+        "SO-101 light box | Newton CPU",
+        "A4 黑色泡棉墊 2 mm，上面一顆紅中；托盤裡另一顆是坐好的示意",
+    )
+    feeds = CameraFeeds(viewer._server, Cameras(stage, sim))
     start = time.monotonic()
+    frames = 0
     try:
         while viewer.is_running() and time.monotonic() - start < args.duration:
             tick = time.monotonic()
             sim.step()
+            frames += 1
+            feeds.update(frames * FRAME_DT)
             viewer.begin_frame(tick - start)
             viewer.log_state(sim.state)
             viewer.end_frame()
