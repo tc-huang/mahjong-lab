@@ -67,13 +67,15 @@ viser() {
 
 gui() {
   [[ $# -gt 0 ]] || usage
-  # sky exec syncs the repo; gui.sh then runs the command on the VNC display.
+  # sky exec syncs the repo; gui.sh then runs the command on the VNC display,
+  # from the synced repo rather than gui.sh's default /workspace/isaaclab.
   run -c pass
   # The command line is meant to expand here, then run there.
   # shellcheck disable=SC2029
-  ssh "${CLUSTER}" 'bash -s --' env OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1 \
+  ssh "${CLUSTER}" 'bash -s --' env -C /root/sky_workdir \
+    OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1 \
     PYTHONPATH=/root/sky_workdir/lab "${VENV_PYTHON}" "$@" \
-    <skypilot/isaaclab/gui.sh
+    <skypilot/isaac/gui.sh
   err "Open it with: skypilot/isaaclab/lab.sh vnc"
 }
 

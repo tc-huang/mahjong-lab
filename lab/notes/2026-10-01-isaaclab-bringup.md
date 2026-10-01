@@ -29,7 +29,7 @@ lab/mahjong_lab/            Isaac Lab 任務（Mahjong-{Rack,Pick,Sequence}-SO10
   kinematics.py              用 Newton 從手臂 USD 建 IK 用的 MuJoCo model
 lab/scripts/                smoke.py、check_kinematics.py、scripted_rack.py
 lab/tools/                  除錯用：diag_drives.py、diag_mass_and_drive.py
-skypilot/isaaclab/          lab.yaml（雲端 task）、lab.sh（up/run/viser/gui/vnc/pull/down）、gui.sh
+skypilot/isaaclab/          lab.yaml（雲端 task）、lab.sh（up/run/viser/gui/vnc/pull/down；gui 共用 skypilot/isaac/gui.sh）
 ```
 
 Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba538352de46cbd170560770`**（`develop`，2026-09-27）。雲端多裝 `--extra isaacsim`（Isaac Sim 6.1.0.0，Kit、PhysX、RTX）。
