@@ -193,18 +193,19 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 
 ### 結果
 
-同一套 scripted policy 跑在兩種模擬上，兩者都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp。都在本機 CPU image 裡、seed 0 下執行，手臂用 STS3215 伺服馬達模型。表中是「成功回合數 / 總回合數」。
+同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
 
-| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） |
-| ---- | ----------------------------- | --------------------------------- |
-| L3a  | 100/100                       | 0/4（4 回合全部失敗）             |
-| L3b  | 100/100                       | 0/4（4 回合全部失敗）             |
-| L4   | 100/100                       | 0/4（4 回合全部失敗）             |
-| L5   | 100/100                       | 0/4（4 回合全部失敗）             |
-| L6   | 99/100                        | 0/4（4 回合全部失敗）             |
+| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
+| ---- | ----------------------------- | --------------------------------- | ------------------ |
+| L3a  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L3b  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L4   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L5   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L6   | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
 
 - 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
-- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- PhysX 於 2026-10-02 用 `skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted --task <id> --num_envs 4 --viz kit` 執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內，但偏差一致，可能是系統性的；L5、L6 的牌面朝向誤差都在 3° 以內。
 
 各等級在自寫模擬的 viewer 裡的一個回合，用 `scripts/record_newton_view.sh` 錄製，播放速度 L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍：
 
@@ -216,8 +217,15 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 | **L6**                                                              |                                                                      |
 | ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two.gif) |                                                                      |
 
-> [!NOTE]
-> 改成上面這組 task 之後，Isaac Lab 版在 PhysX 上還沒有重新執行過。
+各等級在 Isaac Lab PhysX 的一個回合，由 Kit viewport 以 RTX 渲染，用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），再用 `scripts/to_webp.py` 轉成 animated WebP，播放速度與上面相同：
+
+| L3a                                                                        | L3b                                                                         |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round_isaac.webp)   | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect_isaac.webp) |
+| **L4**                                                                     | **L5**                                                                      |
+| ![L4：紅中立起來](assets/media/mahjong_l4_stand_isaac.webp)                | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one_isaac.webp)            |
+| **L6**                                                                     |                                                                             |
+| ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two_isaac.webp) |                                                                             |
 
 ### 相關檔案
 
