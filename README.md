@@ -2,6 +2,37 @@
 
 English | [繁體中文](README_zh_hant.md)
 
+**Not just robot learning, but learning with robots.**
+
+Inspired by Andrej Karpathy's
+[Neural Networks: Zero to Hero](https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ)
+series, this is a playground where I try out techniques and ideas that interest
+me, rather than running commands that a guide has already written out.
+
+## Compute
+
+**Local**: day-to-day work happens on a MacBook Pro (M5 Max, 128 GB of memory):
+writing code, building 3D assets, processing data and operating the SO-100
+arms. Inference runs locally too, as long as the policy does not require CUDA.
+The Mac has no NVIDIA GPU, so local simulation runs on the CPU; it is slow, but
+enough to try out an idea first.
+
+**Cloud**: work that needs an NVIDIA GPU, such as high-quality rendering and
+model training, runs on rented cloud GPUs. SkyPilot manages the rentals: given
+the GPUs a task needs, a price cap and how long it may sit idle, it finds an
+available, cheap machine and deletes it afterwards, so a forgotten machine never
+keeps billing, and it is not tied to one cloud provider.
+
+## Robot and equipment
+
+| Item        | Details                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arms        | SO-100, one leader and one follower, both the 12 V version, with the servos' reduction gears left in. I bought them before the SO-101 came out, hence the SO-100 |
+| Cameras     | a Vinmooog 1080p webcam on the gripper, and a Logitech C920 in the light box                                                                                     |
+| Light box   | homemade from white PP boards, open at the front, with an Ulanzi tube light on top                                                                               |
+| Workspace   | an A4 black foam pad, plus trays and a rack I designed                                                                                                           |
+| 3D printing | a Bambu Lab A1 with standard PLA, for the trays, the rack and the camera mount                                                                                   |
+
 ## Repository map
 
 The repository has four parts. They pass data files to each other but share

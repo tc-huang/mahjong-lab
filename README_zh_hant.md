@@ -2,6 +2,26 @@
 
 [English](README.md) | 繁體中文
 
+**不只是 robot learning，而是和機器人一起學習。**
+
+受 Andrej Karpathy 的 [Neural Networks: Zero to Hero](https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ) 系列啟發，我想建立一個能自己動手嘗試、摸索各種技術和有趣想法的 playground，而不只是照著文件執行現成的指令。
+
+## 運算資源
+
+**本機**：日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上，包括寫程式、建立 3D 資產、處理資料，以及操作 SO-100 手臂；只要 policy 沒有限定 CUDA，推論也能直接在本機執行。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑；速度不快，但足以先驗證想法。
+
+**雲端**：需要 NVIDIA GPU 的工作，例如高畫質渲染和模型訓練，才租用雲端 GPU。租用交給 SkyPilot 管理：只要寫好需要的 GPU、價格上限和閒置多久自動關機，它就會挑有貨又便宜的機器，用完自動刪除，不會因為忘了關機而一直計費，也不綁定單一雲端供應商。
+
+## 機器人與設備
+
+| 項目     | 內容                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| 機械手臂 | SO-100，leader 和 follower 各一支，都是 12 V 版本，伺服馬達保留減速齒輪。在 SO-101 推出之前就買了，所以用的是 SO-100 |
+| 相機     | 夾爪上一台 Vinmooog 1080p webcam，燈箱裡一台 Logitech C920                                                           |
+| 燈箱     | 用白色 PP 板自製、前方開口，頂部一支 Ulanzi 燈管                                                                     |
+| 工作區   | A4 黑色泡棉墊，以及自己設計的托盤和牌架                                                                              |
+| 3D 列印  | Bambu Lab A1，標準 PLA，印托盤、牌架和相機支架                                                                       |
+
 ## Repository 地圖
 
 這個 repository 分成四個部分。它們之間會傳遞資料檔，但沒有共用任何 Python import，而且各自用自己的 interpreter 執行。
