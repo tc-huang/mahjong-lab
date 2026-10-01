@@ -26,6 +26,14 @@ def to_lerobot_units(q: np.ndarray, gripper_range: np.ndarray) -> np.ndarray:
     return out.astype(np.float32)
 
 
+def from_lerobot_units(values: np.ndarray, gripper_range: np.ndarray) -> np.ndarray:
+    """Undo to_lerobot_units(), the gripper clipped to its range as there."""
+    out = np.radians(values)
+    low, high = gripper_range
+    out[..., 5] = low + np.clip(values[..., 5], 0.0, 100.0) / 100.0 * (high - low)
+    return out.astype(np.float32)
+
+
 def features(episode: np.lib.npyio.NpzFile) -> dict:
     names = [f"{joint}.pos" for joint in episode["joint_names"]]
     joints = {"dtype": "float32", "shape": (len(names),), "names": names}

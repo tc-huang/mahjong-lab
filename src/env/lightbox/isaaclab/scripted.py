@@ -210,6 +210,18 @@ def observation(layout: Layout, q, tiles, tray):
     return obs
 
 
+def instruction(task: str) -> str:
+    from env.lightbox.newton.record_rack import INSTRUCTIONS as RACK
+
+    return INSTRUCTIONS.get(task) or RACK[task]
+
+
+def joint_range(helper) -> np.ndarray:
+    """(6, 2) limits of JOINTS in the Newton example's model, radians."""
+    joints = helper.kin.model.actuator_trnid[:, 0]
+    return helper.kin.model.jnt_range[joints].astype(np.float32)
+
+
 def record_viewport(env_cfg, out_dir, task, max_seconds):
     """Record the Kit viewport for as long as the runner can step, every
     other step for 30 fps; closing the env writes a clip that ends early."""

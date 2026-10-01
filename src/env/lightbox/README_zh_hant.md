@@ -86,7 +86,47 @@ uv run python src/data/sim_to_lerobot.py
 | `env.lightbox.isaaclab.smoke`                                                    | 手臂維持初始姿勢、牌自然靜置，檢查手臂漂移 < 2 mm、牌移動 < 1 mm；`--hold` 會持續播放給 viewer 看                                                                                                                                                                                                                                                                                                                |
 | `env.lightbox.isaaclab.check_kinematics`                                         | 比對 Isaac Lab articulation 的 link 位姿和 policy 用的 IK model 的 FK                                                                                                                                                                                                                                                                                                                                            |
 | `env.lightbox.isaaclab.scripted`                                                 | 在 Isaac Lab 裡跑任務對應的 Newton scripted policy（`pick_place`、`stand_tile` 或 `rack`），所有環境同步推進，關掉任務的 termination，最後用任務的成功判定判定成敗。`--video_dir` 會錄下 `side_cam` 和 `gripper_cam` 的 RTX 影片（notes 3.11）；`--dataset_dir` 邊錄邊寫磁碟，每個環境輸出一個給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset 的 npz（notes 4.4、4.7），另外寫 `timing.json` 記錄各階段耗時 |
+| `env.lightbox.isaaclab.serve`                                                    | 透過 WebSocket 把任務提供給 LeRobot policy，給 `lerobot-eval --env.type=mahjong` 用；見[評估 LeRobot policy](#評估-lerobot-policy)                                                                                                                                                                                                                                                                               |
 | `env.lightbox.isaaclab.diag_drives`、`env.lightbox.isaaclab.diag_mass_and_drive` | 除錯用：查關節 drive、質量與質心、重力的影響                                                                                                                                                                                                                                                                                                                                                                     |
+
+## 評估 LeRobot policy
+
+LeRobot 和 Isaac Lab 不能共用同一個 Python 環境（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以任務和 policy 分成兩個 process：
+
+| Process                  | 執行環境              | 模組                                                     |
+| ------------------------ | --------------------- | -------------------------------------------------------- |
+| 任務（server）           | Isaac Lab 的 venv     | `env.lightbox.isaaclab.serve`                            |
+| `lerobot-eval` 與 policy | repository 的 uv 專案 | `env.lightbox.lerobot_plugin`，註冊 `--env.type=mahjong` |
+
+兩邊透過 `src/env/remote/` 溝通：client 是一個 gymnasium `VectorEnv`，它的 `reset`、`step`、`call`、`get_attr` 經 WebSocket 轉給 server；每則訊息是一個 safetensors blob 加上 JSON header，不用 pickle。server 只回應它允許的名稱，而且在 client 之間保持模擬執行，`lerobot-eval` 再跑一次不必重開 Isaac Lab。
+
+- **步**：client 的一步是 30 fps 的一幀，和資料集一致；action 是絕對關節目標，維持兩個 60 Hz 控制步。
+- **Observation**：關節位置，以及 640 x 480 的 `side_cam`、`gripper_cam` RGB 畫面。server 用弧度；plugin 用 `src/data/sim_to_lerobot.py` 的 `to_lerobot_units()`、`from_lerobot_units()` 換成資料集的單位（度數、夾爪 0 到 100）再換回來。
+- **Reset**：照 `scripted` 的方式擺牌，每個環境用 `lerobot-eval` 傳來的 seed 各建一個亂數產生器，再讓牌靜置。
+- **回合**：任務的成功判定通過時結束並回報 `is_success`，否則到任務的時間上限結束。牌還在夾爪裡時成功判定也可能通過（見 `terminations.py`），所以回合可能在夾爪放開前就結束。
+- `--eval.batch_size` 必須等於 server 的 `--num_envs`；plugin 會在 rollout 前檢查它、task id（`--env.task`）和相機的大小。
+
+在本機 CPU image 上，相機改用 Newton 的 Warp ray tracer 渲染，因為 RTX 需要 Kit：
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
+  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
+  --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+  --device cpu physics=newton_mjwarp
+
+# 在另一個終端機，等 server 印出 "listening" 之後：
+PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
+  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/l3b
+```
+
+> [!WARNING]
+> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，這部分還沒跑過。
+
+2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L3b、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
 
 ## 本機 CPU（Newton）
 

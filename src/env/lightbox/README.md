@@ -123,7 +123,70 @@ Every Isaac Lab module uses Isaac Lab's own CLI:
 | `env.lightbox.isaaclab.smoke`                                                    | holds the arm in its initial pose and lets the tiles settle, then checks that the arm drifts < 2 mm and the tiles move < 1 mm; `--hold` keeps playing for a viewer                                                                                                                                                                                                                                                                                                                                     |
 | `env.lightbox.isaaclab.check_kinematics`                                         | compares the link poses of the Isaac Lab articulation with the FK of the IK model the policy uses                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `env.lightbox.isaaclab.scripted`                                                 | runs the task's Newton scripted policy (`pick_place`, `stand_tile` or `rack`) in Isaac Lab, stepping every environment together, with the task's terminations off, and judges the outcome with its success check. `--video_dir` records RTX video from `side_cam` and `gripper_cam` (notes 3.11); `--dataset_dir` writes to disk while recording, one npz per environment for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset (notes 4.4, 4.7), plus `timing.json` with the time per stage |
+| `env.lightbox.isaaclab.serve`                                                    | serves the task to a LeRobot policy over WebSocket, for `lerobot-eval --env.type=mahjong`; see [Evaluating a LeRobot policy](#evaluating-a-lerobot-policy)                                                                                                                                                                                                                                                                                                                                             |
 | `env.lightbox.isaaclab.diag_drives`, `env.lightbox.isaaclab.diag_mass_and_drive` | for debugging: inspect the joint drives, masses and centers of mass, and the effect of gravity                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+## Evaluating a LeRobot policy
+
+LeRobot and Isaac Lab cannot share a Python environment (see
+[the dependency conflict](../../../README.md#lerobot-and-isaac-lab-dependency-conflict)),
+so the task and the policy run in two processes:
+
+| Process                       | Runs in                     | Module                                                              |
+| ----------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| The task, as a server         | Isaac Lab's venv            | `env.lightbox.isaaclab.serve`                                       |
+| `lerobot-eval` and the policy | the repository's uv project | `env.lightbox.lerobot_plugin`, which registers `--env.type=mahjong` |
+
+They talk through `src/env/remote/`: the client is a gymnasium `VectorEnv`
+whose `reset`, `step`, `call` and `get_attr` go to the server over WebSocket,
+each message one safetensors blob with a JSON header, without pickle. The
+server answers only the names it allows, and keeps the simulation up between
+clients, so `lerobot-eval` can run again without relaunching Isaac Lab.
+
+- **Steps**: one client step is one frame at 30 fps, as the datasets are; the
+  action, absolute joint targets, is held for two 60 Hz control steps.
+- **Observations**: the joint positions and the `side_cam` and `gripper_cam`
+  RGB frames at 640 x 480. The server works in radians; the plugin converts
+  to and from the datasets' units (degrees, the gripper on 0 to 100) with
+  `to_lerobot_units()` and `from_lerobot_units()` from
+  `src/data/sim_to_lerobot.py`.
+- **Resets** lay the tiles out as `scripted` does, one random generator per
+  environment from the seeds `lerobot-eval` passes, and let them settle.
+- **Episodes** end with `is_success` once the task's success check passes, or
+  after the task's time. The check also passes for a tile still in the jaws
+  (see `terminations.py`), so an episode can end before the gripper lets go.
+- `--eval.batch_size` must equal the server's `--num_envs`; the plugin checks
+  it, the task id (`--env.task`) and the camera shapes before the rollout.
+
+Locally, on the CPU image, the cameras render with Newton's Warp ray tracer,
+as RTX needs Kit:
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
+  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
+  --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+  --device cpu physics=newton_mjwarp
+
+# In another terminal, once the server prints "listening":
+PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
+  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/l3b
+```
+
+> [!WARNING]
+> The local run checks the plumbing, not the policy. Newton's renderer
+> leaves out the foam pad and renders `gripper_cam` black, unlike the RTX
+> frames the datasets hold, and on MuJoCo-Warp the tiles sink
+> ([notes](notes/2026-10-01-sts3215-and-mjwarp.md)). Evaluate on PhysX with
+> RTX on a cloud GPU, which has not been run yet.
+
+On 2026-10-02, with an untrained ACT built from the features and stats of
+`dataset/so101_pick_place_sim`, `lerobot-eval` ran L3b with 2 environments at
+about 3.4 steps a second (Docker with 4 CPUs on the Mac in
+[Compute](../../../README.md#compute)), 600 steps an episode.
 
 ## Local CPU (Newton)
 
