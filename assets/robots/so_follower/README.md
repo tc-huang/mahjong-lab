@@ -1,0 +1,426 @@
+# SO follower, 12 V, Vinmooog wrist webcam
+
+English | [繁體中文](README_zh_hant.md)
+
+The real arm is an SO-100 follower with 12 V STS3215 servos and a Vinmooog
+1080p webcam on The Robot Studio's wrist mount for it.
+`so_follower_12v_vinmooog.usda` simulates it on newton-assets' SO-101 USD,
+and every light box scene from `scripts/build_lightbox.py` uses it.
+
+The directory is named after LeRobot's `so_follower`, the one robot class
+behind both the `so100_follower` and `so101_follower` types. The file name
+gives the variant: the servo version and the wrist camera. The two
+generations share the follower's kinematics, while the servo parameters
+follow the servo version; see [SO-100 and SO-101](#so-100-and-so-101).
+
+```
+uv run scripts/fetch_so_arm.py        # the two upstream inputs, ~7 MB
+uv run scripts/build_so_follower.py   # the generated files below
+uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
+```
+
+Run the first two before loading any scene: the arm references the fetched
+`so101.usda`, and the mount's mesh is built, not committed.
+
+| File                            | Contents                                                                                     | Tracked |
+| ------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
+| `so_follower_12v_vinmooog.usda` | the arm, generated; references `upstream/newton_robotstudio_so101/usd_structured/so101.usda` | yes     |
+| `vinmooog_webcam.usda`          | the webcam, generated                                                                        | yes     |
+| `webcam_mount_wrist.usdc`       | the upstream `Webcam_Mount_Wrist.stl` in meters, in its STL frame, generated                 | no      |
+| `upstream/sources.toml`         | the two upstream inputs, pinned to exact commits                                             | yes     |
+| `upstream/<name>/`              | the fetched inputs                                                                           | no      |
+
+The fetched files are not committed: most meshes are over the 1 MiB
+`check-added-large-files` limit. `scripts/fetch_so_arm.py` checks every file
+against the git blob SHA-1 in the pinned commit and each Git LFS object
+against the SHA-256 in its pointer, so every fetched file is byte-identical to
+upstream. A directory is only re-downloaded when its entry in `sources.toml`
+changes, or with `--force`. Each fetched directory also holds `.source.json`,
+the entry it was fetched from.
+
+## The model used here
+
+`so_follower_12v_vinmooog.usda` references `newton_robotstudio_so101`'s
+`usd_structured/so101.usda` and overrides it. It keeps that file's prim
+paths, joint names, ranges and zero, links, masses, collision shapes and
+MuJoCo attributes.
+
+### Why an SO-101 model
+
+- **Only the SO-101 has a USD for Newton.** The light box runs on Isaac Lab
+  with Newton and loads USD. newton-assets has `robotstudio_so101` and no
+  SO-100, at the pinned commit and on `main` as of 2026-10-01. The SO-100
+  models are `so100.urdf`, which has no actuators, and Menagerie's
+  `trs_so_arm100` MJCF; none of the sources in
+  [Models available](#models-available) converts either to USD.
+- **The scene follows NVIDIA's SO-101 workshop.** The light box is modeled
+  on [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop)'s
+  scene; see [`assets/scenes/lightbox`](../../scenes/lightbox/README.md).
+- **It matches LeRobot's interface.** LeRobot 0.6.1 drives the SO-100 and
+  the SO-101 with one `SOFollower` class, whose motors are `shoulder_pan` …
+  `gripper`, and with `use_degrees` puts 0 degrees at the middle of each
+  calibrated range. The SO-101 model has the same joint names and puts each
+  joint's zero at the middle of its range, so `src/data/sim_to_lerobot.py`
+  converts recorded joints by unit alone. `so100.urdf` has the names but its
+  zero is the old calibration's; `trs_so_arm100` has neither.
+
+What the substitution leaves out, from [SO-100 and SO-101](#so-100-and-so-101):
+`so100.urdf`'s heavier links (0.608 kg against 0.485 kg) and its different
+joint ranges.
+
+### What changed, and why
+
+- **The wrist camera.** Under `gripper`, the `camera_mount` body's Menagerie
+  mesh and its two box colliders are deactivated; it gets The Robot Studio's
+  Vinmooog mount, the webcam, four box colliders set up like `so101.usda`'s
+  gripper colliders, and their mass. It stays fixed to `gripper`. Why: the
+  real arm carries this webcam on this mount, not Menagerie's camera mount,
+  so a policy trained in simulation sees what it will see on hardware. See
+  [Wrist camera](#wrist-camera).
+- **The servo parameters** of the six actuators and their joints. Why: the
+  real servos are the 12 V STS3215 run at LeRobot's P 16, and `so101.usda`'s
+  kp 998.22 was computed from a datasheet, not measured; these come from
+  BAM's fit to recordings of the 12 V servo. See [Servos](#servos).
+
+Not changed: the stale `wrist_roll` range of ±157.2 (see ⚠ in
+[Notes](#notes)), and the SO-101's links, masses and collision shapes.
+`customData["sources"]` and `customData["servo"]` on `/so101` and
+`customData["webcam"]["source"]` on `/Webcam` name the inputs listed in
+[Sources](#sources).
+
+## Wrist camera
+
+### How the mount was placed
+
+1. **Which parts.** Upstream's
+   [README](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md)
+   lists two prints: `Updated_Wrist_Camera_Insert.stl`, an SO-100 fixed jaw
+   with a nut slot, "not needed for SO-101", and `Webcam_Mount_Wrist.stl`,
+   bolted to that nut with one M3 x 12 and holding the webcam with two
+   M3 x 35. Only the mount goes on the arm; the insert is fetched to locate
+   the nut.
+2. **Where the tab bolts on.** The tab's flat face and hole were measured on
+   the STL, and the nut pockets on the SO-101 fixed jaw
+   (`wrist_roll_follower_so101_v1`, as `so101.usda` carries it) and on the
+   SO-100 insert. The SO-101 part has two pockets in its outer face, at
+   x = -5.0 and 3.1 mm; the insert has one, at x = -5.0. The two parts' STL
+   frames line up in x, so the mount goes on the pocket at x = -5.0. The tab
+   is then placed with its face flat on the fixed jaw's face and its hole on
+   that pocket's axis.
+3. **Which way round.** That leaves the turn about the bolt. Upstream's
+   photos (`media/cam_mount1.jpg`, `cam_mount2.jpg`, on an SO-100) show the
+   tab's round end toward the jaw tips and the arm running back toward the
+   wrist, with the webcam hanging below the gripper servo; any other turn
+   points the lens at the wrist or off to the side. This fixes the mount's
+   frame; the matrix is in `frames()`.
+4. **How the webcam sits.** The cradle's shape fixes it (see
+   [Mount](#mount)): the webcam lies face down with its lens bezel in the
+   floor's hole, its 26 mm height clamped between the tapered walls, and its
+   back under the M3 x 35 pair. The listing's 23 mm depth (lens included)
+   splits as a 3 mm bezel and a 20 mm body, which fits. The lens then looks
+   33.7 degrees off the gripper's axis toward the jaws.
+5. **Upside down.** One cradle wall has a gap for the clip's neck, which sets
+   the webcam's roll in upstream's build. Here the clip stand is off, and the
+   webcam goes in turned 180 degrees about its lens, so the jaws show at the
+   bottom of its image (the owner's setup).
+6. **Into the simulation.** The mount and the webcam hang under
+   `camera_mount`, which already has a fixed joint to `gripper`. Its mass
+   is the printed mount at 100 % infill plus the webcam as a uniform box;
+   its colliders are one box each for the webcam, the cradle, the tab and
+   the arm between them.
+
+`scripts/check_so_follower.py` redoes steps 2 and 4 from the fetched meshes
+and fails if any constant in the build script is more than 0.01 mm off. It
+also checks the built arm: the mount and the webcam do not cut into the fixed
+jaw, the gripper servo or the moving jaw; the webcam presses 46 mm³ into the
+tapered walls (the clamp), and nothing else overlaps; both jaw tips land in
+the bottom half of the webcam's image.
+
+### Mount
+
+These dimensions were measured on the STL:
+
+| Feature      | Measured                                                                            |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Tab          | 22 × 17 × 8 mm, face normal (0, 3, -2) / √13                                        |
+| Bolt hole    | Ø3.4, 11 mm from the tab's round end, counterbored 3 mm deep for the head           |
+| Cradle floor | 4 mm thick, a Ø20 hole for the lens, rounded underneath, in line with the bolt hole |
+| Cradle walls | 27 mm apart at the floor, 25.4 mm at 20 mm up: they clamp the webcam's 26 mm        |
+| M3 x 35 pair | along y through both walls, 21.5 mm above the floor, over the webcam's back         |
+
+The mount is printed in Bambu Lab PLA Basic Black (10101), like the trays
+and the rack, and rendered with their estimate, sRGB `#262626` with some
+gloss; its material is `/so101/Looks/PLABlack`, outside `/so101/Materials`,
+so the light box's gold override leaves it black. Mass is at 100 % infill
+(1240 kg/m³), as the trays assume: 26.7 g. The STL has one small unclosed
+hole; it is filled for the volume only.
+
+### Webcam
+
+No 3D model of the webcam was found; the only Vinmooog models on
+Printables and in upstream are mounts for it. It is drawn here as a
+70 × 26 mm stadium, 20 mm deep, with rounded front and back edges, a
+Ø19 × 3 mm lens bezel and Ø11 glass. There is no clip stand, no neck and
+no USB cable.
+
+`vinmooog_webcam.usda`'s frame is the camera's as USD has it: origin at the
+front of the lens, looking down -z, +y up in the image. `gripper_cam` in the
+light box scenes sits at its origin.
+
+| Spec            | Value                  | Source                                                                   |
+| --------------- | ---------------------- | ------------------------------------------------------------------------ |
+| Body            | 70 × 26 × 23 mm        | listing drawing, 23 mm including the lens                                |
+| Bezel           | Ø19 × 3 mm             | estimate from the drawing, checked against the cradle                    |
+| Resolution      | 1920 × 1080, 30 fps    | listing                                                                  |
+| Focal length    | 3.6 mm                 | listing                                                                  |
+| Sensor          | not published          |                                                                          |
+| USD aperture    | 4.32 × 3.24 mm         | estimate: 3 µm pixels, 640 × 480 as a 4:3 center crop, 61.9 degrees HFOV |
+| Mass            | 30 g                   | estimate, without the clip stand and cable                               |
+| Lens in gripper | (-5.0, 68.5, -27.0) mm | computed                                                                 |
+
+Calibrate the real camera (for example with OpenCV's checkerboard
+calibration at 640 × 480) and weigh it without the stand, then update
+`WEBCAM_CAMERA` and `WEBCAM_MASS` in the script; both are guesses.
+
+## Servos
+
+The six servos are Feetech STS3215, 12 V version, run by LeRobot 0.6.1's
+`so_follower` at its defaults: position mode, P 16, I 0, D 32, and the
+gripper's `Max_Torque_Limit` at 500 of 1000. `SERVO` and
+`GRIPPER_TORQUE_FRACTION` in `scripts/build_so_follower.py` override the
+actuators and joints of `so101.usda` with:
+
+| Parameter          | Value           | Set on                       | Source                                                                        |
+| ------------------ | --------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| kp                 | 16.94 N m/rad   | actuator `gainPrm`/`biasPrm` | BAM's 12 V m1 fit, exported by `bam.to_mujoco --kp 16 --vin 12`               |
+| kv                 | 0               | actuator `biasPrm`           | `bam.to_mujoco` puts the back-EMF in the joint damping instead                |
+| damping            | 1.259 N m s/rad | joint                        | the same export: viscous friction plus kt² / R                                |
+| armature           | 0.0280 kg m²    | joint                        | the same export                                                               |
+| frictionloss       | 0.200 N m       | joint                        | the same export                                                               |
+| forcerange         | ±6.58 N m       | actuator, five arm joints    | the same export: 12 V × kt / R                                                |
+| forcerange gripper | ±3.29 N m       | actuator `gripper`           | half of the above, as LeRobot's `Max_Torque_Limit` 500 of 1000 on the gripper |
+
+`newton:damping` gets the damping per degree, as the converter wrote it; the
+other `newton:` joint attributes get the same numbers as the `mjc:` ones.
+`src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD
+drives.
+
+Reproduce the export in a checkout of Rhoban/bam at PR #20's `ca3b3a3`:
+
+```
+python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 --vin 12
+```
+
+### Why these
+
+- **Measured on the 12 V servo.** BAM (Rhoban, ICRA 2025) fits a servo model
+  to pendulum recordings. PR #20 adds a fit of the STS3215 12 V from 97
+  recordings (tip masses 0.21 to 0.61 kg, firmware P 4 to 32) and publishes
+  the recordings. It is the only source found that measured the 12 V version.
+- **m1.** It is the model `bam.to_mujoco` exports exactly; for the others it
+  warns that they cannot be, since MuJoCo joints have only Coulomb and viscous
+  friction.
+- **P 16.** LeRobot's default. kp scales with P: at the servo's factory 32 it
+  would be 33.9.
+- **The same method as TheRobotStudio's original kp 17.8**, which came from
+  BAM's 7.4 V fit (below), here with the 12 V fit and P 16.
+
+### What was not used
+
+| Values                                                                          | Where                                                                                             | Why not                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| kp 998.22, kv 2.731, forcerange 2.94                                            | `so101.usda` (from Menagerie), and TheRobotStudio's `so101_new_calib.xml` since its PR #141       | Computed, not measured. Gregory119's `calc_actuator_model.py` takes the ST-3215-C047 12 V datasheet's stall and no-load figures, sets the winding resistance to 1 Ω and takes the voltage as P volts per degree of error. BAM measured R = 4.06 Ω and a duty cycle of 0.166 × P per radian, about 0.035 × P volts per degree at 12 V. The script has P 12; 998.22 matches 16. Its author reports an RL sim-to-real transfer with it. |
+| kp 17.8, kv 0, forcerange 3.35, damping 0.6, frictionloss 0.052, armature 0.028 | TheRobotStudio's `joints_properties.xml`, which says "Taken from" apirrone's Open_Duck_Playground | The 7.4 V servo. Open Duck Mini's `docs/sim2real.md` says its values are `bam.to_mujoco` of BAM's `feetech_sts3215_7_4V`. They are close to that export of BAM's current 7.4 V m1 at P 32: kp 18.1, damping 0.62, frictionloss 0.052, armature 0.026, forcerange 3.52.                                                                                                                                                               |
+| kp 16.82, damping 1.268, frictionloss 0.149, armature 0.0234, forcerange 6.53   | BAM's 12 V m6, PR #20                                                                             | m6's friction depends on load, which the export drops, so it is not exact in MuJoCo.                                                                                                                                                                                                                                                                                                                                                 |
+| an earlier 12 V m1 (kt 1.44, R 2.03)                                            | Rhoban/bam PR #5                                                                                  | One fit with no recordings to check it, and it disagrees with PR #20 (kt 2.23, R 4.06; maximum velocity 14.6 against 4.9 rad/s).                                                                                                                                                                                                                                                                                                     |
+
+### Limits
+
+- `bam.to_mujoco` is an approximation, and BAM marks it deprecated. A MuJoCo
+  position actuator has no firmware rate limit (4.9 rad/s in this fit), no
+  command delay (4 to 6 ms in the 12 V fits) and no saturating duty cycle.
+- PR #20's m1 friction (0.19999) and position offset (−0.09999) sit at the
+  fit's bounds of 0.2 and ±0.1. The friction is a lower limit; a refit with
+  wider bounds may raise it.
+- BAM records with D 0 (`bam/feetech/record.py` writes `D_Coefficient` 0);
+  LeRobot runs D 32, which nothing here models.
+- The fit is of someone else's servos; this arm's may differ.
+- forcerange 6.58 N m is the model's 12 V × kt / R. It is above the C047
+  datasheet's stall torque of 30 kg cm (2.94 N m), as quoted by
+  `calc_actuator_model.py`.
+- On the gripper only `Max_Torque_Limit` is modeled; LeRobot's
+  `Protection_Current` 250 and `Overload_Torque` 25 % are not.
+- Isaac Lab has no frictionloss: its joint friction is a unitless PhysX
+  coefficient.
+
+### Effect
+
+Measured on 2026-10-01 in the `isaaclab3-newton-cpu:develop` image, with
+`src/env/lightbox/newton/scene.py`'s scene. Newton's MuJoCo model gets every
+value above. Holding the zero pose for 2 s, `shoulder_lift` sags 2.05°,
+`elbow_flex` 1.69° and `wrist_flex` 0.38°, and the arm's bodies move up to
+16.9 mm. That is above the 2 mm limit of `env.lightbox.newton.scene
+--headless`. The scripted policies assume the arm reaches its IK targets:
+pick-and-place and the rack each failed 5 of 5 episodes at seed 0. They need
+targets that make up for the sag before they record data again.
+
+For comparison, the same arm with Menagerie's servo parameters moved
+0.33 mm, and the scene check and all four scripted policies (pick-and-place,
+standing the tile, the hand of two and the rack) passed, 20 of 20 episodes
+each at seed 0.
+
+## Models available
+
+The SO-100 and SO-101 models published by The Robot Studio, who design the
+arm, and by three simulator maintainers. Only `newton_robotstudio_so101` and
+the wrist mount are fetched here; the others are listed at the commits they
+were read at.
+
+```
+Onshape CAD (The Robot Studio)
+ └─ therobotstudio_so101           URDF + MJCF, generated by onshape-to-robot
+     ├─ menagerie_robotstudio_so101  MJCF, cleaned up for simulation
+     │   └─ newton_robotstudio_so101   USD, converted by mujoco-usd-converter   ← used here
+     └─ nvidia_workshop_so101        USD, conversion steps not documented
+
+SO-ARM100 SolidWorks URDF (The Robot Studio, older layout)
+ └─ menagerie_trs_so_arm100        MJCF, simplified
+therobotstudio_so100               URDF, current upstream SO-100 file
+```
+
+| Name                                | Upstream, at the compared commit                                                                                                                                                                          | Maintainer       | Formats    | Fetched |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------- | ------- |
+| `therobotstudio_so101`              | [TheRobotStudio/SO-ARM100 `Simulation/SO101`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO101)                                                 | The Robot Studio | URDF, MJCF | no      |
+| `therobotstudio_so100`              | [TheRobotStudio/SO-ARM100 `Simulation/SO100`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO100)                                                 | The Robot Studio | URDF       | no      |
+| `menagerie_robotstudio_so101`       | [mujoco_menagerie `robotstudio_so101`](https://github.com/google-deepmind/mujoco_menagerie/tree/4d038b3feae26ec82b46a4d586379114012a8ac7/robotstudio_so101)                                               | Google DeepMind  | MJCF       | no      |
+| `menagerie_trs_so_arm100`           | [mujoco_menagerie `trs_so_arm100`](https://github.com/google-deepmind/mujoco_menagerie/tree/4d038b3feae26ec82b46a4d586379114012a8ac7/trs_so_arm100)                                                       | Google DeepMind  | MJCF       | no      |
+| `newton_robotstudio_so101`          | [newton-assets `robotstudio_so101`](https://github.com/newton-physics/newton-assets/tree/a0547548eaa966c2f5478bee496c3cfba1fa98fc/robotstudio_so101)                                                      | Newton           | USD        | yes     |
+| `nvidia_workshop_so101`             | [Sim-to-Real-SO-101-Workshop `assets/usd`](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/tree/ce807d99724cb65671abec01f908a2fcb4a6eab7/source/sim_to_real_so101/assets/usd)                    | NVIDIA           | USD        | no      |
+| `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        | yes     |
+
+The last one is not a robot description but the wrist mount that
+`scripts/build_so_follower.py` puts on `newton_robotstudio_so101`. The
+SO-101 superseded the SO-100; The Robot Studio marks the SO-100 docs
+deprecated.
+
+### SO-100 and SO-101
+
+Upstream's README says the SO-101 "has improved wiring, is easier to assemble
+(no gear removal) and uses updated motors for the leader arm". The follower's
+geometry was measured on The Robot Studio's two URDFs at commit `5f6d2b8`, at
+each file's zero pose, from the joint frames and the STL vertices: distances
+are between joint axes, and the jaw tip is the gripper link's farthest vertex
+from the `wrist_flex` axis.
+
+|                                         | SO-100 `so100.urdf`                              | SO-101 `so101_new_calib.urdf`                     |
+| --------------------------------------- | ------------------------------------------------ | ------------------------------------------------- |
+| `shoulder_pan` to `shoulder_lift` axis  | 30.6 mm                                          | 30.4 mm                                           |
+| `shoulder_lift` axis above base bottom  | 119.0 mm                                         | 119.0 mm                                          |
+| `shoulder_lift` to `elbow_flex` axis    | 116.0 mm                                         | 116.0 mm                                          |
+| `elbow_flex` to `wrist_flex` axis       | 135.0 mm                                         | 135.0 mm                                          |
+| `wrist_flex` axis to fixed jaw tip      | 166.8 mm                                         | 165.9 mm                                          |
+| Base footprint                          | 111 × 96 mm                                      | 111 × 96 mm                                       |
+| Mass, base                              | 1.000 kg                                         | 0.147 kg                                          |
+| Mass, shoulder to moving jaw            | 0.608 kg                                         | 0.485 kg                                          |
+| Zero                                    | old calibration, e.g. `shoulder_lift` 0 to 200.5 | the middle of each range                          |
+| Range spans, `shoulder_pan` … `gripper` | 229.2, 200.5, 180.0, 212.0, 360.0, 126.1         | 220.0, 200.0, 193.7, 190.0, 320.0, 110.0          |
+| Limit effort, velocity                  | 35, 1 on every joint                             | 10, 10 on every joint                             |
+| Joint names                             | `shoulder_pan` … `gripper`                       | same                                              |
+| Follower servos in the BOM              | 6 STS3215, linked to the 7.4 V version           | 6 STS3215 7.4 V, 1/345 gear (C001); 12 V optional |
+
+The kinematic chain agrees to within 1 mm. The masses are each file's
+estimates, not weighed; `so100.urdf`'s base is a round 1.000 kg. The ranges
+are each file's limits; the real arm's calibrated ranges are its own.
+
+Upstream offers the follower's STS3215 in a 7.4 V version, 16.5 kg cm stall
+torque at 6 V, and a 12 V version, 30 kg cm; the SO-101 leader is always
+7.4 V, with 1/147, 1/191 and 1/345 gears. Servo parameters follow the
+version, not the generation: a 12 V SO-100 and a 12 V SO-101 take the same
+ones, a 7.4 V SO-101 does not.
+
+### Notes
+
+- **⚠ Newton USD lags Menagerie.** It was converted from Menagerie commit
+  `da76818` (2026-08-09). Menagerie later added the camera mount PCB
+  (2026-09-18) and fixed the `wrist_roll` upper limit (2026-09-27), so the
+  USD still has ±157.2 where Menagerie has −157.2 to 162.8. Re-convert with
+  [mujoco-usd-converter](https://github.com/newton-physics/mujoco-usd-converter)
+  if that joint matters.
+- **Gripper units.** LeRobot reports the gripper as 0 (closed) to 100 (open).
+  Every model here uses a revolute joint in radians instead, so map between
+  them yourself; `src/data/sim_to_lerobot.py` does for recorded episodes.
+
+## Sources
+
+Read on 2026-09-30; the servo sources, the SO-100 and SO-101 comparison and
+the newton-assets listing on 2026-10-01. Tiers: 1 is primary (the files
+themselves), 2 is vendor- or maintainer-published, 4 is a community
+contribution not reviewed upstream. Every source is Apache-2.0 except the
+Amazon listing, from which nothing is copied, and the STS3215 12 V
+recordings and Gregory119's repository, which state no license.
+
+### Arm
+
+| Source                                                                                                                                                                           | Version                                    | Used for                                                                                                | Tier |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---- |
+| [newton-assets `robotstudio_so101`](https://github.com/newton-physics/newton-assets/tree/a0547548eaa966c2f5478bee496c3cfba1fa98fc/robotstudio_so101) `usd_structured/so101.usda` | commit `a054754`                           | the arm, referenced; the fixed jaw mesh whose nut pockets were measured                                 | 1    |
+| The models in [Models available](#models-available)                                                                                                                              | the commits listed there                   | the model list, the SO-100 and SO-101 comparison, the notes                                             | 1    |
+| [SO-ARM100 `README.md`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/README.md)                                                     | commit `5f6d2b8`                           | what the SO-101 changed; that the SO-100 docs are deprecated; the follower's servo versions             | 1    |
+| [SO-ARM100 `SO100.md`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/SO100.md)                                                       | commit `5f6d2b8`                           | the SO-100's servos; caveat: its servo footnote is missing, the version is read from the linked listing | 1    |
+| [newton-assets](https://github.com/newton-physics/newton-assets) top-level directories, listed with the GitHub API                                                               | commit `a054754`, and `main` on 2026-10-01 | that it has no SO-100                                                                                   | 1    |
+| LeRobot `lerobot/robots/so_follower/so_follower.py`, `lerobot/motors/motors_bus.py`                                                                                              | 0.6.1, as installed                        | the motor names, and that `use_degrees` puts 0 at the middle of the calibrated range                    | 1    |
+| The owner of this repository                                                                                                                                                     |                                            | the arm is an SO-100 follower with 12 V STS3215 servos                                                  |      |
+
+### Wrist camera
+
+| Source                                                                                                                                                                                                                                                                                 | Version                 | Used for                                                                                            | Tier |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- | ---- |
+| [SO-ARM100 `Webcam_Mount_Wrist.stl`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl)                                                                                    | commit `5f6d2b8`        | the mount's mesh, and every mount dimension above                                                   | 1    |
+| [SO-ARM100 `Updated_Wrist_Camera_Insert.stl`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Updated_Wrist_Camera_Insert.stl)                                                                  | commit `5f6d2b8`        | which SO-101 nut pocket the mount bolts to; not used in the model                                   | 1    |
+| [SO-ARM100 mount `README.md`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md)                                                                                                            | commit `5f6d2b8`        | the fasteners, and that the insert is not needed on an SO-101                                       | 1    |
+| SO-ARM100 [`media/cam_mount1.jpg`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/media/cam_mount1.jpg), [`cam_mount2.jpg`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/media/cam_mount2.jpg) | commit `5f6d2b8`        | the mount's turn about its bolt; caveat: they show an SO-100                                        | 1    |
+| [Amazon listing B0BG1YJWFN](https://www.amazon.ca/dp/B0BG1YJWFN), product drawing and specifications                                                                                                                                                                                   | as served on 2026-09-30 | body size, f = 3.6 mm, 1920 × 1080; caveat: a marketplace listing, not a datasheet, sensor unstated | 2    |
+| The owner of this repository                                                                                                                                                                                                                                                           |                         | the webcam's clip stand is off and it is mounted upside down; the mount is black PLA                |      |
+
+The mount is the one upstream's README links for this webcam; the webcam
+is the one it names. The listing's own "Size: 3.74 x 2.12 x 3.26 inches"
+includes the clip stand and was not used.
+
+### Servos
+
+| Source                                                                                                                                                                                                                                  | Version                | Used for                                                       | Tier |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------- | ---- |
+| [Rhoban/bam PR #20](https://github.com/Rhoban/bam/pull/20) `bam/params/feetech_sts3215_12V/m1.json`                                                                                                                                     | commit `ca3b3a3`, open | the servo parameters; caveat: not merged, fit by a contributor | 4    |
+| [Rhoban/bam](https://github.com/Rhoban/bam) `bam/to_mujoco.py`, `bam/feetech/actuator.py`, `bam/feetech/record.py`                                                                                                                      | commit `ca3b3a3`       | the export, run as above; that BAM records with D 0            | 1    |
+| [STS3215 12 V recordings](https://github.com/T-K-233/bam/releases/tag/sts3215-12v-bam-data-v1)                                                                                                                                          | release `v1`           | what PR #20 was fit on; not used here                          | 4    |
+| LeRobot `lerobot/robots/so_follower/so_follower.py`, `config_so_follower.py`                                                                                                                                                            | 0.6.1, as installed    | P 16, I 0, D 32; the gripper's torque limit                    | 1    |
+| [SO-ARM100 `joints_properties.xml`, `so101_new_calib.xml`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO101), [PR #141](https://github.com/TheRobotStudio/SO-ARM100/pull/141) | commit `5f6d2b8`       | the parameters not used, and where they came from              | 1    |
+| [Gregory119/RBE501-RL-arm-project](https://github.com/Gregory119/RBE501-RL-arm-project) `gymnasium_env/calc_actuator_model.py`                                                                                                          | commit `58ae9dd`       | how kp 998.22 was computed                                     | 4    |
+| [Open Duck Mini `docs/sim2real.md`](https://github.com/apirrone/Open_Duck_Mini/blob/b23317a/docs/sim2real.md)                                                                                                                           | commit `b23317a`       | that kp 17.8 is a BAM export of the 7.4 V servo                | 2    |
+
+## License
+
+Every upstream here is Apache-2.0. Each fetched directory contains the
+upstream `LICENSE`: copied from the model folder for newton-assets, and from
+the repository root for TheRobotStudio/SO-ARM100. This repository does not
+redistribute the fetched files. If you commit or ship any of them, keep that
+`LICENSE`, keep existing notices, and state your changes (Apache-2.0 section
+4). Cite the hardware with the
+[`CITATION.cff`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/CITATION.cff)
+in TheRobotStudio/SO-ARM100.
+
+The mount STL is fetched, not committed; `webcam_mount_wrist.usdc` is derived
+from it (scaled to meters) and gitignored for the same reason. The webcam
+model is drawn here; nothing from the listing is copied beyond the dimensions
+and specifications above. `so_follower_12v_vinmooog.usda` only references and
+overrides newton-assets' `so101.usda`.
+
+## Updating a pin
+
+1. Pick the new upstream commit and read its changelog or commit history.
+2. Replace `commit` in `upstream/sources.toml` with the full 40-character SHA.
+3. Run `uv run scripts/fetch_so_arm.py <name>`; it re-downloads only that
+   directory.
+4. Rebuild and re-check the arm with `scripts/build_so_follower.py` and
+   `scripts/check_so_follower.py`, and re-check the [Notes](#notes), since
+   the ⚠ there describes the pinned commit.

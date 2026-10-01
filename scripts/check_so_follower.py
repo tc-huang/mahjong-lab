@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["manifold3d==3.5.4", "networkx", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
-"""Re-derive and check what scripts/build_so101_vinmooog.py assumes.
+"""Re-derive and check what scripts/build_so_follower.py assumes.
 
 The build script hard-codes dimensions measured on the upstream meshes. This
 measures them again from the fetched files and fails if they drift:
@@ -13,21 +13,21 @@ measures them again from the fetched files and fails if they drift:
   the mount was drawn for, and which SO-101 pocket the SO-100 one falls on;
 - the cradle: its floor, the lens hole and the inner faces of its walls.
 
-Then, on the built so101_vinmooog.usda, it checks that the mount and the
+Then, on the built so_follower_12v_vinmooog.usda, it checks that the mount and the
 webcam do not cut into the fixed jaw, the gripper servo or the moving jaw,
 that the webcam only presses into the cradle's tapered walls, and that the
 jaw tips show in the bottom half of the webcam's image.
 
 Usage:
-    uv run scripts/build_so101_vinmooog.py
-    uv run scripts/check_so101_vinmooog.py
+    uv run scripts/build_so_follower.py
+    uv run scripts/check_so_follower.py
 """
 
 import manifold3d as mf
 import networkx as nx
 import numpy as np
 import trimesh
-from build_so101_vinmooog import (
+from build_so_follower import (
     CAMERA_MOUNT,
     CRADLE_LENS,
     FOLLOWER,
@@ -144,7 +144,7 @@ def check_measurements():
     mount = load_mount()
     tab = measure_tab(mount)
     cradle = measure_cradle(mount)
-    arm = Usd.Stage.Open(str(OUT_DIR / "so101_vinmooog.usda"))
+    arm = Usd.Stage.Open(str(OUT_DIR / "so_follower_12v_vinmooog.usda"))
     follower = UsdGeom.Mesh(arm.GetPrimAtPath(FOLLOWER))
     follower = trimesh.Trimesh(
         np.array(follower.GetPointsAttr().Get()) * 1000,
@@ -226,7 +226,7 @@ def gripper_meshes(stage):
 
 
 def check_fit():
-    stage = Usd.Stage.Open(str(OUT_DIR / "so101_vinmooog.usda"))
+    stage = Usd.Stage.Open(str(OUT_DIR / "so_follower_12v_vinmooog.usda"))
     meshes = gripper_meshes(stage)
     limits = {
         (a, b): 0.0

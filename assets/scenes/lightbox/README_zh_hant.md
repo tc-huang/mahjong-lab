@@ -22,7 +22,7 @@
 
 ```
 uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
-uv run scripts/build_so101_vinmooog.py                    # the arm with its wrist webcam
+uv run scripts/build_so_follower.py                    # the arm with its wrist webcam
 uv run scripts/build_c920.py                              # the side camera's body
 uv run scripts/build_trays.py                             # tray STL and USD
 uv run scripts/build_rack.py                              # rack STL and USD
@@ -69,7 +69,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 手臂的位置是從它 base link 的 bounding box 算出來的，所以底板會貼在燈箱底板上，而不是陷進去 2.4 mm。
 
-手臂是 [`assets/robots/so100_follower`](../../robots/so100_follower/README_zh_hant.md)：這裡實際使用的 SO-101，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架。下面的 scripted policy 是在 Menagerie 的支架上調好的；換成 webcam 之後，每個 policy 在 seed 0 下都 20 個 episode 全數成功。
+手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架。下面的 scripted policy 是在 Menagerie 的支架上調好的；換成 webcam 之後，每個 policy 在 seed 0 下都 20 個 episode 全數成功。
 
 ## 材質與室內光
 
@@ -171,7 +171,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 | `gripper_cam` | 手臂的 `camera_mount/webcam` 底下 | webcam 的鏡頭，在 `gripper` link 座標系中的 (-0.005, 0.068, -0.027) m，偏離其軸線 33.7 度朝向夾爪 | 61.9 度，估計值 |
 | `side_cam`    | `/Scene/side_cam`                 | 一台 C920 裝在墊子左緣旁的直立支架上，鏡頭在桌面上方 0.30 m，往下看 54 度                         | 55.8 度         |
 
-- **腕部相機。** Vinmooog webcam，上下顛倒安裝，所以夾爪出現在畫面下方。焦距 3.6 mm 是商品頁的數值；感光元件尺寸是猜的。校正方法見 [`assets/robots/so100_follower`](../../robots/so100_follower/README_zh_hant.md)。
+- **腕部相機。** Vinmooog webcam，上下顛倒安裝，所以夾爪出現在畫面下方。焦距 3.6 mm 是商品頁的數值；感光元件尺寸是猜的。校正方法見 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)。
 - **側面相機。** 一台 Logitech C920。Logitech 標示的焦距為 3.67 mm，1080p 時視角為 70.42 x 43.3 度（來源：[C920 Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications)，可靠度第 2 級，廠商發布；限制：只有 1080p 的數值）。在 640 × 480 時，場景假設相機保留完整的 43.3 度高度、把左右裁切成 4:3，得到水平 55.8 度、焦距 604 px；NVIDIA 的 [DOPE camera tutorial](https://github.com/NVlabs/Deep_Object_Pose/blob/master/doc/camera_tutorial.md) 裡有一個公開的 C920 640 × 480 範例用的是 641.5 px（可靠度第 3 級；限制：只是範例，沒有說明校正方式）。請校正實體相機，並更新 `scripts/build_lightbox.py` 裡的 `C920_FOCAL_LENGTH` 和 `C920_VERTICAL_FOV_DEG`。
 - **側面相機的位置。** 擁有者的 C920 裝在燈箱底板上的直立支架上，鏡頭離底板不超過 35 cm；其餘是在這裡選定的，不是實測。它立在墊子左緣旁，在 `shoulder_pan` 軸前方 0.22 m、左方 0.24 m，鏡頭離底板 30 cm，瞄準該軸前方 0.22 m、左方 2 cm 的桌面，往下 54 度。這是在高度 30 到 35 cm、墊子左側各位置之間搜尋，並讓墊子、托盤和牌架都至少在畫面內 30 px 的條件下，能達到的最近位置。墊子上的一張牌約佔 46 px；在最初的位置（手臂左方 0.39 m，鏡頭高 35 cm）只有 31 px，渲染出來的七、八、九筒、索、萬只分得出花色，幾乎分不出點數。從現在的位置點數也看得出來。牌架裡的牌面向手臂，所以從側面只看得到邊緣；請用腕部相機辨識。手臂大部分在畫面外。位置和瞄準點都是相對於 `shoulder_pan` 軸與桌面交點的偏移量，記錄在 `SIDE_CAMERA`。
 - **側面相機的機身。** `c920.usda` 由 `scripts/build_c920.py` 繪製，依據 Logitech 標示的 94 × 29 × 24 mm，其餘則參考 Logitech 的正面產品照並縮放到該寬度：兩端各一個 18 mm 的霧面方塊（實機是點狀格柵），內側邊緣各有一條藍色條紋；中間是有光澤的部分，正面面板 51 × 22 mm；鏡頭由階梯狀的圓環組成；夾子像裝在腳架上時一樣折到機身下方，腳架螺孔在它底面的中央（`customData["webcam"]["tripod_mount_m"]`）。沒有文字、格柵孔或線材。一個由三個灰色方塊組成的示意支架撐著它：底板上一塊 70 mm 見方、6 mm 厚的底座，離墊子 8.8 cm；一根 15 mm 見方的立柱；以及在腳架螺孔處、夾子下方的一個 20 mm 方塊。支架以及包住相機（含夾子）的一個 box 會參與碰撞。四個 scripted policy 的 headless 執行（各 20 個 episode，seed 0）全部成功，也沒有任何接觸碰到相機或支架；用同樣方式記錄到的牌與墊子之間的接觸，證明這項檢查確實看得到接觸。

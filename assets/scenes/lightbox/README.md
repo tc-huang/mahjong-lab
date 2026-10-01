@@ -26,7 +26,7 @@ and an object on the mat. All three USD files are generated; edit
 
 ```
 uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
-uv run scripts/build_so101_vinmooog.py                    # the arm with its wrist webcam
+uv run scripts/build_so_follower.py                    # the arm with its wrist webcam
 uv run scripts/build_c920.py                              # the side camera's body
 uv run scripts/build_trays.py                             # tray STL and USD
 uv run scripts/build_rack.py                              # rack STL and USD
@@ -85,8 +85,8 @@ z = 0.605 m.
 The arm's position is computed from the bounding box of its base link, so the
 base plate rests on the box floor instead of sinking 2.4 mm into it.
 
-The arm is [`assets/robots/so100_follower`](../../robots/so100_follower/README.md): the SO-101
-as set up here, with a Vinmooog webcam on The Robot Studio's wrist mount for
+The arm is [`assets/robots/so_follower`](../../robots/so_follower/README.md): the SO-101
+model that stands for the real SO-100 here, with a Vinmooog webcam on The Robot Studio's wrist mount for
 it instead of Menagerie's camera mount. The scripted policies below were
 tuned on Menagerie's mount; with the webcam, each passed 20 of 20 episodes
 at seed 0.
@@ -364,7 +364,7 @@ are in `customData["camera"]`.
 - **Wrist camera.** The Vinmooog webcam, mounted upside down, so the jaws
   show at the bottom of the image. The focal length, 3.6 mm, is the
   listing's; the sensor size is a guess. See
-  [`assets/robots/so100_follower`](../../robots/so100_follower/README.md) to calibrate it.
+  [`assets/robots/so_follower`](../../robots/so_follower/README.md) to calibrate it.
 - **Side camera.** A Logitech C920. Logitech gives a 3.67 mm focal length
   and, at 1080p, a 70.42 by 43.3 degree field of view (source: [C920
   Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications),

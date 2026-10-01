@@ -93,7 +93,7 @@ def Xform "so101" (
                                     }
 
                                     def Xform "webcam" (
-                                        prepend references = @./webcam.usda@
+                                        prepend references = @./vinmooog_webcam.usda@
                                     )
                                     {
                                         matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 0.8320502943378436, -0.5547001962252293, 0), (0, 0.5547001962252293, 0.8320502943378436, 0), (-0.005, 0.06851642553961938, -0.02695773675479704, 1) )

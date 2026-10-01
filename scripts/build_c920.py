@@ -32,7 +32,7 @@ Usage:
 from pathlib import Path
 
 import manifold3d as mf
-from build_so101_vinmooog import (
+from build_so_follower import (
     SEGMENTS,
     define_material,
     define_mesh,

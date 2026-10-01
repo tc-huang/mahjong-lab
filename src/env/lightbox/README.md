@@ -26,8 +26,8 @@ Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 > With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
 > checks in both packages currently fail and the scripted policies miss their
 > grasps. The policies need targets that make up for the sag; see
-> [Effect](../../../assets/robots/so100_follower/README.md#effect) in
-> `assets/robots/so100_follower`.
+> [Effect](../../../assets/robots/so_follower/README.md#effect) in
+> `assets/robots/so_follower`.
 
 ## Newton modules
 

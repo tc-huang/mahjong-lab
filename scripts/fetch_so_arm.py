@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = []
 # ///
-"""Fetch the pinned SO-ARM robot descriptions into assets/robots/so100_follower/upstream/.
+"""Fetch the pinned SO-ARM upstream inputs into assets/robots/so_follower/upstream/.
 
 Every file is checked against the git blob SHA-1 recorded in the pinned
 commit's tree, and Git LFS objects against the SHA-256 in their pointer, so a
@@ -27,9 +27,7 @@ import tomllib
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-ASSET_DIR = (
-    Path(__file__).resolve().parents[1] / "assets/robots/so100_follower/upstream"
-)
+ASSET_DIR = Path(__file__).resolve().parents[1] / "assets/robots/so_follower/upstream"
 LFS_HEADER = b"version https://git-lfs.github.com/spec/v1\n"
 
 

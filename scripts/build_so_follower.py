@@ -2,8 +2,9 @@
 # requires-python = ">=3.13"
 # dependencies = ["manifold3d==3.5.4", "networkx", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
-"""Build the SO-101 as set up here: a Vinmooog webcam on The Robot Studio's
-wrist mount for it, instead of Menagerie's camera mount.
+"""Build the SO follower as set up here, on newton-assets' SO-101: 12 V servo
+parameters, and a Vinmooog webcam on The Robot Studio's wrist mount for it
+instead of Menagerie's camera mount.
 
 - The mount is Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl
   from TheRobotStudio/SO-ARM100, fetched by scripts/fetch_so_arm.py. Its tab
@@ -18,17 +19,17 @@ wrist mount for it, instead of Menagerie's camera mount.
   are deactivated, and the mount, the webcam, their box colliders and their
   mass take their place.
 
-Outputs, in assets/robots/so100_follower/:
-- so101_vinmooog.usda: the arm; reference it where so101.usda was.
-- webcam.usda: the webcam, drawn here. Its frame is the camera's, as USD
+Outputs, in assets/robots/so_follower/:
+- so_follower_12v_vinmooog.usda: the arm; reference it where so101.usda was.
+- vinmooog_webcam.usda: the webcam, drawn here. Its frame is the camera's, as USD
   cameras have it: origin at the front of the lens, looking down -z, +y up in
   the image.
 - webcam_mount_wrist.usdc: the upstream mount converted to meters, in its
-  STL frame. Generated and gitignored, like the rest of assets/robots/so100_follower/upstream/.
+  STL frame. Generated and gitignored, like the rest of assets/robots/so_follower/upstream/.
 
 Usage:
     uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-    uv run scripts/build_so101_vinmooog.py
+    uv run scripts/build_so_follower.py
 """
 
 import math
@@ -47,7 +48,7 @@ from build_trays import (
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_DIR = ROOT / "assets/robots/so100_follower"
+OUT_DIR = ROOT / "assets/robots/so_follower"
 UPSTREAM = OUT_DIR / "upstream"
 SO101 = UPSTREAM / "newton_robotstudio_so101/usd_structured/so101.usda"
 MOUNT_STL = UPSTREAM / "therobotstudio_wrist_cam_vinmooog/stl/Webcam_Mount_Wrist.stl"
@@ -102,7 +103,7 @@ WEBCAM_CAMERA = {
 # `python -m bam.to_mujoco --kp 16 --vin 12`. so101.usda carries Menagerie's
 # kp 998.22, kv 2.731 and forcerange 2.94 instead, which come from datasheet
 # values and an assumed 1 ohm winding. Units: N m/rad, N m s/rad, kg m^2, N m.
-# Why these, and what they leave out: assets/robots/so100_follower/README.md, "Servos".
+# Why these, and what they leave out: assets/robots/so_follower/README.md, "Servos".
 SERVO = {
     "kp": 16.94,
     "damping": 1.259,
@@ -114,7 +115,7 @@ SERVO = {
 GRIPPER_TORQUE_FRACTION = 0.5
 
 # Where every input came from; written into the USD files' customData. See
-# assets/robots/so100_follower/README.md for reliability and what was taken.
+# assets/robots/so_follower/README.md for reliability and what was taken.
 SOURCES = {
     "arm": "newton-physics/newton-assets robotstudio_so101/usd_structured/"
     "so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; "
@@ -293,7 +294,7 @@ def save(stage):
 
 
 def write_webcam(parts):
-    stage = new_stage(OUT_DIR / "webcam.usda", "Webcam")
+    stage = new_stage(OUT_DIR / "vinmooog_webcam.usda", "Webcam")
     looks = {
         "Body": define_material(stage, "/Webcam/Looks/Body", BODY_SRGB, 0.45),
         "Bezel": define_material(stage, "/Webcam/Looks/Bezel", BEZEL_SRGB, 0.25),
@@ -467,7 +468,7 @@ def write_servos(stage, arm):
 
 def write_arm(arm, mount_tri):
     mount_to_gripper, webcam_to_gripper = frames(arm)
-    stage = new_stage(OUT_DIR / "so101_vinmooog.usda", "so101")
+    stage = new_stage(OUT_DIR / "so_follower_12v_vinmooog.usda", "so101")
     root = stage.GetDefaultPrim()
     root.GetReferences().AddReference(os.path.relpath(SO101, OUT_DIR))
 
@@ -491,7 +492,7 @@ def write_arm(arm, mount_tri):
     ).Bind(black)
     webcam = UsdGeom.Xform.Define(stage, f"{CAMERA_MOUNT}/webcam")
     webcam.AddTransformOp().Set(to_gf(webcam_to_gripper, 1e-3))
-    webcam.GetPrim().GetReferences().AddReference("./webcam.usda")
+    webcam.GetPrim().GetReferences().AddReference("./vinmooog_webcam.usda")
 
     length, height, depth = WEBCAM_BODY
     webcam_box = to_frame(

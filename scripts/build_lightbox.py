@@ -14,7 +14,7 @@ everything but the box top and the manipulated objects.
   underside does the lighting, since a RectLight emits from one side only.
 - foam_pad.usda: an A4, 2 mm black foam sheet.
 - scene.usda: room ceiling light as a dome, the box raised 60 cm on a stand
-  cube, an SO-101 with a Vinmooog wrist webcam (scripts/build_so101_vinmooog.py)
+  cube, an SO-101 with a Vinmooog wrist webcam (scripts/build_so_follower.py)
   whose base plate is flush with the middle of the open long
   edge and whose printed parts are Bambu PLA Basic Gold, the pad in front of
   the arm, one mahjong tile on the pad, and a placement tray between the arm
@@ -51,7 +51,7 @@ long side is along y.
 
 Usage:
     uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once
-    uv run scripts/build_so101_vinmooog.py
+    uv run scripts/build_so_follower.py
     uv run scripts/build_rack.py
     uv run scripts/build_lightbox.py
 """
@@ -66,7 +66,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "assets/scenes/lightbox"
-SO101 = ROOT / "assets/robots/so100_follower/so101_vinmooog.usda"
+SO101 = ROOT / "assets/robots/so_follower/so_follower_12v_vinmooog.usda"
 MAHJONG = ROOT / "assets/objects/mahjong/red_zhong.usdc"
 MAHJONG_FA = ROOT / "assets/objects/mahjong/tiles/dragon_green.usda"
 OBJECTS = ROOT / "assets/objects"
@@ -453,9 +453,7 @@ def build_foam_pad():
 
 def open_arm():
     if not SO101.exists():
-        raise SystemExit(
-            f"{SO101} is missing; run uv run scripts/build_so101_vinmooog.py"
-        )
+        raise SystemExit(f"{SO101} is missing; run uv run scripts/build_so_follower.py")
     return Usd.Stage.Open(str(SO101))
 
 
