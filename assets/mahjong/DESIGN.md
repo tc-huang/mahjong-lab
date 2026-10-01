@@ -8,7 +8,7 @@
 
 整副共 144 張，由 42 種牌面組成：萬、筒、索各 1 至 9，東南西北、中發白，共 34 種各 4 張；梅蘭菊竹、春夏秋冬共 8 種各 1 張。
 
-使用方式、重建指令與檔案清單見 [README](README.md)，藝術來源與散布條件見 [ARTWORK_NOTICE](ARTWORK_NOTICE.md)。以下著重「為什麼這樣做」。
+使用方式、重建指令與檔案清單見 [README](README_zh_hant.md)，藝術來源與散布條件見 [ARTWORK_NOTICE](ARTWORK_NOTICE.md)。以下著重「為什麼這樣做」。
 
 ## 牌身：外觀連續，物理單純
 
@@ -76,7 +76,7 @@ Newton XPBD + Viser 的 Docker CPU 預覽用於快速檢查擺放、落地和瀏
 
 正式重建的來源與程式均保存在 repository 中，不依賴私人暫存路徑。被 USD／Blender 引用的檔案是成品依賴，搬移與保存時必須維持完整結構。
 
-repository 的 `scripts/rebuild_mahjong.py` 串接離線擷取、凹刻生成、資產輸出、光澤預覽與檢查。中間網格使用本次專用臨時目錄並自動清理；指定 `--output` 可在獨立目錄重建，設計紀錄與授權亦隨輸出保留。所需環境與實際指令見 [README 的重建章節](README.md#重建與檢查)。
+repository 的 `scripts/rebuild_mahjong.py` 串接離線擷取、凹刻生成、資產輸出、光澤預覽與檢查。中間網格使用本次專用臨時目錄並自動清理；指定 `--output` 可在獨立目錄重建，設計紀錄與授權亦隨輸出保留。所需環境與實際指令見 [README 的重建章節](README_zh_hant.md#重建與檢查)。
 
 重製目標是相同的貼圖內容、幾何、材質、尺寸、碰撞與牌數，不要求 USD／Blender 二進位檔逐位元一致，因為內部識別資料可能改變。
 

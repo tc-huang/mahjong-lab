@@ -1,5 +1,7 @@
 # Isaac Lab 麻將燈箱任務（`lab/`）
 
+[English](README.md) | 繁體中文
+
 `scene_rack`、`scene_pick`、`scene_sequence` 三個場景的 Isaac Lab 版本。同一套程式碼可以在本機 CPU（Docker，Newton）和雲端 GPU（SkyPilot，Isaac Sim）跑，物理和顯示方式都在指令上選。
 
 詳細的建置過程、遇到的問題與解法、待研究題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。

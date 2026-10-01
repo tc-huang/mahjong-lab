@@ -1,5 +1,7 @@
 # 離線重建來源
 
+[English](README.md) | 繁體中文
+
 `Mahjong_eg_TW.jpg.part-a`、`part-b`、`part-c` 是同一張原始 JPEG 的依序分段，
 沒有重新編碼或改動影像。分段是為了符合 repository 單檔 1 MiB 上限。
 `scripts/extract_mahjong_faces.py` 會在記憶體中串接 a、b、c，檢查完整 SHA-256 後使用，不需要網路或 `/private/tmp` 檔案。
