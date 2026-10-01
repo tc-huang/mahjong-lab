@@ -27,7 +27,7 @@ from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
 import env.lightbox.isaaclab  # noqa: F401  (registers the tasks)
-from env.lightbox.isaaclab.env_cfg import JOINTS
+from env.lightbox.isaaclab.env_cfg import JOINTS, view_env0_in_kit
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -54,6 +54,8 @@ def main():
 
     env_cfg, _ = resolve_task_config(args.task, "")
     apply_env_overrides(args, env_cfg)
+    if "kit" in (args.visualizer or []):
+        view_env0_in_kit(env_cfg)
     # The Kit launcher needs a device; take the one the config resolved.
     args.device = env_cfg.sim.device
     with (

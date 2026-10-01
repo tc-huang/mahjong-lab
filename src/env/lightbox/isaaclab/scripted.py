@@ -51,7 +51,7 @@ from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
 import env.lightbox.isaaclab.shelved  # noqa: F401  (registers every task)
 from env.lightbox.isaaclab import terminations
-from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras
+from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras, view_env0_in_kit
 from env.lightbox.isaaclab.layout import Layout, read_layout
 
 if TYPE_CHECKING:
@@ -218,6 +218,8 @@ def main():
     launch_start = time.monotonic()
     env_cfg, _ = resolve_task_config(args.task, "")
     apply_env_overrides(args, env_cfg)
+    if "kit" in (args.visualizer or []):
+        view_env0_in_kit(env_cfg)
     task, max_seconds = env_cfg.task, env_cfg.episode_length_s
     layout = read_layout(task)
     # The runner ends and judges the episodes itself.

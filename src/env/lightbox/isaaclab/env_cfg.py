@@ -311,3 +311,22 @@ def add_cameras(cfg: MahjongEnvCfg) -> None:
     for camera in (cfg.scene.side_cam, cfg.scene.gripper_cam):
         set_isaac_rtx_global_settings(camera.renderer_cfg, antialiasing_mode="DLAA")
     cfg.num_rerenders_on_reset = 3
+
+
+# Kit's view, wider than the shared one: from outside the open front, above
+# the arm's left, so the whole arm, the pad and the tray or rack show.
+KIT_EYE = (-0.65, 0.35, 1.10)
+KIT_LOOKAT = (-0.10, 0.0, 0.70)
+
+
+def view_env0_in_kit(cfg: MahjongEnvCfg) -> None:
+    """Aim the Kit viewport at env_0, from KIT_EYE. The shared view's eye and
+    lookat are world coordinates, which with more than one environment fall
+    between them, inside a light box's wall; only Kit can take them from an
+    environment's origin. Its config needs Isaac Sim, so call this only for
+    --viz kit."""
+    from isaaclab_visualizers.kit import KitVisualizerCfg
+
+    cfg.sim.default_visualizer_cfg = KitVisualizerCfg(
+        eye=KIT_EYE, lookat=KIT_LOOKAT, origin_type="env", origin_env_index=0
+    )
