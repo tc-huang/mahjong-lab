@@ -205,3 +205,67 @@ ssh dev           # interactive shell; the code is in ~/sky_workdir
 sky status        # list clusters
 sky down dev      # tear down now
 ```
+
+## Mahjong
+
+The SO-101 handles mahjong tiles in the light box: it seats a tile in a tray,
+stands it up, and sets tiles in a rack. The same scenes have two simulations:
+the Newton one runs the scripted policies on Newton directly, and the Isaac Lab
+one registers the same tasks as gym tasks. Commands and details are in
+[src/env/lightbox](src/env/lightbox/README.md).
+
+### Simulation environments
+
+| Environment | Code                         | Physics                                               | Runs on                                                               | Used for                                                           |
+| ----------- | ---------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Newton      | `src/env/lightbox/newton/`   | Newton's MuJoCo solver, on the CPU                    | Docker on the Mac                                                     | scripted policies, the Viser viewer, recording LeRobot datasets    |
+| Isaac Lab   | `src/env/lightbox/isaaclab/` | PhysX, or Newton's MuJoCo-Warp (picked by `physics=`) | Docker on the Mac (Newton, CPU), or a SkyPilot cloud GPU (PhysX, RTX) | gym tasks, parallel environments, the Newton policies in Isaac Lab |
+
+Both share the scenes in `assets/scenes/lightbox/` and the layout in
+`lab/layout.json`, and Isaac Lab's scripted runner reuses the Newton policies.
+
+### Tasks
+
+From easier to harder; the L in a task id is its level. An episode ends when
+its success check passes or its time runs out. There are no rewards yet.
+
+| Level | Isaac Lab task id                | Goal                                                       | Scene                           | Time | Success check     | Newton scripted policy        |
+| ----- | -------------------------------- | ---------------------------------------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
+| L3a   | `Mahjong-L3a-TrayRound-SO101-v0` | seat the red dragon in the round tray, at any yaw          | `scene.usda`, tray `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
+| L3b   | `Mahjong-L3b-TrayRect-SO101-v0`  | seat the red dragon in the tile-shaped tray, turned to fit | `scene.usda`, tray `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
+| L4    | `Mahjong-L4-Stand-SO101-v0`      | stand the red dragon up, glyph facing the arm              | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
+| L5    | `Mahjong-L5-RackOne-SO101-v0`    | set the red dragon in the rack against the stop            | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
+| L6    | `Mahjong-L6-RackTwo-SO101-v0`    | set the red dragon, then the green dragon, in the rack     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
+
+Tasks set aside for now are in `src/env/lightbox/isaaclab/shelved/` and are
+registered only when that package is imported; they need the tiles' faces
+read:
+
+| Level | Isaac Lab task id              | Goal                                                    | Scene                 | Time  | Newton scripted policy |
+| ----- | ------------------------------ | ------------------------------------------------------- | --------------------- | ----- | ---------------------- |
+| L7    | `Mahjong-L7-Pick-SO101-v0`     | of five tiles, set only the 2 of characters in the rack | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
+| L8    | `Mahjong-L8-Sequence-SO101-v0` | set the 1, 2 and 3 of characters in the rack in order   | `scene_sequence.usda` | 130 s | `rack --task sequence` |
+
+Newton also has `hand`, which stands the red and green dragons up side by side
+on the pad (`scene_hand.usda`); it has no Isaac Lab task.
+
+> [!NOTE]
+> The arm's parameters are still being tuned. The Isaac Lab tasks have not
+> been run since they became the set above; the success checks have only been
+> compared numerically with the Newton functions.
+
+### Related files
+
+| Kind             | Path                                                                               | Contents                                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Mahjong tiles    | [`assets/objects/mahjong/`](assets/objects/mahjong/README.md)                      | USD of the 42 faces and the 144-tile set; the scenes use `red_zhong.usdc` and the tiles in `tiles/`                          |
+| Trays            | `assets/objects/tray/`                                                             | STL and USD of the tile-shaped (`rect_5x3mm`) and round (`round_5mm`) trays                                                  |
+| Rack             | `assets/objects/rack/`                                                             | STL and USD of the mahjong rack                                                                                              |
+| Scenes           | [`assets/scenes/lightbox/`](assets/scenes/lightbox/README.md)                      | the light box, the foam pad, and the scene USD of each task above                                                            |
+| Isaac Lab assets | `assets/scenes/lightbox/lab/`                                                      | wrappers of the static scenes (`env_open`, `env_rack`), the arm, the tiles and the trays, and `layout.json` per task         |
+| Build scripts    | [`scripts/`](scripts/README.md)                                                    | `rebuild_mahjong.py` (tiles), `build_trays.py`, `build_rack.py`, `build_lightbox.py`                                         |
+| Isaac Lab tasks  | `src/env/lightbox/isaaclab/`                                                       | `__init__.py` registers them, `env_cfg.py` configures them, `terminations.py` checks success, `layout.py` reads the layout   |
+| Isaac Lab tools  | `src/env/lightbox/isaaclab/`                                                       | `scripted.py` runs the scripted policies and records video or datasets; `smoke.py` and `check_kinematics.py` check the scene |
+| Newton           | `src/env/lightbox/newton/`                                                         | `scene.py` (scene and viewer), the scripted policies, and `record_*.py` for recording                                        |
+| Data conversion  | `src/data/sim_to_lerobot.py`                                                       | turns recorded npz episodes into a LeRobot dataset                                                                           |
+| Bring-up notes   | [`src/env/lightbox/notes/`](src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | how the Isaac Lab tasks were brought up, the problems hit and their fixes (in Traditional Chinese)                           |

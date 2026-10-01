@@ -156,3 +156,56 @@ ssh dev           # interactive shell; the code is in ~/sky_workdir
 sky status        # list clusters
 sky down dev      # tear down now
 ```
+
+## 麻將
+
+讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。同一組場景有兩套模擬，Newton 版直接用 Newton 跑 scripted policy，Isaac Lab 版把同樣的任務註冊成 gym task。指令與細節見 [src/env/lightbox](src/env/lightbox/README_zh_hant.md)。
+
+### 模擬環境
+
+| 環境      | 程式                         | 物理                                          | 執行在                                                         | 用途                                                          |
+| --------- | ---------------------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| Newton    | `src/env/lightbox/newton/`   | Newton 的 MuJoCo solver（CPU）                | 本機 Docker                                                    | scripted policy、Viser viewer、錄 LeRobot dataset             |
+| Isaac Lab | `src/env/lightbox/isaaclab/` | PhysX，或 Newton MuJoCo-Warp（`physics=` 選） | 本機 Docker（Newton、CPU），或 SkyPilot 雲端 GPU（PhysX、RTX） | gym task、平行環境、在 Isaac Lab 跑 Newton 的 scripted policy |
+
+兩邊共用 `assets/scenes/lightbox/` 的場景與 `lab/layout.json` 的配置，Isaac Lab 的 scripted runner 直接沿用 Newton 版的 policy。
+
+### Task
+
+由易到難排列，task ID 裡的 L 是等級。回合在成功判定通過或時間到時結束；目前還沒有 reward。
+
+| 等級 | Isaac Lab task ID                | 目標                       | 場景                            | 時限 | 成功判定          | Newton scripted policy        |
+| ---- | -------------------------------- | -------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
+| L3a  | `Mahjong-L3a-TrayRound-SO101-v0` | 紅中放進圓形托盤，yaw 不限 | `scene.usda`，托盤 `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
+| L3b  | `Mahjong-L3b-TrayRect-SO101-v0`  | 紅中轉到對齊後放進牌形托盤 | `scene.usda`，托盤 `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
+| L4   | `Mahjong-L4-Stand-SO101-v0`      | 紅中立起來，字面朝向手臂   | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
+| L5   | `Mahjong-L5-RackOne-SO101-v0`    | 紅中立進牌架，靠著端擋     | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
+| L6   | `Mahjong-L6-RackTwo-SO101-v0`    | 紅中、青發依序立進牌架     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
+
+暫時擱置的 task 放在 `src/env/lightbox/isaaclab/shelved/`，要另外 import 才會註冊；它們需要辨識牌面：
+
+| 等級 | Isaac Lab task ID              | 目標                         | 場景                  | 時限  | Newton scripted policy |
+| ---- | ------------------------------ | ---------------------------- | --------------------- | ----- | ---------------------- |
+| L7   | `Mahjong-L7-Pick-SO101-v0`     | 五張牌中只把二萬放進牌架     | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
+| L8   | `Mahjong-L8-Sequence-SO101-v0` | 一萬、二萬、三萬依序排進牌架 | `scene_sequence.usda` | 130 s | `rack --task sequence` |
+
+Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
+
+> [!NOTE]
+> 手臂參數還在調整。改成上面這組 task 之後，Isaac Lab 版都還沒有重新執行過；成功判定只和 Newton 版的函式比對過數值。
+
+### 相關檔案
+
+| 類別               | 路徑                                                                               | 內容                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 麻將牌             | [`assets/objects/mahjong/`](assets/objects/mahjong/README_zh_hant.md)              | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌                      |
+| 托盤               | `assets/objects/tray/`                                                             | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                                      |
+| 牌架               | `assets/objects/rack/`                                                             | 麻將牌架的 STL 與 USD                                                                           |
+| 場景               | [`assets/scenes/lightbox/`](assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及上表各任務的場景 USD                                                          |
+| Isaac Lab 資產     | `assets/scenes/lightbox/lab/`                                                      | 靜態場景（`env_open`、`env_rack`）、手臂、牌、托盤的 wrapper，以及各任務的 `layout.json`        |
+| 產生腳本           | [`scripts/`](scripts/README_zh_hant.md)                                            | `rebuild_mahjong.py`（牌）、`build_trays.py`、`build_rack.py`、`build_lightbox.py`              |
+| Isaac Lab task     | `src/env/lightbox/isaaclab/`                                                       | `__init__.py` 註冊、`env_cfg.py` 環境設定、`terminations.py` 成功判定、`layout.py` 讀配置       |
+| Isaac Lab 執行工具 | `src/env/lightbox/isaaclab/`                                                       | `scripted.py` 跑 scripted policy 並錄影、錄 dataset；`smoke.py`、`check_kinematics.py` 檢查場景 |
+| Newton             | `src/env/lightbox/newton/`                                                         | `scene.py` 場景與 viewer、各 scripted policy、`record_*.py` 錄製                                |
+| 資料轉換           | `src/data/sim_to_lerobot.py`                                                       | 把錄好的 npz 轉成 LeRobot dataset                                                               |
+| 建置紀錄           | [`src/env/lightbox/notes/`](src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                            |
