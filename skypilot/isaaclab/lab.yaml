@@ -68,6 +68,22 @@ setup: |
     echo "Host did not expose NVIDIA graphics/Vulkan libraries." >&2
     exit 1
   fi
+  # A localhost-only VNC display :1 for --viz kit, reached through an SSH
+  # tunnel since RunPod has no UDP for WebRTC. skypilot/isaac/gui.sh reuses it.
+  if ! command -v Xtigervnc >/dev/null || ! command -v xdotool >/dev/null; then
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+      tigervnc-standalone-server tigervnc-tools xdotool >/dev/null
+  fi
+  mkdir -p ~/.vnc && chmod 700 ~/.vnc
+  # VncAuth caps passwords at 8 characters.
+  [ -s ~/.vnc/pass.txt ] || od -An -N4 -tx1 /dev/urandom | tr -d ' \n' >~/.vnc/pass.txt
+  vncpasswd -f <~/.vnc/pass.txt >~/.vnc/passwd
+  # Started from a subshell so it is not a job of this shell: SkyPilot runs
+  # setup in an interactive bash, which otherwise waits on it and never ends.
+  pgrep -x Xtigervnc >/dev/null || (setsid nohup Xtigervnc :1 -localhost=1 -rfbport 5901 \
+    -geometry 1600x900 -depth 24 -FrameRate=15 -SecurityTypes VncAuth \
+    -PasswordFile ~/.vnc/passwd </dev/null >/tmp/xvnc.log 2>&1 &)
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
   # The arm's meshes are fetched, not committed (assets/robots/so_follower/README.md).
