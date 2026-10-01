@@ -11,7 +11,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
 
-所有程式都在 Isaac Lab 的 Python 3.12 venv 裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`docker/isaaclab-newton-cpu/` 裡的 wrapper 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
+所有程式都在 Isaac Lab 的 Python 3.12 venv 裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton_view.sh`、`scripts/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
 > 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so100_follower` 的[影響](../../../assets/robots/so100_follower/README_zh_hant.md#影響)一節。
@@ -28,7 +28,20 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
 | `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/build_replay_stage.py` 重播              |
 
-每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`docker/isaaclab-newton-cpu/` 裡的 `*_view.sh` 會啟動這些 viewer。
+每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`scripts/newton_view.sh <name>` 會啟動這些 viewer。
+
+### 錄製 LeRobot dataset
+
+`scripts/record_pick_place.sh` 以 30 Hz 執行 scripted pick-and-place policy，把每個 episode 連同兩台相機的影像，以弧度為單位存成 `.npz` 放到 `dataset/sim_raw/pick_place`。接著 `src/data/sim_to_lerobot.py` 在主機上把它們轉成本機的 LeRobot dataset，放在 `dataset/so101_pick_place_sim`，並換成 SO-101 follower 的單位：手臂用度，gripper 用 0 到 100。`dataset/` 列在 gitignore 裡，不會推到 Hub。
+
+```
+for s in 0 1 2 3 4; do
+  scripts/record_pick_place.sh --episodes 10 --seed "$s" &
+done; wait
+uv run python src/data/sim_to_lerobot.py
+```
+
+在[實測吞吐量](../../../docker/isaaclab-newton-cpu/README_zh_hant.md#實測吞吐量)那台主機上，這 50 個 episode 錄了 1136 秒（五個 container 平行執行，每個 episode 94 到 175 秒），轉換花了 180 秒。每個 container 分到兩個核心，但只用了大約一個（`docker stats` 約 104%），因為相機的 ray tracing 不會分散到多個核心。改用十個 container、每個用 `--cpus 1` 取代 script 的 `--cpus 2` 並給不同的 `--seed`，錄同樣 50 個 episode 應該能快將近一倍，約 10 分鐘；這點尚未測試。
 
 ## Isaac Lab 任務
 

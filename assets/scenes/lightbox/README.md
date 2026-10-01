@@ -32,13 +32,13 @@ uv run scripts/build_trays.py                             # tray STL and USD
 uv run scripts/build_rack.py                              # rack STL and USD
 uv run scripts/build_lightbox.py                          # rebuild the USD
 blender --background --factory-startup --python scripts/render_lightbox_blender.py
-bash docker/isaaclab-newton-cpu/lightbox_view.sh          # simulate and orbit on http://localhost:8080
-bash docker/isaaclab-newton-cpu/pick_place_view.sh        # watch the scripted policy (see below)
-bash docker/isaaclab-newton-cpu/stand_tile_view.sh        # watch the tile being stood up (see below)
-bash docker/isaaclab-newton-cpu/hand_view.sh              # watch a hand of two being set up (see below)
-bash docker/isaaclab-newton-cpu/rack_view.sh              # watch a hand being set up in the rack (see below)
-bash docker/isaaclab-newton-cpu/rack_view.sh --task pick      # watch one tile picked out of five into the rack
-bash docker/isaaclab-newton-cpu/rack_view.sh --task sequence  # watch three of five set in the rack in order
+bash scripts/newton_view.sh lightbox                      # simulate and orbit on http://localhost:8080
+bash scripts/newton_view.sh pick_place                    # watch the scripted policy (see below)
+bash scripts/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
+bash scripts/newton_view.sh hand                          # watch a hand of two being set up (see below)
+bash scripts/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
+bash scripts/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
+bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
 ```
 
 To check the physics without a viewer, run

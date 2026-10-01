@@ -19,8 +19,8 @@ how they were solved, and open questions:
 
 Everything runs as a module from the repository root with `PYTHONPATH=src`, in
 Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
-The wrappers in `docker/isaaclab-newton-cpu/` and `skypilot/isaaclab/lab.sh`
-set this up.
+`scripts/newton_view.sh`, `scripts/record_pick_place.sh` and
+`skypilot/isaaclab/lab.sh` set this up.
 
 > [!WARNING]
 > With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
@@ -43,8 +43,32 @@ set this up.
 
 Each policy module opens a viewer by default and runs scored episodes with
 `--headless`; [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md) describes
-each policy and its results. The `*_view.sh` wrappers in
-`docker/isaaclab-newton-cpu/` start the viewers.
+each policy and its results. `scripts/newton_view.sh <name>` starts the
+viewers.
+
+### Recording a LeRobot dataset
+
+`scripts/record_pick_place.sh` runs the scripted pick-and-place policy at 30 Hz and
+saves each episode, with both camera images, to `dataset/sim_raw/pick_place`
+as an `.npz` in radians. `src/data/sim_to_lerobot.py` then converts them on the
+host into a local LeRobot dataset in `dataset/so101_pick_place_sim`, in the
+SO-101 follower's units: degrees for the arm and 0 to 100 for the gripper.
+`dataset/` is gitignored and nothing is pushed to the Hub.
+
+```
+for s in 0 1 2 3 4; do
+  scripts/record_pick_place.sh --episodes 10 --seed "$s" &
+done; wait
+uv run python src/data/sim_to_lerobot.py
+```
+
+On the host in [Measured throughput](../../../docker/isaaclab-newton-cpu/README.md#measured-throughput), these 50 episodes
+took 1136 s to record, 94 to 175 s per episode with five containers in
+parallel, and 180 s to convert. Each container used only about one core (about
+104% in `docker stats`) of the two it was given, since ray tracing the cameras
+does not spread across cores. Ten containers, each with `--cpus 1` in place of
+the script's `--cpus 2` and a distinct `--seed`, should then record the same 50 episodes nearly twice as fast,
+in about 10 minutes; this is untested.
 
 ## Isaac Lab tasks
 

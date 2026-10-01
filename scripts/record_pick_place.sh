@@ -5,7 +5,7 @@
 # --episodes 50.
 set -euo pipefail
 
-project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out_dir="${OUT_DIR:-${project_root}/dataset/sim_raw/pick_place}"
 mkdir -p "${out_dir}"
 

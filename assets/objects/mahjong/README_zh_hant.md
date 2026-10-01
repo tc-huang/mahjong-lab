@@ -83,7 +83,7 @@ tile_cfg = RigidObjectCfg(
 重用本專案既有 `isaaclab3-newton-cpu:develop` 映像：
 
 ```sh
-bash docker/isaaclab-newton-cpu/mahjong_view.sh
+bash scripts/newton_view.sh mahjong
 ```
 
 開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-newton-view`。

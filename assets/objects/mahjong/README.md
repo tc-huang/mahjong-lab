@@ -167,7 +167,7 @@ tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 Reuses the project's existing `isaaclab3-newton-cpu:develop` image:
 
 ```sh
-bash docker/isaaclab-newton-cpu/mahjong_view.sh
+bash scripts/newton_view.sh mahjong
 ```
 
 Open <http://localhost:8080>. The close-up control on the right picks any face;
