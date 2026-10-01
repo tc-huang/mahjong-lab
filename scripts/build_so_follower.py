@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.13,<3.14"
 # dependencies = ["manifold3d==3.5.4", "networkx", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
 """Build the SO follower as set up here, on newton-assets' SO-101: 12 V servo

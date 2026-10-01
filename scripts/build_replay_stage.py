@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.13,<3.14"
 # dependencies = ["numpy", "usd-core==25.11"]
 # ///
 """Bundle recorded light box episodes as one animated USD, for rendering.

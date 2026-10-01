@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.13,<3.14"
 # dependencies = ["manifold3d==3.5.4", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
 """Build a 3D-printable mahjong rack as STL and as simulation USD.

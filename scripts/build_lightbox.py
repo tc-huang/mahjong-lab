@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.13,<3.14"
 # dependencies = ["usd-core==25.11"]
 # ///
 """Build the light box, the foam pad and the SO-101 scene that uses them as USD.
