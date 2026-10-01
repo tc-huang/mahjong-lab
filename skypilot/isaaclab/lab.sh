@@ -97,7 +97,7 @@ vnc() {
     }
     sleep 1
   done
-  # Tight + JPEG keeps a full-screen update near 76 KB (skypilot/isaac/README.md on main).
+  # Tight + JPEG keeps a full-screen update near 76 KB (skypilot/isaac/README.md).
   "${VIEWER}" -AutoSelect=0 -PreferredEncoding=Tight -QualityLevel=5 \
     -CompressLevel=6 -RemoteResize=0 -passwd "${passwd}" localhost:5901
 }

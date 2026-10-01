@@ -8,8 +8,7 @@
 # sky launch again: it takes over the pod once it is up.
 #
 # The image, secrets and checks follow skypilot/isaac/ and
-# courses/isaac-sim-basics/sky/isaacsim.yaml on main, which were tested on
-# RunPod.
+# courses/isaac-sim-basics/sky/isaacsim.yaml, which were tested on RunPod.
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 (Isaac Sim 6.1) with the
   # ENTRYPOINT cleared and USER root; the upstream image swallows RunPod's start

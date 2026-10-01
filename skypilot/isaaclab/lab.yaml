@@ -7,7 +7,7 @@
 #   bash skypilot/isaaclab/lab.sh run lab/scripts/smoke.py --num_envs 4 physics=isaacsim_physx
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT
-  # cleared and USER root (skypilot/isaac/Dockerfile.3.0 on main), used for
+  # cleared and USER root (skypilot/isaac/Dockerfile.3.0), used for
   # what the host needs to expose to it: NVIDIA_DRIVER_CAPABILITIES=all for
   # RTX, and Kit's system libraries. Its own Isaac Lab and Isaac Sim are not
   # used; setup installs the pinned ones below.
@@ -20,8 +20,9 @@ resources:
   autostop:
     idle_minutes: 20
     down: true
-  # RunPod only: Vast does not work with SkyPilot 0.13 (skypilot/isaac/README.md
-  # on main). RT cores for RTX, and 32 GB of RAM (RunPod's RTX 4090 has 29 GB).
+  # RunPod only: Vast does not work with SkyPilot 0.13
+  # (skypilot/isaac/README.md). RT cores for RTX, and 32 GB of RAM (RunPod's
+  # RTX 4090 has 29 GB).
   any_of:
     - {infra: runpod, accelerators: A40:1}
     - {infra: runpod, accelerators: RTXA6000:1}
