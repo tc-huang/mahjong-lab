@@ -90,14 +90,14 @@ bash docker/isaaclab-newton-cpu/mahjong_view.sh
 
 `examples/mahjong_newton.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
 
-已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14，與本專案 `requires-python >=3.13` 不同，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
+已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14 與映像自己的套件，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
 
 ## 重建與檢查
 
 使用既有隔離 Python 3.13 環境，套件版本記錄於 `scripts/requirements-mahjong.txt`，
 另需既有 Blender 5.2.0、含 OpenUSD `pxr` 的 Python 與 zstd 1.5.7。
 入口不會下載素材、安裝套件、啟動 Docker 服務或修改系統環境。
-本次使用 `main/.venv` 的 Python 3.13.13 與 Blender 內建 Python，符合專案 `requires-python >=3.13`。
+本次使用 `main/.venv` 的 Python 3.13.13（當時根專案仍是 3.13，之後已改為 3.12）與 Blender 內建 Python。
 
 在 repository 根目錄執行以下入口。正式輸出預設為 `assets/mahjong`，會重建其中同名產生檔案；
 用 `--output /absolute/path/to/empty-output` 可在獨立空目錄驗證，不影響正式資產。

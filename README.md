@@ -9,7 +9,7 @@ no Python imports, and each runs on its own interpreter.
 
 | Part                 | Directories                                           | Start with                                                                                                         | Runs on                                                                   |
 | -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Policy training      | `src/`, `conf/`, `tests/`                             | `src/train.py`, `scripts/train_lerobot.sh`                                                                         | The root uv project, Python 3.13                                          |
+| Policy training      | `src/`, `conf/`, `tests/`                             | `src/train.py`, `scripts/train_lerobot.sh`                                                                         | The root uv project, Python 3.12                                          |
 | Mahjong light box    | `assets/`, `scripts/`, `examples/`, `lab/`, `docker/` | [assets/lightbox](assets/lightbox/README.md), [lab](lab/README.md)                                                 | Several interpreters; see below                                           |
 | Courses              | `courses/`                                            | [sim-to-real-so-101](courses/sim-to-real-so-101/README.md), [isaac-sim-basics](courses/isaac-sim-basics/README.md) | Each subproject's own `pyproject.toml` or container; see its README       |
 | Cloud infrastructure | `skypilot/`, `.github/workflows/`                     | [Test on cloud GPUs](#test-on-cloud-gpus-with-skypilot), [skypilot/isaac](skypilot/isaac/README.md)                | The SkyPilot CLI from the root uv project; images build on GitHub Actions |
@@ -59,8 +59,8 @@ docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
 
 Notes:
 
-- The image ships Python 3.12, while `pyproject.toml` requires `>=3.13`;
-  results apply to the image runtime only.
+- The image runs Python 3.12, the version `pyproject.toml` pins to match Isaac
+  Lab, but with its own packages; results apply to the image runtime only.
 - The first run compiles Warp kernels for up to two minutes; the
   `isaaclab-cpu-cache` volume keeps them for later runs.
 

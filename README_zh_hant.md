@@ -8,7 +8,7 @@
 
 | 部分         | 目錄                                                  | 從這裡開始                                                                                                                         | 執行環境                                                        |
 | ------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Policy 訓練  | `src/`、`conf/`、`tests/`                             | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.13                                   |
+| Policy 訓練  | `src/`、`conf/`、`tests/`                             | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.12                                   |
 | 麻將燈箱     | `assets/`、`scripts/`、`examples/`、`lab/`、`docker/` | [assets/lightbox](assets/lightbox/README_zh_hant.md)、[lab](lab/README_zh_hant.md)                                                 | 好幾種 interpreter，見下表                                      |
 | 課程         | `courses/`                                            | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md) | 各子專案自己的 `pyproject.toml` 或 container，見各自的 README   |
 | 雲端基礎設施 | `skypilot/`、`.github/workflows/`                     | [在雲端 GPU 上測試](#用-skypilot-在雲端-gpu-上測試)、[skypilot/isaac](skypilot/isaac/README_zh_hant.md)                            | 根目錄 uv 專案裡的 SkyPilot CLI；image 在 GitHub Actions 上建置 |
@@ -53,7 +53,7 @@ docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
 
 注意事項：
 
-- image 內建 Python 3.12，而 `pyproject.toml` 要求 `>=3.13`；測試結果只適用於 image 的 runtime。
+- image 內建 Python 3.12，也就是 `pyproject.toml` 為了配合 Isaac Lab 釘住的版本，但套件和根目錄環境不同；測試結果只適用於 image 的 runtime。
 - 第一次執行最多會花兩分鐘編譯 Warp kernel；`isaaclab-cpu-cache` volume 會把它們保留給之後使用。
 
 ## 用 SkyPilot 在雲端 GPU 上測試

@@ -84,7 +84,7 @@ repository 的 `scripts/rebuild_mahjong.py` 串接離線擷取、凹刻生成、
 
 已完成空目錄離線重建，並檢查 42 組貼圖、四張核准字形、42 個封閉凹刻網格、144 張配置、G 色、資產引用、USD compliance 與單檔大小。另比較重建前後的貼圖內容和幾何，並確認 Blender 相對路徑牌面庫可重新載入。環境版本記錄於 [build_environment.json](build_environment.json)。
 
-正式資產重建使用 Python 3.13.13。Docker 預覽的 Python 為 3.12.14，不同於 repository 要求的 Python >=3.13，因此預覽環境的測試結果限於該映像。
+正式資產重建使用 Python 3.13.13（當時根專案仍是 3.13，之後已改為 3.12 以配合 Isaac Lab）。Docker 預覽的 Python 為 3.12.14，套件與根專案不同，因此預覽環境的測試結果限於該映像。
 
 尚未完成原生 Isaac Sim／Isaac Lab 執行期驗證、抓取與堆疊測試、實物摩擦／質量／慣性校準，以及跨渲染器的色彩校準。因此目前是可重建的模擬資產定稿，不是已驗證的 sim-to-real 麻將模型。
 

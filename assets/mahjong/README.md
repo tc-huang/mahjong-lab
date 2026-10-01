@@ -187,9 +187,9 @@ existing studio environment for reflections; rotate the view to see the gloss.
 
 All 144 rigid bodies were verified to land in the existing Docker environment,
 with centers about 0.008472 m up, about 0.03 mm from the expected 0.0085 m. This
-environment uses Python 3.12.14, unlike the project's
-`requires-python >=3.13`, so the simulation results apply only to this Newton
-image. Grasping and stacking have not been verified.
+environment uses Python 3.12.14 with its own packages, so the simulation
+results apply only to this Newton image. Grasping and stacking have not been
+verified.
 
 ## Rebuilding and checking
 
@@ -197,8 +197,8 @@ Use an existing isolated Python 3.13 environment, with the package versions
 recorded in `scripts/requirements-mahjong.txt`, plus an existing Blender 5.2.0,
 a Python with OpenUSD's `pxr`, and zstd 1.5.7. The entry point does not
 download assets, install packages, start Docker services or change the system.
-The last rebuild used Python 3.13.13 from `main/.venv` and Blender's bundled
-Python, matching the project's `requires-python >=3.13`.
+The last rebuild used Python 3.13.13 from `main/.venv`, from before the root
+project moved to Python 3.12, and Blender's bundled Python.
 
 Run the entry point below from the repository root. The output defaults to
 `assets/mahjong`, where it rebuilds the generated files of the same name; pass
