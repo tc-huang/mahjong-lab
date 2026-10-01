@@ -29,7 +29,7 @@ uv run scripts/check_so101_vinmooog.py   # re-measure the inputs, check the fit
 
 `scripts/check_so101_vinmooog.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
 
-燈箱場景已經用新手臂檢查過，當時還是 Menagerie 的伺服參數：`lightbox_newton.py --headless` 通過（手臂漂移 0.33 mm，`gripper_cam` 看得到兩個夾爪），四個 scripted policy（pick-and-place、立牌、兩張牌的手牌、牌架）在 seed 0 下也都 20 個 episode 全數成功。換成 12 V 伺服參數後手臂會下垂，這些檢查會失敗；見[影響](#影響)。
+燈箱場景已經用新手臂檢查過，當時還是 Menagerie 的伺服參數：`env.lightbox.newton.scene --headless` 通過（手臂漂移 0.33 mm，`gripper_cam` 看得到兩個夾爪），四個 scripted policy（pick-and-place、立牌、兩張牌的手牌、牌架）在 seed 0 下也都 20 個 episode 全數成功。換成 12 V 伺服參數後手臂會下垂，這些檢查會失敗；見[影響](#影響)。
 
 ## 支架
 
@@ -78,7 +78,7 @@ uv run scripts/check_so101_vinmooog.py   # re-measure the inputs, check the fit
 | forcerange         | ±6.58 N m       | actuator，手臂的五個關節     | 同一次匯出：12 V × kt / R                                              |
 | forcerange gripper | ±3.29 N m       | actuator `gripper`           | 上一列的一半，對應 LeRobot 在 gripper 設的 `Max_Torque_Limit` 500/1000 |
 
-`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`lab/mahjong_lab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
+`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/env/lightbox/isaaclab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
 
 在 Rhoban/bam PR #20 的 `ca3b3a3` checkout 裡重現這次匯出：
 
@@ -114,7 +114,7 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ### 影響
 
-2026-10-01 在 `isaaclab3-newton-cpu:develop` image 裡，用 `examples/lightbox_newton.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。維持零點姿勢 2 秒後，`shoulder_lift` 下垂 2.05°、`elbow_flex` 1.69°、`wrist_flex` 0.38°，手臂各 body 最多移動 16.9 mm，而 Menagerie 的參數只有 0.33 mm。這超過了 `lightbox_newton.py --headless` 的 2 mm 上限。scripted policy 假設手臂能到達 IK 目標：pick-and-place 和牌架在 seed 0 下 5 個 episode 都失敗。要再錄資料之前，需要先讓目標位置補償下垂量。
+2026-10-01 在 `isaaclab3-newton-cpu:develop` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。維持零點姿勢 2 秒後，`shoulder_lift` 下垂 2.05°、`elbow_flex` 1.69°、`wrist_flex` 0.38°，手臂各 body 最多移動 16.9 mm，而 Menagerie 的參數只有 0.33 mm。這超過了 `env.lightbox.newton.scene --headless` 的 2 mm 上限。scripted policy 假設手臂能到達 IK 目標：pick-and-place 和牌架在 seed 0 下 5 個 episode 都失敗。要再錄資料之前，需要先讓目標位置補償下垂量。
 
 ## 資料來源
 

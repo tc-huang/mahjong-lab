@@ -1,5 +1,7 @@
 # 2026-09-30 到 10-01：把麻將燈箱場景接上 Isaac Lab（Isaac Sim PhysX / Newton）
 
+> 路徑說明：這份紀錄保留當時的路徑。之後 `lab/mahjong_lab/` 搬到 `src/env/lightbox/isaaclab/`，`lab/scripts/` 和 `lab/tools/` 的程式也併入同一個套件（改以 `python -m env.lightbox.isaaclab.<module>` 執行），`examples/lightbox_*.py` 則搬到 `src/env/lightbox/newton/`；對照見 [README](../README_zh_hant.md)。
+
 這份紀錄把這兩天遇到的問題、怎麼查出原因、怎麼解決，以及還沒解決、之後要研究的題目都寫下來。
 目標是：同一套 `lab/` 程式碼，在本機 CPU（Docker、Newton）和雲端 GPU（SkyPilot、RunPod、Isaac Sim）都能跑，物理可選 PhysX 或 Newton，顯示方式也能切換。
 

@@ -41,12 +41,14 @@ bash docker/isaaclab-newton-cpu/rack_view.sh --task pick      # watch one tile p
 bash docker/isaaclab-newton-cpu/rack_view.sh --task sequence  # watch three of five set in the rack in order
 ```
 
-To check the physics without a viewer, run `examples/lightbox_newton.py
---headless` in the `isaaclab3-newton-cpu:develop` image. It simulates 2 s with
-Newton's MuJoCo solver and asserts that the arm holds its pose and the tile
-stays on the pad, that both cameras render and see what they should, then drops the tile into each tray on and off target and
-asserts the outcome of `tile_seated()`. Pass `--tray round_5mm` to the viewer
-to show the round tray.
+To check the physics without a viewer, run
+`python -m env.lightbox.newton.scene --headless` in the
+`isaaclab3-newton-cpu:develop` image, with `PYTHONPATH` set to `src/`. It
+simulates 2 s with Newton's MuJoCo solver and asserts that the arm holds its
+pose and the tile stays on the pad, that both cameras render and see what they
+should, then drops the tile into each tray on and off target and asserts the
+outcome of `tile_seated()`. Pass `--tray round_5mm` to the viewer to show the
+round tray.
 
 | File                  | Contents                                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -164,7 +166,7 @@ instead of sliding in: success reflects where the policy let go.
   weight; no supports are needed. Rendering uses sRGB `#262626` with some gloss
   as an estimate, since Bambu's `#000000` swatch has no physical albedo.
 
-**Success.** `tile_seated()` in `examples/lightbox_newton.py` reads the spec
+**Success.** `tile_seated()` in `src/env/lightbox/newton/scene.py` reads the spec
 from the tray's `customData["tile_tray"]`: all four bottom corners of the tile
 inside the pocket outline, the tile center within 1 mm of the seated height,
 and the tile within 5 degrees of flat. The headless check drops the tile 3 mm
@@ -431,7 +433,7 @@ are in `customData["camera"]`.
 - **Randomization.** Bounds are stored, not applied: the workshop's external camera's
   ±2 cm (±1 cm in z) and ±0.05 rad pose jitter.
 
-`Cameras` in `examples/lightbox_newton.py` renders color, depth and shape
+`Cameras` in `src/env/lightbox/newton/scene.py` renders color, depth and shape
 index with Newton's ray-traced `SensorTiledCamera`, with a downward light
 standing in for the tube and textures on. Both cameras take about 0.2 s per
 frame on two CPU cores. Both viewers show the color images in the GUI and the
@@ -439,7 +441,7 @@ frustums in the scene, and refresh them twice per simulated second.
 
 ## Scripted pick-and-place policy
 
-`examples/lightbox_pick_place.py` drops the tile at a random position and yaw
+`src/env/lightbox/newton/pick_place.py` drops the tile at a random position and yaw
 on the pad, then picks it up and seats it in the tray with a scripted policy.
 The policy reads the tile and tray poses from the simulator and outputs the six
 joint position targets, in the order `shoulder_pan`, `shoulder_lift`,
@@ -469,8 +471,9 @@ arm shape the script:
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_pick_place.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
 With seeds 0 and 1 it seated 70 of 70 episodes on `rect_5x3mm`, and with seed
@@ -485,7 +488,7 @@ clearance takes that up. The viewer mode loops episodes with the tray where
 `scene_stand.usda` drops the tray; its layer's `customLayerData["tile_stand"]`
 holds the task: stand the tile on its short end, glyph upright and facing the
 arm, on the pad's center line 21 cm from the `shoulder_pan` axis, 2.2 cm short
-of the pad's center. `examples/lightbox_stand_tile.py` drops the tile face up
+of the pad's center. `src/env/lightbox/newton/stand_tile.py` drops the tile face up
 at a random position and yaw on the pad's reachable part, as the
 pick-and-place does, and stands it up with a scripted policy. `tile_standing()`
 counts it standing when the glyph's up is within 10 degrees of vertical, the
@@ -530,8 +533,9 @@ up again where it lies.
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_stand_tile.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.stand_tile --headless
 ```
 
 With seeds 0 (20 episodes) and 1 (50) it stood the tile up in 70 of 70, the
@@ -546,7 +550,7 @@ own simulation, so a seed replays the same.
 `customLayerData["tile_hand"]` holds the task: stand both tiles in a row
 centered on the stand target, like a hand, glyphs upright and facing the arm,
 in `order` from the arm's left: red dragon, green dragon. `tiles_in_hand()` in
-`examples/lightbox_hand.py` counts the row when both tiles stand as above, the
+`src/env/lightbox/newton/hand.py` counts the row when both tiles stand as above, the
 gap between their sides is at most 3 mm, their centers are at most 4 mm apart
 toward the arm, their faces turn by at most 10 degrees from each other, and
 the row's center is within 2 cm of the target.
@@ -575,8 +579,9 @@ limit smaller ones to 0.1 rad per control step.
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_hand.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.hand --headless
 ```
 
 With seed 0 it built the hand in 20 of 20 episodes, and with seed 1 in 28 of 30. In those 48 the gap was 1.1 to 2.5 mm, the centers at most 3.2 mm apart
@@ -591,7 +596,7 @@ toppled after a turn.
 `customLayerData["tile_rack"]` holds the task: both tiles in the rack's
 groove, glyphs facing the arm, in `order` from the arm's left, red dragon
 then green dragon, the first against the stop and the next against it.
-`tiles_in_rack()` in `examples/lightbox_rack.py` counts a tile in place when
+`tiles_in_rack()` in `src/env/lightbox/newton/rack.py` counts a tile in place when
 it leans within 4 degrees of the floor's 10, its face turns at most 10
 degrees from square to the rack, its center is within 1.5 mm of resting on
 the floor and its feet are between the walls, and the row when the stop and
@@ -612,8 +617,9 @@ For each tile in `order`:
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_rack.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --headless
 ```
 
 With seed 0 it set the hand up in 20 of 20 episodes, and with seed 1 in 30 of
@@ -638,7 +644,7 @@ the rack, from the arm's left:
 | `scene_pick.usda`     | 二萬             | 一萬, 三萬, 二筒, 二索 |
 | `scene_sequence.usda` | 一萬, 二萬, 三萬 | 二筒, 二索             |
 
-`examples/lightbox_rack.py --task pick` or `--task sequence` runs them. Each
+`python -m env.lightbox.newton.rack --task pick` or `--task sequence` runs them. Each
 episode drops all five tiles as in the hand of two, at least 4.5 cm apart and
 clear of the stand target; the scripted policy is the rack task's, handed
 only the tiles in `order`, since it reads the simulator's poses and not the
@@ -647,8 +653,9 @@ glyphs. An episode succeeds when `tiles_in_rack()` holds for the tiles in
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_rack.py --task sequence --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --task sequence --headless
 ```
 
 | Task       | Seed 0 (20) | Seed 1 (30) | Simulated time | Gaps          |

@@ -37,7 +37,7 @@ bash docker/isaaclab-newton-cpu/rack_view.sh --task pick      # watch one tile p
 bash docker/isaaclab-newton-cpu/rack_view.sh --task sequence  # watch three of five set in the rack in order
 ```
 
-要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:develop` image 裡執行 `examples/lightbox_newton.py --headless`。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
+要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:develop` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
 
 | 檔案                  | 內容                                                                               |
 | --------------------- | ---------------------------------------------------------------------------------- |
@@ -113,7 +113,7 @@ bash docker/isaaclab-newton-cpu/rack_view.sh --task sequence  # watch three of f
 - 兩者凹槽周圍都有 8 mm 的邊框（牌形托盤在手指讓位槽後方為 4 mm），外側頂緣有 1 mm 倒角，凹槽邊緣有 0.4 mm 的去角，小到不會導引牌，底部有四個 Ø8 × 1 mm 的凹槽用來貼矽膠腳墊。
 - 用 Bambu Lab PLA Basic Black（10101）平放列印，100 % 填充以增加重量；不需要支撐。算圖採用 sRGB `#262626` 加一點光澤作為估計值，因為 Bambu 的 `#000000` 色票沒有實際的 albedo。
 
-**成功判定。** `examples/lightbox_newton.py` 裡的 `tile_seated()` 從托盤的 `customData["tile_tray"]` 讀取規格：牌底的四個角都在凹槽輪廓內，牌中心離放好時的高度在 1 mm 以內，牌的傾斜在 5 度以內。headless 檢查會把牌從每個托盤邊緣上方 3 mm 處放下：
+**成功判定。** `src/env/lightbox/newton/scene.py` 裡的 `tile_seated()` 從托盤的 `customData["tile_tray"]` 讀取規格：牌底的四個角都在凹槽輪廓內，牌中心離放好時的高度在 1 mm 以內，牌的傾斜在 5 度以內。headless 檢查會把牌從每個托盤邊緣上方 3 mm 處放下：
 
 | 放下方式                         | `rect_5x3mm`            | `round_5mm` |
 | -------------------------------- | ----------------------- | ----------- |
@@ -193,11 +193,11 @@ bash docker/isaaclab-newton-cpu/rack_view.sh --task sequence  # watch three of f
 
 - **Randomization。** 範圍只記錄、不套用：沿用 workshop 外部相機 ±2 cm（z 為 ±1 cm）和 ±0.05 rad 的姿勢擾動。
 
-`examples/lightbox_newton.py` 裡的 `Cameras` 用 Newton 的 ray-traced `SensorTiledCamera` 渲染彩色、深度和 shape index，用一個朝下的光源代替燈管，並開啟貼圖。兩台相機在兩個 CPU 核心上每幀約 0.2 秒。兩種 viewer 都會在 GUI 裡顯示彩色影像、在場景中顯示視錐，每個模擬秒更新兩次。
+`src/env/lightbox/newton/scene.py` 裡的 `Cameras` 用 Newton 的 ray-traced `SensorTiledCamera` 渲染彩色、深度和 shape index，用一個朝下的光源代替燈管，並開啟貼圖。兩台相機在兩個 CPU 核心上每幀約 0.2 秒。兩種 viewer 都會在 GUI 裡顯示彩色影像、在場景中顯示視錐，每個模擬秒更新兩次。
 
 ## Scripted pick-and-place policy
 
-`examples/lightbox_pick_place.py` 把牌以隨機位置和 yaw 放到墊子上，再用 scripted policy 把它夾起來放進托盤。policy 從模擬器讀取牌和托盤的姿勢，輸出六個關節的位置目標，順序是 `shoulder_pan`、`shoulder_lift`、`elbow_flex`、`wrist_flex`、`wrist_roll`、`gripper`。
+`src/env/lightbox/newton/pick_place.py` 把牌以隨機位置和 yaw 放到墊子上，再用 scripted policy 把它夾起來放進托盤。policy 從模擬器讀取牌和托盤的姿勢，輸出六個關節的位置目標，順序是 `shoulder_pan`、`shoulder_lift`、`elbow_flex`、`wrist_flex`、`wrist_roll`、`gripper`。
 
 1. 在關節空間移動到墊子上方的預備姿勢，同時張開 gripper。
 2. 移到牌上方 4 cm，gripper 垂直朝下，夾爪橫跨牌 22 mm 的寬度，然後下降並閉合。
@@ -213,15 +213,16 @@ IK 是在 solver 的 MuJoCo 模型上做 damped least squares。手臂的兩個�
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_pick_place.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
 用 seed 0 和 1 時，在 `rect_5x3mm` 上 70 個 episode 全部放好；用 seed 2 時，在 `round_5mm`（`--tray round_5mm`）上 20 個全部放好。放手前牌都保持在離凹槽中心 1 mm 以內，放手後最後停在橫向偏離約 2 mm 處：活動夾爪張開時，牌會跟著它往側邊移，3 mm 的間隙吸收了這段位移。viewer 模式會在 `scene.usda` 預設的托盤位置上重複播放 episode。
 
 ## 把牌立起來
 
-`scene_stand.usda` 拿掉了托盤；它 layer 的 `customLayerData["tile_stand"]` 記錄了任務：把牌以短邊立起來，字樣正立並面向手臂，位置在墊子中線上、離 `shoulder_pan` 軸 21 cm，比墊子中心近 2.2 cm。`examples/lightbox_stand_tile.py` 和 pick-and-place 一樣，把牌牌面朝上以隨機位置和 yaw 放到墊子可觸及的區域，再用 scripted policy 把它立起來。`tile_standing()` 判定牌已立起的條件是：字樣的上方向和垂直方向相差 10 度以內，牌面朝向 `shoulder_pan` 軸的偏差在 20 度以內，中心離目標 2 cm 以內、離立起時的高度 2 mm 以內。
+`scene_stand.usda` 拿掉了托盤；它 layer 的 `customLayerData["tile_stand"]` 記錄了任務：把牌以短邊立起來，字樣正立並面向手臂，位置在墊子中線上、離 `shoulder_pan` 軸 21 cm，比墊子中心近 2.2 cm。`src/env/lightbox/newton/stand_tile.py` 和 pick-and-place 一樣，把牌牌面朝上以隨機位置和 yaw 放到墊子可觸及的區域，再用 scripted policy 把它立起來。`tile_standing()` 判定牌已立起的條件是：字樣的上方向和垂直方向相差 10 度以內，牌面朝向 `shoulder_pan` 軸的偏差在 20 度以內，中心離目標 2 cm 以內、離立起時的高度 2 mm 以內。
 
 1. 從上往下橫跨牌的寬度夾取，夾取點從中心往字樣頂端偏 7 mm，夾爪沿牌的 +x 方向閉合，讓 gripper 裝相機支架的那一側最後朝上。
 2. 平拿著牌，以手臂能到達的高度（最高到墊子上方 9 cm）移動，在目標處放下，字樣頂端朝離開手臂的方向。
@@ -239,15 +240,16 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_stand_tile.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.stand_tile --headless
 ```
 
 用 seed 0（20 個 episode）和 1（50 個）時，70 個全部成功立起，牌面朝向和手臂的偏差在 6.6 度以內，中心離目標在 12 mm 以內，中位數 2.3 mm；有 12 個 episode 需要先轉向。每個 episode 都建立自己的模擬，所以同一個 seed 會重現相同結果。
 
 ## 兩張牌的手牌
 
-`scene_hand.usda` 是 `scene_stand.usda` 再加上一張青發（`assets/mahjong/tiles/dragon_green.usda`），位於 `/Scene/Mahjong2`。它的 `customLayerData["tile_hand"]` 記錄了任務：把兩張牌以立牌目標為中心立成一排，就像手牌一樣，字樣正立並面向手臂，從手臂的左邊起依 `order` 排列：紅中、青發。`examples/lightbox_hand.py` 裡的 `tiles_in_hand()` 判定這一排成立的條件是：兩張牌都如上述立起，兩張牌側面之間的間隙最多 3 mm，兩者中心在朝手臂方向上最多相差 4 mm，牌面朝向彼此相差最多 10 度，而且這一排的中心離目標在 2 cm 以內。
+`scene_hand.usda` 是 `scene_stand.usda` 再加上一張青發（`assets/mahjong/tiles/dragon_green.usda`），位於 `/Scene/Mahjong2`。它的 `customLayerData["tile_hand"]` 記錄了任務：把兩張牌以立牌目標為中心立成一排，就像手牌一樣，字樣正立並面向手臂，從手臂的左邊起依 `order` 排列：紅中、青發。`src/env/lightbox/newton/hand.py` 裡的 `tiles_in_hand()` 判定這一排成立的條件是：兩張牌都如上述立起，兩張牌側面之間的間隙最多 3 mm，兩者中心在朝手臂方向上最多相差 4 mm，牌面朝向彼此相差最多 10 度，而且這一排的中心離目標在 2 cm 以內。
 
 每個 episode 都把兩張牌牌面朝上隨機放下，彼此至少相距 4.5 cm，並且在這一排周圍 12 cm 深、14 cm 寬的範圍之外：張開的夾爪會往側邊伸出約 4 cm，在離這一排更近的地方夾牌，曾經撞倒已經立好的牌。
 
@@ -259,15 +261,16 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_hand.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.hand --headless
 ```
 
 用 seed 0 時 20 個 episode 全部組好手牌，用 seed 1 時 30 個成功 28 個。在這 48 個成功的 episode 裡，間隙為 1.1 到 2.5 mm，中心在朝手臂方向上最多相差 3.2 mm，牌面朝向彼此相差 1.5 度以內。兩次失敗分別是：青發從夾爪掉出，落下時半倒，重新夾起時的姿勢手臂無法搬運；以及紅中在轉向後倒下。
 
 ## 放進牌架的手牌
 
-`scene_rack.usda` 是 `scene_hand.usda` 再加上位於 `/Scene/Rack` 的牌架。它的 `customLayerData["tile_rack"]` 記錄了任務：兩張牌都放進牌架的凹槽，字樣面向手臂，從手臂的左邊起依 `order` 排列，先紅中再青發，第一張靠著端擋，下一張靠著第一張。`examples/lightbox_rack.py` 裡的 `tiles_in_rack()` 判定一張牌到位的條件是：傾斜角和底面的 10 度相差 4 度以內，牌面和牌架正對的偏差最多 10 度，中心離靠在底面上的高度在 1.5 mm 以內，而且牌底在兩面牆之間；判定這一排成立的條件是：以牌的中心量測，端擋和每張牌與下一張的距離都最多 2 mm。牌的放法和兩張牌的手牌相同。
+`scene_rack.usda` 是 `scene_hand.usda` 再加上位於 `/Scene/Rack` 的牌架。它的 `customLayerData["tile_rack"]` 記錄了任務：兩張牌都放進牌架的凹槽，字樣面向手臂，從手臂的左邊起依 `order` 排列，先紅中再青發，第一張靠著端擋，下一張靠著第一張。`src/env/lightbox/newton/rack.py` 裡的 `tiles_in_rack()` 判定一張牌到位的條件是：傾斜角和底面的 10 度相差 4 度以內，牌面和牌架正對的偏差最多 10 度，中心離靠在底面上的高度在 1.5 mm 以內，而且牌底在兩面牆之間；判定這一排成立的條件是：以牌的中心量測，端擋和每張牌與下一張的距離都最多 2 mm。牌的放法和兩張牌的手牌相同。
 
 依 `order` 對每張牌：
 
@@ -278,8 +281,9 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_rack.py --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --headless
 ```
 
 用 seed 0 時 20 個 episode 全部組好手牌，用 seed 1 時 30 個也全部成功，花費 40 到 62 個模擬秒。在全部 50 個 episode 裡，間隙為 0.1 到 0.4 mm，牌面和正對方向相差 0.2 度以內，傾斜角和底面相差 0.2 度以內；每張牌往後倒時都會滑到後牆上靠著。有一個 episode 的紅中在立起後倒下，又被重新立起。
@@ -293,12 +297,13 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 | `scene_pick.usda`     | 二萬             | 一萬、三萬、二筒、二索 |
 | `scene_sequence.usda` | 一萬、二萬、三萬 | 二筒、二索             |
 
-用 `examples/lightbox_rack.py --task pick` 或 `--task sequence` 執行。每個 episode 都像兩張牌的手牌那樣放下全部五張牌，彼此至少相距 4.5 cm，並避開立牌目標；scripted policy 和牌架任務的相同，只是只交給它 `order` 裡的牌，因為它讀的是模擬器的姿勢，而不是字樣。當 `order` 裡的牌都滿足 `tiles_in_rack()`，而且沒有其他牌的中心停在凹槽上方時，episode 才算成功。
+用 `python -m env.lightbox.newton.rack --task pick` 或 `--task sequence` 執行。每個 episode 都像兩張牌的手牌那樣放下全部五張牌，彼此至少相距 4.5 cm，並避開立牌目標；scripted policy 和牌架任務的相同，只是只交給它 `order` 裡的牌，因為它讀的是模擬器的姿勢，而不是字樣。當 `order` 裡的牌都滿足 `tiles_in_rack()`，而且沒有其他牌的中心停在凹槽上方時，episode 才算成功。
 
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
-  -v isaaclab-cpu-cache:/root/.cache -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python examples/lightbox_rack.py --task sequence --headless
+  -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
+  isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --task sequence --headless
 ```
 
 | 任務       | Seed 0（20） | Seed 1（30） | 模擬時間   | 間隙          |

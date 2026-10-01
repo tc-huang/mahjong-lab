@@ -1,18 +1,52 @@
-# Isaac Lab mahjong light box tasks (`lab/`)
+# Light box environment (`src/env/lightbox/`)
 
 English | [繁體中文](README_zh_hant.md)
 
-Isaac Lab versions of the `scene_rack`, `scene_pick` and `scene_sequence`
-scenes. The same code runs on a local CPU (Docker, Newton) and on a cloud GPU
-(SkyPilot, Isaac Sim); the physics and the display are chosen on the command
-line.
+The SO-101 mahjong light box: an arm in an open-front light box, with a foam
+pad, mahjong tiles, placement trays and a mahjong rack. The scenes and the
+design behind them are in [`assets/lightbox`](../../../assets/lightbox/README.md);
+this directory holds the code that simulates them, in two packages:
 
-For how it was built, the problems hit and how they were solved, and open
-questions, see
+| Package     | Runs on                                               | Contents                                                                                                                                                          |
+| ----------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `newton/`   | Newton directly, without Isaac Lab or Kit             | the scene, cameras and viewer (`scene`), scripted policies (`pick_place`, `stand_tile`, `hand`, `rack`), recording (`record_pick_place`, `record_rack`, `record`) |
+| `isaaclab/` | Isaac Lab, on Newton (local CPU) or PhysX (cloud GPU) | the three tasks below, their layout and IK model, and the modules in [Isaac Lab modules](#isaac-lab-modules)                                                      |
+
+`notes/` records how the Isaac Lab tasks were brought up, the problems hit and
+how they were solved, and open questions:
 [`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)
 (in Traditional Chinese).
 
-## Tasks
+Everything runs as a module from the repository root with `PYTHONPATH=src`, in
+Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
+The wrappers in `docker/isaaclab-newton-cpu/` and `skypilot/isaaclab/lab.sh`
+set this up.
+
+> [!WARNING]
+> With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
+> checks in both packages currently fail and the scripted policies miss their
+> grasps. The policies need targets that make up for the sag; see
+> [Effect](../../../assets/so101_vinmooog/README.md#effect) in
+> `assets/so101_vinmooog`.
+
+## Newton modules
+
+| Module                                                                     | Purpose                                                                         |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `env.lightbox.newton.scene`                                                | the viewer; `--headless` checks the physics, both cameras and `tile_seated()`   |
+| `env.lightbox.newton.pick_place`                                           | pick a tile up and seat it in a tray                                            |
+| `env.lightbox.newton.stand_tile`                                           | stand a tile up on its short end                                                |
+| `env.lightbox.newton.hand`                                                 | stand two tiles up side by side as a hand                                       |
+| `env.lightbox.newton.rack`                                                 | set tiles up in the rack; `--task rack`, `pick` or `sequence`                   |
+| `env.lightbox.newton.record_pick_place`, `env.lightbox.newton.record_rack` | record episodes for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset |
+| `env.lightbox.newton.record`                                               | record rigid body poses for `scripts/build_replay_stage.py` to replay           |
+
+Each policy module opens a viewer by default and runs scored episodes with
+`--headless`; [`assets/lightbox`](../../../assets/lightbox/README.md) describes
+each policy and its results. The `*_view.sh` wrappers in
+`docker/isaaclab-newton-cpu/` start the viewers.
+
+## Isaac Lab tasks
 
 | Task id                     | Scene                 | Goal                                                     |
 | --------------------------- | --------------------- | -------------------------------------------------------- |
@@ -20,15 +54,16 @@ questions, see
 | `Mahjong-Pick-SO101-v0`     | `scene_pick.usda`     | of five tiles, set only the 2 of characters in the rack  |
 | `Mahjong-Sequence-SO101-v0` | `scene_sequence.usda` | set the 1, 2 and 3 of characters in the rack in order    |
 
+- Importing `env.lightbox.isaaclab` registers the tasks.
 - `scripts/build_lightbox.py` writes the assets and the layout to
   `assets/lightbox/lab/` (`build_lab()`); do not edit them by hand.
 - The action is the six joints' absolute position targets, in the order
   `shoulder_pan` to `gripper`. Control runs at 60 Hz and physics at 240 Hz, as
-  in the Newton examples in `examples/`.
+  in the `newton/` modules.
 
 ## Options
 
-Every script uses Isaac Lab's own CLI:
+Every Isaac Lab module uses Isaac Lab's own CLI:
 
 | Option       | Values                                                                                                                                                        |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,21 +72,21 @@ Every script uses Isaac Lab's own CLI:
 | `--device`   | `cpu`, `cuda:0`                                                                                                                                               |
 | `--num_envs` | number of parallel environments                                                                                                                               |
 
-## Scripts
+## Isaac Lab modules
 
-| Script                                                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/smoke.py`                                     | holds the arm in its initial pose and lets the tiles settle, then checks that the arm drifts < 2 mm and the tiles move < 1 mm; `--hold` keeps playing for a viewer                                                                                                                                                                                                                                                      |
-| `scripts/check_kinematics.py`                          | compares the link poses of the Isaac Lab articulation with the FK of the IK model the policy uses                                                                                                                                                                                                                                                                                                                       |
-| `scripts/scripted_rack.py`                             | runs the scripted policy of `examples/lightbox_rack.py` in Isaac Lab, stepping every environment together, and judges the outcome. `--video_dir` records RTX video from `side_cam` and `gripper_cam` (notes 3.11); `--dataset_dir` writes to disk while recording, one npz per environment for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset (notes 4.4, 4.7), plus `timing.json` with the time per stage |
-| `tools/diag_drives.py`, `tools/diag_mass_and_drive.py` | for debugging: inspect the joint drives, masses and centers of mass, and the effect of gravity                                                                                                                                                                                                                                                                                                                          |
+| Module                                                                           | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env.lightbox.isaaclab.smoke`                                                    | holds the arm in its initial pose and lets the tiles settle, then checks that the arm drifts < 2 mm and the tiles move < 1 mm; `--hold` keeps playing for a viewer                                                                                                                                                                                                                                                     |
+| `env.lightbox.isaaclab.check_kinematics`                                         | compares the link poses of the Isaac Lab articulation with the FK of the IK model the policy uses                                                                                                                                                                                                                                                                                                                      |
+| `env.lightbox.isaaclab.scripted_rack`                                            | runs the scripted policy of `env.lightbox.newton.rack` in Isaac Lab, stepping every environment together, and judges the outcome. `--video_dir` records RTX video from `side_cam` and `gripper_cam` (notes 3.11); `--dataset_dir` writes to disk while recording, one npz per environment for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset (notes 4.4, 4.7), plus `timing.json` with the time per stage |
+| `env.lightbox.isaaclab.diag_drives`, `env.lightbox.isaaclab.diag_mass_and_drive` | for debugging: inspect the joint drives, masses and centers of mass, and the effect of gravity                                                                                                                                                                                                                                                                                                                         |
 
 ## Local CPU (Newton)
 
 ```sh
 docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
-  -e PYTHONPATH=/workspace/lab -w /workspace isaaclab3-newton-cpu:develop \
-  /opt/IsaacLab/.venv/bin/python lab/scripts/smoke.py --num_envs 4 --device cpu --viz none physics=newton_mjwarp
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:develop \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.smoke --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 ```
 
 To watch in a browser, add `-p 127.0.0.1:8080:8080`, switch to
@@ -63,22 +98,23 @@ at `c9f9e22` on `develop`.
 ## Cloud (SkyPilot, RunPod, Isaac Sim)
 
 Run from the repo root. `.env` must hold `SKYPILOT_DOCKER_PASSWORD` (a GitHub
-classic PAT with only `read:packages`).
+classic PAT with only `read:packages`). `lab.sh` passes its arguments to
+`python` on the pod, with `PYTHONPATH` set to `src/`.
 
 ```sh
 ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # start, install, run the PhysX smoke test
-skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 --num_envs 4 --viz none
-skypilot/isaaclab/lab.sh run lab/scripts/smoke.py --viz none physics=newton_mjwarp   # same machine, Newton instead
-skypilot/isaaclab/lab.sh viser lab/scripts/smoke.py --num_envs 4 --hold             # browser: http://localhost:8080
-skypilot/isaaclab/lab.sh gui lab/scripts/smoke.py --num_envs 4 --viz kit --hold     # Isaac Sim GUI on the VNC display
-skypilot/isaaclab/lab.sh vnc                                                        # watch with TigerVNC
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 --num_envs 4 --viz none
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # same machine, Newton instead
+skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # browser: http://localhost:8080
+skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # Isaac Sim GUI on the VNC display
+skypilot/isaaclab/lab.sh vnc                                                                  # watch with TigerVNC
 skypilot/isaaclab/lab.sh down
 ```
 
 ### Recording a LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 \
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted_rack --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + two RTX cameras, 30 fps
 skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # convert on the pod, pull into dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \

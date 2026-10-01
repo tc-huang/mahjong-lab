@@ -78,7 +78,7 @@ mm³ into the tapered walls (the clamp), and nothing else overlaps; both jaw
 tips land in the bottom half of the webcam's image.
 
 The light box scenes were checked with the new arm, still with Menagerie's
-servo parameters: `lightbox_newton.py --headless` passed (arm drift 0.33 mm,
+servo parameters: `env.lightbox.newton.scene --headless` passed (arm drift 0.33 mm,
 `gripper_cam` sees both jaws), and each of the four scripted policies,
 pick-and-place, standing the tile, the hand of two and the rack, passed 20 of
 20 episodes at seed 0. With the 12 V servo parameters the arm sags and these
@@ -150,7 +150,7 @@ actuators and joints of `so101.usda` with:
 
 `newton:damping` gets the damping per degree, as the converter wrote it; the
 other `newton:` joint attributes get the same numbers as the `mjc:` ones.
-`lab/mahjong_lab/env_cfg.py` uses the same numbers for Isaac Lab's PD drives.
+`src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD drives.
 
 Reproduce the export in a checkout of Rhoban/bam at PR #20's `ca3b3a3`:
 
@@ -203,11 +203,11 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 ### Effect
 
 Measured on 2026-10-01 in the `isaaclab3-newton-cpu:develop` image, with
-`examples/lightbox_newton.py`'s scene. Newton's MuJoCo model gets every value
+`src/env/lightbox/newton/scene.py`'s scene. Newton's MuJoCo model gets every value
 above. Holding the zero pose for 2 s, `shoulder_lift` sags 2.05°,
 `elbow_flex` 1.69° and `wrist_flex` 0.38°, and the arm's bodies move up to
 16.9 mm, where Menagerie's parameters gave 0.33 mm. That is above the 2 mm
-limit of `lightbox_newton.py --headless`. The scripted policies assume the
+limit of `env.lightbox.newton.scene --headless`. The scripted policies assume the
 arm reaches its IK targets: pick-and-place and the rack each failed 5 of 5
 episodes at seed 0. They need targets that make up for the sag before they
 record data again.
