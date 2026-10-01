@@ -15,6 +15,6 @@ docker run --rm \
   -v "${out_dir}:/out" \
   -v isaaclab-cpu-cache:/root/.cache \
   -w /workspace -e PYTHONPATH=/workspace/src \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.record_pick_place \
   --out /out "$@"

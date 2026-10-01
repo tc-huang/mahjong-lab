@@ -80,7 +80,7 @@ tile_cfg = RigidObjectCfg(
 
 ## Docker Newton CPU 預覽
 
-重用本專案既有 `isaaclab3-newton-cpu:develop` 映像：
+重用本專案既有 `isaaclab3-newton-cpu:c9f9e22` 映像：
 
 ```sh
 bash scripts/newton_view.sh mahjong

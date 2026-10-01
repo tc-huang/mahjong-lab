@@ -109,7 +109,7 @@ Every Isaac Lab module uses Isaac Lab's own CLI:
 
 ```sh
 docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
-  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:develop \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.smoke --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 ```
 

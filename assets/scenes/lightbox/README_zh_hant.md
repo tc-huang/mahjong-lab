@@ -37,7 +37,7 @@ bash scripts/newton_view.sh rack --task pick              # watch one tile picke
 bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
 ```
 
-要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:develop` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
+要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:c9f9e22` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
 
 | 檔案                                   | 內容                                                                               |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -212,7 +212,7 @@ IK 是在 solver 的 MuJoCo 模型上做 damped least squares。手臂的兩個�
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
@@ -239,7 +239,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.stand_tile --headless
 ```
 
@@ -260,7 +260,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.hand --headless
 ```
 
@@ -280,7 +280,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --headless
 ```
 
@@ -300,7 +300,7 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --task sequence --headless
 ```
 

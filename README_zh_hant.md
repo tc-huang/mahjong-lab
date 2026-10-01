@@ -50,10 +50,7 @@
 在只用 CPU 的 Isaac Lab Newton image 裡執行 repository 的程式碼；不需要 GPU，也不需要 Isaac Sim。細節見 [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/README_zh_hant.md)。所有指令都在 repository 根目錄執行。
 
 ```sh
-docker build -t isaaclab3-newton-cpu:develop \
-  --build-arg ISAACLAB_REF=develop \
-  --build-arg ISAACLAB_EXTRAS="--extra importers --extra tetrahedralization" \
-  docker/isaaclab-newton-cpu
+docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu
 ```
 
 在 image 裡執行 repository 的 script。repository 以唯讀方式掛載在 `/workspace`；把 script 路徑換成你自己的。這個範例會在 CPU 上執行一個 Warp kernel：
@@ -61,7 +58,7 @@ docker build -t isaaclab3-newton-cpu:develop \
 ```sh
 docker run --rm --cpus 2 --memory 4g \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python docker/isaaclab-newton-cpu/warp_cpu_check.py
 ```
 
@@ -70,7 +67,7 @@ docker run --rm --cpus 2 --memory 4g \
 ```sh
 docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python path/to/your_script.py
 ```
 

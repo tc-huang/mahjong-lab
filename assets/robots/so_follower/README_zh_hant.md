@@ -139,7 +139,7 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ### 影響
 
-2026-10-01 在 `isaaclab3-newton-cpu:develop` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。維持零點姿勢 2 秒後，`shoulder_lift` 下垂 2.05°、`elbow_flex` 1.69°、`wrist_flex` 0.38°，手臂各 body 最多移動 16.9 mm，超過了 `env.lightbox.newton.scene --headless` 的 2 mm 上限。scripted policy 假設手臂能到達 IK 目標：pick-and-place 和牌架在 seed 0 下 5 個 episode 都失敗。要再錄資料之前，需要先讓目標位置補償下垂量。
+2026-10-01 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。維持零點姿勢 2 秒後，`shoulder_lift` 下垂 2.05°、`elbow_flex` 1.69°、`wrist_flex` 0.38°，手臂各 body 最多移動 16.9 mm，超過了 `env.lightbox.newton.scene --headless` 的 2 mm 上限。scripted policy 假設手臂能到達 IK 目標：pick-and-place 和牌架在 seed 0 下 5 個 episode 都失敗。要再錄資料之前，需要先讓目標位置補償下垂量。
 
 作為對照，同一支手臂用 Menagerie 的伺服參數時只移動 0.33 mm，場景檢查和四個 scripted policy（pick-and-place、立牌、兩張牌的手牌、牌架）都通過，在 seed 0 下各 20 個 episode 全數成功。
 

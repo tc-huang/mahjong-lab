@@ -255,7 +255,7 @@ python -m bam.to_mujoco --params bam/params/feetech_sts3215_12V/m1.json --kp 16 
 
 ### Effect
 
-Measured on 2026-10-01 in the `isaaclab3-newton-cpu:develop` image, with
+Measured on 2026-10-01 in the `isaaclab3-newton-cpu:c9f9e22` image, with
 `src/env/lightbox/newton/scene.py`'s scene. Newton's MuJoCo model gets every
 value above. Holding the zero pose for 2 s, `shoulder_lift` sags 2.05°,
 `elbow_flex` 1.69° and `wrist_flex` 0.38°, and the arm's bodies move up to

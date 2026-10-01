@@ -43,7 +43,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 To check the physics without a viewer, run
 `python -m env.lightbox.newton.scene --headless` in the
-`isaaclab3-newton-cpu:develop` image, with `PYTHONPATH` set to `src/`. It
+`isaaclab3-newton-cpu:c9f9e22` image, with `PYTHONPATH` set to `src/`. It
 simulates 2 s with Newton's MuJoCo solver and asserts that the arm holds its
 pose and the tile stays on the pad, that both cameras render and see what they
 should, then drops the tile into each tray on and off target and asserts the
@@ -470,7 +470,7 @@ arm shape the script:
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.pick_place --headless
 ```
 
@@ -532,7 +532,7 @@ up again where it lies.
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.stand_tile --headless
 ```
 
@@ -578,7 +578,7 @@ limit smaller ones to 0.1 rad per control step.
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.hand --headless
 ```
 
@@ -616,7 +616,7 @@ For each tile in `order`:
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --headless
 ```
 
@@ -652,7 +652,7 @@ glyphs. An episode succeeds when `tiles_in_rack()` holds for the tiles in
 ```
 docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache -e PYTHONPATH=/workspace/src -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.rack --task sequence --headless
 ```
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Start a Newton viewer in the isaaclab3-newton-cpu:develop image, in the
+# Start a Newton viewer in the isaaclab3-newton-cpu:c9f9e22 image, in the
 # background, on http://localhost:8080. Arguments after the viewer name go to
 # its module, e.g. `scripts/newton_view.sh rack --task pick`.
 #
 # Usage:
 #   scripts/newton_view.sh {lightbox|pick_place|stand_tile|hand|rack|mahjong} [args...]
 #
-# Build the image as in docker/isaaclab-newton-cpu/README.md#how-to-guides.
+# Build the image as in docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
 
 set -euo pipefail
 
@@ -37,7 +37,7 @@ docker run --detach --rm \
   -v "${project_root}:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache \
   -w /workspace -e PYTHONPATH=/workspace/src \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m "${module}" "$@"
 
 echo "Viewer: http://localhost:8080"

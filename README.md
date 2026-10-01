@@ -69,10 +69,7 @@ Isaac Sim needed. See [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/RE
 for details. Run every command from the repository root.
 
 ```sh
-docker build -t isaaclab3-newton-cpu:develop \
-  --build-arg ISAACLAB_REF=develop \
-  --build-arg ISAACLAB_EXTRAS="--extra importers --extra tetrahedralization" \
-  docker/isaaclab-newton-cpu
+docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu
 ```
 
 Run a repository script in the image. The repository is mounted read-only at
@@ -82,7 +79,7 @@ Warp kernel on the CPU:
 ```sh
 docker run --rm --cpus 2 --memory 4g \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python docker/isaaclab-newton-cpu/warp_cpu_check.py
 ```
 
@@ -92,7 +89,7 @@ For a script that serves a viser viewer, publish the port and open
 ```sh
 docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache -w /workspace \
-  isaaclab3-newton-cpu:develop \
+  isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python path/to/your_script.py
 ```
 

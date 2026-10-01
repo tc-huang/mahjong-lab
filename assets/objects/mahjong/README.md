@@ -164,7 +164,7 @@ tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 
 ## Docker Newton CPU preview
 
-Reuses the project's existing `isaaclab3-newton-cpu:develop` image:
+Reuses the project's existing `isaaclab3-newton-cpu:c9f9e22` image:
 
 ```sh
 bash scripts/newton_view.sh mahjong
