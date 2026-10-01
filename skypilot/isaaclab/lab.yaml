@@ -44,7 +44,9 @@ envs:
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block. The
-  # read:packages token comes from .env via --secret-file.
+  # read:packages token comes from .env via --secret-file. SkyPilot writes
+  # secrets in plain text into the pod's /tmp/sky_setup_* script: do not print
+  # or share that file.
   SKYPILOT_DOCKER_SERVER: ghcr.io
   SKYPILOT_DOCKER_USERNAME: tc-huang
   SKYPILOT_DOCKER_PASSWORD: null
