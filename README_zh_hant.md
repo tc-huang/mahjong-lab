@@ -227,25 +227,19 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 - Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
 - PhysX 於 2026-10-02 用 `skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted --task <id> --num_envs 4 --viz kit` 執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；L5、L6 的牌面朝向誤差都在 3° 以內。
 
-各等級在自寫模擬的 viewer 裡的一個回合，用 `scripts/record_newton_view.sh` 錄製，播放速度 L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍：
+各等級的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
 
-| L3a                                                                 | L3b                                                                  |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round.gif)   | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect.gif) |
-| **L4**                                                              | **L5**                                                               |
-| ![L4：紅中立起來](assets/media/mahjong_l4_stand.gif)                | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one.gif)            |
-| **L6**                                                              |                                                                      |
-| ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two.gif) |                                                                      |
+| 等級 | 自寫模擬（Newton + MuJoCo C）                                         | Isaac Lab（PhysX，RTX）                                                     |
+| ---- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| L3a  | ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round.webp)    | ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round_isaac.webp)    |
+| L3b  | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect.webp) | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect_isaac.webp) |
+| L4   | ![L4：紅中立起來](assets/media/mahjong_l4_stand.webp)                 | ![L4：紅中立起來](assets/media/mahjong_l4_stand_isaac.webp)                 |
+| L5   | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one.webp)            | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one_isaac.webp)            |
+| L6   | ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two.webp)  | ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two_isaac.webp)  |
 
-各等級在 Isaac Lab PhysX 的一個回合，由 Kit viewport 以 RTX 渲染，用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），再用 `scripts/to_webp.py` 轉成 animated WebP，播放速度與上面相同：
-
-| L3a                                                                        | L3b                                                                         |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round_isaac.webp)   | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect_isaac.webp) |
-| **L4**                                                                     | **L5**                                                                      |
-| ![L4：紅中立起來](assets/media/mahjong_l4_stand_isaac.webp)                | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one_isaac.webp)            |
-| **L6**                                                                     |                                                                             |
-| ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two_isaac.webp) |                                                                             |
+- 自寫模擬用 `scripts/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
+- Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
+- 兩邊都用 `scripts/to_webp.py` 轉檔。
 
 ### 相關檔案
 

@@ -308,16 +308,17 @@ servo model. Each cell is successful episodes over episodes run.
   [the notes](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
 
 One episode of each in our own simulation's viewer, recorded with
-`scripts/record_newton_view.sh` and played 1.75 times faster for L3a and L3b,
-5 times for L4, 6 times for L5 and 10 times for L6:
+`scripts/record_newton_view.sh` from its "Isaac Lab" view, the Kit
+viewport's camera, and played 1.75 times faster in simulated time for L3a
+and L3b, 5 times for L4, 6 times for L5 and 10 times for L6:
 
-| L3a                                                                                    | L3b                                                                                      |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| ![L3a: the red dragon into the round tray](assets/media/mahjong_l3a_tray_round.gif)    | ![L3b: the red dragon into the tile-shaped tray](assets/media/mahjong_l3b_tray_rect.gif) |
-| **L4**                                                                                 | **L5**                                                                                   |
-| ![L4: the red dragon stood up](assets/media/mahjong_l4_stand.gif)                      | ![L5: the red dragon set in the rack](assets/media/mahjong_l5_rack_one.gif)              |
-| **L6**                                                                                 |                                                                                          |
-| ![L6: the red and green dragons set in the rack](assets/media/mahjong_l6_rack_two.gif) |                                                                                          |
+| L3a                                                                                     | L3b                                                                                       |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| ![L3a: the red dragon into the round tray](assets/media/mahjong_l3a_tray_round.webp)    | ![L3b: the red dragon into the tile-shaped tray](assets/media/mahjong_l3b_tray_rect.webp) |
+| **L4**                                                                                  | **L5**                                                                                    |
+| ![L4: the red dragon stood up](assets/media/mahjong_l4_stand.webp)                      | ![L5: the red dragon set in the rack](assets/media/mahjong_l5_rack_one.webp)              |
+| **L6**                                                                                  |                                                                                           |
+| ![L6: the red and green dragons set in the rack](assets/media/mahjong_l6_rack_two.webp) |                                                                                           |
 
 > [!NOTE]
 > On PhysX the Isaac Lab tasks have not been run since they became the set
