@@ -249,10 +249,45 @@ read:
 Newton also has `hand`, which stands the red and green dragons up side by side
 on the pad (`scene_hand.usda`); it has no Isaac Lab task.
 
+### Results
+
+The same scripted policies on two simulations, both through the Newton physics
+engine but with different solvers underneath: our own simulation
+(`src/env/lightbox/newton/`) on MuJoCo C, and Isaac Lab's `newton_mjwarp` on
+MuJoCo-Warp. Both run in the local CPU image at seed 0, with the arm's STS3215
+servo model. Each cell is successful episodes over episodes run.
+
+| Level | Own simulation (Newton + MuJoCo C) | Isaac Lab (Newton + MuJoCo-Warp) |
+| ----- | ---------------------------------- | -------------------------------- |
+| L3a   | 100/100                            | 0/4 (all 4 failed)               |
+| L3b   | 100/100                            | 0/4 (all 4 failed)               |
+| L4    | 100/100                            | 0/4 (all 4 failed)               |
+| L5    | 100/100                            | 0/4 (all 4 failed)               |
+| L6    | 99/100                             | 0/4 (all 4 failed)               |
+
+- Our own simulation runs 100 episodes per level
+  (`scripts/benchmark_newton_levels.sh`), the tile placed at random each time.
+- Isaac Lab runs 4 parallel environments, one episode each, hence 4 episodes.
+  Every level failed all 4 the same way: once the jaws touch a tile resting in
+  the tray or on the pad, MuJoCo-Warp lets it sink through, so more episodes
+  would not change the result. The investigation so far is in
+  [the notes](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
+
+One episode of each in our own simulation's viewer, recorded with
+`scripts/record_newton_view.sh` and played 1.75 times faster for L3a and L3b,
+5 times for L4, 6 times for L5 and 10 times for L6:
+
+| L3a                                                                                    | L3b                                                                                      |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ![L3a: the red dragon into the round tray](assets/media/mahjong_l3a_tray_round.gif)    | ![L3b: the red dragon into the tile-shaped tray](assets/media/mahjong_l3b_tray_rect.gif) |
+| **L4**                                                                                 | **L5**                                                                                   |
+| ![L4: the red dragon stood up](assets/media/mahjong_l4_stand.gif)                      | ![L5: the red dragon set in the rack](assets/media/mahjong_l5_rack_one.gif)              |
+| **L6**                                                                                 |                                                                                          |
+| ![L6: the red and green dragons set in the rack](assets/media/mahjong_l6_rack_two.gif) |                                                                                          |
+
 > [!NOTE]
-> The arm's parameters are still being tuned. The Isaac Lab tasks have not
-> been run since they became the set above; the success checks have only been
-> compared numerically with the Newton functions.
+> On PhysX the Isaac Lab tasks have not been run since they became the set
+> above.
 
 ### Related files
 

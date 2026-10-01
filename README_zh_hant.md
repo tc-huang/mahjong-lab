@@ -191,8 +191,33 @@ sky down dev      # tear down now
 
 Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
 
+### 結果
+
+同一套 scripted policy 跑在兩種模擬上，兩者都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp。都在本機 CPU image 裡、seed 0 下執行，手臂用 STS3215 伺服馬達模型。表中是「成功回合數 / 總回合數」。
+
+| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） |
+| ---- | ----------------------------- | --------------------------------- |
+| L3a  | 100/100                       | 0/4（4 回合全部失敗）             |
+| L3b  | 100/100                       | 0/4（4 回合全部失敗）             |
+| L4   | 100/100                       | 0/4（4 回合全部失敗）             |
+| L5   | 100/100                       | 0/4（4 回合全部失敗）             |
+| L6   | 99/100                        | 0/4（4 回合全部失敗）             |
+
+- 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
+- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+
+各等級在自寫模擬的 viewer 裡的一個回合，用 `scripts/record_newton_view.sh` 錄製，播放速度 L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍：
+
+| L3a                                                                 | L3b                                                                  |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![L3a：紅中放進圓形托盤](assets/media/mahjong_l3a_tray_round.gif)   | ![L3b：紅中轉正放進牌形托盤](assets/media/mahjong_l3b_tray_rect.gif) |
+| **L4**                                                              | **L5**                                                               |
+| ![L4：紅中立起來](assets/media/mahjong_l4_stand.gif)                | ![L5：紅中立進牌架](assets/media/mahjong_l5_rack_one.gif)            |
+| **L6**                                                              |                                                                      |
+| ![L6：紅中、青發依序立進牌架](assets/media/mahjong_l6_rack_two.gif) |                                                                      |
+
 > [!NOTE]
-> 手臂參數還在調整。改成上面這組 task 之後，Isaac Lab 版都還沒有重新執行過；成功判定只和 Newton 版的函式比對過數值。
+> 改成上面這組 task 之後，Isaac Lab 版在 PhysX 上還沒有重新執行過。
 
 ### 相關檔案
 
