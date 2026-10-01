@@ -27,11 +27,12 @@
 這個 repository 分成四個部分。它們之間會傳遞資料檔，但沒有共用任何 Python import，而且各自用自己的 interpreter 執行。
 
 `src/` 同時是 policy 訓練和模擬環境的 import 根目錄。`src/env/` 裡每個環境一個套件：`pusht/` 是給訓練用的 Gymnasium 環境包裝，`lightbox/` 和 `mahjong/` 則是在這個 repository 裡建立、在 Isaac Lab 的 Python 裡執行的環境。
+`assets/` 則依種類分成 `robots/`（手臂）、`objects/`（麻將牌、托盤、牌架、側面相機）和 `scenes/`（燈箱）。
 
 | 部分         | 目錄                                                                      | 從這裡開始                                                                                                                         | 執行環境                                                        |
 | ------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | Policy 訓練  | `src/`、`conf/`、`tests/`                                                 | `src/train.py`、`scripts/train_lerobot.sh`                                                                                         | 根目錄的 uv 專案，Python 3.12                                   |
-| 麻將燈箱     | `src/env/lightbox/`、`src/env/mahjong/`、`assets/`、`scripts/`、`docker/` | [src/env/lightbox](src/env/lightbox/README_zh_hant.md)、[assets/lightbox](assets/lightbox/README_zh_hant.md)                       | 好幾種 interpreter，見下表                                      |
+| 麻將燈箱     | `src/env/lightbox/`、`src/env/mahjong/`、`assets/`、`scripts/`、`docker/` | [src/env/lightbox](src/env/lightbox/README_zh_hant.md)、[assets/scenes/lightbox](assets/scenes/lightbox/README_zh_hant.md)         | 好幾種 interpreter，見下表                                      |
 | 課程         | `courses/`                                                                | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md) | 各子專案自己的 `pyproject.toml` 或 container，見各自的 README   |
 | 雲端基礎設施 | `skypilot/`、`.github/workflows/`                                         | [在雲端 GPU 上測試](#用-skypilot-在雲端-gpu-上測試)、[skypilot/isaac](skypilot/isaac/README_zh_hant.md)                            | 根目錄 uv 專案裡的 SkyPilot CLI；image 在 GitHub Actions 上建置 |
 
@@ -41,7 +42,7 @@
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/env/lightbox/`、`src/env/mahjong/`                             | Isaac Lab 的 venv，Python 3.12（Isaac Lab 要求 `>=3.12,<3.13`），以 `python -m env.<module>` 執行並設定 `PYTHONPATH=src`：在 CPU 上用下面的 Docker image，在雲端 GPU 上用 `skypilot/isaaclab/lab.yaml` |
 | `scripts/` 裡有 PEP 723 header 的檔案，例如 `build_lightbox.py`     | `uv run scripts/<name>.py`，Python 3.13                                                                                                                                                                |
-| 其他的 `scripts/*mahjong*.py`、`scripts/render_lightbox_blender.py` | Blender 內建的 Python，或用 `scripts/requirements-mahjong.txt` 建立的隔離 Python 3.13 環境；見 [assets/mahjong](assets/mahjong/README_zh_hant.md)                                                      |
+| 其他的 `scripts/*mahjong*.py`、`scripts/render_lightbox_blender.py` | Blender 內建的 Python，或用 `scripts/requirements-mahjong.txt` 建立的隔離 Python 3.13 環境；見 [assets/objects/mahjong](assets/objects/mahjong/README_zh_hant.md)                                      |
 | `scripts/render_replay_isaac_sim.py`                                | Isaac Sim 的 `/isaac-sim/python.sh`，透過 `skypilot/render_replay.yaml` 執行                                                                                                                           |
 
 ## 用 Docker 在本機測試（CPU，Newton）

@@ -1,5 +1,5 @@
 # Existing, tested extraction and mesh-preparation environment, Python 3.13.
-# Blender 5.2.0 and zstd 1.5.7 are separate tools; see assets/mahjong/README.md.
+# Blender 5.2.0 and zstd 1.5.7 are separate tools; see assets/objects/mahjong/README.md.
 numpy==2.2.6
 Pillow==12.3.0
 scipy==1.18.1

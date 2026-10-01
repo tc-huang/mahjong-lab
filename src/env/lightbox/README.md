@@ -4,7 +4,7 @@ English | [繁體中文](README_zh_hant.md)
 
 The SO-101 mahjong light box: an arm in an open-front light box, with a foam
 pad, mahjong tiles, placement trays and a mahjong rack. The scenes and the
-design behind them are in [`assets/lightbox`](../../../assets/lightbox/README.md);
+design behind them are in [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md);
 this directory holds the code that simulates them, in two packages:
 
 | Package     | Runs on                                               | Contents                                                                                                                                                          |
@@ -26,8 +26,8 @@ set this up.
 > With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
 > checks in both packages currently fail and the scripted policies miss their
 > grasps. The policies need targets that make up for the sag; see
-> [Effect](../../../assets/so100_follower/README.md#effect) in
-> `assets/so100_follower`.
+> [Effect](../../../assets/robots/so100_follower/README.md#effect) in
+> `assets/robots/so100_follower`.
 
 ## Newton modules
 
@@ -42,7 +42,7 @@ set this up.
 | `env.lightbox.newton.record`                                               | record rigid body poses for `scripts/build_replay_stage.py` to replay           |
 
 Each policy module opens a viewer by default and runs scored episodes with
-`--headless`; [`assets/lightbox`](../../../assets/lightbox/README.md) describes
+`--headless`; [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md) describes
 each policy and its results. The `*_view.sh` wrappers in
 `docker/isaaclab-newton-cpu/` start the viewers.
 
@@ -56,7 +56,7 @@ each policy and its results. The `*_view.sh` wrappers in
 
 - Importing `env.lightbox.isaaclab` registers the tasks.
 - `scripts/build_lightbox.py` writes the assets and the layout to
-  `assets/lightbox/lab/` (`build_lab()`); do not edit them by hand.
+  `assets/scenes/lightbox/lab/` (`build_lab()`); do not edit them by hand.
 - The action is the six joints' absolute position targets, in the order
   `shoulder_pan` to `gripper`. Control runs at 60 Hz and physics at 240 Hz, as
   in the `newton/` modules.

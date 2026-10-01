@@ -29,6 +29,8 @@ Usage:
     uv run scripts/build_c920.py
 """
 
+from pathlib import Path
+
 import manifold3d as mf
 from build_so101_vinmooog import (
     SEGMENTS,
@@ -38,8 +40,9 @@ from build_so101_vinmooog import (
     save,
     watertight,
 )
-from build_trays import OUT_DIR
 from pxr import Gf, UsdShade
+
+OUT_DIR = Path(__file__).resolve().parents[1] / "assets/objects/c920"
 
 # Millimeters.
 WIDTH, HEIGHT, DEPTH = 94.0, 29.0, 24.0  # Logitech's; depth with the lens

@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、麻將牌、放置托盤和麻將牌架。場景本身和背後的設計考量見 [`assets/lightbox`](../../../assets/lightbox/README_zh_hant.md)；這個目錄放的是模擬它們的程式碼，分成兩個套件：
+SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、麻將牌、放置托盤和麻將牌架。場景本身和背後的設計考量見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)；這個目錄放的是模擬它們的程式碼，分成兩個套件：
 
 | 套件        | 執行環境                                               | 內容                                                                                                                                                |
 | ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,7 +14,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 所有程式都在 Isaac Lab 的 Python 3.12 venv 裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`docker/isaaclab-newton-cpu/` 裡的 wrapper 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
-> 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/so100_follower` 的[影響](../../../assets/so100_follower/README_zh_hant.md#影響)一節。
+> 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so100_follower` 的[影響](../../../assets/robots/so100_follower/README_zh_hant.md#影響)一節。
 
 ## Newton 模組
 
@@ -28,7 +28,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
 | `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/build_replay_stage.py` 重播              |
 
-每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/lightbox`](../../../assets/lightbox/README_zh_hant.md)。`docker/isaaclab-newton-cpu/` 裡的 `*_view.sh` 會啟動這些 viewer。
+每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`docker/isaaclab-newton-cpu/` 裡的 `*_view.sh` 會啟動這些 viewer。
 
 ## Isaac Lab 任務
 
@@ -39,7 +39,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `Mahjong-Sequence-SO101-v0` | `scene_sequence.usda` | 一萬、二萬、三萬依序排進架子 |
 
 - import `env.lightbox.isaaclab` 時就會註冊這些任務。
-- 資產和配置由 `scripts/build_lightbox.py` 產生到 `assets/lightbox/lab/`（`build_lab()`），不要手改。
+- 資產和配置由 `scripts/build_lightbox.py` 產生到 `assets/scenes/lightbox/lab/`（`build_lab()`），不要手改。
 - Action 是 6 個關節的絕對位置目標，順序是 `shoulder_pan` 到 `gripper`；控制 60 Hz、物理 240 Hz，和 `newton/` 的模組相同。
 
 ## 選項

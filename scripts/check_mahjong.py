@@ -13,7 +13,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "assets/mahjong",
+        default=Path(__file__).resolve().parents[1] / "assets/objects/mahjong",
     )
     asset = parser.parse_args().output / "red_zhong.usdc"
     stage = Usd.Stage.Open(str(asset))

@@ -15,7 +15,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "assets/mahjong",
+        default=Path(__file__).resolve().parents[1] / "assets/objects/mahjong",
     )
     args = parser.parse_args()
     root = args.output

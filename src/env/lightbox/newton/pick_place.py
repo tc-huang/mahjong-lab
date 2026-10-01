@@ -1,4 +1,4 @@
-"""Scripted pick-and-place policy for assets/lightbox/scene.usda.
+"""Scripted pick-and-place policy for assets/scenes/lightbox/scene.usda.
 
 Each episode drops the mahjong tile at a random position and yaw on the
 reachable part of the foam pad. The policy reads the tile and tray poses from

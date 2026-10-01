@@ -7,7 +7,7 @@
 )
 
 def Xform "Mahjong" (
-    prepend references = @../../mahjong/tiles/characters_2.usda@
+    prepend references = @../../../objects/mahjong/tiles/dragon_green.usda@
 )
 {
     over "Collision"

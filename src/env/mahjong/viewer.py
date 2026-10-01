@@ -64,7 +64,7 @@ def main():
     args = parser.parse_args()
     wp.init()
     wp.set_device("cpu")
-    assets = ROOT / "assets/mahjong"
+    assets = ROOT / "assets/objects/mahjong"
     asset = (
         assets
         / {

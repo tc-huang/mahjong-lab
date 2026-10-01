@@ -1,7 +1,7 @@
 """The light box layout of the rack tasks, as scripts/build_lightbox.py lays out the scenes.
 
 Isaac Lab spawns the static scene, the arm and the tiles as separate assets
-(assets/lightbox/lab/). Where they go, and the task, come from the scene USDs
+(assets/scenes/lightbox/lab/). Where they go, and the task, come from the scene USDs
 that the Newton examples load too, so both share one layout. build_lightbox
 writes them to lab/layout.json: Isaac Lab builds its configs before Kit
 starts, so this module must not import pxr.
@@ -13,7 +13,7 @@ from functools import cache
 
 from env.paths import ROOT
 
-LIGHTBOX = ROOT / "assets/lightbox"
+LIGHTBOX = ROOT / "assets/scenes/lightbox"
 LAB_ASSETS = LIGHTBOX / "lab"
 
 
@@ -42,7 +42,7 @@ def _data() -> dict:
 
 
 def tile_name(path: str) -> str:
-    """The name of a scene's tile prim, as in assets/lightbox/lab/tile_<name>.usda."""
+    """The name of a scene's tile prim, as in assets/scenes/lightbox/lab/tile_<name>.usda."""
     return _data()["tile_names"][path]
 
 

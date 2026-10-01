@@ -100,7 +100,7 @@ def Xform "Scene"
     }
 
     def Xform "SO101" (
-        prepend references = @../so100_follower/so101_vinmooog.usda@
+        prepend references = @../../robots/so100_follower/so101_vinmooog.usda@
     )
     {
         double3 xformOp:translate = (-0.2526349992400408, 0, 0.6073999999999997)
@@ -216,7 +216,7 @@ def Xform "Scene"
     }
 
     def Xform "Mahjong" (
-        prepend references = @../mahjong/red_zhong.usdc@
+        prepend references = @../../objects/mahjong/red_zhong.usdc@
     )
     {
         float xformOp:rotateZ = -90
@@ -230,7 +230,7 @@ def Xform "Scene"
     }
 
     def Xform "Mahjong2" (
-        prepend references = @../mahjong/tiles/dragon_green.usda@
+        prepend references = @../../objects/mahjong/tiles/dragon_green.usda@
     )
     {
         float xformOp:rotateZ = -90
@@ -244,7 +244,7 @@ def Xform "Scene"
     }
 
     def Xform "Rack" (
-        prepend references = @./rack.usda@
+        prepend references = @../../objects/rack/rack.usda@
     )
     {
         double3 xformOp:translate = (-0.10588297412753107, 0, 0.605)
@@ -283,7 +283,7 @@ def Xform "Scene"
     }
 
     def Xform "C920" (
-        prepend references = @./c920.usda@
+        prepend references = @../../objects/c920/c920.usda@
     )
     {
         matrix4d xformOp:transform = ( (-1, -0, 0, 0), (0, -0.8064049958557056, 0.5913636636275174, 0), (-0, 0.5913636636275174, 0.8064049958557056, 0), (0.006200300759959226, 0.24, 0.905, 1) )

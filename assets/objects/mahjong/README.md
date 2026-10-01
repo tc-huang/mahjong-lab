@@ -140,7 +140,7 @@ from isaaclab.assets import RigidObjectCfg
 
 tile_cfg = RigidObjectCfg(
     prim_path="{ENV_REGEX_NS}/Mahjong",
-    spawn=sim_utils.UsdFileCfg(usd_path="/absolute/path/to/assets/mahjong/red_zhong.usdc"),
+    spawn=sim_utils.UsdFileCfg(usd_path="/absolute/path/to/assets/objects/mahjong/red_zhong.usdc"),
     init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 0.0085)),
 )
 ```
@@ -201,7 +201,7 @@ The last rebuild used Python 3.13.13 from `main/.venv`, from before the root
 project moved to Python 3.12, and Blender's bundled Python.
 
 Run the entry point below from the repository root. The output defaults to
-`assets/mahjong`, where it rebuilds the generated files of the same name; pass
+`assets/objects/mahjong`, where it rebuilds the generated files of the same name; pass
 `--output /absolute/path/to/empty-output` to verify in a separate empty
 directory without touching the official assets. A full run takes about 2 to 5
 minutes, with Blender limited to 2 CPUs. Confirm through the environment's

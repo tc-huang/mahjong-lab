@@ -9,7 +9,7 @@ from PIL import Image, ImageFilter
 
 
 def main():
-    source_root = Path(__file__).resolve().parents[1] / "assets/mahjong"
+    source_root = Path(__file__).resolve().parents[1] / "assets/objects/mahjong"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=source_root)
     root = parser.parse_args().output

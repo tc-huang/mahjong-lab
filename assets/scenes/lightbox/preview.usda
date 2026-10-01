@@ -14,7 +14,7 @@ def Xform "Scene" (
 )
 {
     def Xform "SeatedTile" (
-        prepend references = @../mahjong/red_zhong.usdc@
+        prepend references = @../../objects/mahjong/red_zhong.usdc@
     )
     {
         float xformOp:rotateZ = -90

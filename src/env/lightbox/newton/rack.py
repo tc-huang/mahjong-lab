@@ -1,6 +1,6 @@
 """Scripted policy that sets two mahjong tiles up in the rack as a hand.
 
-assets/lightbox/scene_rack.usda has a red dragon, a green dragon and the rack
+assets/scenes/lightbox/scene_rack.usda has a red dragon, a green dragon and the rack
 from scripts/build_rack.py just off the foam pad's near edge. Each episode
 drops both tiles face up at random on the reachable part of the pad. For each
 tile in the order of the scene's tile_rack customLayerData, left to right as
@@ -63,21 +63,21 @@ from env.lightbox.newton.stand_tile import GRIPPER_EMPTY, StandTilePolicy
 # --max-seconds, and the viewer's title and pad note.
 TASKS = {
     "rack": (
-        ROOT / "assets/lightbox/scene_rack.usda",
+        ROOT / "assets/scenes/lightbox/scene_rack.usda",
         "tile_rack",
         90.0,
         "SO-101 rack a hand | Newton CPU",
         "A4 黑色泡棉墊 2 mm，紅中與青發每回合隨機擺放，要依序立進墊子前緣外的麻將架、靠左排齊",
     ),
     "pick": (
-        ROOT / "assets/lightbox/scene_pick.usda",
+        ROOT / "assets/scenes/lightbox/scene_pick.usda",
         "tile_pick",
         60.0,
         "SO-101 pick one into the rack | Newton CPU",
         "A4 黑色泡棉墊 2 mm，一萬、二萬、三萬、二筒、二索每回合隨機擺放，只把二萬立進麻將架、靠左",
     ),
     "sequence": (
-        ROOT / "assets/lightbox/scene_sequence.usda",
+        ROOT / "assets/scenes/lightbox/scene_sequence.usda",
         "tile_sequence",
         130.0,
         "SO-101 rack a sequence | Newton CPU",

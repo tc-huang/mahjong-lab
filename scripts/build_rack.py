@@ -36,11 +36,11 @@ Usage:
 """
 
 import math
+from pathlib import Path
 
 import manifold3d as mf
 import numpy as np
 from build_trays import (
-    OUT_DIR,
     PLA_BLACK_ROUGHNESS,
     PLA_BLACK_SRGB,
     PLA_DENSITY,
@@ -50,6 +50,8 @@ from build_trays import (
     write_stl,
 )
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
+
+OUT_DIR = Path(__file__).resolve().parents[1] / "assets/objects/rack"
 
 NAME = "rack"
 # Millimeters and degrees from here on, except in the USD writer.

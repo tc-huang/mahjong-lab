@@ -1,4 +1,4 @@
-"""Scripted policy that stands the mahjong tile up in assets/lightbox/scene_stand.usda.
+"""Scripted policy that stands the mahjong tile up in assets/scenes/lightbox/scene_stand.usda.
 
 Each episode drops the tile face up at a random position and yaw on the
 reachable part of the foam pad. The policy grasps it top-down across its
@@ -47,7 +47,7 @@ from env.lightbox.newton.pick_place import (
 )
 from env.lightbox.newton.scene import FRAME_DT, ROOT, Sim, open_scene, rotation
 
-SCENE_STAND = ROOT / "assets/lightbox/scene_stand.usda"
+SCENE_STAND = ROOT / "assets/scenes/lightbox/scene_stand.usda"
 # How far the tile leans away from the arm when it is let go. The set-down
 # pose solves from about 20 degrees at the target; much past that, the
 # jaws opening can tip the tile over its outer edge.

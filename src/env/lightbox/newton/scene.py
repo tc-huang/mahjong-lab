@@ -1,4 +1,4 @@
-"""Simulate assets/lightbox/scene.usda with Newton's MuJoCo solver and show it in Viser.
+"""Simulate assets/scenes/lightbox/scene.usda with Newton's MuJoCo solver and show it in Viser.
 
 The SO-101 holds its zero pose with the MuJoCo actuators from its USD, the
 mahjong tile rests on the foam pad, and a static placement tray sits beside
@@ -25,9 +25,9 @@ from trimesh.visual.material import PBRMaterial
 from env.mahjong.viewer import MahjongViewer
 from env.paths import ROOT
 
-SCENE = ROOT / "assets/lightbox/scene.usda"
+SCENE = ROOT / "assets/scenes/lightbox/scene.usda"
 # SCENE plus a second tile seated in the tray, for the viewer only.
-PREVIEW = ROOT / "assets/lightbox/preview.usda"
+PREVIEW = ROOT / "assets/scenes/lightbox/preview.usda"
 # Camera (position, look-at); keep in sync with scripts/render_lightbox_blender.py.
 VIEWS = {
     "全景": ((-2.3, -1.05, 1.45), (0.0, 0.0, 0.6)),
@@ -509,7 +509,7 @@ def make_viewer(stage, sim, port, label, pad_note):
     model.shape_color.assign(srgb_to_linear(model.shape_color.numpy()))
     # Newton's textured meshes reach viser as fully metallic and render black;
     # this viewer makes them dielectric and restores the tiles' ink roughness.
-    viewer = MahjongViewer(ROOT / "assets/mahjong", port=port, label=label)
+    viewer = MahjongViewer(ROOT / "assets/objects/mahjong", port=port, label=label)
     glow_diffuser(model, viewer._server, stage)
     viewer.set_model(model)
     assert viewer.painted_mesh_count > 0, "tile face kept the metallic default"
@@ -560,7 +560,7 @@ def make_viewer(stage, sim, port, label, pad_note):
         )
         + "手臂 3D 列印件：Bambu PLA Basic Gold (10401) `#E4BD68`\n\n"
         "瀏覽器畫面有 ACES tone mapping，顏色僅供參考；"
-        "準色預覽見 `assets/lightbox/preview.jpg`。"
+        "準色預覽見 `assets/scenes/lightbox/preview.jpg`。"
     )
     return viewer
 

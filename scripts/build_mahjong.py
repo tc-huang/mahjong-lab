@@ -33,7 +33,7 @@ GREEN = linear_color(BACK_SRGB)
 def parse_args():
     """Parse arguments following Blender's argument separator."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("assets/mahjong"))
+    parser.add_argument("--output", type=Path, default=Path("assets/objects/mahjong"))
     parser.add_argument("--mesh-dir", type=Path, default=RECESS_CACHE)
     parser.add_argument("--height-mm", type=float, default=29.0)
     parser.add_argument("--width-mm", type=float, default=22.0)

@@ -50,23 +50,21 @@ should, then drops the tile into each tray on and off target and asserts the
 outcome of `tile_seated()`. Pass `--tray round_5mm` to the viewer to show the
 round tray.
 
-| File                  | Contents                                                                                             |
-| --------------------- | ---------------------------------------------------------------------------------------------------- |
-| `lightbox.usda`       | five rigid white PP boards and the tube light                                                        |
-| `foam_pad.usda`       | an A4 (29.7 × 21 cm), 2 mm black foam sheet                                                          |
-| `scene.usda`          | a stand, the box on it, the arm, the pad, one red dragon tile, a tray, and two cameras               |
-| `preview.usda`        | `scene.usda` plus a second tile seated in the tray; the previews load it, training uses `scene.usda` |
-| `scene_stand.usda`    | `scene.usda` without the tray, for standing the tile up; the pad stays where it is                   |
-| `scene_hand.usda`     | `scene_stand.usda` plus a green dragon, for standing both up side by side                            |
-| `scene_rack.usda`     | `scene_hand.usda` plus the mahjong rack, for setting both up in it as a hand                         |
-| `scene_pick.usda`     | the rack and five tiles on the pad, for setting the 2 of characters alone in the rack                |
-| `scene_sequence.usda` | `scene_pick.usda`'s layout, for setting the 1, 2 and 3 of characters in the rack in that order       |
-| `preview_rack.usda`   | `scene_rack.usda` with both tiles in the rack, for the rack's previews                               |
-| `tray_*.stl`          | printable trays, in millimeters                                                                      |
-| `tray_*.usda`         | the same trays for simulation                                                                        |
-| `rack.stl`            | the printable mahjong rack, in millimeters                                                           |
-| `c920.usda`           | a Logitech C920 webcam, drawn by `scripts/build_c920.py`, for the side camera                        |
-| `rack.usda`           | the same rack for simulation                                                                         |
+| File                                   | Contents                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `lightbox.usda`                        | five rigid white PP boards and the tube light                                                        |
+| `foam_pad.usda`                        | an A4 (29.7 × 21 cm), 2 mm black foam sheet                                                          |
+| `scene.usda`                           | a stand, the box on it, the arm, the pad, one red dragon tile, a tray, and two cameras               |
+| `preview.usda`                         | `scene.usda` plus a second tile seated in the tray; the previews load it, training uses `scene.usda` |
+| `scene_stand.usda`                     | `scene.usda` without the tray, for standing the tile up; the pad stays where it is                   |
+| `scene_hand.usda`                      | `scene_stand.usda` plus a green dragon, for standing both up side by side                            |
+| `scene_rack.usda`                      | `scene_hand.usda` plus the mahjong rack, for setting both up in it as a hand                         |
+| `scene_pick.usda`                      | the rack and five tiles on the pad, for setting the 2 of characters alone in the rack                |
+| `scene_sequence.usda`                  | `scene_pick.usda`'s layout, for setting the 1, 2 and 3 of characters in the rack in that order       |
+| `preview_rack.usda`                    | `scene_rack.usda` with both tiles in the rack, for the rack's previews                               |
+| [`objects/tray/`](../../objects/tray/) | the printable trays (STL, in millimeters) and the same trays for simulation                          |
+| [`objects/rack/`](../../objects/rack/) | the printable mahjong rack (STL, in millimeters) and the same rack for simulation                    |
+| [`objects/c920/`](../../objects/c920/) | a Logitech C920 webcam, drawn by `scripts/build_c920.py`, for the side camera                        |
 
 Frame: `lightbox.usda` and `foam_pad.usda` have their origin at the center of
 their underside; `scene.usda` has it on the floor under the center of the
@@ -80,14 +78,14 @@ z = 0.605 m.
 | Light box | on the stand; 90 (y) × 55 (x) × 61 (z) cm outside, 5 mm boards, open front                                                                                                               | static; no collider on the top           |
 | SO-101    | middle of the open long edge, base plate's rear edge flush with it (the driver board mount overhangs 8.6 mm), facing +x                                                                  | its own fixed joint and MuJoCo actuators |
 | Foam pad  | landscape, centered on the arm, its near edge 5 mm beyond the tray even with the tray jittered toward it                                                                                 | static                                   |
-| Mahjong   | `assets/mahjong/red_zhong.usdc`, center of the pad, glyph reading from the arm                                                                                                           | rigid body, box collider (see below)     |
+| Mahjong   | `assets/objects/mahjong/red_zhong.usdc`, center of the pad, glyph reading from the arm                                                                                                   | rigid body, box collider (see below)     |
 | Tray      | 12 cm in front of the arm base, centered on it, square to the box with the pocket's long axis along x; variant set `tray` picks the pocket                                               | static (see below)                       |
 | Rack      | `scene_rack.usda`, `scene_pick.usda` and `scene_sequence.usda` only: centered on the arm, groove along y, its back 5 mm short of the pad's near edge, 9.4 to 12.2 cm from `shoulder_pan` | static                                   |
 
 The arm's position is computed from the bounding box of its base link, so the
 base plate rests on the box floor instead of sinking 2.4 mm into it.
 
-The arm is [`assets/so100_follower`](../so100_follower/README.md): the SO-101
+The arm is [`assets/robots/so100_follower`](../../robots/so100_follower/README.md): the SO-101
 as set up here, with a Vinmooog webcam on The Robot Studio's wrist mount for
 it instead of Menagerie's camera mount. The scripted policies below were
 tuned on Menagerie's mount; with the webcam, each passed 20 of 20 episodes
@@ -366,7 +364,7 @@ are in `customData["camera"]`.
 - **Wrist camera.** The Vinmooog webcam, mounted upside down, so the jaws
   show at the bottom of the image. The focal length, 3.6 mm, is the
   listing's; the sensor size is a guess. See
-  [`assets/so100_follower`](../so100_follower/README.md) to calibrate it.
+  [`assets/robots/so100_follower`](../../robots/so100_follower/README.md) to calibrate it.
 - **Side camera.** A Logitech C920. Logitech gives a 3.67 mm focal length
   and, at 1080p, a 70.42 by 43.3 degree field of view (source: [C920
   Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications),
@@ -546,7 +544,7 @@ own simulation, so a seed replays the same.
 ## A hand of two
 
 `scene_hand.usda` is `scene_stand.usda` plus a green dragon,
-`assets/mahjong/tiles/dragon_green.usda`, at `/Scene/Mahjong2`. Its
+`assets/objects/mahjong/tiles/dragon_green.usda`, at `/Scene/Mahjong2`. Its
 `customLayerData["tile_hand"]` holds the task: stand both tiles in a row
 centered on the stand target, like a hand, glyphs upright and facing the arm,
 in `order` from the arm's left: red dragon, green dragon. `tiles_in_hand()` in
@@ -633,7 +631,7 @@ episode the red dragon toppled after it was stood up and was stood up again.
 `scene_pick.usda` and `scene_sequence.usda` are the rack task with more tiles
 on the pad than go into the rack: the rack, and under `/Scene/Tiles` the 1, 2
 and 3 of characters (一萬, 二萬, 三萬), the 2 of dots (二筒) and the 2 of
-bamboo (二索), from `assets/mahjong/tiles`. The decoys share the
+bamboo (二索), from `assets/objects/mahjong/tiles`. The decoys share the
 targets' suit or rank, so telling them apart takes reading both. Their
 `customLayerData["tile_pick"]` and `["tile_sequence"]` are `tile_rack` plus
 `tiles`, every tile on the pad, with `order` naming only the ones to set in

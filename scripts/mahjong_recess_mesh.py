@@ -1,6 +1,6 @@
 """Join photo-derived recessed patches to tile bodies and author USD overrides.
 
-Artwork-derived meshes use CC-BY-SA-4.0; see assets/mahjong/ARTWORK_NOTICE.md.
+Artwork-derived meshes use CC-BY-SA-4.0; see assets/objects/mahjong/ARTWORK_NOTICE.md.
 """
 
 import bmesh

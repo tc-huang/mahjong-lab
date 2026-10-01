@@ -42,11 +42,13 @@ no Python imports, and each runs on its own interpreter.
 environments. `src/env/` holds one package per environment: `pusht/` wraps a
 Gymnasium environment for training, while `lightbox/` and `mahjong/` are built
 in this repository and run in Isaac Lab's Python.
+`assets/` is split by kind instead: `robots/` (the arm), `objects/` (mahjong
+tiles, trays, the rack, the side camera) and `scenes/` (the light box).
 
 | Part                 | Directories                                                               | Start with                                                                                                         | Runs on                                                                   |
 | -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | Policy training      | `src/`, `conf/`, `tests/`                                                 | `src/train.py`, `scripts/train_lerobot.sh`                                                                         | The root uv project, Python 3.12                                          |
-| Mahjong light box    | `src/env/lightbox/`, `src/env/mahjong/`, `assets/`, `scripts/`, `docker/` | [src/env/lightbox](src/env/lightbox/README.md), [assets/lightbox](assets/lightbox/README.md)                       | Several interpreters; see below                                           |
+| Mahjong light box    | `src/env/lightbox/`, `src/env/mahjong/`, `assets/`, `scripts/`, `docker/` | [src/env/lightbox](src/env/lightbox/README.md), [assets/scenes/lightbox](assets/scenes/lightbox/README.md)         | Several interpreters; see below                                           |
 | Courses              | `courses/`                                                                | [sim-to-real-so-101](courses/sim-to-real-so-101/README.md), [isaac-sim-basics](courses/isaac-sim-basics/README.md) | Each subproject's own `pyproject.toml` or container; see its README       |
 | Cloud infrastructure | `skypilot/`, `.github/workflows/`                                         | [Test on cloud GPUs](#test-on-cloud-gpus-with-skypilot), [skypilot/isaac](skypilot/isaac/README.md)                | The SkyPilot CLI from the root uv project; images build on GitHub Actions |
 
@@ -56,7 +58,7 @@ The mahjong light box code runs on these interpreters:
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/env/lightbox/`, `src/env/mahjong/`                                | Isaac Lab's venv, Python 3.12 (Isaac Lab requires `>=3.12,<3.13`), as `python -m env.<module>` with `PYTHONPATH=src`: the Docker image below on a CPU, `skypilot/isaaclab/lab.yaml` on a cloud GPU |
 | `scripts/` files with a PEP 723 header, such as `build_lightbox.py`    | `uv run scripts/<name>.py`, Python 3.13                                                                                                                                                            |
-| The other `scripts/*mahjong*.py`, `scripts/render_lightbox_blender.py` | Blender's bundled Python, or an isolated Python 3.13 environment from `scripts/requirements-mahjong.txt`; see [assets/mahjong](assets/mahjong/README.md)                                           |
+| The other `scripts/*mahjong*.py`, `scripts/render_lightbox_blender.py` | Blender's bundled Python, or an isolated Python 3.13 environment from `scripts/requirements-mahjong.txt`; see [assets/objects/mahjong](assets/objects/mahjong/README.md)                           |
 | `scripts/render_replay_isaac_sim.py`                                   | Isaac Sim's `/isaac-sim/python.sh`, through `skypilot/render_replay.yaml`                                                                                                                          |
 
 ## Test locally with Docker (CPU, Newton)

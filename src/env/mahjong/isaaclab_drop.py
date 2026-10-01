@@ -25,7 +25,7 @@ def main():
     ground.func("/World/Ground", ground)
     light = sim_utils.DomeLightCfg(intensity=2000.0)
     light.func("/World/Light", light)
-    asset = ROOT / "assets/mahjong/red_zhong.usdc"
+    asset = ROOT / "assets/objects/mahjong/red_zhong.usdc"
     tile = RigidObject(
         RigidObjectCfg(
             prim_path="/World/Mahjong",

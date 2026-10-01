@@ -15,7 +15,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "assets/mahjong",
+        default=Path(__file__).resolve().parents[1] / "assets/objects/mahjong",
     )
     root = parser.parse_args().output
     manifest = json.loads((root / "manifest.json").read_text())

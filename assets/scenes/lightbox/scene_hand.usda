@@ -2,6 +2,19 @@
 (
     customLayerData = {
         double table_top_z_m = 0.605
+        dictionary tile_hand = {
+            double height_tolerance_m = 0.002
+            double max_depth_offset_m = 0.004
+            double max_face_yaw_error_deg = 20
+            double max_gap_m = 0.003
+            double max_position_error_m = 0.02
+            double max_relative_yaw_deg = 10
+            double max_tilt_deg = 10
+            string[] order = ["/Scene/Mahjong", "/Scene/Mahjong2"]
+            double standing_tile_center_z_m = 0.6214999999999999
+            double2 target_xy_m = (-0.0037996992400407825, 0)
+            double3 tile_size_m = (0.029, 0.022, 0.017)
+        }
     }
     defaultPrim = "Scene"
     kilogramsPerUnit = 1
@@ -87,7 +100,7 @@ def Xform "Scene"
     }
 
     def Xform "SO101" (
-        prepend references = @../so100_follower/so101_vinmooog.usda@
+        prepend references = @../../robots/so100_follower/so101_vinmooog.usda@
     )
     {
         double3 xformOp:translate = (-0.2526349992400408, 0, 0.6073999999999997)
@@ -203,11 +216,11 @@ def Xform "Scene"
     }
 
     def Xform "Mahjong" (
-        prepend references = @../mahjong/red_zhong.usdc@
+        prepend references = @../../objects/mahjong/red_zhong.usdc@
     )
     {
         float xformOp:rotateZ = -90
-        double3 xformOp:translate = (0.01856527558505533, 0, 0.6154999999999999)
+        double3 xformOp:translate = (0.01856527558505533, 0.04, 0.6154999999999999)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
 
         over "Collision"
@@ -216,33 +229,17 @@ def Xform "Scene"
         }
     }
 
-    def Xform "Tray" (
-        customData = {
-            dictionary tray_randomization = {
-                double2 x_range_m = (-0.1426349992400408, -0.1226349992400408)
-                double2 y_range_m = (-0.08, 0.08)
-                string yaw = "fixed at 0; the tray stays square to the box"
-            }
-        }
-        variants = {
-            string tray = "rect_5x3mm"
-        }
-        prepend variantSets = "tray"
+    def Xform "Mahjong2" (
+        prepend references = @../../objects/mahjong/tiles/dragon_green.usda@
     )
     {
-        double3 xformOp:translate = (-0.1326349992400408, 0, 0.605)
-        uniform token[] xformOpOrder = ["xformOp:translate"]
-        variantSet "tray" = {
-            "rect_5x3mm" (
-                prepend references = @./tray_rect_5x3mm.usda@
-            ) {
+        float xformOp:rotateZ = -90
+        double3 xformOp:translate = (0.01856527558505533, -0.04, 0.6154999999999999)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
 
-            }
-            "round_5mm" (
-                prepend references = @./tray_round_5mm.usda@
-            ) {
-
-            }
+        over "Collision"
+        {
+            uniform token physics:approximation = "boundingCube"
         }
     }
 
@@ -278,7 +275,7 @@ def Xform "Scene"
     }
 
     def Xform "C920" (
-        prepend references = @./c920.usda@
+        prepend references = @../../objects/c920/c920.usda@
     )
     {
         matrix4d xformOp:transform = ( (-1, -0, 0, 0), (0, -0.8064049958557056, 0.5913636636275174, 0), (-0, 0.5913636636275174, 0.8064049958557056, 0), (0.006200300759959226, 0.24, 0.905, 1) )

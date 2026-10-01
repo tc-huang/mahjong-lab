@@ -65,11 +65,13 @@ from pathlib import Path
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_DIR = ROOT / "assets/lightbox"
-SO101 = ROOT / "assets/so100_follower/so101_vinmooog.usda"
-MAHJONG = ROOT / "assets/mahjong/red_zhong.usdc"
-MAHJONG_FA = ROOT / "assets/mahjong/tiles/dragon_green.usda"
-RACK = OUT_DIR / "rack.usda"
+OUT_DIR = ROOT / "assets/scenes/lightbox"
+SO101 = ROOT / "assets/robots/so100_follower/so101_vinmooog.usda"
+MAHJONG = ROOT / "assets/objects/mahjong/red_zhong.usdc"
+MAHJONG_FA = ROOT / "assets/objects/mahjong/tiles/dragon_green.usda"
+OBJECTS = ROOT / "assets/objects"
+RACK = OBJECTS / "rack/rack.usda"  # scripts/build_rack.py
+TRAY_DIR = OBJECTS / "tray"  # scripts/build_trays.py
 
 # Outer dimensions in meters.
 LENGTH = 0.90
@@ -172,7 +174,7 @@ TILE_RACK = {
 # decoys share the targets' suit or rank, so picking the right one takes
 # reading both.
 SELECT_TILES = ("characters_1", "characters_2", "characters_3", "dots_2", "bamboo_2")
-TILES_DIR = ROOT / "assets/mahjong/tiles"
+TILES_DIR = ROOT / "assets/objects/mahjong/tiles"
 TILE_PATHS = {name: f"/Scene/Tiles/{name}" for name in SELECT_TILES}
 TILE_PICK = {
     **TILE_RACK,
@@ -242,7 +244,7 @@ SIDE_CAMERA = {
     "position_jitter_m": Gf.Vec3d(0.02, 0.02, 0.01),
     "rotation_jitter_rad": Gf.Vec3d(0.05, 0.05, 0.05),
 }
-C920 = OUT_DIR / "c920.usda"  # scripts/build_c920.py
+C920 = OBJECTS / "c920/c920.usda"  # scripts/build_c920.py
 STAND_SRGB_C920 = (0.30, 0.30, 0.30)
 STAND_POST = 0.015  # square section of the upright
 STAND_BASE = (0.07, 0.006)  # square base plate on the floor: side, thickness
@@ -488,12 +490,15 @@ def arm_footprint(arm):
     return footprint
 
 
+def reference_path(asset):
+    """asset as a reference from a layer in OUT_DIR: a path relative to it."""
+    relative = os.path.relpath(asset, OUT_DIR)
+    return relative if relative.startswith("..") else f"./{relative}"
+
+
 def add_reference(stage, path, asset, translate, yaw_deg=0.0):
     xform = UsdGeom.Xform.Define(stage, path)
-    relative = os.path.relpath(asset, OUT_DIR)
-    xform.GetPrim().GetReferences().AddReference(
-        relative if relative.startswith("..") else f"./{relative}"
-    )
+    xform.GetPrim().GetReferences().AddReference(reference_path(asset))
     xform.AddTranslateOp().Set(Gf.Vec3d(*translate))
     if yaw_deg:
         xform.AddRotateZOp().Set(yaw_deg)
@@ -631,7 +636,7 @@ def tray_half_length():
     """Largest half extent along x among the tray variants."""
     half = 0.0
     for name in TRAY_VARIANTS:
-        tray = Usd.Stage.Open(str(OUT_DIR / f"tray_{name}.usda"))
+        tray = Usd.Stage.Open(str(TRAY_DIR / f"tray_{name}.usda"))
         extent = UsdGeom.Mesh(tray.GetPrimAtPath("/Tray/Visual")).GetExtentAttr().Get()
         half = max(half, -extent[0][0], extent[1][0])
     return half
@@ -644,7 +649,9 @@ def add_tray(stage, center):
         variants.AddVariant(name)
         variants.SetVariantSelection(name)
         with variants.GetVariantEditContext():
-            tray.GetPrim().GetReferences().AddReference(f"./tray_{name}.usda")
+            tray.GetPrim().GetReferences().AddReference(
+                reference_path(TRAY_DIR / f"tray_{name}.usda")
+            )
     variants.SetVariantSelection(TRAY_VARIANTS[0])
     # Square to the box: the pocket's long axis along x, like the tile on the pad.
     tray.AddTranslateOp().Set(Gf.Vec3d(*center, TABLE_TOP))
@@ -764,8 +771,7 @@ def add_side_camera_body(stage, pose):
     camera's clip where its tripod screw goes. Both the stand and the camera,
     clip included, collide."""
     body = UsdGeom.Xform.Define(stage, "/Scene/C920")
-    relative = os.path.relpath(C920, OUT_DIR)
-    body.GetPrim().GetReferences().AddReference(f"./{relative}")
+    body.GetPrim().GetReferences().AddReference(reference_path(C920))
     body.AddTransformOp().Set(pose)
 
     UsdGeom.Xform.Define(stage, "/Scene/C920Stand")

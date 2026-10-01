@@ -16,6 +16,7 @@ import warp as wp
 
 from env.lightbox.newton.rack import TASKS, RackEpisode
 from env.lightbox.newton.scene import FRAME_DT, Sim, open_scene
+from env.paths import ROOT
 
 # Hold the finished scene this long after the policy is done.
 TAIL_SECONDS = 1.5
@@ -67,7 +68,7 @@ def main():
             poses=poses.astype(np.float32),
             fps=args.fps,
             ok=ok,
-            scene=str(scene.relative_to(scene.parents[2])),
+            scene=str(scene.relative_to(ROOT)),
         )
         print(
             f"episode {episode}: ok={ok} {len(poses)} frames "

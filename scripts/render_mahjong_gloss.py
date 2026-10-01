@@ -16,7 +16,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "assets/mahjong",
+        default=Path(__file__).resolve().parents[1] / "assets/objects/mahjong",
     )
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     root = parser.parse_args(argv).output.resolve()

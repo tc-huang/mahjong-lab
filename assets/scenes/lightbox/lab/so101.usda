@@ -7,7 +7,7 @@
 )
 
 def Xform "so101" (
-    prepend references = @../../so100_follower/so101_vinmooog.usda@
+    prepend references = @../../../robots/so100_follower/so101_vinmooog.usda@
 )
 {
     over "Materials"

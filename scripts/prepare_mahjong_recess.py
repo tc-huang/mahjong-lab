@@ -18,7 +18,7 @@ from PIL import Image
 from shapely.affinity import scale
 from shapely.geometry import Polygon, box
 
-ROOT = Path(__file__).resolve().parents[1] / "assets/mahjong"
+ROOT = Path(__file__).resolve().parents[1] / "assets/objects/mahjong"
 DEPTH_MM = 0.25
 RIM_WIDTH_MM = 0.10
 TOP_MM = 8.5

@@ -1,4 +1,4 @@
-"""Render color-true previews of assets/lightbox/preview.usda with Blender Cycles.
+"""Render color-true previews of assets/scenes/lightbox/preview.usda with Blender Cycles.
 
 Blender imports the tube's UsdLux RectLight in physical units (1 nit per unit
 intensity) and the room's DomeLight as the world strength. The view transform
@@ -23,7 +23,7 @@ from pxr import Usd
 
 ROOT = Path(__file__).resolve().parents[1]
 # scene.usda plus a tile seated in the tray; see scripts/build_lightbox.py.
-SCENE = ROOT / "assets/lightbox/preview.usda"
+SCENE = ROOT / "assets/scenes/lightbox/preview.usda"
 # Output name: (camera position, look-at point, focal length in mm).
 # Keep in sync with VIEWS in src/env/lightbox/newton/scene.py.
 VIEWS = {
@@ -35,7 +35,7 @@ VIEWS = {
 # Other tray variants: output name for the tray close-up.
 TRAY_VARIANTS = {"round_5mm": "preview_tray_round.jpg"}
 # scene_rack.usda with both tiles in the rack; see scripts/build_lightbox.py.
-RACK_SCENE = ROOT / "assets/lightbox/preview_rack.usda"
+RACK_SCENE = ROOT / "assets/scenes/lightbox/preview_rack.usda"
 RACK_VIEWS = {
     # From the arm's left: the stop, the glyphs and the low walls.
     "preview_rack.jpg": ((-0.20, 0.20, 0.76), (-0.105, 0.02, 0.622), 50),
@@ -44,7 +44,7 @@ RACK_VIEWS = {
 }
 # The five tiles of scene_pick.usda and scene_sequence.usda on the pad, and
 # the empty rack, framed as preview_pad.jpg.
-SEQUENCE_SCENE = ROOT / "assets/lightbox/scene_sequence.usda"
+SEQUENCE_SCENE = ROOT / "assets/scenes/lightbox/scene_sequence.usda"
 SEQUENCE_VIEWS = {"preview_sequence.jpg": VIEWS["preview_pad.jpg"]}
 
 

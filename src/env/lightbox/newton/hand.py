@@ -1,6 +1,6 @@
 """Scripted policy that stands two mahjong tiles up side by side, like a hand.
 
-assets/lightbox/scene_hand.usda has a red dragon and a green dragon. Each
+assets/scenes/lightbox/scene_hand.usda has a red dragon and a green dragon. Each
 episode drops both face up at random positions and yaws on the reachable part
 of the foam pad, clear of each other and of the row. The policy stands each up
 as stand_tile.py does, glyph facing the arm, then pushes the
@@ -43,7 +43,7 @@ from env.lightbox.newton.scene import (
 )
 from env.lightbox.newton.stand_tile import StandTilePolicy, tile_standing
 
-SCENE_HAND = ROOT / "assets/lightbox/scene_hand.usda"
+SCENE_HAND = ROOT / "assets/scenes/lightbox/scene_hand.usda"
 # Gap between the tiles' sides as the second one goes down. The moving jaw sits
 # in it and parts about 3 mm on release; at 10 mm it pushed the first tile.
 PLACE_GAP = 0.015

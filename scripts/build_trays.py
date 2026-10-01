@@ -40,13 +40,13 @@ import numpy as np
 import trimesh
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
-OUT_DIR = Path(__file__).resolve().parents[1] / "assets/lightbox"
+OUT_DIR = Path(__file__).resolve().parents[1] / "assets/objects/tray"
 
 # Millimeters from here on, except in the USD writer.
 TILE = (29.0, 22.0, 17.0)  # long, short, thickness; lying flat, face up
 # Sized to the SO-101's open-loop placement error (STS3215 backlash), not
 # print tolerance; asymmetric because a symmetric 5 mm let a 90-degree tile
-# drop in. See "Design rationale" in assets/lightbox/README.md.
+# drop in. See "Design rationale" in assets/scenes/lightbox/README.md.
 RECT_CLEARANCE = (5.0, 3.0)  # along, across the tile's long side
 ROUND_CLEARANCE = 5.0
 FLOOR = 3.0

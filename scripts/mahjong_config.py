@@ -1,13 +1,14 @@
 """Shared production palette, inventory and photo-derived crop coordinates.
 
 Artwork coordinates adapt Cangjie6's Mahjong_eg_TW.jpg, CC-BY-SA-4.0.
-See assets/mahjong/ARTWORK_NOTICE.md.
+See assets/objects/mahjong/ARTWORK_NOTICE.md.
 """
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "assets/mahjong"
-RECESS_CACHE = ROOT.parents[1] / "build/mahjong/recess_meshes"
+REPO = Path(__file__).resolve().parents[1]
+ROOT = REPO / "assets/objects/mahjong"
+RECESS_CACHE = REPO / "build/mahjong/recess_meshes"
 FACE = "#F3F3F1"
 BACK = "#6A8F50"
 RED = "#A12A33"
