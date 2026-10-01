@@ -24,7 +24,6 @@ set -euo pipefail
 readonly CLUSTER="${CLUSTER:-isaaclab}"
 readonly TASK_YAML=skypilot/isaaclab/lab.yaml
 readonly VIEWER=/Applications/TigerVNC.app/Contents/MacOS/vncviewer
-readonly VENV_PYTHON=/root/IsaacLab/.venv/bin/python
 
 err() {
   echo "[$(date +%H:%M:%S)] $*" >&2
@@ -67,16 +66,13 @@ viser() {
 
 gui() {
   [[ $# -gt 0 ]] || usage
-  # sky exec syncs the repo; gui.sh then runs the command on the VNC display,
-  # from the synced repo rather than gui.sh's default /workspace/isaaclab.
-  run -c pass
-  # The command line is meant to expand here, then run there.
-  # shellcheck disable=SC2029
-  ssh "${CLUSTER}" 'bash -s --' env -C /root/sky_workdir \
-    OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1 \
-    PYTHONPATH=/root/sky_workdir/src "${VENV_PYTHON}" "$@" \
-    <skypilot/isaac/gui.sh
-  err "Open it with: skypilot/isaaclab/lab.sh vnc"
+  err "Watch with: skypilot/isaaclab/lab.sh vnc. Ctrl-C only stops following;"
+  err "the job keeps running (sky queue ${CLUSTER}, sky logs ${CLUSTER} <id>)."
+  # A job rather than an SSH-started process, so it keeps the cluster from
+  # autostopping and leaves its log with SkyPilot.
+  # shellcheck disable=SC2046
+  sky exec "${CLUSTER}" $(sky_args) --workdir . "${TASK_YAML}" \
+    --env DISPLAY=:1 --env "CMD=$*"
 }
 
 vnc() {

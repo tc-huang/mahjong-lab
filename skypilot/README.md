@@ -53,5 +53,5 @@ Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the light
 box tasks run the same on a CPU and here.
 
 `isaac/gui.sh` starts a localhost-only VNC display on the cluster and runs an
-app on it. `isaac/README.md`, `isaaclab/lab.sh gui` and
-`courses/isaac-sim-basics/` all use it.
+app on it. `isaac/README.md` and `courses/isaac-sim-basics/` use it;
+`isaaclab/lab.sh gui` runs a SkyPilot job on the display `lab.yaml` starts.

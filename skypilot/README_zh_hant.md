@@ -35,4 +35,4 @@ sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
 
 `isaac/` 和 `isaaclab/` 的差別在 Isaac Lab 從哪裡來。`isaac/` 直接用 image 內附、位於 `/workspace/isaaclab` 的 Isaac Lab 2.3.2。`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。
 
-`isaac/gui.sh` 會在叢集上開一個只聽 localhost 的 VNC 畫面，並在上面執行 app。`isaac/README_zh_hant.md`、`isaaclab/lab.sh gui` 和 `courses/isaac-sim-basics/` 都用到它。
+`isaac/gui.sh` 會在叢集上開一個只聽 localhost 的 VNC 畫面，並在上面執行 app。`isaac/README_zh_hant.md` 和 `courses/isaac-sim-basics/` 用到它；`isaaclab/lab.sh gui` 則是在 `lab.yaml` 開好的畫面上跑 SkyPilot job。
