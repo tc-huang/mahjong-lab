@@ -18,7 +18,7 @@ resources:
   memory: 32+
   disk_size: 150
   use_spot: false
-  max_hourly_cost: 1.0
+  max_hourly_cost: 2.0
   autostop:
     idle_minutes: 20
     down: true
