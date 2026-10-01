@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+#
+# Train a LeRobot policy (ACT or PI0) on a local LeRobot v3 dataset with
+# lerobot-train. Arguments after the policy name are passed to lerobot-train
+# after the presets below, so they override them.
+#
+# Usage:
+#   scripts/train_lerobot.sh {act|pi0} [lerobot-train args...]
+#
+# Environment:
+#   DATASET_ROOT     LeRobot dataset directory
+#                    (default: dataset/so101_pick_place_sim)
+#   DATASET_REPO_ID  dataset id recorded in the run config
+#                    (default: local/<basename of DATASET_ROOT>)
+#   JOB_NAME         run name (default: <policy>_<dataset name>)
+#   OUTPUT_DIR       must not exist yet (default: outputs/lerobot/<JOB_NAME>)
+#   HF_TOKEN         PI0 only: Hugging Face token whose account has accepted
+#                    the google/paligemma-3b-pt-224 license (tokenizer).
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly REPO_ROOT
+
+err() {
+  echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
+}
+
+usage() {
+  sed -n '3,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+}
+
+main() {
+  if (($# < 1)); then
+    usage
+    exit 2
+  fi
+  local policy="$1"
+  shift
+
+  local dataset_root="${DATASET_ROOT:-${REPO_ROOT}/dataset/so101_pick_place_sim}"
+  if [[ ! -f "${dataset_root}/meta/info.json" ]]; then
+    err "no LeRobot dataset at ${dataset_root}"
+    exit 1
+  fi
+  local dataset_name
+  dataset_name="$(basename "${dataset_root}")"
+  local repo_id="${DATASET_REPO_ID:-local/${dataset_name}}"
+  local job_name="${JOB_NAME:-${policy}_${dataset_name}}"
+  local output_dir="${OUTPUT_DIR:-${REPO_ROOT}/outputs/lerobot/${job_name}}"
+
+  local -a preset
+  case "${policy}" in
+    act)
+      # LeRobot ACT defaults: ResNet-18 ImageNet backbone, 100-step chunks.
+      preset=(
+        --policy.type=act
+        --batch_size=8
+        --steps=100000
+      )
+      ;;
+    pi0)
+      # Fine-tune from the pi0 base checkpoint. Its 6-D state and action are
+      # zero-padded to 32-D inside the policy, and its missing third camera
+      # slot is masked, so the dataset keys can stay as they are. bfloat16
+      # plus gradient checkpointing fits batch 32 in a 48 GB GPU; on 24 GB
+      # add --policy.train_expert_only=true or lower --batch_size.
+      preset=(
+        --policy.type=pi0
+        --policy.pretrained_path=lerobot/pi0_base
+        --policy.dtype=bfloat16
+        --policy.gradient_checkpointing=true
+        --batch_size=32
+        --steps=20000
+      )
+      ;;
+    *)
+      err "unknown policy: ${policy} (expected act or pi0)"
+      usage
+      exit 2
+      ;;
+  esac
+
+  cd "${REPO_ROOT}"
+  exec uv run --no-dev lerobot-train \
+    --dataset.repo_id="${repo_id}" \
+    --dataset.root="${dataset_root}" \
+    --output_dir="${output_dir}" \
+    --job_name="${job_name}" \
+    --policy.push_to_hub=false \
+    --wandb.project=lerobot \
+    "${preset[@]}" \
+    "$@"
+}
+
+main "$@"

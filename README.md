@@ -71,6 +71,59 @@ uv run pytest
 sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
 ```
 
+### Train LeRobot ACT or PI0 on the SO-101 dataset
+
+`scripts/train_lerobot.sh` runs `lerobot-train` on the local LeRobot dataset in
+`dataset/so101_pick_place_sim` (written by `src/data/sim_to_lerobot.py`).
+Flags after the policy name override the presets in the script. Checkpoints go
+to `outputs/lerobot/<job name>/checkpoints/`.
+
+```sh
+scripts/train_lerobot.sh act
+scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
+scripts/train_lerobot.sh pi0 --wandb.enable=true
+```
+
+Local runs log to wandb only with `--wandb.enable=true`, which needs a one-time
+`uv run wandb login`.
+
+PI0 fine-tunes `lerobot/pi0_base` (14 GB download, Gemma license) and loads
+its tokenizer from the gated `google/paligemma-3b-pt-224`: accept that license
+on Hugging Face and set `HF_TOKEN`. The preset needs a 48 GB GPU; on 24 GB, add
+`--policy.train_expert_only=true` or lower `--batch_size`.
+
+> [!NOTE]
+> Only ACT has been run so far, as the two-step smoke test above. The PI0
+> preset passes `lerobot-train` argument parsing but has not trained yet, and
+> batch 32 fitting in 48 GB is an estimate. Start with a short run such as
+> `--steps=500` before a full one.
+
+Resume a run from its last checkpoint:
+
+```sh
+uv run lerobot-train --resume=true \
+  --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
+```
+
+On cloud GPUs, the dataset is uploaded through `file_mounts`, and the last
+checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. `.env`
+must define `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
+`TRAIN_ARGS`.
+
+```sh
+sky launch --secret-file .env -r skypilot/train_act.yaml
+sky launch --secret-file .env --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+```
+
+Clusters tear down after they go idle, so the wandb artifact is the only copy
+of a cloud checkpoint. Download it with the job name printed in the run log
+(also the wandb run name), then load it like a local checkpoint:
+
+```sh
+uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
+  <wandb entity>/lerobot/<job name>:latest
+```
+
 ### Run your own code on a dev cluster
 
 `skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs

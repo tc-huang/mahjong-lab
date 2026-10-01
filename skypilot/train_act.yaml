@@ -1,0 +1,64 @@
+# Train LeRobot ACT on the local SO-101 dataset with scripts/train_lerobot.sh.
+#   sky launch --secret-file .env -r skypilot/train_act.yaml
+# Extra lerobot-train flags go through TRAIN_ARGS:
+#   sky launch --secret-file .env --env TRAIN_ARGS="--steps=50000" -r ...
+resources:
+  cpus: 16+
+  memory: 24+
+  disk_size: 100
+  use_spot: false
+  max_hourly_cost: 1.0
+  autostop:
+    idle_minutes: 5
+    down: true
+  any_of:
+    - {infra: vast, accelerators: RTX3090:1}
+    - {infra: vast, accelerators: RTX4090:1}
+    - {infra: vast, accelerators: RTX5090:1}
+    - {infra: vast, accelerators: L40S:1}
+    - {infra: vast, accelerators: RTX5880-Ada:1}
+    - {infra: runpod, accelerators: RTXPRO4500:1}
+    - {infra: runpod, accelerators: RTXPRO4500-SE:1}
+
+envs:
+  POLICY: act
+  DATASET_ROOT: ~/datasets/so101_pick_place_sim
+  TRAIN_ARGS: ""
+
+workdir: .
+
+# /dataset/ is gitignored, so the workdir sync skips it.
+file_mounts:
+  ~/datasets/so101_pick_place_sim: ./dataset/so101_pick_place_sim
+
+secrets:
+  WANDB_API_KEY: null
+
+setup: |
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq libgl1 libglib2.0-0
+  uv sync --no-dev
+
+run: |
+  export PATH="$HOME/.local/bin:$PATH"
+  export DATASET_ROOT="${DATASET_ROOT/#\~/$HOME}"
+  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
+  # lerobot's own wandb artifact holds only the weights; the upload below
+  # also keeps the config and normalization stats needed to run the policy.
+  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
+  scripts/train_lerobot.sh "$POLICY" \
+    --wandb.enable=true \
+    --wandb.disable_artifact=true \
+    --num_workers=8 \
+    $TRAIN_ARGS
+  train_rc=$?
+  ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last/pretrained_model"
+  if [ -d "$ckpt" ]; then
+    uv run --no-dev wandb artifact put \
+      --name "lerobot/$JOB_NAME" \
+      --type model \
+      "$ckpt"
+  fi
+  exit $train_rc
