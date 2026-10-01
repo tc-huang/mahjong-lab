@@ -28,6 +28,16 @@ every other control step until the policy is done. Frames go to disk as they
 come, so the episodes of many environments need no memory, and are saved
 uncompressed, as compressing rendered frames takes longer than rendering them.
 timing.json breaks down where the wall time went.
+
+--viewport_video_dir, with --viz kit, records the Kit viewport (RTX, aimed at
+env_0) at 30 fps with Isaac Lab's VideoRecorder, as <task>_0000.mp4, from
+the first step until the episodes end. The recorder holds the frames in
+memory until then: about 5 GB per simulated minute at 1280 x 720.
+
+For watching in a visualizer, --start_delay renders for that many seconds
+before the policies start, e.g. while the VNC viewer connects, and --hold
+keeps rendering after the result, until the window closes. Neither steps the
+physics.
 """
 
 import argparse
@@ -200,6 +210,25 @@ def observation(layout: Layout, q, tiles, tray):
     return obs
 
 
+def record_viewport(env_cfg, out_dir, task, max_seconds):
+    """Record the Kit viewport for as long as the runner can step, every
+    other step for 30 fps; closing the env writes a clip that ends early."""
+    from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
+
+    step_dt = env_cfg.sim.dt * env_cfg.decimation
+    limit = round((max_seconds or env_cfg.episode_length_s) / step_dt)
+    every = max(1, round(1 / (VIDEO_FPS * step_dt)))
+    env_cfg.video_recorders = [
+        VideoRecorderCfg(
+            source="visualizer:kit",
+            output_dir=str(out_dir),
+            output_filename_prefix=task,
+            video_length=SETTLE_STEPS + limit + RESULT_SETTLE_STEPS,
+            frame_stride=every,
+        )
+    ]
+
+
 def main():
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -209,6 +238,9 @@ def main():
     parser.add_argument("--max_seconds", type=float, default=None)
     parser.add_argument("--video_dir", type=Path, default=None)
     parser.add_argument("--dataset_dir", type=Path, default=None)
+    parser.add_argument("--viewport_video_dir", type=Path, default=None)
+    parser.add_argument("--start_delay", type=float, default=0.0)
+    parser.add_argument("--hold", action="store_true")
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
     parser.set_defaults(device=None, visualizer=["none"])
@@ -229,6 +261,12 @@ def main():
     args.device = env_cfg.sim.device
     if args.video_dir or args.dataset_dir:
         add_cameras(env_cfg)
+        args.enable_cameras = True
+    if args.viewport_video_dir:
+        if "kit" not in (args.visualizer or []):
+            parser.error("--viewport_video_dir needs --viz kit")
+        record_viewport(env_cfg, args.viewport_video_dir, args.task, args.max_seconds)
+        # Kit renders black frames for the recorder without it when headless.
         args.enable_cameras = True
     with (
         launch_simulation(env_cfg, args),
@@ -350,6 +388,11 @@ def main():
             out[:, :, :3] -= origins[:, None, :]
             return out
 
+        sim = unwrapped.sim
+        until = time.monotonic() + args.start_delay
+        while time.monotonic() < until:
+            sim.render()
+
         policies = [helper.make_policy() for _ in range(n)]
         errors: list[str | None] = [None] * n
         actions = hold.clone()
@@ -460,6 +503,8 @@ def main():
         print(
             f"[scripted] timing (s): {json.dumps({k: round(v, 1) for k, v in timing.items()})}"
         )
+        while args.hold and sim.is_headless_or_exist_active_visualizer():
+            sim.render()
 
 
 if __name__ == "__main__":
