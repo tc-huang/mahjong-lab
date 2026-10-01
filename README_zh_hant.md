@@ -205,7 +205,7 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 
 - 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
 - Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
-- PhysX 於 2026-10-02 用 `skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted --task <id> --num_envs 4 --viz kit` 執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內，但偏差一致，可能是系統性的；L5、L6 的牌面朝向誤差都在 3° 以內。
+- PhysX 於 2026-10-02 用 `skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted --task <id> --num_envs 4 --viz kit` 執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；L5、L6 的牌面朝向誤差都在 3° 以內。
 
 各等級在自寫模擬的 viewer 裡的一個回合，用 `scripts/record_newton_view.sh` 錄製，播放速度 L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍：
 
