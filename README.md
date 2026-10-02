@@ -168,21 +168,34 @@ uv run lerobot-train --resume=true \
 ```
 
 On cloud GPUs, the dataset is uploaded through `file_mounts`, and the last
-checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. `.env`
-must define `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
-`TRAIN_ARGS`.
+checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. The
+tasks need `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
+`TRAIN_ARGS`, and `DATASET` picks another directory under `dataset/`.
 
 ```sh
 sky launch --secret-file .env -r skypilot/train_act.yaml
+sky launch --secret-file .env --env DATASET=mahjong_isaac/l3a_tray_round -r skypilot/train_act.yaml
 sky launch --secret-file .env --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
 ```
 
-Clusters tear down after they go idle, so the wandb artifact is the only copy
-of a cloud checkpoint. Download it with the job name printed in the run log
-(also the wandb run name), then load it like a local checkpoint:
+`--secret-file .env` sends every key in `.env` to the pod, the GHCR token for
+the Isaac Lab tasks too. To send only the wandb key, take it from the
+`uv run wandb login` credentials in `~/.netrc` and pass `--secret` instead:
 
 ```sh
-uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
+export WANDB_API_KEY=$(uv run python -c \
+  "import netrc; print(netrc.netrc().authenticators('api.wandb.ai')[2])")
+sky launch --secret WANDB_API_KEY -r skypilot/train_act.yaml
+```
+
+Clusters tear down after they go idle, so the wandb artifact is the only copy
+of a cloud checkpoint. It holds the whole last checkpoint, `pretrained_model`
+and `training_state`, so a download can be run or resumed like a local one.
+Download it with the job name printed in the run log (also the wandb run
+name):
+
+```sh
+uv run wandb artifact get --root outputs/lerobot/<job name>/checkpoints/last \
   <wandb entity>/lerobot/<job name>:latest
 ```
 
@@ -378,6 +391,57 @@ Lab's layout, gzipped) in `dataset/mahjong_isaac/examples/`.
   gzip runs on one core at about 70 MB/s, over 4 minutes for 20 episodes,
   against about 25 s uncompressed, for files about five times larger that are
   deleted once converted. The example files are gzipped.
+
+Preview an episode, its two cameras and the joint state and action over time,
+in the Rerun viewer. On macOS torchcodec finds no FFmpeg it supports and
+prints a traceback before LeRobot falls back on PyAV; the frames still load.
+
+```sh
+uv run lerobot-dataset-viz --repo-id local/l3a_tray_round \
+  --root dataset/mahjong_isaac/l3a_tray_round --episode-index 0
+```
+
+### Training
+
+ACT, trained on the L3a dataset with `skypilot/train_act.yaml` on 2026-10-02
+on a RunPod RTX PRO 4500 Blackwell (32 GB of VRAM) through SkyPilot. It keeps
+the ACT preset of `scripts/train_lerobot.sh` (ResNet-18 backbone, 100-step
+chunks, batch 8) but stops at 50,000 steps:
+
+```sh
+sky launch -c act-mahjong --secret WANDB_API_KEY \
+  --env DATASET=mahjong_isaac/l3a_tray_round --env TRAIN_ARGS="--steps=50000" \
+  -i 30 --down skypilot/train_act.yaml
+```
+
+| Level | Policy | Batch | Steps  | Epochs | Speed                       | Training time | Cluster time | Cost        | Final loss       |
+| ----- | ------ | ----- | ------ | ------ | --------------------------- | ------------- | ------------ | ----------- | ---------------- |
+| L3a   | ACT    | 8     | 50,000 | 32.6   | 11.4 steps/s (91 samples/s) | 73.0 min      | 81.5 min     | about $0.98 | 0.044 (L1 0.042) |
+
+- Training time runs from the first step to the last checkpoint. Cluster time
+  adds about 5.5 minutes before it (provisioning, syncing the workdir and
+  dataset, `uv sync`) and about 3 minutes after it (wandb upload, download,
+  teardown). Cost is cluster time at RunPod's $0.72 per hour.
+- The GPU is the bottleneck: a step spends 0.085 s updating and 0.001 s
+  loading data (8 workers, torchcodec decoding the AV1 videos), with the GPU
+  90% busy and 3.7 GB of its 32 GB in use. A larger `--batch_size` would
+  likely raise samples per second, but ACT's learning rate is set for batch 8,
+  so it has not been tried.
+- The loss is the training loss. The policy has not been rolled out in Isaac
+  Lab yet, so there is no success rate.
+- Checkpoints are about 600 MB each (about 200 MB `pretrained_model`, 400 MB
+  `training_state`), saved every 20,000 steps and at the end. `-i 30` keeps
+  the cluster up for 30 idle minutes instead of 5, long enough to download
+  the last one (1 min 49 s) before tearing it down:
+
+  ```sh
+  rsync -a act-mahjong:sky_workdir/outputs/lerobot/<job name>/checkpoints/050000 \
+    outputs/lerobot/<job name>/checkpoints/
+  sky down act-mahjong
+  ```
+
+  This run's wandb artifact holds only `pretrained_model`; the tasks now
+  upload `training_state` too.
 
 ### Related files
 
