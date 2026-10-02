@@ -241,6 +241,34 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 - Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
 - 兩邊都用 `scripts/to_webp.py` 轉檔。
 
+### 資料集錄製
+
+各等級在 Isaac Lab（PhysX、RTX 渲染）錄 60 個成功回合，轉成 LeRobot v3 資料集，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset/` 不進 git）。於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上執行：
+
+```sh
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+  --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
+  --example_hdf5 dataset/mahjong_isaac/examples/<名稱>.hdf5 --no-hdf5_compression
+```
+
+`record_dataset.py` 一批一批跑 `scripted.py --hdf5_file`，每批換一個 seed。每批用 Isaac Lab 的 recorder（`ActionStateRecorderManagerCfg`）錄成 HDF5，再由 `src/data/isaaclab_to_lerobot.py` 在 repository 的 uv 環境裡接到 LeRobot 資料集（30 fps，`side_cam`、`gripper_cam` 各 640×480），轉換與下一批錄製同時進行，轉完就刪掉 HDF5。每個等級另外保留 1 個回合的 HDF5（Isaac Lab 格式，gzip）當範例，放在 `dataset/mahjong_isaac/examples/`。
+
+| 等級 | 環境數 | 批次 | 成功 / 錄製回合 | 總耗時   | 每批原始 HDF5         | LeRobot 資料集               | HDF5 範例 |
+| ---- | ------ | ---- | --------------- | -------- | --------------------- | ---------------------------- | --------- |
+| L3a  | 20、10 | 4    | 70/70           | 30.7 分  | 約 22 GB（20 個環境） | 120 MB（60 回合、14,672 幀） | 224 MB    |
+| L3b  | 20、10 | 4    | 70/70           | 30.4 分  | 約 22 GB（20 個環境） | 117 MB（60 回合、14,672 幀） | 223 MB    |
+| L4   | 8      | 8    | 64/64           | 68.4 分  | 約 19 GB              | 212 MB（60 回合、28,038 幀） | 375 MB    |
+| L5   | 5      | 13   | 62/65           | 109.9 分 | 約 11 到 17 GB        | 358 MB（60 回合、42,846 幀） | 508 MB    |
+
+- 總耗時是 `record_dataset.py` 從第一批開始到最後一批轉完的時間，不含開機與下載。20 個環境的一批約 7.5 分鐘：模擬約 390 秒，匯出約 25 秒，Kit 啟動約 25 秒。L4、L5 每批約 7 到 9 分鐘。
+- L3a、L3b 原本以 50 回合為目標，錄了 3 批、每批 20 個環境，第 3 批多出的 10 個成功回合沒有轉進資料集；目標改成 60 回合後，再用 seed 3 補錄一批 10 個環境。成功數超過 60 的回合（L4 4 個、L5 2 個）也沒有轉進資料集。
+- L5 的 3 個失敗回合不在資料集裡；失敗原因沒有追查。
+- L6 這次沒有錄：它的回合最長，每個環境佔的 GPU 記憶體最多，只能開 3 個環境左右，估計要 4 小時以上。
+- pod 從開機（含試跑）到刪除約 5 小時，A40 每小時 0.49 美元，合計約 2.5 美元。
+- 環境數由 GPU 記憶體決定。recorder 把每一步的影像留在 GPU 上直到回合結束，每個環境每模擬 1 秒約多佔 0.125 GB；L3a 開 20 個環境時峰值 35.3 GB，GPU 使用率已達 97%，再多開也快不了多少。
+- 每個環境每模擬 1 秒要花的實際時間：2 個環境 5.3 秒、4 個環境 3.3 秒、20 個環境 2.1 秒。
+- 原始 HDF5 不壓縮（`--no-hdf5_compression`）：Isaac Lab 預設的 gzip 只用一個核心，約 70 MB/s，20 回合要 4 分鐘以上；不壓縮只要約 25 秒，檔案大約 5 倍，但轉完就刪。範例檔另外用 gzip 存。
+
 ### 相關檔案
 
 | 類別               | 路徑                                                                               | 內容                                                                                            |

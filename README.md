@@ -324,6 +324,61 @@ and L3b, 5 times for L4, 6 times for L5 and 10 times for L6:
 > On PhysX the Isaac Lab tasks have not been run since they became the set
 > above.
 
+### Dataset recording
+
+Each level's 60 successful episodes, recorded in Isaac Lab (PhysX, RTX
+rendering) and converted to a LeRobot v3 dataset in
+`dataset/mahjong_isaac/<name>/` (`dataset/` is not in git). Run on
+2026-10-02 on a RunPod A40 (48 GB of VRAM, 7.65 CPU cores) through SkyPilot:
+
+```sh
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+  --task <id> --num_envs <envs> --episodes 60 --root dataset/mahjong_isaac/<name> \
+  --example_hdf5 dataset/mahjong_isaac/examples/<name>.hdf5 --no-hdf5_compression
+```
+
+`record_dataset.py` runs `scripted.py --hdf5_file` batch after batch, a seed
+each. Isaac Lab's recorders (`ActionStateRecorderManagerCfg`) write each batch
+to HDF5, and `src/data/isaaclab_to_lerobot.py` appends it to the LeRobot
+dataset in the repository's uv environment (30 fps, `side_cam` and
+`gripper_cam` at 640×480) while the next batch records; the HDF5 is deleted
+once converted. One episode per level is kept as an example HDF5 (Isaac
+Lab's layout, gzipped) in `dataset/mahjong_isaac/examples/`.
+
+| Level | Envs   | Batches | Succeeded / recorded | Total time | Raw HDF5 per batch    | LeRobot dataset                     | Example HDF5 |
+| ----- | ------ | ------- | -------------------- | ---------- | --------------------- | ----------------------------------- | ------------ |
+| L3a   | 20, 10 | 4       | 70/70                | 30.7 min   | about 22 GB (20 envs) | 120 MB (60 episodes, 14,672 frames) | 224 MB       |
+| L3b   | 20, 10 | 4       | 70/70                | 30.4 min   | about 22 GB (20 envs) | 117 MB (60 episodes, 14,672 frames) | 223 MB       |
+| L4    | 8      | 8       | 64/64                | 68.4 min   | about 19 GB           | 212 MB (60 episodes, 28,038 frames) | 375 MB       |
+| L5    | 5      | 13      | 62/65                | 109.9 min  | 11 to 17 GB           | 358 MB (60 episodes, 42,846 frames) | 508 MB       |
+
+- The total time runs from `record_dataset.py`'s first batch until its last
+  batch is converted, without provisioning or downloading. A batch of 20
+  environments takes about 7.5 minutes: about 390 s of simulation, 25 s of
+  export and 25 s of Kit start-up. L4 and L5 batches take about 7 to 9
+  minutes.
+- L3a and L3b were first recorded for 50 episodes, in 3 batches of 20
+  environments, the third batch's 10 extra successes left out of the dataset;
+  with the target raised to 60, one more batch of 10 environments at seed 3
+  topped them up. Successes past 60 (4 in L4, 2 in L5) are left out too.
+- L5's 3 failed episodes are not in the dataset; why they failed has not been
+  looked into.
+- L6 was not recorded this time: its episodes are the longest and take the
+  most GPU memory per environment, so it would run about 3 environments at a
+  time, for an estimated 4 hours or more.
+- The pod ran about 5 hours from provisioning (pilot included) to teardown,
+  at $0.49 an hour for the A40: about $2.50.
+- GPU memory sets the number of environments: the recorders keep every step's
+  frames on the GPU until the episodes end, about 0.125 GB per environment
+  per simulated second. L3a at 20 environments peaked at 35.3 GB with the GPU
+  97% busy, so more environments would add little.
+- Wall time per environment per simulated second: 5.3 s at 2 environments,
+  3.3 s at 4 and 2.1 s at 20.
+- The raw HDF5 is uncompressed (`--no-hdf5_compression`): Isaac Lab's default
+  gzip runs on one core at about 70 MB/s, over 4 minutes for 20 episodes,
+  against about 25 s uncompressed, for files about five times larger that are
+  deleted once converted. The example files are gzipped.
+
 ### Related files
 
 | Kind             | Path                                                                               | Contents                                                                                                                     |
