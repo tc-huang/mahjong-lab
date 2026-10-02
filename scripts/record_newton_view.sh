@@ -18,7 +18,7 @@
 # TRIM_START, so take an episode that starts later than that.
 #
 # Usage:
-#   scripts/record_newton_view.sh OUT_DIR VIEW SECONDS {pick_place|stand_tile|hand|rack} [args...]
+#   scripts/record_newton_view.sh OUT_DIR VIEW SECONDS {pick_place|stand_tile|hand|rack|reach} [args...]
 #   VIEW is the panel's 視角 entry: 1 全景, 2 燈箱, 3 泡棉墊特寫, 4 托盤特寫,
 #   5 Isaac Lab (the Kit viewport's view in the Isaac Lab clips).
 #
@@ -28,7 +28,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 OUT_DIR VIEW SECONDS {pick_place|stand_tile|hand|rack} [args...]" >&2
+  echo "Usage: $0 OUT_DIR VIEW SECONDS {pick_place|stand_tile|hand|rack|reach} [args...]" >&2
   exit 2
 }
 
@@ -39,7 +39,7 @@ seconds="$3"
 name="$4"
 shift 4
 case "${name}" in
-  pick_place | stand_tile | hand | rack) ;;
+  pick_place | stand_tile | hand | rack | reach) ;;
   *) usage ;;
 esac
 [[ "${view}" =~ ^[1-5]$ ]] || usage

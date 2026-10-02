@@ -5,14 +5,14 @@
 # its module, e.g. `scripts/newton_view.sh rack --task pick`.
 #
 # Usage:
-#   scripts/newton_view.sh {lightbox|pick_place|stand_tile|hand|rack|mahjong} [args...]
+#   scripts/newton_view.sh {lightbox|pick_place|stand_tile|hand|rack|reach|mahjong} [args...]
 #
 # Build the image as in docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
 
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 {lightbox|pick_place|stand_tile|hand|rack|mahjong} [args...]" >&2
+  echo "Usage: $0 {lightbox|pick_place|stand_tile|hand|rack|reach|mahjong} [args...]" >&2
   exit 2
 }
 
@@ -22,7 +22,7 @@ shift
 
 case "${name}" in
   lightbox) module=env.lightbox.newton.scene ;;
-  pick_place | stand_tile | hand | rack) module="env.lightbox.newton.${name}" ;;
+  pick_place | stand_tile | hand | rack | reach) module="env.lightbox.newton.${name}" ;;
   mahjong) module=env.mahjong.viewer ;;
   *) usage ;;
 esac
