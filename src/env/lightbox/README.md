@@ -7,10 +7,10 @@ pad, mahjong tiles, placement trays and a mahjong rack. The scenes and the
 design behind them are in [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md);
 this directory holds the code that simulates them, in two packages:
 
-| Package     | Runs on                                               | Contents                                                                                                                                                          |
-| ----------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `newton/`   | Newton directly, without Isaac Lab or Kit             | the scene, cameras and viewer (`scene`), scripted policies (`pick_place`, `stand_tile`, `hand`, `rack`), recording (`record_pick_place`, `record_rack`, `record`) |
-| `isaaclab/` | Isaac Lab, on Newton (local CPU) or PhysX (cloud GPU) | the tasks below, their layout, success checks and IK model, and the modules in [Isaac Lab modules](#isaac-lab-modules)                                            |
+| Package     | Runs on                                               | Contents                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `newton/`   | Newton directly, without Isaac Lab or Kit             | the scene, cameras and viewer (`scene`), scripted policies (`pick_place`, `stand_tile`, `hand`, `rack`), recording (`record_pick_place`, `record_rack`, `record_reach`, `record`) |
+| `isaaclab/` | Isaac Lab, on Newton (local CPU) or PhysX (cloud GPU) | the tasks below, their layout, success checks and IK model, and the modules in [Isaac Lab modules](#isaac-lab-modules)                                                            |
 
 `notes/` records how the Isaac Lab tasks were brought up, the problems hit and
 how they were solved, and open questions:
@@ -19,8 +19,8 @@ how they were solved, and open questions:
 
 Everything runs as a module from the repository root with `PYTHONPATH=src`, in
 Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
-`scripts/newton/newton_view.sh`, `scripts/newton/record_pick_place.sh` and
-`skypilot/isaaclab/lab.sh` set this up.
+`scripts/newton/newton_view.sh`, `scripts/newton/record_pick_place.sh`,
+`scripts/newton/record_reach.sh` and `skypilot/isaaclab/lab.sh` set this up.
 
 > [!WARNING]
 > With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
@@ -31,15 +31,15 @@ Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 
 ## Newton modules
 
-| Module                                                                     | Purpose                                                                         |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `env.lightbox.newton.scene`                                                | the viewer; `--headless` checks the physics, both cameras and `tile_seated()`   |
-| `env.lightbox.newton.pick_place`                                           | pick a tile up and seat it in a tray                                            |
-| `env.lightbox.newton.stand_tile`                                           | stand a tile up on its short end                                                |
-| `env.lightbox.newton.hand`                                                 | stand two tiles up side by side as a hand                                       |
-| `env.lightbox.newton.rack`                                                 | set tiles up in the rack; `--task rack_one`, `rack`, `pick` or `sequence`       |
-| `env.lightbox.newton.record_pick_place`, `env.lightbox.newton.record_rack` | record episodes for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset |
-| `env.lightbox.newton.record`                                               | record rigid body poses for `scripts/replay/build_replay_stage.py` to replay    |
+| Module                                                                                                         | Purpose                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `env.lightbox.newton.scene`                                                                                    | the viewer; `--headless` checks the physics, both cameras and `tile_seated()`   |
+| `env.lightbox.newton.pick_place`                                                                               | pick a tile up and seat it in a tray                                            |
+| `env.lightbox.newton.stand_tile`                                                                               | stand a tile up on its short end                                                |
+| `env.lightbox.newton.hand`                                                                                     | stand two tiles up side by side as a hand                                       |
+| `env.lightbox.newton.rack`                                                                                     | set tiles up in the rack; `--task rack_one`, `rack`, `pick` or `sequence`       |
+| `env.lightbox.newton.record_pick_place`, `env.lightbox.newton.record_rack`, `env.lightbox.newton.record_reach` | record episodes for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset |
+| `env.lightbox.newton.record`                                                                                   | record rigid body poses for `scripts/replay/build_replay_stage.py` to replay    |
 
 Each policy module opens a viewer by default and runs scored episodes with
 `--headless`; [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md) describes

@@ -68,6 +68,7 @@
 | --------------------------- | -------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
 | `newton_view.sh`            | host     | 在 Newton CPU image 中啟動燈箱或麻將 viewer                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)          |
 | `record_pick_place.sh`      | host     | 在 Newton CPU image 中錄製腳本化的夾取放置 episode          | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)          |
+| `record_reach.sh`           | host     | 在 Newton CPU image 中錄製腳本化的 reach episode            | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)          |
 | `benchmark_newton_tasks.sh` | host     | headless 跑擱置以外每個 task 的 scripted policy，印出成功率 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
 | `plot_tray_place.py`        | uv       | 畫出 TrayRect 一個回合在 MuJoCo C 與 MuJoCo-Warp 上牌的高度 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
 

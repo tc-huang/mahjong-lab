@@ -4,29 +4,29 @@
 
 SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、麻將牌、放置托盤和麻將牌架。場景本身和背後的設計考量見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)；這個目錄放的是模擬它們的程式碼，分成兩個套件：
 
-| 套件        | 執行環境                                               | 內容                                                                                                                                                |
-| ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `newton/`   | 直接用 Newton，不經過 Isaac Lab 或 Kit                 | 場景、相機和 viewer（`scene`）、scripted policy（`pick_place`、`stand_tile`、`hand`、`rack`）、錄製（`record_pick_place`、`record_rack`、`record`） |
-| `isaaclab/` | Isaac Lab，可用 Newton（本機 CPU）或 PhysX（雲端 GPU） | 下面的任務、它們的配置、成功判定和 IK model，以及 [Isaac Lab 模組](#isaac-lab-模組)                                                                 |
+| 套件        | 執行環境                                               | 內容                                                                                                                                                                |
+| ----------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `newton/`   | 直接用 Newton，不經過 Isaac Lab 或 Kit                 | 場景、相機和 viewer（`scene`）、scripted policy（`pick_place`、`stand_tile`、`hand`、`rack`）、錄製（`record_pick_place`、`record_rack`、`record_reach`、`record`） |
+| `isaaclab/` | Isaac Lab，可用 Newton（本機 CPU）或 PhysX（雲端 GPU） | 下面的任務、它們的配置、成功判定和 IK model，以及 [Isaac Lab 模組](#isaac-lab-模組)                                                                                 |
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
 
-所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
+所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh`、`scripts/newton/record_reach.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
 > 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/README_zh_hant.md#影響)一節。
 
 ## Newton 模組
 
-| 模組                                                                       | 用途                                                               |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `env.lightbox.newton.scene`                                                | viewer；`--headless` 檢查物理、兩台相機和 `tile_seated()`          |
-| `env.lightbox.newton.pick_place`                                           | 夾起一張牌，放進托盤                                               |
-| `env.lightbox.newton.stand_tile`                                           | 把一張牌以短邊立起來                                               |
-| `env.lightbox.newton.hand`                                                 | 把兩張牌並排立起來，組成手牌                                       |
-| `env.lightbox.newton.rack`                                                 | 把牌立進牌架；`--task rack_one`、`rack`、`pick` 或 `sequence`      |
-| `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
-| `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/replay/build_replay_stage.py` 重播       |
+| 模組                                                                                                           | 用途                                                               |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `env.lightbox.newton.scene`                                                                                    | viewer；`--headless` 檢查物理、兩台相機和 `tile_seated()`          |
+| `env.lightbox.newton.pick_place`                                                                               | 夾起一張牌，放進托盤                                               |
+| `env.lightbox.newton.stand_tile`                                                                               | 把一張牌以短邊立起來                                               |
+| `env.lightbox.newton.hand`                                                                                     | 把兩張牌並排立起來，組成手牌                                       |
+| `env.lightbox.newton.rack`                                                                                     | 把牌立進牌架；`--task rack_one`、`rack`、`pick` 或 `sequence`      |
+| `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack`、`env.lightbox.newton.record_reach` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
+| `env.lightbox.newton.record`                                                                                   | 錄製剛體姿勢，給 `scripts/replay/build_replay_stage.py` 重播       |
 
 每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`scripts/newton/newton_view.sh <name>` 會啟動這些 viewer。
 

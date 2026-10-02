@@ -797,7 +797,15 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 
 ### 用小資料集驗證模擬
 
-13. 開 `isaaclab` 叢集，用重建後的場景錄 4 個回合的 pilot 資料集，拉回本機。`compare_camera.py` 要用新場景渲染的畫面當參考，舊的資料集是用舊鏡頭渲染的，不能用。只跑一批，`isaaclab` 叢集先不要關。
+13. 用重建後的場景在本機錄 4 個回合的 pilot 資料集，當步驟 14、15 疊圖的參考。`compare_camera.py` 要用新場景渲染的畫面當參考，舊的資料集是用舊鏡頭渲染的，不能用。`record_reach.sh` 在 docker 的 Newton CPU image 裡跑 ReachSingle 的 scripted policy，不花錢；它和 Isaac Lab 用同一份 USD，幾何相同，所以畫面能拿來疊圖。結束時會印出每個回合是否成功，4 個都要成功。
+
+    ```sh
+    OUT_DIR=$PWD/dataset/sim_raw/reach_single_pilot bash scripts/newton/record_reach.sh --episodes 4
+    PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/reach_single_pilot \
+      --repo-id local/reach_single_pilot --root dataset/mahjong_newton/reach_single_pilot
+    ```
+
+    步驟 16 回放的 action 含有物理引擎依伺服模型算出的下垂補償，Newton 和 PhysX 的結果不一定相同，所以回放前改開 `isaaclab` 叢集錄同樣 4 個回合的 pilot，拉回本機。只跑一批，`isaaclab` 叢集先不要關。
 
     ```sh
     ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
@@ -808,26 +816,26 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
       dataset/mahjong_isaac/reach_single_pilot
     ```
 
-14. 對齊 `side_cam`：以 pilot 第 0 回合第 0 幀為參考，移動實體 C920，直到墊子和牆面的邊緣疊合。疊圖時順便調整泡棉墊的位置。按鍵 `1` 混合、`2` 疊邊緣、`3` 閃爍切換，用法見[對照實機相機](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。對齊之後相機就不要再動。
+14. 對齊 `side_cam`：以 Newton pilot 第 0 回合第 0 幀為參考，移動實體 C920，直到墊子和牆面的邊緣疊合。疊圖時順便調整泡棉墊的位置。按鍵 `1` 混合、`2` 疊邊緣、`3` 閃爍切換，用法見[對照實機相機](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。對齊之後相機就不要再動。
 
     ```sh
     uv run scripts/real/compare_camera.py --camera <side_cam index> --key side_cam \
       --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
-      --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame 0
+      --dataset dataset/mahjong_newton/reach_single_pilot --episode 0 --frame 0
     ```
 
 15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題；支架的位置可以先用第 0 幀和 `fit_wrist_camera.py` 擬合，見[依實機畫面擬合支架](../../assets/robots/so_follower/README_zh_hant.md#依實機畫面擬合支架)。實拍畫面和模擬的方向相反，所以疊圖時加 `--rotate-180` 把它轉正。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/README_zh_hant.md#影響)），差很多就表示伺服模型不準。
 
-    ```sh
-    PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
-      --port <port> --id so100_sim \
-      --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame <last frame>
-    uv run scripts/real/compare_camera.py --camera <gripper_cam index> --key gripper_cam \
-      --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
-      --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame <last frame>
-    ```
+```sh
+ PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
+   --port <port> --id so100_sim \
+   --dataset dataset/mahjong_newton/reach_single_pilot --episode 0 --frame <last frame>
+ uv run scripts/real/compare_camera.py --camera <gripper_cam index> --key gripper_cam \
+   --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
+   --dataset dataset/mahjong_newton/reach_single_pilot --episode 0 --frame <last frame>
+```
 
-16. 在實機上回放 pilot 的 action，這是訓練前最後一道關卡。先用 `side_cam` 的疊圖（步驟 14 的指令）把實體二筒擺到該回合第 0 幀的位置，再回放；action 已含模擬依伺服模型算出的下垂補償，所以夾爪停得準，代表運動學、校正和伺服模型都對得上。用步驟 25 的標準判斷，4 個回合都通過才往下做。`lerobot-replay` 第一步就直接送出第 0 幀的目標，先把手臂擺到接近起始姿勢，並用 `max_relative_target` 限速。
+16. 在實機上回放 Isaac pilot 的 action，這是訓練前最後一道關卡。先用 `side_cam` 的疊圖（步驟 14 的指令，`--dataset` 改成 `dataset/mahjong_isaac/reach_single_pilot`）把實體二筒擺到該回合第 0 幀的位置，再回放；action 已含模擬依伺服模型算出的下垂補償，所以夾爪停得準，代表運動學、校正和伺服模型都對得上。用步驟 25 的標準判斷，4 個回合都通過才往下做。`lerobot-replay` 第一步就直接送出第 0 幀的目標，先把手臂擺到接近起始姿勢，並用 `max_relative_target` 限速。
 
     ```sh
     uv run --with 'lerobot[feetech]==0.6.1' lerobot-replay \
