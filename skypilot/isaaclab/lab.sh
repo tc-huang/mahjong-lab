@@ -17,7 +17,7 @@
 #   skypilot/isaaclab/lab.sh down
 #
 # e.g. skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
-#        --task Mahjong-L5-RackOne-SO101-v0 --num_envs 4 physics=isaacsim_physx
+#        --task Mahjong-RackOne-SO101-v0 --num_envs 4 physics=isaacsim_physx
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
 # viewers go through SSH tunnels to localhost.

@@ -45,25 +45,28 @@ uv run python src/data/sim_to_lerobot.py
 
 ## Isaac Lab 任務
 
-由易到難排列；task id 裡的等級就是任務在這個順序中的位置。
+由易到難排列。task id 不含等級，順序調整時 id 不用跟著改。
 
-| Task id                          | 場景                            | 內容                             | 時限 |
-| -------------------------------- | ------------------------------- | -------------------------------- | ---- |
-| `Mahjong-L3a-TrayRound-SO101-v0` | `scene.usda`，托盤 `round_5mm`  | 紅中放進圓形托盤的凹槽，yaw 不限 | 20 s |
-| `Mahjong-L3b-TrayRect-SO101-v0`  | `scene.usda`，托盤 `rect_5x3mm` | 紅中轉到對齊後放進牌形托盤的凹槽 | 20 s |
-| `Mahjong-L4-Stand-SO101-v0`      | `scene_stand.usda`              | 紅中立起來，字面朝向手臂         | 30 s |
-| `Mahjong-L5-RackOne-SO101-v0`    | `scene_rack_one.usda`           | 紅中立進架子，靠著端擋           | 50 s |
-| `Mahjong-L6-RackTwo-SO101-v0`    | `scene_rack.usda`               | 紅中、青發依序立進架子           | 90 s |
+| Task id                        | 場景                            | 內容                             | 時限 |
+| ------------------------------ | ------------------------------- | -------------------------------- | ---- |
+| `Mahjong-ReachSingle-SO101-v0` | `scene_reach_single.usda`       | 夾爪閉合，停在單獨的二筒上方     | 15 s |
+| `Mahjong-ReachFixed-SO101-v0`  | `scene_reach.usda`              | 七張牌中停在二筒上方             | 15 s |
+| `Mahjong-ReachRandom-SO101-v0` | `scene_reach.usda`              | 七張牌中停在指令指定的牌上方     | 15 s |
+| `Mahjong-TrayRound-SO101-v0`   | `scene.usda`，托盤 `round_5mm`  | 紅中放進圓形托盤的凹槽，yaw 不限 | 20 s |
+| `Mahjong-TrayRect-SO101-v0`    | `scene.usda`，托盤 `rect_5x3mm` | 紅中轉到對齊後放進牌形托盤的凹槽 | 20 s |
+| `Mahjong-Stand-SO101-v0`       | `scene_stand.usda`              | 紅中立起來，字面朝向手臂         | 30 s |
+| `Mahjong-RackOne-SO101-v0`     | `scene_rack_one.usda`           | 紅中立進架子，靠著端擋           | 50 s |
+| `Mahjong-RackTwo-SO101-v0`     | `scene_rack.usda`               | 紅中、青發依序立進架子           | 90 s |
 
 暫時擱置、放在 `isaaclab/shelved/` 的任務；這兩個需要辨識牌面：
 
-| Task id                        | 場景                  | 內容                         | 時限  |
-| ------------------------------ | --------------------- | ---------------------------- | ----- |
-| `Mahjong-L7-Pick-SO101-v0`     | `scene_pick.usda`     | 五張牌中只把二萬放進架子     | 60 s  |
-| `Mahjong-L8-Sequence-SO101-v0` | `scene_sequence.usda` | 一萬、二萬、三萬依序排進架子 | 130 s |
+| Task id                     | 場景                  | 內容                         | 時限  |
+| --------------------------- | --------------------- | ---------------------------- | ----- |
+| `Mahjong-Pick-SO101-v0`     | `scene_pick.usda`     | 五張牌中只把二萬放進架子     | 60 s  |
+| `Mahjong-Sequence-SO101-v0` | `scene_sequence.usda` | 一萬、二萬、三萬依序排進架子 | 130 s |
 
 - import `env.lightbox.isaaclab` 時就會註冊上面的任務；import `env.lightbox.isaaclab.shelved` 會連擱置的任務一起註冊。
-- 時間到，或任務的成功判定通過時，回合就結束。`terminations.py` 是把 Newton 範例的判定（`tile_seated()`、`tile_standing()`、`tiles_in_rack()`）改寫成 torch 的批次版本。目前還沒有 reward；reset 會把牌和托盤放回場景原本的位置。
+- 時間到，或任務的成功判定通過時，回合就結束。`terminations.py` 是把 Newton 範例的判定（`tile_reached()`、`tile_seated()`、`tile_standing()`、`tiles_in_rack()`）改寫成 torch 的批次版本。目前還沒有 reward；reset 會把牌和托盤放回場景原本的位置。
 - 托盤任務把托盤 spawn 成 kinematic rigid body（`lab/tray_<variant>.usda`），runner 可以每回合移動它。
 - 資產和配置由 `scripts/build_lightbox.py` 產生到 `assets/scenes/lightbox/lab/`（`build_lab()`），不要手改。
 - Action 是 6 個關節的絕對位置目標，順序是 `shoulder_pan` 到 `gripper`；控制 60 Hz、物理 240 Hz，和 `newton/` 的模組相同。
@@ -113,20 +116,20 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
   -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
-  --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+  --task Mahjong-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
   --device cpu physics=newton_mjwarp
 
 # 在另一個終端機，等 server 印出 "listening" 之後：
 PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
   --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
-  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
-  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/l3b
+  --env.task=Mahjong-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/tray_rect
 ```
 
 > [!WARNING]
 > 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，見[下文](#雲端-gpu)。
 
-2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L3b、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
+2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L5、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
 
 ### 雲端 GPU
 
@@ -137,7 +140,7 @@ CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
 # 在 VNC 畫面看 env_0（另開終端機執行 lab.sh vnc），viewport 也會同時錄下來。
 CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
-  Mahjong-L3a-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
+  Mahjong-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
 # 量成功率，headless：
 CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
@@ -163,7 +166,7 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 - 在 RunPod L40S 上，也就是下面那輪完整的評估（Kit、25 個環境）：`sim` 約 330 ms、`observe` 約 55 ms，是 A40 的一半；`outside` 約 485 ms，所以每步約 0.87 秒（每秒 29 個環境步）。client 把 `outside` 拆成約 220 ms 的傳輸加 server 編碼（round trip 約 610 ms 減掉 server 的 390 ms），以及約 255 ms 的 `caller`：WebSocket 每步傳 46 MB 的畫面，約每秒 200 MB；policy 每步要在 Kit 渲染用的同一張 GPU 上，對 50 張畫面跑 ACT 的 ResNet。`lerobot-eval` 錄前 10 個回合的影片時，`render` 每步再多 80 到 180 ms，重傳 client 手上已經有的畫面。
 - server 每個 client step 只渲染一次。Isaac Lab 不管有沒有相機要讀，每 `render_interval` 個 physics step 就渲染一次，而只有第二個 control step 的畫面會被觀測，所以 `render_once_a_frame()` 把它加倍。在這之前，10 個環境每步 1.0 秒。
 
-**結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/l3a_tray_round` 上訓練 50,000 步）跑 L3a，`lerobot-eval` 的 seed 從 1000 開始：
+**結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/tray_round` 上訓練 50,000 步）跑 L4，`lerobot-eval` 的 seed 從 1000 開始：
 
 | Action chunk                                                              | GPU  | 回合          | 成功      |
 | ------------------------------------------------------------------------- | ---- | ------------- | --------- |
@@ -180,14 +183,14 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 ```sh
 CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
 CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
-  dataset/mahjong_isaac/l3a_tray_round dataset/mahjong_isaac/l3a_tray_round
+  dataset/mahjong_isaac/tray_round dataset/mahjong_isaac/tray_round
 CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
-  --task Mahjong-L3a-TrayRound-SO101-v0 --num_envs 20 --once --viz none
+  --task Mahjong-TrayRound-SO101-v0 --num_envs 20 --once --viz none
 # In another terminal, once it listens:
 ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
   --frozen --no-dev python -m env.lightbox.replay \
-  --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-49 \
-  --out outputs/replay/l3a.json'
+  --root dataset/mahjong_isaac/tray_round --episodes 0-49 \
+  --out outputs/replay/tray_round.json'
 ```
 
 - 第一幀和錄製時的差異是 1.5 到 4.3（平均絕對差，0 到 255）。用錯 seed 擺放的回合約差 17；超過 10 時腳本會標示出來。
@@ -197,7 +200,7 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 **還沒測的部分**：
 
-- 其他任務或其他 checkpoint：只有 L3a 有 policy。
+- 其他任務或其他 checkpoint：只有 L4 有 policy。
 - 回放第 50 到 59 回合，以及排除 reset 那一步之後的關節漂移。
 - 改用 shared memory 而非 WebSocket 傳畫面，在 L40S 上每步約 220 ms；`render` 改由 client 用上一次的觀測回答，不經 server。
 - RTX 6000 Ada；更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
@@ -264,7 +267,7 @@ Image 由 `docker/isaaclab-newton-cpu/Dockerfile` 產生，Isaac Lab 是 `develo
 
 ```sh
 ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # 開機、安裝、跑 PhysX smoke test
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L6-RackTwo-SO101-v0 --num_envs 4 --viz none
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
 skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # 同一台，改用 Newton
 skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # 瀏覽器：http://localhost:8080
 skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # 在 VNC 顯示器上開 Isaac Sim GUI
@@ -275,7 +278,7 @@ skypilot/isaaclab/lab.sh down
 ### 錄 LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L8-Sequence-SO101-v0 \
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + RTX 雙相機，30 fps
 skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # 在 pod 上轉換，拉回 dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \

@@ -23,7 +23,7 @@ tracer, which needs no Kit and so runs on the CPU image too, e.g.:
         -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
         -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
         /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
-        --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+        --task Mahjong-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
         --device cpu physics=newton_mjwarp
 
 The simulation stays up between clients, so lerobot-eval can run again
@@ -354,9 +354,7 @@ def stop_serving_when_done(
 def main():
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--task", default="Mahjong-L3b-TrayRect-SO101-v0", choices=TASKS
-    )
+    parser.add_argument("--task", default="Mahjong-TrayRect-SO101-v0", choices=TASKS)
     parser.add_argument("--num_envs", type=int, default=2)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max_seconds", type=float, default=None)

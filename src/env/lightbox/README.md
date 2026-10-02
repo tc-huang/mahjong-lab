@@ -72,29 +72,32 @@ in about 10 minutes; this is untested.
 
 ## Isaac Lab tasks
 
-From easier to harder; the level in the id is the task's place in that
-order.
+From easier to harder. The ids carry no level, so they stay put when the
+order changes.
 
-| Task id                          | Scene                           | Goal                                                         | Time |
-| -------------------------------- | ------------------------------- | ------------------------------------------------------------ | ---- |
-| `Mahjong-L3a-TrayRound-SO101-v0` | `scene.usda`, tray `round_5mm`  | seat the red dragon in the round tray's pocket, at any yaw   | 20 s |
-| `Mahjong-L3b-TrayRect-SO101-v0`  | `scene.usda`, tray `rect_5x3mm` | seat the red dragon in the tile-shaped pocket, turned to fit | 20 s |
-| `Mahjong-L4-Stand-SO101-v0`      | `scene_stand.usda`              | stand the red dragon up on its end, glyph facing the arm     | 30 s |
-| `Mahjong-L5-RackOne-SO101-v0`    | `scene_rack_one.usda`           | set the red dragon in the rack against the stop              | 50 s |
-| `Mahjong-L6-RackTwo-SO101-v0`    | `scene_rack.usda`               | set the red dragon, then the green dragon, in the rack       | 90 s |
+| Task id                        | Scene                           | Goal                                                         | Time |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------ | ---- |
+| `Mahjong-ReachSingle-SO101-v0` | `scene_reach_single.usda`       | hover the closed jaws over the 2 of dots, alone on the pad   | 15 s |
+| `Mahjong-ReachFixed-SO101-v0`  | `scene_reach.usda`              | of seven tiles, hover over the 2 of dots                     | 15 s |
+| `Mahjong-ReachRandom-SO101-v0` | `scene_reach.usda`              | of seven tiles, hover over the one the instruction names     | 15 s |
+| `Mahjong-TrayRound-SO101-v0`   | `scene.usda`, tray `round_5mm`  | seat the red dragon in the round tray's pocket, at any yaw   | 20 s |
+| `Mahjong-TrayRect-SO101-v0`    | `scene.usda`, tray `rect_5x3mm` | seat the red dragon in the tile-shaped pocket, turned to fit | 20 s |
+| `Mahjong-Stand-SO101-v0`       | `scene_stand.usda`              | stand the red dragon up on its end, glyph facing the arm     | 30 s |
+| `Mahjong-RackOne-SO101-v0`     | `scene_rack_one.usda`           | set the red dragon in the rack against the stop              | 50 s |
+| `Mahjong-RackTwo-SO101-v0`     | `scene_rack.usda`               | set the red dragon, then the green dragon, in the rack       | 90 s |
 
 Set aside for now, in `isaaclab/shelved/`: they need the tiles' faces read.
 
-| Task id                        | Scene                 | Goal                                                    | Time  |
-| ------------------------------ | --------------------- | ------------------------------------------------------- | ----- |
-| `Mahjong-L7-Pick-SO101-v0`     | `scene_pick.usda`     | of five tiles, set only the 2 of characters in the rack | 60 s  |
-| `Mahjong-L8-Sequence-SO101-v0` | `scene_sequence.usda` | set the 1, 2 and 3 of characters in the rack in order   | 130 s |
+| Task id                     | Scene                 | Goal                                                    | Time  |
+| --------------------------- | --------------------- | ------------------------------------------------------- | ----- |
+| `Mahjong-Pick-SO101-v0`     | `scene_pick.usda`     | of five tiles, set only the 2 of characters in the rack | 60 s  |
+| `Mahjong-Sequence-SO101-v0` | `scene_sequence.usda` | set the 1, 2 and 3 of characters in the rack in order   | 130 s |
 
 - Importing `env.lightbox.isaaclab` registers the tasks;
   `env.lightbox.isaaclab.shelved`, the shelved ones too.
 - An episode ends when its time runs out or the task's success check passes:
-  `terminations.py` has the Newton examples' checks (`tile_seated()`,
-  `tile_standing()`, `tiles_in_rack()`), batched in torch. There are no
+  `terminations.py` has the Newton examples' checks (`tile_reached()`,
+  `tile_seated()`, `tile_standing()`, `tiles_in_rack()`), batched in torch. There are no
   rewards yet, and a reset puts the tiles and the tray back where the scene
   has them.
 - The tray tasks spawn the tray as a kinematic rigid body
@@ -166,14 +169,14 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
   -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
   -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
   /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
-  --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+  --task Mahjong-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
   --device cpu physics=newton_mjwarp
 
 # In another terminal, once the server prints "listening":
 PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
   --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
-  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
-  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/l3b
+  --env.task=Mahjong-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/tray_rect
 ```
 
 > [!WARNING]
@@ -184,7 +187,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 > RTX on a cloud GPU, [below](#on-a-cloud-gpu).
 
 On 2026-10-02, with an untrained ACT built from the features and stats of
-`dataset/so101_pick_place_sim`, `lerobot-eval` ran L3b with 2 environments at
+`dataset/so101_pick_place_sim`, `lerobot-eval` ran L5 with 2 environments at
 about 3.4 steps a second (Docker with 4 CPUs on the Mac in
 [Compute](../../../README.md#compute)), 600 steps an episode.
 
@@ -203,7 +206,7 @@ CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
 # viewport is recorded too.
 CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
-  Mahjong-L3a-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
+  Mahjong-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
 # The success rate, headless:
 CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
@@ -264,8 +267,8 @@ RunPod A40 on 2026-10-02, ACT with temporal ensembling, over 100 steps:
   second control step's frames are observed, so `render_once_a_frame()`
   doubles it. Before that, 10 environments took 1.0 s a step.
 
-**Results.** L3a with `act_20261001_192334` (ACT, 50,000 steps on
-`dataset/mahjong_isaac/l3a_tray_round`), `lerobot-eval`'s seeds from 1000,
+**Results.** L4 with `act_20261001_192334` (ACT, 50,000 steps on
+`dataset/mahjong_isaac/tray_round`), `lerobot-eval`'s seeds from 1000,
 on 2026-10-02:
 
 | Action chunks                                                            | GPU  | Episodes     | Succeeded |
@@ -297,14 +300,14 @@ so the evaluation matches the recording and the 10 % is the policy's:
 ```sh
 CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
 CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
-  dataset/mahjong_isaac/l3a_tray_round dataset/mahjong_isaac/l3a_tray_round
+  dataset/mahjong_isaac/tray_round dataset/mahjong_isaac/tray_round
 CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
-  --task Mahjong-L3a-TrayRound-SO101-v0 --num_envs 20 --once --viz none
+  --task Mahjong-TrayRound-SO101-v0 --num_envs 20 --once --viz none
 # In another terminal, once it listens:
 ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
   --frozen --no-dev python -m env.lightbox.replay \
-  --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-49 \
-  --out outputs/replay/l3a.json'
+  --root dataset/mahjong_isaac/tray_round --episodes 0-49 \
+  --out outputs/replay/tray_round.json'
 ```
 
 - The first frames were 1.5 to 4.3 off the recordings' (mean absolute
@@ -323,7 +326,7 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 **Not tested yet:**
 
-- Any other task, or checkpoint: only L3a has a policy.
+- Any other task, or checkpoint: only L4 has a policy.
 - Replaying episodes 50 to 59, and the joints' drift without the reset
   step.
 - Sharing the frames through shared memory instead of the WebSocket, about
@@ -424,7 +427,7 @@ classic PAT with only `read:packages`). `lab.sh` passes its arguments to
 
 ```sh
 ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # start, install, run the PhysX smoke test
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L6-RackTwo-SO101-v0 --num_envs 4 --viz none
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
 skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # same machine, Newton instead
 skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # browser: http://localhost:8080
 skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # Isaac Sim GUI on the VNC display
@@ -435,7 +438,7 @@ skypilot/isaaclab/lab.sh down
 ### Recording a LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-L8-Sequence-SO101-v0 \
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + two RTX cameras, 30 fps
 skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # convert on the pod, pull into dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \

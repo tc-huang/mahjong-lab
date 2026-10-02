@@ -1,21 +1,21 @@
 """Isaac Lab tasks for the SO-101 mahjong light box; importing registers them.
 
-The task ids carry their level, easier to harder; the reach tasks, which test
-telling the tiles apart, carry none. Tasks set aside for now are in the
-shelved subpackage, which registers them when imported.
+Listed easier to harder; the ids carry no level, so they stay put when the
+order changes. Tasks set aside for now are in the shelved subpackage, which
+registers them when imported.
 """
 
 import gymnasium as gym
 
 _TASKS = {
-    "Mahjong-L3a-TrayRound-SO101-v0": "MahjongTrayRoundEnvCfg",
-    "Mahjong-L3b-TrayRect-SO101-v0": "MahjongTrayRectEnvCfg",
-    "Mahjong-L4-Stand-SO101-v0": "MahjongStandEnvCfg",
-    "Mahjong-L5-RackOne-SO101-v0": "MahjongRackOneEnvCfg",
-    "Mahjong-L6-RackTwo-SO101-v0": "MahjongRackTwoEnvCfg",
-    "Mahjong-Reach-Single-SO101-v0": "MahjongReachSingleEnvCfg",
-    "Mahjong-Reach-Fixed-SO101-v0": "MahjongReachFixedEnvCfg",
-    "Mahjong-Reach-Random-SO101-v0": "MahjongReachRandomEnvCfg",
+    "Mahjong-ReachSingle-SO101-v0": "MahjongReachSingleEnvCfg",
+    "Mahjong-ReachFixed-SO101-v0": "MahjongReachFixedEnvCfg",
+    "Mahjong-ReachRandom-SO101-v0": "MahjongReachRandomEnvCfg",
+    "Mahjong-TrayRound-SO101-v0": "MahjongTrayRoundEnvCfg",
+    "Mahjong-TrayRect-SO101-v0": "MahjongTrayRectEnvCfg",
+    "Mahjong-Stand-SO101-v0": "MahjongStandEnvCfg",
+    "Mahjong-RackOne-SO101-v0": "MahjongRackOneEnvCfg",
+    "Mahjong-RackTwo-SO101-v0": "MahjongRackTwoEnvCfg",
 }
 
 

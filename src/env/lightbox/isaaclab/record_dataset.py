@@ -11,8 +11,8 @@ the batches hold --episodes successful episodes, or after --max_batches.
 E.g., on the GPU pod:
 
     skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
-        --task Mahjong-L5-RackOne-SO101-v0 --num_envs 3 \
-        --root dataset/mahjong_l5_rack_one
+        --task Mahjong-RackOne-SO101-v0 --num_envs 3 \
+        --root dataset/mahjong_rack_one
 
 Arguments it does not take go to scripted.py, e.g. physics=isaacsim_physx.
 """

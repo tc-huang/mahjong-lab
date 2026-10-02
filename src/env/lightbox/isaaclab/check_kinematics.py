@@ -50,7 +50,7 @@ def quat_angle(a_xyzw, b_xyzw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", default="Mahjong-L6-RackTwo-SO101-v0")
+    parser.add_argument("--task", default="Mahjong-RackTwo-SO101-v0")
     parser.add_argument("--num_envs", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--disable_fabric", action="store_true", default=False)

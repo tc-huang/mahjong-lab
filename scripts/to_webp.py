@@ -5,7 +5,7 @@
 """Convert a recorded clip into a looping animated WebP for a README.
 
 A lossy WebP keeps the renders' colors without a GIF's 256-color palette and
-dithering, at a fraction of the size: L6's 52 s Isaac Lab clip at 560 px,
+dithering, at a fraction of the size: RackTwo's 52 s Isaac Lab clip at 560 px,
 10 fps and 10x is about 250 KB, against 1.8 MB as a GIF from to_gif.sh.
 ffmpeg decodes and scales the clip; Pillow encodes, as Homebrew's ffmpeg has
 no libwebp.

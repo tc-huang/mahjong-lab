@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["matplotlib"]
 # ///
-"""Plot the tile's height through one L3b episode on MuJoCo C and MuJoCo-Warp.
+"""Plot the tile's height through one TrayRect episode on MuJoCo C and MuJoCo-Warp.
 
 Reads the two CSVs that env.lightbox.newton.trace_tray_place writes and
 draws them on one axis, with the place's phases shaded. Labels are in
@@ -130,7 +130,7 @@ def main():
         ax.spines[side].set_color(GRID)
     ax.tick_params(colors=INK_2, labelsize=9)
     ax.set_title(
-        "同一個場景、同一個 policy，只換求解器：L3b 第 0 回合",
+        "同一個場景、同一個 policy，只換求解器：TrayRect 第 0 回合",
         loc="left",
         fontsize=12,
         color=INK,

@@ -1,4 +1,4 @@
-"""Trace one L3b episode of the Newton pick-and-place on MuJoCo C or MuJoCo-Warp.
+"""Trace one TrayRect episode of the Newton pick-and-place on MuJoCo C or MuJoCo-Warp.
 
 Writes a CSV of the tile's center height above where it sits seated in the
 pocket, frame by frame, with the policy's phase. On MuJoCo-Warp the tile goes

@@ -26,7 +26,7 @@ to 100). Run it in the repository's uv environment, with the server
 listening:
 
     PYTHONPATH=src uv run python -m env.lightbox.replay \\
-        --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-19
+        --root dataset/mahjong_isaac/tray_round --episodes 0-19
 """
 
 import argparse

@@ -12,7 +12,7 @@ episode in lockstep with the others, without the task's terminations; the
 task's success check (terminations.py) judges it at the end. E.g., on the
 CPU image:
 
-    python -m env.lightbox.isaaclab.scripted --task Mahjong-L6-RackTwo-SO101-v0 \
+    python -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 \
         --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 
 --task takes the shelved tasks too.
@@ -341,7 +341,7 @@ def record_viewport(env_cfg, out_dir, task, max_seconds):
 def main():
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", default="Mahjong-L6-RackTwo-SO101-v0", choices=TASKS)
+    parser.add_argument("--task", default="Mahjong-RackTwo-SO101-v0", choices=TASKS)
     parser.add_argument("--num_envs", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max_seconds", type=float, default=None)

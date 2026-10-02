@@ -65,15 +65,15 @@ other scripts are its steps.
 
 ## Newton viewers, recording and training
 
-| Script                       | Runs on   | Does                                                                   | Guide                                                                 |
-| ---------------------------- | --------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image           | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image       | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                          | [src/env/lightbox](../src/env/lightbox/README.md)                     |
-| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                           | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
-| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset                  | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `benchmark_newton_levels.sh` | host      | runs the L3a to L6 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
-| `plot_tray_place.py`         | uv        | plots an L3b episode's tile height on MuJoCo C and MuJoCo-Warp         | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
+| Script                       | Runs on   | Does                                                                  | Guide                                                                 |
+| ---------------------------- | --------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image          | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image      | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                         | [src/env/lightbox](../src/env/lightbox/README.md)                     |
+| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                          | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)         |
+| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset                 | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `benchmark_newton_levels.sh` | host      | runs the L1 to L8 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
+| `plot_tray_place.py`         | uv        | plots an L5 episode's tile height on MuJoCo C and MuJoCo-Warp         | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 
 ## Real arm
 

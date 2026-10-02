@@ -6,7 +6,7 @@ offset by the Newton examples' ServoFeedforward, as their policies send them:
 the STS3215 servos hold short of a goal by the load over kp. Takes Isaac Lab's
 launcher arguments (--device, --viz) and presets (physics=...), e.g.
 
-    python -m env.lightbox.isaaclab.smoke --task Mahjong-L6-RackTwo-SO101-v0 \
+    python -m env.lightbox.isaaclab.smoke --task Mahjong-RackTwo-SO101-v0 \
         --num_envs 4 --device cpu --viz none physics=newton_mjwarp
 
 --hold keeps stepping after the checks, for watching in a visualizer.
@@ -42,7 +42,7 @@ def main():
     # --hold never returns; print as it goes, also to a pipe or `docker logs`.
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", default="Mahjong-L6-RackTwo-SO101-v0")
+    parser.add_argument("--task", default="Mahjong-RackTwo-SO101-v0")
     parser.add_argument("--num_envs", type=int, default=4)
     parser.add_argument("--seconds", type=float, default=2.0)
     parser.add_argument("--hold", action="store_true")
