@@ -1,0 +1,499 @@
+# 麻將
+
+讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。同一組場景有兩套模擬，Newton 版直接用 Newton 跑 scripted policy，Isaac Lab 版把同樣的任務註冊成 gym task。模組與選項見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md)。除非另外註明，指令都在 repository 根目錄執行。
+
+## 場景與任務
+
+### 模擬環境
+
+| 環境      | 程式                         | 物理                                          | 執行在                                                         | 用途                                                          |
+| --------- | ---------------------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| Newton    | `src/env/lightbox/newton/`   | Newton 的 MuJoCo solver（CPU）                | 本機 Docker                                                    | scripted policy、Viser viewer、錄 LeRobot dataset             |
+| Isaac Lab | `src/env/lightbox/isaaclab/` | PhysX，或 Newton MuJoCo-Warp（`physics=` 選） | 本機 Docker（Newton、CPU），或 SkyPilot 雲端 GPU（PhysX、RTX） | gym task、平行環境、在 Isaac Lab 跑 Newton 的 scripted policy |
+
+兩邊共用 `assets/scenes/lightbox/` 的場景與 `lab/layout.json` 的配置，Isaac Lab 的 scripted runner 直接沿用 Newton 版的 policy。
+
+### 麻將牌
+
+場景用的牌來自 [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)：一副台灣麻將，共 144 張、42 種牌面。資產 ID 是 `tiles/<ID>.usda` 的檔名，也是 `assets/scenes/lightbox/lab/layout.json` 裡的牌名。
+
+| 花色   | English    | 牌面（中文 English）                            | 資產 ID                                                                 | 每種張數 | 用到的 task               |
+| ------ | ---------- | ----------------------------------------------- | ----------------------------------------------------------------------- | -------- | ------------------------- |
+| 萬子   | Characters | 一萬到九萬，1 to 9 Characters                   | `characters_1` 到 `characters_9`                                        | 4        | 一萬、二萬、三萬：L7、L8  |
+| 筒子   | Dots       | 一筒到九筒，1 to 9 Dots                         | `dots_1` 到 `dots_9`                                                    | 4        | 二筒：L7、L8              |
+| 索子   | Bamboo     | 一索到九索，1 to 9 Bamboo                       | `bamboo_1` 到 `bamboo_9`                                                | 4        | 二索：L7、L8              |
+| 風牌   | Winds      | 東 East、南 South、西 West、北 North            | `wind_east`、`wind_south`、`wind_west`、`wind_north`                    | 4        | 無                        |
+| 三元牌 | Dragons    | 紅中 Red、青發 Green、白板 White                | `dragon_red`、`dragon_green`、`dragon_white`                            | 4        | 紅中：L3a 到 L6；青發：L6 |
+| 花牌   | Flowers    | 梅 Plum、蘭 Orchid、菊 Chrysanthemum、竹 Bamboo | `flower_plum`、`flower_orchid`、`flower_chrysanthemum`、`flower_bamboo` | 1        | 無                        |
+| 季牌   | Seasons    | 春 Spring、夏 Summer、秋 Autumn、冬 Winter      | `season_spring`、`season_summer`、`season_autumn`、`season_winter`      | 1        | 無                        |
+
+- 中文的牌名取自 `assets/objects/mahjong/manifest.json`。英文的花色名稱各地說法不一：筒子也叫 Circles，索子也叫 Sticks，萬子也叫 Cracks；本 repository 統一用表中的名稱。
+- 花牌的編號依這副牌的牌面，是 1 梅、2 蘭、3 菊、4 竹。
+- L7、L8 是擱置的 task（見下面的 Task），二筒、二索在其中是干擾牌。
+
+### Task
+
+由易到難排列，task ID 裡的 L 是等級。回合在成功判定通過或時間到時結束；目前還沒有 reward。
+
+| 等級 | Isaac Lab task ID                | 目標                       | 場景                            | 時限 | 成功判定          | Newton scripted policy        |
+| ---- | -------------------------------- | -------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
+| L3a  | `Mahjong-L3a-TrayRound-SO101-v0` | 紅中放進圓形托盤，yaw 不限 | `scene.usda`，托盤 `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
+| L3b  | `Mahjong-L3b-TrayRect-SO101-v0`  | 紅中轉到對齊後放進牌形托盤 | `scene.usda`，托盤 `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
+| L4   | `Mahjong-L4-Stand-SO101-v0`      | 紅中立起來，字面朝向手臂   | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
+| L5   | `Mahjong-L5-RackOne-SO101-v0`    | 紅中立進牌架，靠著端擋     | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
+| L6   | `Mahjong-L6-RackTwo-SO101-v0`    | 紅中、青發依序立進牌架     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
+
+暫時擱置的 task 放在 `src/env/lightbox/isaaclab/shelved/`，要另外 import 才會註冊；它們需要辨識牌面：
+
+| 等級 | Isaac Lab task ID              | 目標                         | 場景                  | 時限  | Newton scripted policy |
+| ---- | ------------------------------ | ---------------------------- | --------------------- | ----- | ---------------------- |
+| L7   | `Mahjong-L7-Pick-SO101-v0`     | 五張牌中只把二萬放進牌架     | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
+| L8   | `Mahjong-L8-Sequence-SO101-v0` | 一萬、二萬、三萬依序排進牌架 | `scene_sequence.usda` | 130 s | `rack --task sequence` |
+
+Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
+
+## 流程
+
+從 Isaac Lab 的 scripted policy 蒐集示範、訓練 policy、回到 Isaac Lab 評估，最後到實體手臂上測試。下面的大項依執行順序編號，每個子項各有一個段落，列出相關檔案與指令。
+
+兩個 Python 環境（Isaac Lab 的 uv 專案和 repository 的 uv 專案）不互相 import，只透過檔案或 WebSocket 交換資料（見[依賴衝突](../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)）。虛線箭頭是選用或還沒實作的步驟，虛線框是還沒實作的子項。
+
+```mermaid
+flowchart TB
+  subgraph collect["1. 資料蒐集"]
+    scripted["1.1 scripted policy<br/>scripted.py"]
+    dart["1.2 DART 雜訊（選用）<br/>--action_noise_std"]
+    record["1.3 錄製 HDF5<br/>record_dataset.py"]
+    convert["1.4 轉換<br/>isaaclab_to_lerobot.py"]
+    dataset[("1.5 LeRobot 資料集<br/>dataset/mahjong_isaac/")]
+  end
+  subgraph training["2. 訓練"]
+    train["2.1 訓練 ACT<br/>train_act.yaml"]
+    ckpt[("2.2 checkpoint<br/>pretrained_model")]
+  end
+  subgraph simeval["3. 模擬評估"]
+    eval["3.1 lerobot-eval<br/>lab.sh eval"]
+    serve["3.2 任務 server<br/>serve.py"]
+    result[("3.3 評估結果<br/>outputs/eval/")]
+  end
+  subgraph real["4. 實機（SO-100）"]
+    camcheck["4.1 相機對照<br/>compare_camera.py"]
+    realeval["4.2 實機評估<br/>（尚未實作）"]
+  end
+
+  dart -.->|加在手臂關節目標| scripted
+  scripted --> record --> convert --> dataset --> train --> ckpt --> eval
+  eval <-->|WebSocket| serve
+  eval --> result
+  dataset -->|參考幀| camcheck
+  camcheck -.->|先對齊相機| realeval
+  ckpt -.-> realeval
+
+  classDef todo stroke-dasharray: 5 5
+  class realeval todo
+```
+
+| 大項                       | 子項                                             | uv 專案                    | 執行在                 |
+| -------------------------- | ------------------------------------------------ | -------------------------- | ---------------------- |
+| [1. 資料蒐集](#1-資料蒐集) | [1.1 Scripted policy](#11-scripted-policy)       | Isaac Lab                  | `isaaclab` 叢集        |
+|                            | [1.2 DART 雜訊（選用）](#12-dart-雜訊選用)       | Isaac Lab                  | `isaaclab` 叢集        |
+|                            | [1.3 錄製 HDF5](#13-錄製-hdf5)                   | Isaac Lab                  | `isaaclab` 叢集        |
+|                            | [1.4 轉換](#14-轉換)                             | repository                 | `isaaclab` 叢集        |
+|                            | [1.5 LeRobot 資料集](#15-lerobot-資料集)         | repository                 | 本機                   |
+| [2. 訓練](#2-訓練)         | [2.1 訓練 ACT](#21-訓練-act)                     | repository                 | `act-mahjong` 叢集     |
+|                            | [2.2 Checkpoint](#22-checkpoint)                 | repository                 | 本機                   |
+| [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集        |
+|                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集        |
+|                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                   |
+| [4. 實機](#4-實機)         | [4.1 相機對照](#41-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂 |
+|                            | [4.2 實機評估（尚未實作）](#42-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂 |
+
+## 1. 資料蒐集
+
+在 `isaaclab` 叢集上用 Isaac Lab（PhysX、RTX）跑 scripted policy，把成功的回合錄成 LeRobot 資料集，再拉回本機。
+
+### 1.1 Scripted policy
+
+在 Isaac Lab 裡跑任務對應的 Newton scripted policy，所有環境同步推進，關掉任務的 termination，最後用任務的成功判定判定成敗。
+
+**相關檔案**
+
+- `src/env/lightbox/isaaclab/scripted.py`：runner。`--video_dir` 錄兩台相機的影片，`--viewport_video_dir` 錄 Kit viewport，`--hdf5_file` 用 Isaac Lab 的 recorder 錄 HDF5（見[錄製 HDF5](#13-錄製-hdf5)）。
+- `src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各等級用的 policy，連同運動學和擺牌方式都直接沿用。
+- `src/env/lightbox/isaaclab/terminations.py`：成功判定。
+- `scripts/benchmark_newton_levels.sh`：在自寫模擬上每個等級連跑 100 回合。
+
+**指令**
+
+```sh
+# Cloud GPU, PhysX, watched on the VNC display
+skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted \
+  --task <id> --num_envs 4 --viz kit
+
+# Local CPU image, Newton MuJoCo-Warp
+docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.scripted \
+  --task <id> --num_envs 4 --device cpu --viz none physics=newton_mjwarp
+```
+
+#### 結果
+
+同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
+
+| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
+| ---- | ----------------------------- | --------------------------------- | ------------------ |
+| L3a  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L3b  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L4   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L5   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L6   | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
+
+- 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
+- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；L5、L6 的牌面朝向誤差都在 3° 以內。
+
+各等級的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
+
+| 等級 | 自寫模擬（Newton + MuJoCo C）                                               | Isaac Lab（PhysX，RTX）                                                           |
+| ---- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| L3a  | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round.webp)    | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round_isaac.webp)    |
+| L3b  | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect.webp) | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect_isaac.webp) |
+| L4   | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand.webp)                 | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand_isaac.webp)                 |
+| L5   | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one.webp)            | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one_isaac.webp)            |
+| L6   | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two.webp)  | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two_isaac.webp)  |
+
+- 自寫模擬用 `scripts/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
+- Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
+- 兩邊都用 `scripts/to_webp.py` 轉檔。
+
+### 1.2 DART 雜訊（選用）
+
+錄製時在手臂關節的目標上加時間相關的雜訊，讓手臂偏離 scripted policy 的軌跡，夾爪不加；資料集裡的 action 仍是 policy 原本的目標，等於示範了怎麼回到原本的軌跡（Laskey et al., "DART: Noise Injection for Robust Imitation Learning", CoRL 2017）。目前還沒用它錄過資料集，`--action_noise_std` 該設多少也還沒試。
+
+**相關檔案**
+
+- `src/env/lightbox/action_noise.py`：Ornstein-Uhlenbeck 雜訊。每一步各自抽樣的雜訊幾乎會被位置控制的關節濾掉，所以用會持續漂移一段時間的雜訊。
+- `src/env/lightbox/isaaclab/scripted.py`：`--action_noise_std`（每個手臂關節幾弧度，預設 0 表示不加）、`--action_noise_tau`（相關時間，預設 0.5 秒）。雜訊有自己的亂數流，同一個 seed 加不加雜訊，牌的位置都一樣。
+- `src/data/isaaclab_to_lerobot.py`：HDF5 有 `intended_actions` 時拿它當 action，不用實際送出的目標。
+
+**指令**
+
+`record_dataset.py` 不認得的參數會轉交給 `scripted.py`，所以直接加在錄製指令後面：
+
+```sh
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+  --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
+  --no-hdf5_compression --action_noise_std <弧度> --action_noise_tau 0.5
+```
+
+### 1.3 錄製 HDF5
+
+`record_dataset.py` 一批一批跑 `scripted.py --hdf5_file`，每批換一個 seed。每批用 Isaac Lab 的 recorder（`ActionStateRecorderManagerCfg`）錄成 HDF5，成功與失敗的回合分成兩個檔案，再交給[轉換](#14-轉換)；轉換與下一批錄製同時進行，轉完就刪掉 HDF5。成功回合數達到 `--episodes` 或跑滿 `--max_batches` 批時停止。
+
+**相關檔案**
+
+- `src/env/lightbox/isaaclab/record_dataset.py`：分批錄製並呼叫轉換。`--example_hdf5` 另外保留 1 個成功回合的 HDF5（Isaac Lab 格式，gzip）當範例。
+- `src/env/lightbox/isaaclab/scripted.py`：`--hdf5_file` 錄 HDF5；`--no-hdf5_compression` 不壓縮。
+
+**指令**
+
+於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上，各等級錄 60 個成功回合：
+
+```sh
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+  --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
+  --example_hdf5 dataset/mahjong_isaac/examples/<名稱>.hdf5 --no-hdf5_compression
+```
+
+| 等級 | 環境數 | 批次 | 成功 / 錄製回合 | 總耗時   | 每批原始 HDF5         | LeRobot 資料集               | HDF5 範例 |
+| ---- | ------ | ---- | --------------- | -------- | --------------------- | ---------------------------- | --------- |
+| L3a  | 20、10 | 4    | 70/70           | 30.7 分  | 約 22 GB（20 個環境） | 120 MB（60 回合、14,672 幀） | 224 MB    |
+| L3b  | 20、10 | 4    | 70/70           | 30.4 分  | 約 22 GB（20 個環境） | 117 MB（60 回合、14,672 幀） | 223 MB    |
+| L4   | 8      | 8    | 64/64           | 68.4 分  | 約 19 GB              | 212 MB（60 回合、28,038 幀） | 375 MB    |
+| L5   | 5      | 13   | 62/65           | 109.9 分 | 約 11 到 17 GB        | 358 MB（60 回合、42,846 幀） | 508 MB    |
+
+- 總耗時是 `record_dataset.py` 從第一批開始到最後一批轉完的時間，不含開機與下載。20 個環境的一批約 7.5 分鐘：模擬約 390 秒，匯出約 25 秒，Kit 啟動約 25 秒。L4、L5 每批約 7 到 9 分鐘。
+- L3a、L3b 原本以 50 回合為目標，錄了 3 批、每批 20 個環境，第 3 批多出的 10 個成功回合沒有轉進資料集；目標改成 60 回合後，再用 seed 3 補錄一批 10 個環境。成功數超過 60 的回合（L4 4 個、L5 2 個）也沒有轉進資料集。
+- L5 的 3 個失敗回合不在資料集裡；失敗原因沒有追查。
+- L6 這次沒有錄：它的回合最長，每個環境佔的 GPU 記憶體最多，只能開 3 個環境左右，估計要 4 小時以上。
+- pod 從開機（含試跑）到刪除約 5 小時，A40 每小時 0.49 美元，合計約 2.5 美元。
+- 環境數由 GPU 記憶體決定。recorder 把每一步的影像留在 GPU 上直到回合結束，每個環境每模擬 1 秒約多佔 0.125 GB；L3a 開 20 個環境時峰值 35.3 GB，GPU 使用率已達 97%，再多開也快不了多少。
+- 每個環境每模擬 1 秒要花的實際時間：2 個環境 5.3 秒、4 個環境 3.3 秒、20 個環境 2.1 秒。
+- 原始 HDF5 不壓縮（`--no-hdf5_compression`）：Isaac Lab 預設的 gzip 只用一個核心，約 70 MB/s，20 回合要 4 分鐘以上；不壓縮只要約 25 秒，檔案大約 5 倍，但轉完就刪。範例檔另外用 gzip 存。
+
+### 1.4 轉換
+
+把 HDF5 的回合接到 LeRobot 資料集。HDF5 存的是每個 60 Hz 控制步，轉換時只取 policy 還在動作時、每隔一步的那幀，得到 30 fps；action 優先用 `intended_actions`（見[DART 雜訊](#12-dart-雜訊選用)）。`--root` 已經有資料集時會接在後面，所以可以一批一批加。LeRobot 裝不進 Isaac Lab 的 uv 專案，所以在 repository 的 uv 專案執行。
+
+**相關檔案**
+
+- `src/data/isaaclab_to_lerobot.py`：HDF5 轉 LeRobot 資料集；`--include-failed` 連失敗的回合一起轉，`--max-episodes` 在資料集達到該回合數時停止。
+- `src/data/sim_to_lerobot.py`：資料集的 features 與單位換算（`to_lerobot_units()`），跟 SO-101 實機資料集一致。
+
+**指令**
+
+`record_dataset.py` 會自動呼叫轉換，平常不用自己跑。要手動轉換時，例如把範例 HDF5 轉成只有 1 個回合的資料集：
+
+```sh
+PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot \
+  dataset/mahjong_isaac/examples/l3a_tray_round.hdf5 \
+  --repo-id local/l3a_example --root dataset/l3a_example
+```
+
+### 1.5 LeRobot 資料集
+
+LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset/` 不進 git）。各等級的大小見[錄製 HDF5](#13-錄製-hdf5)。
+
+| Feature                          | 形狀          | 內容                          |
+| -------------------------------- | ------------- | ----------------------------- |
+| `observation.state`              | 6             | 關節位置，度數，夾爪 0 到 100 |
+| `action`                         | 6             | 關節目標，單位同上            |
+| `observation.images.side_cam`    | 480 × 640 × 3 | 模擬燈箱裡的 C920，影片       |
+| `observation.images.gripper_cam` | 480 × 640 × 3 | 夾爪上的相機，影片            |
+
+**相關檔案**
+
+- `dataset/mahjong_isaac/l3a_tray_round/`、`l3b_tray_rect/`、`l4_stand/`、`l5_rack_one/`：各等級 60 回合。
+- `dataset/mahjong_isaac/examples/<名稱>.hdf5`：各等級 1 個回合的原始 HDF5。
+
+**指令**
+
+資料集錄在 pod 上，`dataset/` 被 git 忽略，要自己拉回本機：
+
+```sh
+skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isaac/<名稱>
+```
+
+用 Rerun viewer 預覽一個回合的兩台相機畫面，以及關節狀態與 action 隨時間的變化。在 macOS 上 torchcodec 找不到它支援的 FFmpeg，會先印出一段 traceback，LeRobot 再改用 PyAV，畫面照樣讀得到。
+
+```sh
+uv run lerobot-dataset-viz --repo-id local/l3a_tray_round \
+  --root dataset/mahjong_isaac/l3a_tray_round --episode-index 0
+```
+
+## 2. 訓練
+
+把資料集上傳到另一個 SkyPilot 叢集訓練 policy，再把 checkpoint 下載回本機。
+
+### 2.1 訓練 ACT
+
+用 L3a 資料集訓練 ACT，於 2026-10-02 透過 SkyPilot 在 RunPod RTX PRO 4500 Blackwell（32 GB VRAM）上執行。沿用 `scripts/train_lerobot.sh` 的 ACT preset（ResNet-18 backbone、100 步 chunk、batch 8），但只跑 50,000 步。
+
+**相關檔案**
+
+- `skypilot/train_act.yaml`：SkyPilot task。`DATASET` 是 `dataset/` 下的目錄，`TRAIN_ARGS` 傳額外的 `lerobot-train` 參數；資料集被 git 忽略，所以用 `file_mounts` 上傳。
+- `scripts/train_lerobot.sh`：ACT 與 PI0 的 preset。
+
+**指令**
+
+```sh
+sky launch -c act-mahjong --secret WANDB_API_KEY \
+  --env DATASET=mahjong_isaac/l3a_tray_round --env TRAIN_ARGS="--steps=50000" \
+  -i 30 --down skypilot/train_act.yaml
+```
+
+| 等級 | Policy | Batch | 步數   | Epoch | 速度                          | 訓練時間 | 叢集時間 | 費用     | 最終 loss         |
+| ---- | ------ | ----- | ------ | ----- | ----------------------------- | -------- | -------- | -------- | ----------------- |
+| L3a  | ACT    | 8     | 50,000 | 32.6  | 11.4 step/s（每秒 91 個樣本） | 73.0 分  | 81.5 分  | 約 $0.98 | 0.044（L1 0.042） |
+
+- 訓練時間從第一步算到最後一個 checkpoint。叢集時間另外加上訓練前約 5.5 分鐘（開機、同步 workdir 與資料集、`uv sync`）和訓練後約 3 分鐘（上傳 wandb、下載、關機）。費用以叢集時間乘上 RunPod 每小時 $0.72 計算。
+- 瓶頸在 GPU：每步更新 0.085 秒、讀資料 0.001 秒（8 個 worker，用 torchcodec 解 AV1 影片），GPU 使用率 90%，32 GB 只用了 3.7 GB。加大 `--batch_size` 應該能提高每秒樣本數，但 ACT 的 learning rate 是配 batch 8 設定的，還沒試過。
+- loss 是訓練 loss。policy 還沒在 Isaac Lab 裡評估完，所以還沒有成功率。
+
+### 2.2 Checkpoint
+
+每 20,000 步和結束時各存一次，每個約 600 MB：`pretrained_model` 約 200 MB，是評估要用的部分；`training_state` 約 400 MB，用來接續訓練。這次的 wandb artifact 只有 `pretrained_model`；task 現在也會上傳 `training_state`。
+
+**相關檔案**
+
+- `outputs/lerobot/<job name>/checkpoints/<步數>/pretrained_model/`：policy 權重與設定（`config.json`）。
+- `outputs/lerobot/<job name>/checkpoints/<步數>/training_state/`：optimizer 等訓練狀態。
+
+**指令**
+
+`-i 30` 讓訓練叢集閒置 30 分鐘才關（預設 5 分鐘），有時間在關機前下載最後一個 checkpoint（這次花了 1 分 49 秒）：
+
+```sh
+rsync -a act-mahjong:sky_workdir/outputs/lerobot/<job name>/checkpoints/050000 \
+  outputs/lerobot/<job name>/checkpoints/
+sky down act-mahjong
+```
+
+## 3. 模擬評估
+
+把 checkpoint 送回 `isaaclab` 叢集，在錄資料用的同一個模擬（PhysX、RTX）裡評估成功率。
+
+### 3.1 lerobot-eval
+
+用 `skypilot/isaaclab/lab.sh eval` 在雲端 GPU 上以 PhysX 加 RTX 評估 checkpoint。`lerobot-eval` 在 repository 的 uv 專案執行，透過 WebSocket 驅動 Isaac Lab 裡的[任務 server](#32-任務-server)。成功率還沒有跑出來。
+
+**相關檔案**
+
+- `skypilot/isaaclab/lab.sh`：`eval` 子指令。
+- `src/env/lightbox/lerobot_plugin/`：註冊 `--env.type=mahjong`，在 server 的弧度和資料集的單位之間換算。
+- `src/env/remote/client.py`：gymnasium `VectorEnv`，把 `reset`、`step` 等呼叫轉給 server。
+- `src/models/dummy/`：不看 observation 的 policy（`--policy.type=dummy`），沒有 checkpoint 時用來測試環境與評估流程。
+
+**指令**
+
+先開好 `isaaclab` 叢集（見[雲端：SkyPilot](../../README_zh_hant.md#雲端skypilot)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
+
+```sh
+skypilot/isaaclab/lab.sh eval \
+  outputs/lerobot/<job name>/checkpoints/050000/pretrained_model \
+  Mahjong-L3a-TrayRound-SO101-v0 --num_envs 4 --n_episodes 50
+```
+
+`eval` 依序做三件事：
+
+1. `lab.sh push` 把 checkpoint 同步到 pod 上的同一個路徑；checkpoint 被 git 忽略，`sky exec` 不會同步它。
+2. 在 pod 上執行 `env.lightbox.isaaclab.serve --lerobot_eval`：先在 repository 的 uv 專案啟動 `lerobot-eval`，再在 Isaac Lab 的 uv 專案啟動任務 server，兩邊透過 `ws://127.0.0.1:8765` 連線。`--eval.batch_size` 會自動設成 `--num_envs`；`lerobot-eval` 結束後 server 也跟著結束，並沿用它的 exit status。
+3. `lab.sh pull` 把結果拉回本機，見[評估結果](#33-評估結果)。
+
+- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `skypilot/isaaclab/lab.sh vnc` 觀看；加 `--viz none` 改成 headless，跑得比較快。
+- `serve.py` 的參數：`--num_envs`（預設 2）、`--n_episodes`（預設 50）。其他 `lerobot-eval` 參數用 `--eval_arg` 一個一個傳，例如 `--eval_arg=--seed=0`。
+
+在本機要分兩個終端機自己啟動。先照[任務 server](#32-任務-server) 開 server，等它印出 "listening" 之後再執行 `lerobot-eval`；`--eval.batch_size` 要等於 server 的 `--num_envs`：
+
+```sh
+PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> \
+  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/l3b
+
+# Without a checkpoint: random actions in [-5, 5], in the dataset's units
+PYTHONPATH=src uv run lerobot-eval \
+  --policy.discover_packages_path=models.dummy --policy.type=dummy \
+  --policy.mode=random --policy.low=[-5] --policy.high=[5] \
+  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.task=Mahjong-L3b-TrayRect-SO101-v0 \
+  --eval.batch_size=2 --eval.n_episodes=2
+```
+
+### 3.2 任務 server
+
+把 Isaac Lab 的任務包成 WebSocket server，給 `lerobot-eval` 驅動。每則訊息是一個 safetensors blob 加上 JSON header，不用 pickle，兩邊不必安裝對方的套件。server 在 client 之間保持模擬執行，`lerobot-eval` 再跑一次不必重開 Isaac Lab。
+
+- **步**：client 的一步是 30 fps 的一幀，和資料集一致；action 是絕對關節目標（弧度），維持兩個 60 Hz 控制步。
+- **Observation**：關節位置（弧度），以及 640 × 480 的 `side_cam`、`gripper_cam` RGB 畫面。
+- **Reset**：照 `scripted.py` 的方式擺牌，每個環境用 client 傳來的 seed 各建一個亂數產生器，再讓牌靜置。
+- **回合**：任務的成功判定通過時結束並回報 `is_success`，否則到任務的時間上限結束。牌還在夾爪裡時成功判定也可能通過（見 `terminations.py`），所以回合可能在夾爪放開前就結束。
+
+**相關檔案**
+
+- `src/env/lightbox/isaaclab/serve.py`：任務 server；`--lerobot_eval` 讓它自己啟動 `lerobot-eval`。
+- `src/env/remote/server.py`：WebSocket server，只開放環境的 spaces、`reset`、`step` 和指定的 `call`、`get_attr` 名稱。
+- `src/env/remote/protocol.py`：兩邊共用的訊息格式。
+
+**指令**
+
+雲端由 `lab.sh eval` 啟動，見 [lerobot-eval](#31-lerobot-eval)。在本機 CPU image 上，相機改用 Newton 的 Warp ray tracer 渲染，因為 RTX 需要 Kit：
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
+  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.serve \
+  --task Mahjong-L3b-TrayRect-SO101-v0 --num_envs 2 --host 0.0.0.0 \
+  --device cpu physics=newton_mjwarp
+```
+
+> [!WARNING]
+> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)）。
+
+### 3.3 評估結果
+
+每次評估存在 `outputs/eval/<task>_<UTC 時間>/`。目前還沒有跑完的評估，所以還沒有成功率。
+
+**相關檔案**
+
+- `outputs/eval/<task>_<UTC 時間>/eval_info.json`：`lerobot-eval` 的統計，`overall.pc_success` 是成功率。
+- `outputs/eval/<task>_<UTC 時間>/videos/`：評估回合的影片。
+
+**指令**
+
+`lab.sh eval` 結束時會自動拉回結果並印出成功率。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行，這時拉回的結果可能不完整；job 結束後再拉一次，並讀出成功率：
+
+```sh
+skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>
+uv run python -c "import json, sys; o = json.load(open(sys.argv[1]))['overall']; \
+print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
+  outputs/eval/<dir>/eval_info.json
+```
+
+## 4. 實機
+
+模擬和資料集用的是 SO-101，實體手臂是 SO-100（12 V、保留減速齒輪），兩者的落差還沒量過。實體設備見[機器人與設備](../../README_zh_hant.md#機器人與設備)。
+
+### 4.1 相機對照
+
+把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [src/env/lightbox 的「對照實機相機」](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。
+
+**相關檔案**
+
+- `scripts/calibrate_camera.py`：產生 A4 棋盤格，在 640 × 480 下校正 webcam 的內參。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/compare_camera.py`：把 webcam 即時畫面透過場景的鏡頭重新映射，疊在資料集同一台相機的畫面上。依 PEP 723 標頭用 `uv run` 執行。
+- `src/env/lightbox/real/hold_pose.py`：讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位。在 repository 的 uv 專案執行，需要 LeRobot。還沒在實體手臂上跑過。
+
+**指令**
+
+1. 內參，每台相機做一次。先設定好對焦，以 100 % 比例列印棋盤格並量一格的邊長：
+
+   ```sh
+   uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
+   uv run scripts/calibrate_camera.py capture --camera 0 \
+     --out outputs/camera_calib/side_cam --square-mm 24.0
+   ```
+
+2. `side_cam`：把場景擺成和參考幀相同，移動實體 C920 直到墊子、牌架和牆面對齊。牌的位置每回合都隨機，以固定不動的物件對齊：
+
+   ```sh
+   uv run scripts/compare_camera.py --camera 0 --key side_cam \
+     --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+     --dataset dataset/mahjong_isaac/l3a_tray_round --episode 0 --frame 0
+   ```
+
+3. `gripper_cam`：選一幀夾爪往下看墊子的畫面，在一個終端機讓手臂停在該幀，在另一個終端機比對：
+
+   ```sh
+   PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
+     --port <port> --id <robot id> \
+     --dataset dataset/mahjong_isaac/l3a_tray_round --episode 0 --frame <frame>
+   uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+     --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+     --dataset dataset/mahjong_isaac/l3a_tray_round --episode 0 --frame <frame>
+   ```
+
+### 4.2 實機評估（尚未實作）
+
+用訓練好的 checkpoint 驅動實體 SO-100，在燈箱裡跑同樣的任務。repository 裡還沒有這部分的程式，也還沒有指令。
+
+**相關檔案**
+
+- `courses/sim-to-real-so-101/mac/so_eval_remote.py`：可以參考的實機評估程式。它在實體 SO-100 或 SO-101 上評估遠端的 GR00T policy，policy 和連線方式跟麻將不同，但以下安全機制應該沿用：
+  - 沒有 `--dry_run` 時，必須設定每步的移動上限 `--robot.max_relative_target`；
+  - `--dry_run` 只查詢 policy、記錄規劃的動作，手臂不動；
+  - 來回延遲超過 `--max_latency_s` 的 chunk 直接丟掉，因為它是根據過時的 observation 規劃的；
+  - 連續失敗 N 次時手臂回到原位；
+  - 超過 `--episode_time_s` 就停止，並寫出 JSON 摘要。
+- `src/data/sim_to_lerobot.py`：資料集的單位是度數、夾爪 0 到 100。`so_eval_remote.py` 要求 `--robot.use_degrees=false`，那是課程資料集的單位；麻將的 checkpoint 要用 `use_degrees=true`，跟 `hold_pose.py` 一樣。
+
+**指令**
+
+還沒有。
+
+## 其他相關檔案
+
+| 類別           | 路徑                                                                                     | 內容                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 麻將牌         | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)              | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌               |
+| 托盤           | `assets/objects/tray/`                                                                   | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                               |
+| 牌架           | `assets/objects/rack/`                                                                   | 麻將牌架的 STL 與 USD                                                                    |
+| 場景           | [`assets/scenes/lightbox/`](../../assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及各任務的場景 USD                                                       |
+| Isaac Lab 資產 | `assets/scenes/lightbox/lab/`                                                            | 靜態場景（`env_open`、`env_rack`）、手臂、牌、托盤的 wrapper，以及各任務的 `layout.json` |
+| 產生腳本       | [`scripts/`](../../scripts/README_zh_hant.md)                                            | `rebuild_mahjong.py`（牌）、`build_trays.py`、`build_rack.py`、`build_lightbox.py`       |
+| Isaac Lab task | `src/env/lightbox/isaaclab/`                                                             | `__init__.py` 註冊、`env_cfg.py` 環境設定、`layout.py` 讀配置                            |
+| 場景檢查       | `src/env/lightbox/isaaclab/`                                                             | `smoke.py` 檢查靜置時的漂移、`check_kinematics.py` 比對 link 位姿和 IK model 的 FK       |
+| Newton         | `src/env/lightbox/newton/`                                                               | `scene.py` 場景與 viewer、`record_*.py` 錄 npz                                           |
+| 建置紀錄       | [`src/env/lightbox/notes/`](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                     |
