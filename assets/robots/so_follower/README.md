@@ -42,8 +42,8 @@ the entry it was fetched from.
 
 `so_follower_12v_vinmooog.usda` references `newton_robotstudio_so101`'s
 `usd_structured/so101.usda` and overrides it. It keeps that file's prim
-paths, joint names, ranges and zero, links, masses, collision shapes and
-MuJoCo attributes.
+paths, joint names, ranges and zero, links, collision shapes and MuJoCo
+attributes, but not its masses.
 
 ### Why an SO-101 model
 
@@ -87,10 +87,15 @@ joint ranges.
   real servos are the 12 V STS3215 run at LeRobot's P 16, and `so101.usda`'s
   kp 998.22 was computed from a datasheet, not measured; these come from
   BAM's fit to recordings of the 12 V servo. See [Servos](#servos).
+- **The masses** of every link, with their centers of mass and inertia.
+  Why: `so101.usda`'s are estimates of unknown origin, and the assembled arm
+  weighs about 1 kg; these are built from the meshes, the filament's density,
+  the owner's 50 % infill and 55 g a servo. See [Masses](#masses).
 
 Not changed: the stale `wrist_roll` range of ±157.2 (see ⚠ in
-[Notes](#notes)), and the SO-101's links, masses and collision shapes.
-`customData["sources"]` and `customData["servo"]` on `/so101` and
+[Notes](#notes)), and the SO-101's links and collision shapes.
+`customData["sources"]`, `customData["servo"]` and `customData["masses"]` on
+`/so101` and
 `customData["webcam"]["source"]` on `/Webcam` name the inputs listed in
 [Sources](#sources).
 
@@ -143,7 +148,8 @@ Not changed: the stale `wrist_roll` range of ±157.2 (see ⚠ in
    unrotated frames.
 6. **Into the simulation.** The mount and the webcam hang under
    `camera_mount`, which already has a fixed joint to `gripper`. Its mass
-   is the printed mount at 100 % infill plus the webcam as a uniform box;
+   is the printed mount at the arm's 50 % infill (see [Masses](#masses))
+   plus the webcam as a uniform box;
    its colliders are one box each for the webcam, the cradle, the tab and
    the arm between them.
 
@@ -250,8 +256,8 @@ These dimensions were measured on the STL:
 The mount is printed in Bambu Lab PLA Basic Black (10101), like the trays
 and the rack, and rendered with their estimate, sRGB `#262626` with some
 gloss; its material is `/so101/Looks/PLABlack`, outside `/so101/Materials`,
-so the light box's gold override leaves it black. Mass is at 100 % infill
-(1240 kg/m³), as the trays assume: 26.7 g. The STL has one small unclosed
+so the light box's gold override leaves it black. Its mass is at the arm's
+50 % infill of 1240 kg/m³ (see [Masses](#masses)): 13.4 g. The STL has one small unclosed
 hole; it is filled for the volume only.
 
 ### Webcam
@@ -280,6 +286,68 @@ light box scenes sits at its origin.
 `WEBCAM_CAMERA` in the script holds the [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) field of
 view; the lens's distortion and its principal point, (373, 214), are not
 modelled.
+
+## Masses
+
+`scripts/so_follower/build_so_follower.py` computes every link's mass,
+center of mass and inertia from the meshes drawn on it, in place of
+`so101.usda`'s:
+
+- each printed part at 50 % of 1240 kg/m³: the owner prints the arm at
+  50 % infill in Bambu Lab PLA Basic, whose density is cited in the light
+  box's [placement trays](../../scenes/lightbox/README.md#placement-trays);
+- each STS3215 as 55 g, the owner's figure, spread evenly through its mesh;
+- the webcam as its weighed 18 g, a uniform box (see [Webcam](#webcam)).
+
+Collider meshes, the deactivated SO-101 fixed jaw and Menagerie's camera
+mount are left out. `customData["masses"]` on `/so101` records the three
+inputs and each link's mass.
+
+| Link                  | `so101.usda` | Here    | Drawn on it                                      |
+| --------------------- | ------------ | ------- | ------------------------------------------------ |
+| `base`, fixed         | 147.0 g      | 151.4 g | base, motor holder, Waveshare plate, one STS3215 |
+| `shoulder`            | 100.0 g      | 105.9 g | motor holder, rotation pitch, one STS3215        |
+| `upper_arm`           | 103.0 g      | 127.8 g | upper arm, one STS3215                           |
+| `lower_arm`           | 104.0 g      | 121.2 g | under arm, wrist motor holder, one STS3215       |
+| `wrist`               | 79.0 g       | 75.0 g  | wrist roll pitch, one STS3215                    |
+| `gripper`             | 87.0 g       | 90.2 g  | the SO-100 fixed jaw, one STS3215                |
+| `camera_mount`        | 12.0 g       | 31.4 g  | the Vinmooog mount, 13.4 g, and the webcam, 18 g |
+| `moving_jaw_so101_v1` | 12.0 g       | 12.8 g  | moving jaw                                       |
+| Arm                   | 644.0 g      | 715.8 g |                                                  |
+| All but `base`        | 497.0 g      | 564.4 g |                                                  |
+
+Before this, the arm was `so101.usda`'s masses with the mount at 100 %
+infill and the webcam, 44.7 g on `camera_mount`: 676.7 g.
+
+**Why.** `so101.usda`'s masses come from The Robot Studio's URDF through
+Menagerie, and none of those files says how they were made: at which
+density and infill, or with the servos in them or not. The assembled arm,
+with the webcam, the control board and the screws, weighs about 1 kg. What
+is known are the meshes, PLA Basic's density, the owner's infill and a
+servo's mass, so the masses are built from those, and each link's center
+of mass and inertia follow from the same parts instead of staying
+`so101.usda`'s for a different mass. Each input can be replaced on its own
+once it is measured. The centers of mass land within 9 mm of `so101.usda`'s,
+the wrist's and the moving jaw's on them, so those were likely computed from
+the same meshes.
+
+In the zero pose the arm sags a little less than before (see
+[Effect](#effect)): the upper and lower arms are heavier, but their centers
+of mass sit 7 to 9 mm nearer their joints, and `camera_mount`, at the end of
+the arm, is 13.3 g lighter.
+
+**Limits.**
+
+- 50 % infill taken as half the density is a lower bound: the walls and the
+  top and bottom layers print solid. At 100 % the arm would be 1083.6 g; the
+  weighed 1 kg lies between. Bambu Studio's filament weight for each part
+  would replace this estimate.
+- The screws, the servo cables, the control board, the USB cables and the
+  table clamp are not modelled. With them and the infill's lower bound, the
+  model is about 284 g under the weighed arm.
+- The 55 g is the owner's figure for one STS3215, not weighed here. Spread
+  evenly through its mesh, it puts each servo's center of mass at the mesh's
+  centroid, not where its motor and gears sit.
 
 ## Servos
 
@@ -384,11 +452,12 @@ offset of the fitted servo and is left out.
 
 ### Effect
 
-Measured on 2026-10-01 in the `isaaclab3-newton-cpu:c9f9e22` image, with
-`src/env/lightbox/newton/scene.py`'s scene. Newton's MuJoCo model gets every
-value above. With the zero pose as its goal for 2 s, `shoulder_lift` sags
-1.93°, `elbow_flex` 1.59° and `wrist_flex` 0.36°, and the arm's bodies move
-up to 15.9 mm: the servo has no integral term, so it holds short of its goal
+Measured on 2026-10-03 in the `isaaclab3-newton-cpu:c9f9e22` image, with
+`src/env/lightbox/newton/scene.py`'s scene and the masses in
+[Masses](#masses). Newton's MuJoCo model gets every value above. With the
+zero pose as its goal for 2 s, `shoulder_lift` sags 1.77°, `elbow_flex`
+1.45° and `wrist_flex` 0.32°, and the arm's bodies move up to 14.5 mm: the
+servo has no integral term, so it holds short of its goal
 by the load over kp. On the real arm too, then, a goal is not where the arm
 ends up.
 
@@ -396,14 +465,15 @@ The scripted policies plan the joint positions they want and send goals that
 make up for the difference, as a policy on the real arm can:
 `ServoFeedforward` in `scene.py` adds to each goal the model's gravity torque
 and the back-EMF damping times the planned velocity, over kp. With it the arm
-holds the zero pose to 0.09 mm, under the 2 mm limit of `env.lightbox.newton.scene
+holds the zero pose to 0.08 mm, under the 2 mm limit of `env.lightbox.newton.scene
 --headless`, and tracks moving goals to about 1° a joint. What it cannot know
 is the sign of the friction, up to 0.2 N m over kp, about 0.6° a joint, or the
 contact loads; the policies leave margin for those (see
 `assets/scenes/lightbox/README.md`).
 
 For comparison, Menagerie's kp 998.22 holds the zero pose to 0.33 mm with the
-pose itself as the goal, which no STS3215 at P 16 does.
+pose itself as the goal, which no STS3215 at P 16 does (measured on
+2026-10-01, with `so101.usda`'s masses).
 
 ## Models available
 

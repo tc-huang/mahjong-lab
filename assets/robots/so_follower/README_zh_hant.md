@@ -26,7 +26,7 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 
 ## 這裡使用的模型
 
-`so_follower_12v_vinmooog.usda` 引用 `newton_robotstudio_so101` 的 `usd_structured/so101.usda` 並 override 它，保留該檔案的 prim 路徑、關節名稱、範圍和零點、link、質量、碰撞形狀以及 MuJoCo 屬性。
+`so_follower_12v_vinmooog.usda` 引用 `newton_robotstudio_so101` 的 `usd_structured/so101.usda` 並 override 它，保留該檔案的 prim 路徑、關節名稱、範圍和零點、link、碰撞形狀以及 MuJoCo 屬性，但不保留它的質量。
 
 ### 為什麼用 SO-101 的模型
 
@@ -41,8 +41,9 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 - **腕部相機。** `gripper` 底下的 `camera_mount` body：停用它的 Menagerie mesh 和兩個 box collider，改掛上 The Robot Studio 的 Vinmooog 支架、webcam、四個和 `so101.usda` gripper collider 相同設定方式的 box collider，以及它們的質量。它仍然固定在 `gripper` 上。原因：實體手臂裝的是這個支架上的這台 webcam，不是 Menagerie 的相機支架；這樣在模擬中訓練的 policy 看到的畫面，才會和在硬體上看到的一樣。見[腕部相機](#腕部相機)。
 - **固定夾爪。** 停用 `wrist_roll_follower_so101_v1` 的 mesh，改畫 SO-100 的 `Updated_Wrist_Camera_Insert.stl`（`wrist_camera_insert`），材質不變。原因：擁有者的手臂裝的是這個 insert，支架的螺帽就在它上面。它的 STL 和 SO-101 固定夾爪共用座標系，兩者只在指部以下（z < 40 mm）不同，所以沿用 SO-101 固定夾爪的 collider。
 - **六個 actuator 和對應關節的伺服參數。** 原因：實體伺服馬達是 12 V 的 STS3215，以 LeRobot 的 P 16 驅動；`so101.usda` 的 kp 998.22 是從 datasheet 算出來的，不是量測值。這組數值來自 BAM 對 12 V 伺服馬達錄製資料的擬合。見[伺服馬達](#伺服馬達)。
+- **每個 link 的質量**，連同重心和慣量。原因：`so101.usda` 的質量是來源不明的估計值，而組裝好的手臂秤起來約 1 kg；這裡改由網格、線材密度、擁有者的 50 % 填充率和每顆伺服馬達 55 g 算出。見[質量](#質量)。
 
-沒有改的部分：過時的 `wrist_roll` 範圍 ±157.2（見[注意事項](#注意事項)的 ⚠），以及 SO-101 的 link、質量和碰撞形狀。`/so101` 上的 `customData["sources"]`、`customData["servo"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
+沒有改的部分：過時的 `wrist_roll` 範圍 ±157.2（見[注意事項](#注意事項)的 ⚠），以及 SO-101 的 link 和碰撞形狀。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
 
 ## 腕部相機
 
@@ -53,7 +54,7 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 3. **朝哪個方向。** 剩下的自由度是繞螺栓的旋轉。上游的照片（`media/cam_mount1.jpg`、`cam_mount2.jpg`，裝在 SO-100 上）顯示固定片的圓頭朝向夾爪尖端，支架臂往後朝手腕延伸，webcam 吊在 gripper 伺服馬達下方；其他任何角度都會讓鏡頭對著手腕或偏向側邊。照片只能大致決定這個角度，所以 2026-10-03 依擁有者的 `gripper_cam` 擬合：用 `scripts/real/compare_camera.py` 疊圖時，固定夾爪比模型偏右 35 到 40 px；把支架繞螺栓轉 -3.5 度（`MOUNT_TURN_DEG`）後輪廓對齊，每轉 1 度夾爪約移動 11 px。鎖緊螺栓後重新擬合，仍是這個角度；見[依實機畫面擬合支架](#依實機畫面擬合支架)。矩陣寫在 `frames()` 裡。
 4. **webcam 怎麼放。** 由托架的形狀決定（見[支架](#支架)）：webcam 鏡面朝下，鏡頭外框卡進底板的孔，26 mm 的高度被錐形側壁夾住，背面壓在兩根 M3 x 35 下。商品頁標示的 23 mm 深度（含鏡頭）拆成 3 mm 的外框加 20 mm 的機身，剛好放得進去。同一次擬合發現夾爪在畫面中低了 25 到 30 px：webcam 的光學軸相對機身偏了 2.25 度，以穿過鏡頭的畫面 x 軸為軸（`OPTICS_TILT_DEG`）。機身若傾斜這麼多會切進托架，所以只有相機座標系 `camera_mount/webcam/optics` 帶著這個傾斜。這樣鏡頭的視線會偏離 gripper 軸線 36.1 度，朝向夾爪。
 5. **上下顛倒。** 托架其中一側壁留有缺口給夾式底座的頸部通過，在上游的組裝方式裡這決定了 webcam 的 roll。這裡拆掉了夾式底座，模型裡的 webcam 繞鏡頭轉 180 度裝入，所以夾爪會出現在畫面下方。擁有者的 webcam 拍出的畫面方向相反，夾爪在上方，所以在軟體裡把畫面轉 180 度來配合：LeRobot 的相機設定用 `rotation: 180`，`scripts/real/compare_camera.py` 用 `--rotate-180`。內參仍是未旋轉畫面的值。
-6. **放進模擬。** 支架和 webcam 掛在 `camera_mount` 底下，它原本就有連到 `gripper` 的 fixed joint。質量是 100 % 填充的列印支架，加上視為均勻長方體的 webcam；collider 則是 webcam、托架、固定片，以及兩者之間的支架臂各一個 box。
+6. **放進模擬。** 支架和 webcam 掛在 `camera_mount` 底下，它原本就有連到 `gripper` 的 fixed joint。質量是以手臂的 50 % 填充率計算的列印支架（見[質量](#質量)），加上視為均勻長方體的 webcam；collider 則是 webcam、托架、固定片，以及兩者之間的支架臂各一個 box。
 
 `scripts/so_follower/check_so_follower.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
 
@@ -115,7 +116,7 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 | 托架側壁     | 底部間距 27 mm，20 mm 高處為 25.4 mm：夾住 webcam 的 26 mm |
 | M3 x 35 兩根 | 沿 y 方向穿過兩側壁，在底板上方 21.5 mm，越過 webcam 背面  |
 
-支架用 Bambu Lab PLA Basic Black（10101）列印，和托盤、牌架相同，算圖也沿用它們的估計值：sRGB `#262626`，帶一點光澤。它的材質是 `/so101/Looks/PLABlack`，放在 `/so101/Materials` 之外，所以燈箱的金色 override 不會影響它，維持黑色。質量以 100 % 填充（1240 kg/m³）計算，和托盤的假設相同：26.7 g。STL 有一個沒封閉的小洞，只在計算體積時補起來。
+支架用 Bambu Lab PLA Basic Black（10101）列印，和托盤、牌架相同，算圖也沿用它們的估計值：sRGB `#262626`，帶一點光澤。它的材質是 `/so101/Looks/PLABlack`，放在 `/so101/Materials` 之外，所以燈箱的金色 override 不會影響它，維持黑色。質量以手臂的 50 % 填充率、1240 kg/m³ 計算（見[質量](#質量)）：13.4 g。STL 有一個沒封閉的小洞，只在計算體積時補起來。
 
 ### Webcam
 
@@ -135,6 +136,41 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 | 鏡頭在 gripper 座標 | (-5.2, 68.3, -26.0) mm | 計算值                                                         |
 
 script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)出的視角；鏡頭的畸變和主點 (373, 214) 沒有模擬。
+
+## 質量
+
+`scripts/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值：
+
+- 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../scenes/lightbox/README_zh_hant.md#放置托盤)；
+- 每顆 STS3215 以 55 g 計算，這是擁有者給的數值，均勻分布在它的網格裡；
+- webcam 以秤得的 18 g 計算，視為均勻長方體（見 [Webcam](#webcam)）。
+
+collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都不計入。`/so101` 上的 `customData["masses"]` 記錄了這三項輸入和每個 link 的質量。
+
+| Link                  | `so101.usda` | 這裡    | 包含                                     |
+| --------------------- | ------------ | ------- | ---------------------------------------- |
+| `base`，固定          | 147.0 g      | 151.4 g | 底座、馬達座、Waveshare 板、一顆 STS3215 |
+| `shoulder`            | 100.0 g      | 105.9 g | 馬達座、rotation pitch、一顆 STS3215     |
+| `upper_arm`           | 103.0 g      | 127.8 g | 上臂、一顆 STS3215                       |
+| `lower_arm`           | 104.0 g      | 121.2 g | 前臂、腕部馬達座、一顆 STS3215           |
+| `wrist`               | 79.0 g       | 75.0 g  | wrist roll pitch、一顆 STS3215           |
+| `gripper`             | 87.0 g       | 90.2 g  | SO-100 固定夾爪、一顆 STS3215            |
+| `camera_mount`        | 12.0 g       | 31.4 g  | Vinmooog 支架 13.4 g、webcam 18 g        |
+| `moving_jaw_so101_v1` | 12.0 g       | 12.8 g  | 活動夾爪                                 |
+| 整支手臂              | 644.0 g      | 715.8 g |                                          |
+| `base` 以外           | 497.0 g      | 564.4 g |                                          |
+
+在這之前，手臂用的是 `so101.usda` 的質量，加上 100 % 填充的支架和 webcam（`camera_mount` 44.7 g），共 676.7 g。
+
+**為什麼。** `so101.usda` 的質量從 The Robot Studio 的 URDF 經 Menagerie 而來，這些檔案都沒有說明它們是怎麼算的：用什麼密度和填充率、有沒有包含伺服馬達。組裝好的手臂連同 webcam、控制板和螺絲，秤起來約 1 kg。已知的是網格、PLA Basic 的密度、擁有者的填充率和伺服馬達的質量，所以改用這些算出質量；每個 link 的重心和慣量也由同樣的零件算出，而不是沿用 `so101.usda` 針對另一個質量給的數值。之後任何一項輸入量到了，都可以單獨替換。算出的重心和 `so101.usda` 的差距在 9 mm 以內，wrist 和活動夾爪的重心則完全相同，所以 `so101.usda` 的重心很可能也是從同樣的網格算出來的。
+
+在零點姿勢下，手臂下垂得比之前略少（見[影響](#影響)）：上臂和前臂變重了，但它們的重心往各自的關節靠近了 7 到 9 mm，而在手臂末端的 `camera_mount` 輕了 13.3 g。
+
+**限制。**
+
+- 把 50 % 填充當成一半的密度是下限：外牆和頂層、底層都是實心的。以 100 % 計算，手臂會是 1083.6 g；秤得的 1 kg 落在兩者之間。Bambu Studio 給出的每個零件線材重量，可以取代這個估計。
+- 螺絲、伺服馬達的線、控制板、USB 線和桌夾都沒有建模。連同填充率的下限，模型比秤得的手臂輕約 284 g。
+- 55 g 是擁有者給的單顆 STS3215 質量，這裡沒有秤過。它均勻分布在網格裡，所以每顆伺服馬達的重心在網格的形心，而不是馬達和齒輪實際所在的位置。
 
 ## 伺服馬達
 
@@ -197,11 +233,11 @@ m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多
 
 ### 影響
 
-2026-10-01 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.93°、`elbow_flex` 1.59°、`wrist_flex` 0.36°，手臂各 body 最多移動 15.9 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
+2026-10-03 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
 
-scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：`scene.py` 裡的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.09 mm，低於 `env.lightbox.newton.scene --headless` 的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕（見 `assets/scenes/lightbox/README_zh_hant.md`）。
+scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：`scene.py` 裡的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 `env.lightbox.newton.scene --headless` 的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕（見 `assets/scenes/lightbox/README_zh_hant.md`）。
 
-作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的。
+作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的（2026-10-01 以 `so101.usda` 的質量量測）。
 
 ## 現有的模型
 

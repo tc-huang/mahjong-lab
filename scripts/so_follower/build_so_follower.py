@@ -22,6 +22,9 @@ instead of Menagerie's camera mount.
   body keeps its fixed joint to the gripper; its Menagerie mesh and colliders
   are deactivated, and the mount, the webcam, their box colliders and their
   mass take their place.
+- Every link's mass, center of mass and inertia are computed from the meshes
+  drawn on it, in place of so101.usda's estimates: the printed parts at the
+  owner's 50% infill of PLA Basic, each STS3215 as 55 g.
 
 Outputs, in assets/robots/so_follower/:
 - so_follower_12v_vinmooog.usda: the arm; reference it where so101.usda was.
@@ -53,7 +56,7 @@ from build_trays import (
     PLA_DENSITY,
     srgb_to_linear,
 )
-from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "assets/robots/so_follower"
@@ -109,6 +112,14 @@ WEBCAM_BEZEL = (19.0, 3.0)  # diameter, protrusion from the front face
 WEBCAM_GLASS = 11.0
 WEBCAM_EDGE = 1.5  # rounding of the body's front and back edges
 WEBCAM_MASS = 0.018  # kg
+
+# The owner prints the arm's parts, the wrist mount among them, at 50% infill,
+# and takes each STS3215 as 55 g. Taken as the fraction of PLA_DENSITY a print
+# weighs, 50% leaves out the solid walls and skins, so it is a lower bound.
+# Why these replace so101.usda's masses, and what they leave out:
+# assets/robots/so_follower/README.md, "Masses".
+PRINT_INFILL = 0.5
+SERVO_MASS = 0.055  # kg
 # The listing gives f = 3.6 mm. The aperture gives the real webcam's
 # horizontal field of view at 640 x 480, 41.25 degrees, calibrated with
 # scripts/real/calibrate_camera.py (fx 850.3 px); its distortion and
@@ -193,7 +204,7 @@ SOURCES = {
 }
 
 # The mount is printed in Bambu Lab PLA Basic Black (10101), like the trays
-# and the rack, and weighed at their 100% infill.
+# and the rack.
 MOUNT_MATERIAL = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
 BODY_SRGB = (0.06, 0.06, 0.06)
 BEZEL_SRGB = (0.03, 0.03, 0.03)
@@ -419,6 +430,22 @@ def write_insert(tri):
     save(stage)
 
 
+def solid_part(tri, density=None, mass=None):
+    """(mass, center of mass, inertia about it) of a closed mesh in
+    millimeters, filled at a density in kg/m^3 or to a mass in kg; SI units."""
+    solid = tri.copy()
+    trimesh.repair.fill_holes(solid)
+    if solid.volume < 0:
+        solid.invert()
+    if density is None:
+        density = mass / (solid.volume * 1e-9)
+    return (
+        solid.volume * 1e-9 * density,
+        solid.center_mass * 1e-3,
+        solid.moment_inertia * 1e-15 * density,
+    )
+
+
 def mass_properties(mount, webcam_box):
     """Mass, center of mass, diagonal inertia and principal axes of the mount
     and the webcam together, in the gripper frame, SI units.
@@ -426,21 +453,20 @@ def mass_properties(mount, webcam_box):
     mount: the printed mount as a trimesh in the gripper frame, millimeters.
     webcam_box: (center, axes, half extents) in the gripper frame.
     """
-    solid = mount.copy()
-    trimesh.repair.fill_holes(solid)
-    parts = [
-        (
-            solid.volume * 1e-9 * PLA_DENSITY,
-            solid.center_mass * 1e-3,
-            solid.moment_inertia * 1e-15 * PLA_DENSITY,
-        )
-    ]
+    parts = [solid_part(mount, density=PLA_DENSITY * PRINT_INFILL)]
     center, axes, half = webcam_box
     a, b, c = 2e-3 * np.asarray(half)
     box_inertia = (
         WEBCAM_MASS / 12 * np.diag([b * b + c * c, a * a + c * c, a * a + b * b])
     )
     parts.append((WEBCAM_MASS, center * 1e-3, axes @ box_inertia @ axes.T))
+    mass, com, values, vectors = combine(parts)
+    return mass, parts[0][0], com, values, vectors
+
+
+def combine(parts):
+    """Mass, center of mass, diagonal inertia and principal axes of rigidly
+    joined (mass, center of mass, inertia about it) parts."""
     mass = sum(m for m, _, _ in parts)
     com = sum(m * p for m, p, _ in parts) / mass
     inertia = np.zeros((3, 3))
@@ -450,7 +476,68 @@ def mass_properties(mount, webcam_box):
     values, vectors = np.linalg.eigh(inertia)
     if np.linalg.det(vectors) < 0:
         vectors[:, 2] *= -1
-    return mass, parts[0][0], com, values, vectors
+    return mass, com, values, vectors
+
+
+def link_parts(stage, body):
+    """(name, mass, center of mass, inertia about it) of each mesh drawn on
+    one link, in its frame, SI units: printed parts at PRINT_INFILL of
+    PLA_DENSITY, each servo as SERVO_MASS spread evenly through its mesh.
+    Links below it and collider meshes are left out."""
+    cache = UsdGeom.XformCache()
+    to_body = cache.GetLocalToWorldTransform(body).GetInverse()
+    parts = []
+    prims = iter(Usd.PrimRange(body))
+    for prim in prims:
+        if prim != body and prim.HasAPI(UsdPhysics.RigidBodyAPI):
+            prims.PruneChildren()
+            continue
+        if not prim.IsA(UsdGeom.Mesh):
+            continue
+        if UsdGeom.Imageable(prim).ComputePurpose() != UsdGeom.Tokens.default_:
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        to_link = np.array(cache.GetLocalToWorldTransform(prim) * to_body)
+        points = np.asarray(mesh.GetPointsAttr().Get(), dtype=float)
+        points = (np.c_[points, np.ones(len(points))] @ to_link)[:, :3] * 1e3
+        counts = mesh.GetFaceVertexCountsAttr().Get()
+        indices = np.asarray(mesh.GetFaceVertexIndicesAttr().Get())
+        faces, start = [], 0
+        for count in counts:
+            face = indices[start : start + count]
+            faces += [(face[0], face[k], face[k + 1]) for k in range(1, count - 1)]
+            start += count
+        tri = trimesh.Trimesh(points, faces)
+        name = (
+            prim.GetName() if prim.GetName() != "Mesh" else prim.GetParent().GetName()
+        )
+        if name.startswith("sts3215"):
+            parts.append((name, *solid_part(tri, mass=SERVO_MASS)))
+        else:
+            parts.append((name, *solid_part(tri, density=PLA_DENSITY * PRINT_INFILL)))
+    return parts
+
+
+def write_link_masses(stage):
+    """Set every link but camera_mount, which write_arm sets, from its meshes;
+    return each link's mass in kg."""
+    masses = {}
+    for body in stage.Traverse():
+        if (
+            not body.HasAPI(UsdPhysics.RigidBodyAPI)
+            or str(body.GetPath()) == CAMERA_MOUNT
+        ):
+            continue
+        parts = link_parts(stage, body)
+        assert parts, body.GetPath()
+        mass, com, inertia, axes = combine([p[1:] for p in parts])
+        api = UsdPhysics.MassAPI(body)
+        api.CreateMassAttr().Set(float(mass))
+        api.CreateCenterOfMassAttr().Set(Gf.Vec3f(*com))
+        api.CreateDiagonalInertiaAttr().Set(Gf.Vec3f(*inertia))
+        api.CreatePrincipalAxesAttr().Set(gf_quat(axes))
+        masses[body.GetName()] = float(mass)
+    return masses
 
 
 def mount_colliders(tri):
@@ -620,6 +707,8 @@ def write_arm(arm, mount_tri):
     mount_in_gripper = mount_tri.copy()
     mount_in_gripper.apply_transform(mount_to_gripper)
     mass, mount_mass, com, inertia, axes = mass_properties(mount_in_gripper, webcam_box)
+    links = write_link_masses(stage)
+    links["camera_mount"] = float(mass)
     body = stage.GetPrimAtPath(CAMERA_MOUNT)
     body.GetAttribute("physics:mass").Set(float(mass))
     body.GetAttribute("physics:centerOfMass").Set(Gf.Vec3f(*com))
@@ -645,15 +734,27 @@ def write_arm(arm, mount_tri):
         "servo",
         {**SERVO, "gripper_torque_fraction": GRIPPER_TORQUE_FRACTION},
     )
+    root.SetCustomDataByKey(
+        "masses",
+        {
+            "print_infill": PRINT_INFILL,
+            "pla_density_kg_m3": PLA_DENSITY,
+            "servo_mass_kg": SERVO_MASS,
+            "links_kg": links,
+        },
+    )
     root.SetCustomDataByKey("sources", SOURCES)
     save(stage)
     view = (webcam_to_gripper @ tilt)[:3, :3] @ (0.0, 0.0, -1.0)
     print(
         f"lens at {np.round(lens, 4)} m in the gripper frame, looking along "
         f"{np.round(view, 3)}; camera_mount {mass * 1000:.1f} g "
-        f"(mount {mount_mass * 1000:.1f} g at 100% infill, webcam "
+        f"(mount {mount_mass * 1000:.1f} g at {PRINT_INFILL:.0%} infill, webcam "
         f"{WEBCAM_MASS * 1000:.0f} g)"
     )
+    for name, kg in links.items():
+        print(f"{name}: {kg * 1000:.1f} g")
+    print(f"arm: {sum(links.values()) * 1000:.1f} g")
 
 
 def main():

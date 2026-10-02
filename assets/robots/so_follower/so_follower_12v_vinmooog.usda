@@ -8,6 +8,21 @@
 
 def Xform "so101" (
     customData = {
+        dictionary masses = {
+            dictionary links_kg = {
+                double base = 0.15142035248466215
+                double camera_mount = 0.03135671137291339
+                double gripper = 0.09023200488532435
+                double lower_arm = 0.12123129286072805
+                double moving_jaw_so101_v1 = 0.01283366274466932
+                double shoulder = 0.10591033087192465
+                double upper_arm = 0.12778928720693059
+                double wrist = 0.07502069402130035
+            }
+            double pla_density_kg_m3 = 1240
+            double print_infill = 0.5
+            double servo_mass_kg = 0.055
+        }
         dictionary servo = {
             double armature = 0.028
             double command_delay = 0.0041
@@ -31,7 +46,7 @@ def Xform "so101" (
             double horizontal_aperture = 2.71
             double3 lens_in_gripper_m = (-0.005217194632929843, 0.06829642553961938, -0.026001100858587426)
             string mount = "TheRobotStudio Wrist_Cam_Mount_Vinmooog_Webcam, one M3 x 12"
-            double mount_mass_kg = 0.02671342274582679
+            double mount_mass_kg = 0.013356711372913395
             string mount_material = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
             double optics_tilt_deg = -2.25
             string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/optics"
@@ -46,22 +61,52 @@ def Xform "so101" (
     {
         over "base"
         {
+            point3f physics:centerOfMass = (0.013350239, -0.000045505363, 0.032050192)
+            float3 physics:diagonalInertia = (0.0001232435, 0.00014045955, 0.00014258092)
+            float physics:mass = 0.15142035
+            quatf physics:principalAxes = (-0.6882175, 0.70322996, -0.11680412, -0.13483717)
+
             over "shoulder"
             {
+                point3f physics:centerOfMass = (-0.030775478, 0.0000139210815, -0.020354036)
+                float3 physics:diagonalInertia = (0.00002481484, 0.00010174532, 0.00010231125)
+                float physics:mass = 0.10591033
+                quatf physics:principalAxes = (0.71581244, 0.022578433, -0.6976199, 0.020717748)
+
                 over "upper_arm"
                 {
+                    point3f physics:centerOfMass = (-0.08294721, -0.006311399, 0.0183592)
+                    float3 physics:diagonalInertia = (0.00004988283, 0.00019356034, 0.00021042189)
+                    float physics:mass = 0.12778929
+                    quatf physics:principalAxes = (0.7066004, -0.70348185, -0.05447117, 0.053497914)
+
                     over "lower_arm"
                     {
+                        point3f physics:centerOfMass = (-0.08952701, 0.002507577, 0.018199418)
+                        float3 physics:diagonalInertia = (0.00003576694, 0.00019525208, 0.0002164909)
+                        float physics:mass = 0.121231295
+                        quatf physics:principalAxes = (0.7073275, -0.7063752, 0.022554861, -0.0146021005)
+
                         over "wrist"
                         {
+                            point3f physics:centerOfMass = (-0.000104101324, -0.03859591, 0.02810549)
+                            float3 physics:diagonalInertia = (0.000018008506, 0.00002610366, 0.000035025532)
+                            float physics:mass = 0.07502069
+                            quatf physics:principalAxes = (0.68262905, 0.18024273, 0.684933, 0.17999136)
+
                             over "gripper"
                             {
+                                point3f physics:centerOfMass = (-0.000874924, 0.0002692839, -0.02533954)
+                                float3 physics:diagonalInertia = (0.000027322183, 0.00004152864, 0.000048359107)
+                                float physics:mass = 0.09023201
+                                quatf physics:principalAxes = (0.668844, 0.6808018, -0.20305267, 0.2189207)
+
                                 over "camera_mount"
                                 {
-                                    point3f physics:centerOfMass = (-0.004602062, 0.0664685, -0.015944356)
-                                    float3 physics:diagonalInertia = (0.000013968067, 0.000018191693, 0.000025410272)
-                                    float physics:mass = 0.044713423
-                                    quatf physics:principalAxes = (0.03475496, 0.7070538, -0.70625496, -0.00842554)
+                                    point3f physics:centerOfMass = (-0.0045890864, 0.06906288, -0.015732037)
+                                    float3 physics:diagonalInertia = (0.000010430651, 0.0000110230285, 0.000017350947)
+                                    float physics:mass = 0.03135671
+                                    quatf physics:principalAxes = (0.9993131, -0.020990917, 0.0305321, 0.00065385504)
 
                                     over "wrist_roll_follower_so101_camera_mount" (
                                         active = false
@@ -212,18 +257,13 @@ def Xform "so101" (
                                     }
                                 }
 
-                                over "wrist_roll"
-                                {
-                                    uniform double mjc:armature = 0.028
-                                    uniform double mjc:damping = 1.2586
-                                    uniform double mjc:frictionloss = 0.2
-                                    float newton:armature = 0.028
-                                    float newton:damping = 0.021966714
-                                    float newton:friction = 0.2
-                                }
-
                                 over "moving_jaw_so101_v1"
                                 {
+                                    point3f physics:centerOfMass = (-0.00157334, -0.030018216, 0.019274049)
+                                    float3 physics:diagonalInertia = (0.0000019946292, 0.000005650872, 0.000007089072)
+                                    float physics:mass = 0.012833662
+                                    quatf physics:principalAxes = (0.508952, 0.5239616, 0.4742456, 0.49145007)
+
                                     over "gripper"
                                     {
                                         uniform double mjc:armature = 0.028
@@ -233,6 +273,16 @@ def Xform "so101" (
                                         float newton:damping = 0.021966714
                                         float newton:friction = 0.2
                                     }
+                                }
+
+                                over "wrist_roll"
+                                {
+                                    uniform double mjc:armature = 0.028
+                                    uniform double mjc:damping = 1.2586
+                                    uniform double mjc:frictionloss = 0.2
+                                    float newton:armature = 0.028
+                                    float newton:damping = 0.021966714
+                                    float newton:friction = 0.2
                                 }
                             }
 
