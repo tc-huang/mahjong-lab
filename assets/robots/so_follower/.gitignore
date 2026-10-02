@@ -1,3 +1,4 @@
-# Converted from the fetched upstream STL by scripts/so_follower/build_so_follower.py;
+# Converted from the fetched upstream STLs by scripts/so_follower/build_so_follower.py;
 # not redistributed, like the fetched files in upstream/.
 /webcam_mount_wrist.usdc
+/wrist_camera_insert.usdc

@@ -365,13 +365,14 @@ environment (`task_env_cfg.py` at commit `ce807d9`): the arm's wrist webcam
 and a Logitech C920 where the workshop's external camera is. Their parameters
 are in `customData["camera"]`.
 
-| Camera        | Prim                                  | Placement                                                                                                           | Horizontal FOV            |
-| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `gripper_cam` | under the arm's `camera_mount/webcam` | the webcam's lens, (-0.005, 0.068, -0.027) m in the `gripper` link frame, 33.7 degrees off its axis toward the jaws | 41.25 degrees, calibrated |
-| `side_cam`    | `/Scene/side_cam`                     | a C920 on an upright stand beside the pad's left edge, lens 0.30 m above the table, looking down 54 degrees         | 54.6 degrees, calibrated  |
+| Camera        | Prim                                         | Placement                                                                                                           | Horizontal FOV            |
+| ------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `gripper_cam` | under the arm's `camera_mount/webcam/optics` | the webcam's lens, (-0.005, 0.068, -0.026) m in the `gripper` link frame, 36.1 degrees off its axis toward the jaws | 41.25 degrees, calibrated |
+| `side_cam`    | `/Scene/side_cam`                            | a C920 on an upright stand beside the pad's left edge, lens 0.30 m above the table, looking down 54 degrees         | 54.6 degrees, calibrated  |
 
 - **Wrist camera.** The Vinmooog webcam, mounted upside down, so the jaws
-  show at the bottom of the image. The focal length, 3.6 mm, is the
+  show at the bottom of the image; the real one's frames are turned 180
+  degrees in software to match. The focal length, 3.6 mm, is the
   listing's; the aperture gives the field of view the real webcam was
   [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) to at 640 × 480 on 2026-10-03, a focal length of
   850 px. Its distortion and its principal point, (373, 214), are not

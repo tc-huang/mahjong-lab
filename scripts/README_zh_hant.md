@@ -25,6 +25,7 @@
 | `fetch_so_arm.py`      | uv       | 下載固定版本的 upstream 輸入到 `assets/robots/so_follower/upstream` |
 | `build_so_follower.py` | uv       | 建立裝上 12 V 伺服參數與 Vinmooog 腕部 webcam 的手臂                |
 | `check_so_follower.py` | uv       | 重新量測 upstream 網格，檢查 mount 與 webcam 的配合                 |
+| `fit_wrist_camera.py`  | uv       | 依實機 webcam 的一張畫面，擬合支架繞螺栓的角度和光學傾斜            |
 
 ## 燈箱場景與其中物件：`lightbox/`
 

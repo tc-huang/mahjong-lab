@@ -514,7 +514,7 @@ def check_cameras():
     gripper = "/Scene/SO101/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper"
     expected = {
         "side_cam": ("/Scene/Mahjong", "/Scene/Tray"),
-        "gripper_cam": (f"{gripper}/wrist_roll", f"{gripper}/moving_jaw"),
+        "gripper_cam": (f"{gripper}/wrist_camera_insert", f"{gripper}/moving_jaw"),
     }
     print(
         f"cameras {cameras.names} at {cameras.width} x {cameras.height}, "

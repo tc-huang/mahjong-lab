@@ -20,19 +20,21 @@ def Xform "so101" (
         }
         dictionary sources = {
             string arm = "newton-physics/newton-assets robotstudio_so101/usd_structured/so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; referenced, not copied"
+            string fixed_jaw = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Updated_Wrist_Camera_Insert.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0; drawn only, the SO-101 jaw's colliders kept"
             string mount = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0"
-            string mount_fitting = "the same directory's README.md and stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and cam_mount2.jpg at the same commit"
+            string mount_fitting = "the same directory's README.md and stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and cam_mount2.jpg at the same commit; the angle about the bolt fitted to the owner's gripper_cam on 2026-10-03"
             string servo = "Rhoban/bam pull request 20 at ca3b3a3, bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; that commit's STS3215Actuator control law at firmware P 16 and 12 V, mapped onto a MuJoCo position actuator. Gripper torque from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py"
             string webcam = "Amazon listing ASIN B0BG1YJWFN (Vinmooog), product drawing and specifications, read 2026-09-30; the model is drawn here"
         }
         dictionary wrist_camera = {
             double focal_length = 3.6
             double horizontal_aperture = 2.71
-            double3 lens_in_gripper_m = (-0.005, 0.06851642553961938, -0.02695773675479704)
+            double3 lens_in_gripper_m = (-0.005217194632929843, 0.06829642553961938, -0.026001100858587426)
             string mount = "TheRobotStudio Wrist_Cam_Mount_Vinmooog_Webcam, one M3 x 12"
-            double mount_mass_kg = 0.026713422745826793
+            double mount_mass_kg = 0.02671342274582679
             string mount_material = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
-            string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam"
+            double optics_tilt_deg = -2.25
+            string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/optics"
             string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
             double webcam_mass_kg = 0.03
         }
@@ -56,10 +58,10 @@ def Xform "so101" (
                             {
                                 over "camera_mount"
                                 {
-                                    point3f physics:centerOfMass = (-0.004999972, 0.06860107, -0.016725384)
+                                    point3f physics:centerOfMass = (-0.0045924964, 0.06838107, -0.015787836)
                                     float3 physics:diagonalInertia = (0.000019354555, 0.000020045885, 0.000031677977)
                                     float physics:mass = 0.05671342
-                                    quatf physics:principalAxes = (0.014068856, 0.70698255, 0.7069511, -0.014068324)
+                                    quatf physics:principalAxes = (0.03565196, 0.707051, -0.7062232, -0.0075269407)
 
                                     over "wrist_roll_follower_so101_camera_mount" (
                                         active = false
@@ -83,7 +85,7 @@ def Xform "so101" (
                                         prepend references = @./webcam_mount_wrist.usdc@
                                     )
                                     {
-                                        matrix4d xformOp:transform = ( (-1, 0, 0, 0), (0, -0.8320502943378436, 0.5547001962252293, 0), (0, 0.5547001962252293, 0.8320502943378436, 0), (-0.012805, 0.06699099999999998, -0.06440000000000001, 1) )
+                                        matrix4d xformOp:transform = ( (-0.9981347984218669, 7.476289853398312e-18, 0.06104853953485687, 0), (0.033863636859248765, -0.8320502943378436, 0.5536655685438392, 0), (0.05079545528887315, 0.5547001962252293, 0.8304983528157586, 0), (-0.015293432222611807, 0.06677099999999998, -0.06289704288422701, 1) )
                                         uniform token[] xformOpOrder = ["xformOp:transform"]
 
                                         over "Mesh" (
@@ -98,8 +100,14 @@ def Xform "so101" (
                                         prepend references = @./vinmooog_webcam.usda@
                                     )
                                     {
-                                        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 0.8320502943378436, -0.5547001962252293, 0), (0, 0.5547001962252293, 0.8320502943378436, 0), (-0.005, 0.06851642553961938, -0.02695773675479704, 1) )
+                                        matrix4d xformOp:transform = ( (0.9981347984218669, -7.476289853398312e-18, -0.06104853953485687, 0), (-0.033863636859248765, 0.8320502943378436, -0.5536655685438392, 0), (0.05079545528887315, 0.5547001962252293, 0.8304983528157586, 0), (-0.005217194632929843, 0.06829642553961938, -0.026001100858587426, 1) )
                                         uniform token[] xformOpOrder = ["xformOp:transform"]
+
+                                        def Xform "optics"
+                                        {
+                                            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 0.9992290362407229, -0.03925981575906861, 0), (0, 0.03925981575906861, 0.9992290362407229, 0), (0, 0, 0, 1) )
+                                            uniform token[] xformOpOrder = ["xformOp:transform"]
+                                        }
                                     }
 
                                     def Cube "webcam_box" (
@@ -116,9 +124,9 @@ def Xform "so101" (
                                         color3f[] primvars:displayColor = [(1, 0, 0)]
                                         uniform token purpose = "guide"
                                         double size = 2
-                                        quatf xformOp:orient = (0.95709205, -0.28978416, 0, 0)
+                                        quatf xformOp:orient = (0.9566456, -0.28964898, 0.029228168, 0.008849577)
                                         float3 xformOp:scale = (0.035, 0.013, 0.01)
-                                        double3 xformOp:translate = (-0.005, 0.07572752809054735, -0.016141082928405073)
+                                        double3 xformOp:translate = (-0.004556853714174493, 0.07550752809054735, -0.015204622271982564)
                                         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
                                     }
 
@@ -136,9 +144,9 @@ def Xform "so101" (
                                         color3f[] primvars:displayColor = [(1, 0, 0)]
                                         uniform token purpose = "guide"
                                         double size = 2
-                                        quatf xformOp:orient = (0, 0, 0.28978416, 0.95709205)
+                                        quatf xformOp:orient = (-0.008849577, 0.029228168, 0.28964898, 0.9566456)
                                         float3 xformOp:scale = (0.0202, 0.02005, 0.0163)
-                                        double3 xformOp:translate = (-0.005005, 0.07551951551696288, -0.015641852751802368)
+                                        double3 xformOp:translate = (-0.004531367114993277, 0.07529951551696289, -0.014706018017595433)
                                         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
                                     }
 
@@ -156,9 +164,9 @@ def Xform "so101" (
                                         color3f[] primvars:displayColor = [(1, 0, 0)]
                                         uniform token purpose = "guide"
                                         double size = 2
-                                        quatf xformOp:orient = (0, 0, 1, 0)
+                                        quatf xformOp:orient = (-0.03052427, 0.03052427, 0.9990674, -0.0009326008)
                                         float3 xformOp:scale = (0.011, 0.0085, 0.004)
-                                        double3 xformOp:translate = (-0.005, 0.028001999999999996, -0.025900000000000006)
+                                        double3 xformOp:translate = (-0.005152621348837146, 0.027781999999999998, -0.024945336996054678)
                                         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
                                     }
 
@@ -176,10 +184,31 @@ def Xform "so101" (
                                         color3f[] primvars:displayColor = [(1, 0, 0)]
                                         uniform token purpose = "guide"
                                         double size = 2
-                                        quatf xformOp:orient = (0, 0, 0.96520215, 0.2615049)
+                                        quatf xformOp:orient = (-0.029475838, 0.007985971, 0.96475196, 0.2613829)
                                         float3 xformOp:scale = (0.011, 0.01393734, 0.006335735)
-                                        double3 xformOp:translate = (-0.004999999814033508, 0.03833156311048165, -0.013496473422295886)
+                                        double3 xformOp:translate = (-0.0043954039805669, 0.03811156311048165, -0.012564945507050703)
                                         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                    }
+                                }
+
+                                over "wrist_roll_follower_so101_v1" (
+                                    active = false
+                                )
+                                {
+                                }
+
+                                def Xform "wrist_camera_insert" (
+                                    prepend references = @./wrist_camera_insert.usdc@
+                                )
+                                {
+                                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, -1, 1.2246467991473532e-16, 0), (0, -1.2246467991473532e-16, -1, 0), (0, -0.000218, 0.00095, 1) )
+                                    uniform token[] xformOpOrder = ["xformOp:transform"]
+
+                                    over "Mesh" (
+                                        prepend apiSchemas = ["MaterialBindingAPI"]
+                                    )
+                                    {
+                                        rel material:binding = </so101/Materials/wrist_roll_follower_so101_v1_material>
                                     }
                                 }
 

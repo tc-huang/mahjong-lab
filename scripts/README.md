@@ -29,6 +29,7 @@ Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
 | `fetch_so_arm.py`      | uv      | fetches the pinned upstream inputs into `assets/robots/so_follower/upstream` |
 | `build_so_follower.py` | uv      | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
 | `check_so_follower.py` | uv      | re-measures the upstream meshes and checks how the mount and webcam fit      |
+| `fit_wrist_camera.py`  | uv      | fits the mount's turn and the optics' tilt to a frame of the real webcam     |
 
 ## Light box scenes and their objects: `lightbox/`
 

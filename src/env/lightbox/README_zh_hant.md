@@ -238,11 +238,11 @@ uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
 **3. `gripper_cam`。** 第 0 幀時腕部相機只看到夾爪和後牆，所以這一幀只檢查支架和鏡頭：手臂的姿勢不會讓夾爪在畫面中移動，只有夾爪的開合會。往下看墊子的畫面（例如 episode 0 的第 60 幀）則會檢查整條鏈，包括手臂的校正。先讓手臂處於可以回去的休息姿勢，在一個終端機讓手臂停在該幀的狀態，在另一個終端機比對：
 
 ```sh
-PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
+PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
-  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 ```
 

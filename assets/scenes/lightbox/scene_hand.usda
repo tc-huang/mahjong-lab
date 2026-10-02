@@ -182,19 +182,22 @@ def Xform "Scene"
                                     {
                                         over "webcam"
                                         {
-                                            def Camera "gripper_cam" (
-                                                customData = {
-                                                    dictionary camera = {
-                                                        int2 resolution = (640, 480)
-                                                        string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
-                                                    }
-                                                }
-                                            )
+                                            over "optics"
                                             {
-                                                float2 clippingRange = (0.01, 10)
-                                                float focalLength = 3.6
-                                                float horizontalAperture = 2.71
-                                                float verticalAperture = 2.0325
+                                                def Camera "gripper_cam" (
+                                                    customData = {
+                                                        dictionary camera = {
+                                                            int2 resolution = (640, 480)
+                                                            string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
+                                                        }
+                                                    }
+                                                )
+                                                {
+                                                    float2 clippingRange = (0.01, 10)
+                                                    float focalLength = 3.6
+                                                    float horizontalAperture = 2.71
+                                                    float verticalAperture = 2.0325
+                                                }
                                             }
                                         }
                                     }

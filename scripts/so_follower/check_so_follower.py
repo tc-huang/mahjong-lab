@@ -9,8 +9,8 @@ measures them again from the fetched files and fails if they drift:
 
 - the mount's tab: the plane of its flat face, its outline and its M3 hole,
   from the boundary loops of that face;
-- the fixed jaw's M3 nut pockets, on the SO-101 part and on the SO-100 part
-  the mount was drawn for, and which SO-101 pocket the SO-100 one falls on;
+- the fixed jaw's M3 nut pocket, on the SO-100 insert drawn in place of the
+  SO-101 jaw, and that the two jaws' STLs share a frame;
 - the cradle: its floor, the lens hole and the inner faces of its walls.
 
 Then, on the built so_follower_12v_vinmooog.usda, it checks that the mount and the
@@ -33,8 +33,11 @@ from build_so_follower import (
     FOLLOWER,
     FOLLOWER_NUT,
     GRIPPER,
-    MOUNT_STL,
+    INSERT,
+    INSERT_STL,
+    OPTICS,
     OUT_DIR,
+    SO101,
     TAB_ALONG,
     TAB_ALONG_RANGE,
     TAB_FACE,
@@ -47,7 +50,6 @@ from build_so_follower import (
 )
 from pxr import Usd, UsdGeom
 
-INSERT_STL = MOUNT_STL.with_name("Updated_Wrist_Camera_Insert.stl")
 TOLERANCE = 0.01  # mm, between a measurement and the build script's constant
 CLAMP_LIMIT = 100.0  # mm^3 of webcam pressed into the tapered cradle walls
 
@@ -144,14 +146,15 @@ def check_measurements():
     mount = load_mount()
     tab = measure_tab(mount)
     cradle = measure_cradle(mount)
-    arm = Usd.Stage.Open(str(OUT_DIR / "so_follower_12v_vinmooog.usda"))
+    arm = Usd.Stage.Open(str(SO101))
     follower = UsdGeom.Mesh(arm.GetPrimAtPath(FOLLOWER))
     follower = trimesh.Trimesh(
         np.array(follower.GetPointsAttr().Get()) * 1000,
         np.array(follower.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3),
     )
     so101_y, so101_nuts = nut_pockets(follower)
-    so100_y, so100_nuts = nut_pockets(trimesh.load(INSERT_STL))
+    insert = trimesh.load(INSERT_STL)
+    so100_y, so100_nuts = nut_pockets(insert)
 
     print(
         f"tab: normal {np.round(tab['normal'], 4)}, face at {tab['face']:.3f}, "
@@ -182,11 +185,13 @@ def check_measurements():
     height = WEBCAM_BODY[1]
     low, high = cradle["gap"].values()
     assert low > height > high, f"walls do not clamp a {height} mm body"
-    assert close(so101_y, FOLLOWER_NUT[1]), "SO-101 fixed jaw face"
-    assert len(so100_nuts) == 1 and len(so101_nuts) == 2, "nut pocket count"
-    matching = [n for n in so101_nuts if abs(n[0] - so100_nuts[0][0]) < TOLERANCE]
-    assert len(matching) == 1, "the SO-100 pocket falls on no single SO-101 pocket"
-    assert close(matching[0], FOLLOWER_NUT[[0, 2]]), "FOLLOWER_NUT is not that pocket"
+    # The insert is drawn in the SO-101 jaw's frame: their x spans and their
+    # fingertips' reach match.
+    assert close(insert.bounds[:, 0], follower.bounds[:, 0]), "jaw frames, x"
+    assert close(insert.bounds[1, 2], follower.bounds[1, 2]), "jaw frames, tip"
+    assert len(so100_nuts) == 1, "nut pocket count"
+    assert close(so100_y, FOLLOWER_NUT[1]), "insert face"
+    assert close(so100_nuts[0], FOLLOWER_NUT[[0, 2]]), "FOLLOWER_NUT is not its pocket"
 
 
 def gripper_meshes(stage):
@@ -199,7 +204,7 @@ def gripper_meshes(stage):
         ).T
     )
     paths = {
-        "fixed jaw": FOLLOWER,
+        "fixed jaw": f"{INSERT}/Mesh",
         "gripper servo": f"{GRIPPER}/sts3215_03a_v1",
         "moving jaw": f"{GRIPPER}/moving_jaw_so101_v1/moving_jaw_so101_v1",
         "mount": f"{CAMERA_MOUNT}/webcam_mount/Mesh",
@@ -243,9 +248,9 @@ def check_fit():
     # The jaw tips, in the webcam's camera frame: in view, below center.
     to_camera = np.linalg.inv(
         np.array(
-            UsdGeom.Xformable(
-                stage.GetPrimAtPath(f"{CAMERA_MOUNT}/webcam")
-            ).ComputeLocalToWorldTransform(0)
+            UsdGeom.Xformable(stage.GetPrimAtPath(OPTICS)).ComputeLocalToWorldTransform(
+                0
+            )
         ).T
     )
     focal = WEBCAM_CAMERA["focal_length"]

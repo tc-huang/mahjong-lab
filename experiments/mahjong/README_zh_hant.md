@@ -608,7 +608,7 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
      --port <port> --id <robot id> \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
    uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
-     --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+     --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
    ```
 
@@ -816,14 +816,14 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
       --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame 0
     ```
 
-15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/README_zh_hant.md#影響)），差很多就表示伺服模型不準。
+15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題；支架的位置可以先用第 0 幀和 `fit_wrist_camera.py` 擬合，見[依實機畫面擬合支架](../../assets/robots/so_follower/README_zh_hant.md#依實機畫面擬合支架)。實拍畫面和模擬的方向相反，所以疊圖時加 `--rotate-180` 把它轉正。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/README_zh_hant.md#影響)），差很多就表示伺服模型不準。
 
     ```sh
     PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
       --port <port> --id so100_sim \
       --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame <last frame>
     uv run scripts/real/compare_camera.py --camera <gripper_cam index> --key gripper_cam \
-      --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+      --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
       --dataset dataset/mahjong_isaac/reach_single_pilot --episode 0 --frame <last frame>
     ```
 
@@ -894,7 +894,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
       --policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01 \
       --robot.type=so100_follower --robot.port=<port> --robot.id=so100_sim \
       --robot.max_relative_target=5 \
-      --robot.cameras="{side_cam: {type: opencv, index_or_path: <side_cam index>, width: 640, height: 480, fps: 30}, gripper_cam: {type: opencv, index_or_path: <gripper_cam index>, width: 640, height: 480, fps: 30}}" \
+      --robot.cameras="{side_cam: {type: opencv, index_or_path: <side_cam index>, width: 640, height: 480, fps: 30}, gripper_cam: {type: opencv, index_or_path: <gripper_cam index>, width: 640, height: 480, fps: 30, rotation: 180}}" \
       --task="Move the gripper above the 2 of dots tile." --duration=15
     ```
 

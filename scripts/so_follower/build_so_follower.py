@@ -11,6 +11,10 @@ instead of Menagerie's camera mount.
   is bolted with one M3 x 12 into the nut pocket on the fixed jaw's outer face,
   the one nearer the moving jaw; the cradle hangs off that face, toward the
   wrist, and holds the webcam face down, its lens through the cradle's floor.
+- The fixed jaw is the SO-100's Updated_Wrist_Camera_Insert.stl, from the same
+  directory, as on the owner's arm, in place of the SO-101's; the mount bolts
+  into its one nut pocket. The SO-101 jaw's colliders stay: the two parts
+  differ only below the fingers.
 - The webcam is drawn here from the product drawing's 70 x 26 x 23 mm: its
   clip stand is taken off, and it goes into the cradle upside down relative
   to the upstream photos, so the jaws show at the bottom of its image.
@@ -24,8 +28,9 @@ Outputs, in assets/robots/so_follower/:
 - vinmooog_webcam.usda: the webcam, drawn here. Its frame is the camera's, as USD
   cameras have it: origin at the front of the lens, looking down -z, +y up in
   the image.
-- webcam_mount_wrist.usdc: the upstream mount converted to meters, in its
-  STL frame. Generated and gitignored, like the rest of assets/robots/so_follower/upstream/.
+- webcam_mount_wrist.usdc, wrist_camera_insert.usdc: the upstream mount and
+  fixed jaw converted to meters, in their STL frames. Generated and
+  gitignored, like the rest of assets/robots/so_follower/upstream/.
 
 Usage:
     uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
@@ -55,9 +60,12 @@ OUT_DIR = ROOT / "assets/robots/so_follower"
 UPSTREAM = OUT_DIR / "upstream"
 SO101 = UPSTREAM / "newton_robotstudio_so101/usd_structured/so101.usda"
 MOUNT_STL = UPSTREAM / "therobotstudio_wrist_cam_vinmooog/stl/Webcam_Mount_Wrist.stl"
+INSERT_STL = MOUNT_STL.with_name("Updated_Wrist_Camera_Insert.stl")
 GRIPPER = "/so101/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper"
 CAMERA_MOUNT = f"{GRIPPER}/camera_mount"
 FOLLOWER = f"{GRIPPER}/wrist_roll_follower_so101_v1"
+INSERT = f"{GRIPPER}/wrist_camera_insert"
+OPTICS = f"{CAMERA_MOUNT}/webcam/optics"
 
 # Millimeters from here on, except in the USD writers.
 # The mount's tab, measured on the STL: its flat face against the fixed jaw
@@ -71,11 +79,19 @@ TAB_BACK = 34.989  # the bolt-head side; the tab is 8 mm thick
 TAB_ALONG_RANGE = (30.0, 47.0)
 TAB_X_RANGE = (-18.805, 3.195)
 TAB_HOLE = np.array([-7.805, 0.0, 0.0]) + 41.0 * TAB_ALONG + TAB_FACE * TAB_NORMAL
-# The fixed jaw's STL (wrist_roll_follower_so101_v1): its outer face at
-# y = -24.22 has two M3 nut pockets at z = 24.35. The SO-100 fixed jaw this
-# mount was drawn for, Updated_Wrist_Camera_Insert.stl, has one, and in the
-# SO-101 part's frame it falls on the one at x = -5.
-FOLLOWER_NUT = np.array([-5.0, -24.22, 24.35])
+# The fixed jaw, Updated_Wrist_Camera_Insert.stl: its outer face at y = -24.00
+# has one M3 nut pocket, at x = -5.0, z = 23.40. Its STL shares the SO-101
+# jaw's (wrist_roll_follower_so101_v1) frame, whose face is at y = -24.22 with
+# pockets at x = -5.0 and 3.1, z = 24.35.
+FOLLOWER_NUT = np.array([-5.0, -24.00, 23.40])
+# The tab turns about its one bolt by this much from the upstream photos'
+# angle, about the jaw's +y: fitted on 2026-10-03 to the fixed jaw's outline
+# in the owner's gripper_cam, as compare_camera.py overlays it.
+MOUNT_TURN_DEG = -3.5
+# The webcam's optics look this much off its body, about the image's x through
+# the lens: fitted the same way, after the bolt was tightened, which kept
+# MOUNT_TURN_DEG. Tilting the body instead would cut it into the cradle.
+OPTICS_TILT_DEG = -2.25
 # The cradle, measured on the STL: a floor from z = 31.2 to 35 with a 20 mm
 # hole for the lens centered at (-7.805, 19.5), in line with the tab's hole,
 # walls whose inner faces taper from 27 mm apart at the floor to 25.4 at the
@@ -161,7 +177,11 @@ SOURCES = {
     "Apache-2.0",
     "mount_fitting": "the same directory's README.md and "
     "stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and "
-    "cam_mount2.jpg at the same commit",
+    "cam_mount2.jpg at the same commit; the angle about the bolt fitted to "
+    "the owner's gripper_cam on 2026-10-03",
+    "fixed_jaw": "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/"
+    "stl/Updated_Wrist_Camera_Insert.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, "
+    "Apache-2.0; drawn only, the SO-101 jaw's colliders kept",
     "webcam": "Amazon listing ASIN B0BG1YJWFN (Vinmooog), product drawing and "
     "specifications, read 2026-09-30; the model is drawn here",
     "servo": "Rhoban/bam pull request 20 at ca3b3a3, "
@@ -193,6 +213,14 @@ def to_gf(m, scale=1.0):
     return Gf.Matrix4d(*m.T.flatten().tolist())
 
 
+def x_turn(degrees):
+    """A rotation about x as a 4 x 4 transform."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return transform(
+        np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]]), np.zeros(3)
+    )
+
+
 def gf_quat(rotation):
     return Gf.Quatf(
         Gf.Matrix4d(*transform(rotation, np.zeros(3)).T.flatten().tolist())
@@ -206,7 +234,8 @@ def frames(arm):
 
     The tab's face goes flat on the fixed jaw's outer face with the holes
     lined up, and the tab runs from the hole toward the wrist, so the cradle
-    hangs below the jaw's servo and the lens looks toward the jaw tips.
+    hangs below the jaw's servo and the lens looks toward the jaw tips; then
+    it turns MOUNT_TURN_DEG about the bolt.
     """
     # Columns: the fixed jaw STL's images of the mount's x, tab normal and
     # tab direction. The face normals oppose; the fixed jaw's face is -y.
@@ -214,6 +243,14 @@ def frames(arm):
     follower_axes = np.column_stack([(-1.0, 0.0, 0.0), (0, 1.0, 0), (0, 0, -1.0)])
     rotation = follower_axes @ mount_axes.T
     mount_to_follower = transform(rotation, FOLLOWER_NUT - rotation @ TAB_HOLE)
+    c, s = (
+        math.cos(math.radians(MOUNT_TURN_DEG)),
+        math.sin(math.radians(MOUNT_TURN_DEG)),
+    )
+    turn = np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])
+    mount_to_follower = (
+        transform(turn, FOLLOWER_NUT - turn @ FOLLOWER_NUT) @ mount_to_follower
+    )
     local = UsdGeom.Xformable(arm.GetPrimAtPath(FOLLOWER)).GetLocalTransformation()
     follower_to_gripper = np.array(local).T
     follower_to_gripper[:3, 3] *= 1000.0
@@ -232,6 +269,17 @@ def load_mount():
             "uv run scripts/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
         )
     tri = trimesh.load(MOUNT_STL)
+    tri.merge_vertices()
+    return tri
+
+
+def load_insert():
+    if not INSERT_STL.exists():
+        raise SystemExit(
+            f"{INSERT_STL} is missing; run "
+            "uv run scripts/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
+        )
+    tri = trimesh.load(INSERT_STL)
     tri.merge_vertices()
     return tri
 
@@ -360,6 +408,13 @@ def write_mount(tri):
         "Webcam_Mount_Wrist.stl at 5f6d2b8, Apache-2.0; scaled to meters",
     )
     define_mesh(stage, "/WebcamMountWrist/Mesh", tri)
+    save(stage)
+
+
+def write_insert(tri):
+    stage = new_stage(OUT_DIR / "wrist_camera_insert.usdc", "WristCameraInsert")
+    stage.GetDefaultPrim().SetCustomDataByKey("source", SOURCES["fixed_jaw"])
+    define_mesh(stage, "/WristCameraInsert/Mesh", tri)
     save(stage)
 
 
@@ -516,6 +571,19 @@ def write_arm(arm, mount_tri):
     ):
         stage.OverridePrim(f"{CAMERA_MOUNT}/{name}").SetActive(False)
 
+    stage.OverridePrim(FOLLOWER).SetActive(False)
+    insert = UsdGeom.Xform.Define(stage, INSERT)
+    insert.AddTransformOp().Set(
+        UsdGeom.Xformable(arm.GetPrimAtPath(FOLLOWER)).GetLocalTransformation()
+    )
+    insert.GetPrim().GetReferences().AddReference("./wrist_camera_insert.usdc")
+    jaw_look = UsdShade.MaterialBindingAPI(arm.GetPrimAtPath(FOLLOWER))
+    UsdShade.MaterialBindingAPI.Apply(stage.OverridePrim(f"{INSERT}/Mesh")).Bind(
+        UsdShade.Material(
+            stage.GetPrimAtPath(jaw_look.GetDirectBindingRel().GetTargets()[0])
+        )
+    )
+
     mount = UsdGeom.Xform.Define(stage, f"{CAMERA_MOUNT}/webcam_mount")
     mount.AddTransformOp().Set(to_gf(mount_to_gripper, 1e-3))
     mount.GetPrim().GetReferences().AddReference("./webcam_mount_wrist.usdc")
@@ -530,6 +598,8 @@ def write_arm(arm, mount_tri):
     webcam = UsdGeom.Xform.Define(stage, f"{CAMERA_MOUNT}/webcam")
     webcam.AddTransformOp().Set(to_gf(webcam_to_gripper, 1e-3))
     webcam.GetPrim().GetReferences().AddReference("./vinmooog_webcam.usda")
+    tilt = x_turn(OPTICS_TILT_DEG)
+    UsdGeom.Xform.Define(stage, OPTICS).AddTransformOp().Set(to_gf(tilt))
 
     length, height, depth = WEBCAM_BODY
     webcam_box = to_frame(
@@ -560,7 +630,8 @@ def write_arm(arm, mount_tri):
         "wrist_camera",
         {
             **WEBCAM_CAMERA,
-            "prim": f"{CAMERA_MOUNT}/webcam".removeprefix("/so101/"),
+            "prim": OPTICS.removeprefix("/so101/"),
+            "optics_tilt_deg": OPTICS_TILT_DEG,
             "lens_in_gripper_m": Gf.Vec3d(*lens),
             "mount": "TheRobotStudio Wrist_Cam_Mount_Vinmooog_Webcam, one M3 x 12",
             "mount_mass_kg": float(mount_mass),
@@ -575,7 +646,7 @@ def write_arm(arm, mount_tri):
     )
     root.SetCustomDataByKey("sources", SOURCES)
     save(stage)
-    view = webcam_to_gripper[:3, :3] @ (0.0, 0.0, -1.0)
+    view = (webcam_to_gripper @ tilt)[:3, :3] @ (0.0, 0.0, -1.0)
     print(
         f"lens at {np.round(lens, 4)} m in the gripper frame, looking along "
         f"{np.round(view, 3)}; camera_mount {mass * 1000:.1f} g "
@@ -594,6 +665,7 @@ def main():
     mount = load_mount()
     write_webcam(webcam_parts())
     write_mount(mount)
+    write_insert(load_insert())
     write_arm(arm, mount)
 
 

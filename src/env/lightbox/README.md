@@ -392,11 +392,11 @@ chain, the arm's calibration included. Hold the arm at that frame's state in
 one terminal, from a rest pose it can return to, and compare in another:
 
 ```sh
-PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
+PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
-  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 ```
 

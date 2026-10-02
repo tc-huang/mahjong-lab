@@ -15,6 +15,9 @@ With --intrinsics from scripts/real/calibrate_camera.py, the live frame is first
 remapped through the scene's lens for that camera, read from the scene's USD:
 the real lens's distortion and focal length drop out, so what still differs
 is where the camera stands and points. Without it the raw frame is shown.
+--rotate-180 turns the live frame upside down first, for a webcam that gives
+its image the other way up from the scene's camera; the intrinsics, measured
+on unrotated frames, are turned with it.
 
 For side_cam, set the scene up as in the reference: the lightbox, pad and
 props stay put across episodes. For gripper_cam, and for the arm in side_cam,
@@ -132,6 +135,16 @@ def fov_deg(K: np.ndarray) -> tuple[float, float]:
     )
 
 
+def rotated_180(K: np.ndarray, dist: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """K and dist for frames turned 180 degrees: the principal point moves to
+    the opposite side and the tangential coefficients change sign."""
+    K, dist = K.copy(), dist.copy()
+    K[0, 2] = WIDTH - 1 - K[0, 2]
+    K[1, 2] = HEIGHT - 1 - K[1, 2]
+    dist[2:4] *= -1
+    return K, dist
+
+
 def edges(image: np.ndarray) -> np.ndarray:
     gray = cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), (5, 5), 0)
     return cv2.Canny(gray, 40, 120) > 0
@@ -177,6 +190,7 @@ def main():
     parser.add_argument("--episode", type=int, default=0)
     parser.add_argument("--frame", type=int, default=0)
     parser.add_argument("--intrinsics", type=Path, help="calibrate_camera.py output")
+    parser.add_argument("--rotate-180", action="store_true")
     parser.add_argument(
         "--usd", type=Path, default=ROOT / "assets/scenes/lightbox/scene.usda"
     )
@@ -195,6 +209,9 @@ def main():
         if calib["image_size"] != [WIDTH, HEIGHT]:
             raise SystemExit(f"{args.intrinsics} is for {calib['image_size']}")
         K_real = np.array(calib["camera_matrix"])
+        dist = np.array(calib["dist_coeffs"])
+        if args.rotate_180:
+            K_real, dist = rotated_180(K_real, dist)
         real_fov = fov_deg(K_real)
         print(f"real: FOV {real_fov[0]:.1f} x {real_fov[1]:.1f} deg (pinhole)")
         if real_fov[0] < sim_fov[0] or real_fov[1] < sim_fov[1]:
@@ -202,7 +219,7 @@ def main():
             print("frame's border is black where it has no pixels")
         remap = cv2.initUndistortRectifyMap(
             K_real,
-            np.array(calib["dist_coeffs"]),
+            dist,
             None,
             K_sim,
             (WIDTH, HEIGHT),
@@ -214,7 +231,8 @@ def main():
         print(f"  {name:<18} {value:8.2f}")
     print("hold the arm there with:")
     print(
-        "  PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose "
+        "  PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' "
+        "python -m env.lightbox.real.hold_pose "
         "--port <port> --id <robot id> "
         f"--dataset {args.dataset} --episode {args.episode} --frame {args.frame}"
     )
@@ -230,6 +248,8 @@ def main():
             ok, raw = cap.read()
             if not ok:
                 raise SystemExit("camera stopped giving frames")
+            if args.rotate_180:
+                raw = cv2.rotate(raw, cv2.ROTATE_180)
             real = cv2.remap(raw, *remap, cv2.INTER_LINEAR) if remap else raw
             view, shown = compose(mode, sim, real, sim_edges, alpha)
             if grid:
