@@ -26,12 +26,26 @@ tracer, which needs no Kit and so runs on the CPU image too, e.g.:
 
 The simulation stays up between clients, so lerobot-eval can run again
 without relaunching Isaac Lab; Ctrl+C stops it.
+
+--lerobot_eval <checkpoint> runs lerobot-eval itself, in the repository's uv
+environment, against this server: it starts before Isaac Lab, whose launch
+changes this process's environment, and waits for the server to listen. The
+server serves only it and exits with its status; its eval_info.json and
+videos go to --eval_output_dir. With --viz kit the Kit viewport follows
+env_0, e.g. on the VNC display of skypilot/isaaclab/lab.sh eval.
 """
 
+import _thread
 import argparse
 import contextlib
 import io
+import os
+import shutil
+import subprocess
 import sys
+import threading
+import time
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import gymnasium as gym
@@ -41,7 +55,7 @@ from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
-from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras
+from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras, view_env0_in_kit
 from env.lightbox.isaaclab.layout import Layout, read_layout
 from env.lightbox.isaaclab.scripted import (
     CAMERAS,
@@ -61,6 +75,7 @@ if TYPE_CHECKING:
 
 CALLS = ("task_description", "task", "_max_episode_steps", "render")
 ATTRS = ("task_description", "task", "_max_episode_steps")
+REPO = Path(__file__).resolve().parents[4]
 
 
 class MahjongVectorEnv:
@@ -209,6 +224,50 @@ def use_newton_renderer(env_cfg) -> None:
         getattr(env_cfg.scene, name).renderer_cfg = NewtonWarpRendererCfg()
 
 
+def start_lerobot_eval(args, eval_args) -> subprocess.Popen:
+    """lerobot-eval of args.lerobot_eval against this server, in the
+    repository's uv environment."""
+    uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+    command = [
+        uv, "run", "--frozen", "--no-dev", "lerobot-eval",
+        f"--policy.path={args.lerobot_eval}",
+        "--env.discover_packages_path=env.lightbox.lerobot_plugin",
+        "--env.type=mahjong",
+        f"--env.task={args.task}",
+        f"--env.url=ws://127.0.0.1:{args.port}",
+        # The first uv sync and a pod's first Kit start each take minutes.
+        "--env.connect_timeout_s=1800",
+        f"--eval.batch_size={args.num_envs}",
+        f"--eval.n_episodes={args.n_episodes}",
+        f"--output_dir={args.eval_output_dir}",
+        *eval_args,
+    ]  # fmt: skip
+    env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
+    print(f"[remote env] starting {' '.join(command)}")
+    return subprocess.Popen(command, cwd=REPO, env=env)
+
+
+def stop_serving_when_done(
+    client: subprocess.Popen, serving: threading.Event, done: threading.Event
+):
+    """Stop the server once it serves if the client has exited without ending
+    its session, e.g. failing while Isaac Lab launches, so the job does not
+    wait forever."""
+
+    def watch():
+        client.wait()
+        # Give a client that closed its session time to end it normally.
+        time.sleep(5)
+        while not done.is_set():
+            if serving.is_set():
+                print(f"[remote env] lerobot-eval exited with {client.returncode}")
+                _thread.interrupt_main()
+                return
+            time.sleep(1)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main():
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -223,6 +282,26 @@ def main():
     parser.add_argument(
         "--once", action="store_true", help="exit after the first client"
     )
+    parser.add_argument(
+        "--lerobot_eval",
+        type=Path,
+        default=None,
+        metavar="CHECKPOINT",
+        help="run lerobot-eval of this pretrained_model against the server",
+    )
+    parser.add_argument("--n_episodes", type=int, default=50)
+    parser.add_argument(
+        "--eval_output_dir",
+        type=Path,
+        default=None,
+        help="default: outputs/eval/<task>_<UTC time>",
+    )
+    parser.add_argument(
+        "--eval_arg",
+        action="append",
+        default=[],
+        help="one more lerobot-eval argument, e.g. --eval_arg=--seed=0",
+    )
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
     parser.set_defaults(device=None, visualizer=["none"])
@@ -231,6 +310,8 @@ def main():
 
     env_cfg, _ = resolve_task_config(args.task, "")
     apply_env_overrides(args, env_cfg)
+    if "kit" in (args.visualizer or []):
+        view_env0_in_kit(env_cfg)
     layout = read_layout(env_cfg.task)
     max_seconds = args.max_seconds or env_cfg.episode_length_s
     # The server ends episodes at the task's time itself; the task's success
@@ -244,6 +325,14 @@ def main():
         args.enable_cameras = True
     args.device = env_cfg.sim.device
     print(f"[remote env] {args.task} on {physics}, {args.num_envs} environments")
+    client = None
+    serving, done = threading.Event(), threading.Event()
+    if args.lerobot_eval:
+        if args.eval_output_dir is None:
+            stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
+            args.eval_output_dir = Path("outputs/eval") / f"{args.task}_{stamp}"
+        client = start_lerobot_eval(args, args.eval_arg)
+        stop_serving_when_done(client, serving, done)
     with (
         launch_simulation(env_cfg, args),
         contextlib.closing(
@@ -264,8 +353,20 @@ def main():
                 "fps": VIDEO_FPS,
             },
         )
+        serving.set()
         with contextlib.suppress(KeyboardInterrupt):
-            server.serve(args.host, args.port, once=args.once)
+            server.serve(args.host, args.port, once=args.once or client is not None)
+        done.set()
+        code = client.wait() if client is not None else 0
+        if client is not None:
+            print(
+                f"[remote env] lerobot-eval exited with {code}: {args.eval_output_dir}"
+            )
+        # Kit's shutdown ends the process with 0 itself, so a failure has to
+        # skip it to reach the job's status.
+        if code:
+            sys.stdout.flush()
+            os._exit(code)
 
 
 if __name__ == "__main__":

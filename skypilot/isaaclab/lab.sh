@@ -9,7 +9,10 @@
 #   skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
 #   skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
 #   skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
+#   skypilot/isaaclab/lab.sh eval <pretrained_model> <task> [serve args]
+#                                    lerobot-eval on the VNC display, pull results
 #   skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
+#   skypilot/isaaclab/lab.sh push <local dir> <remote dir>
 #   skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
 #   skypilot/isaaclab/lab.sh down
 #
@@ -30,7 +33,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,21p' "$0" >&2
+  sed -n '3,24p' "$0" >&2
   exit 64
 }
 
@@ -107,6 +110,43 @@ pull() {
   rsync -avz "${CLUSTER}:sky_workdir/${remote%/}/" "${local_dir}/"
 }
 
+# For what the workdir sync skips, as gitignored: checkpoints, datasets.
+push() {
+  [[ $# -eq 2 ]] || usage
+  local local_dir="$1" remote="$2"
+  # shellcheck disable=SC2029
+  ssh "${CLUSTER}" "mkdir -p 'sky_workdir/${remote%/}'"
+  rsync -avz "${local_dir%/}/" "${CLUSTER}:sky_workdir/${remote%/}/"
+}
+
+# Evaluate a LeRobot checkpoint on a task: serve.py runs the task on the VNC
+# display, with Kit's viewport on env_0, and runs lerobot-eval against it in
+# the repository's uv environment. The checkpoint goes to the same path on the
+# pod; eval_info.json and the videos come back to outputs/eval/<task>_<time>.
+eval_policy() {
+  [[ $# -ge 2 ]] || usage
+  local checkpoint="${1%/}" task="$2"
+  shift 2
+  if [[ "${checkpoint}" == /* || ! -f "${checkpoint}/config.json" ]]; then
+    err "Expected a pretrained_model directory relative to the repository root."
+    exit 1
+  fi
+  local out
+  out="outputs/eval/${task}_$(date -u +%Y%m%d_%H%M%S)"
+  push "${checkpoint}" "${checkpoint}"
+  local status=0
+  gui -m env.lightbox.isaaclab.serve --task "${task}" --viz kit \
+    --lerobot_eval "${checkpoint}" --eval_output_dir "${out}" "$@" || status=$?
+  # Ctrl-C above stops only the log; pull again once the job ends.
+  pull "${out}" "${out}" || err "Nothing to pull yet: lab.sh pull ${out} ${out}"
+  if [[ -f "${out}/eval_info.json" ]]; then
+    uv run python -c "import json, sys; o = json.load(open(sys.argv[1]))['overall']; \
+print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
+      "${out}/eval_info.json"
+  fi
+  return "${status}"
+}
+
 # The episodes of scripted.py --dataset_dir to a LeRobot dataset, made
 # on the pod (the raw episodes are gigabytes each) and pulled to dataset/<name>.
 convert() {
@@ -133,7 +173,9 @@ main() {
     viser) viser "$@" ;;
     gui) gui "$@" ;;
     vnc) vnc ;;
+    eval) eval_policy "$@" ;;
     pull) pull "$@" ;;
+    push) push "$@" ;;
     convert) convert "$@" ;;
     down) sky down -y "${CLUSTER}" ;;
     *) usage ;;
