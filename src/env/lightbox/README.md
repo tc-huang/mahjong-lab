@@ -181,12 +181,106 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 > leaves out the foam pad and renders `gripper_cam` black, unlike the RTX
 > frames the datasets hold, and on MuJoCo-Warp the tiles sink
 > ([notes](notes/2026-10-01-sts3215-and-mjwarp.md)). Evaluate on PhysX with
-> RTX on a cloud GPU, which has not been run yet.
+> RTX on a cloud GPU, [below](#on-a-cloud-gpu).
 
 On 2026-10-02, with an untrained ACT built from the features and stats of
 `dataset/so101_pick_place_sim`, `lerobot-eval` ran L3b with 2 environments at
 about 3.4 steps a second (Docker with 4 CPUs on the Mac in
 [Compute](../../../README.md#compute)), 600 steps an episode.
+
+### On a cloud GPU
+
+`skypilot/isaaclab/lab.sh eval` runs both processes on the Isaac Lab pod. It
+copies the checkpoint to the same path there and runs `serve --lerobot_eval`,
+which starts `lerobot-eval` in the repository's uv environment before Isaac
+Lab launches, serves only it, and ends with its status. It then pulls
+`outputs/eval/<task>_<time>/`: `eval_info.json`, lerobot-eval's videos of the
+first 10 episodes and, with Kit, the viewport's clips.
+
+```sh
+CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+# Watch env_0 on the VNC display (lab.sh vnc in another terminal); the
+# viewport is recorded too.
+CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
+  outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
+  Mahjong-L3a-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
+  --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
+# The success rate, headless:
+CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
+  --viz none --num_envs 25 --n_episodes 50 --eval_arg=...
+```
+
+- The checkpoint's path is relative to the repository root. Each
+  `--eval_arg` passes one more argument to `lerobot-eval`; the rest go to
+  `serve`.
+- A client that fails before it connects, e.g. on a missing package, stops
+  the server once it listens, so the job does not wait forever, and `serve`
+  exits with the client's status (checked on the CPU image with a stand-in
+  `uv` that exits 3).
+- With Kit, `--viewport_video_dir` (which `lab.sh eval` sets) records the
+  viewport at 30 fps of simulated time, in 1280 x 720 clips of
+  `--clip_seconds` (default 20). The clips play at real speed however slowly
+  the simulation ran. A clip's frames stay in memory until it is written,
+  about 1.7 GB for 20 s, and writing it pauses the simulation; the first
+  frame is black.
+
+**Speed.** The server prints the mean time per step of each stage every 100
+steps: `sim` (physics, and rendering with Kit), `observe` (the frames off the
+GPU, and rendering when headless) and `outside` (encoding, the WebSocket, and
+the client's image handling and policy). `--env.report_every=100`, which
+`serve --lerobot_eval` passes, has the client split `outside` the same way:
+`encode`, `round trip` (the server's step, the transfer both ways and the
+server's encoding), `decode`, `other requests` (such as `render`) and
+`caller` (LeRobot's processing and the policy). A step is 1/30 s simulated. On a
+RunPod A40 on 2026-10-02, ACT with temporal ensembling, over 100 steps:
+
+| `--viz` | Environments | sim    | observe | outside | Per step | Environment steps/s |
+| ------- | ------------ | ------ | ------- | ------- | -------- | ------------------- |
+| kit     | 1            | 185 ms | 6 ms    | 45 ms   | 0.24 s   | 4.2                 |
+| kit     | 25           | 767 ms | 46 ms   | 613 ms  | 1.43 s   | 17.5                |
+| none    | 25           | 86 ms  | 686 ms  | 505 ms  | 1.28 s   | 19.5                |
+| none    | 50           | 104 ms | 1493 ms | 1416 ms | 3.01 s   | 16.6                |
+
+- Rendering costs about 160 ms a frame plus about 25 ms per environment (its
+  two 640 x 480 RTX cameras, with DLAA). Headless, Kit renders when the
+  cameras are read, so the time moves from `sim` to `observe`; the viewport
+  itself costs about 40 ms.
+- `outside` grows by about 20 ms per environment, so 50 environments are
+  slower than 25.
+- Even one environment runs at about a seventh of real time, so the VNC view
+  is never smooth; watch the recorded clips instead.
+- The server renders once per client step. Isaac Lab renders every
+  `render_interval` physics steps whether a camera reads or not, and only the
+  second control step's frames are observed, so `render_once_a_frame()`
+  doubles it. Before that, 10 environments took 1.0 s a step.
+
+**Results.** L3a with `act_20261001_192334` (ACT, 50,000 steps on
+`dataset/mahjong_isaac/l3a_tray_round`), `lerobot-eval`'s seeds from 1000,
+on 2026-10-02:
+
+| Action chunks                                                            | Episodes     | Succeeded |
+| ------------------------------------------------------------------------ | ------------ | --------- |
+| ACT's default: plans 100 steps (3.3 s) at a time                         | 10           | 0         |
+| Temporal ensembling (`n_action_steps=1`, `temporal_ensemble_coeff=0.01`) | 35 (10 + 25) | 4 (11 %)  |
+
+- Each run was stopped early to change a setting, after its first batch.
+- The policy reaches the tile but grasps imprecisely: the jaws land on top
+  of it, or push it aside, and stay there. Open loop on two of its training
+  episodes, its actions are off by 1.5 to 2 degrees per joint on average
+  (wrist roll about 4), and up to 10 to 28 degrees.
+- In the success checked in its video, the tile is in the tray but still in
+  the jaws when the check passes (see `terminations.py`).
+
+**Not tested yet:**
+
+- A complete 50-episode run: the 11 % comes from the first batches of two
+  runs, the 10 environments before `render_once_a_frame()` and the 25 after.
+- Any other task, or checkpoint.
+- Viewport clips from a full run: only 2 environments for 8 s were recorded.
+- Which part of `outside` costs most; sharing the frames through shared
+  memory instead of the WebSocket.
+- Faster GPUs (L40S, RTX 6000 Ada), smaller frames (needs a dataset and
+  policy at that size), or RTX settings other than the dataset's.
 
 ## Comparing the real cameras
 

@@ -11,7 +11,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
 
-所有程式都在 Isaac Lab 的 Python 3.12 venv 裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton_view.sh`、`scripts/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
+所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton_view.sh`、`scripts/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
 > 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/README_zh_hant.md#影響)一節。
@@ -95,7 +95,7 @@ LeRobot 和 Isaac Lab 不能共用同一個 Python 環境（見[依賴衝突](..
 
 | Process                  | 執行環境              | 模組                                                     |
 | ------------------------ | --------------------- | -------------------------------------------------------- |
-| 任務（server）           | Isaac Lab 的 venv     | `env.lightbox.isaaclab.serve`                            |
+| 任務（server）           | Isaac Lab 的 uv 專案  | `env.lightbox.isaaclab.serve`                            |
 | `lerobot-eval` 與 policy | repository 的 uv 專案 | `env.lightbox.lerobot_plugin`，註冊 `--env.type=mahjong` |
 
 兩邊透過 `src/env/remote/` 溝通：client 是一個 gymnasium `VectorEnv`，它的 `reset`、`step`、`call`、`get_attr` 經 WebSocket 轉給 server；每則訊息是一個 safetensors blob 加上 JSON header，不用 pickle。server 只回應它允許的名稱，而且在 client 之間保持模擬執行，`lerobot-eval` 再跑一次不必重開 Isaac Lab。
@@ -124,9 +124,62 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 ```
 
 > [!WARNING]
-> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，這部分還沒跑過。
+> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，見[下文](#雲端-gpu)。
 
 2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L3b、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
+
+### 雲端 GPU
+
+`skypilot/isaaclab/lab.sh eval` 在 Isaac Lab 的 pod 上同時跑兩個 process。它把 checkpoint 複製到 pod 上的同一路徑，再執行 `serve --lerobot_eval`：在 Isaac Lab 啟動前，先在 repository 的 uv 專案裡開 `lerobot-eval`，只服務這一個 client，結束時沿用它的 exit status。跑完後拉回 `outputs/eval/<task>_<時間>/`：`eval_info.json`、lerobot-eval 錄的前 10 個回合影片，以及開 Kit 時錄下的 viewport 片段。
+
+```sh
+CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+# 在 VNC 畫面看 env_0（另開終端機執行 lab.sh vnc），viewport 也會同時錄下來。
+CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
+  outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
+  Mahjong-L3a-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
+  --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
+# 量成功率，headless：
+CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
+  --viz none --num_envs 25 --n_episodes 50 --eval_arg=...
+```
+
+- checkpoint 路徑相對於 repository 根目錄。每個 `--eval_arg` 傳一個參數給 `lerobot-eval`，其餘參數給 `serve`。
+- client 在連線前就失敗時（例如少了套件），server 一開始 listen 就會停下，job 不會一直等下去，`serve` 也以 client 的 exit status 結束（在 CPU image 上用一個以 exit 3 結束的假 `uv` 驗證過）。
+- 開 Kit 時，`--viewport_video_dir`（`lab.sh eval` 會自動設定）以模擬時間 30 fps 錄下 viewport，存成 1280 × 720、每段 `--clip_seconds`（預設 20）秒的片段。不管模擬跑得多慢，片段播放起來都是真實速度。一段片段的畫面在寫檔前都留在記憶體，20 秒約 1.7 GB，寫檔時模擬會暫停；第一幀是黑的。
+
+**速度**。server 每 100 步印出各階段每步的平均時間：`sim`（物理，開 Kit 時加上渲染）、`observe`（從 GPU 讀出畫面，headless 時加上渲染）、`outside`（編碼、WebSocket，以及 client 的影像處理和 policy）。`serve --lerobot_eval` 會傳 `--env.report_every=100`，讓 client 用同樣方式拆開 `outside`：`encode`、`round trip`（server 的一步、雙向傳輸和 server 的編碼）、`decode`、`other requests`（例如 `render`）和 `caller`（LeRobot 的處理與 policy）。一步是模擬時間 1/30 秒。2026-10-02 在 RunPod A40 上，ACT 加 temporal ensembling，取 100 步平均：
+
+| `--viz` | 環境數 | sim    | observe | outside | 每步   | 每秒環境步數 |
+| ------- | ------ | ------ | ------- | ------- | ------ | ------------ |
+| kit     | 1      | 185 ms | 6 ms    | 45 ms   | 0.24 s | 4.2          |
+| kit     | 25     | 767 ms | 46 ms   | 613 ms  | 1.43 s | 17.5         |
+| none    | 25     | 86 ms  | 686 ms  | 505 ms  | 1.28 s | 19.5         |
+| none    | 50     | 104 ms | 1493 ms | 1416 ms | 3.01 s | 16.6         |
+
+- 渲染每幀約 160 ms，每多一個環境（兩台 640 × 480 的 RTX 相機，開 DLAA）再加約 25 ms。headless 時 Kit 在讀相機時才渲染，所以時間從 `sim` 移到 `observe`；viewport 本身約 40 ms。
+- `outside` 每個環境約 20 ms，所以 50 個環境比 25 個慢。
+- 即使只有一個環境，也只有真實時間的約七分之一，VNC 畫面不可能流暢；改看錄下來的片段。
+- server 每個 client step 只渲染一次。Isaac Lab 不管有沒有相機要讀，每 `render_interval` 個 physics step 就渲染一次，而只有第二個 control step 的畫面會被觀測，所以 `render_once_a_frame()` 把它加倍。在這之前，10 個環境每步 1.0 秒。
+
+**結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/l3a_tray_round` 上訓練 50,000 步）跑 L3a，`lerobot-eval` 的 seed 從 1000 開始：
+
+| Action chunk                                                              | 回合          | 成功      |
+| ------------------------------------------------------------------------- | ------------- | --------- |
+| ACT 預設：一次規劃 100 步（3.3 秒）                                       | 10            | 0         |
+| Temporal ensembling（`n_action_steps=1`、`temporal_ensemble_coeff=0.01`） | 35（10 + 25） | 4（11 %） |
+
+- 每一輪都在第一批結束後，為了改設定提前停掉。
+- policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
+- 從影片檢查的那一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中（見 `terminations.py`）。
+
+**還沒測的部分**：
+
+- 完整的 50 回合：11 % 來自兩輪各自的第一批，10 個環境那批在 `render_once_a_frame()` 之前，25 個環境那批在之後。
+- 其他任務或其他 checkpoint。
+- 完整一輪的 viewport 片段：只錄過 2 個環境、8 秒。
+- `outside` 之中哪一部分最花時間；改用 shared memory 而非 WebSocket 傳畫面。
+- 更快的 GPU（L40S、RTX 6000 Ada）、更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
 
 ## 對照實機相機
 
