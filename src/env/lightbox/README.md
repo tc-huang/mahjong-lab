@@ -344,27 +344,29 @@ scene change.
 
 | Tool                               | Runs in                                  | Does                                                                                               |
 | ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `scripts/real/calibrate_camera.py` | uv, from its PEP 723 header              | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480                             |
+| `scripts/real/calibrate_camera.py` | uv, from its PEP 723 header              | calibrates a webcam's intrinsics at 640 x 480, after OpenCV's Python calibration tutorial          |
 | `scripts/real/compare_camera.py`   | uv, from its PEP 723 header              | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
 | `env.lightbox.real.hold_pose`      | the repository's uv project, for LeRobot | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
 
-**1. Intrinsics, once per camera.** Print the pattern at 100 % scale, fix it to
+**1. Intrinsics, once per camera.** Make the chessboard as
+[experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)
+describes (Traditional Chinese only). Print it at 100 % scale, fix it to
 something flat, and measure a square; set the camera's focus first, as the
 intrinsics hold only at the focus they were measured at. Neither script sets
 focus or exposure.
 
 ```sh
-uv run scripts/real/calibrate_camera.py pattern outputs/chessboard.svg
-uv run scripts/real/calibrate_camera.py capture --camera 0 \
-  --out outputs/camera_calib/side_cam --square-mm 24.0
+uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \
+  --camera 0 --square-mm 20.0
 ```
 
-Save 20 to 30 views with Space: near and far, tilted up to about 45 degrees,
-the board reaching every edge and corner of the frame; the corners of saved
-views stay shaded orange. `q` solves and writes `intrinsics.json` next to the
-views; `solve` reruns on them. On 40 rendered views of a known lens with
-distortion and noise, it recovered the focal lengths within 0.2 % and the
-principal point within 1 px.
+Save 20 to 30 views with Space once the board's corners are drawn: near and
+far, tilted up to about 45 degrees, the board reaching every edge and corner
+of the frame. `q` calibrates from the saved views, prints each view's
+reprojection error and writes `intrinsics.json` next to them. Without
+`--camera`, it only calibrates again, for example after deleting a bad view.
+On 20 rendered views of a known pinhole lens with noise and no distortion, it
+recovered the focal lengths within 0.2 % and the principal point within 0.5 px.
 
 **2. `side_cam`.** Set the scene up as in the reference frame, then move the
 real C920 until the pad, rack and walls line up:

@@ -94,7 +94,7 @@ other scripts are its steps.
 | Script                | Runs on | Does                                                                      | Guide                                                                                                  |
 | --------------------- | ------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `so_follower_zero.py` | uv      | prints the simulated arm's zero pose; centres a LeRobot calibration on it | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
-| `calibrate_camera.py` | uv      | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480    | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
+| `calibrate_camera.py` | uv      | calibrates a webcam's intrinsics at 640 x 480                             | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 | `compare_camera.py`   | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 
 ## README GIFs: `media/`

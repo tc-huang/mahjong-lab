@@ -212,19 +212,18 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 | 工具                               | 執行環境                            | 用途                                                                         |
 | ---------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `scripts/real/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參                            |
+| `scripts/real/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 在 640 × 480 下校正 webcam 的內參，依 OpenCV 的 Python 校正教學              |
 | `scripts/real/compare_camera.py`   | uv，依 PEP 723 標頭                 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
 | `env.lightbox.real.hold_pose`      | repository 的 uv 專案，需要 LeRobot | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
 
-**1. 內參，每台相機做一次。** 以 100 % 比例列印圖樣，固定在平整的板子上，再量一格的邊長。先設定好相機的對焦，因為內參只在量測時的對焦下成立；兩個 script 都不會設定對焦或曝光。
+**1. 內參，每台相機做一次。** 照 [experiments/mahjong 的「相機內參校正」](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)產生棋盤格，以 100 % 比例列印，固定在平整的板子上，再量一格的邊長。先設定好相機的對焦，因為內參只在量測時的對焦下成立；兩個 script 都不會設定對焦或曝光。
 
 ```sh
-uv run scripts/real/calibrate_camera.py pattern outputs/chessboard.svg
-uv run scripts/real/calibrate_camera.py capture --camera 0 \
-  --out outputs/camera_calib/side_cam --square-mm 24.0
+uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \
+  --camera 0 --square-mm 20.0
 ```
 
-按 Space 存 20 到 30 個視角：有近有遠，傾斜到約 45 度，棋盤要碰到畫面的每一邊和每個角落；已存視角的角點會以橘色標示。按 `q` 會求解，並把 `intrinsics.json` 寫在影像旁邊；`solve` 可以對已存的影像重新計算。用已知鏡頭（含畸變與雜訊）渲染的 40 個視角測試時，焦距誤差在 0.2 % 以內，主點誤差在 1 px 以內。
+畫面畫出棋盤角點時按 Space 存一張，共存 20 到 30 個視角：有近有遠，傾斜到約 45 度，棋盤要碰到畫面的每一邊和每個角落。按 `q` 會用存下的影像校正，印出每張的重投影誤差，並把 `intrinsics.json` 寫在影像旁邊。不加 `--camera` 時只重新校正，例如刪掉一張誤差大的影像之後。用已知針孔鏡頭（有雜訊、無畸變）渲染的 20 個視角測試時，焦距誤差在 0.2 % 以內，主點誤差在 0.5 px 以內。
 
 **2. `side_cam`。** 把場景擺成和參考幀相同，再移動實體 C920，直到墊子、牌架和牆面對齊：
 
