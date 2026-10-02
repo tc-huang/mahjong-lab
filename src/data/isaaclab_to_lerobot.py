@@ -4,7 +4,8 @@ LeRobot dataset, with sim_to_lerobot.py's features and units.
 A file holds every control step; the dataset takes those at its env_args'
 fps while each environment's policy acted (policy_active), as the npz
 episodes of --dataset_dir do. The action is the policy's intended action
-where the file has it (intended_actions), else the one taken. An existing
+where the file has it (intended_actions), else the one taken. The task is the
+file's, or in a reach file the instruction naming the episode's target. An existing
 dataset at --root is appended to, so batches can be added as they are
 recorded; --max-episodes stops once the dataset holds that many. Run it in
 the repository's uv environment, as LeRobot does not install into Isaac
@@ -36,6 +37,14 @@ def labels(demo: h5py.Group) -> h5py.Dataset:
     """The actions to train on: the ones the policy intended where the runner
     recorded them apart from those taken, as it does when it perturbs them."""
     return demo["intended_actions" if "intended_actions" in demo else "actions"]
+
+
+def task_of(demo: h5py.Group, meta: dict) -> str:
+    """The episode's task string: in a reach file, where each episode draws
+    its own target, the instruction naming it; else the file's."""
+    if "target" in demo:
+        return meta["instructions"][int(demo["target"][:].ravel()[0])]
+    return meta["task"]
 
 
 def frames(images: h5py.Dataset, steps: np.ndarray):
@@ -106,6 +115,7 @@ def convert(
                     )
                     action = to_lerobot_units(labels(demo)[:][steps], gripper_range)
                     images = {c: frames(demo["obs"][c], steps) for c in meta["cameras"]}
+                    task = task_of(demo, meta)
                     for i in range(len(steps)):
                         dataset.add_frame(
                             {
@@ -115,7 +125,7 @@ def convert(
                                     f"observation.images.{c}": next(camera)
                                     for c, camera in images.items()
                                 },
-                                "task": meta["task"],
+                                "task": task,
                             }
                         )
                     dataset.save_episode()

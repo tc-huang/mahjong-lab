@@ -16,29 +16,35 @@ JOINTS = [
 ]
 GRIPPER_RANGE = [-0.174533, 1.7453292]
 STEPS = 10
+INSTRUCTIONS = ["Reach the first tile.", "Reach the second tile."]
 
 
-def write_file(path, successes, intended_offset=None):
+def write_file(path, successes, intended_offset=None, targets=None):
     """An HDF5 file laid out as Isaac Lab's recorders write it, at 60 Hz
     control for a 30 fps dataset, its policies acting for the first 7 steps.
     With intended_offset, each episode also has intended_actions, the actions
-    taken minus that offset."""
+    taken minus that offset. With targets, one per episode, it is a reach
+    file: each episode has its target, an index into INSTRUCTIONS, and the
+    file no task of its own."""
     with h5py.File(path, "w") as file:
         data = file.create_group("data")
-        data.attrs["env_args"] = json.dumps(
-            {
-                "env_name": "Mahjong-test",
-                "sim_args": {"dt": 1 / 240, "decimation": 4, "num_envs": 2},
-                "task": "Do the thing.",
-                "fps": 30,
-                "joint_names": JOINTS,
-                "joint_range": [[-1.0, 1.0]] * 5 + [GRIPPER_RANGE],
-                "cameras": ["side_cam"],
-            }
-        )
+        env_args = {
+            "env_name": "Mahjong-test",
+            "sim_args": {"dt": 1 / 240, "decimation": 4, "num_envs": 2},
+            "task": "Do the thing.",
+            "fps": 30,
+            "joint_names": JOINTS,
+            "joint_range": [[-1.0, 1.0]] * 5 + [GRIPPER_RANGE],
+            "cameras": ["side_cam"],
+        }
+        if targets is not None:
+            env_args |= {"task": None, "instructions": INSTRUCTIONS}
+        data.attrs["env_args"] = json.dumps(env_args)
         for e, success in enumerate(successes):
             demo = data.create_group(f"demo_{e}")
             demo.attrs["success"] = success
+            if targets is not None:
+                demo["target"] = np.array([[targets[e]]], np.int64)
             q = np.zeros((STEPS, 6), np.float32)
             q[:, 0] = np.arange(STEPS)
             demo["actions"] = q
@@ -64,6 +70,21 @@ def test_takes_every_other_step_while_the_policy_acts(tmp_path):
     )
     np.testing.assert_allclose(state[:, 0], np.degrees([0, 2, 4, 6]), rtol=1e-6)
     assert dataset[0]["task"] == "Do the thing."
+
+
+def test_names_each_reach_episode_by_its_target(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True, True], targets=[1, 0])
+
+    convert([path], "local/test", tmp_path / "dataset")
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    tasks = [
+        dataset[i]["task"]
+        for i in range(len(dataset))
+        if dataset[i]["frame_index"] == 0
+    ]
+    assert tasks == ["Reach the second tile.", "Reach the first tile."]
 
 
 def test_labels_with_the_intended_actions_when_recorded(tmp_path):
