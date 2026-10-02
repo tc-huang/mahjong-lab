@@ -43,7 +43,8 @@ class Rack:
 @dataclass(frozen=True)
 class Layout:
     kind: str
-    """"tray", "stand" or "rack": which success check the task takes."""
+    """"tray", "stand", "rack" or "reach": which success check the task
+    takes."""
     env: str
     """The static scene's file in LAB_ASSETS."""
     task: dict
@@ -55,6 +56,9 @@ class Layout:
     """Every tile on the pad by name, in the task's `tiles` order."""
     order: list[str]
     """Names of the tiles the task moves; in a rack task, from the arm's left."""
+    targets: list[str]
+    """Names of the tiles a reach task may name, as its episodes draw them;
+    empty for the other tasks."""
     table_top_z: float
     tray: Tray | None
     rack: Rack | None
@@ -82,8 +86,16 @@ def read_layout(task: str) -> Layout:
     tray = data.get("tray")
     rack = data.get("rack")
     tiles = {name: _pose(pose) for name, pose in data["tiles"].items()}
+    if tray:
+        kind = "tray"
+    elif rack:
+        kind = "rack"
+    elif "targets" in spec:
+        kind = "reach"
+    else:
+        kind = "stand"
     return Layout(
-        kind="tray" if tray else "rack" if rack else "stand",
+        kind=kind,
         env=data["env"],
         task=spec,
         arm=_pose(data["arm"]),
@@ -92,6 +104,7 @@ def read_layout(task: str) -> Layout:
         order=[tile_name(path) for path in spec["order"]]
         if "order" in spec
         else list(tiles),
+        targets=[tile_name(path) for path in spec.get("targets", [])],
         table_top_z=data["table_top_z_m"],
         tray=Tray(
             variant=tray["variant"],

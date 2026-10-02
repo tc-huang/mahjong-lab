@@ -1,8 +1,9 @@
 """Run the Newton examples' scripted policies in the Isaac Lab mahjong tasks.
 
 Each task takes the policy of the example it comes from: pick_place.py's for
-the trays, stand_tile.py's for standing the tile up and rack.py's for the
-rack. The policy, its kinematics and the tile and tray sampling are the
+the trays, stand_tile.py's for standing the tile up, rack.py's for the
+rack and reach.py's for the reach tasks, whose environments each draw their
+own target. The policy, its kinematics and the tile and tray sampling are the
 example's own: its Episode is built on the scene USD only for them, and never
 stepped. Isaac Lab simulates, with whichever physics preset is chosen;
 observations are converted to the scene's frame (world minus the
@@ -48,9 +49,11 @@ keep them. Each episode has initial_state, taken once the tiles have settled,
 and per control step (60 Hz) actions, the ones taken,
 obs/{joint_pos,side_cam,gripper_cam}, states, policy_active, false once the
 environment's policy is done, and intended_actions, the policy's own before
-any noise; and its success from the task's success check. The file's
-env_args add the task's instruction, the joint ranges, the frame rate and
-the noise's parameters. The recorders hold the
+any noise; and its success from the task's success check. A reach episode
+also has target, its index into env_args' instructions, one per tile the task
+may name. The file's env_args add the task's instruction (none for
+reach_random, whose episodes each have their own), the joint ranges, the
+frame rate and the noise's parameters. The recorders hold the
 frames in memory until the episodes end: about 110 MB per simulated second
 per environment at 640 x 480. Isaac Lab gzips every array as it exports, on
 one core at about 70 MB/s; --no-hdf5_compression writes them as they are,
@@ -208,6 +211,13 @@ def newton_episode(task: str, layout: Layout):
 
         stage = open_scene(path=SCENE_STAND)
         return StandEpisode(stage, Sim(stage))
+    if layout.kind == "reach":
+        from env.lightbox.newton.reach import TASKS as REACH_TASKS
+        from env.lightbox.newton.reach import ReachEpisode
+
+        scene, key = REACH_TASKS[task.removeprefix("reach_")][:2]
+        stage = open_scene(path=scene)
+        return ReachEpisode(stage, Sim(stage), key)
     from env.lightbox.newton.rack import TASKS as RACK_TASKS
     from env.lightbox.newton.rack import RackEpisode
 
@@ -218,7 +228,11 @@ def newton_episode(task: str, layout: Layout):
 
 def sample(helper, layout: Layout, rng):
     """One episode's start: a (position, yaw in degrees) per tile on the pad,
-    in the layout's order, and the tray's position, if any."""
+    in the layout's order, and the tray's position, if any, or a reach
+    task's target, by name."""
+    if layout.kind == "reach":
+        placements, target = helper.sample(rng)
+        return [placements[path] for path in helper.on_pad], target.rsplit("/")[-1]
     if layout.kind == "rack":
         return helper.sample_tiles(rng), None
     tiles = [helper.sample_tile(rng)]
@@ -230,17 +244,25 @@ def sample(helper, layout: Layout, rng):
     return tiles, np.array([*tray, layout.tray.pose.pos[2]])
 
 
-def observation(layout: Layout, q, tiles, tray):
-    """What the kind's policy observes; tiles in the layout's `order`."""
+def observation(layout: Layout, q, tiles, extra):
+    """What the kind's policy observes; tiles in the layout's `order`, and
+    extra what sample() drew besides them: the tray's pose or the target."""
     if layout.kind == "rack":
         return {"q": q, "tiles": list(tiles)}
+    if layout.kind == "reach":
+        return {"q": q, "tile": tiles[layout.order.index(extra)]}
     obs = {"q": q, "tile": tiles[0]}
-    if tray is not None:
-        obs["tray"] = tray
+    if extra is not None:
+        obs["tray"] = extra
     return obs
 
 
-def instruction(task: str) -> str:
+def instruction(task: str, target: str | None = None) -> str:
+    """The task's instruction; a reach task's names its target."""
+    if target is not None:
+        from env.lightbox.newton.reach import instruction as reach_instruction
+
+        return reach_instruction(target)
     from env.lightbox.newton.record_rack import INSTRUCTIONS as RACK
 
     return INSTRUCTIONS.get(task) or RACK[task]
@@ -360,6 +382,7 @@ def main():
     # The runner ends and judges the episodes itself.
     env_cfg.terminations.time_out = None
     env_cfg.terminations.success = None
+    env_cfg.terminations.failure = None
     # The Kit launcher needs a device; take the one the config resolved.
     args.device = env_cfg.sim.device
     if args.video_dir or args.dataset_dir or args.hdf5_file:
@@ -421,6 +444,8 @@ def main():
         if layout.tray is not None:
             trays = [np.array([*tray, *layout.tray.pose.rot]) for _, tray in starts]
             write_poses("tray", trays)
+        targets = [t for _, t in starts] if layout.kind == "reach" else None
+        extras = trays or targets
         hold = torch.tensor(
             as_numpy(robot.data.joint_pos)[:, joint_ids],
             dtype=torch.float32,
@@ -428,16 +453,26 @@ def main():
         )
         for _ in range(SETTLE_STEPS):
             env.step(hold)
+        if targets is not None:
+            target_ids = [layout.targets.index(t) for t in targets]
+            terminations.begin_reach(unwrapped, target_ids)
 
         recorder = unwrapped.recorder_manager if args.hdf5_file else None
         if recorder is not None:
+            instructions = [instruction(task, t) for t in layout.targets]
+            task_string: str | None
+            if layout.kind != "reach":
+                task_string = instruction(task)
+            else:
+                # reach_random's episodes each name their own target.
+                task_string = instructions[0] if len(instructions) == 1 else None
             meta = {
                 "sim_args": {
                     "dt": env_cfg.sim.dt,
                     "decimation": env_cfg.decimation,
                     "num_envs": n,
                 },
-                "task": instruction(task),
+                "task": task_string,
                 "seed": args.seed,
                 "fps": VIDEO_FPS,
                 "joint_names": list(JOINTS),
@@ -453,6 +488,12 @@ def main():
             # The episodes start once the tiles are laid and settled.
             recorder.reset()
             recorder.add_to_episodes("initial_state", scene.get_state(is_relative=True))
+            if targets is not None:
+                meta["instructions"] = instructions
+                recorder.add_to_episodes(
+                    "target",
+                    torch.tensor(target_ids, device=device).reshape(n, 1),
+                )
 
         def record_step(envs):
             """Mark, for the step about to be taken, which policies act, and
@@ -554,7 +595,7 @@ def main():
                     continue
                 try:
                     obs = observation(
-                        layout, q[e], tiles[e], None if trays is None else trays[e]
+                        layout, q[e], tiles[e], None if extras is None else extras[e]
                     )
                     actions[e] = torch.tensor(policy.act(obs), device=device)
                     acted.append(e)
@@ -640,7 +681,7 @@ def main():
                     tiles=np.array(tracked),
                     fps=VIDEO_FPS,
                     success=results[e]["ok"],
-                    task=instruction(task),
+                    task=instruction(task, None if targets is None else targets[e]),
                 )
                 results[e]["frames"] = episode.frames
             shutil.rmtree(args.dataset_dir / ".partial")

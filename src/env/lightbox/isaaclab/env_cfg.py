@@ -173,8 +173,10 @@ class NoRewardsCfg:
 @configclass
 class TerminationsCfg:
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
-    # Set per task; a scripted runner that judges episodes itself drops it.
+    # Set per task; a scripted runner that judges episodes itself drops them.
     success: DoneTerm | None = None
+    # Only the reach tasks fail early: settled over another tile.
+    failure: DoneTerm | None = None
 
 
 @configclass
@@ -225,6 +227,10 @@ class MahjongEnvCfg(ManagerBasedRLEnvCfg):
         self.terminations.success = DoneTerm(
             func=terminations.task_success, params={"task": self.task}
         )
+        if layout.kind == "reach":
+            self.terminations.failure = DoneTerm(
+                func=terminations.task_failed, params={"task": self.task}
+            )
         self.decimation = DECIMATION
         self.sim.dt = SIM_DT
         self.sim.render_interval = DECIMATION
@@ -277,6 +283,34 @@ class MahjongRackTwoEnvCfg(MahjongEnvCfg):
 
     task: str = "rack"
     episode_length_s: float = 90.0
+
+
+# The reach tasks: hover the closed jaws over one tile and stay. They test
+# telling the tiles apart, step by step, apart from grasping.
+
+
+@configclass
+class MahjongReachSingleEnvCfg(MahjongEnvCfg):
+    """Hover over the 2 of dots, alone on the pad."""
+
+    task: str = "reach_single"
+    episode_length_s: float = 15.0
+
+
+@configclass
+class MahjongReachFixedEnvCfg(MahjongEnvCfg):
+    """Hover over the 2 of dots, among seven tiles."""
+
+    task: str = "reach_fixed"
+    episode_length_s: float = 15.0
+
+
+@configclass
+class MahjongReachRandomEnvCfg(MahjongEnvCfg):
+    """Hover over the tile the instruction names, among seven tiles."""
+
+    task: str = "reach_random"
+    episode_length_s: float = 15.0
 
 
 def add_cameras(cfg: MahjongEnvCfg) -> None:

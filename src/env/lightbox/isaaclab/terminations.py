@@ -3,9 +3,11 @@
 Each is the check of the Newton example the task comes from, on Isaac Lab's
 poses: tile_seated() for the trays, tile_standing() for standing the tile up
 and tiles_in_rack() for the rack, which also fails a tile left on the pad
-that ends up in the rack. The tolerances are the scene's own, from
-layout.json. task_success() is the success termination; check() also returns
-what the checks measured, for a runner to print.
+that ends up in the rack; and reach_result() for the reach tasks, as
+tile_reached(). The tolerances are the scene's own, from layout.json.
+task_success() is the success termination and task_failed() the failure one,
+which only the reach tasks take; check() also returns what the checks
+measured, for a runner to print.
 
 A tile still in the jaws counts as well, if it is where the check wants it.
 Held, a tile stood up or set in the rack leans too far to pass; in a tray
@@ -32,12 +34,23 @@ def task_success(env, task: str) -> torch.Tensor:
     return check(env, task)[0]
 
 
+def task_failed(env, task: str) -> torch.Tensor:
+    """Whether each environment's reach has settled over another tile, or
+    moved one; never for the other tasks."""
+    layout = read_layout(task)
+    if layout.kind != "reach":
+        return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    return tile_reached(env, layout)[1]["failed"]
+
+
 def check(env, task: str) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     layout = read_layout(task)
     if layout.kind == "tray":
         return tile_in_tray(env, layout)
     if layout.kind == "stand":
         return tile_standing(env, layout)
+    if layout.kind == "reach":
+        return tile_reached(env, layout)
     return tiles_in_rack(env, layout)
 
 
@@ -196,3 +209,76 @@ def tiles_in_rack(env, layout: Layout):
         strays |= (x >= origin[0]) & (x <= back) & (y >= low) & (y <= high)
     details |= {"gaps_m": gaps, "strays": strays}
     return ok & ~strays, details
+
+
+def begin_reach(env, targets) -> None:
+    """Start the reach episodes: each environment's target, an index into the
+    layout's targets, and where its tiles lie now, once laid and settled, for
+    tile_reached(). Until a runner calls this, the target is the first and no
+    tile counts as moved."""
+    env.reach_target = torch.as_tensor(targets, dtype=torch.long, device=env.device)
+    layout = read_layout(env.cfg.task)
+    env.reach_start = torch.stack(
+        [pose(env, f"tile_{name}")[0] for name in layout.tiles], 1
+    )
+
+
+def tile_reached(env, layout: Layout):
+    """reach_result(): the pointer, a point in the gripper's frame, within
+    success_radius_m across and hover_band_m above the center of the tile
+    nearest to it across, the target, with no tile moved more than
+    max_tile_shift_m; and settled, no arm joint turning faster than
+    max_joint_speed_rad_s. Settled over another tile, or with a tile moved,
+    the reach has failed."""
+    spec = layout.task
+    robot = env.scene["robot"]
+    (gripper,), _ = robot.find_bodies("gripper")
+    data = _torch(robot.data.body_pose_w)[:, gripper]
+    pointer = data[:, :3] - env.scene.env_origins
+    pointer = pointer + rotation(data[:, 3:7]) @ _tensor(
+        env, spec["pointer_in_gripper_m"]
+    )
+    names = list(layout.tiles)
+    tiles = torch.stack([pose(env, f"tile_{name}")[0] for name in names], 1)
+    rows = torch.arange(env.num_envs, device=env.device)
+    across = (tiles[..., :2] - pointer[:, None, :2]).norm(dim=-1)
+    nearest = across.argmin(-1)
+    height = pointer[:, 2] - tiles[rows, nearest, 2]
+    low, high = spec["hover_band_m"]
+    over = (
+        (across[rows, nearest] <= spec["success_radius_m"])
+        & (height >= low)
+        & (height <= high)
+    )
+
+    arm = [i for i, name in enumerate(robot.joint_names) if name != "gripper"]
+    speed = _torch(robot.data.joint_vel)[:, arm].abs().amax(-1)
+    settled = speed <= spec["max_joint_speed_rad_s"]
+
+    chosen = getattr(env, "reach_target", None)
+    if chosen is None:
+        chosen = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
+    on_pad = torch.as_tensor(
+        [names.index(name) for name in layout.targets], device=env.device
+    )
+    target = on_pad[chosen]
+    start = getattr(env, "reach_start", None)
+    shift = (
+        torch.zeros(env.num_envs, device=env.device)
+        if start is None
+        else (tiles - start).norm(dim=-1).amax(-1)
+    )
+    shifted = shift > spec["max_tile_shift_m"]
+
+    on_target = over & (nearest == target)
+    ok = on_target & settled & ~shifted
+    failed = (over & settled & ~on_target) | shifted
+    return ok, {
+        "target": target,
+        "reached": torch.where(over, nearest, -1),
+        "across_m": across[rows, target],
+        "height_m": pointer[:, 2] - tiles[rows, target, 2],
+        "joint_speed_rad_s": speed,
+        "max_shift_m": shift,
+        "failed": failed,
+    }
