@@ -2,25 +2,82 @@
 
 [English](README.md) | 繁體中文
 
-雲端 GPU 用的 SkyPilot task，在 repository 根目錄用根目錄 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[用 SkyPilot 在雲端 GPU 上測試](../README_zh_hant.md#用-skypilot-在雲端-gpu-上測試)。每個 task 都透過 `--secret-file .env` 從 repository 根目錄的 `.env` 讀取 secrets，叢集閒置後會自動關閉。
+雲端 GPU 用的 SkyPilot task，在 repository 根目錄用 repository 的 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[雲端：SkyPilot](../README_zh_hant.md#雲端skypilot)。每個 task 都透過 `--secret-file .env` 從 repository 根目錄的 `.env` 讀取 secrets，叢集閒置後會自動關閉。
 
 目前只有 RunPod 能用。有些 task 也列了 vast.ai 的 GPU，但 Vast 無法搭配 SkyPilot 0.13 使用，這些候選會失敗，接著 failover 到 RunPod；見 [isaac](isaac/README_zh_hant.md#限制)。
 
-## 訓練與開發機（根目錄 uv 專案）
+## 訓練與開發機（repository 的 uv 專案）
 
 這些 task 把 repository 當成 workdir 同步過去，在一般 VM 上執行 `uv sync`。它們的 Vast 候選（RTX 3090/4090/5090、L40S 等）會如上所述 failover。
 
-| Task             | 執行內容                                                                | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                                                                |
-| ---------------- | ----------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `train.yaml`     | `src/train.py +experiment=$EXP`                                         | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練一個實驗](../README_zh_hant.md#訓練一個實驗)                                   |
-| `train_act.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh act` | 同 `train.yaml`                      | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
-| `train_pi0.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh pi0` | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
-| `dev.yaml`       | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                         | 同 `train.yaml`                      | $1.00      | 30 分鐘  | 無                          | [dev 叢集](../README_zh_hant.md#在-dev-叢集上執行自己的程式碼)                      |
+| Task             | 執行內容                                                                | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                        |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ------------------------------------------- |
+| `train.yaml`     | `src/train.py +experiment=$EXP`                                         | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練一個實驗](#訓練一個實驗)               |
+| `train_act.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh act` | 同 `train.yaml`                      | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
+| `train_pi0.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh pi0` | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
+| `dev.yaml`       | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                         | 同 `train.yaml`                      | $1.00      | 30 分鐘  | 無                          | [dev 叢集](#dev-叢集)                       |
 
-`EXP` 指定要用的 `conf/experiment/<EXP>.yaml`。它沒有預設值，所以沒帶 `EXP` 的 launch 會在開任何 VM 之前就失敗：
+### 訓練一個實驗
+
+`EXP` 指定要用的 `conf/experiment/<EXP>.yaml`，見 [conf/experiment](../conf/experiment/README_zh_hant.md)。它沒有預設值，所以沒帶 `EXP` 的 launch 會在開任何 VM 之前就失敗。`.env` 裡必須定義 `WANDB_API_KEY`。
 
 ```
 sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
+```
+
+### 訓練 LeRobot ACT 或 PI0
+
+`scripts/train_lerobot.sh` 會在本機的 LeRobot dataset `dataset/so101_pick_place_sim`（由 `src/data/sim_to_lerobot.py` 產生）上執行 `lerobot-train`。policy 名稱後面的 flag 會覆蓋 script 裡的預設值。checkpoint 會存到 `outputs/lerobot/<job name>/checkpoints/`。
+
+```sh
+scripts/train_lerobot.sh act
+scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
+scripts/train_lerobot.sh pi0 --wandb.enable=true
+```
+
+本機執行時，只有加上 `--wandb.enable=true` 才會記錄到 wandb，這需要先執行一次 `uv run wandb login`。
+
+PI0 會 fine-tune `lerobot/pi0_base`（下載 14 GB，Gemma 授權），並從需要申請存取的 `google/paligemma-3b-pt-224` 載入 tokenizer：請在 Hugging Face 上接受該授權，並設定 `HF_TOKEN`。預設設定需要 48 GB 的 GPU；用 24 GB 的 GPU 時，請加上 `--policy.train_expert_only=true` 或調低 `--batch_size`。
+
+> [!NOTE]
+> PI0 的預設設定能通過 `lerobot-train` 的參數解析，但還沒真正訓練過，batch 32 能放進 48 GB 也只是估計。正式訓練前，請先跑一次 `--steps=500` 之類的短訓練。
+
+從最後一個 checkpoint 接續訓練：
+
+```sh
+uv run lerobot-train --resume=true \
+  --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
+```
+
+在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。`.env` 裡必須定義 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#21-訓練-act)。
+
+```sh
+sky launch --secret-file .env -r skypilot/train_act.yaml
+sky launch --secret-file .env --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+```
+
+叢集閒置後會自動關閉，所以 wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
+
+```sh
+uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
+  <wandb entity>/lerobot/<job name>:latest
+```
+
+### dev 叢集
+
+`skypilot/dev.yaml` 會開一台 GPU 機器、同步 repository 並執行 `uv sync`，除此之外什麼都不跑。閒置 30 分鐘後會自動關閉；開著的 SSH session 算是有在使用。
+
+```sh
+sky launch -c dev skypilot/dev.yaml
+sky exec dev -- uv run python path/to/your_script.py
+```
+
+每次 `sky exec` 都會先重新同步 working tree。同步永遠不會刪除遠端的檔案，所以過時的輸出要自己手動刪。其他常用指令：
+
+```sh
+ssh dev           # interactive shell; the code is in ~/sky_workdir
+sky status        # list clusters
+sky down dev      # tear down now
 ```
 
 ## Isaac Sim 與 Isaac Lab（私有 image）
