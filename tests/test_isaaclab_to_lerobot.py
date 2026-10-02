@@ -18,9 +18,11 @@ GRIPPER_RANGE = [-0.174533, 1.7453292]
 STEPS = 10
 
 
-def write_file(path, successes):
+def write_file(path, successes, intended_offset=None):
     """An HDF5 file laid out as Isaac Lab's recorders write it, at 60 Hz
-    control for a 30 fps dataset, its policies acting for the first 7 steps."""
+    control for a 30 fps dataset, its policies acting for the first 7 steps.
+    With intended_offset, each episode also has intended_actions, the actions
+    taken minus that offset."""
     with h5py.File(path, "w") as file:
         data = file.create_group("data")
         data.attrs["env_args"] = json.dumps(
@@ -40,6 +42,8 @@ def write_file(path, successes):
             q = np.zeros((STEPS, 6), np.float32)
             q[:, 0] = np.arange(STEPS)
             demo["actions"] = q
+            if intended_offset is not None:
+                demo["intended_actions"] = q - intended_offset
             demo["obs/joint_pos"] = q
             demo["obs/side_cam"] = np.zeros((STEPS, 64, 64, 3), np.uint8)
             demo["policy_active"] = (np.arange(STEPS) < 7).reshape(-1, 1)
@@ -60,6 +64,30 @@ def test_takes_every_other_step_while_the_policy_acts(tmp_path):
     )
     np.testing.assert_allclose(state[:, 0], np.degrees([0, 2, 4, 6]), rtol=1e-6)
     assert dataset[0]["task"] == "Do the thing."
+
+
+def test_labels_with_the_intended_actions_when_recorded(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True], intended_offset=0.5)
+
+    convert([path], "local/test", tmp_path / "dataset")
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    action = np.stack([dataset[i]["action"].numpy() for i in range(len(dataset))])
+    np.testing.assert_allclose(
+        action[:, 0], np.degrees([-0.5, 1.5, 3.5, 5.5]), rtol=1e-6
+    )
+
+
+def test_labels_with_the_actions_taken_otherwise(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True])
+
+    convert([path], "local/test", tmp_path / "dataset")
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    action = np.stack([dataset[i]["action"].numpy() for i in range(len(dataset))])
+    np.testing.assert_allclose(action[:, 0], np.degrees([0, 2, 4, 6]), rtol=1e-6)
 
 
 def test_include_failed_keeps_every_episode(tmp_path):

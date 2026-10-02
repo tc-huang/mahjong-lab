@@ -45,14 +45,24 @@ the failed ones beside it into <name>_failed.hdf5, for
 src/data/isaaclab_to_lerobot.py: ActionStateRecorderManagerCfg, with the
 cameras' RGB among the policy observations as Isaac Lab's visuomotor tasks
 keep them. Each episode has initial_state, taken once the tiles have settled,
-and per control step (60 Hz) actions, obs/{joint_pos,side_cam,gripper_cam},
-states and policy_active, false once the environment's policy is done, and
-its success from the task's success check. The file's env_args add the task's
-instruction, the joint ranges and the frame rate. The recorders hold the
+and per control step (60 Hz) actions, the ones taken,
+obs/{joint_pos,side_cam,gripper_cam}, states, policy_active, false once the
+environment's policy is done, and intended_actions, the policy's own before
+any noise; and its success from the task's success check. The file's
+env_args add the task's instruction, the joint ranges, the frame rate and
+the noise's parameters. The recorders hold the
 frames in memory until the episodes end: about 110 MB per simulated second
 per environment at 640 x 480. Isaac Lab gzips every array as it exports, on
 one core at about 70 MB/s; --no-hdf5_compression writes them as they are,
 several times faster, in files about five times larger.
+
+--action_noise_std collects DART-style demonstrations (env.lightbox.action_noise):
+Ornstein-Uhlenbeck noise of that many radians, correlated over
+--action_noise_tau seconds, is added to the arm joints' targets as they are
+sent, but not to the gripper's. The datasets keep the policy's own targets as
+the action: --dataset_dir's npz episodes, and --hdf5_file's intended_actions,
+which src/data/isaaclab_to_lerobot.py takes over actions. The noise has its
+own random stream, so a seed lays out the same tiles with or without it.
 """
 
 import argparse
@@ -79,6 +89,7 @@ from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
 import env.lightbox.isaaclab.shelved  # noqa: F401  (registers every task)
+from env.lightbox.action_noise import OrnsteinUhlenbeckNoise
 from env.lightbox.isaaclab import terminations
 from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras, view_env0_in_kit
 from env.lightbox.isaaclab.layout import Layout, read_layout
@@ -241,6 +252,26 @@ def joint_range(helper) -> np.ndarray:
     return helper.kin.model.jnt_range[joints].astype(np.float32)
 
 
+def action_noise(std: float, tau: float, dt: float, num_envs: int, seed: int):
+    """Noise on the arm joints' targets, none on the gripper's: a gripper
+    closing is meant to fall short and squeeze, and noise there drops tiles.
+    Its own random stream, so a seed lays out the same tiles with or without
+    it."""
+    arm = [std] * (len(JOINTS) - 1) + [0.0]
+    return OrnsteinUhlenbeckNoise(
+        arm, tau, dt, num_envs, rng=np.random.default_rng((seed, 1))
+    )
+
+
+def perturbed(actions: torch.Tensor, noise, envs) -> torch.Tensor:
+    """actions with the noise's next step added to those of envs."""
+    offsets = torch.zeros_like(actions)
+    offsets[envs] = torch.as_tensor(
+        noise.step()[envs], dtype=actions.dtype, device=actions.device
+    )
+    return actions + offsets
+
+
 def record_hdf5(env_cfg, task_id: str, path: Path, compression: bool):
     """Record with Isaac Lab's recorders into `path`, the cameras' RGB among
     the policy observations; the runner exports the episodes itself."""
@@ -300,6 +331,18 @@ def main():
     parser.add_argument("--hdf5_file", type=Path, default=None)
     parser.add_argument(
         "--hdf5_compression", action=argparse.BooleanOptionalAction, default=True
+    )
+    parser.add_argument(
+        "--action_noise_std",
+        type=float,
+        default=0.0,
+        help="radians on each arm joint's target; 0 for none",
+    )
+    parser.add_argument(
+        "--action_noise_tau",
+        type=float,
+        default=0.5,
+        help="the noise's correlation time, seconds",
     )
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
@@ -400,6 +443,10 @@ def main():
                 "joint_names": list(JOINTS),
                 "joint_range": joint_range(helper).tolist(),
                 "cameras": list(CAMERAS),
+                "action_noise": {
+                    "std_rad": args.action_noise_std,
+                    "tau_s": args.action_noise_tau,
+                },
             }
             # The recorders take the file's env_args from the config's hook.
             unwrapped.cfg.get_ep_meta = lambda: meta
@@ -407,12 +454,14 @@ def main():
             recorder.reset()
             recorder.add_to_episodes("initial_state", scene.get_state(is_relative=True))
 
-        def record_active(envs):
-            """Mark, for the step about to be taken, which policies act."""
+        def record_step(envs):
+            """Mark, for the step about to be taken, which policies act, and
+            the actions they intend, before any noise."""
             if recorder is not None:
                 active = torch.zeros(n, 1, dtype=torch.bool, device=device)
                 active[envs] = True
                 recorder.add_to_episodes("policy_active", active)
+                recorder.add_to_episodes("intended_actions", actions.clone())
 
         cameras = args.video_dir or args.dataset_dir
         every = max(1, round(1 / (VIDEO_FPS * unwrapped.step_dt)))
@@ -482,6 +531,15 @@ def main():
 
         policies = [helper.make_policy() for _ in range(n)]
         errors: list[str | None] = [None] * n
+        noise = None
+        if args.action_noise_std > 0:
+            noise = action_noise(
+                args.action_noise_std,
+                args.action_noise_tau,
+                unwrapped.step_dt,
+                n,
+                args.seed,
+            )
         actions = hold.clone()
         start, steps = time.monotonic(), 0
         while steps < limit and not all(
@@ -517,10 +575,11 @@ def main():
                             env_state=pad[e],
                             **{f"image_{c}": frames[c][e] for c in CAMERAS},
                         )
-            record_active(acted)
+            record_step(acted)
+            taken = actions if noise is None else perturbed(actions, noise, acted)
             tic = time.monotonic()
             with torch.inference_mode():
-                env.step(actions)
+                env.step(taken)
             timing["step"] += time.monotonic() - tic
             steps += 1
             if steps % 600 == 0:
@@ -528,7 +587,7 @@ def main():
                 print(f"[scripted] {steps * unwrapped.step_dt:5.1f} s: {phases}")
         timing["episode"] = time.monotonic() - start
         for i in range(RESULT_SETTLE_STEPS):
-            record_active([])
+            record_step([])
             env.step(actions)
             if encoders and (steps + i + 1) % every == 0:
                 encode(grab())

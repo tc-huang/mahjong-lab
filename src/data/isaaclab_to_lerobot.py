@@ -3,11 +3,12 @@ LeRobot dataset, with sim_to_lerobot.py's features and units.
 
 A file holds every control step; the dataset takes those at its env_args'
 fps while each environment's policy acted (policy_active), as the npz
-episodes of --dataset_dir do. An existing dataset at --root is appended to,
-so batches can be added as they are recorded; --max-episodes stops once the
-dataset holds that many. Run it in the repository's uv environment, as
-LeRobot does not install into Isaac Lab's. The dataset is only written to
-disk; nothing is pushed to the Hub.
+episodes of --dataset_dir do. The action is the policy's intended action
+where the file has it (intended_actions), else the one taken. An existing
+dataset at --root is appended to, so batches can be added as they are
+recorded; --max-episodes stops once the dataset holds that many. Run it in
+the repository's uv environment, as LeRobot does not install into Isaac
+Lab's. The dataset is only written to disk; nothing is pushed to the Hub.
 """
 
 import argparse
@@ -29,6 +30,12 @@ def frame_steps(demo: h5py.Group, stride: int) -> np.ndarray:
     if "policy_active" in demo:
         keep &= demo["policy_active"][:].reshape(-1).astype(bool)
     return steps[keep]
+
+
+def labels(demo: h5py.Group) -> h5py.Dataset:
+    """The actions to train on: the ones the policy intended where the runner
+    recorded them apart from those taken, as it does when it perturbs them."""
+    return demo["intended_actions" if "intended_actions" in demo else "actions"]
 
 
 def frames(images: h5py.Dataset, steps: np.ndarray):
@@ -97,7 +104,7 @@ def convert(
                     state = to_lerobot_units(
                         demo["obs/joint_pos"][:][steps], gripper_range
                     )
-                    action = to_lerobot_units(demo["actions"][:][steps], gripper_range)
+                    action = to_lerobot_units(labels(demo)[:][steps], gripper_range)
                     images = {c: frames(demo["obs"][c], steps) for c in meta["cameras"]}
                     for i in range(len(steps)):
                         dataset.add_frame(
