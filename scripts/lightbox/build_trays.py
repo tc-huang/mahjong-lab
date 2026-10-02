@@ -68,7 +68,11 @@ SEGMENTS = 96
 # albedo does not exist; #262626 with some gloss is an estimate of the print.
 PLA_BLACK_SRGB = (0.149, 0.149, 0.149)
 PLA_BLACK_ROUGHNESS = 0.35
-PLA_DENSITY = 1240.0  # kg/m^3, printed at 100% infill
+# PLA Basic's 1.24 g/cm^3 by ISO 1183, a typical value from Bambu's
+# Technical Data Sheet V3.0 (see assets/scenes/lightbox/README.md). It is
+# the material's density: a print has voids even at 100% infill, so it
+# weighs a little less.
+PLA_DENSITY = 1240.0  # kg/m^3
 
 
 def srgb_to_linear(c):

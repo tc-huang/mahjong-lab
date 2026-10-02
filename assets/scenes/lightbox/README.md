@@ -172,6 +172,12 @@ instead of sliding in: success reflects where the policy let go.
 - Print in Bambu Lab PLA Basic Black (10101), flat on the bed, 100 % infill for
   weight; no supports are needed. Rendering uses sRGB `#262626` with some gloss
   as an estimate, since Bambu's `#000000` swatch has no physical albedo.
+- The masses, here and for the rack and the wrist camera mount, take PLA
+  Basic's density of 1.24 g/cm³ by ISO 1183 (source: [Bambu Filament
+  Technical Data Sheet V3.0, PLA
+  Basic](https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf?v=1734060943),
+  tier 2, vendor-published; caveat: a typical value for the material, so a
+  print, with its voids, weighs a little less even at 100 % infill).
 
 **Success.** `tile_seated()` in `src/env/lightbox/newton/scene.py` reads the spec
 from the tray's `customData["tile_tray"]`: all four bottom corners of the tile

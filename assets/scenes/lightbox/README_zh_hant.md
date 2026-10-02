@@ -112,6 +112,7 @@ bash scripts/newton/newton_view.sh rack --task sequence          # watch three o
 - 牌形托盤在長邊牆的中間有 14 mm 的手指讓位槽，給橫跨牌 22 mm 寬度夾持的 gripper 使用。讓位槽停在凹槽底面上方 4 mm，所以指尖至少要在牌底往上 4 mm 處，而轉了角度的牌，其角會落在這個台階上並傾斜，而不是落到底面。圓形凹槽在牌的長邊旁本來就留有空間。
 - 兩者凹槽周圍都有 8 mm 的邊框（牌形托盤在手指讓位槽後方為 4 mm），外側頂緣有 1 mm 倒角，凹槽邊緣有 0.4 mm 的去角，小到不會導引牌，底部有四個 Ø8 × 1 mm 的凹槽用來貼矽膠腳墊。
 - 用 Bambu Lab PLA Basic Black（10101）平放列印，100 % 填充以增加重量；不需要支撐。算圖採用 sRGB `#262626` 加一點光澤作為估計值，因為 Bambu 的 `#000000` 色票沒有實際的 albedo。
+- 這裡和牌架、腕部相機支架的質量，都採用 PLA Basic 的密度 1.24 g/cm³（ISO 1183）。來源：[Bambu Filament Technical Data Sheet V3.0, PLA Basic](https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf?v=1734060943)，可靠度第 2 級，廠商公布；限制：這是材料的典型值，印件有空隙，即使 100 % 填充也會略輕。
 
 **成功判定。** `src/env/lightbox/newton/scene.py` 裡的 `tile_seated()` 從托盤的 `customData["tile_tray"]` 讀取規格：牌底的四個角都在凹槽輪廓內，牌中心離放好時的高度在 1 mm 以內，牌的傾斜在 5 度以內。headless 檢查會把牌從每個托盤邊緣上方 3 mm 處放下：
 
