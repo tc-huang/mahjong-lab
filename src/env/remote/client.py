@@ -113,7 +113,8 @@ class RemoteVectorEnv(gym.vector.VectorEnv):
             self.timing["encode"] += encoded - start
             self.timing["round trip"] += received - encoded
             self.timing["decode"] += decoded - received
-        else:
+        elif self._stepped_at is not None:
+            # Made by the caller between steps, so part of its time.
             self.timing["other requests"] += decoded - start
         if reply.get("type") == "error":
             error = _ERRORS.get(reply["error"], RemoteEnvError)
@@ -134,6 +135,9 @@ class RemoteVectorEnv(gym.vector.VectorEnv):
                 if isinstance(seed, (int, np.integer))
                 else [int(s) for s in seed]
             )
+        # The caller's time between episodes, e.g. writing videos, and the
+        # reset itself are no step's.
+        self._stepped_at = None
         reply, arrays = self._request(
             {"type": "reset", "seed": seed, "options": options}
         )

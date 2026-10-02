@@ -192,3 +192,15 @@ def test_report_every_prints_the_stages(remote, capsys):
     for stage in ("encode", "round trip", "decode", "other requests", "caller"):
         assert f"{stage} " in line
     assert remote.timed_steps == 0
+
+
+def test_report_leaves_out_the_time_between_episodes(remote, capsys, monkeypatch):
+    clock = iter(float(t) for t in range(1000))
+    monkeypatch.setattr("env.remote.client.time.perf_counter", lambda: next(clock))
+    remote.report_every = 2
+    remote.reset(seed=0)
+    remote.step(np.zeros((NUM_ENVS, 2), np.float32))
+    remote.reset(seed=1)
+    remote.step(np.zeros((NUM_ENVS, 2), np.float32))
+    line = capsys.readouterr().out
+    assert "caller 0 ms" in line
