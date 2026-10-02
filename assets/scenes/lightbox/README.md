@@ -256,10 +256,12 @@ pass; this is why they ended up where they are.
   at least 4 mm up the tile when releasing it.
 - _Why the rim ended up at 8 mm._ Bounded below by the finger relief,
   which needs a 4 mm wall left behind it, and above by keeping the tray
-  meaningfully heavier than the 14 g tile so a stray gripper contact does
+  meaningfully heavier than the tile so a stray gripper contact does
   not push it around before the rubber feet grip. 8 mm satisfies both
   without the bulk that made an earlier, wider-rimmed draft look oversized
-  next to the tile.
+  next to the tile. That was judged against a provisional 14 g tile; at the
+  measured 20 g, the 24.5 g and 23.7 g trays are only about 1.2 times the
+  tile, which the tray tasks have not been rerun against.
 
 ## Mahjong rack
 

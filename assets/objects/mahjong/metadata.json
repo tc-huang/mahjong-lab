@@ -9,7 +9,7 @@
   "radius_mm": 1.0,
   "face_direction": "+Z",
   "origin": "geometric center",
-  "mass_g_provisional": 14.0,
+  "mass_g": 20.0,
   "static_friction_provisional": 0.5,
   "dynamic_friction_provisional": 0.4,
   "visual_vertices": 3277,

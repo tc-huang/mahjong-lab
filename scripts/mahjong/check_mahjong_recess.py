@@ -30,7 +30,7 @@ def main():
         assert stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI)
         assert math.isclose(
             UsdPhysics.MassAPI(stage.GetDefaultPrim()).GetMassAttr().Get(),
-            0.014,
+            0.020,
             abs_tol=1e-8,
         )
         assert UsdGeom.GetStageMetersPerUnit(stage) == 1

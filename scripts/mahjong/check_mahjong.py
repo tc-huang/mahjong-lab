@@ -23,7 +23,7 @@ def main():
     assert UsdGeom.GetStageUpAxis(stage) == "Z"
     assert root.HasAPI(UsdPhysics.RigidBodyAPI)
     assert math.isclose(
-        UsdPhysics.MassAPI(root).GetMassAttr().Get(), 0.014, abs_tol=1e-8
+        UsdPhysics.MassAPI(root).GetMassAttr().Get(), 0.020, abs_tol=1e-8
     )
     for name in ("Visual", "Collision"):
         mesh = UsdGeom.Mesh(stage.GetPrimAtPath(f"/Mahjong/{name}"))

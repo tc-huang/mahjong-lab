@@ -40,7 +40,7 @@ def parse_args():
     parser.add_argument("--white-mm", type=float, default=5.0)
     parser.add_argument("--green-mm", type=float, default=12.0)
     parser.add_argument("--radius-mm", type=float, default=1.0)
-    parser.add_argument("--mass-g", type=float, default=14.0)
+    parser.add_argument("--mass-g", type=float, default=20.0)
     parser.add_argument("--preview", action="store_true")
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     args = parser.parse_args(argv)
@@ -207,7 +207,6 @@ def export_usd(output, visual, collider, args):
     stage.SetDefaultPrim(root.GetPrim())
     UsdPhysics.RigidBodyAPI.Apply(root.GetPrim()).CreateRigidBodyEnabledAttr(True)
     UsdPhysics.MassAPI.Apply(root.GetPrim()).CreateMassAttr(args.mass_g / 1000)
-    root.GetPrim().SetCustomDataByKey("massIsProvisional", True)
     materials = [
         usd_material(stage, "White", WHITE),
         usd_material(stage, "Green", GREEN),
@@ -347,7 +346,7 @@ def main():
         "radius_mm": args.radius_mm,
         "face_direction": "+Z",
         "origin": "geometric center",
-        "mass_g_provisional": args.mass_g,
+        "mass_g": args.mass_g,
         "static_friction_provisional": 0.5,
         "dynamic_friction_provisional": 0.4,
         "visual_vertices": len(visual.data.vertices),
