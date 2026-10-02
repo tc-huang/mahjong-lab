@@ -459,7 +459,8 @@ PYTHONPATH=src uv run lerobot-eval \
 
 **相關檔案**
 
-- `src/env/lightbox/isaaclab/serve.py`：任務 server；`--lerobot_eval` 讓它自己啟動 `lerobot-eval`。
+- `src/env/lightbox/isaaclab/serve.py`：任務 server；`--lerobot_eval` 讓它自己啟動 `lerobot-eval`；`reset(options={"layout_seed": s})` 照錄製時的方式擺牌。
+- `src/env/lightbox/replay.py`：透過 server 回放資料集的 action，檢查評估環境是否跟錄製一致。
 - `src/env/remote/server.py`：WebSocket server，只開放環境的 spaces、`reset`、`step` 和指定的 `call`、`get_attr` 名稱。
 - `src/env/remote/protocol.py`：兩邊共用的訊息格式。
 
@@ -491,7 +492,8 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
 - 時間是 rollout 的時間，不含開機。完整的那輪是 `--num_envs 25`、開 Kit 並錄 viewport。
 - policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
 - 成功的是第 3、13、37、42、45 回合，都不在 `env_0`，所以 viewport 片段裡只有失敗的回合。從影片檢查的一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中。
-- 每步的時間拆解、A40 與 L40S 的比較，以及還沒測的部分，見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
+- 評估環境本身跟錄製一致：透過同一個 server、從錄製時的擺放回放資料集自己的 action，訓練用的 50 個回合全部成功，所以失敗來自 policy。
+- 每步的時間拆解、A40 與 L40S 的比較、回放檢查的指令，以及還沒測的部分，見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 
 **相關檔案**
 

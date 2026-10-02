@@ -175,9 +175,30 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 - policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
 - 從影片檢查的那一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中（見 `terminations.py`）。
 
+**回放檢查**。policy 不夠好，和評估環境跟錄製不一致，兩者失敗起來看不出差別。`env.lightbox.replay` 用來分辨：它從錄製時的擺放開始（`reset(options={"layout_seed": s})`，照 `scripted --seed s` 的方式擺），透過 server 以 30 fps 回放資料集自己的 action，跟 policy 的動作方式相同。2026-10-02 在 RunPod A40 上，checkpoint 訓練用的 50 個回合全部再次成功，代表評估環境和錄製一致，10 % 是 policy 本身的問題：
+
+```sh
+CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
+  dataset/mahjong_isaac/l3a_tray_round dataset/mahjong_isaac/l3a_tray_round
+CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
+  --task Mahjong-L3a-TrayRound-SO101-v0 --num_envs 20 --once --viz none
+# In another terminal, once it listens:
+ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
+  --frozen --no-dev python -m env.lightbox.replay \
+  --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-49 \
+  --out outputs/replay/l3a.json'
+```
+
+- 第一幀和錄製時的差異是 1.5 到 4.3（平均絕對差，0 到 255）。用錯 seed 擺放的回合約差 17；超過 10 時腳本會標示出來。
+- 每次成功都在第 144 到 201 步，比錄製結束早 72 到 75 步：錄製在手臂退開時還在繼續。
+- 關節跟著錄製的狀態，平均差 0.2 到 0.7 度（wrist roll 0.7，夾爪 0.1，以 0 到 100 計）。這一輪把每個回合結束的那一步也算進去，那時 Isaac Lab 已經把環境 reset，所以漂移被高估了；腳本現在會排除那一步。
+- 資料集現在有 60 個回合：最後 10 個是 checkpoint 訓練完之後，用 seed 3、10 個環境補錄的。要單獨回放，加上 `--episodes 50-59 --first-episode 50 --first-seed 3 --per-seed 10`。
+
 **還沒測的部分**：
 
 - 其他任務或其他 checkpoint：只有 L3a 有 policy。
+- 回放第 50 到 59 回合，以及排除 reset 那一步之後的關節漂移。
 - 改用 shared memory 而非 WebSocket 傳畫面，在 L40S 上每步約 220 ms；`render` 改由 client 用上一次的觀測回答，不經 server。
 - RTX 6000 Ada；更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
 - 留著 viewport 片段時主機的記憶體：完整一輪順利寫出 600 幀的片段，但沒有量峰值。

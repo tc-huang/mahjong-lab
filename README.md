@@ -449,7 +449,10 @@ The checkpoint, rolled out on 2026-10-02 in the Isaac Lab task its dataset
 was recorded in (PhysX, RTX) with `skypilot/isaaclab/lab.sh eval`, seats the
 tile in 5 of 50 L3a episodes (10 %) with ACT's temporal ensembling. It
 reaches the tile but grasps imprecisely: the jaws land on top of it or push
-it aside.
+it aside. The evaluation itself matches the recording: replaying the
+dataset's own actions through the same server, from the layouts they were
+recorded on, succeeds in all 50 episodes the policy was trained on, so the
+failures are the policy's.
 
 ```sh
 skypilot/isaaclab/lab.sh eval \

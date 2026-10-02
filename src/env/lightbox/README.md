@@ -286,9 +286,46 @@ on 2026-10-02:
 - In the success checked in its video, the tile is in the tray but still in
   the jaws when the check passes (see `terminations.py`).
 
+**Replay check.** A weak policy and an evaluation that drifts from the
+recording fail alike. `env.lightbox.replay` tells them apart: it replays a
+dataset's own actions through the server at 30 fps, as a policy acts, from
+the layouts they were recorded on (`reset(options={"layout_seed": s})`,
+which lays them out as `scripted --seed s` did). On a RunPod A40 on
+2026-10-02, all 50 episodes the checkpoint was trained on succeeded again,
+so the evaluation matches the recording and the 10 % is the policy's:
+
+```sh
+CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
+  dataset/mahjong_isaac/l3a_tray_round dataset/mahjong_isaac/l3a_tray_round
+CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
+  --task Mahjong-L3a-TrayRound-SO101-v0 --num_envs 20 --once --viz none
+# In another terminal, once it listens:
+ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
+  --frozen --no-dev python -m env.lightbox.replay \
+  --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-49 \
+  --out outputs/replay/l3a.json'
+```
+
+- The first frames were 1.5 to 4.3 off the recordings' (mean absolute
+  difference, 0 to 255). Episodes replayed on the wrong seed's layouts were
+  about 17 off; the script flags anything past 10.
+- Each success came at steps 144 to 201, 72 to 75 steps before its
+  recording ended: the recordings go on while the arm backs away.
+- The joints followed the recorded states within 0.2 to 0.7 degrees on
+  average (wrist roll 0.7, the gripper 0.1 on 0 to 100). That run counted
+  the step each episode ended on, whose state Isaac Lab had already reset,
+  so the drift is overstated; the script now leaves that step out.
+- The dataset now holds 60 episodes: the last 10 are seed 3's, recorded
+  with 10 environments after the checkpoint was trained. Replay them on
+  their own with `--episodes 50-59 --first-episode 50 --first-seed 3
+--per-seed 10`.
+
 **Not tested yet:**
 
 - Any other task, or checkpoint: only L3a has a policy.
+- Replaying episodes 50 to 59, and the joints' drift without the reset
+  step.
 - Sharing the frames through shared memory instead of the WebSocket, about
   220 ms a step on the L40S; answering `render` from the client's last
   observation instead of the server.

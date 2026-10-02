@@ -10,16 +10,20 @@ The episodes come from env.lightbox.isaaclab.record_dataset, which ran
 scripted --seed first_seed + b for batch b with --num_envs per_seed, and
 whose episodes the dataset holds in that order; so episode k is environment
 k % per_seed of seed first_seed + k // per_seed, all of them having
-succeeded. The server lays a seed's out with reset(options={"layout_seed":
-seed}); it needs as many environments as the highest one replayed, as an
-environment's layout depends only on the draws before it.
+succeeded. A batch added later, of another size, is replayed on its own:
+--first-episode makes its first episode k = 0, e.g. --episodes 50-59
+--first-episode 50 --first-seed 3 --per-seed 10. The server lays a seed's
+out with reset(options={"layout_seed": seed}); it needs as many
+environments as the highest one replayed, as an environment's layout
+depends only on the draws before it.
 
 For each episode it prints whether the server's success check passed and
 when, against the recording's length; how far its first side_cam frame is
 from the recording's (mean absolute difference, 0 to 255), which checks the
-layout; and how far the joints drift from the recorded states while the
-actions last (degrees, the gripper on 0 to 100). Run it in the repository's
-uv environment, with the server listening:
+layout and is flagged past LAYOUT_MISMATCH; and how far the joints drift
+from the recorded states while the actions last (degrees, the gripper on 0
+to 100). Run it in the repository's uv environment, with the server
+listening:
 
     PYTHONPATH=src uv run python -m env.lightbox.replay \\
         --root dataset/mahjong_isaac/l3a_tray_round --episodes 0-19
@@ -36,6 +40,13 @@ from data.sim_to_lerobot import from_lerobot_units, to_lerobot_units
 from env.remote.client import RemoteVectorEnv
 
 CAMERA = "side_cam"
+# A first frame further than this from the recording's was likely laid out
+# differently: recorded layouts replay within about 4, others are about 17.
+LAYOUT_MISMATCH = 10.0
+
+
+def mismatch(result: dict) -> bool:
+    return result["first_frame_diff"] > LAYOUT_MISMATCH
 
 
 def parse_episodes(spec: str, total: int) -> list[int]:
@@ -94,8 +105,10 @@ def replay_seed(env, seed, episodes, arrays, gripper_range, max_steps):
             episode = episodes[e]
             result = results[episode]
             recorded = arrays[episode]["state"]
-            # The observation after step t is the recording's frame t + 1.
-            if t + 1 < len(recorded):
+            # The observation after step t is the recording's frame t + 1,
+            # unless the step ended the episode: Isaac Lab has then reset
+            # the environment.
+            if t + 1 < len(recorded) and not terminated[e]:
                 result["drift"].append(np.abs(state[e] - recorded[t + 1]))
             if terminated[e]:
                 result["success"], result["success_step"] = True, t + 1
@@ -117,6 +130,7 @@ def main() -> None:
     parser.add_argument("--episodes", default="all", help="e.g. 0-19,25 or all")
     parser.add_argument("--per-seed", type=int, default=20)
     parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--first-episode", type=int, default=0)
     parser.add_argument("--url", default="ws://127.0.0.1:8765")
     parser.add_argument("--connect-timeout", type=float, default=1800.0)
     parser.add_argument("--out", type=Path, default=None, help="results as JSON")
@@ -131,8 +145,11 @@ def main() -> None:
     try:
         by_seed: dict[int, dict[int, int]] = {}
         for episode in episodes:
-            seed = args.first_seed + episode // args.per_seed
-            by_seed.setdefault(seed, {})[episode % args.per_seed] = episode
+            k = episode - args.first_episode
+            if k < 0:
+                raise SystemExit(f"episode {episode} is before --first-episode")
+            seed = args.first_seed + k // args.per_seed
+            by_seed.setdefault(seed, {})[k % args.per_seed] = episode
         # An environment's layout depends only on the draws before it, so
         # the server needs only as many as the highest one replayed.
         needed = 1 + max(e for group in by_seed.values() for e in group)
@@ -154,7 +171,9 @@ def main() -> None:
                     f"episode {episode} (seed {seed}, env {r['env']}): "
                     f"success {r['success']} at step {r['success_step']} of "
                     f"{r['frames']} recorded; first frame off by "
-                    f"{r['first_frame_diff']:.1f}; drift mean {r['drift_mean']}, "
+                    f"{r['first_frame_diff']:.1f}"
+                    f"{' (layout mismatch?)' if mismatch(r) else ''}"
+                    f"; drift mean {r['drift_mean']}, "
                     f"max {r['drift_max']}",
                     flush=True,
                 )
@@ -162,7 +181,11 @@ def main() -> None:
         env.close()
 
     succeeded = sum(r["success"] for r in results.values())
-    print(f"replayed {len(results)} episodes: {succeeded} succeeded")
+    mismatched = sum(mismatch(r) for r in results.values())
+    print(
+        f"replayed {len(results)} episodes: {succeeded} succeeded, "
+        f"{mismatched} with a first frame suggesting another layout"
+    )
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(results, indent=2))
