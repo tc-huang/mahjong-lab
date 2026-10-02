@@ -10,12 +10,12 @@
 
 這些 task 把 repository 當成 workdir 同步過去，在一般 VM 上執行 `uv sync`。它們的 Vast 候選（RTX 3090/4090/5090、L40S 等）會如上所述 failover。
 
-| Task             | 執行內容                                              | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                                                                |
-| ---------------- | ----------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `train.yaml`     | `src/train.py +experiment=$EXP`                       | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練一個實驗](../README_zh_hant.md#訓練一個實驗)                                   |
-| `train_act.yaml` | 在 SO-101 dataset 上跑 `scripts/train_lerobot.sh act` | 同 `train.yaml`                      | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
-| `train_pi0.yaml` | 在 SO-101 dataset 上跑 `scripts/train_lerobot.sh pi0` | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
-| `dev.yaml`       | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作       | 同 `train.yaml`                      | $1.00      | 30 分鐘  | 無                          | [dev 叢集](../README_zh_hant.md#在-dev-叢集上執行自己的程式碼)                      |
+| Task             | 執行內容                                                                | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                                                                |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `train.yaml`     | `src/train.py +experiment=$EXP`                                         | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練一個實驗](../README_zh_hant.md#訓練一個實驗)                                   |
+| `train_act.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh act` | 同 `train.yaml`                      | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
+| `train_pi0.yaml` | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh pi0` | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](../README_zh_hant.md#在-so-101-dataset-上訓練-lerobot-act-或-pi0) |
+| `dev.yaml`       | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                         | 同 `train.yaml`                      | $1.00      | 30 分鐘  | 無                          | [dev 叢集](../README_zh_hant.md#在-dev-叢集上執行自己的程式碼)                      |
 
 `EXP` 指定要用的 `conf/experiment/<EXP>.yaml`。它沒有預設值，所以沒帶 `EXP` 的 launch 會在開任何 VM 之前就失敗：
 

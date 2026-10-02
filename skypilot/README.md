@@ -17,12 +17,12 @@ RunPod; see [isaac](isaac/README.md#limits).
 These sync the repository as the workdir and run `uv sync` on a stock VM.
 Their Vast candidates (RTX 3090/4090/5090, L40S and more) fail over as above.
 
-| Task             | Runs                                                 | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                                           |
-| ---------------- | ---------------------------------------------------- | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `train.yaml`     | `src/train.py +experiment=$EXP`                      | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](../README.md#train-an-experiment)                         |
-| `train_act.yaml` | `scripts/train_lerobot.sh act` on the SO-101 dataset | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi0.yaml` | `scripts/train_lerobot.sh pi0` on the SO-101 dataset | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `dev.yaml`       | nothing; drive it with `sky exec dev` or `ssh dev`   | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](../README.md#run-your-own-code-on-a-dev-cluster)                  |
+| Task             | Runs                                                                  | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                                           |
+| ---------------- | --------------------------------------------------------------------- | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------------------- |
+| `train.yaml`     | `src/train.py +experiment=$EXP`                                       | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](../README.md#train-an-experiment)                         |
+| `train_act.yaml` | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101) | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_pi0.yaml` | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101) | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `dev.yaml`       | nothing; drive it with `sky exec dev` or `ssh dev`                    | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](../README.md#run-your-own-code-on-a-dev-cluster)                  |
 
 `EXP` picks `conf/experiment/<EXP>.yaml`. It has no default, so a launch
 without it fails before any VM is provisioned:

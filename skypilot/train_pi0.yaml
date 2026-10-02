@@ -1,6 +1,8 @@
-# Fine-tune LeRobot PI0 (lerobot/pi0_base) on the local SO-101 dataset with
+# Fine-tune LeRobot PI0 (lerobot/pi0_base) on a local LeRobot dataset with
 # scripts/train_lerobot.sh.
 #   sky launch --secret-file .env -r skypilot/train_pi0.yaml
+# DATASET is a directory under dataset/ (default: the SO-101 dataset):
+#   sky launch --secret-file .env --env DATASET=mahjong_isaac/l3a_tray_round ...
 # .env must also define HF_TOKEN for an account that has accepted the
 # google/paligemma-3b-pt-224 license; PI0 loads its tokenizer from there.
 # The preset (bfloat16, gradient checkpointing, batch 32) needs 48 GB+ VRAM.
@@ -24,15 +26,17 @@ resources:
 
 envs:
   POLICY: pi0
-  DATASET_ROOT: ~/datasets/so101_pick_place_sim
+  DATASET: so101_pick_place_sim
   TRAIN_ARGS: ""
 
 workdir: .
 
 # /dataset/ is gitignored, so the workdir sync skips it.
 file_mounts:
-  ~/datasets/so101_pick_place_sim: ./dataset/so101_pick_place_sim
+  ~/datasets/${DATASET}: ./dataset/${DATASET}
 
+# From .env, or from the shell with --secret WANDB_API_KEY in place of
+# --secret-file .env (see the README).
 secrets:
   WANDB_API_KEY: null
   HF_TOKEN: null
@@ -46,10 +50,12 @@ setup: |
 
 run: |
   export PATH="$HOME/.local/bin:$PATH"
-  export DATASET_ROOT="${DATASET_ROOT/#\~/$HOME}"
+  export DATASET_ROOT="$HOME/datasets/$DATASET"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   # lerobot's own wandb artifact holds only the weights; the upload below
-  # also keeps the config and normalization stats needed to run the policy.
+  # keeps the whole last checkpoint: pretrained_model, with the config and
+  # normalization stats needed to run the policy, and training_state, with
+  # the optimizer state needed to resume.
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   scripts/train_lerobot.sh "$POLICY" \
     --wandb.enable=true \
@@ -57,8 +63,10 @@ run: |
     --num_workers=6 \
     $TRAIN_ARGS
   train_rc=$?
-  ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last/pretrained_model"
+  # last is a symlink to the newest step's directory.
+  ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last"
   if [ -d "$ckpt" ]; then
+    ckpt=$(readlink -f "$ckpt")
     uv run --no-dev wandb artifact put \
       --name "lerobot/$JOB_NAME" \
       --type model \
