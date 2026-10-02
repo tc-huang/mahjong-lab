@@ -92,13 +92,14 @@ WEBCAM_BEZEL = (19.0, 3.0)  # diameter, protrusion from the front face
 WEBCAM_GLASS = 11.0
 WEBCAM_EDGE = 1.5  # rounding of the body's front and back edges
 WEBCAM_MASS = 0.030  # kg
-# The listing gives f = 3.6 mm and 1920 x 1080. The sensor is not stated; at
-# 3 um pixels, the usual for 1/2.9 to 1/2.7 inch 2 MP sensors, and a 4:3
-# center crop for 640 x 480, the horizontal aperture is 1440 x 3 um.
+# The listing gives f = 3.6 mm. The aperture gives the real webcam's
+# horizontal field of view at 640 x 480, 41.25 degrees, calibrated with
+# scripts/real/calibrate_camera.py (fx 850.3 px); its distortion and
+# off-centre principal point are not modelled.
 WEBCAM_CAMERA = {
-    "source": "Vinmooog webcam, f from the listing, aperture estimated",
+    "source": "Vinmooog webcam, f from the listing, aperture from a calibration",
     "focal_length": 3.6,
-    "horizontal_aperture": 4.32,
+    "horizontal_aperture": 2.71,
 }
 
 # The STS3215 12 V servos as LeRobot's so_follower drives them (firmware P 16):

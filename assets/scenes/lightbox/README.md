@@ -365,26 +365,27 @@ environment (`task_env_cfg.py` at commit `ce807d9`): the arm's wrist webcam
 and a Logitech C920 where the workshop's external camera is. Their parameters
 are in `customData["camera"]`.
 
-| Camera        | Prim                                  | Placement                                                                                                           | Horizontal FOV          |
-| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `gripper_cam` | under the arm's `camera_mount/webcam` | the webcam's lens, (-0.005, 0.068, -0.027) m in the `gripper` link frame, 33.7 degrees off its axis toward the jaws | 61.9 degrees, estimated |
-| `side_cam`    | `/Scene/side_cam`                     | a C920 on an upright stand beside the pad's left edge, lens 0.30 m above the table, looking down 54 degrees         | 55.8 degrees            |
+| Camera        | Prim                                  | Placement                                                                                                           | Horizontal FOV            |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `gripper_cam` | under the arm's `camera_mount/webcam` | the webcam's lens, (-0.005, 0.068, -0.027) m in the `gripper` link frame, 33.7 degrees off its axis toward the jaws | 41.25 degrees, calibrated |
+| `side_cam`    | `/Scene/side_cam`                     | a C920 on an upright stand beside the pad's left edge, lens 0.30 m above the table, looking down 54 degrees         | 54.6 degrees, calibrated  |
 
 - **Wrist camera.** The Vinmooog webcam, mounted upside down, so the jaws
   show at the bottom of the image. The focal length, 3.6 mm, is the
-  listing's; the sensor size is a guess. See
-  [`assets/robots/so_follower`](../../robots/so_follower/README.md) to calibrate it.
+  listing's; the aperture gives the field of view the real webcam was
+  [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) to at 640 × 480 on 2026-10-03, a focal length of
+  850 px. Its distortion and its principal point, (373, 214), are not
+  modelled. See [`assets/robots/so_follower`](../../robots/so_follower/README.md).
 - **Side camera.** A Logitech C920. Logitech gives a 3.67 mm focal length
   and, at 1080p, a 70.42 by 43.3 degree field of view (source: [C920
   Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications),
   tier 2, vendor-published; caveat: stated for 1080p only). At 640 × 480
-  the scene assumes the camera keeps the full 43.3 degree height and crops
-  the sides to 4:3, which gives 55.8 degrees across and a focal length of
-  604 px; one published C920 example at 640 × 480, in NVIDIA's [DOPE camera
-  tutorial](https://github.com/NVlabs/Deep_Object_Pose/blob/master/doc/camera_tutorial.md),
-  uses 641.5 px (tier 3; caveat: given as an example, with no stated
-  calibration). Calibrate the real camera and update `C920_FOCAL_LENGTH`
-  and `C920_VERTICAL_FOV_DEG` in `scripts/lightbox/build_lightbox.py`.
+  the real camera, [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) on 2026-10-03, has a focal length of
+  620 px: 42.36 degrees high and 54.6 across, narrower than the 43.3 degree
+  height first assumed from the 1080p figure. `C920_VERTICAL_FOV_DEG` in
+  `scripts/lightbox/build_lightbox.py` holds it. Its distortion, up to about
+  6 px at the image edges, and its principal point, (329, 245), are not
+  modelled.
 - **Side camera placement.** The owner's C920 stands on an upright stand
   on the box floor with its lens no more than 35 cm above the floor; the
   rest was chosen here, not measured. It stands beside the pad's left edge,

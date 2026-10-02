@@ -173,15 +173,15 @@ def Xform "Scene"
                                                 customData = {
                                                     dictionary camera = {
                                                         int2 resolution = (640, 480)
-                                                        string source = "Vinmooog webcam, f from the listing, aperture estimated"
+                                                        string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
                                                     }
                                                 }
                                             )
                                             {
                                                 float2 clippingRange = (0.01, 10)
                                                 float focalLength = 3.6
-                                                float horizontalAperture = 4.32
-                                                float verticalAperture = 3.24
+                                                float horizontalAperture = 2.71
+                                                float verticalAperture = 2.0325
                                             }
                                         }
                                     }
@@ -271,8 +271,8 @@ def Xform "Scene"
     {
         float2 clippingRange = (0.01, 10)
         float focalLength = 3.67
-        float horizontalAperture = 3.8846982
-        float verticalAperture = 2.9135237
+        float horizontalAperture = 3.7920682
+        float verticalAperture = 2.8440511
         matrix4d xformOp:transform = ( (-1, -0, 0, 0), (0, -0.8064049958557056, 0.5913636636275174, 0), (-0, 0.5913636636275174, 0.8064049958557056, 0), (0.006200300759959226, 0.24, 0.905, 1) )
         uniform token[] xformOpOrder = ["xformOp:transform"]
     }

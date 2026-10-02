@@ -289,10 +289,11 @@ CAMERA_CLIPPING_RANGE = (0.01, 10.0)
 # offsets from where the shoulder_pan axis meets the table. The stand is
 # 0.33 m from that axis and the camera and the stand have colliders; the
 # scripted policies were run to check that the arm does not touch them.
-# Logitech gives f = 3.67 mm and, at 1080p, 70.42 by 43.3 degrees. At 640 x
-# 480 the vertical 43.3 is assumed kept and the sides cropped to 4:3.
+# Logitech gives f = 3.67 mm. The vertical field of view is the real C920's at
+# 640 x 480, calibrated with scripts/real/calibrate_camera.py (fy 619.4 px);
+# its distortion and off-centre principal point are not modelled.
 C920_FOCAL_LENGTH = 3.67
-C920_VERTICAL_FOV_DEG = 43.3
+C920_VERTICAL_FOV_DEG = 42.36
 SIDE_CAMERA = {
     "source": "Logitech C920 on an upright stand left of the arm",
     "position_from_pan_axis_m": Gf.Vec3d(0.22, 0.24, 0.30),

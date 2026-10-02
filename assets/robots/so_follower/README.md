@@ -167,20 +167,21 @@ no USB cable.
 front of the lens, looking down -z, +y up in the image. `gripper_cam` in the
 light box scenes sits at its origin.
 
-| Spec            | Value                  | Source                                                                   |
-| --------------- | ---------------------- | ------------------------------------------------------------------------ |
-| Body            | 70 × 26 × 23 mm        | listing drawing, 23 mm including the lens                                |
-| Bezel           | Ø19 × 3 mm             | estimate from the drawing, checked against the cradle                    |
-| Resolution      | 1920 × 1080, 30 fps    | listing                                                                  |
-| Focal length    | 3.6 mm                 | listing                                                                  |
-| Sensor          | not published          |                                                                          |
-| USD aperture    | 4.32 × 3.24 mm         | estimate: 3 µm pixels, 640 × 480 as a 4:3 center crop, 61.9 degrees HFOV |
-| Mass            | 30 g                   | estimate, without the clip stand and cable                               |
-| Lens in gripper | (-5.0, 68.5, -27.0) mm | computed                                                                 |
+| Spec            | Value                  | Source                                                            |
+| --------------- | ---------------------- | ----------------------------------------------------------------- |
+| Body            | 70 × 26 × 23 mm        | listing drawing, 23 mm including the lens                         |
+| Bezel           | Ø19 × 3 mm             | estimate from the drawing, checked against the cradle             |
+| Resolution      | 1920 × 1080, 30 fps    | listing                                                           |
+| Focal length    | 3.6 mm                 | listing                                                           |
+| Sensor          | not published          |                                                                   |
+| USD aperture    | 2.71 × 2.03 mm         | calibrated at 640 × 480 on 2026-10-03: 850 px, 41.25 degrees HFOV |
+| Mass            | 30 g                   | estimate, without the clip stand and cable                        |
+| Lens in gripper | (-5.0, 68.5, -27.0) mm | computed                                                          |
 
-Calibrate the real camera (for example with OpenCV's checkerboard
-calibration at 640 × 480) and weigh it without the stand, then update
-`WEBCAM_CAMERA` and `WEBCAM_MASS` in the script; both are guesses.
+`WEBCAM_CAMERA` in the script holds the [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) field of
+view; the lens's distortion and its principal point, (373, 214), are not
+modelled. `WEBCAM_MASS` is still a guess: weigh the webcam without the stand
+and update it.
 
 ## Servos
 

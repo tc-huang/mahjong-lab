@@ -25,8 +25,8 @@
     "gripper_cam": {
       "prim": "Robot/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/gripper_cam",
       "focal_length": 3.6,
-      "horizontal_aperture": 4.32,
-      "vertical_aperture": 3.2400000000000007
+      "horizontal_aperture": 2.71,
+      "vertical_aperture": 2.0324999999999998
     }
   },
   "tray_round": {

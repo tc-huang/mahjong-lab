@@ -27,13 +27,13 @@ def Xform "so101" (
         }
         dictionary wrist_camera = {
             double focal_length = 3.6
-            double horizontal_aperture = 4.32
+            double horizontal_aperture = 2.71
             double3 lens_in_gripper_m = (-0.005, 0.06851642553961938, -0.02695773675479704)
             string mount = "TheRobotStudio Wrist_Cam_Mount_Vinmooog_Webcam, one M3 x 12"
             double mount_mass_kg = 0.026713422745826793
             string mount_material = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
             string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam"
-            string source = "Vinmooog webcam, f from the listing, aperture estimated"
+            string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
             double webcam_mass_kg = 0.03
         }
     }

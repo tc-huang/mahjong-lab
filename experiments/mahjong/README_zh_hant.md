@@ -781,7 +781,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
       --camera <gripper_cam index> --square-mm <邊長>
     ```
 
-11. 檢查結果：終端機會印出每張的重投影誤差，以及整體的 RMS、fx、fy、視角，後者也存在各目錄的 `intrinsics.json`。RMS 在 0.5 px 以下算正常（常見的經驗值）；某張誤差特別大時，刪掉那張 PNG，再不加 `--camera` 重新校正。再把 `hfov_deg`、`vfov_deg` 和模擬目前的假設比較：`side_cam` 垂直 43.3°，`gripper_cam` 水平 61.9°；差越多，寫回模擬越重要。
+11. 檢查結果：終端機會印出每張的重投影誤差，以及整體的 RMS、fx、fy、視角，後者也存在各目錄的 `intrinsics.json`。RMS 在 0.5 px 以下算正常（常見的經驗值）；某張誤差特別大時，刪掉那張 PNG，再不加 `--camera` 重新校正。再把 `hfov_deg`、`vfov_deg` 和模擬目前的值比較：`side_cam` 垂直 42.36°、`gripper_cam` 水平 41.25°，是 2026-10-03 校正後寫回的；換了相機或對焦後差越多，越需要重新寫回。
 
     ```sh
     uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam --square-mm <邊長>
