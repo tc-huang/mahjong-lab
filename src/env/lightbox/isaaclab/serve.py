@@ -8,9 +8,11 @@ the action, absolute joint targets in radians, is held for the two control
 steps (60 Hz) of a frame. The observation is the joint positions in radians
 (agent_pos) and the side_cam and gripper_cam RGB frames (pixels). A reset lays
 the tiles, and the tray, out as the scripted runner does, from one rng per
-environment, seeded as gymnasium seeds vector envs, and lets them settle. An
-episode is terminated, with is_success, once the task's success check passes,
-and truncated after the task's time. The client can also get the task's
+environment, seeded as gymnasium seeds vector envs, and lets them settle;
+options={"layout_seed": s} instead lays them out as scripted --seed s did,
+from one rng drawn environment by environment, so a recorded episode can be
+replayed from its start. An episode is terminated, with is_success, once the
+task's success check passes, and truncated after the task's time. The client can also get the task's
 instruction (task_description, task), _max_episode_steps and render, the last
 side_cam frames.
 
@@ -170,7 +172,13 @@ class MahjongVectorEnv:
         return {"agent_pos": q, "pixels": dict(self.frames)}
 
     def reset(self, seed=None, options=None):
-        starts = [sample(self.helper, self.layout, rng) for rng in self._rngs(seed)]
+        if options and options.get("layout_seed") is not None:
+            rng = np.random.default_rng(options["layout_seed"])
+            starts = [
+                sample(self.helper, self.layout, rng) for _ in range(self.num_envs)
+            ]
+        else:
+            starts = [sample(self.helper, self.layout, rng) for rng in self._rngs(seed)]
         self.env.reset()
         for i, name in enumerate(self.layout.tiles):
             self._write_poses(
