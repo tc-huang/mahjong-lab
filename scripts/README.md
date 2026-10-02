@@ -75,6 +75,15 @@ other scripts are its steps.
 | `benchmark_newton_levels.sh` | host      | runs the L3a to L6 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 | `plot_tray_place.py`         | uv        | plots an L3b episode's tile height on MuJoCo C and MuJoCo-Warp         | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 
+## Real cameras
+
+Guide: [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras).
+
+| Script                | Runs on | Does                                                                      |
+| --------------------- | ------- | ------------------------------------------------------------------------- |
+| `calibrate_camera.py` | uv      | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480    |
+| `compare_camera.py`   | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens |
+
 ## README GIFs
 
 Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).

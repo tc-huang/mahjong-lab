@@ -72,6 +72,15 @@
 | `benchmark_newton_levels.sh` | host      | headless 跑 L3a 到 L6 的 scripted policy，印出成功率   | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)         |
 | `plot_tray_place.py`         | uv        | 畫出 L3b 一個回合在 MuJoCo C 與 MuJoCo-Warp 上牌的高度 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)         |
 
+## 實機相機
+
+說明文件：[src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)。
+
+| 腳本                  | 執行環境 | 用途                                                     |
+| --------------------- | -------- | -------------------------------------------------------- |
+| `calibrate_camera.py` | uv       | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參        |
+| `compare_camera.py`   | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上 |
+
 ## README 中的 GIF
 
 說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。

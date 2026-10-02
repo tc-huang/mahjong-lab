@@ -128,6 +128,49 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 
 2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L3b、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
 
+## 對照實機相機
+
+以下三個工具把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照。它們只做比對，不會修改相機或場景。
+
+| 工具                          | 執行環境                            | 用途                                                                         |
+| ----------------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| `scripts/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參                            |
+| `scripts/compare_camera.py`   | uv，依 PEP 723 標頭                 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
+| `env.lightbox.real.hold_pose` | repository 的 uv 專案，需要 LeRobot | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
+
+**1. 內參，每台相機做一次。** 以 100 % 比例列印圖樣，固定在平整的板子上，再量一格的邊長。先設定好相機的對焦，因為內參只在量測時的對焦下成立；兩個 script 都不會設定對焦或曝光。
+
+```sh
+uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
+uv run scripts/calibrate_camera.py capture --camera 0 \
+  --out outputs/camera_calib/side_cam --square-mm 24.0
+```
+
+按 Space 存 20 到 30 個視角：有近有遠，傾斜到約 45 度，棋盤要碰到畫面的每一邊和每個角落；已存視角的角點會以橘色標示。按 `q` 會求解，並把 `intrinsics.json` 寫在影像旁邊；`solve` 可以對已存的影像重新計算。用已知鏡頭（含畸變與雜訊）渲染的 40 個視角測試時，焦距誤差在 0.2 % 以內，主點誤差在 1 px 以內。
+
+**2. `side_cam`。** 把場景擺成和參考幀相同，再移動實體 C920，直到墊子、牌架和牆面對齊：
+
+```sh
+uv run scripts/compare_camera.py --camera 0 --key side_cam \
+  --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
+```
+
+即時畫面會先透過場景中那台相機的鏡頭重新映射，鏡頭參數讀自 `assets/scenes/lightbox/scene.usda`。這樣實體鏡頭的畸變和焦距差異就消掉了，剩下的差異只來自相機的位姿。按鍵：`1` 混合，`2` 把模擬畫面的邊緣疊在即時畫面上，`3` 在兩者之間閃爍切換，`[` `]` 調整混合比例，`g` 格線，`s` 存到 `outputs/compare_camera/`。每個 episode 的牌位置都是隨機的，請以固定不動的物件對齊。
+
+**3. `gripper_cam`。** 第 0 幀時腕部相機只看到夾爪和後牆，所以這一幀只檢查支架和鏡頭：手臂的姿勢不會讓夾爪在畫面中移動，只有夾爪的開合會。往下看墊子的畫面（例如 episode 0 的第 60 幀）則會檢查整條鏈，包括手臂的校正。先讓手臂處於可以回去的休息姿勢，在一個終端機讓手臂停在該幀的狀態，在另一個終端機比對：
+
+```sh
+PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
+  --port <port> --id <robot id> \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
+uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
+```
+
+`hold_pose` 以每秒 15 度移動目標，再依量到的誤差逐步修正每個目標（離狀態最多 5 度），直到每個關節的誤差都在 0.3 以內，然後印出剩下的誤差和用上的修正量。按 Enter 會讓手臂回到起始位置並釋放力矩。它還沒在實體手臂上跑過；測試是讓它控制一個模擬會下垂的 follower。
+
 ## 本機 CPU（Newton）
 
 ```sh

@@ -188,6 +188,74 @@ On 2026-10-02, with an untrained ACT built from the features and stats of
 about 3.4 steps a second (Docker with 4 CPUs on the Mac in
 [Compute](../../../README.md#compute)), 600 steps an episode.
 
+## Comparing the real cameras
+
+Three tools set the real `side_cam` and `gripper_cam` against the frames the
+simulator rendered for them. They only compare: neither the cameras nor the
+scene change.
+
+| Tool                          | Runs in                                  | Does                                                                                               |
+| ----------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `scripts/calibrate_camera.py` | uv, from its PEP 723 header              | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480                             |
+| `scripts/compare_camera.py`   | uv, from its PEP 723 header              | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
+| `env.lightbox.real.hold_pose` | the repository's uv project, for LeRobot | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
+
+**1. Intrinsics, once per camera.** Print the pattern at 100 % scale, fix it to
+something flat, and measure a square; set the camera's focus first, as the
+intrinsics hold only at the focus they were measured at. Neither script sets
+focus or exposure.
+
+```sh
+uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
+uv run scripts/calibrate_camera.py capture --camera 0 \
+  --out outputs/camera_calib/side_cam --square-mm 24.0
+```
+
+Save 20 to 30 views with Space: near and far, tilted up to about 45 degrees,
+the board reaching every edge and corner of the frame; the corners of saved
+views stay shaded orange. `q` solves and writes `intrinsics.json` next to the
+views; `solve` reruns on them. On 40 rendered views of a known lens with
+distortion and noise, it recovered the focal lengths within 0.2 % and the
+principal point within 1 px.
+
+**2. `side_cam`.** Set the scene up as in the reference frame, then move the
+real C920 until the pad, rack and walls line up:
+
+```sh
+uv run scripts/compare_camera.py --camera 0 --key side_cam \
+  --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
+```
+
+The live frame is remapped through the scene's lens for that camera, read from
+`assets/scenes/lightbox/scene.usda`, so the real lens's distortion and focal
+length drop out and what still differs is the camera's pose. Keys: `1` blend,
+`2` the sim frame's edges on the live one, `3` flicker between them, `[` `]`
+blend, `g` grid, `s` save to `outputs/compare_camera/`. Episodes place the
+tiles at random; align on what stays put.
+
+**3. `gripper_cam`.** At frame 0 the wrist camera sees only the jaws against
+the back wall, so that frame checks the mount and lens alone: the arm's pose
+does not move the jaws in the image, only the gripper's opening does. A frame
+looking down at the pad, such as frame 60 of episode 0, checks the whole
+chain, the arm's calibration included. Hold the arm at that frame's state in
+one terminal, from a rest pose it can return to, and compare in another:
+
+```sh
+PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
+  --port <port> --id <robot id> \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
+uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+  --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
+```
+
+`hold_pose` ramps the goal at 15 degrees a second, then nudges each goal by
+the measured error, at most 5 degrees from the state, until every joint is
+within 0.3; it prints the remaining errors and the offsets that took. Enter
+moves the arm back to where it started and releases torque. It has not yet run
+on the real arm; its tests run it against a simulated sagging follower.
+
 ## Local CPU (Newton)
 
 ```sh
