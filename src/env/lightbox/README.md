@@ -249,6 +249,16 @@ RunPod A40 on 2026-10-02, ACT with temporal ensembling, over 100 steps:
   slower than 25.
 - Even one environment runs at about a seventh of real time, so the VNC view
   is never smooth; watch the recorded clips instead.
+- On a RunPod L40S, the full run below, Kit and 25 environments: `sim`
+  about 330 ms and `observe` about 55 ms, half the A40's, and `outside`
+  about 485 ms, so about 0.87 s a step (29 environment steps/s). The client
+  splits `outside` into about 220 ms of transfer and the server's encoding
+  (the round trip of about 610 ms less the server's 390 ms) and about 255 ms
+  of `caller`: the WebSocket carries 46 MB of frames a step at about
+  200 MB/s, and the policy runs ACT's ResNet on 50 frames a step on the GPU
+  Kit renders on. While `lerobot-eval` records its videos, the first 10
+  episodes, `render` adds another 80 to 180 ms a step, resending frames the
+  client already has.
 - The server renders once per client step. Isaac Lab renders every
   `render_interval` physics steps whether a camera reads or not, and only the
   second control step's frames are observed, so `render_once_a_frame()`
@@ -258,12 +268,17 @@ RunPod A40 on 2026-10-02, ACT with temporal ensembling, over 100 steps:
 `dataset/mahjong_isaac/l3a_tray_round`), `lerobot-eval`'s seeds from 1000,
 on 2026-10-02:
 
-| Action chunks                                                            | Episodes     | Succeeded |
-| ------------------------------------------------------------------------ | ------------ | --------- |
-| ACT's default: plans 100 steps (3.3 s) at a time                         | 10           | 0         |
-| Temporal ensembling (`n_action_steps=1`, `temporal_ensemble_coeff=0.01`) | 35 (10 + 25) | 4 (11 %)  |
+| Action chunks                                                            | GPU  | Episodes     | Succeeded |
+| ------------------------------------------------------------------------ | ---- | ------------ | --------- |
+| ACT's default: plans 100 steps (3.3 s) at a time                         | A40  | 10           | 0         |
+| Temporal ensembling (`n_action_steps=1`, `temporal_ensemble_coeff=0.01`) | A40  | 35 (10 + 25) | 4 (11 %)  |
+| Temporal ensembling, a complete run                                      | L40S | 50 (25 + 25) | 5 (10 %)  |
 
-- Each run was stopped early to change a setting, after its first batch.
+- The A40 runs were stopped after their first batch to change a setting.
+  The complete run took 21 minutes for 2 batches of 600 steps, 2.5 of them
+  `lerobot-eval` writing its videos; episodes 3, 13, 37, 42 and 45
+  succeeded, none in env_0, so the viewport's clips show failures only. The
+  clips are fixed 20 s spans, not episodes.
 - The policy reaches the tile but grasps imprecisely: the jaws land on top
   of it, or push it aside, and stay there. Open loop on two of its training
   episodes, its actions are off by 1.5 to 2 degrees per joint on average
@@ -273,14 +288,14 @@ on 2026-10-02:
 
 **Not tested yet:**
 
-- A complete 50-episode run: the 11 % comes from the first batches of two
-  runs, the 10 environments before `render_once_a_frame()` and the 25 after.
-- Any other task, or checkpoint.
-- Viewport clips from a full run: only 2 environments for 8 s were recorded.
-- Which part of `outside` costs most; sharing the frames through shared
-  memory instead of the WebSocket.
-- Faster GPUs (L40S, RTX 6000 Ada), smaller frames (needs a dataset and
-  policy at that size), or RTX settings other than the dataset's.
+- Any other task, or checkpoint: only L3a has a policy.
+- Sharing the frames through shared memory instead of the WebSocket, about
+  220 ms a step on the L40S; answering `render` from the client's last
+  observation instead of the server.
+- The RTX 6000 Ada; smaller frames (needs a dataset and policy at that
+  size), or RTX settings other than the dataset's.
+- The host's memory while a viewport clip is held: the complete run wrote
+  its 600-frame clips without trouble, but the peak was not measured.
 
 ## Comparing the real cameras
 

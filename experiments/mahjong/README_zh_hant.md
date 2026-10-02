@@ -299,7 +299,7 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
 
 - 訓練時間從第一步算到最後一個 checkpoint。叢集時間另外加上訓練前約 5.5 分鐘（開機、同步 workdir 與資料集、`uv sync`）和訓練後約 3 分鐘（上傳 wandb、下載、關機）。費用以叢集時間乘上 RunPod 每小時 $0.72 計算。
 - 瓶頸在 GPU：每步更新 0.085 秒、讀資料 0.001 秒（8 個 worker，用 torchcodec 解 AV1 影片），GPU 使用率 90%，32 GB 只用了 3.7 GB。加大 `--batch_size` 應該能提高每秒樣本數，但 ACT 的 learning rate 是配 batch 8 設定的，還沒試過。
-- loss 是訓練 loss。policy 還沒在 Isaac Lab 裡評估完，所以還沒有成功率。
+- loss 是訓練 loss；成功率見[評估結果](#33-評估結果)。
 
 ### 2.2 Checkpoint
 
@@ -326,7 +326,7 @@ sky down act-mahjong
 
 ### 3.1 lerobot-eval
 
-用 `skypilot/isaaclab/lab.sh eval` 在雲端 GPU 上以 PhysX 加 RTX 評估 checkpoint。`lerobot-eval` 在 repository 的 uv 專案執行，透過 WebSocket 驅動 Isaac Lab 裡的[任務 server](#32-任務-server)。成功率還沒有跑出來。
+用 `skypilot/isaaclab/lab.sh eval` 在雲端 GPU 上以 PhysX 加 RTX 評估 checkpoint。`lerobot-eval` 在 repository 的 uv 專案執行，透過 WebSocket 驅動 Isaac Lab 裡的[任務 server](#32-任務-server)。結果見[評估結果](#33-評估結果)。
 
 **相關檔案**
 
@@ -351,7 +351,9 @@ skypilot/isaaclab/lab.sh eval \
 2. 在 pod 上執行 `env.lightbox.isaaclab.serve --lerobot_eval`：先在 repository 的 uv 專案啟動 `lerobot-eval`，再在 Isaac Lab 的 uv 專案啟動任務 server，兩邊透過 `ws://127.0.0.1:8765` 連線。`--eval.batch_size` 會自動設成 `--num_envs`；`lerobot-eval` 結束後 server 也跟著結束，並沿用它的 exit status。
 3. `lab.sh pull` 把結果拉回本機，見[評估結果](#33-評估結果)。
 
-- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `skypilot/isaaclab/lab.sh vnc` 觀看；加 `--viz none` 改成 headless，跑得比較快。
+- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `skypilot/isaaclab/lab.sh vnc` 觀看，同時以模擬時間 30 fps 錄成 `viewport/` 下的片段。即使只有一個環境，模擬也只有真實時間的約七分之一，VNC 畫面不會流暢，要看流暢的畫面就看錄下來的片段。加 `--viz none` 改成 headless，約快 10 %。
+- ACT 要加 temporal ensembling：`--eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01`。ACT 預設一次規劃 100 步（3.3 秒），中間不看畫面，抓不準牌。
+- 環境數 25 最快：渲染每幀約有 160 ms 的固定成本，環境多才攤得掉；但傳輸和 client 的時間隨環境數線性增加，50 個反而比 25 個慢。各階段的時間見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 - `serve.py` 的參數：`--num_envs`（預設 2）、`--n_episodes`（預設 50）。其他 `lerobot-eval` 參數用 `--eval_arg` 一個一個傳，例如 `--eval_arg=--seed=0`。
 
 在本機要分兩個終端機自己啟動。先照[任務 server](#32-任務-server) 開 server，等它印出 "listening" 之後再執行 `lerobot-eval`；`--eval.batch_size` 要等於 server 的 `--num_envs`：
@@ -404,12 +406,23 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
 
 ### 3.3 評估結果
 
-每次評估存在 `outputs/eval/<task>_<UTC 時間>/`。目前還沒有跑完的評估，所以還沒有成功率。
+每次評估存在 `outputs/eval/<task>_<UTC 時間>/`。2026-10-02 用 [2.1](#21-訓練-act) 的 checkpoint 跑 L3a，`lerobot-eval` 的 seed 從 1000 開始：
+
+| Action chunk                        | GPU  | 回合 | 成功      | 時間    |
+| ----------------------------------- | ---- | ---- | --------- | ------- |
+| ACT 預設：一次規劃 100 步（3.3 秒） | A40  | 10   | 0         | 10 分鐘 |
+| Temporal ensembling，每步重新規劃   | L40S | 50   | 5（10 %） | 21 分鐘 |
+
+- 時間是 rollout 的時間，不含開機。完整的那輪是 `--num_envs 25`、開 Kit 並錄 viewport。
+- policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
+- 成功的是第 3、13、37、42、45 回合，都不在 `env_0`，所以 viewport 片段裡只有失敗的回合。從影片檢查的一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中。
+- 每步的時間拆解、A40 與 L40S 的比較，以及還沒測的部分，見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 
 **相關檔案**
 
 - `outputs/eval/<task>_<UTC 時間>/eval_info.json`：`lerobot-eval` 的統計，`overall.pc_success` 是成功率。
-- `outputs/eval/<task>_<UTC 時間>/videos/`：評估回合的影片。
+- `outputs/eval/<task>_<UTC 時間>/videos/`：`lerobot-eval` 錄的前 10 個回合，`side_cam` 畫面。
+- `outputs/eval/<task>_<UTC 時間>/viewport/`：開 Kit 時錄的 viewport，每段 20 秒、30 fps、1280 × 720，跟著 `env_0`。
 
 **指令**
 

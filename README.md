@@ -427,8 +427,8 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
   90% busy and 3.7 GB of its 32 GB in use. A larger `--batch_size` would
   likely raise samples per second, but ACT's learning rate is set for batch 8,
   so it has not been tried.
-- The loss is the training loss. The policy has not been rolled out in Isaac
-  Lab yet, so there is no success rate.
+- The loss is the training loss; the success rate is under
+  [Evaluation](#evaluation).
 - Checkpoints are about 600 MB each (about 200 MB `pretrained_model`, 400 MB
   `training_state`), saved every 20,000 steps and at the end. `-i 30` keeps
   the cluster up for 30 idle minutes instead of 5, long enough to download
@@ -442,6 +442,31 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
 
   This run's wandb artifact holds only `pretrained_model`; the tasks now
   upload `training_state` too.
+
+### Evaluation
+
+The checkpoint, rolled out on 2026-10-02 in the Isaac Lab task its dataset
+was recorded in (PhysX, RTX) with `skypilot/isaaclab/lab.sh eval`, seats the
+tile in 5 of 50 L3a episodes (10 %) with ACT's temporal ensembling. It
+reaches the tile but grasps imprecisely: the jaws land on top of it or push
+it aside.
+
+```sh
+skypilot/isaaclab/lab.sh eval \
+  outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
+  Mahjong-L3a-TrayRound-SO101-v0 --viz none --num_envs 25 --n_episodes 50 \
+  --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
+```
+
+| Action chunks                                    | GPU  | Episodes | Succeeded | Time   |
+| ------------------------------------------------ | ---- | -------- | --------- | ------ |
+| ACT's default: plans 100 steps (3.3 s) at a time | A40  | 10       | 0         | 10 min |
+| Temporal ensembling, every step                  | L40S | 50       | 5 (10 %)  | 21 min |
+
+The time is the rollout's, without the cluster's start. The commands, where
+the time per step goes on the A40 and the L40S, the recorded viewport clips
+and what is not tested yet are in
+[src/env/lightbox](src/env/lightbox/README.md#on-a-cloud-gpu).
 
 ### Related files
 

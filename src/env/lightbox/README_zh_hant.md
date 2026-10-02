@@ -160,26 +160,27 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 - 渲染每幀約 160 ms，每多一個環境（兩台 640 × 480 的 RTX 相機，開 DLAA）再加約 25 ms。headless 時 Kit 在讀相機時才渲染，所以時間從 `sim` 移到 `observe`；viewport 本身約 40 ms。
 - `outside` 每個環境約 20 ms，所以 50 個環境比 25 個慢。
 - 即使只有一個環境，也只有真實時間的約七分之一，VNC 畫面不可能流暢；改看錄下來的片段。
+- 在 RunPod L40S 上，也就是下面那輪完整的評估（Kit、25 個環境）：`sim` 約 330 ms、`observe` 約 55 ms，是 A40 的一半；`outside` 約 485 ms，所以每步約 0.87 秒（每秒 29 個環境步）。client 把 `outside` 拆成約 220 ms 的傳輸加 server 編碼（round trip 約 610 ms 減掉 server 的 390 ms），以及約 255 ms 的 `caller`：WebSocket 每步傳 46 MB 的畫面，約每秒 200 MB；policy 每步要在 Kit 渲染用的同一張 GPU 上，對 50 張畫面跑 ACT 的 ResNet。`lerobot-eval` 錄前 10 個回合的影片時，`render` 每步再多 80 到 180 ms，重傳 client 手上已經有的畫面。
 - server 每個 client step 只渲染一次。Isaac Lab 不管有沒有相機要讀，每 `render_interval` 個 physics step 就渲染一次，而只有第二個 control step 的畫面會被觀測，所以 `render_once_a_frame()` 把它加倍。在這之前，10 個環境每步 1.0 秒。
 
 **結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/l3a_tray_round` 上訓練 50,000 步）跑 L3a，`lerobot-eval` 的 seed 從 1000 開始：
 
-| Action chunk                                                              | 回合          | 成功      |
-| ------------------------------------------------------------------------- | ------------- | --------- |
-| ACT 預設：一次規劃 100 步（3.3 秒）                                       | 10            | 0         |
-| Temporal ensembling（`n_action_steps=1`、`temporal_ensemble_coeff=0.01`） | 35（10 + 25） | 4（11 %） |
+| Action chunk                                                              | GPU  | 回合          | 成功      |
+| ------------------------------------------------------------------------- | ---- | ------------- | --------- |
+| ACT 預設：一次規劃 100 步（3.3 秒）                                       | A40  | 10            | 0         |
+| Temporal ensembling（`n_action_steps=1`、`temporal_ensemble_coeff=0.01`） | A40  | 35（10 + 25） | 4（11 %） |
+| Temporal ensembling，完整一輪                                             | L40S | 50（25 + 25） | 5（10 %） |
 
-- 每一輪都在第一批結束後，為了改設定提前停掉。
+- A40 的兩輪都在第一批結束後，為了改設定提前停掉。完整的一輪共 21 分鐘，跑 2 批、每批 600 步，其中 2.5 分鐘是 `lerobot-eval` 寫影片；成功的是第 3、13、37、42、45 回合，都不在 env_0，所以 viewport 片段裡只有失敗的回合。片段是固定的 20 秒，不是按回合切。
 - policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
 - 從影片檢查的那一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中（見 `terminations.py`）。
 
 **還沒測的部分**：
 
-- 完整的 50 回合：11 % 來自兩輪各自的第一批，10 個環境那批在 `render_once_a_frame()` 之前，25 個環境那批在之後。
-- 其他任務或其他 checkpoint。
-- 完整一輪的 viewport 片段：只錄過 2 個環境、8 秒。
-- `outside` 之中哪一部分最花時間；改用 shared memory 而非 WebSocket 傳畫面。
-- 更快的 GPU（L40S、RTX 6000 Ada）、更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
+- 其他任務或其他 checkpoint：只有 L3a 有 policy。
+- 改用 shared memory 而非 WebSocket 傳畫面，在 L40S 上每步約 220 ms；`render` 改由 client 用上一次的觀測回答，不經 server。
+- RTX 6000 Ada；更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
+- 留著 viewport 片段時主機的記憶體：完整一輪順利寫出 600 幀的片段，但沒有量峰值。
 
 ## 對照實機相機
 

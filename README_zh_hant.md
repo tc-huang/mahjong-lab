@@ -179,7 +179,7 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 
 
 ## 麻將
 
-讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。L3a 到 L6 的 scripted policy 在自寫的 Newton 模擬和 Isaac Lab PhysX 上成功率都在 99% 以上，L3a 到 L5 已錄成 LeRobot 資料集，L3a 訓練了 ACT，評估還在進行。
+讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。L3a 到 L6 的 scripted policy 在自寫的 Newton 模擬和 Isaac Lab PhysX 上成功率都在 99% 以上，L3a 到 L5 已錄成 LeRobot 資料集，L3a 訓練了 ACT，在 Isaac Lab 評估 50 回合成功 5 回合（10 %）。
 
 ![L6：紅中、青發依序立進牌架（Isaac Lab PhysX，RTX）](assets/media/mahjong_l6_rack_two_isaac.webp)
 
