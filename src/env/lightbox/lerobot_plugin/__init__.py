@@ -77,6 +77,8 @@ class MahjongEnv(EnvConfig):
     url: str = "ws://127.0.0.1:8765"
     connect_timeout_s: float = 600.0
     timeout_s: float = 300.0
+    # Print where the time per step went every that many steps; 0 never does.
+    report_every: int = 0
     cameras: list[str] = field(default_factory=lambda: ["side_cam", "gripper_cam"])
     image_height: int = 480
     image_width: int = 640
@@ -104,7 +106,10 @@ class MahjongEnv(EnvConfig):
 
     def create_envs(self, n_envs: int, use_async_envs: bool = False):
         env = RemoteVectorEnv(
-            self.url, connect_timeout=self.connect_timeout_s, timeout=self.timeout_s
+            self.url,
+            connect_timeout=self.connect_timeout_s,
+            timeout=self.timeout_s,
+            report_every=self.report_every,
         )
         try:
             self._check(env, n_envs)

@@ -33,6 +33,12 @@ changes this process's environment, and waits for the server to listen. The
 server serves only it and exits with its status; its eval_info.json and
 videos go to --eval_output_dir. With --viz kit the Kit viewport follows
 env_0, e.g. on the VNC display of skypilot/isaaclab/lab.sh eval.
+
+--viewport_video_dir, with --viz kit, records that viewport at 30 fps of
+simulated time, as viewport_<n>.mp4 clips of --clip_seconds each, so the
+episodes play smoothly afterwards however slowly they ran. A clip's frames
+stay in memory until it is written, about 1.7 GB for 20 s at 1280 x 720,
+and writing it pauses the simulation.
 """
 
 import _thread
@@ -103,6 +109,10 @@ class MahjongVectorEnv:
         self.rng = np.random.default_rng(seed)
         self.elapsed = 0
         self.frames: dict[str, np.ndarray] = {}
+        # Seconds per stage, summed over the steps since the last report.
+        self.timing = {"sim": 0.0, "observe": 0.0, "outside": 0.0}
+        self.timed_steps = 0
+        self.returned_at: float | None = None
 
         camera = self.scene[CAMERAS[0]].cfg
         self.metadata = {"render_fps": VIDEO_FPS}
@@ -177,10 +187,20 @@ class MahjongVectorEnv:
         )
         for _ in range(SETTLE_STEPS):
             self.env.step(hold)
+        # Kit renders every render_interval physics steps (see
+        # render_once_a_frame); end the settling on a render, so the last
+        # control step of every client step renders.
+        lab = self.env.unwrapped
+        while lab._sim_step_counter % lab.cfg.sim.render_interval:
+            self.env.step(hold)
         self.elapsed = 0
+        self.returned_at = None
         return self._observe(), {}
 
     def step(self, action):
+        start = time.perf_counter()
+        if self.returned_at is not None:
+            self.timing["outside"] += start - self.returned_at
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
         terminated = np.zeros(self.num_envs, bool)
         # An environment done in the first control step is reset by Isaac
@@ -192,13 +212,34 @@ class MahjongVectorEnv:
         self.elapsed += 1
         truncated = np.full(self.num_envs, self.elapsed >= self.max_steps) & ~terminated
         reward = np.zeros(self.num_envs, np.float32)
+        simulated = time.perf_counter()
+        observation = self._observe()
+        self.returned_at = time.perf_counter()
+        self._time(simulated - start, self.returned_at - simulated)
         return (
-            self._observe(),
+            observation,
             reward,
             terminated,
             truncated,
             {"is_success": terminated},
         )
+
+    def _time(self, sim: float, observe: float, every: int = 100) -> None:
+        """Print the mean time per step of each stage every `every` steps:
+        sim (physics and rendering), observe (frames off the GPU) and outside
+        (encoding, transfer and the client, its policy included)."""
+        self.timing["sim"] += sim
+        self.timing["observe"] += observe
+        self.timed_steps += 1
+        if self.timed_steps < every:
+            return
+        stages = ", ".join(
+            f"{name} {1000 * total / every:.0f} ms"
+            for name, total in self.timing.items()
+        )
+        print(f"[remote env] per step over {every}: {stages}")
+        self.timing = dict.fromkeys(self.timing, 0.0)
+        self.timed_steps = 0
 
     def call(self, name, *args, **kwargs):
         if name == "render":
@@ -214,6 +255,39 @@ class MahjongVectorEnv:
 
     def close(self):
         """The runner closes the Isaac Lab env."""
+
+
+def record_viewport(env_cfg, out_dir: Path, clip_seconds: float) -> None:
+    """Record the Kit viewport in back-to-back clips, one frame per client
+    step: the steps render_once_a_frame renders on."""
+    from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
+
+    step_dt = env_cfg.sim.dt * env_cfg.decimation
+    every = max(1, round(1 / (VIDEO_FPS * step_dt)))
+    length = every * round(clip_seconds * VIDEO_FPS)
+    env_cfg.video_recorders = [
+        VideoRecorderCfg(
+            source="visualizer:kit",
+            output_dir=str(out_dir),
+            output_filename_prefix="viewport",
+            fps=VIDEO_FPS,
+            video_length=length,
+            video_interval=length,
+            frame_stride=every,
+        )
+    ]
+
+
+def render_once_a_frame(env_cfg) -> None:
+    """Render once per client step instead of once per control step: Isaac
+    Lab renders every render_interval physics steps whether a camera reads or
+    not, and only the last control step's frames are observed. This halves
+    the RTX work at 60 Hz control. The cameras' update_period, a frame less a
+    margin for float32 timestamps, keeps any read from rendering in between."""
+    control_steps = max(1, round(1 / (VIDEO_FPS * env_cfg.sim.dt * env_cfg.decimation)))
+    env_cfg.sim.render_interval = env_cfg.decimation * control_steps
+    for name in CAMERAS:
+        getattr(env_cfg.scene, name).update_period = 0.75 / VIDEO_FPS
 
 
 def use_newton_renderer(env_cfg) -> None:
@@ -237,6 +311,7 @@ def start_lerobot_eval(args, eval_args) -> subprocess.Popen:
         f"--env.url=ws://127.0.0.1:{args.port}",
         # The first uv sync and a pod's first Kit start each take minutes.
         "--env.connect_timeout_s=1800",
+        "--env.report_every=100",
         f"--eval.batch_size={args.num_envs}",
         f"--eval.n_episodes={args.n_episodes}",
         f"--output_dir={args.eval_output_dir}",
@@ -302,6 +377,8 @@ def main():
         default=[],
         help="one more lerobot-eval argument, e.g. --eval_arg=--seed=0",
     )
+    parser.add_argument("--viewport_video_dir", type=Path, default=None)
+    parser.add_argument("--clip_seconds", type=float, default=20.0)
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
     parser.set_defaults(device=None, visualizer=["none"])
@@ -318,6 +395,11 @@ def main():
     # termination stays.
     env_cfg.terminations.time_out = None
     add_cameras(env_cfg)
+    render_once_a_frame(env_cfg)
+    if args.viewport_video_dir:
+        if "kit" not in (args.visualizer or []):
+            parser.error("--viewport_video_dir needs --viz kit")
+        record_viewport(env_cfg, args.viewport_video_dir, args.clip_seconds)
     physics = type(env_cfg.sim.physics).__name__
     if physics.startswith("Newton"):
         use_newton_renderer(env_cfg)

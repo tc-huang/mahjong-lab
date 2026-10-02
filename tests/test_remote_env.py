@@ -179,3 +179,16 @@ def test_server_errors_reach_the_client(remote):
         remote.step(np.zeros((NUM_ENVS, 5), np.float32))
     # The session survives a failed request.
     assert remote.call("task_description")[0] == "Move the point."
+
+
+def test_report_every_prints_the_stages(remote, capsys):
+    remote.report_every = 2
+    remote.reset(seed=0)
+    for _ in range(2):
+        remote.step(np.zeros((NUM_ENVS, 2), np.float32))
+        remote.render()
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("[remote env client] per step over 2: ")
+    for stage in ("encode", "round trip", "decode", "other requests", "caller"):
+        assert f"{stage} " in line
+    assert remote.timed_steps == 0

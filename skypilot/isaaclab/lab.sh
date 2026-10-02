@@ -120,9 +120,10 @@ push() {
 }
 
 # Evaluate a LeRobot checkpoint on a task: serve.py runs the task on the VNC
-# display, with Kit's viewport on env_0, and runs lerobot-eval against it in
-# the repository's uv environment. The checkpoint goes to the same path on the
-# pod; eval_info.json and the videos come back to outputs/eval/<task>_<time>.
+# display, with Kit's viewport on env_0 (or headless with --viz none), and
+# runs lerobot-eval against it in the repository's uv environment. The
+# checkpoint goes to the same path on the pod; eval_info.json, lerobot-eval's
+# videos and the viewport's clips come back to outputs/eval/<task>_<time>.
 eval_policy() {
   [[ $# -ge 2 ]] || usage
   local checkpoint="${1%/}" task="$2"
@@ -134,8 +135,20 @@ eval_policy() {
   local out
   out="outputs/eval/${task}_$(date -u +%Y%m%d_%H%M%S)"
   push "${checkpoint}" "${checkpoint}"
+  # Kit's viewport on the VNC display, recorded to <out>/viewport for smooth
+  # playback, unless the arguments pick a --viz; --viz none runs headless,
+  # which is faster.
+  local launch=gui
+  local -a viz=(--viz kit)
+  if [[ " $* " == *" --viz "* ]]; then
+    viz=()
+    [[ " $* " == *" --viz kit"* ]] || launch=run
+  fi
+  if [[ "${launch}" == gui && " $* " != *" --viewport_video_dir "* ]]; then
+    viz+=(--viewport_video_dir "${out}/viewport")
+  fi
   local status=0
-  gui -m env.lightbox.isaaclab.serve --task "${task}" --viz kit \
+  "${launch}" -m env.lightbox.isaaclab.serve --task "${task}" ${viz[@]+"${viz[@]}"} \
     --lerobot_eval "${checkpoint}" --eval_output_dir "${out}" "$@" || status=$?
   # Ctrl-C above stops only the log; pull again once the job ends.
   pull "${out}" "${out}" || err "Nothing to pull yet: lab.sh pull ${out} ${out}"
