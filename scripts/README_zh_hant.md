@@ -72,6 +72,14 @@
 | `benchmark_newton_levels.sh` | host      | headless 跑 L3a 到 L6 的 scripted policy，印出成功率   | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)         |
 | `plot_tray_place.py`         | uv        | 畫出 L3b 一個回合在 MuJoCo C 與 MuJoCo-Warp 上牌的高度 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)         |
 
+## 實機手臂
+
+說明文件：[experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正)。
+
+| 腳本                  | 執行環境 | 用途                                                      |
+| --------------------- | -------- | --------------------------------------------------------- |
+| `so_follower_zero.py` | uv       | 印出模擬手臂的零點姿勢；把 LeRobot 校正檔改成以零點為中心 |
+
 ## 實機相機
 
 說明文件：[src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)。

@@ -117,14 +117,16 @@ flowchart TB
     result[("3.3 評估結果<br/>outputs/eval/")]
   end
   subgraph real["4. 實機（SO-100）"]
-    camcheck["4.1 相機對照<br/>compare_camera.py"]
-    realeval["4.2 實機評估<br/>（尚未實作）"]
+    jointcal["4.1 關節校正<br/>so_follower_zero.py"]
+    camcheck["4.2 相機對照<br/>compare_camera.py"]
+    realeval["4.3 實機評估<br/>（尚未實作）"]
   end
 
   dart -.->|加在手臂關節目標| scripted
   scripted --> record --> convert --> dataset --> train --> ckpt --> eval
   eval <-->|WebSocket| serve
   eval --> result
+  jointcal -->|關節角度一致| camcheck
   dataset -->|參考幀| camcheck
   camcheck -.->|先對齊相機| realeval
   ckpt -.-> realeval
@@ -145,8 +147,9 @@ flowchart TB
 | [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集        |
 |                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集        |
 |                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                   |
-| [4. 實機](#4-實機)         | [4.1 相機對照](#41-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂 |
-|                            | [4.2 實機評估（尚未實作）](#42-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂 |
+| [4. 實機](#4-實機)         | [4.1 關節校正](#41-關節校正)                     | PEP 723 script、repository | 本機，接實體手臂       |
+|                            | [4.2 相機對照](#42-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂 |
+|                            | [4.3 實機評估（尚未實作）](#43-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂 |
 
 ## 1. 資料蒐集
 
@@ -479,7 +482,63 @@ print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
 
 模擬和資料集用的是 SO-101，實體手臂是 SO-100（12 V、保留減速齒輪），兩者的落差還沒量過。實體設備見[機器人與設備](../../README_zh_hant.md#機器人與設備)。
 
-### 4.1 相機對照
+### 4.1 關節校正
+
+讓實體手臂經 LeRobot 讀出的關節角度，和模擬手臂、資料集的角度一致，`hold_pose.py` 和之後的實機評估才能直接用資料集的數值。還沒在實體手臂上做過。
+
+LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正時記錄到的範圍中點；`lerobot-calibrate` 的「移到中間」那一步只設定 homing offset，讓當下的姿勢讀成 2047。模擬手臂的零點在每個手臂關節 limit 的中間。所以在那一步把實體手臂擺成模擬的零點姿勢，再把記錄到的範圍改成以 2047 為中心，兩邊的 0 度就是同一個姿勢。
+
+- **要重新校正。** 目前的 `my_so100_follower.json` 裡，`shoulder_lift` 和 `elbow_flex` 的範圍是 0 到 4094、0 到 4095，多半是校正時擺的姿勢離中點太遠，掃範圍時編碼器繞過了 0 和 4095，讀值在那裡會跳 360°。`so_follower_zero.py recenter` 會拒絕這種檔案。
+- **方向只能檢查，不能修正。** degree 模式會忽略 calibration 的 `drive_mode`，關節轉向如果和模擬相反，要另外在程式裡換算。夾爪是 0 到 100 模式，`drive_mode` 有作用，`recenter` 會自己設定。
+- **夾爪以閉合為準。** 模擬夾爪的下限 -10° 時，兩片夾爪尖端相距約 2 mm，所以在「移到中間」那一步讓實體夾爪閉合，`recenter` 再從那裡往張開的方向取模擬的 110°。資料集的 0 到 100 和實機就是同樣的開口角度。
+- **範圍取兩者中較窄的。** 實機限位比模擬窄的關節，寫入的範圍以實機為準，`recenter` 會印出來。範圍同時是馬達的位置上限。
+
+**相關檔案**
+
+- `scripts/so_follower_zero.py`：`pose` 從模擬手臂的 USD 印出零點姿勢與各關節的正方向；`recenter` 把 `lerobot-calibrate` 寫出的校正檔改成以零點為中心，另存一份，不改原本的檔案。依 PEP 723 標頭用 `uv run` 執行。
+- `~/.cache/huggingface/lerobot/calibration/robots/so_follower/<id>.json`：LeRobot 的校正檔。
+
+**指令**
+
+1. 印出要擺的零點姿勢，以及每個關節正方向的轉法：
+
+   ```sh
+   uv run scripts/so_follower_zero.py pose
+   ```
+
+   零點姿勢是上臂往前傾約 14°、前臂和手腕朝正前方水平，夾爪轉軸接近水平、活動夾爪在上。用伺服馬達 horn 的中心當關節軸的位置，拿尺量兩個軸心的前後與高度差：
+
+   | 關節            | 零點姿勢                                                            |
+   | --------------- | ------------------------------------------------------------------- |
+   | `shoulder_pan`  | 手臂朝正前方，和底座的左右對稱線平行；手臂本身在對稱線右側 18.3 mm  |
+   | `shoulder_lift` | `elbow_flex` 軸心在 `shoulder_lift` 軸心前方 28.0 mm、上方 112.6 mm |
+   | `elbow_flex`    | `wrist_flex` 軸心在 `elbow_flex` 軸心前方 134.9 mm、上方 5.2 mm     |
+   | `wrist_flex`    | `wrist_roll` 的轉軸水平，和 `wrist_flex` 軸心同高                   |
+   | `wrist_roll`    | 夾爪轉軸左右向，左端高 2.8°；活動夾爪在固定夾爪上方                 |
+   | `gripper`       | 閉合                                                                |
+
+2. 校正 follower，另取一個 `id`，不覆蓋目前的檔案。「移到中間」那一步扭力是關閉的，要扶住手臂維持上面的零點姿勢再按 Enter；接著把每個關節推到兩端的機構限位：
+
+   ```sh
+   uv run lerobot-calibrate --robot.type=so100_follower --robot.port=<port> \
+     --robot.id=so100_raw
+   ```
+
+3. 改成以零點為中心，另存成新的 `id`：
+
+   ```sh
+   uv run scripts/so_follower_zero.py recenter \
+     ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json \
+     --out ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json
+   ```
+
+4. 之後連手臂都用 `--robot.id=so100_sim`（`hold_pose.py` 是 `--id so100_sim`）。第一次連線時 LeRobot 會問要不要用這個檔案，按 Enter 寫進馬達。
+5. 檢查方向：用 `lerobot-teleoperate` 或在扭力關閉時手動轉動，每個關節往正方向轉一點，和 `pose` 印出的方向比對。全部一致，校正就完成了；有相反的關節，要另外在程式裡換算。
+6. 用 [4.2 相機對照](#42-相機對照)驗證：讓手臂停在資料集的幾幀，看實機手臂和模擬手臂疊不疊得上。
+
+leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_leader`，校正檔在 `teleoperators/so_leader/`），遙控錄下的實機資料才會和模擬的角度一致。
+
+### 4.2 相機對照
 
 把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [src/env/lightbox 的「對照實機相機」](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。
 
@@ -518,7 +577,7 @@ print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
      --dataset dataset/mahjong_isaac/l3a_tray_round --episode 0 --frame <frame>
    ```
 
-### 4.2 實機評估（尚未實作）
+### 4.3 實機評估（尚未實作）
 
 用訓練好的 checkpoint 驅動實體 SO-100，在燈箱裡跑同樣的任務。repository 裡還沒有這部分的程式，也還沒有指令。
 

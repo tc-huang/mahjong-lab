@@ -75,6 +75,14 @@ other scripts are its steps.
 | `benchmark_newton_levels.sh` | host      | runs the L3a to L6 scripted policies headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 | `plot_tray_place.py`         | uv        | plots an L3b episode's tile height on MuJoCo C and MuJoCo-Warp         | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)   |
 
+## Real arm
+
+Guide: [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only).
+
+| Script                | Runs on | Does                                                                      |
+| --------------------- | ------- | ------------------------------------------------------------------------- |
+| `so_follower_zero.py` | uv      | prints the simulated arm's zero pose; centres a LeRobot calibration on it |
+
 ## Real cameras
 
 Guide: [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras).
