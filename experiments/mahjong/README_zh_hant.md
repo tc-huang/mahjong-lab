@@ -17,15 +17,15 @@
 
 場景用的牌來自 [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)：一副台灣麻將，共 144 張、42 種牌面。資產 ID 是 `tiles/<ID>.usda` 的檔名，也是 `assets/scenes/lightbox/lab/layout.json` 裡的牌名。
 
-| 花色   | English    | 牌面（中文 English）                            | 資產 ID                                                                 | 每種張數 | 用到的 task               |
-| ------ | ---------- | ----------------------------------------------- | ----------------------------------------------------------------------- | -------- | ------------------------- |
-| 萬子   | Characters | 一萬到九萬，1 to 9 Characters                   | `characters_1` 到 `characters_9`                                        | 4        | 一萬、二萬、三萬：L9、L10 |
-| 筒子   | Dots       | 一筒到九筒，1 to 9 Dots                         | `dots_1` 到 `dots_9`                                                    | 4        | 二筒：L9、L10             |
-| 索子   | Bamboo     | 一索到九索，1 to 9 Bamboo                       | `bamboo_1` 到 `bamboo_9`                                                | 4        | 二索：L9、L10             |
-| 風牌   | Winds      | 東 East、南 South、西 West、北 North            | `wind_east`、`wind_south`、`wind_west`、`wind_north`                    | 4        | 無                        |
-| 三元牌 | Dragons    | 紅中 Red、青發 Green、白板 White                | `dragon_red`、`dragon_green`、`dragon_white`                            | 4        | 紅中：L4 到 L8；青發：L8  |
-| 花牌   | Flowers    | 梅 Plum、蘭 Orchid、菊 Chrysanthemum、竹 Bamboo | `flower_plum`、`flower_orchid`、`flower_chrysanthemum`、`flower_bamboo` | 1        | 無                        |
-| 季牌   | Seasons    | 春 Spring、夏 Summer、秋 Autumn、冬 Winter      | `season_spring`、`season_summer`、`season_autumn`、`season_winter`      | 1        | 無                        |
+| 花色   | English    | 牌面（中文 English）                            | 資產 ID                                                                 | 每種張數 | 用到的 task                                  |
+| ------ | ---------- | ----------------------------------------------- | ----------------------------------------------------------------------- | -------- | -------------------------------------------- |
+| 萬子   | Characters | 一萬到九萬，1 to 9 Characters                   | `characters_1` 到 `characters_9`                                        | 4        | 一萬、二萬、三萬：Pick、Sequence             |
+| 筒子   | Dots       | 一筒到九筒，1 to 9 Dots                         | `dots_1` 到 `dots_9`                                                    | 4        | 二筒：Pick、Sequence                         |
+| 索子   | Bamboo     | 一索到九索，1 to 9 Bamboo                       | `bamboo_1` 到 `bamboo_9`                                                | 4        | 二索：Pick、Sequence                         |
+| 風牌   | Winds      | 東 East、南 South、西 West、北 North            | `wind_east`、`wind_south`、`wind_west`、`wind_north`                    | 4        | 無                                           |
+| 三元牌 | Dragons    | 紅中 Red、青發 Green、白板 White                | `dragon_red`、`dragon_green`、`dragon_white`                            | 4        | 紅中：托盤、立牌、牌架的 task；青發：RackTwo |
+| 花牌   | Flowers    | 梅 Plum、蘭 Orchid、菊 Chrysanthemum、竹 Bamboo | `flower_plum`、`flower_orchid`、`flower_chrysanthemum`、`flower_bamboo` | 1        | 無                                           |
+| 季牌   | Seasons    | 春 Spring、夏 Summer、秋 Autumn、冬 Winter      | `season_spring`、`season_summer`、`season_autumn`、`season_winter`      | 1        | 無                                           |
 
 各牌面的圖片，依花色排列：
 
@@ -42,42 +42,42 @@
 - 中文的牌名取自 `assets/objects/mahjong/manifest.json`。英文的花色名稱各地說法不一：筒子也叫 Circles，索子也叫 Sticks，萬子也叫 Cracks；資產 ID 用的是表中的 `characters`、`dots`、`bamboo`。
 - 花牌的編號依這副牌的牌面，是 1 梅、2 蘭、3 菊、4 竹。
 - 圖片是資產的牌面貼圖 `textures/<ID>.png`，依實際牌面 22 × 29 mm 的比例顯示。牌面圖案改作自 Cangjie6 的 [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)，以 CC BY-SA 4.0 授權，見 [ARTWORK_NOTICE.md](../../assets/objects/mahjong/ARTWORK_NOTICE.md)。
-- L9、L10 是擱置的 task（見下面的 Task），二筒、二索在其中是干擾牌。
+- Pick、Sequence 是擱置的 task（見下面的 Task），二筒、二索在其中是干擾牌。
 
 ### Task
 
-依等級由易到難排列。task ID 不含等級，順序調整時 ID 不用跟著改。回合在成功判定通過或時間到時結束；目前還沒有 reward。
+由易到難排列。回合在成功判定通過或時間到時結束；目前還沒有 reward。
 
-| 等級 | Isaac Lab task ID              | 目標                         | 場景                            | 時限 | 成功判定          | Newton scripted policy        |
-| ---- | ------------------------------ | ---------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
-| L1   | `Mahjong-ReachSingle-SO101-v0` | 二筒單獨在墊子上，停在它上方 | `scene_reach_single.usda`       | 15 s | `tile_reached()`  | `reach --task single`         |
-| L2   | `Mahjong-ReachFixed-SO101-v0`  | 七張牌中停在二筒上方         | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task fixed`          |
-| L3   | `Mahjong-ReachRandom-SO101-v0` | 七張牌中停在指令指定的牌上方 | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task random`         |
-| L4   | `Mahjong-TrayRound-SO101-v0`   | 紅中放進圓形托盤，yaw 不限   | `scene.usda`，托盤 `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
-| L5   | `Mahjong-TrayRect-SO101-v0`    | 紅中轉到對齊後放進牌形托盤   | `scene.usda`，托盤 `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
-| L6   | `Mahjong-Stand-SO101-v0`       | 紅中立起來，字面朝向手臂     | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
-| L7   | `Mahjong-RackOne-SO101-v0`     | 紅中立進牌架，靠著端擋       | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
-| L8   | `Mahjong-RackTwo-SO101-v0`     | 紅中、青發依序立進牌架       | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
+| Task        | Isaac Lab task ID              | 目標                         | 場景                            | 時限 | 成功判定          | Newton scripted policy        |
+| ----------- | ------------------------------ | ---------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
+| ReachSingle | `Mahjong-ReachSingle-SO101-v0` | 二筒單獨在墊子上，停在它上方 | `scene_reach_single.usda`       | 15 s | `tile_reached()`  | `reach --task single`         |
+| ReachFixed  | `Mahjong-ReachFixed-SO101-v0`  | 七張牌中停在二筒上方         | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task fixed`          |
+| ReachRandom | `Mahjong-ReachRandom-SO101-v0` | 七張牌中停在指令指定的牌上方 | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task random`         |
+| TrayRound   | `Mahjong-TrayRound-SO101-v0`   | 紅中放進圓形托盤，yaw 不限   | `scene.usda`，托盤 `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
+| TrayRect    | `Mahjong-TrayRect-SO101-v0`    | 紅中轉到對齊後放進牌形托盤   | `scene.usda`，托盤 `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
+| Stand       | `Mahjong-Stand-SO101-v0`       | 紅中立起來，字面朝向手臂     | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
+| RackOne     | `Mahjong-RackOne-SO101-v0`     | 紅中立進牌架，靠著端擋       | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
+| RackTwo     | `Mahjong-RackTwo-SO101-v0`     | 紅中、青發依序立進牌架       | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
 
 暫時擱置的 task 放在 `src/env/lightbox/isaaclab/shelved/`，要另外 import 才會註冊；它們需要辨識牌面：
 
-| 等級 | Isaac Lab task ID           | 目標                         | 場景                  | 時限  | Newton scripted policy |
-| ---- | --------------------------- | ---------------------------- | --------------------- | ----- | ---------------------- |
-| L9   | `Mahjong-Pick-SO101-v0`     | 五張牌中只把二萬放進牌架     | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
-| L10  | `Mahjong-Sequence-SO101-v0` | 一萬、二萬、三萬依序排進牌架 | `scene_sequence.usda` | 130 s | `rack --task sequence` |
+| Task     | Isaac Lab task ID           | 目標                         | 場景                  | 時限  | Newton scripted policy |
+| -------- | --------------------------- | ---------------------------- | --------------------- | ----- | ---------------------- |
+| Pick     | `Mahjong-Pick-SO101-v0`     | 五張牌中只把二萬放進牌架     | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
+| Sequence | `Mahjong-Sequence-SO101-v0` | 一萬、二萬、三萬依序排進牌架 | `scene_sequence.usda` | 130 s | `rack --task sequence` |
 
 Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
 
-2026-10-02 以前，task ID 和資料集資料夾都帶著等級（例如 `l3a_tray_round`，現在是 `tray_round`）。在那之前的紀錄，例如 `act_20261001_192334` 的訓練設定、它的 wandb run，以及 `outputs/eval/` 裡的資料夾，用的是舊名稱：例如 `Mahjong-L3a-TrayRound`、`Mahjong-Reach-Single` 現在是 `Mahjong-TrayRound`、`Mahjong-ReachSingle`。舊的 L3a、L3b、L4 到 L8 現在是 L4 到 L10。
+2026-10-02 以前，task ID 和資料集資料夾都帶著等級（例如 `l3a_tray_round`，現在是 `tray_round`）。在那之前的紀錄，例如 `act_20261001_192334` 的訓練設定、它的 wandb run，以及 `outputs/eval/` 裡的資料夾，用的是舊名稱：例如 `Mahjong-L3a-TrayRound`、`Mahjong-Reach-Single` 現在是 `Mahjong-TrayRound`、`Mahjong-ReachSingle`。舊的 L3a、L3b、L4、L5、L6 是 TrayRound、TrayRect、Stand、RackOne、RackTwo，L7、L8 是 Pick、Sequence。
 
-L1 到 L3 是 reach task，用來在不夾取的情況下測 policy 分不分得出牌面：夾爪閉合，停在指定的牌正上方。墊子上的牌是一萬、二萬、三萬、二筒、二索、紅中、青發七張，正面朝上隨機擺放。三個 task 一步加一種能力：Single 只測定位，Fixed 再加上從干擾牌中認出二筒，Random 再加上把指令裡的牌名對應到牌面。同一個 seed 在三個 task 裡擺法相同，Single 只是拿掉另外六張牌，可以逐回合比較。Fixed 選二筒而不是二萬，因為在 pi0、pi0.5 的 224 × 224 輸入裡，墊子遠端的萬子筆畫會糊掉，花色則還分得開。
+三個 Reach task 用來在不夾取的情況下測 policy 分不分得出牌面：夾爪閉合，停在指定的牌正上方。墊子上的牌是一萬、二萬、三萬、二筒、二索、紅中、青發七張，正面朝上隨機擺放。三個 task 一步加一種能力：Single 只測定位，Fixed 再加上從干擾牌中認出二筒，Random 再加上把指令裡的牌名對應到牌面。同一個 seed 在三個 task 裡擺法相同，Single 只是拿掉另外六張牌，可以逐回合比較。Fixed 選二筒而不是二萬，因為在 pi0、pi0.5 的 224 × 224 輸入裡，墊子遠端的萬子筆畫會糊掉，花色則還分得開。
 
 - 成功判定是 `tile_reached()`：夾爪兩片夾墊之間的點，離目標牌中心水平 12 mm 內、高 20 到 50 mm，手臂關節都停住，而且沒有任何一張牌被推動超過 5 mm。停在別張牌上方時，回合以失敗結束。
 - Random 的指令是 "Move the gripper above the 2 of characters tile." 這類句子，每個回合依目標不同；錄成 HDF5 時，每個回合記下 `target`，轉成 LeRobot 資料集時換成對應的指令。
 
 ### 牌面辨識的肉眼檢查
 
-L9、L10 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索。訓練 policy 之前，先把相機畫面縮成 policy 實際看到的大小，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。L4 到 L8 只用紅中、青發，靠顏色就分得開，不需要這項檢查。L9、L10 的畫面還沒檢查過。
+Pick、Sequence 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索。訓練 policy 之前，先把相機畫面縮成 policy 實際看到的大小，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。托盤、立牌、牌架的 task 只用紅中、青發，靠顏色就分得開，不需要這項檢查。Pick、Sequence 的畫面還沒檢查過。
 
 LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
 
@@ -89,7 +89,7 @@ LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
 
 **指令**
 
-1. 用 scripted policy 跑 L9，錄兩台相機的影片，再拉回本機：
+1. 用 scripted policy 跑 Pick，錄兩台相機的影片，再拉回本機：
 
    ```sh
    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
@@ -113,7 +113,7 @@ LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
    | 勉強分得出，或只有 `gripper_cam` 分得出 | 比較各牌在 vision encoder 裡的 embedding 相似度，或做 linear probe；SmolVLA 預設凍結 VLM，特別需要 |
    | 都分不出                                | 先調相機位置、提高解析度或裁切畫面，再重新檢查                                                     |
 
-- 以 L5 資料集第 0 回合第 0 幀試過這個指令：紅中在墊子遠端的角落，`side_cam` 縮到 224 × 168 後牌面約 15 px 寬，只看得出一個紅色字形，筆畫已經糊掉。萬子之間只差上方一個字，在 `side_cam` 的 224 畫面裡大概分不出來，L9、L10 可能要靠 `gripper_cam`。
+- 以 TrayRect 資料集第 0 回合第 0 幀試過這個指令：紅中在墊子遠端的角落，`side_cam` 縮到 224 × 168 後牌面約 15 px 寬，只看得出一個紅色字形，筆畫已經糊掉。萬子之間只差上方一個字，在 `side_cam` 的 224 畫面裡大概分不出來，Pick、Sequence 可能要靠 `gripper_cam`。
 
 ## 流程
 
@@ -142,7 +142,8 @@ flowchart TB
   subgraph real["4. 實機（SO-100）"]
     jointcal["4.1 關節校正<br/>so_follower_zero.py"]
     camcheck["4.2 相機對照<br/>compare_camera.py"]
-    realeval["4.3 實機評估<br/>（尚未實作）"]
+    arpreview["4.3 AR 預覽（實驗中）<br/>replay_to_usdz.py"]
+    realeval["4.4 實機評估<br/>（尚未實作）"]
   end
 
   dart -.->|加在手臂關節目標| scripted
@@ -152,27 +153,29 @@ flowchart TB
   jointcal -->|關節角度一致| camcheck
   dataset -->|參考幀| camcheck
   camcheck -.->|先對齊相機| realeval
+  arpreview -.->|先看軌跡| realeval
   ckpt -.-> realeval
 
   classDef todo stroke-dasharray: 5 5
   class realeval todo
 ```
 
-| 大項                       | 子項                                             | uv 專案                    | 執行在                 |
-| -------------------------- | ------------------------------------------------ | -------------------------- | ---------------------- |
-| [1. 資料蒐集](#1-資料蒐集) | [1.1 Scripted policy](#11-scripted-policy)       | Isaac Lab                  | `isaaclab` 叢集        |
-|                            | [1.2 DART 雜訊（選用）](#12-dart-雜訊選用)       | Isaac Lab                  | `isaaclab` 叢集        |
-|                            | [1.3 錄製 HDF5](#13-錄製-hdf5)                   | Isaac Lab                  | `isaaclab` 叢集        |
-|                            | [1.4 轉換](#14-轉換)                             | repository                 | `isaaclab` 叢集        |
-|                            | [1.5 LeRobot 資料集](#15-lerobot-資料集)         | repository                 | 本機                   |
-| [2. 訓練](#2-訓練)         | [2.1 訓練 ACT](#21-訓練-act)                     | repository                 | `act-mahjong` 叢集     |
-|                            | [2.2 Checkpoint](#22-checkpoint)                 | repository                 | 本機                   |
-| [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集        |
-|                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集        |
-|                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                   |
-| [4. 實機](#4-實機)         | [4.1 關節校正](#41-關節校正)                     | PEP 723 script、repository | 本機，接實體手臂       |
-|                            | [4.2 相機對照](#42-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂 |
-|                            | [4.3 實機評估（尚未實作）](#43-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂 |
+| 大項                       | 子項                                             | uv 專案                    | 執行在                  |
+| -------------------------- | ------------------------------------------------ | -------------------------- | ----------------------- |
+| [1. 資料蒐集](#1-資料蒐集) | [1.1 Scripted policy](#11-scripted-policy)       | Isaac Lab                  | `isaaclab` 叢集         |
+|                            | [1.2 DART 雜訊（選用）](#12-dart-雜訊選用)       | Isaac Lab                  | `isaaclab` 叢集         |
+|                            | [1.3 錄製 HDF5](#13-錄製-hdf5)                   | Isaac Lab                  | `isaaclab` 叢集         |
+|                            | [1.4 轉換](#14-轉換)                             | repository                 | `isaaclab` 叢集         |
+|                            | [1.5 LeRobot 資料集](#15-lerobot-資料集)         | repository                 | 本機                    |
+| [2. 訓練](#2-訓練)         | [2.1 訓練 ACT](#21-訓練-act)                     | repository                 | `act-mahjong` 叢集      |
+|                            | [2.2 Checkpoint](#22-checkpoint)                 | repository                 | 本機                    |
+| [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集         |
+|                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集         |
+|                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                    |
+| [4. 實機](#4-實機)         | [4.1 關節校正](#41-關節校正)                     | PEP 723 script、repository | 本機，接實體手臂        |
+|                            | [4.2 相機對照](#42-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂  |
+|                            | [4.3 AR 預覽（實驗中）](#43-ar-預覽實驗中)       | PEP 723 script、Docker     | 本機，加 iPhone 或 iPad |
+|                            | [4.4 實機評估（尚未實作）](#44-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂  |
 
 ## 1. 資料蒐集
 
@@ -185,9 +188,9 @@ flowchart TB
 **相關檔案**
 
 - `src/env/lightbox/isaaclab/scripted.py`：runner。`--video_dir` 錄兩台相機的影片，`--viewport_video_dir` 錄 Kit viewport，`--hdf5_file` 用 Isaac Lab 的 recorder 錄 HDF5（見[錄製 HDF5](#13-錄製-hdf5)）。
-- `src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各等級用的 policy，連同運動學和擺牌方式都直接沿用。
+- `src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各 task 用的 policy，連同運動學和擺牌方式都直接沿用。
 - `src/env/lightbox/isaaclab/terminations.py`：成功判定。
-- `scripts/benchmark_newton_levels.sh`：在自寫模擬上每個等級連跑 100 回合。
+- `scripts/benchmark_newton_tasks.sh`：在自寫模擬上每個 task 連跑 100 回合。
 
 **指令**
 
@@ -207,39 +210,39 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 
 同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
 
-| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
-| ---- | ----------------------------- | --------------------------------- | ------------------ |
-| L1   | 100/100                       | 4/4                               | 4/4                |
-| L2   | 100/100                       | 4/4                               | 4/4                |
-| L3   | 100/100                       | 4/4                               | 4/4                |
-| L4   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L5   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L6   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L7   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L8   | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
+| Task        | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
+| ----------- | ----------------------------- | --------------------------------- | ------------------ |
+| ReachSingle | 100/100                       | 4/4                               | 4/4                |
+| ReachFixed  | 100/100                       | 4/4                               | 4/4                |
+| ReachRandom | 100/100                       | 4/4                               | 4/4                |
+| TrayRound   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| TrayRect    | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| Stand       | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| RackOne     | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| RackTwo     | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
 
-- 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
-- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
-- L1 到 L3 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。L1 到 L3 的 PhysX 用 `lab.sh run`（headless）執行。
-- PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。L6 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；L7、L8 的牌面朝向誤差都在 3° 以內。
+- 自寫模擬每個 task 連續跑 100 回合（`scripts/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
+- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個 task 的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- Reach task 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。Reach task 的 PhysX 用 `lab.sh run`（headless）執行。
+- PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。Stand 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；RackOne、RackTwo 的牌面朝向誤差都在 3° 以內。
 
-各等級的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：L4、L5 為 1.75 倍，L6 為 5 倍，L7 為 6 倍，L8 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
+各 task 的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：TrayRound、TrayRect 為 1.75 倍，Stand 為 5 倍，RackOne 為 6 倍，RackTwo 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
 
-| 等級 | 自寫模擬（Newton + MuJoCo C）                                             | Isaac Lab（PhysX，RTX）                                                         |
-| ---- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| L1   | ![L1：停在單獨的二筒上方](../../assets/media/mahjong_reach_single.webp)   | ![L1：停在單獨的二筒上方](../../assets/media/mahjong_reach_single_isaac.webp)   |
-| L2   | ![L2：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed.webp)  | ![L2：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed_isaac.webp)  |
-| L3   | ![L3：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random.webp) | ![L3：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random_isaac.webp) |
-| L4   | ![L4：紅中放進圓形托盤](../../assets/media/mahjong_tray_round.webp)       | ![L4：紅中放進圓形托盤](../../assets/media/mahjong_tray_round_isaac.webp)       |
-| L5   | ![L5：紅中轉正放進牌形托盤](../../assets/media/mahjong_tray_rect.webp)    | ![L5：紅中轉正放進牌形托盤](../../assets/media/mahjong_tray_rect_isaac.webp)    |
-| L6   | ![L6：紅中立起來](../../assets/media/mahjong_stand.webp)                  | ![L6：紅中立起來](../../assets/media/mahjong_stand_isaac.webp)                  |
-| L7   | ![L7：紅中立進牌架](../../assets/media/mahjong_rack_one.webp)             | ![L7：紅中立進牌架](../../assets/media/mahjong_rack_one_isaac.webp)             |
-| L8   | ![L8：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two.webp)   | ![L8：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two_isaac.webp)   |
+| Task        | 自寫模擬（Newton + MuJoCo C）                                                      | Isaac Lab（PhysX，RTX）                                                                  |
+| ----------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ReachSingle | ![ReachSingle：停在單獨的二筒上方](../../assets/media/mahjong_reach_single.webp)   | ![ReachSingle：停在單獨的二筒上方](../../assets/media/mahjong_reach_single_isaac.webp)   |
+| ReachFixed  | ![ReachFixed：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed.webp)   | ![ReachFixed：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed_isaac.webp)   |
+| ReachRandom | ![ReachRandom：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random.webp) | ![ReachRandom：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random_isaac.webp) |
+| TrayRound   | ![TrayRound：紅中放進圓形托盤](../../assets/media/mahjong_tray_round.webp)         | ![TrayRound：紅中放進圓形托盤](../../assets/media/mahjong_tray_round_isaac.webp)         |
+| TrayRect    | ![TrayRect：紅中轉正放進牌形托盤](../../assets/media/mahjong_tray_rect.webp)       | ![TrayRect：紅中轉正放進牌形托盤](../../assets/media/mahjong_tray_rect_isaac.webp)       |
+| Stand       | ![Stand：紅中立起來](../../assets/media/mahjong_stand.webp)                        | ![Stand：紅中立起來](../../assets/media/mahjong_stand_isaac.webp)                        |
+| RackOne     | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one.webp)                 | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one_isaac.webp)                 |
+| RackTwo     | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two.webp)       | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two_isaac.webp)       |
 
 - 自寫模擬用 `scripts/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
 - Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
 - 兩邊都用 `scripts/to_webp.py` 轉檔。
-- L1 到 L3 以模擬時間的 1 倍播放。L3 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
+- Reach task 以模擬時間的 1 倍播放。ReachRandom 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
 
 ### 1.2 DART 雜訊（選用）
 
@@ -272,7 +275,7 @@ skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 
 **指令**
 
-於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上，各等級錄 60 個成功回合：
+於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上，各 task 錄 60 個成功回合：
 
 ```sh
 skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
@@ -280,19 +283,19 @@ skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --example_hdf5 dataset/mahjong_isaac/examples/<名稱>.hdf5 --no-hdf5_compression
 ```
 
-| 等級 | 環境數 | 批次 | 成功 / 錄製回合 | 總耗時   | 每批原始 HDF5         | LeRobot 資料集               | HDF5 範例 |
-| ---- | ------ | ---- | --------------- | -------- | --------------------- | ---------------------------- | --------- |
-| L4   | 20、10 | 4    | 70/70           | 30.7 分  | 約 22 GB（20 個環境） | 120 MB（60 回合、14,672 幀） | 224 MB    |
-| L5   | 20、10 | 4    | 70/70           | 30.4 分  | 約 22 GB（20 個環境） | 117 MB（60 回合、14,672 幀） | 223 MB    |
-| L6   | 8      | 8    | 64/64           | 68.4 分  | 約 19 GB              | 212 MB（60 回合、28,038 幀） | 375 MB    |
-| L7   | 5      | 13   | 62/65           | 109.9 分 | 約 11 到 17 GB        | 358 MB（60 回合、42,846 幀） | 508 MB    |
+| Task      | 環境數 | 批次 | 成功 / 錄製回合 | 總耗時   | 每批原始 HDF5         | LeRobot 資料集               | HDF5 範例 |
+| --------- | ------ | ---- | --------------- | -------- | --------------------- | ---------------------------- | --------- |
+| TrayRound | 20、10 | 4    | 70/70           | 30.7 分  | 約 22 GB（20 個環境） | 120 MB（60 回合、14,672 幀） | 224 MB    |
+| TrayRect  | 20、10 | 4    | 70/70           | 30.4 分  | 約 22 GB（20 個環境） | 117 MB（60 回合、14,672 幀） | 223 MB    |
+| Stand     | 8      | 8    | 64/64           | 68.4 分  | 約 19 GB              | 212 MB（60 回合、28,038 幀） | 375 MB    |
+| RackOne   | 5      | 13   | 62/65           | 109.9 分 | 約 11 到 17 GB        | 358 MB（60 回合、42,846 幀） | 508 MB    |
 
-- 總耗時是 `record_dataset.py` 從第一批開始到最後一批轉完的時間，不含開機與下載。20 個環境的一批約 7.5 分鐘：模擬約 390 秒，匯出約 25 秒，Kit 啟動約 25 秒。L6、L7 每批約 7 到 9 分鐘。
-- L4、L5 原本以 50 回合為目標，錄了 3 批、每批 20 個環境，第 3 批多出的 10 個成功回合沒有轉進資料集；目標改成 60 回合後，再用 seed 3 補錄一批 10 個環境。成功數超過 60 的回合（L6 4 個、L7 2 個）也沒有轉進資料集。
-- L7 的 3 個失敗回合不在資料集裡；失敗原因沒有追查。
-- L8 這次沒有錄：它的回合最長，每個環境佔的 GPU 記憶體最多，只能開 3 個環境左右，估計要 4 小時以上。
+- 總耗時是 `record_dataset.py` 從第一批開始到最後一批轉完的時間，不含開機與下載。20 個環境的一批約 7.5 分鐘：模擬約 390 秒，匯出約 25 秒，Kit 啟動約 25 秒。Stand、RackOne 每批約 7 到 9 分鐘。
+- TrayRound、TrayRect 原本以 50 回合為目標，錄了 3 批、每批 20 個環境，第 3 批多出的 10 個成功回合沒有轉進資料集；目標改成 60 回合後，再用 seed 3 補錄一批 10 個環境。成功數超過 60 的回合（Stand 4 個、RackOne 2 個）也沒有轉進資料集。
+- RackOne 的 3 個失敗回合不在資料集裡；失敗原因沒有追查。
+- RackTwo 這次沒有錄：它的回合最長，每個環境佔的 GPU 記憶體最多，只能開 3 個環境左右，估計要 4 小時以上。
 - pod 從開機（含試跑）到刪除約 5 小時，A40 每小時 0.49 美元，合計約 2.5 美元。
-- 環境數由 GPU 記憶體決定。recorder 把每一步的影像留在 GPU 上直到回合結束，每個環境每模擬 1 秒約多佔 0.125 GB；L4 開 20 個環境時峰值 35.3 GB，GPU 使用率已達 97%，再多開也快不了多少。
+- 環境數由 GPU 記憶體決定。recorder 把每一步的影像留在 GPU 上直到回合結束，每個環境每模擬 1 秒約多佔 0.125 GB；TrayRound 開 20 個環境時峰值 35.3 GB，GPU 使用率已達 97%，再多開也快不了多少。
 - 每個環境每模擬 1 秒要花的實際時間：2 個環境 5.3 秒、4 個環境 3.3 秒、20 個環境 2.1 秒。
 - 原始 HDF5 不壓縮（`--no-hdf5_compression`）：Isaac Lab 預設的 gzip 只用一個核心，約 70 MB/s，20 回合要 4 分鐘以上；不壓縮只要約 25 秒，檔案大約 5 倍，但轉完就刪。範例檔另外用 gzip 存。
 
@@ -317,7 +320,7 @@ PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot \
 
 ### 1.5 LeRobot 資料集
 
-LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset/` 不進 git）。各等級的大小見[錄製 HDF5](#13-錄製-hdf5)。
+LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset/` 不進 git）。各 task 的大小見[錄製 HDF5](#13-錄製-hdf5)。
 
 | Feature                          | 形狀          | 內容                          |
 | -------------------------------- | ------------- | ----------------------------- |
@@ -328,8 +331,8 @@ LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset
 
 **相關檔案**
 
-- `dataset/mahjong_isaac/tray_round/`、`tray_rect/`、`stand/`、`rack_one/`：各等級 60 回合。
-- `dataset/mahjong_isaac/examples/<名稱>.hdf5`：各等級 1 個回合的原始 HDF5。
+- `dataset/mahjong_isaac/tray_round/`、`tray_rect/`、`stand/`、`rack_one/`：各 task 60 回合。
+- `dataset/mahjong_isaac/examples/<名稱>.hdf5`：各 task 1 個回合的原始 HDF5。
 
 **指令**
 
@@ -352,7 +355,7 @@ uv run lerobot-dataset-viz --repo-id local/tray_round \
 
 ### 2.1 訓練 ACT
 
-用 L4 資料集訓練 ACT，於 2026-10-02 透過 SkyPilot 在 RunPod RTX PRO 4500 Blackwell（32 GB VRAM）上執行。沿用 `scripts/train_lerobot.sh` 的 ACT preset（ResNet-18 backbone、100 步 chunk、batch 8），但只跑 50,000 步。
+用 TrayRound 資料集訓練 ACT，於 2026-10-02 透過 SkyPilot 在 RunPod RTX PRO 4500 Blackwell（32 GB VRAM）上執行。沿用 `scripts/train_lerobot.sh` 的 ACT preset（ResNet-18 backbone、100 步 chunk、batch 8），但只跑 50,000 步。
 
 **相關檔案**
 
@@ -367,9 +370,9 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
   -i 30 --down skypilot/train_act.yaml
 ```
 
-| 等級 | Policy | Batch | 步數   | Epoch | 速度                          | 訓練時間 | 叢集時間 | 費用     | 最終 loss              |
-| ---- | ------ | ----- | ------ | ----- | ----------------------------- | -------- | -------- | -------- | ---------------------- |
-| L4   | ACT    | 8     | 50,000 | 32.6  | 11.4 step/s（每秒 91 個樣本） | 73.0 分  | 81.5 分  | 約 $0.98 | 0.044（L1 loss 0.042） |
+| Task      | Policy | Batch | 步數   | Epoch | 速度                          | 訓練時間 | 叢集時間 | 費用     | 最終 loss              |
+| --------- | ------ | ----- | ------ | ----- | ----------------------------- | -------- | -------- | -------- | ---------------------- |
+| TrayRound | ACT    | 8     | 50,000 | 32.6  | 11.4 step/s（每秒 91 個樣本） | 73.0 分  | 81.5 分  | 約 $0.98 | 0.044（L1 loss 0.042） |
 
 - 訓練時間從第一步算到最後一個 checkpoint。叢集時間另外加上訓練前約 5.5 分鐘（開機、同步 workdir 與資料集、`uv sync`）和訓練後約 3 分鐘（上傳 wandb、下載、關機）。費用以叢集時間乘上 RunPod 每小時 $0.72 計算。
 - 瓶頸在 GPU：每步更新 0.085 秒、讀資料 0.001 秒（8 個 worker，用 torchcodec 解 AV1 影片），GPU 使用率 90%，32 GB 只用了 3.7 GB。加大 `--batch_size` 應該能提高每秒樣本數，但 ACT 的 learning rate 是配 batch 8 設定的，還沒試過。
@@ -481,7 +484,7 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
 
 ### 3.3 評估結果
 
-每次評估存在 `outputs/eval/<task>_<UTC 時間>/`。2026-10-02 用 [2.1](#21-訓練-act) 的 checkpoint 跑 L4，`lerobot-eval` 的 seed 從 1000 開始：
+每次評估存在 `outputs/eval/<task>_<UTC 時間>/`。2026-10-02 用 [2.1](#21-訓練-act) 的 checkpoint 跑 TrayRound，`lerobot-eval` 的 seed 從 1000 開始：
 
 | Action chunk                        | GPU  | 回合 | 成功      | 時間    |
 | ----------------------------------- | ---- | ---- | --------- | ------- |
@@ -610,7 +613,52 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
    ```
 
-### 4.3 實機評估（尚未實作）
+### 4.3 AR 預覽（實驗中）
+
+在 iPhone 或 iPad 上用 AR Quick Look，把模擬的回合以 1:1 疊在真實燈箱裡播放，實體手臂動之前先看手臂會掃過哪裡、會不會撞到 C920 支架、燈箱牆面或線材。AR 對位只有 cm 等級，適合看碰撞和空間，不適合擺牌或對齊相機；那兩件事用 [4.2 相機對照](#42-相機對照)。
+
+2026-10-02 用 RackOne 的一個 Newton 回合（seed 0，成功，25 秒，30 fps）做成兩個 USDZ，macOS 的 `usdchecker --arkit` 都通過；在 iPhone 上的效果還沒試：
+
+| 檔案                  | 內容                                             | 大小   |
+| --------------------- | ------------------------------------------------ | ------ |
+| `rack_one_full.usdz`  | 整個燈箱場景，不含桌子、地板、燈光與相機         | 7.3 MB |
+| `rack_one_ghost.usdz` | 只有手臂、牌和牌架，材質半透明，疊在真實燈箱裡看 | 7.2 MB |
+
+- 場景是 Z 軸朝上、以 m 為單位；USDZ 改成 Y 軸朝上、以 cm 為單位，也就是 USDZ 沒讀這兩項設定時的預設值，並下移 60 cm，讓燈箱底板而不是底下的桌子落在 AR 偵測到的平面上。
+- 位置要用手勢拖，以手臂底座對齊實體底座。AR Quick Look 能把模型錨定在一張實體圖片上，但這是 Apple 的 `preliminary` 擴充，沒有完整的公開規格，還沒試過。
+- 只能用 Newton 錄的回合：`record.py` 目前只錄牌架類的 task（`rack --task` 的四個）。Isaac Lab 的 HDF5 和訓練出來的 policy 的 rollout 還不能轉。
+
+**相關檔案**
+
+- `src/env/lightbox/newton/record.py`：跑 scripted policy，把每個剛體每幀的位姿存成 `.npz`。
+- `scripts/build_replay_stage.py`：把 `.npz` 打包成帶動畫的 USD。
+- `scripts/replay_to_usdz.py`：把上面的 USD 轉成 AR Quick Look 用的 USDZ；`--ghost` 只留手臂、牌和牌架。依 PEP 723 標頭用 `uv run` 執行。
+
+**指令**
+
+1. 在本機 Newton CPU image 錄一個回合，約 10 秒：
+
+   ```sh
+   docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" \
+     -v "$PWD/outputs/ar/rec:/out" -v isaaclab-cpu-cache:/root/.cache \
+     -w /workspace -e PYTHONPATH=/workspace/src isaaclab3-newton-cpu:c9f9e22 \
+     /opt/IsaacLab/.venv/bin/python -m env.lightbox.newton.record \
+     --task rack_one --episodes 1 --seed 0 --fps 30 --out /out
+   ```
+
+2. 打包成帶動畫的 USD，再轉成 USDZ 並檢查：
+
+   ```sh
+   uv run scripts/build_replay_stage.py --out outputs/ar/bundle \
+     outputs/ar/rec/rack_one_seed0_ep0.npz
+   uv run scripts/replay_to_usdz.py outputs/ar/bundle/replay/replay.usdc \
+     --out outputs/ar/rack_one_ghost.usdz --ghost
+   usdchecker --arkit outputs/ar/rack_one_ghost.usdz
+   ```
+
+3. 把 USDZ AirDrop 到 iPhone 或 iPad，點開後切到「AR」，放到燈箱底板上。
+
+### 4.4 實機評估（尚未實作）
 
 用訓練好的 checkpoint 驅動實體 SO-100，在燈箱裡跑同樣的任務。repository 裡還沒有這部分的程式，也還沒有指令。
 

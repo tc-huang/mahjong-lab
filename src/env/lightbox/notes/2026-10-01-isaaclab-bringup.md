@@ -176,9 +176,9 @@ Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba5383
 - **執行方式**：見第 7 節。
 - **另外踩到的小坑**：`build_lightbox.py` 裡 `Usd.Stage.Open(...)` 或 `open_arm()` 的回傳值如果沒有存成變數，stage 會立刻被回收，prim 就失效（`Accessed schema on invalid prim`、`Accessed invalid expired prim`）。這次在 `build_lab()` 和 `lab_cameras()` 各踩了一次，都改成先把 stage 存成變數。
 
-### 3.12 L6 的牌面朝向一致偏 -6.6°（10-02，原因已確認）
+### 3.12 Stand 的牌面朝向一致偏 -6.6°（10-02，原因已確認）
 
-- **現象**：PhysX 上 L6 的 4 回合都成功，但 `face_error_deg` 都在 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。Newton 自寫模擬 12 回合是 -5.7° 到 +0.3°，平均約 -2.2°，同樣偏負，但比較散。
+- **現象**：PhysX 上 Stand 的 4 回合都成功，但 `face_error_deg` 都在 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。Newton 自寫模擬 12 回合是 -5.7° 到 +0.3°，平均約 -2.2°，同樣偏負，但比較散。
 - **量測**：每個控制步記錄關節目標值、實際值，以及牌的姿態（scratch script，沒有進 repo）。
   - 關節追蹤不是原因：`wrist_roll` 和 `shoulder_pan` 的穩態誤差都在 0.12° 以內。`shoulder_lift`、`elbow_flex`、`wrist_flex` 差 0.5° 到 2°，是重力負載下 servo 差一點到位，`ServoFeedforward` 本來就有考慮。
   - 夾爪放開前，牌面朝向和目標只差不到 1°。
@@ -190,7 +190,7 @@ Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba5383
 ### 3.13 PhysX 每步的時間：環境少時 CPU 比 GPU 快（10-02）
 
 - **現象**：smoke 每個 env.step 約 38 ms，而且 1 個環境和 4 個環境差不多。
-- **量測**：包住 env 各部分的方法直接計時。cProfile 在 Kit 底下不可靠，Kit 會換掉 profile hook，只抓得到一半的時間。L6 跑 8 秒模擬（480 個 env.step），A40 的 pod：
+- **量測**：包住 env 各部分的方法直接計時。cProfile 在 Kit 底下不可靠，Kit 會換掉 profile hook，只抓得到一半的時間。Stand 跑 8 秒模擬（480 個 env.step），A40 的 pod：
 
   | 環境數 | GPU（`cuda:0`） | CPU（`--device cpu`） |
   | ------ | --------------- | --------------------- |
@@ -198,7 +198,7 @@ Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba5383
   | 4      | 40.6 ms         | 20.9 ms               |
   | 16     | 41.7 ms         | 30.2 ms               |
   - GPU 的 40 ms 裡，約 31 ms 是 4 個物理 substep 的 `simulate` 加 `fetch_results`，每個 substep 約 7.8 ms，而且和環境數無關。這麼小的場景，時間是每一步固定的 GPU 開銷，不是物理運算本身。
-  - CPU 完整跑 L6 和 L8（各 4 個環境）也都是 4/4。L6 的 wall time 從約 75 s 降到 35 s。
+  - CPU 完整跑 Stand 和 RackTwo（各 4 個環境）也都是 4/4。Stand 的 wall time 從約 75 s 降到 35 s。
 
 - **建議**：環境不多的 scripted 驗證或除錯，加上 `--device cpu`。只量了 headless；要錄 RTX 相機時能不能搭配 CPU 物理，還沒驗證。Newton CPU 的 37 ms 則幾乎都花在 MuJoCo-Warp 的 CPU kernel launch 上，和 PhysX 這邊無關。
 
@@ -327,7 +327,7 @@ pod 在驗證前就關機了，以下改動只做過本機檢查。
 6. 畫面真實感（4.6）：先取得 C920 實拍照片，再決定紋理、HDRI、相機模型的優先順序。
 7. ~~把 `uv sync --extra isaacsim` 做成 image~~（10-02 放棄）：實測 setup 只占全新開機 13 分鐘裡的約 3 分鐘，其餘是開機和拉 image；預裝會讓 image 再大十幾 GB，而且 GitHub runner 解壓 base image 時就磁碟不足。
 8. 4.3：30 Hz 控制下 sequence 成功率下降的原因。
-9. ~~修正 drive 後用 VNC 的 GUI 看一次~~（10-02 完成：L4 到 L8 都在 VNC 上看過，見 5.15、5.16）。
+9. ~~修正 drive 後用 VNC 的 GUI 看一次~~（10-02 完成：TrayRound、TrayRect、Stand、RackOne、RackTwo 都在 VNC 上看過，見 5.15、5.16）。
 
 ## 7. 可以重現結果的指令
 

@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 #
-# Run the Newton scripted policy of every mahjong level but the shelved ones,
-# headless in the isaaclab3-newton-cpu:c9f9e22 image, one container per level
-# in parallel, and print each level's success rate. Levels go by their task
-# name, as in the task ids.
-# Logs go to outputs/benchmark/<level>.log.
+# Run the Newton scripted policy of every mahjong task but the shelved ones,
+# headless in the isaaclab3-newton-cpu:c9f9e22 image, one container per task
+# in parallel, and print each task's success rate.
+# Logs go to outputs/benchmark/<task>.log.
 #
 # Usage:
-#   scripts/benchmark_newton_levels.sh [EPISODES] [SEED]
+#   scripts/benchmark_newton_tasks.sh [EPISODES] [SEED]
 #
 # 100 episodes each took about 5 minutes on a 10-CPU Docker VM.
 
@@ -19,9 +18,9 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 log_dir="${project_root}/outputs/benchmark"
 mkdir -p "${log_dir}"
 
-levels=(ReachSingle ReachFixed ReachRandom TrayRound TrayRect Stand RackOne RackTwo)
+tasks=(ReachSingle ReachFixed ReachRandom TrayRound TrayRect Stand RackOne RackTwo)
 
-# The module and its flags for a level; macOS's bash 3.2 has no associative
+# The module and its flags for a task; macOS's bash 3.2 has no associative
 # arrays.
 command_for() {
   case "$1" in
@@ -36,7 +35,7 @@ command_for() {
   esac
 }
 
-for level in "${levels[@]}"; do
+for task in "${tasks[@]}"; do
   # shellcheck disable=SC2046  # the module and its flags are split on purpose
   docker run --rm \
     --cpus 2 --memory 4g --pids-limit 512 \
@@ -44,13 +43,13 @@ for level in "${levels[@]}"; do
     -v isaaclab-cpu-cache:/root/.cache \
     -w /workspace -e PYTHONPATH=/workspace/src \
     isaaclab3-newton-cpu:c9f9e22 \
-    /opt/IsaacLab/.venv/bin/python -m $(command_for "${level}") \
+    /opt/IsaacLab/.venv/bin/python -m $(command_for "${task}") \
     --headless --episodes "${episodes}" --seed "${seed}" --min-success 0 \
-    >"${log_dir}/${level}.log" 2>&1 &
+    >"${log_dir}/${task}.log" 2>&1 &
 done
 wait
 
-for level in "${levels[@]}"; do
-  result="$(grep -E '^success' "${log_dir}/${level}.log" || echo 'no result; see the log')"
-  echo "${level}: ${result}"
+for task in "${tasks[@]}"; do
+  result="$(grep -E '^success' "${log_dir}/${task}.log" || echo 'no result; see the log')"
+  echo "${task}: ${result}"
 done

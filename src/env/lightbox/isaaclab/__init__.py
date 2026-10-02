@@ -1,7 +1,6 @@
 """Isaac Lab tasks for the SO-101 mahjong light box; importing registers them.
 
-Listed easier to harder; the ids carry no level, so they stay put when the
-order changes. Tasks set aside for now are in the shelved subpackage, which
+Listed easier to harder. Tasks set aside for now are in the shelved subpackage, which
 registers them when imported.
 """
 

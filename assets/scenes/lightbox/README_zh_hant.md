@@ -71,7 +71,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 手臂的位置是從它 base link 的 bounding box 算出來的，所以底板會貼在燈箱底板上，而不是陷進去 2.4 mm。
 
-手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架，並用 LeRobot 驅動下的 STS3215 伺服馬達參數取代 Menagerie 偏硬的參數。下面的 scripted policy 是在 Menagerie 的支架和伺服參數上調好的。換成 webcam、STS3215 伺服馬達並加上 `ServoFeedforward` 之後，pick-and-place 和立牌的結果如下文。在 seed 0 下用 `scripts/benchmark_newton_levels.sh` 各跑 100 個 episode：兩種托盤、立牌，以及只放紅中的牌架（`--task rack_one`）都是 100 個全部成功，紅中、青發都放進牌架則是 99 個成功。兩張牌的手牌在 5 個 episode 的檢查中只有 1 個成功，間隙 3.5 到 4.3 mm，超過 3 mm 的上限。下文中兩張牌的手牌、牌架和從多張牌中挑選的其他結果，都是在偏硬的伺服參數下量的。
+手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架，並用 LeRobot 驅動下的 STS3215 伺服馬達參數取代 Menagerie 偏硬的參數。下面的 scripted policy 是在 Menagerie 的支架和伺服參數上調好的。換成 webcam、STS3215 伺服馬達並加上 `ServoFeedforward` 之後，pick-and-place 和立牌的結果如下文。在 seed 0 下用 `scripts/benchmark_newton_tasks.sh` 各跑 100 個 episode：兩種托盤、立牌，以及只放紅中的牌架（`--task rack_one`）都是 100 個全部成功，紅中、青發都放進牌架則是 99 個成功。兩張牌的手牌在 5 個 episode 的檢查中只有 1 個成功，間隙 3.5 到 4.3 mm，超過 3 mm 的上限。下文中兩張牌的手牌、牌架和從多張牌中挑選的其他結果，都是在偏硬的伺服參數下量的。
 
 ## 材質與室內光
 

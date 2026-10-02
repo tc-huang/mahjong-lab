@@ -93,7 +93,7 @@ it instead of Menagerie's camera mount, and the STS3215 servos as LeRobot
 runs them instead of Menagerie's stiff ones. The scripted policies below were
 tuned on Menagerie's mount and servos. With the webcam, the STS3215 servos and
 `ServoFeedforward`, pick-and-place and standing the tile pass as reported
-below. At seed 0, `scripts/benchmark_newton_levels.sh` seated or set the tile
+below. At seed 0, `scripts/benchmark_newton_tasks.sh` seated or set the tile
 in 100 of 100 episodes for both trays, standing it up and the rack with the
 red dragon alone (`--task rack_one`), and in 99 of 100 for the rack with both
 dragons. In a check of 5 episodes, the hand of two passed 1, its gap 3.5 to

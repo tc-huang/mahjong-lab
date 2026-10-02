@@ -273,31 +273,29 @@ Both share the scenes in `assets/scenes/lightbox/` and the layout in
 
 ### Tasks
 
-From easier to harder, by level. The task ids carry no level, so they stay
-put when the order changes. An episode ends when
-its success check passes or its time runs out. There are no rewards yet.
-L1 to L3, the reach tasks, hover the closed jaws over one tile without
-grasping it, to test telling the tiles apart.
+From easier to harder. An episode ends when its success check passes or its
+time runs out. There are no rewards yet. The reach tasks hover the closed
+jaws over one tile without grasping it, to test telling the tiles apart.
 
-| Level | Isaac Lab task id              | Goal                                                       | Scene                           | Time | Success check     | Newton scripted policy        |
-| ----- | ------------------------------ | ---------------------------------------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
-| L1    | `Mahjong-ReachSingle-SO101-v0` | hover over the 2 of dots, alone on the pad                 | `scene_reach_single.usda`       | 15 s | `tile_reached()`  | `reach --task single`         |
-| L2    | `Mahjong-ReachFixed-SO101-v0`  | of seven tiles, hover over the 2 of dots                   | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task fixed`          |
-| L3    | `Mahjong-ReachRandom-SO101-v0` | of seven tiles, hover over the one the instruction names   | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task random`         |
-| L4    | `Mahjong-TrayRound-SO101-v0`   | seat the red dragon in the round tray, at any yaw          | `scene.usda`, tray `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
-| L5    | `Mahjong-TrayRect-SO101-v0`    | seat the red dragon in the tile-shaped tray, turned to fit | `scene.usda`, tray `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
-| L6    | `Mahjong-Stand-SO101-v0`       | stand the red dragon up, glyph facing the arm              | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
-| L7    | `Mahjong-RackOne-SO101-v0`     | set the red dragon in the rack against the stop            | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
-| L8    | `Mahjong-RackTwo-SO101-v0`     | set the red dragon, then the green dragon, in the rack     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
+| Task        | Isaac Lab task id              | Goal                                                       | Scene                           | Time | Success check     | Newton scripted policy        |
+| ----------- | ------------------------------ | ---------------------------------------------------------- | ------------------------------- | ---- | ----------------- | ----------------------------- |
+| ReachSingle | `Mahjong-ReachSingle-SO101-v0` | hover over the 2 of dots, alone on the pad                 | `scene_reach_single.usda`       | 15 s | `tile_reached()`  | `reach --task single`         |
+| ReachFixed  | `Mahjong-ReachFixed-SO101-v0`  | of seven tiles, hover over the 2 of dots                   | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task fixed`          |
+| ReachRandom | `Mahjong-ReachRandom-SO101-v0` | of seven tiles, hover over the one the instruction names   | `scene_reach.usda`              | 15 s | `tile_reached()`  | `reach --task random`         |
+| TrayRound   | `Mahjong-TrayRound-SO101-v0`   | seat the red dragon in the round tray, at any yaw          | `scene.usda`, tray `round_5mm`  | 20 s | `tile_seated()`   | `pick_place --tray round_5mm` |
+| TrayRect    | `Mahjong-TrayRect-SO101-v0`    | seat the red dragon in the tile-shaped tray, turned to fit | `scene.usda`, tray `rect_5x3mm` | 20 s | `tile_seated()`   | `pick_place`                  |
+| Stand       | `Mahjong-Stand-SO101-v0`       | stand the red dragon up, glyph facing the arm              | `scene_stand.usda`              | 30 s | `tile_standing()` | `stand_tile`                  |
+| RackOne     | `Mahjong-RackOne-SO101-v0`     | set the red dragon in the rack against the stop            | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
+| RackTwo     | `Mahjong-RackTwo-SO101-v0`     | set the red dragon, then the green dragon, in the rack     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
 
 Tasks set aside for now are in `src/env/lightbox/isaaclab/shelved/` and are
 registered only when that package is imported; they need the tiles' faces
 read:
 
-| Level | Isaac Lab task id           | Goal                                                    | Scene                 | Time  | Newton scripted policy |
-| ----- | --------------------------- | ------------------------------------------------------- | --------------------- | ----- | ---------------------- |
-| L9    | `Mahjong-Pick-SO101-v0`     | of five tiles, set only the 2 of characters in the rack | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
-| L10   | `Mahjong-Sequence-SO101-v0` | set the 1, 2 and 3 of characters in the rack in order   | `scene_sequence.usda` | 130 s | `rack --task sequence` |
+| Task     | Isaac Lab task id           | Goal                                                    | Scene                 | Time  | Newton scripted policy |
+| -------- | --------------------------- | ------------------------------------------------------- | --------------------- | ----- | ---------------------- |
+| Pick     | `Mahjong-Pick-SO101-v0`     | of five tiles, set only the 2 of characters in the rack | `scene_pick.usda`     | 60 s  | `rack --task pick`     |
+| Sequence | `Mahjong-Sequence-SO101-v0` | set the 1, 2 and 3 of characters in the rack in order   | `scene_sequence.usda` | 130 s | `rack --task sequence` |
 
 Newton also has `hand`, which stands the red and green dragons up side by side
 on the pad (`scene_hand.usda`); it has no Isaac Lab task.
@@ -307,7 +305,8 @@ Until 2026-10-02 the ids carried a level, and so did the dataset folders
 `act_20261001_192334`'s training config, its wandb run and the folders in
 `outputs/eval/`, use those names: `Mahjong-L3a-TrayRound` and
 `Mahjong-Reach-Single`, for example, are now `Mahjong-TrayRound` and
-`Mahjong-ReachSingle`. The old L3a, L3b and L4 to L8 are now L4 to L10.
+`Mahjong-ReachSingle`. The old L3a, L3b, L4, L5 and L6 are TrayRound,
+TrayRect, Stand, RackOne and RackTwo; L7 and L8 are Pick and Sequence.
 
 ### Results
 
@@ -317,34 +316,34 @@ engine but with different solvers underneath: our own simulation
 MuJoCo-Warp. Both run in the local CPU image at seed 0, with the arm's STS3215
 servo model. Each cell is successful episodes over episodes run.
 
-| Level | Own simulation (Newton + MuJoCo C) | Isaac Lab (Newton + MuJoCo-Warp) |
-| ----- | ---------------------------------- | -------------------------------- |
-| L4    | 100/100                            | 0/4 (all 4 failed)               |
-| L5    | 100/100                            | 0/4 (all 4 failed)               |
-| L6    | 100/100                            | 0/4 (all 4 failed)               |
-| L7    | 100/100                            | 0/4 (all 4 failed)               |
-| L8    | 99/100                             | 0/4 (all 4 failed)               |
+| Task      | Own simulation (Newton + MuJoCo C) | Isaac Lab (Newton + MuJoCo-Warp) |
+| --------- | ---------------------------------- | -------------------------------- |
+| TrayRound | 100/100                            | 0/4 (all 4 failed)               |
+| TrayRect  | 100/100                            | 0/4 (all 4 failed)               |
+| Stand     | 100/100                            | 0/4 (all 4 failed)               |
+| RackOne   | 100/100                            | 0/4 (all 4 failed)               |
+| RackTwo   | 99/100                             | 0/4 (all 4 failed)               |
 
-- Our own simulation runs 100 episodes per level
-  (`scripts/benchmark_newton_levels.sh`), the tile placed at random each time.
+- Our own simulation runs 100 episodes per task
+  (`scripts/benchmark_newton_tasks.sh`), the tile placed at random each time.
 - Isaac Lab runs 4 parallel environments, one episode each, hence 4 episodes.
-  Every level failed all 4 the same way: once the jaws touch a tile resting in
+  Every task failed all 4 the same way: once the jaws touch a tile resting in
   the tray or on the pad, MuJoCo-Warp lets it sink through, so more episodes
   would not change the result. The investigation so far is in
   [the notes](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
 
 One episode of each in our own simulation's viewer, recorded with
-`scripts/record_newton_view.sh` from its "Isaac Lab" view, the Kit
-viewport's camera, and played 1.75 times faster in simulated time for L4
-and L5, 5 times for L6, 6 times for L7 and 10 times for L8:
+`scripts/record_newton_view.sh` from its "Isaac Lab" view, the Kit viewport's
+camera, and played 1.75 times faster in simulated time for TrayRound and
+TrayRect, 5 times for Stand, 6 times for RackOne and 10 times for RackTwo:
 
-| L4                                                                                   | L5                                                                                   |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| ![L4: the red dragon into the round tray](assets/media/mahjong_tray_round.webp)      | ![L5: the red dragon into the tile-shaped tray](assets/media/mahjong_tray_rect.webp) |
-| **L6**                                                                               | **L7**                                                                               |
-| ![L6: the red dragon stood up](assets/media/mahjong_stand.webp)                      | ![L7: the red dragon set in the rack](assets/media/mahjong_rack_one.webp)            |
-| **L8**                                                                               |                                                                                      |
-| ![L8: the red and green dragons set in the rack](assets/media/mahjong_rack_two.webp) |                                                                                      |
+| TrayRound                                                                                 | TrayRect                                                                                   |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![TrayRound: the red dragon into the round tray](assets/media/mahjong_tray_round.webp)    | ![TrayRect: the red dragon into the tile-shaped tray](assets/media/mahjong_tray_rect.webp) |
+| **Stand**                                                                                 | **RackOne**                                                                                |
+| ![Stand: the red dragon stood up](assets/media/mahjong_stand.webp)                        | ![RackOne: the red dragon set in the rack](assets/media/mahjong_rack_one.webp)             |
+| **RackTwo**                                                                               |                                                                                            |
+| ![RackTwo: the red and green dragons set in the rack](assets/media/mahjong_rack_two.webp) |                                                                                            |
 
 > [!NOTE]
 > On PhysX the Isaac Lab tasks have not been run since they became the set
@@ -352,7 +351,7 @@ and L5, 5 times for L6, 6 times for L7 and 10 times for L8:
 
 ### Dataset recording
 
-Each level's 60 successful episodes, recorded in Isaac Lab (PhysX, RTX
+Each task's 60 successful episodes, recorded in Isaac Lab (PhysX, RTX
 rendering) and converted to a LeRobot v3 dataset in
 `dataset/mahjong_isaac/<name>/` (`dataset/` is not in git). Run on
 2026-10-02 on a RunPod A40 (48 GB of VRAM, 7.65 CPU cores) through SkyPilot:
@@ -368,36 +367,37 @@ each. Isaac Lab's recorders (`ActionStateRecorderManagerCfg`) write each batch
 to HDF5, and `src/data/isaaclab_to_lerobot.py` appends it to the LeRobot
 dataset in the repository's uv environment (30 fps, `side_cam` and
 `gripper_cam` at 640×480) while the next batch records; the HDF5 is deleted
-once converted. One episode per level is kept as an example HDF5 (Isaac
+once converted. One episode per task is kept as an example HDF5 (Isaac
 Lab's layout, gzipped) in `dataset/mahjong_isaac/examples/`.
 
-| Level | Envs   | Batches | Succeeded / recorded | Total time | Raw HDF5 per batch    | LeRobot dataset                     | Example HDF5 |
-| ----- | ------ | ------- | -------------------- | ---------- | --------------------- | ----------------------------------- | ------------ |
-| L4    | 20, 10 | 4       | 70/70                | 30.7 min   | about 22 GB (20 envs) | 120 MB (60 episodes, 14,672 frames) | 224 MB       |
-| L5    | 20, 10 | 4       | 70/70                | 30.4 min   | about 22 GB (20 envs) | 117 MB (60 episodes, 14,672 frames) | 223 MB       |
-| L6    | 8      | 8       | 64/64                | 68.4 min   | about 19 GB           | 212 MB (60 episodes, 28,038 frames) | 375 MB       |
-| L7    | 5      | 13      | 62/65                | 109.9 min  | 11 to 17 GB           | 358 MB (60 episodes, 42,846 frames) | 508 MB       |
+| Task      | Envs   | Batches | Succeeded / recorded | Total time | Raw HDF5 per batch    | LeRobot dataset                     | Example HDF5 |
+| --------- | ------ | ------- | -------------------- | ---------- | --------------------- | ----------------------------------- | ------------ |
+| TrayRound | 20, 10 | 4       | 70/70                | 30.7 min   | about 22 GB (20 envs) | 120 MB (60 episodes, 14,672 frames) | 224 MB       |
+| TrayRect  | 20, 10 | 4       | 70/70                | 30.4 min   | about 22 GB (20 envs) | 117 MB (60 episodes, 14,672 frames) | 223 MB       |
+| Stand     | 8      | 8       | 64/64                | 68.4 min   | about 19 GB           | 212 MB (60 episodes, 28,038 frames) | 375 MB       |
+| RackOne   | 5      | 13      | 62/65                | 109.9 min  | 11 to 17 GB           | 358 MB (60 episodes, 42,846 frames) | 508 MB       |
 
 - The total time runs from `record_dataset.py`'s first batch until its last
   batch is converted, without provisioning or downloading. A batch of 20
   environments takes about 7.5 minutes: about 390 s of simulation, 25 s of
-  export and 25 s of Kit start-up. L6 and L7 batches take about 7 to 9
+  export and 25 s of Kit start-up. Stand and RackOne batches take about 7 to 9
   minutes.
-- L4 and L5 were first recorded for 50 episodes, in 3 batches of 20
-  environments, the third batch's 10 extra successes left out of the dataset;
-  with the target raised to 60, one more batch of 10 environments at seed 3
-  topped them up. Successes past 60 (4 in L6, 2 in L7) are left out too.
-- L7's 3 failed episodes are not in the dataset; why they failed has not been
-  looked into.
-- L8 was not recorded this time: its episodes are the longest and take the
+- TrayRound and TrayRect were first recorded for 50 episodes, in 3 batches of
+  20 environments, the third batch's 10 extra successes left out of the
+  dataset; with the target raised to 60, one more batch of 10 environments at
+  seed 3 topped them up. Successes past 60 (4 in Stand, 2 in RackOne) are left
+  out too.
+- RackOne's 3 failed episodes are not in the dataset; why they failed has not
+  been looked into.
+- RackTwo was not recorded this time: its episodes are the longest and take the
   most GPU memory per environment, so it would run about 3 environments at a
   time, for an estimated 4 hours or more.
 - The pod ran about 5 hours from provisioning (pilot included) to teardown,
   at $0.49 an hour for the A40: about $2.50.
 - GPU memory sets the number of environments: the recorders keep every step's
-  frames on the GPU until the episodes end, about 0.125 GB per environment
-  per simulated second. L4 at 20 environments peaked at 35.3 GB with the GPU
-  97% busy, so more environments would add little.
+  frames on the GPU until the episodes end, about 0.125 GB per environment per
+  simulated second. TrayRound at 20 environments peaked at 35.3 GB with the
+  GPU 97% busy, so more environments would add little.
 - Wall time per environment per simulated second: 5.3 s at 2 environments,
   3.3 s at 4 and 2.1 s at 20.
 - The raw HDF5 is uncompressed (`--no-hdf5_compression`): Isaac Lab's default
@@ -416,10 +416,10 @@ uv run lerobot-dataset-viz --repo-id local/tray_round \
 
 ### Training
 
-ACT, trained on the L4 dataset with `skypilot/train_act.yaml` on 2026-10-02
-on a RunPod RTX PRO 4500 Blackwell (32 GB of VRAM) through SkyPilot. It keeps
-the ACT preset of `scripts/train_lerobot.sh` (ResNet-18 backbone, 100-step
-chunks, batch 8) but stops at 50,000 steps:
+ACT, trained on the TrayRound dataset with `skypilot/train_act.yaml` on
+2026-10-02 on a RunPod RTX PRO 4500 Blackwell (32 GB of VRAM) through
+SkyPilot. It keeps the ACT preset of `scripts/train_lerobot.sh` (ResNet-18
+backbone, 100-step chunks, batch 8) but stops at 50,000 steps:
 
 ```sh
 sky launch -c act-mahjong --secret WANDB_API_KEY \
@@ -427,9 +427,9 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
   -i 30 --down skypilot/train_act.yaml
 ```
 
-| Level | Policy | Batch | Steps  | Epochs | Speed                       | Training time | Cluster time | Cost        | Final loss            |
-| ----- | ------ | ----- | ------ | ------ | --------------------------- | ------------- | ------------ | ----------- | --------------------- |
-| L4    | ACT    | 8     | 50,000 | 32.6   | 11.4 steps/s (91 samples/s) | 73.0 min      | 81.5 min     | about $0.98 | 0.044 (L1 loss 0.042) |
+| Task      | Policy | Batch | Steps  | Epochs | Speed                       | Training time | Cluster time | Cost        | Final loss            |
+| --------- | ------ | ----- | ------ | ------ | --------------------------- | ------------- | ------------ | ----------- | --------------------- |
+| TrayRound | ACT    | 8     | 50,000 | 32.6   | 11.4 steps/s (91 samples/s) | 73.0 min      | 81.5 min     | about $0.98 | 0.044 (L1 loss 0.042) |
 
 - Training time runs from the first step to the last checkpoint. Cluster time
   adds about 5.5 minutes before it (provisioning, syncing the workdir and
@@ -460,7 +460,7 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
 
 The checkpoint, rolled out on 2026-10-02 in the Isaac Lab task its dataset
 was recorded in (PhysX, RTX) with `skypilot/isaaclab/lab.sh eval`, seats the
-tile in 5 of 50 L4 episodes (10 %) with ACT's temporal ensembling. It
+tile in 5 of 50 TrayRound episodes (10 %) with ACT's temporal ensembling. It
 reaches the tile but grasps imprecisely: the jaws land on top of it or push
 it aside. The evaluation itself matches the recording: replaying the
 dataset's own actions through the same server, from the layouts they were

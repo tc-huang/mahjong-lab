@@ -72,8 +72,7 @@ in about 10 minutes; this is untested.
 
 ## Isaac Lab tasks
 
-From easier to harder. The ids carry no level, so they stay put when the
-order changes.
+From easier to harder.
 
 | Task id                        | Scene                           | Goal                                                         | Time |
 | ------------------------------ | ------------------------------- | ------------------------------------------------------------ | ---- |
@@ -187,8 +186,8 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 > RTX on a cloud GPU, [below](#on-a-cloud-gpu).
 
 On 2026-10-02, with an untrained ACT built from the features and stats of
-`dataset/so101_pick_place_sim`, `lerobot-eval` ran L5 with 2 environments at
-about 3.4 steps a second (Docker with 4 CPUs on the Mac in
+`dataset/so101_pick_place_sim`, `lerobot-eval` ran TrayRect with 2
+environments at about 3.4 steps a second (Docker with 4 CPUs on the Mac in
 [Compute](../../../README.md#compute)), 600 steps an episode.
 
 ### On a cloud GPU
@@ -267,7 +266,7 @@ RunPod A40 on 2026-10-02, ACT with temporal ensembling, over 100 steps:
   second control step's frames are observed, so `render_once_a_frame()`
   doubles it. Before that, 10 environments took 1.0 s a step.
 
-**Results.** L4 with `act_20261001_192334` (ACT, 50,000 steps on
+**Results.** TrayRound with `act_20261001_192334` (ACT, 50,000 steps on
 `dataset/mahjong_isaac/tray_round`), `lerobot-eval`'s seeds from 1000,
 on 2026-10-02:
 
@@ -326,7 +325,7 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 **Not tested yet:**
 
-- Any other task, or checkpoint: only L4 has a policy.
+- Any other task, or checkpoint: only TrayRound has a policy.
 - Replaying episodes 50 to 59, and the joints' drift without the reset
   step.
 - Sharing the frames through shared memory instead of the WebSocket, about

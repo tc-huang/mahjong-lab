@@ -45,7 +45,7 @@ uv run python src/data/sim_to_lerobot.py
 
 ## Isaac Lab 任務
 
-由易到難排列。task id 不含等級，順序調整時 id 不用跟著改。
+由易到難排列。
 
 | Task id                        | 場景                            | 內容                             | 時限 |
 | ------------------------------ | ------------------------------- | -------------------------------- | ---- |
@@ -129,7 +129,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 > [!WARNING]
 > 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，見[下文](#雲端-gpu)。
 
-2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 L5、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
+2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 TrayRect、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
 
 ### 雲端 GPU
 
@@ -166,7 +166,7 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 - 在 RunPod L40S 上，也就是下面那輪完整的評估（Kit、25 個環境）：`sim` 約 330 ms、`observe` 約 55 ms，是 A40 的一半；`outside` 約 485 ms，所以每步約 0.87 秒（每秒 29 個環境步）。client 把 `outside` 拆成約 220 ms 的傳輸加 server 編碼（round trip 約 610 ms 減掉 server 的 390 ms），以及約 255 ms 的 `caller`：WebSocket 每步傳 46 MB 的畫面，約每秒 200 MB；policy 每步要在 Kit 渲染用的同一張 GPU 上，對 50 張畫面跑 ACT 的 ResNet。`lerobot-eval` 錄前 10 個回合的影片時，`render` 每步再多 80 到 180 ms，重傳 client 手上已經有的畫面。
 - server 每個 client step 只渲染一次。Isaac Lab 不管有沒有相機要讀，每 `render_interval` 個 physics step 就渲染一次，而只有第二個 control step 的畫面會被觀測，所以 `render_once_a_frame()` 把它加倍。在這之前，10 個環境每步 1.0 秒。
 
-**結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/tray_round` 上訓練 50,000 步）跑 L4，`lerobot-eval` 的 seed 從 1000 開始：
+**結果**。2026-10-02 用 `act_20261001_192334`（ACT，在 `dataset/mahjong_isaac/tray_round` 上訓練 50,000 步）跑 TrayRound，`lerobot-eval` 的 seed 從 1000 開始：
 
 | Action chunk                                                              | GPU  | 回合          | 成功      |
 | ------------------------------------------------------------------------- | ---- | ------------- | --------- |
@@ -200,7 +200,7 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 **還沒測的部分**：
 
-- 其他任務或其他 checkpoint：只有 L4 有 policy。
+- 其他任務或其他 checkpoint：只有 TrayRound 有 policy。
 - 回放第 50 到 59 回合，以及排除 reset 那一步之後的關節漂移。
 - 改用 shared memory 而非 WebSocket 傳畫面，在 L40S 上每步約 220 ms；`render` 改由 client 用上一次的觀測回答，不經 server。
 - RTX 6000 Ada；更小的畫面（需要該尺寸的資料集和 policy），或與資料集不同的 RTX 設定。
