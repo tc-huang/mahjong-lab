@@ -36,7 +36,7 @@ def Xform "so101" (
             double optics_tilt_deg = -2.25
             string prim = "Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/optics"
             string source = "Vinmooog webcam, f from the listing, aperture from a calibration"
-            double webcam_mass_kg = 0.03
+            double webcam_mass_kg = 0.018
         }
     }
     prepend references = @upstream/newton_robotstudio_so101/usd_structured/so101.usda@
@@ -58,10 +58,10 @@ def Xform "so101" (
                             {
                                 over "camera_mount"
                                 {
-                                    point3f physics:centerOfMass = (-0.0045924964, 0.06838107, -0.015787836)
-                                    float3 physics:diagonalInertia = (0.000019354555, 0.000020045885, 0.000031677977)
-                                    float physics:mass = 0.05671342
-                                    quatf physics:principalAxes = (0.03565196, 0.707051, -0.7062232, -0.0075269407)
+                                    point3f physics:centerOfMass = (-0.004602062, 0.0664685, -0.015944356)
+                                    float3 physics:diagonalInertia = (0.000013968067, 0.000018191693, 0.000025410272)
+                                    float physics:mass = 0.044713423
+                                    quatf physics:principalAxes = (0.03475496, 0.7070538, -0.70625496, -0.00842554)
 
                                     over "wrist_roll_follower_so101_camera_mount" (
                                         active = false

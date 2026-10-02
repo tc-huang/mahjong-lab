@@ -131,10 +131,10 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 | 焦距                | 3.6 mm                 | 商品頁                                                         |
 | 感光元件            | 未公布                 |                                                                |
 | USD aperture        | 2.71 × 2.03 mm         | 2026-10-03 在 640 × 480 下實測：焦距 850 px，水平視角 41.25 度 |
-| 質量                | 30 g                   | 估計值，不含夾式底座和線材                                     |
+| 質量                | 18 g                   | 實際秤重，不含夾式底座                                         |
 | 鏡頭在 gripper 座標 | (-5.2, 68.3, -26.0) mm | 計算值                                                         |
 
-script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)出的視角；鏡頭的畸變和主點 (373, 214) 沒有模擬。`WEBCAM_MASS` 仍是猜測值，請在拆掉底座後秤重再更新。
+script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)出的視角；鏡頭的畸變和主點 (373, 214) 沒有模擬。
 
 ## 伺服馬達
 

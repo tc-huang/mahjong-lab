@@ -274,13 +274,12 @@ light box scenes sits at its origin.
 | Focal length    | 3.6 mm                 | listing                                                           |
 | Sensor          | not published          |                                                                   |
 | USD aperture    | 2.71 × 2.03 mm         | calibrated at 640 × 480 on 2026-10-03: 850 px, 41.25 degrees HFOV |
-| Mass            | 30 g                   | estimate, without the clip stand and cable                        |
+| Mass            | 18 g                   | weighed, without the clip stand                                   |
 | Lens in gripper | (-5.2, 68.3, -26.0) mm | computed                                                          |
 
 `WEBCAM_CAMERA` in the script holds the [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) field of
 view; the lens's distortion and its principal point, (373, 214), are not
-modelled. `WEBCAM_MASS` is still a guess: weigh the webcam without the stand
-and update it.
+modelled.
 
 ## Servos
 

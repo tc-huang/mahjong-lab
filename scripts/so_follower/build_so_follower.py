@@ -102,12 +102,13 @@ CRADLE = (np.array([-28.0, -0.1, 29.0]), np.array([12.4, 40.0, 61.6]))
 
 # Vinmooog 1080p webcam (Amazon ASIN B0BG1YJWFN), from the listing's drawing:
 # a 70 x 26 mm stadium, 23 mm deep with the lens. The lens bezel's 19 mm and
-# 3 mm, the body's 20 mm and the 30 g without stand and cable are estimates.
+# 3 mm and the body's 20 mm are estimates; the 18 g was weighed without the
+# clip stand.
 WEBCAM_BODY = (70.0, 26.0, 20.0)
 WEBCAM_BEZEL = (19.0, 3.0)  # diameter, protrusion from the front face
 WEBCAM_GLASS = 11.0
 WEBCAM_EDGE = 1.5  # rounding of the body's front and back edges
-WEBCAM_MASS = 0.030  # kg
+WEBCAM_MASS = 0.018  # kg
 # The listing gives f = 3.6 mm. The aperture gives the real webcam's
 # horizontal field of view at 640 x 480, 41.25 degrees, calibrated with
 # scripts/real/calibrate_camera.py (fx 850.3 px); its distortion and
