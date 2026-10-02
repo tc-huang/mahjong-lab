@@ -52,6 +52,46 @@
 
 Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
 
+### 牌面辨識的肉眼檢查
+
+L7、L8 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索。訓練 policy 之前，先把相機畫面縮成 policy 實際看到的大小，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。L3a 到 L6 只用紅中、青發，靠顏色就分得開，不需要這項檢查。L7、L8 的畫面還沒檢查過。
+
+LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
+
+| Policy     | 縮放後            | 前處理                                                  |
+| ---------- | ----------------- | ------------------------------------------------------- |
+| ACT        | 640 × 480，不縮放 | 無                                                      |
+| pi0、pi0.5 | 224 × 168         | `resize_with_pad_torch`，保持比例縮放後補邊到 224 × 224 |
+| SmolVLA    | 512 × 384         | `resize_with_pad`，保持比例縮放後補邊到 512 × 512       |
+
+**指令**
+
+1. 用 scripted policy 跑 L7，錄兩台相機的影片，再拉回本機：
+
+   ```sh
+   skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
+     --task Mahjong-L7-Pick-SO101-v0 --num_envs 4 --video_dir outputs/tile_check/l7
+   skypilot/isaaclab/lab.sh pull outputs/tile_check/l7 outputs/tile_check/l7
+   ```
+
+2. 取一幀縮成 policy 的大小，再用 nearest neighbor 放大 4 倍方便看。`side_cam` 取第 0 幀，五張牌都還在墊子上；`gripper_cam` 取夾爪接近牌、牌面還在畫面裡的那幀。SmolVLA 把 `224:168` 和 `896:672` 換成 `512:384` 和 `2048:1536`：
+
+   ```sh
+   ffmpeg -i outputs/tile_check/l7/env0_side_cam.mp4 \
+     -vf "select=eq(n\,0),scale=224:168:flags=bilinear,scale=896:672:flags=neighbor" \
+     -frames:v 1 outputs/tile_check/l7/env0_side_cam_224.png
+   ```
+
+3. 依結果決定下一步：
+
+   | 結果                                    | 下一步                                                                                             |
+   | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+   | 兩台相機都看得出是哪張牌                | 直接訓練                                                                                           |
+   | 勉強分得出，或只有 `gripper_cam` 分得出 | 比較各牌在 vision encoder 裡的 embedding 相似度，或做 linear probe；SmolVLA 預設凍結 VLM，特別需要 |
+   | 都分不出                                | 先調相機位置、提高解析度或裁切畫面，再重新檢查                                                     |
+
+- 以 L3b 資料集第 0 回合第 0 幀試過這個指令：紅中在墊子遠端的角落，`side_cam` 縮到 224 × 168 後牌面約 15 px 寬，只看得出一個紅色字形，筆畫已經糊掉。萬子之間只差上方一個字，在 `side_cam` 的 224 畫面裡大概分不出來，L7、L8 可能要靠 `gripper_cam`。
+
 ## 流程
 
 從 Isaac Lab 的 scripted policy 蒐集示範、訓練 policy、回到 Isaac Lab 評估，最後到實體手臂上測試。下面的大項依執行順序編號，每個子項各有一個段落，列出相關檔案與指令。
