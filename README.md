@@ -55,12 +55,12 @@ tiles, trays, the rack, the side camera), `scenes/` (the light box) and
 
 The mahjong light box code runs on these interpreters:
 
-| Code                                                                   | Interpreter                                                                                                                                                                                        |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/env/lightbox/`, `src/env/mahjong/`                                | Isaac Lab's venv, Python 3.12 (Isaac Lab requires `>=3.12,<3.13`), as `python -m env.<module>` with `PYTHONPATH=src`: the Docker image below on a CPU, `skypilot/isaaclab/lab.yaml` on a cloud GPU |
-| `scripts/` files with a PEP 723 header, such as `build_lightbox.py`    | `uv run scripts/<name>.py`, Python 3.13                                                                                                                                                            |
-| The other `scripts/*mahjong*.py`, `scripts/render_lightbox_blender.py` | Blender's bundled Python, or an isolated Python 3.13 environment from `scripts/requirements-mahjong.txt`; see [assets/objects/mahjong](assets/objects/mahjong/README.md)                           |
-| `scripts/render_replay_isaac_sim.py`                                   | Isaac Sim's `/isaac-sim/python.sh`, through `skypilot/render_replay.yaml`                                                                                                                          |
+| Code                                                                         | Interpreter                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/env/lightbox/`, `src/env/mahjong/`                                      | Isaac Lab's venv, Python 3.12 (Isaac Lab requires `>=3.12,<3.13`), as `python -m env.<module>` with `PYTHONPATH=src`: the Docker image below on a CPU, `skypilot/isaaclab/lab.yaml` on a cloud GPU |
+| `scripts/` files with a PEP 723 header, such as `lightbox/build_lightbox.py` | `uv run scripts/<folder>/<name>.py`, Python 3.13                                                                                                                                                   |
+| `scripts/mahjong/*.py`, `scripts/lightbox/render_lightbox_blender.py`        | Blender's bundled Python, or an isolated Python 3.13 environment from `scripts/mahjong/requirements-mahjong.txt`; see [assets/objects/mahjong](assets/objects/mahjong/README.md)                   |
+| `scripts/replay/render_replay_isaac_sim.py`                                  | Isaac Sim's `/isaac-sim/python.sh`, through `skypilot/render_replay.yaml`                                                                                                                          |
 
 ## Test locally with Docker (CPU, Newton)
 
@@ -325,7 +325,7 @@ servo model. Each cell is successful episodes over episodes run.
 | RackTwo   | 99/100                             | 0/4 (all 4 failed)               |
 
 - Our own simulation runs 100 episodes per task
-  (`scripts/benchmark_newton_tasks.sh`), the tile placed at random each time.
+  (`scripts/newton/benchmark_newton_tasks.sh`), the tile placed at random each time.
 - Isaac Lab runs 4 parallel environments, one episode each, hence 4 episodes.
   Every task failed all 4 the same way: once the jaws touch a tile resting in
   the tray or on the pad, MuJoCo-Warp lets it sink through, so more episodes
@@ -333,7 +333,7 @@ servo model. Each cell is successful episodes over episodes run.
   [the notes](src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
 
 One episode of each in our own simulation's viewer, recorded with
-`scripts/record_newton_view.sh` from its "Isaac Lab" view, the Kit viewport's
+`scripts/media/record_newton_view.sh` from its "Isaac Lab" view, the Kit viewport's
 camera, and played 1.75 times faster in simulated time for TrayRound and
 TrayRect, 5 times for Stand, 6 times for RackOne and 10 times for RackTwo:
 
@@ -493,7 +493,7 @@ and what is not tested yet are in
 | Rack             | `assets/objects/rack/`                                                             | STL and USD of the mahjong rack                                                                                              |
 | Scenes           | [`assets/scenes/lightbox/`](assets/scenes/lightbox/README.md)                      | the light box, the foam pad, and the scene USD of each task above                                                            |
 | Isaac Lab assets | `assets/scenes/lightbox/lab/`                                                      | wrappers of the static scenes (`env_open`, `env_rack`), the arm, the tiles and the trays, and `layout.json` per task         |
-| Build scripts    | [`scripts/`](scripts/README.md)                                                    | `rebuild_mahjong.py` (tiles), `build_trays.py`, `build_rack.py`, `build_lightbox.py`                                         |
+| Build scripts    | [`scripts/`](scripts/README.md)                                                    | `mahjong/rebuild_mahjong.py` (tiles), `lightbox/build_trays.py`, `lightbox/build_rack.py`, `lightbox/build_lightbox.py`      |
 | Isaac Lab tasks  | `src/env/lightbox/isaaclab/`                                                       | `__init__.py` registers them, `env_cfg.py` configures them, `terminations.py` checks success, `layout.py` reads the layout   |
 | Isaac Lab tools  | `src/env/lightbox/isaaclab/`                                                       | `scripted.py` runs the scripted policies and records video or datasets; `smoke.py` and `check_kinematics.py` check the scene |
 | Newton           | `src/env/lightbox/newton/`                                                         | `scene.py` (scene and viewer), the scripted policies, and `record_*.py` for recording                                        |

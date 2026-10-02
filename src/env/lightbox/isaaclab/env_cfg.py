@@ -49,7 +49,7 @@ JOINTS = (
 SIM_DT = 1 / 240
 DECIMATION = 4
 
-# The arm's MuJoCo actuators (SERVO in scripts/build_so_follower.py, the
+# The arm's MuJoCo actuators (SERVO in scripts/so_follower/build_so_follower.py, the
 # STS3215 12 V at LeRobot's P 16) as Isaac Lab PD drives: kp, the joint's
 # damping (the actuator has no kv), armature and the force range, half of it on
 # the gripper as LeRobot sets. MuJoCo's frictionloss (0.2 N m) has no match:

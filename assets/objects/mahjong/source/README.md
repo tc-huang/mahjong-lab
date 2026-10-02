@@ -4,7 +4,7 @@ English | [繁體中文](README_zh_hant.md)
 
 `Mahjong_eg_TW.jpg.part-a`, `part-b` and `part-c` are consecutive pieces of
 one original JPEG, not re-encoded or otherwise changed. The split keeps each
-file under the repository's 1 MiB limit. `scripts/extract_mahjong_faces.py`
+file under the repository's 1 MiB limit. `scripts/mahjong/extract_mahjong_faces.py`
 joins a, b and c in memory and checks the full SHA-256 before using them, so
 it needs no network and no file in `/private/tmp`.
 

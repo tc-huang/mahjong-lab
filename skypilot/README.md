@@ -40,11 +40,11 @@ These run on a private copy of NVIDIA's Isaac Lab image, built from
 image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
 graphics libraries.
 
-| Task                 | Runs                                                                          | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                                      | Guide                                             |
-| -------------------- | ----------------------------------------------------------------------------- | ----------- | ---------------------------------- | -------- | --------- | ------------------------------------------- | ------------------------------------------------- |
-| `isaac/task.yaml`    | Isaac Lab 2.3.2's own RSL-RL training, Isaac Sim 5.1                          | `2.3.2`     | RTX 5090, RTX PRO 4500, L40S       | $1.20    | 10 min    | `SKYPILOT_DOCKER_PASSWORD`, `WANDB_API_KEY` | [isaac](isaac/README.md)                          |
-| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`    | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | [src/env/lightbox](../src/env/lightbox/README.md) |
-| `render_replay.yaml` | `scripts/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | the comments at the top of the file               |
+| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                                      | Guide                                             |
+| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | ------------------------------------------- | ------------------------------------------------- |
+| `isaac/task.yaml`    | Isaac Lab 2.3.2's own RSL-RL training, Isaac Sim 5.1                                 | `2.3.2`     | RTX 5090, RTX PRO 4500, L40S       | $1.20    | 10 min    | `SKYPILOT_DOCKER_PASSWORD`, `WANDB_API_KEY` | [isaac](isaac/README.md)                          |
+| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | [src/env/lightbox](../src/env/lightbox/README.md) |
+| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | the comments at the top of the file               |
 
 `isaac/` and `isaaclab/` differ in where Isaac Lab comes from. `isaac/` runs
 the Isaac Lab 2.3.2 that ships in the image, at `/workspace/isaaclab`.

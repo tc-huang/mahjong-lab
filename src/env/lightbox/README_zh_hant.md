@@ -11,7 +11,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
 
-所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton_view.sh`、`scripts/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
+所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!WARNING]
 > 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/README_zh_hant.md#影響)一節。
@@ -26,17 +26,17 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `env.lightbox.newton.hand`                                                 | 把兩張牌並排立起來，組成手牌                                       |
 | `env.lightbox.newton.rack`                                                 | 把牌立進牌架；`--task rack_one`、`rack`、`pick` 或 `sequence`      |
 | `env.lightbox.newton.record_pick_place`、`env.lightbox.newton.record_rack` | 錄製 episode，給 `src/data/sim_to_lerobot.py` 轉成 LeRobot dataset |
-| `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/build_replay_stage.py` 重播              |
+| `env.lightbox.newton.record`                                               | 錄製剛體姿勢，給 `scripts/replay/build_replay_stage.py` 重播       |
 
-每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`scripts/newton_view.sh <name>` 會啟動這些 viewer。
+每個 policy 模組預設會開啟 viewer，加上 `--headless` 則改跑有成績的 episode；各 policy 的做法和結果見 [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README_zh_hant.md)。`scripts/newton/newton_view.sh <name>` 會啟動這些 viewer。
 
 ### 錄製 LeRobot dataset
 
-`scripts/record_pick_place.sh` 以 30 Hz 執行 scripted pick-and-place policy，把每個 episode 連同兩台相機的影像，以弧度為單位存成 `.npz` 放到 `dataset/sim_raw/pick_place`。接著 `src/data/sim_to_lerobot.py` 在主機上把它們轉成本機的 LeRobot dataset，放在 `dataset/so101_pick_place_sim`，並換成 SO-101 follower 的單位：手臂用度，gripper 用 0 到 100。`dataset/` 列在 gitignore 裡，不會推到 Hub。
+`scripts/newton/record_pick_place.sh` 以 30 Hz 執行 scripted pick-and-place policy，把每個 episode 連同兩台相機的影像，以弧度為單位存成 `.npz` 放到 `dataset/sim_raw/pick_place`。接著 `src/data/sim_to_lerobot.py` 在主機上把它們轉成本機的 LeRobot dataset，放在 `dataset/so101_pick_place_sim`，並換成 SO-101 follower 的單位：手臂用度，gripper 用 0 到 100。`dataset/` 列在 gitignore 裡，不會推到 Hub。
 
 ```
 for s in 0 1 2 3 4; do
-  scripts/record_pick_place.sh --episodes 10 --seed "$s" &
+  scripts/newton/record_pick_place.sh --episodes 10 --seed "$s" &
 done; wait
 uv run python src/data/sim_to_lerobot.py
 ```
@@ -68,7 +68,7 @@ uv run python src/data/sim_to_lerobot.py
 - import `env.lightbox.isaaclab` 時就會註冊上面的任務；import `env.lightbox.isaaclab.shelved` 會連擱置的任務一起註冊。
 - 時間到，或任務的成功判定通過時，回合就結束。`terminations.py` 是把 Newton 範例的判定（`tile_reached()`、`tile_seated()`、`tile_standing()`、`tiles_in_rack()`）改寫成 torch 的批次版本。目前還沒有 reward；reset 會把牌和托盤放回場景原本的位置。
 - 托盤任務把托盤 spawn 成 kinematic rigid body（`lab/tray_<variant>.usda`），runner 可以每回合移動它。
-- 資產和配置由 `scripts/build_lightbox.py` 產生到 `assets/scenes/lightbox/lab/`（`build_lab()`），不要手改。
+- 資產和配置由 `scripts/lightbox/build_lightbox.py` 產生到 `assets/scenes/lightbox/lab/`（`build_lab()`），不要手改。
 - Action 是 6 個關節的絕對位置目標，順序是 `shoulder_pan` 到 `gripper`；控制 60 Hz、物理 240 Hz，和 `newton/` 的模組相同。
 
 ## 選項
@@ -210,17 +210,17 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 以下三個工具把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照。它們只做比對，不會修改相機或場景。
 
-| 工具                          | 執行環境                            | 用途                                                                         |
-| ----------------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `scripts/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參                            |
-| `scripts/compare_camera.py`   | uv，依 PEP 723 標頭                 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
-| `env.lightbox.real.hold_pose` | repository 的 uv 專案，需要 LeRobot | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
+| 工具                               | 執行環境                            | 用途                                                                         |
+| ---------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| `scripts/real/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參                            |
+| `scripts/real/compare_camera.py`   | uv，依 PEP 723 標頭                 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
+| `env.lightbox.real.hold_pose`      | repository 的 uv 專案，需要 LeRobot | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
 
 **1. 內參，每台相機做一次。** 以 100 % 比例列印圖樣，固定在平整的板子上，再量一格的邊長。先設定好相機的對焦，因為內參只在量測時的對焦下成立；兩個 script 都不會設定對焦或曝光。
 
 ```sh
-uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
-uv run scripts/calibrate_camera.py capture --camera 0 \
+uv run scripts/real/calibrate_camera.py pattern outputs/chessboard.svg
+uv run scripts/real/calibrate_camera.py capture --camera 0 \
   --out outputs/camera_calib/side_cam --square-mm 24.0
 ```
 
@@ -229,7 +229,7 @@ uv run scripts/calibrate_camera.py capture --camera 0 \
 **2. `side_cam`。** 把場景擺成和參考幀相同，再移動實體 C920，直到墊子、牌架和牆面對齊：
 
 ```sh
-uv run scripts/compare_camera.py --camera 0 --key side_cam \
+uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
   --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
 ```
@@ -242,7 +242,7 @@ uv run scripts/compare_camera.py --camera 0 --key side_cam \
 PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
-uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
   --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 ```

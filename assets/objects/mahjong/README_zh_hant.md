@@ -14,7 +14,7 @@
 
 來源：[OpenUSD 材質規格](https://openusd.org/dev/spec_usdpreviewsurface.html)、[glTF 2.0 規格](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)，可靠度第 1 級，官方規格；限制：相同參數不保證各渲染器呈現完全相同的光澤。
 
-背面採使用者選定的 G 色 sRGB `#6A8F50`，由前版 `#59833C` 的 sRGB 通道混入 10% 白色得到。這是數位色彩調整，不是實物顏料配方。牌面為白色 `#F3F3F1`，字漆綠色維持 `#354F30`。USD / Blender shader 使用轉換後的 linear RGB。色碼是未經校色的近似設計值，並非業界統一色碼。所有正式色彩定義集中於 `scripts/mahjong_config.py`。
+背面採使用者選定的 G 色 sRGB `#6A8F50`，由前版 `#59833C` 的 sRGB 通道混入 10% 白色得到。這是數位色彩調整，不是實物顏料配方。牌面為白色 `#F3F3F1`，字漆綠色維持 `#354F30`。USD / Blender shader 使用轉換後的 linear RGB。色碼是未經校色的近似設計值，並非業界統一色碼。所有正式色彩定義集中於 `scripts/mahjong/mahjong_config.py`。
 
 來源：[維基百科麻雀牌尺寸表](https://zh.wikipedia.org/zh-tw/麻雀牌)，可靠度第 3 級，百科彙整；限制：不同製造商的號數與尺寸可能不同，本資產固定採 29 × 22 × 17 mm。
 
@@ -83,7 +83,7 @@ tile_cfg = RigidObjectCfg(
 重用本專案既有 `isaaclab3-newton-cpu:c9f9e22` 映像：
 
 ```sh
-bash scripts/newton_view.sh mahjong
+bash scripts/newton/newton_view.sh mahjong
 ```
 
 開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-newton-view`。
@@ -94,7 +94,7 @@ bash scripts/newton_view.sh mahjong
 
 ## 重建與檢查
 
-使用既有隔離 Python 3.13 環境，套件版本記錄於 `scripts/requirements-mahjong.txt`，
+使用既有隔離 Python 3.13 環境，套件版本記錄於 `scripts/mahjong/requirements-mahjong.txt`，
 另需既有 Blender 5.2.0、含 OpenUSD `pxr` 的 Python 與 zstd 1.5.7。
 入口不會下載素材、安裝套件、啟動 Docker 服務或修改系統環境。
 本次使用 `main/.venv` 的 Python 3.13.13（當時根專案仍是 3.13，之後已改為 3.12）與 Blender 內建 Python。
@@ -104,7 +104,7 @@ bash scripts/newton_view.sh mahjong
 完整流程約 2～5 分鐘，Blender 限定 2 CPU。執行前依環境的 Confirmation Gate 確認。
 
 ```sh
-python scripts/rebuild_mahjong.py \
+python scripts/mahjong/rebuild_mahjong.py \
   --blender /opt/homebrew/bin/blender \
   --usd-python /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
 ```
@@ -138,7 +138,7 @@ python scripts/rebuild_mahjong.py \
 
 ```sh
 /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 \
-  scripts/check_mahjong_rebuild.py \
+  scripts/mahjong/check_mahjong_rebuild.py \
   --reference assets/objects/mahjong --rebuilt /absolute/path/to/empty-output
 ```
 

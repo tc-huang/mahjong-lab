@@ -44,7 +44,7 @@ USD、Blender、Viser 各自接入對應的粗糙度資料。Newton 預覽另補
 
 背面採用 G 色 `#6A8F50`，以帶白感的綠色呈現牌背，搭配偏白牌面與較深的字漆。背色和綠字漆使用獨立參數，讓牌身外觀與圖案辨識度可以分別控制。
 
-目前色彩集中定義於 repository 的 `scripts/mahjong_config.py`：
+目前色彩集中定義於 repository 的 `scripts/mahjong/mahjong_config.py`：
 
 - 白色牌面：`#F3F3F1`。
 - 綠色背面 G：`#6A8F50`。
@@ -76,7 +76,7 @@ Newton XPBD + Viser 的 Docker CPU 預覽用於快速檢查擺放、落地和瀏
 
 正式重建的來源與程式均保存在 repository 中，不依賴私人暫存路徑。被 USD／Blender 引用的檔案是成品依賴，搬移與保存時必須維持完整結構。
 
-repository 的 `scripts/rebuild_mahjong.py` 串接離線擷取、凹刻生成、資產輸出、光澤預覽與檢查。中間網格使用本次專用臨時目錄並自動清理；指定 `--output` 可在獨立目錄重建，設計紀錄與授權亦隨輸出保留。所需環境與實際指令見 [README 的重建章節](README_zh_hant.md#重建與檢查)。
+repository 的 `scripts/mahjong/rebuild_mahjong.py` 串接離線擷取、凹刻生成、資產輸出、光澤預覽與檢查。中間網格使用本次專用臨時目錄並自動清理；指定 `--output` 可在獨立目錄重建，設計紀錄與授權亦隨輸出保留。所需環境與實際指令見 [README 的重建章節](README_zh_hant.md#重建與檢查)。
 
 重製目標是相同的貼圖內容、幾何、材質、尺寸、碰撞與牌數，不要求 USD／Blender 二進位檔逐位元一致，因為內部識別資料可能改變。
 

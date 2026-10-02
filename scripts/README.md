@@ -6,18 +6,21 @@ Standalone tools, run from the repository root. They share no imports with
 `src/`, and they run on different interpreters:
 
 - **uv**: files with a PEP 723 header (`# /// script`), as
-  `uv run scripts/<name>.py`, Python 3.13. uv installs what the header lists.
-- **Blender**: `blender --background --factory-startup --python scripts/<name>.py`.
+  `uv run scripts/<folder>/<name>.py`, Python 3.13. uv installs what the header
+  lists.
+- **Blender**: `blender --background --factory-startup --python scripts/<folder>/<name>.py`.
 - **mahjong env**: an existing isolated Python 3.13 environment with
-  `requirements-mahjong.txt`.
+  `mahjong/requirements-mahjong.txt`.
 - **`pxr` Python**: a Python with OpenUSD's `pxr`, such as Blender's bundled
   Python.
 - **Isaac Sim**: `/isaac-sim/python.sh`, inside the Isaac Sim container.
 - **host**: shell scripts, on the host with Docker or ffmpeg.
 
-The guide named in each table explains when and how to run each script.
+Each section's scripts are in the folder its heading names; only
+`train_lerobot.sh` is in `scripts/` itself. The guide named in each table
+explains when and how to run each script.
 
-## SO follower arm
+## SO follower arm: `so_follower/`
 
 Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
 
@@ -27,7 +30,7 @@ Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
 | `build_so_follower.py` | uv      | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
 | `check_so_follower.py` | uv      | re-measures the upstream meshes and checks how the mount and webcam fit      |
 
-## Light box scenes and their objects
+## Light box scenes and their objects: `lightbox/`
 
 Guide: [assets/scenes/lightbox](../assets/scenes/lightbox/README.md).
 
@@ -40,7 +43,7 @@ Guide: [assets/scenes/lightbox](../assets/scenes/lightbox/README.md).
 | `build_lightbox.py`          | uv      | builds the light box, the foam pad, and the scenes and previews that use them |
 | `render_lightbox_blender.py` | Blender | renders color-true previews of the scenes with Cycles                         |
 
-## Mahjong tiles
+## Mahjong tiles: `mahjong/`
 
 Guide: [assets/objects/mahjong](../assets/objects/mahjong/README.md), section
 "Rebuilding and checking". `rebuild_mahjong.py` runs the whole pipeline; the
@@ -63,37 +66,38 @@ other scripts are its steps.
 | `mahjong_recess_mesh.py`    | (module)     | joins the recessed patches to the tile bodies, in Blender         |
 | `requirements-mahjong.txt`  |              | the mahjong env's package versions                                |
 
-## Newton viewers, recording and training
+## Newton viewers and benchmarks: `newton/`
 
-| Script                       | Runs on   | Does                                                                          | Guide                                                                            |
-| ---------------------------- | --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `newton_view.sh`             | host      | starts a light box or mahjong viewer in the Newton CPU image                  | [src/env/lightbox](../src/env/lightbox/README.md)                                |
-| `record_pick_place.sh`       | host      | records scripted pick-and-place episodes in the Newton CPU image              | [src/env/lightbox](../src/env/lightbox/README.md)                                |
-| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD                                 | [src/env/lightbox](../src/env/lightbox/README.md)                                |
-| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                                                  | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                    |
-| `replay_to_usdz.py`          | uv        | packages that bundle as USDZ for AR Quick Look                                | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#43-ar-預覽實驗中) |
-| `train_lerobot.sh`           | host      | trains a LeRobot ACT or PI0 policy on a local dataset                         | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset)            |
-| `benchmark_newton_tasks.sh`  | host      | runs every unshelved task's scripted policy headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)              |
-| `plot_tray_place.py`         | uv        | plots an TrayRect episode's tile height on MuJoCo C and MuJoCo-Warp           | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)              |
+| Script                      | Runs on | Does                                                                          | Guide                                                               |
+| --------------------------- | ------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `newton_view.sh`            | host    | starts a light box or mahjong viewer in the Newton CPU image                  | [src/env/lightbox](../src/env/lightbox/README.md)                   |
+| `record_pick_place.sh`      | host    | records scripted pick-and-place episodes in the Newton CPU image              | [src/env/lightbox](../src/env/lightbox/README.md)                   |
+| `benchmark_newton_tasks.sh` | host    | runs every unshelved task's scripted policy headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
+| `plot_tray_place.py`        | uv      | plots an TrayRect episode's tile height on MuJoCo C and MuJoCo-Warp           | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
 
-## Real arm
+## Replays: `replay/`
 
-Guide: [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only).
+| Script                       | Runs on   | Does                                           | Guide                                                                            |
+| ---------------------------- | --------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD  | [src/env/lightbox](../src/env/lightbox/README.md)                                |
+| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                   | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                    |
+| `replay_to_usdz.py`          | uv        | packages that bundle as USDZ for AR Quick Look | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#43-ar-預覽實驗中) |
 
-| Script                | Runs on | Does                                                                      |
-| --------------------- | ------- | ------------------------------------------------------------------------- |
-| `so_follower_zero.py` | uv      | prints the simulated arm's zero pose; centres a LeRobot calibration on it |
+## Training
 
-## Real cameras
+| Script             | Runs on | Does                                                  | Guide                                                                 |
+| ------------------ | ------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 
-Guide: [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras).
+## Real arm and cameras: `real/`
 
-| Script                | Runs on | Does                                                                      |
-| --------------------- | ------- | ------------------------------------------------------------------------- |
-| `calibrate_camera.py` | uv      | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480    |
-| `compare_camera.py`   | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens |
+| Script                | Runs on | Does                                                                      | Guide                                                                                                  |
+| --------------------- | ------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `so_follower_zero.py` | uv      | prints the simulated arm's zero pose; centres a LeRobot calibration on it | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
+| `calibrate_camera.py` | uv      | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480    | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
+| `compare_camera.py`   | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 
-## README GIFs
+## README GIFs: `media/`
 
 Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
 

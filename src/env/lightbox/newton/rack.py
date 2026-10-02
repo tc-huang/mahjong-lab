@@ -1,7 +1,7 @@
 """Scripted policy that sets two mahjong tiles up in the rack as a hand.
 
 assets/scenes/lightbox/scene_rack.usda has a red dragon, a green dragon and the rack
-from scripts/build_rack.py just off the foam pad's near edge. Each episode
+from scripts/lightbox/build_rack.py just off the foam pad's near edge. Each episode
 drops both tiles face up at random on the reachable part of the pad. For each
 tile in the order of the scene's tile_rack customLayerData, left to right as
 seen from the arm, the policy:

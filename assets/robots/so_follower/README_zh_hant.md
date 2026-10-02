@@ -2,14 +2,14 @@
 
 [English](README.md) | 繁體中文
 
-實體手臂是 SO-100 follower，使用 12 V 的 STS3215 伺服馬達，手腕上用 The Robot Studio 為這台 webcam 設計的支架裝了一台 Vinmooog 1080p webcam。`so_follower_12v_vinmooog.usda` 以 newton-assets 的 SO-101 USD 模擬它，`scripts/build_lightbox.py` 產生的每個燈箱場景都用它。
+實體手臂是 SO-100 follower，使用 12 V 的 STS3215 伺服馬達，手腕上用 The Robot Studio 為這台 webcam 設計的支架裝了一台 Vinmooog 1080p webcam。`so_follower_12v_vinmooog.usda` 以 newton-assets 的 SO-101 USD 模擬它，`scripts/lightbox/build_lightbox.py` 產生的每個燈箱場景都用它。
 
 目錄依 LeRobot 的 `so_follower` 命名：`so100_follower` 和 `so101_follower` 兩個 type 背後是同一個 robot class。檔名標出變體：伺服馬達版本和腕部相機。兩代 follower 的運動學相同，伺服參數則跟著馬達版本走；見 [SO-100 和 SO-101](#so-100-和-so-101)。
 
 ```
-uv run scripts/fetch_so_arm.py        # the two upstream inputs, ~7 MB
-uv run scripts/build_so_follower.py   # the generated files below
-uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
+uv run scripts/so_follower/fetch_so_arm.py        # the two upstream inputs, ~7 MB
+uv run scripts/so_follower/build_so_follower.py   # the generated files below
+uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
 ```
 
 載入任何場景之前，都要先跑前兩行：手臂引用了抓下來的 `so101.usda`，而支架的 mesh 是 build 出來的，沒有 commit。
@@ -22,7 +22,7 @@ uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
 | `upstream/sources.toml`         | 兩個上游輸入，各自釘在特定 commit                                                        | 是       |
 | `upstream/<name>/`              | 抓下來的輸入                                                                             | 否       |
 
-抓下來的檔案不 commit：大多數 mesh 超過 `check-added-large-files` 的 1 MiB 上限。`scripts/fetch_so_arm.py` 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS 物件則和 pointer 裡的 SHA-256 比對，所以抓下來的每個檔案都和上游逐 byte 相同。只有在 `sources.toml` 裡對應的項目改變，或加上 `--force` 時，才會重新下載該目錄。每個抓下來的目錄也會有一個 `.source.json`，記錄它是用哪個項目抓的。
+抓下來的檔案不 commit：大多數 mesh 超過 `check-added-large-files` 的 1 MiB 上限。`scripts/so_follower/fetch_so_arm.py` 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS 物件則和 pointer 裡的 SHA-256 比對，所以抓下來的每個檔案都和上游逐 byte 相同。只有在 `sources.toml` 裡對應的項目改變，或加上 `--force` 時，才會重新下載該目錄。每個抓下來的目錄也會有一個 `.source.json`，記錄它是用哪個項目抓的。
 
 ## 這裡使用的模型
 
@@ -54,7 +54,7 @@ uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
 5. **上下顛倒。** 托架其中一側壁留有缺口給夾式底座的頸部通過，在上游的組裝方式裡這決定了 webcam 的 roll。這裡拆掉了夾式底座，webcam 繞鏡頭轉 180 度裝入，所以夾爪會出現在畫面下方（擁有者的實際配置）。
 6. **放進模擬。** 支架和 webcam 掛在 `camera_mount` 底下，它原本就有連到 `gripper` 的 fixed joint。質量是 100 % 填充的列印支架，加上視為均勻長方體的 webcam；collider 則是 webcam、托架、固定片，以及兩者之間的支架臂各一個 box。
 
-`scripts/check_so_follower.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
+`scripts/so_follower/check_so_follower.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
 
 ### 支架
 
@@ -91,7 +91,7 @@ uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
 
 ## 伺服馬達
 
-六顆伺服馬達是 Feetech STS3215 的 12 V 版本，由 LeRobot 0.6.1 的 `so_follower` 以預設值驅動：position mode，P 16、I 0、D 32，gripper 的 `Max_Torque_Limit` 為 1000 中的 500。`scripts/build_so_follower.py` 裡的 `SERVO` 和 `GRIPPER_TORQUE_FRACTION` 會用下列數值覆蓋 `so101.usda` 的 actuator 和關節：
+六顆伺服馬達是 Feetech STS3215 的 12 V 版本，由 LeRobot 0.6.1 的 `so_follower` 以預設值驅動：position mode，P 16、I 0、D 32，gripper 的 `Max_Torque_Limit` 為 1000 中的 500。`scripts/so_follower/build_so_follower.py` 裡的 `SERVO` 和 `GRIPPER_TORQUE_FRACTION` 會用下列數值覆蓋 `so101.usda` 的 actuator 和關節：
 
 | 參數               | 數值             | 設定位置                     | 由 m1 算出                                                             |
 | ------------------ | ---------------- | ---------------------------- | ---------------------------------------------------------------------- |
@@ -182,7 +182,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 | `nvidia_workshop_so101`             | [Sim-to-Real-SO-101-Workshop `assets/usd`](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/tree/ce807d99724cb65671abec01f908a2fcb4a6eab7/source/sim_to_real_so101/assets/usd)                    | NVIDIA           | USD        | 否   |
 | `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        | 是   |
 
-最後一項不是機器人模型，而是 `scripts/build_so_follower.py` 裝到 `newton_robotstudio_so101` 上的腕部支架。SO-101 是 SO-100 的後繼型號；The Robot Studio 已把 SO-100 的文件標為 deprecated。
+最後一項不是機器人模型，而是 `scripts/so_follower/build_so_follower.py` 裝到 `newton_robotstudio_so101` 上的腕部支架。SO-101 是 SO-100 的後繼型號；The Robot Studio 已把 SO-100 的文件標為 deprecated。
 
 ### SO-100 和 SO-101
 
@@ -264,5 +264,5 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 
 1. 選定新的上游 commit，並閱讀它的 changelog 或 commit 歷史。
 2. 把 `upstream/sources.toml` 裡的 `commit` 換成完整 40 字元的 SHA。
-3. 執行 `uv run scripts/fetch_so_arm.py <name>`，它只會重新下載那個目錄。
-4. 用 `scripts/build_so_follower.py` 和 `scripts/check_so_follower.py` 重新建置並檢查手臂，也重新確認[注意事項](#注意事項)，因為那裡的 ⚠ 描述的是釘住的 commit。
+3. 執行 `uv run scripts/so_follower/fetch_so_arm.py <name>`，它只會重新下載那個目錄。
+4. 用 `scripts/so_follower/build_so_follower.py` 和 `scripts/so_follower/check_so_follower.py` 重新建置並檢查手臂，也重新確認[注意事項](#注意事項)，因為那裡的 ⚠ 描述的是釘住的 commit。

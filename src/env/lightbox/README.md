@@ -19,7 +19,7 @@ how they were solved, and open questions:
 
 Everything runs as a module from the repository root with `PYTHONPATH=src`, in
 Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
-`scripts/newton_view.sh`, `scripts/record_pick_place.sh` and
+`scripts/newton/newton_view.sh`, `scripts/newton/record_pick_place.sh` and
 `skypilot/isaaclab/lab.sh` set this up.
 
 > [!WARNING]
@@ -39,16 +39,16 @@ Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 | `env.lightbox.newton.hand`                                                 | stand two tiles up side by side as a hand                                       |
 | `env.lightbox.newton.rack`                                                 | set tiles up in the rack; `--task rack_one`, `rack`, `pick` or `sequence`       |
 | `env.lightbox.newton.record_pick_place`, `env.lightbox.newton.record_rack` | record episodes for `src/data/sim_to_lerobot.py` to turn into a LeRobot dataset |
-| `env.lightbox.newton.record`                                               | record rigid body poses for `scripts/build_replay_stage.py` to replay           |
+| `env.lightbox.newton.record`                                               | record rigid body poses for `scripts/replay/build_replay_stage.py` to replay    |
 
 Each policy module opens a viewer by default and runs scored episodes with
 `--headless`; [`assets/scenes/lightbox`](../../../assets/scenes/lightbox/README.md) describes
-each policy and its results. `scripts/newton_view.sh <name>` starts the
+each policy and its results. `scripts/newton/newton_view.sh <name>` starts the
 viewers.
 
 ### Recording a LeRobot dataset
 
-`scripts/record_pick_place.sh` runs the scripted pick-and-place policy at 30 Hz and
+`scripts/newton/record_pick_place.sh` runs the scripted pick-and-place policy at 30 Hz and
 saves each episode, with both camera images, to `dataset/sim_raw/pick_place`
 as an `.npz` in radians. `src/data/sim_to_lerobot.py` then converts them on the
 host into a local LeRobot dataset in `dataset/so101_pick_place_sim`, in the
@@ -57,7 +57,7 @@ SO-101 follower's units: degrees for the arm and 0 to 100 for the gripper.
 
 ```
 for s in 0 1 2 3 4; do
-  scripts/record_pick_place.sh --episodes 10 --seed "$s" &
+  scripts/newton/record_pick_place.sh --episodes 10 --seed "$s" &
 done; wait
 uv run python src/data/sim_to_lerobot.py
 ```
@@ -101,7 +101,7 @@ Set aside for now, in `isaaclab/shelved/`: they need the tiles' faces read.
   has them.
 - The tray tasks spawn the tray as a kinematic rigid body
   (`lab/tray_<variant>.usda`), so a runner can move it per episode.
-- `scripts/build_lightbox.py` writes the assets and the layout to
+- `scripts/lightbox/build_lightbox.py` writes the assets and the layout to
   `assets/scenes/lightbox/lab/` (`build_lab()`); do not edit them by hand.
 - The action is the six joints' absolute position targets, in the order
   `shoulder_pan` to `gripper`. Control runs at 60 Hz and physics at 240 Hz, as
@@ -342,11 +342,11 @@ Three tools set the real `side_cam` and `gripper_cam` against the frames the
 simulator rendered for them. They only compare: neither the cameras nor the
 scene change.
 
-| Tool                          | Runs in                                  | Does                                                                                               |
-| ----------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `scripts/calibrate_camera.py` | uv, from its PEP 723 header              | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480                             |
-| `scripts/compare_camera.py`   | uv, from its PEP 723 header              | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
-| `env.lightbox.real.hold_pose` | the repository's uv project, for LeRobot | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
+| Tool                               | Runs in                                  | Does                                                                                               |
+| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `scripts/real/calibrate_camera.py` | uv, from its PEP 723 header              | writes an A4 chessboard; calibrates a webcam's intrinsics at 640 x 480                             |
+| `scripts/real/compare_camera.py`   | uv, from its PEP 723 header              | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
+| `env.lightbox.real.hold_pose`      | the repository's uv project, for LeRobot | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
 
 **1. Intrinsics, once per camera.** Print the pattern at 100 % scale, fix it to
 something flat, and measure a square; set the camera's focus first, as the
@@ -354,8 +354,8 @@ intrinsics hold only at the focus they were measured at. Neither script sets
 focus or exposure.
 
 ```sh
-uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
-uv run scripts/calibrate_camera.py capture --camera 0 \
+uv run scripts/real/calibrate_camera.py pattern outputs/chessboard.svg
+uv run scripts/real/calibrate_camera.py capture --camera 0 \
   --out outputs/camera_calib/side_cam --square-mm 24.0
 ```
 
@@ -370,7 +370,7 @@ principal point within 1 px.
 real C920 until the pad, rack and walls line up:
 
 ```sh
-uv run scripts/compare_camera.py --camera 0 --key side_cam \
+uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
   --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
 ```
@@ -393,7 +393,7 @@ one terminal, from a rest pose it can return to, and compare in another:
 PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
-uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
   --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 ```

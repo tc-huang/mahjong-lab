@@ -6,7 +6,7 @@ An SO-101 tabletop scene modeled on NVIDIA's
 [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop):
 an open-front light box with a ceiling light, a black mat in front of the arm,
 and an object on the mat. All three USD files are generated; edit
-`scripts/build_lightbox.py` and rebuild instead of editing them.
+`scripts/lightbox/build_lightbox.py` and rebuild instead of editing them.
 
 ![The light box on its stand, rendered with Blender Cycles](preview.jpg)
 
@@ -25,21 +25,21 @@ and an object on the mat. All three USD files are generated; edit
 ![Five tiles on the pad and the empty rack](preview_sequence.jpg)
 
 ```
-uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
-uv run scripts/build_so_follower.py                    # the arm with its wrist webcam
-uv run scripts/build_c920.py                              # the side camera's body
-uv run scripts/build_trays.py                             # tray STL and USD
-uv run scripts/build_rack.py                              # rack STL and USD
-uv run scripts/build_lightbox.py                          # rebuild the USD
-blender --background --factory-startup --python scripts/render_lightbox_blender.py
-bash scripts/newton_view.sh lightbox                      # simulate and orbit on http://localhost:8080
-bash scripts/newton_view.sh pick_place                    # watch the scripted policy (see below)
-bash scripts/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
-bash scripts/newton_view.sh hand                          # watch a hand of two being set up (see below)
-bash scripts/newton_view.sh rack --task rack_one          # watch one tile set in the rack
-bash scripts/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
-bash scripts/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
-bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
+uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
+uv run scripts/so_follower/build_so_follower.py                    # the arm with its wrist webcam
+uv run scripts/lightbox/build_c920.py                              # the side camera's body
+uv run scripts/lightbox/build_trays.py                             # tray STL and USD
+uv run scripts/lightbox/build_rack.py                              # rack STL and USD
+uv run scripts/lightbox/build_lightbox.py                          # rebuild the USD
+blender --background --factory-startup --python scripts/lightbox/render_lightbox_blender.py
+bash scripts/newton/newton_view.sh lightbox                      # simulate and orbit on http://localhost:8080
+bash scripts/newton/newton_view.sh pick_place                    # watch the scripted policy (see below)
+bash scripts/newton/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
+bash scripts/newton/newton_view.sh hand                          # watch a hand of two being set up (see below)
+bash scripts/newton/newton_view.sh rack --task rack_one          # watch one tile set in the rack
+bash scripts/newton/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
+bash scripts/newton/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
+bash scripts/newton/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
 ```
 
 To check the physics without a viewer, run
@@ -66,7 +66,7 @@ round tray.
 | `preview_rack.usda`                    | `scene_rack.usda` with both tiles in the rack, for the rack's previews                               |
 | [`objects/tray/`](../../objects/tray/) | the printable trays (STL, in millimeters) and the same trays for simulation                          |
 | [`objects/rack/`](../../objects/rack/) | the printable mahjong rack (STL, in millimeters) and the same rack for simulation                    |
-| [`objects/c920/`](../../objects/c920/) | a Logitech C920 webcam, drawn by `scripts/build_c920.py`, for the side camera                        |
+| [`objects/c920/`](../../objects/c920/) | a Logitech C920 webcam, drawn by `scripts/lightbox/build_c920.py`, for the side camera               |
 
 Frame: `lightbox.usda` and `foam_pad.usda` have their origin at the center of
 their underside; `scene.usda` has it on the floor under the center of the
@@ -93,7 +93,7 @@ it instead of Menagerie's camera mount, and the STS3215 servos as LeRobot
 runs them instead of Menagerie's stiff ones. The scripted policies below were
 tuned on Menagerie's mount and servos. With the webcam, the STS3215 servos and
 `ServoFeedforward`, pick-and-place and standing the tile pass as reported
-below. At seed 0, `scripts/benchmark_newton_tasks.sh` seated or set the tile
+below. At seed 0, `scripts/newton/benchmark_newton_tasks.sh` seated or set the tile
 in 100 of 100 episodes for both trays, standing it up and the rack with the
 red dragon alone (`--task rack_one`), and in 99 of 100 for the rack with both
 dragons. In a check of 5 episodes, the hand of two passed 1, its gap 3.5 to
@@ -115,7 +115,7 @@ randomization bounds of 300 to 1000 lux and 2700 to 6500 K.
 `scene.usda` also overrides the arm's eleven printed-part materials to Bambu
 Lab PLA Basic Gold (10401), `#E4BD68`, leaving the STS3215 servos and the
 black PLA webcam mount black. For
-other PLA colors, run `uv run scripts/fetch_bambu_pla_colors.py`; it writes a
+other PLA colors, run `uv run scripts/lightbox/fetch_bambu_pla_colors.py`; it writes a
 gitignored table to `assets/filament/`, because the source ships with AGPL-3.0
 Bambu Studio.
 
@@ -147,7 +147,7 @@ within the CCT range; the output at other CCTs is not published.
 
 ## Placement trays
 
-`scripts/build_trays.py` makes two trays for training precise tile placement.
+`scripts/lightbox/build_trays.py` makes two trays for training precise tile placement.
 Both hold one flat, face-up tile in a straight-walled pocket with no lead-in
 chamfer, so a tile let go off target perches on the rim, about 4 to 8 mm high,
 instead of sliding in: success reflects where the policy let go.
@@ -235,7 +235,7 @@ pass; this is why they ended up where they are.
   the low end: a target a well-trained closed-loop policy should clear
   reliably, not a margin sized to make every attempt succeed. A 2.5 mm
   variant is the natural next difficulty step; the clearances are
-  parameters in `scripts/build_trays.py`, not baked into the mesh code.
+  parameters in `scripts/lightbox/build_trays.py`, not baked into the mesh code.
 - _Why the rectangular clearance is asymmetric (5 x 3 mm, not 5 x 5)._ The
   first version used 5 mm on both axes, an unbounded-looking 39 x 32 mm
   pocket. A yaw sweep in the simulator (drop the tile at 0 to 90 degrees,
@@ -263,7 +263,7 @@ pass; this is why they ended up where they are.
 
 ## Mahjong rack
 
-`scripts/build_rack.py` makes a rack that holds tiles standing in a row,
+`scripts/lightbox/build_rack.py` makes a rack that holds tiles standing in a row,
 glyphs toward the arm, like a hand: a groove with a low front lip, a back
 wall, a floor that slopes down toward the back, and an end stop on the arm's
 left. It follows the large-tile racks sold for mahjong, a J-shaped channel
@@ -351,7 +351,7 @@ the arm.
   tile before.
 - _Six tiles, not a full hand._ A 16-tile Taiwanese hand is 35 cm long,
   beyond what the arm reaches top-down from one base. The groove length is
-  `SLOTS` in `scripts/build_rack.py`.
+  `SLOTS` in `scripts/lightbox/build_rack.py`.
 - _Clearance and lead-ins._ The trays leave out lead-ins on purpose, to
   measure where the policy let go. The rack is a fixture for building a
   hand, so it forgives a near miss instead: 2 mm a side plus 1.5 mm
@@ -384,7 +384,7 @@ are in `customData["camera"]`.
   tutorial](https://github.com/NVlabs/Deep_Object_Pose/blob/master/doc/camera_tutorial.md),
   uses 641.5 px (tier 3; caveat: given as an example, with no stated
   calibration). Calibrate the real camera and update `C920_FOCAL_LENGTH`
-  and `C920_VERTICAL_FOV_DEG` in `scripts/build_lightbox.py`.
+  and `C920_VERTICAL_FOV_DEG` in `scripts/lightbox/build_lightbox.py`.
 - **Side camera placement.** The owner's C920 stands on an upright stand
   on the box floor with its lens no more than 35 cm above the floor; the
   rest was chosen here, not measured. It stands beside the pad's left edge,
@@ -400,7 +400,7 @@ are in `customData["camera"]`.
   arm, so from the side only their edges show; read them with the wrist
   camera. The arm is mostly out of frame. Position and aim are offsets from
   where the `shoulder_pan` axis meets the table, in `SIDE_CAMERA`.
-- **Side camera body.** `c920.usda` is drawn by `scripts/build_c920.py`
+- **Side camera body.** `c920.usda` is drawn by `scripts/lightbox/build_c920.py`
   from Logitech's 94 × 29 × 24 mm and, for the rest, from Logitech's front
   product photo scaled to that width: two matte 18 mm end blocks where the
   real camera has a dotted grille, each with a blue stripe on its inner
@@ -419,7 +419,7 @@ are in `customData["camera"]`.
   front edge (the edge the arm's base plate is flush with), from its left
   inner wall (the arm's left, looking in from the front) and from its
   floor. The arm's `shoulder_pan` axis is on the box's center line, 6.1 cm
-  behind the front edge. `scripts/build_lightbox.py` writes these to
+  behind the front edge. `scripts/lightbox/build_lightbox.py` writes these to
   `customData["camera"]["placement_in_box"]` on `side_cam`.
 
   | What              | Where                                                                                     |

@@ -1,5 +1,5 @@
 # The upstream inputs of so_follower_12v_vinmooog.usda, pinned to exact commits.
-# Fetch them with `uv run scripts/fetch_so_arm.py`; see ../README.md, which
+# Fetch them with `uv run scripts/so_follower/fetch_so_arm.py`; see ../README.md, which
 # also lists the other SO-100 and SO-101 models and why they are not used.
 #
 # Each table is one destination directory under assets/robots/so_follower/upstream/.
@@ -20,6 +20,6 @@ repo = "TheRobotStudio/SO-ARM100"
 commit = "5f6d2b876a53a4872e405b991dd925556c9e38a4"
 root = "Optional/Wrist_Cam_Mount_Vinmooog_Webcam"
 # Updated_Wrist_Camera_Insert is the SO-100 fixed jaw the mount was drawn for;
-# scripts/check_so_follower.py locates its nut pocket on the SO-101's.
+# scripts/so_follower/check_so_follower.py locates its nut pocket on the SO-101's.
 include = ["README.md", "stl/*.stl"]
 license = "LICENSE"

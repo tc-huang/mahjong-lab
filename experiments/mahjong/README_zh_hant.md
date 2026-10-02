@@ -190,7 +190,7 @@ flowchart TB
 - `src/env/lightbox/isaaclab/scripted.py`：runner。`--video_dir` 錄兩台相機的影片，`--viewport_video_dir` 錄 Kit viewport，`--hdf5_file` 用 Isaac Lab 的 recorder 錄 HDF5（見[錄製 HDF5](#13-錄製-hdf5)）。
 - `src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各 task 用的 policy，連同運動學和擺牌方式都直接沿用。
 - `src/env/lightbox/isaaclab/terminations.py`：成功判定。
-- `scripts/benchmark_newton_tasks.sh`：在自寫模擬上每個 task 連跑 100 回合。
+- `scripts/newton/benchmark_newton_tasks.sh`：在自寫模擬上每個 task 連跑 100 回合。
 
 **指令**
 
@@ -221,7 +221,7 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 | RackOne     | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
 | RackTwo     | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
 
-- 自寫模擬每個 task 連續跑 100 回合（`scripts/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
+- 自寫模擬每個 task 連續跑 100 回合（`scripts/newton/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
 - Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個 task 的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
 - Reach task 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。Reach task 的 PhysX 用 `lab.sh run`（headless）執行。
 - PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。Stand 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；RackOne、RackTwo 的牌面朝向誤差都在 3° 以內。
@@ -239,9 +239,9 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 | RackOne     | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one.webp)                 | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one_isaac.webp)                 |
 | RackTwo     | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two.webp)       | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two_isaac.webp)       |
 
-- 自寫模擬用 `scripts/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
+- 自寫模擬用 `scripts/media/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
 - Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
-- 兩邊都用 `scripts/to_webp.py` 轉檔。
+- 兩邊都用 `scripts/media/to_webp.py` 轉檔。
 - Reach task 以模擬時間的 1 倍播放。ReachRandom 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
 
 ### 1.2 DART 雜訊（選用）
@@ -531,7 +531,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正時記錄到的範圍中�
 
 **相關檔案**
 
-- `scripts/so_follower_zero.py`：`pose` 從模擬手臂的 USD 印出零點姿勢與各關節的正方向；`recenter` 把 `lerobot-calibrate` 寫出的校正檔改成以零點為中心，另存一份，不改原本的檔案。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/real/so_follower_zero.py`：`pose` 從模擬手臂的 USD 印出零點姿勢與各關節的正方向；`recenter` 把 `lerobot-calibrate` 寫出的校正檔改成以零點為中心，另存一份，不改原本的檔案。依 PEP 723 標頭用 `uv run` 執行。
 - `~/.cache/huggingface/lerobot/calibration/robots/so_follower/<id>.json`：LeRobot 的校正檔。
 
 **指令**
@@ -539,7 +539,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正時記錄到的範圍中�
 1. 印出要擺的零點姿勢，以及每個關節正方向的轉法：
 
    ```sh
-   uv run scripts/so_follower_zero.py pose
+   uv run scripts/real/so_follower_zero.py pose
    ```
 
    零點姿勢是上臂往前傾約 14°、前臂和手腕朝正前方水平，夾爪轉軸接近水平、活動夾爪在上。用伺服馬達 horn 的中心當關節軸的位置，拿尺量兩個軸心的前後與高度差：
@@ -563,7 +563,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正時記錄到的範圍中�
 3. 改成以零點為中心，另存成新的 `id`：
 
    ```sh
-   uv run scripts/so_follower_zero.py recenter \
+   uv run scripts/real/so_follower_zero.py recenter \
      ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json \
      --out ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json
    ```
@@ -580,8 +580,8 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
 
 **相關檔案**
 
-- `scripts/calibrate_camera.py`：產生 A4 棋盤格，在 640 × 480 下校正 webcam 的內參。依 PEP 723 標頭用 `uv run` 執行。
-- `scripts/compare_camera.py`：把 webcam 即時畫面透過場景的鏡頭重新映射，疊在資料集同一台相機的畫面上。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/real/calibrate_camera.py`：產生 A4 棋盤格，在 640 × 480 下校正 webcam 的內參。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/real/compare_camera.py`：把 webcam 即時畫面透過場景的鏡頭重新映射，疊在資料集同一台相機的畫面上。依 PEP 723 標頭用 `uv run` 執行。
 - `src/env/lightbox/real/hold_pose.py`：讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位。在 repository 的 uv 專案執行，需要 LeRobot。還沒在實體手臂上跑過。
 
 **指令**
@@ -589,15 +589,15 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
 1. 內參，每台相機做一次。先設定好對焦，以 100 % 比例列印棋盤格並量一格的邊長：
 
    ```sh
-   uv run scripts/calibrate_camera.py pattern outputs/chessboard.svg
-   uv run scripts/calibrate_camera.py capture --camera 0 \
+   uv run scripts/real/calibrate_camera.py pattern outputs/chessboard.svg
+   uv run scripts/real/calibrate_camera.py capture --camera 0 \
      --out outputs/camera_calib/side_cam --square-mm 24.0
    ```
 
 2. `side_cam`：把場景擺成和參考幀相同，移動實體 C920 直到墊子、牌架和牆面對齊。牌的位置每回合都隨機，以固定不動的物件對齊：
 
    ```sh
-   uv run scripts/compare_camera.py --camera 0 --key side_cam \
+   uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
      --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame 0
    ```
@@ -608,7 +608,7 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
    PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
      --port <port> --id <robot id> \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
-   uv run scripts/compare_camera.py --camera 1 --key gripper_cam \
+   uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
      --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
    ```
@@ -631,8 +631,8 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
 **相關檔案**
 
 - `src/env/lightbox/newton/record.py`：跑 scripted policy，把每個剛體每幀的位姿存成 `.npz`。
-- `scripts/build_replay_stage.py`：把 `.npz` 打包成帶動畫的 USD。
-- `scripts/replay_to_usdz.py`：把上面的 USD 轉成 AR Quick Look 用的 USDZ；`--ghost` 只留手臂、牌和牌架。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/replay/build_replay_stage.py`：把 `.npz` 打包成帶動畫的 USD。
+- `scripts/replay/replay_to_usdz.py`：把上面的 USD 轉成 AR Quick Look 用的 USDZ；`--ghost` 只留手臂、牌和牌架。依 PEP 723 標頭用 `uv run` 執行。
 
 **指令**
 
@@ -649,9 +649,9 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
 2. 打包成帶動畫的 USD，再轉成 USDZ 並檢查：
 
    ```sh
-   uv run scripts/build_replay_stage.py --out outputs/ar/bundle \
+   uv run scripts/replay/build_replay_stage.py --out outputs/ar/bundle \
      outputs/ar/rec/rack_one_seed0_ep0.npz
-   uv run scripts/replay_to_usdz.py outputs/ar/bundle/replay/replay.usdc \
+   uv run scripts/replay/replay_to_usdz.py outputs/ar/bundle/replay/replay.usdc \
      --out outputs/ar/rack_one_ghost.usdz --ghost
    usdchecker --arkit outputs/ar/rack_one_ghost.usdz
    ```
@@ -678,15 +678,15 @@ leader 也要照同樣步驟校正（`lerobot-calibrate --teleop.type=so100_lead
 
 ## 其他相關檔案
 
-| 類別           | 路徑                                                                                     | 內容                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 麻將牌         | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)              | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌               |
-| 托盤           | `assets/objects/tray/`                                                                   | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                               |
-| 牌架           | `assets/objects/rack/`                                                                   | 麻將牌架的 STL 與 USD                                                                    |
-| 場景           | [`assets/scenes/lightbox/`](../../assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及各任務的場景 USD                                                       |
-| Isaac Lab 資產 | `assets/scenes/lightbox/lab/`                                                            | 靜態場景（`env_open`、`env_rack`）、手臂、牌、托盤的 wrapper，以及各任務的 `layout.json` |
-| 產生腳本       | [`scripts/`](../../scripts/README_zh_hant.md)                                            | `rebuild_mahjong.py`（牌）、`build_trays.py`、`build_rack.py`、`build_lightbox.py`       |
-| Isaac Lab task | `src/env/lightbox/isaaclab/`                                                             | `__init__.py` 註冊、`env_cfg.py` 環境設定、`layout.py` 讀配置                            |
-| 場景檢查       | `src/env/lightbox/isaaclab/`                                                             | `smoke.py` 檢查靜置時的漂移、`check_kinematics.py` 比對 link 位姿和 IK model 的 FK       |
-| Newton         | `src/env/lightbox/newton/`                                                               | `scene.py` 場景與 viewer、`record_*.py` 錄 npz                                           |
-| 建置紀錄       | [`src/env/lightbox/notes/`](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                     |
+| 類別           | 路徑                                                                                     | 內容                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 麻將牌         | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)              | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌                                            |
+| 托盤           | `assets/objects/tray/`                                                                   | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                                                            |
+| 牌架           | `assets/objects/rack/`                                                                   | 麻將牌架的 STL 與 USD                                                                                                 |
+| 場景           | [`assets/scenes/lightbox/`](../../assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及各任務的場景 USD                                                                                    |
+| Isaac Lab 資產 | `assets/scenes/lightbox/lab/`                                                            | 靜態場景（`env_open`、`env_rack`）、手臂、牌、托盤的 wrapper，以及各任務的 `layout.json`                              |
+| 產生腳本       | [`scripts/`](../../scripts/README_zh_hant.md)                                            | `mahjong/rebuild_mahjong.py`（牌）、`lightbox/build_trays.py`、`lightbox/build_rack.py`、`lightbox/build_lightbox.py` |
+| Isaac Lab task | `src/env/lightbox/isaaclab/`                                                             | `__init__.py` 註冊、`env_cfg.py` 環境設定、`layout.py` 讀配置                                                         |
+| 場景檢查       | `src/env/lightbox/isaaclab/`                                                             | `smoke.py` 檢查靜置時的漂移、`check_kinematics.py` 比對 link 位姿和 IK model 的 FK                                    |
+| Newton         | `src/env/lightbox/newton/`                                                               | `scene.py` 場景與 viewer、`record_*.py` 錄 npz                                                                        |
+| 建置紀錄       | [`src/env/lightbox/notes/`](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                                                  |

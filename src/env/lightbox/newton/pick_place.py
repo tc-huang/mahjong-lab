@@ -78,7 +78,7 @@ NEAR = np.radians([0.0, -60.0, 73.0, 76.0, 0.0])
 # up to their friction over kp, about 0.6 degrees a joint.
 RELEASE_GAP = -0.0015
 # The tray's finger reliefs stop at a ledge 4 mm above the pocket floor, so the
-# fingertips must hold the tile at least that high (scripts/build_trays.py).
+# fingertips must hold the tile at least that high (scripts/lightbox/build_trays.py).
 # GRASP_POINT puts them 2.4 mm above its bottom face; the pick grasps this far
 # above the tile center instead. Grasped lower, the jaws came down on the
 # ledges and held the tile 1.4 mm above the floor; the stiff servos this

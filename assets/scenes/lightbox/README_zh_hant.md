@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-仿照 NVIDIA [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop) 建立的 SO-101 桌面場景：一個前方開口、頂部有燈的燈箱，手臂前方一塊黑色墊子，墊子上放一個物件。三個 USD 檔都是程式產生的；要修改請改 `scripts/build_lightbox.py` 再重新建置，不要直接改檔案。
+仿照 NVIDIA [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop) 建立的 SO-101 桌面場景：一個前方開口、頂部有燈的燈箱，手臂前方一塊黑色墊子，墊子上放一個物件。三個 USD 檔都是程式產生的；要修改請改 `scripts/lightbox/build_lightbox.py` 再重新建置，不要直接改檔案。
 
 ![The light box on its stand, rendered with Blender Cycles](preview.jpg)
 
@@ -21,21 +21,21 @@
 ![Five tiles on the pad and the empty rack](preview_sequence.jpg)
 
 ```
-uv run scripts/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
-uv run scripts/build_so_follower.py                    # the arm with its wrist webcam
-uv run scripts/build_c920.py                              # the side camera's body
-uv run scripts/build_trays.py                             # tray STL and USD
-uv run scripts/build_rack.py                              # rack STL and USD
-uv run scripts/build_lightbox.py                          # rebuild the USD
-blender --background --factory-startup --python scripts/render_lightbox_blender.py
-bash scripts/newton_view.sh lightbox                      # simulate and orbit on http://localhost:8080
-bash scripts/newton_view.sh pick_place                    # watch the scripted policy (see below)
-bash scripts/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
-bash scripts/newton_view.sh hand                          # watch a hand of two being set up (see below)
-bash scripts/newton_view.sh rack --task rack_one          # watch one tile set in the rack
-bash scripts/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
-bash scripts/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
-bash scripts/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
+uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
+uv run scripts/so_follower/build_so_follower.py                    # the arm with its wrist webcam
+uv run scripts/lightbox/build_c920.py                              # the side camera's body
+uv run scripts/lightbox/build_trays.py                             # tray STL and USD
+uv run scripts/lightbox/build_rack.py                              # rack STL and USD
+uv run scripts/lightbox/build_lightbox.py                          # rebuild the USD
+blender --background --factory-startup --python scripts/lightbox/render_lightbox_blender.py
+bash scripts/newton/newton_view.sh lightbox                      # simulate and orbit on http://localhost:8080
+bash scripts/newton/newton_view.sh pick_place                    # watch the scripted policy (see below)
+bash scripts/newton/newton_view.sh stand_tile                    # watch the tile being stood up (see below)
+bash scripts/newton/newton_view.sh hand                          # watch a hand of two being set up (see below)
+bash scripts/newton/newton_view.sh rack --task rack_one          # watch one tile set in the rack
+bash scripts/newton/newton_view.sh rack                          # watch a hand being set up in the rack (see below)
+bash scripts/newton/newton_view.sh rack --task pick              # watch one tile picked out of five into the rack
+bash scripts/newton/newton_view.sh rack --task sequence          # watch three of five set in the rack in order
 ```
 
 要在沒有 viewer 的情況下檢查物理，請在 `isaaclab3-newton-cpu:c9f9e22` image 裡執行 `python -m env.lightbox.newton.scene --headless`（`PYTHONPATH` 設為 `src/`）。它會用 Newton 的 MuJoCo solver 模擬 2 秒，確認手臂在目標經 `ServoFeedforward` 補償後維持姿勢、牌留在墊子上、兩台相機都能渲染並看到該看的東西，接著把牌分別投到每個托盤的目標位置和偏離目標的位置，確認 `tile_seated()` 的判定結果。在 viewer 加上 `--tray round_5mm` 可以顯示圓形托盤。
@@ -55,7 +55,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 | `preview_rack.usda`                    | 兩張牌都放進牌架的 `scene_rack.usda`，用於牌架的預覽圖                             |
 | [`objects/tray/`](../../objects/tray/) | 可列印的托盤（STL，單位為公釐），以及同樣的托盤用於模擬                            |
 | [`objects/rack/`](../../objects/rack/) | 可列印的麻將牌架（STL，單位為公釐），以及同樣的牌架用於模擬                        |
-| [`objects/c920/`](../../objects/c920/) | 由 `scripts/build_c920.py` 繪製的 Logitech C920 webcam，作為側面相機               |
+| [`objects/c920/`](../../objects/c920/) | 由 `scripts/lightbox/build_c920.py` 繪製的 Logitech C920 webcam，作為側面相機      |
 
 座標系：`lightbox.usda` 和 `foam_pad.usda` 的原點在底面中心；`scene.usda` 的原點在地面上、台座中心的正下方。三者都是 +z 朝上，+x 從開口的前方指向後牆，長邊沿 y 方向。在場景中，燈箱底板位於 z = 0.605 m。
 
@@ -71,7 +71,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 手臂的位置是從它 base link 的 bounding box 算出來的，所以底板會貼在燈箱底板上，而不是陷進去 2.4 mm。
 
-手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架，並用 LeRobot 驅動下的 STS3215 伺服馬達參數取代 Menagerie 偏硬的參數。下面的 scripted policy 是在 Menagerie 的支架和伺服參數上調好的。換成 webcam、STS3215 伺服馬達並加上 `ServoFeedforward` 之後，pick-and-place 和立牌的結果如下文。在 seed 0 下用 `scripts/benchmark_newton_tasks.sh` 各跑 100 個 episode：兩種托盤、立牌，以及只放紅中的牌架（`--task rack_one`）都是 100 個全部成功，紅中、青發都放進牌架則是 99 個成功。兩張牌的手牌在 5 個 episode 的檢查中只有 1 個成功，間隙 3.5 到 4.3 mm，超過 3 mm 的上限。下文中兩張牌的手牌、牌架和從多張牌中挑選的其他結果，都是在偏硬的伺服參數下量的。
+手臂是 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)：這裡用來代表實體 SO-100 的 SO-101 模型，用 The Robot Studio 為 Vinmooog webcam 設計的腕部支架取代 Menagerie 的相機支架，並用 LeRobot 驅動下的 STS3215 伺服馬達參數取代 Menagerie 偏硬的參數。下面的 scripted policy 是在 Menagerie 的支架和伺服參數上調好的。換成 webcam、STS3215 伺服馬達並加上 `ServoFeedforward` 之後，pick-and-place 和立牌的結果如下文。在 seed 0 下用 `scripts/newton/benchmark_newton_tasks.sh` 各跑 100 個 episode：兩種托盤、立牌，以及只放紅中的牌架（`--task rack_one`）都是 100 個全部成功，紅中、青發都放進牌架則是 99 個成功。兩張牌的手牌在 5 個 episode 的檢查中只有 1 個成功，間隙 3.5 到 4.3 mm，超過 3 mm 的上限。下文中兩張牌的手牌、牌架和從多張牌中挑選的其他結果，都是在偏硬的伺服參數下量的。
 
 ## 材質與室內光
 
@@ -79,7 +79,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 `scene.usda` 用 `/Scene/RoomLight` 照亮房間，這是一個均勻的 `DomeLight`，用來代替天花板燈。目前還沒有實測，所以採用一般室內的數值：水平面 500 lux（159 nits，因為 L nits 的均勻 dome 會產生 pi \* L lux），色溫 4000 K。`customData["room_light"]` 存放假設的 randomization 範圍：300 到 1000 lux、2700 到 6500 K。
 
-`scene.usda` 也把手臂的十一個列印件材質 override 成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`，STS3215 伺服馬達和黑色 PLA 的 webcam 支架維持黑色。要用其他 PLA 顏色，執行 `uv run scripts/fetch_bambu_pla_colors.py`；它會把色表寫到 `assets/filament/`，並列入 gitignore，因為色表來源隨附於 AGPL-3.0 授權的 Bambu Studio。
+`scene.usda` 也把手臂的十一個列印件材質 override 成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`，STS3215 伺服馬達和黑色 PLA 的 webcam 支架維持黑色。要用其他 PLA 顏色，執行 `uv run scripts/lightbox/fetch_bambu_pla_colors.py`；它會把色表寫到 `assets/filament/`，並列入 gitignore，因為色表來源隨附於 AGPL-3.0 授權的 Bambu Studio。
 
 ## 燈管
 
@@ -101,7 +101,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 ## 放置托盤
 
-`scripts/build_trays.py` 產生兩個托盤，用來訓練精確放牌。兩者都在直壁、沒有導引倒角的凹槽裡容納一張平放、牌面朝上的牌，所以偏離目標放下的牌會卡在邊緣上，高出約 4 到 8 mm，而不會滑進去：成功與否反映的是 policy 放手的位置。
+`scripts/lightbox/build_trays.py` 產生兩個托盤，用來訓練精確放牌。兩者都在直壁、沒有導引倒角的凹槽裡容納一張平放、牌面朝上的牌，所以偏離目標放下的牌會卡在邊緣上，高出約 4 到 8 mm，而不會滑進去：成功與否反映的是 policy 放手的位置。
 
 | 變體                 | 凹槽                | 單側間隙                   | 外尺寸          | 質量（100 % 填充） |
 | -------------------- | ------------------- | -------------------------- | --------------- | ------------------ |
@@ -129,14 +129,14 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 
 - _兩種形狀，而不是一種。_ 牌形凹槽同時限制位置和 yaw；圓形凹槽只限制位置，因為牌在裡面可以是任何角度。分開來能得到兩個獨立的精確度訊號，而不是混在一起的一個成功或失敗。放兩種凹槽的單一托盤被否決了：不是目標的那個凹槽會出現在畫面裡，成為沒有任務意義的干擾物。
 - _沒有導引倒角。_ 這個任務要量的是 policy 在哪裡放開牌，而不是讓托盤幫它修正差一點的放置。有倒角的開口會讓偏離目標的牌滑進凹槽，被判成它不配得到的成功。直壁則讓失誤看得出來：牌會卡在邊緣，抬高而且通常是傾斜的，`tile_seated()` 的高度和傾斜檢查都會抓到。
-- _5 mm 間隙從哪裡來。_ 它針對的是 SO-101 開迴路放置的誤差，而不是列印公差。單顆 STS3215 伺服馬達的背隙在無負載時量到 0.62 度、有負載時 1.30 度，在 100 mm 的力臂上是 1.1 到 2.3 mm。來源：[An open-source test stand for backlash measurement in low-cost UART servo motors](https://pmc.ncbi.nlm.nih.gov/articles/PMC13087586/)，可靠度第 1 級，同儕審查；限制：這是單顆伺服馬達的測試台，不是組裝好的手臂。另一份拆解測試量到 0.87 度的背隙，以及在 100 mm 處約 ±0.3 mm 的同方向重複精度。來源：[Testing of Feetech STS3215 Servomotor](https://robonine.com/testing-of-feetech-sts3215-servomotor-backlash-repeatability-and-torque/)，可靠度第 3 級，和廠商有關聯的拆解測試；限制：只測一顆，沒有說明樣本數。把移動 gripper 的四個關節以平方和開根號合併，再換算到托盤約 0.30 m 的距離，無負載的數字約 5 mm，有負載的約 11 mm。5 mm 落在低標：這是訓練良好的閉迴路 policy 應該穩定達成的目標，而不是為了讓每次嘗試都成功而放寬的餘量。下一個自然的難度是 2.5 mm 的變體；間隙是 `scripts/build_trays.py` 裡的參數，沒有寫死在 mesh 程式碼裡。
+- _5 mm 間隙從哪裡來。_ 它針對的是 SO-101 開迴路放置的誤差，而不是列印公差。單顆 STS3215 伺服馬達的背隙在無負載時量到 0.62 度、有負載時 1.30 度，在 100 mm 的力臂上是 1.1 到 2.3 mm。來源：[An open-source test stand for backlash measurement in low-cost UART servo motors](https://pmc.ncbi.nlm.nih.gov/articles/PMC13087586/)，可靠度第 1 級，同儕審查；限制：這是單顆伺服馬達的測試台，不是組裝好的手臂。另一份拆解測試量到 0.87 度的背隙，以及在 100 mm 處約 ±0.3 mm 的同方向重複精度。來源：[Testing of Feetech STS3215 Servomotor](https://robonine.com/testing-of-feetech-sts3215-servomotor-backlash-repeatability-and-torque/)，可靠度第 3 級，和廠商有關聯的拆解測試；限制：只測一顆，沒有說明樣本數。把移動 gripper 的四個關節以平方和開根號合併，再換算到托盤約 0.30 m 的距離，無負載的數字約 5 mm，有負載的約 11 mm。5 mm 落在低標：這是訓練良好的閉迴路 policy 應該穩定達成的目標，而不是為了讓每次嘗試都成功而放寬的餘量。下一個自然的難度是 2.5 mm 的變體；間隙是 `scripts/lightbox/build_trays.py` 裡的參數，沒有寫死在 mesh 程式碼裡。
 - _為什麼長方形凹槽的間隙不對稱（5 x 3 mm，而不是 5 x 5）。_ 第一版兩個軸都用 5 mm，凹槽是 39 x 32 mm，看起來沒有限制。在模擬器裡做 yaw 掃描（以 0 到 90 度放下牌，記錄它停在哪裡），結果顯示 90 度的牌還是放得進去：牌的 29 mm 長度比 32 mm 的凹槽短，所以牌形的重點（限制方向）在最大的失誤上悄悄失效了。把橫向間隙縮到 3 mm，凹槽寬度變成 28 mm，比牌的長度窄，90 度的牌在物理上就無法掉到邊緣以下。沿牌長方向的間隙維持 5 mm；只有讓方向漏掉的那個軸需要收緊。
 - _為什麼手指讓位槽停在底面上方 4 mm，而不是挖到底。_ 第一版挖到全深。以 30 到 45 度 yaw 放下的牌，其角可能卡進加寬的讓位槽開口，停在接近放好的高度，只看高度的檢查會把它判成成功，即使明顯傾斜。讓位槽停在 4 mm 高處就留下一個台階：轉了角度的牌，其角現在會落在台階上而被抬高，高度檢查就能抓到。代價是放牌時指尖至少要在牌底往上 4 mm 處。
 - _為什麼邊框最後是 8 mm。_ 下限來自手指讓位槽，它後面需要留 4 mm 的牆；上限則是要讓托盤明顯比 14 g 的牌重，這樣橡膠腳墊抓住之前，gripper 的意外接觸也推不動它。8 mm 兩者都滿足，又不會像更早一版較寬的邊框那樣，在牌旁邊顯得太過笨重。
 
 ## 麻將牌架
 
-`scripts/build_rack.py` 產生一個讓牌排成一列立著的牌架，字樣朝向手臂，就像手牌一樣：一條有低矮前緣的凹槽、一面後牆、一個朝後牆往下傾斜的底面，以及位於手臂左側的端擋。它參考市售大尺寸麻將牌用的牌架，也就是牌往後靠在牆上的 J 形槽，但每個尺寸都是依 SO-101 的 gripper 和觸及範圍設計，而不是依玩家的手指。
+`scripts/lightbox/build_rack.py` 產生一個讓牌排成一列立著的牌架，字樣朝向手臂，就像手牌一樣：一條有低矮前緣的凹槽、一面後牆、一個朝後牆往下傾斜的底面，以及位於手臂左側的端擋。它參考市售大尺寸麻將牌用的牌架，也就是牌往後靠在牆上的 J 形槽，但每個尺寸都是依 SO-101 的 gripper 和觸及範圍設計，而不是依玩家的手指。
 
 | 部位     | 尺寸                                                               |
 | -------- | ------------------------------------------------------------------ |
@@ -161,7 +161,7 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 - _整體要低。_ 在底座附近，從上往下的觸及範圍會隨高度減少。手指朝下的 IK 探測顯示，在離 `shoulder_pan` 軸 9 到 12 cm 處（也就是牌架的位置），夾取點最高只能到桌面上方 50 到 70 mm；越過牆把牌帶進去約需 45 mm。所以底面 3 mm、整體 14.8 mm：如果牌架墊高，觸及範圍就不夠了。
 - _端擋與它的高度。_ 牌一張接一張往左滑，靠到端擋時對齊。第一版把它做得和牆一樣高，14.8 mm，讓從側面夾牌的夾爪能越過它；下面會說明為什麼放棄那種夾法。改成手指夾在牌的正面和背面後，就沒有東西需要越過端擋，所以它現在高 22 mm，遠高於從中間被推的牌可能翻過去的高度。右端維持開放。
 - _為什麼 policy 是滑動牌，而不是推整排。_ 第一版 policy 從牌 22 mm 的兩側夾，兩張都放進去後，用閉合夾爪的外側面低低地在凹槽裡把整排往左推。三排沒有一排推到位：MuJoCo 把每個夾爪當作它的 convex hull 處理碰撞，而夾爪往上約有 20 度的外擴，所以推力落在牌的頂緣，讓牌轉了約 20 度，並把第一張的頂部推過當時 14.8 mm 的端擋；它們又彈回去，彼此相隔 2 到 3 mm。從側面夾的話，夾爪也必須卡在牌和旁邊的牌之間。改成夾正面和背面後，手指都在牌的寬度內，所以每張牌都能先放在它的位置旁邊，再面對面往左滑，直到碰到端擋或前一張牌。
-- _六張牌，而不是完整的手牌。_ 台灣麻將的 16 張手牌長 35 cm，超出手臂從一個底座位置由上往下能觸及的範圍。凹槽長度由 `scripts/build_rack.py` 裡的 `SLOTS` 決定。
+- _六張牌，而不是完整的手牌。_ 台灣麻將的 16 張手牌長 35 cm，超出手臂從一個底座位置由上往下能觸及的範圍。凹槽長度由 `scripts/lightbox/build_rack.py` 裡的 `SLOTS` 決定。
 - _間隙與導引倒角。_ 托盤刻意不加導引倒角，以量測 policy 放手的位置。牌架則是用來組手牌的治具，所以反過來要容忍差一點的放置：每側 2 mm 加上 1.5 mm 的導引倒角。
 
 ## 相機
@@ -174,10 +174,10 @@ bash scripts/newton_view.sh rack --task sequence          # watch three of five 
 | `side_cam`    | `/Scene/side_cam`                 | 一台 C920 裝在墊子左緣旁的直立支架上，鏡頭在桌面上方 0.30 m，往下看 54 度                         | 55.8 度         |
 
 - **腕部相機。** Vinmooog webcam，上下顛倒安裝，所以夾爪出現在畫面下方。焦距 3.6 mm 是商品頁的數值；感光元件尺寸是猜的。校正方法見 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)。
-- **側面相機。** 一台 Logitech C920。Logitech 標示的焦距為 3.67 mm，1080p 時視角為 70.42 x 43.3 度（來源：[C920 Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications)，可靠度第 2 級，廠商發布；限制：只有 1080p 的數值）。在 640 × 480 時，場景假設相機保留完整的 43.3 度高度、把左右裁切成 4:3，得到水平 55.8 度、焦距 604 px；NVIDIA 的 [DOPE camera tutorial](https://github.com/NVlabs/Deep_Object_Pose/blob/master/doc/camera_tutorial.md) 裡有一個公開的 C920 640 × 480 範例用的是 641.5 px（可靠度第 3 級；限制：只是範例，沒有說明校正方式）。請校正實體相機，並更新 `scripts/build_lightbox.py` 裡的 `C920_FOCAL_LENGTH` 和 `C920_VERTICAL_FOV_DEG`。
+- **側面相機。** 一台 Logitech C920。Logitech 標示的焦距為 3.67 mm，1080p 時視角為 70.42 x 43.3 度（來源：[C920 Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications)，可靠度第 2 級，廠商發布；限制：只有 1080p 的數值）。在 640 × 480 時，場景假設相機保留完整的 43.3 度高度、把左右裁切成 4:3，得到水平 55.8 度、焦距 604 px；NVIDIA 的 [DOPE camera tutorial](https://github.com/NVlabs/Deep_Object_Pose/blob/master/doc/camera_tutorial.md) 裡有一個公開的 C920 640 × 480 範例用的是 641.5 px（可靠度第 3 級；限制：只是範例，沒有說明校正方式）。請校正實體相機，並更新 `scripts/lightbox/build_lightbox.py` 裡的 `C920_FOCAL_LENGTH` 和 `C920_VERTICAL_FOV_DEG`。
 - **側面相機的位置。** 擁有者的 C920 裝在燈箱底板上的直立支架上，鏡頭離底板不超過 35 cm；其餘是在這裡選定的，不是實測。它立在墊子左緣旁，在 `shoulder_pan` 軸前方 0.22 m、左方 0.24 m，鏡頭離底板 30 cm，瞄準該軸前方 0.22 m、左方 2 cm 的桌面，往下 54 度。這是在高度 30 到 35 cm、墊子左側各位置之間搜尋，並讓墊子、托盤和牌架都至少在畫面內 30 px 的條件下，能達到的最近位置。墊子上的一張牌約佔 46 px；在最初的位置（手臂左方 0.39 m，鏡頭高 35 cm）只有 31 px，渲染出來的七、八、九筒、索、萬只分得出花色，幾乎分不出點數。從現在的位置點數也看得出來。牌架裡的牌面向手臂，所以從側面只看得到邊緣；請用腕部相機辨識。手臂大部分在畫面外。位置和瞄準點都是相對於 `shoulder_pan` 軸與桌面交點的偏移量，記錄在 `SIDE_CAMERA`。
-- **側面相機的機身。** `c920.usda` 由 `scripts/build_c920.py` 繪製，依據 Logitech 標示的 94 × 29 × 24 mm，其餘則參考 Logitech 的正面產品照並縮放到該寬度：兩端各一個 18 mm 的霧面方塊（實機是點狀格柵），內側邊緣各有一條藍色條紋；中間是有光澤的部分，正面面板 51 × 22 mm；鏡頭由階梯狀的圓環組成；夾子像裝在腳架上時一樣折到機身下方，腳架螺孔在它底面的中央（`customData["webcam"]["tripod_mount_m"]`）。沒有文字、格柵孔或線材。一個由三個灰色方塊組成的示意支架撐著它：底板上一塊 70 mm 見方、6 mm 厚的底座，離墊子 8.8 cm；一根 15 mm 見方的立柱；以及在腳架螺孔處、夾子下方的一個 20 mm 方塊。支架以及包住相機（含夾子）的一個 box 會參與碰撞。四個 scripted policy 的 headless 執行（各 20 個 episode，seed 0）全部成功，也沒有任何接觸碰到相機或支架；用同樣方式記錄到的牌與墊子之間的接觸，證明這項檢查確實看得到接觸。
-- **架設側面相機。** 在實體燈箱裡量測：從前方開口邊緣（手臂底板齊平的那個邊）、從左側內牆（從前方往裡看時手臂的左邊）以及從底板量起。手臂的 `shoulder_pan` 軸在燈箱的中線上，前緣後方 6.1 cm。`scripts/build_lightbox.py` 會把這些數值寫到 `side_cam` 的 `customData["camera"]["placement_in_box"]`。
+- **側面相機的機身。** `c920.usda` 由 `scripts/lightbox/build_c920.py` 繪製，依據 Logitech 標示的 94 × 29 × 24 mm，其餘則參考 Logitech 的正面產品照並縮放到該寬度：兩端各一個 18 mm 的霧面方塊（實機是點狀格柵），內側邊緣各有一條藍色條紋；中間是有光澤的部分，正面面板 51 × 22 mm；鏡頭由階梯狀的圓環組成；夾子像裝在腳架上時一樣折到機身下方，腳架螺孔在它底面的中央（`customData["webcam"]["tripod_mount_m"]`）。沒有文字、格柵孔或線材。一個由三個灰色方塊組成的示意支架撐著它：底板上一塊 70 mm 見方、6 mm 厚的底座，離墊子 8.8 cm；一根 15 mm 見方的立柱；以及在腳架螺孔處、夾子下方的一個 20 mm 方塊。支架以及包住相機（含夾子）的一個 box 會參與碰撞。四個 scripted policy 的 headless 執行（各 20 個 episode，seed 0）全部成功，也沒有任何接觸碰到相機或支架；用同樣方式記錄到的牌與墊子之間的接觸，證明這項檢查確實看得到接觸。
+- **架設側面相機。** 在實體燈箱裡量測：從前方開口邊緣（手臂底板齊平的那個邊）、從左側內牆（從前方往裡看時手臂的左邊）以及從底板量起。手臂的 `shoulder_pan` 軸在燈箱的中線上，前緣後方 6.1 cm。`scripts/lightbox/build_lightbox.py` 會把這些數值寫到 `side_cam` 的 `customData["camera"]["placement_in_box"]`。
 
   | 項目             | 位置                                                   |
   | ---------------- | ------------------------------------------------------ |

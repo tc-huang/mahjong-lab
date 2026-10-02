@@ -5,7 +5,7 @@ English | [繁體中文](README_zh_hant.md)
 The real arm is an SO-100 follower with 12 V STS3215 servos and a Vinmooog
 1080p webcam on The Robot Studio's wrist mount for it.
 `so_follower_12v_vinmooog.usda` simulates it on newton-assets' SO-101 USD,
-and every light box scene from `scripts/build_lightbox.py` uses it.
+and every light box scene from `scripts/lightbox/build_lightbox.py` uses it.
 
 The directory is named after LeRobot's `so_follower`, the one robot class
 behind both the `so100_follower` and `so101_follower` types. The file name
@@ -14,9 +14,9 @@ generations share the follower's kinematics, while the servo parameters
 follow the servo version; see [SO-100 and SO-101](#so-100-and-so-101).
 
 ```
-uv run scripts/fetch_so_arm.py        # the two upstream inputs, ~7 MB
-uv run scripts/build_so_follower.py   # the generated files below
-uv run scripts/check_so_follower.py   # re-measure the inputs, check the fit
+uv run scripts/so_follower/fetch_so_arm.py        # the two upstream inputs, ~7 MB
+uv run scripts/so_follower/build_so_follower.py   # the generated files below
+uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
 ```
 
 Run the first two before loading any scene: the arm references the fetched
@@ -31,7 +31,7 @@ Run the first two before loading any scene: the arm references the fetched
 | `upstream/<name>/`              | the fetched inputs                                                                           | no      |
 
 The fetched files are not committed: most meshes are over the 1 MiB
-`check-added-large-files` limit. `scripts/fetch_so_arm.py` checks every file
+`check-added-large-files` limit. `scripts/so_follower/fetch_so_arm.py` checks every file
 against the git blob SHA-1 in the pinned commit and each Git LFS object
 against the SHA-256 in its pointer, so every fetched file is byte-identical to
 upstream. A directory is only re-downloaded when its entry in `sources.toml`
@@ -129,7 +129,7 @@ Not changed: the stale `wrist_roll` range of ±157.2 (see ⚠ in
    its colliders are one box each for the webcam, the cradle, the tab and
    the arm between them.
 
-`scripts/check_so_follower.py` redoes steps 2 and 4 from the fetched meshes
+`scripts/so_follower/check_so_follower.py` redoes steps 2 and 4 from the fetched meshes
 and fails if any constant in the build script is more than 0.01 mm off. It
 also checks the built arm: the mount and the webcam do not cut into the fixed
 jaw, the gripper servo or the moving jaw; the webcam presses 46 mm³ into the
@@ -187,7 +187,7 @@ calibration at 640 × 480) and weigh it without the stand, then update
 The six servos are Feetech STS3215, 12 V version, run by LeRobot 0.6.1's
 `so_follower` at its defaults: position mode, P 16, I 0, D 32, and the
 gripper's `Max_Torque_Limit` at 500 of 1000. `SERVO` and
-`GRIPPER_TORQUE_FRACTION` in `scripts/build_so_follower.py` override the
+`GRIPPER_TORQUE_FRACTION` in `scripts/so_follower/build_so_follower.py` override the
 actuators and joints of `so101.usda` with:
 
 | Parameter          | Value            | Set on                       | From m1                                                                       |
@@ -336,7 +336,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 | `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        | yes     |
 
 The last one is not a robot description but the wrist mount that
-`scripts/build_so_follower.py` puts on `newton_robotstudio_so101`. The
+`scripts/so_follower/build_so_follower.py` puts on `newton_robotstudio_so101`. The
 SO-101 superseded the SO-100; The Robot Studio marks the SO-100 docs
 deprecated.
 
@@ -456,8 +456,8 @@ overrides newton-assets' `so101.usda`.
 
 1. Pick the new upstream commit and read its changelog or commit history.
 2. Replace `commit` in `upstream/sources.toml` with the full 40-character SHA.
-3. Run `uv run scripts/fetch_so_arm.py <name>`; it re-downloads only that
+3. Run `uv run scripts/so_follower/fetch_so_arm.py <name>`; it re-downloads only that
    directory.
-4. Rebuild and re-check the arm with `scripts/build_so_follower.py` and
-   `scripts/check_so_follower.py`, and re-check the [Notes](#notes), since
+4. Rebuild and re-check the arm with `scripts/so_follower/build_so_follower.py` and
+   `scripts/so_follower/check_so_follower.py`, and re-check the [Notes](#notes), since
    the ⚠ there describes the pinned commit.

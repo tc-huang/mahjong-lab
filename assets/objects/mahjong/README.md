@@ -49,7 +49,7 @@ adjustment, not a physical pigment recipe. The face is white `#F3F3F1`, and the
 green ink stays `#354F30`. The USD and Blender shaders use the converted linear
 RGB. These color codes are uncalibrated approximate design values, not an
 industry standard. Every official color is defined in
-`scripts/mahjong_config.py`.
+`scripts/mahjong/mahjong_config.py`.
 
 Source: [Wikipedia's mahjong tile size table](https://zh.wikipedia.org/zh-tw/麻雀牌),
 tier 3, an encyclopedia summary; caveat: size numbers and dimensions vary by
@@ -167,7 +167,7 @@ tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 Reuses the project's existing `isaaclab3-newton-cpu:c9f9e22` image:
 
 ```sh
-bash scripts/newton_view.sh mahjong
+bash scripts/newton/newton_view.sh mahjong
 ```
 
 Open <http://localhost:8080>. The close-up control on the right picks any face;
@@ -194,7 +194,7 @@ verified.
 ## Rebuilding and checking
 
 Use an existing isolated Python 3.13 environment, with the package versions
-recorded in `scripts/requirements-mahjong.txt`, plus an existing Blender 5.2.0,
+recorded in `scripts/mahjong/requirements-mahjong.txt`, plus an existing Blender 5.2.0,
 a Python with OpenUSD's `pxr`, and zstd 1.5.7. The entry point does not
 download assets, install packages, start Docker services or change the system.
 The last rebuild used Python 3.13.13 from `main/.venv`, from before the root
@@ -208,7 +208,7 @@ minutes, with Blender limited to 2 CPUs. Confirm through the environment's
 Confirmation Gate before running it.
 
 ```sh
-python scripts/rebuild_mahjong.py \
+python scripts/mahjong/rebuild_mahjong.py \
   --blender /opt/homebrew/bin/blender \
   --usd-python /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
 ```
@@ -261,7 +261,7 @@ with `pxr`:
 
 ```sh
 /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 \
-  scripts/check_mahjong_rebuild.py \
+  scripts/mahjong/check_mahjong_rebuild.py \
   --reference assets/objects/mahjong --rebuilt /absolute/path/to/empty-output
 ```
 

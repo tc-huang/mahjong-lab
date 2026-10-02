@@ -84,11 +84,11 @@ sky down dev      # tear down now
 
 這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
 
-| Task                 | 執行內容                                                                         | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                                      | 指南                                                      |
-| -------------------- | -------------------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | ------------------------------------------- | --------------------------------------------------------- |
-| `isaac/task.yaml`    | Isaac Lab 2.3.2 內建的 RSL-RL 訓練，Isaac Sim 5.1                                | `2.3.2`     | RTX 5090、RTX PRO 4500、L40S       | $1.20      | 10 分鐘  | `SKYPILOT_DOCKER_PASSWORD`、`WANDB_API_KEY` | [isaac](isaac/README_zh_hant.md)                          |
-| `isaaclab/lab.yaml`  | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的燈箱任務              | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD`                  | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md) |
-| `render_replay.yaml` | 對 `build_replay_stage.py` 產生的 bundle 跑 `scripts/render_replay_isaac_sim.py` | `3.0.0-rc1` | 同 `isaaclab/lab.yaml`             | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD`                  | 檔案開頭的註解                                            |
+| Task                 | 執行內容                                                                                | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                                      | 指南                                                      |
+| -------------------- | --------------------------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | ------------------------------------------- | --------------------------------------------------------- |
+| `isaac/task.yaml`    | Isaac Lab 2.3.2 內建的 RSL-RL 訓練，Isaac Sim 5.1                                       | `2.3.2`     | RTX 5090、RTX PRO 4500、L40S       | $1.20      | 10 分鐘  | `SKYPILOT_DOCKER_PASSWORD`、`WANDB_API_KEY` | [isaac](isaac/README_zh_hant.md)                          |
+| `isaaclab/lab.yaml`  | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的燈箱任務                     | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD`                  | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md) |
+| `render_replay.yaml` | 對 `build_replay_stage.py` 產生的 bundle 跑 `scripts/replay/render_replay_isaac_sim.py` | `3.0.0-rc1` | 同 `isaaclab/lab.yaml`             | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD`                  | 檔案開頭的註解                                            |
 
 `isaac/` 和 `isaaclab/` 的差別在 Isaac Lab 從哪裡來。`isaac/` 直接用 image 內附、位於 `/workspace/isaaclab` 的 Isaac Lab 2.3.2。`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。
 

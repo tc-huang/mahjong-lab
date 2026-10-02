@@ -1,4 +1,4 @@
-"""The light box layout of the mahjong tasks, as scripts/build_lightbox.py lays out the scenes.
+"""The light box layout of the mahjong tasks, as scripts/lightbox/build_lightbox.py lays out the scenes.
 
 Isaac Lab spawns the static scene, the arm, the tiles and the tray as separate
 assets (assets/scenes/lightbox/lab/). Where they go, and the task, come from

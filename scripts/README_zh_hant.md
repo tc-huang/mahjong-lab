@@ -5,17 +5,18 @@
 獨立工具，一律在 repository 根目錄執行。它們不和 `src/` 共用任何 import，
 而且各自使用不同的 interpreter：
 
-- **uv**：有 PEP 723 標頭（`# /// script`）的檔案，以 `uv run scripts/<name>.py`
-  執行，Python 3.13。uv 會安裝標頭列出的套件。
-- **Blender**：`blender --background --factory-startup --python scripts/<name>.py`。
-- **mahjong env**：既有的隔離 Python 3.13 環境，套件依 `requirements-mahjong.txt`。
+- **uv**：有 PEP 723 標頭（`# /// script`）的檔案，以
+  `uv run scripts/<資料夾>/<name>.py` 執行，Python 3.13。uv 會安裝標頭列出的套件。
+- **Blender**：`blender --background --factory-startup --python scripts/<資料夾>/<name>.py`。
+- **mahjong env**：既有的隔離 Python 3.13 環境，套件依 `mahjong/requirements-mahjong.txt`。
 - **`pxr` Python**：含 OpenUSD `pxr` 的 Python，例如 Blender 內建的 Python。
 - **Isaac Sim**：在 Isaac Sim container 內的 `/isaac-sim/python.sh`。
 - **host**：shell script，在 host 上用 Docker 或 ffmpeg 執行。
 
+每一節的腳本都在標題寫的資料夾裡，只有 `train_lerobot.sh` 直接放在 `scripts/`。
 何時執行、怎麼執行，請看每張表標示的說明文件。
 
-## SO follower 機械手臂
+## SO follower 機械手臂：`so_follower/`
 
 說明文件：[assets/robots/so_follower](../assets/robots/so_follower/README_zh_hant.md)。
 
@@ -25,7 +26,7 @@
 | `build_so_follower.py` | uv       | 建立裝上 12 V 伺服參數與 Vinmooog 腕部 webcam 的手臂                |
 | `check_so_follower.py` | uv       | 重新量測 upstream 網格，檢查 mount 與 webcam 的配合                 |
 
-## 燈箱場景與其中物件
+## 燈箱場景與其中物件：`lightbox/`
 
 說明文件：[assets/scenes/lightbox](../assets/scenes/lightbox/README_zh_hant.md)。
 
@@ -38,7 +39,7 @@
 | `build_lightbox.py`          | uv       | 產生燈箱、泡棉墊，以及使用它們的場景與預覽         |
 | `render_lightbox_blender.py` | Blender  | 用 Cycles 算出色彩準確的場景預覽                   |
 
-## 麻將牌
+## 麻將牌：`mahjong/`
 
 說明文件：[assets/objects/mahjong](../assets/objects/mahjong/README_zh_hant.md)
 的「重建與檢查」。`rebuild_mahjong.py` 會跑完整個流程，其他腳本是其中的步驟。
@@ -60,37 +61,38 @@
 | `mahjong_recess_mesh.py`    | （模組）     | 在 Blender 中把凹刻面片接到牌身                 |
 | `requirements-mahjong.txt`  |              | mahjong env 的套件版本                          |
 
-## Newton viewer、錄製與訓練
+## Newton viewer 與 benchmark：`newton/`
 
-| 腳本                         | 執行環境  | 用途                                                        | 說明文件                                                                         |
-| ---------------------------- | --------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `newton_view.sh`             | host      | 在 Newton CPU image 中啟動燈箱或麻將 viewer                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                        |
-| `record_pick_place.sh`       | host      | 在 Newton CPU image 中錄製腳本化的夾取放置 episode          | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                        |
-| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD                     | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                        |
-| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面                                   | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                    |
-| `replay_to_usdz.py`          | uv        | 把上述打包轉成 AR Quick Look 用的 USDZ                      | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#43-ar-預覽實驗中) |
-| `train_lerobot.sh`           | host      | 用本機資料集訓練 LeRobot ACT 或 PI0 policy                  | [skypilot](../skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0)                |
-| `benchmark_newton_tasks.sh`  | host      | headless 跑擱置以外每個 task 的 scripted policy，印出成功率 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)               |
-| `plot_tray_place.py`         | uv        | 畫出 TrayRect 一個回合在 MuJoCo C 與 MuJoCo-Warp 上牌的高度 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)               |
+| 腳本                        | 執行環境 | 用途                                                        | 說明文件                                                           |
+| --------------------------- | -------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| `newton_view.sh`            | host     | 在 Newton CPU image 中啟動燈箱或麻將 viewer                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)          |
+| `record_pick_place.sh`      | host     | 在 Newton CPU image 中錄製腳本化的夾取放置 episode          | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)          |
+| `benchmark_newton_tasks.sh` | host     | headless 跑擱置以外每個 task 的 scripted policy，印出成功率 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
+| `plot_tray_place.py`        | uv       | 畫出 TrayRect 一個回合在 MuJoCo C 與 MuJoCo-Warp 上牌的高度 | [紀錄](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
 
-## 實機手臂
+## 回放：`replay/`
 
-說明文件：[experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正)。
+| 腳本                         | 執行環境  | 用途                                    | 說明文件                                                                         |
+| ---------------------------- | --------- | --------------------------------------- | -------------------------------------------------------------------------------- |
+| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                        |
+| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面               | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                    |
+| `replay_to_usdz.py`          | uv        | 把上述打包轉成 AR Quick Look 用的 USDZ  | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#43-ar-預覽實驗中) |
 
-| 腳本                  | 執行環境 | 用途                                                      |
-| --------------------- | -------- | --------------------------------------------------------- |
-| `so_follower_zero.py` | uv       | 印出模擬手臂的零點姿勢；把 LeRobot 校正檔改成以零點為中心 |
+## 訓練
 
-## 實機相機
+| 腳本               | 執行環境 | 用途                                       | 說明文件                                                          |
+| ------------------ | -------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| `train_lerobot.sh` | host     | 用本機資料集訓練 LeRobot ACT 或 PI0 policy | [skypilot](../skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 
-說明文件：[src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)。
+## 實機手臂與相機：`real/`
 
-| 腳本                  | 執行環境 | 用途                                                     |
-| --------------------- | -------- | -------------------------------------------------------- |
-| `calibrate_camera.py` | uv       | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參        |
-| `compare_camera.py`   | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上 |
+| 腳本                  | 執行環境 | 用途                                                      | 說明文件                                                                    |
+| --------------------- | -------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `so_follower_zero.py` | uv       | 印出模擬手臂的零點姿勢；把 LeRobot 校正檔改成以零點為中心 | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) |
+| `calibrate_camera.py` | uv       | 產生 A4 棋盤格；在 640 × 480 下校正 webcam 的內參         | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
+| `compare_camera.py`   | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上  | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
 
-## README 中的 GIF
+## README 中的 GIF：`media/`
 
 說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
 

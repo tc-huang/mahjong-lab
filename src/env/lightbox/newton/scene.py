@@ -642,7 +642,7 @@ def make_viewer(stage, sim, port, label, pad_note):
     server.initial_camera.position, server.initial_camera.look_at = VIEWS["全景"]
     server.initial_camera.fov = FOV
     server.initial_camera.near = 0.005
-    # scripts/record_newton_view.sh sets "fixed" to dock the panel beside the
+    # scripts/media/record_newton_view.sh sets "fixed" to dock the panel beside the
     # canvas instead of over it.
     if layout := os.environ.get("VISER_CONTROL_LAYOUT"):
         server.gui.configure_theme(control_layout=layout)

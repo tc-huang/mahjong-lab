@@ -4,7 +4,7 @@ Runs rack.py's scripted policy headless, the same way its
 --headless mode does, and saves every body's world pose at --fps to one .npz
 per episode in --out: `labels` (the bodies' prim paths), `poses` (frames x
 bodies x 7, px py pz qx qy qz qw, as Newton's body_q), `fps`, `ok` and the
-scene path. Newton simulates; scripts/build_replay_stage.py turns the
+scene path. Newton simulates; scripts/replay/build_replay_stage.py turns the
 recordings into an animated USD for rendering elsewhere.
 """
 
