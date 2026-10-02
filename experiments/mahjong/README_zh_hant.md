@@ -52,6 +52,17 @@
 
 Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.usda`），沒有對應的 Isaac Lab task。
 
+Reach task 不分等級，用來在不夾取的情況下測 policy 分不分得出牌面：夾爪閉合，停在指定的牌正上方。墊子上的牌是一萬、二萬、三萬、二筒、二索、紅中、青發七張，正面朝上隨機擺放。三個 task 一步加一種能力：Single 只測定位，Fixed 再加上從干擾牌中認出二筒，Random 再加上把指令裡的牌名對應到牌面。同一個 seed 在三個 task 裡擺法相同，Single 只是拿掉另外六張牌，可以逐回合比較。Fixed 選二筒而不是二萬，因為在 pi0、pi0.5 的 224 × 224 輸入裡，墊子遠端的萬子筆畫會糊掉，花色則還分得開。
+
+| Isaac Lab task ID               | 目標                         | 場景                      | 時限 | Newton scripted policy |
+| ------------------------------- | ---------------------------- | ------------------------- | ---- | ---------------------- |
+| `Mahjong-Reach-Single-SO101-v0` | 二筒單獨在墊子上，停在它上方 | `scene_reach_single.usda` | 15 s | `reach --task single`  |
+| `Mahjong-Reach-Fixed-SO101-v0`  | 七張牌中停在二筒上方         | `scene_reach.usda`        | 15 s | `reach --task fixed`   |
+| `Mahjong-Reach-Random-SO101-v0` | 七張牌中停在指令指定的牌上方 | `scene_reach.usda`        | 15 s | `reach --task random`  |
+
+- 成功判定是 `tile_reached()`：夾爪兩片夾墊之間的點，離目標牌中心水平 12 mm 內、高 20 到 50 mm，手臂關節都停住，而且沒有任何一張牌被推動超過 5 mm。停在別張牌上方時，回合以失敗結束。
+- Random 的指令是 "Move the gripper above the 2 of characters tile." 這類句子，每個回合依目標不同；錄成 HDF5 時，每個回合記下 `target`，轉成 LeRobot 資料集時換成對應的指令。
+
 ### 牌面辨識的肉眼檢查
 
 L7、L8 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索。訓練 policy 之前，先把相機畫面縮成 policy 實際看到的大小，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。L3a 到 L6 只用紅中、青發，靠顏色就分得開，不需要這項檢查。L7、L8 的畫面還沒檢查過。
@@ -184,31 +195,39 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 
 同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
 
-| 等級 | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
-| ---- | ----------------------------- | --------------------------------- | ------------------ |
-| L3a  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L3b  | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L4   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L5   | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
-| L6   | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
+| 等級         | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
+| ------------ | ----------------------------- | --------------------------------- | ------------------ |
+| L3a          | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L3b          | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L4           | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L5           | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
+| L6           | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
+| Reach Single | 100/100                       | 4/4                               | 4/4                |
+| Reach Fixed  | 100/100                       | 4/4                               | 4/4                |
+| Reach Random | 100/100                       | 4/4                               | 4/4                |
 
 - 自寫模擬每個等級連續跑 100 回合（`scripts/benchmark_newton_levels.sh`），每回合的牌位置都隨機。
 - Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個等級的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- Reach 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。Reach 的 PhysX 用 `lab.sh run`（headless）執行。
 - PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。L4 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；L5、L6 的牌面朝向誤差都在 3° 以內。
 
 各等級的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：L3a、L3b 為 1.75 倍，L4 為 5 倍，L5 為 6 倍，L6 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
 
-| 等級 | 自寫模擬（Newton + MuJoCo C）                                               | Isaac Lab（PhysX，RTX）                                                           |
-| ---- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| L3a  | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round.webp)    | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round_isaac.webp)    |
-| L3b  | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect.webp) | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect_isaac.webp) |
-| L4   | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand.webp)                 | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand_isaac.webp)                 |
-| L5   | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one.webp)            | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one_isaac.webp)            |
-| L6   | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two.webp)  | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two_isaac.webp)  |
+| 等級         | 自寫模擬（Newton + MuJoCo C）                                                       | Isaac Lab（PhysX，RTX）                                                                   |
+| ------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| L3a          | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round.webp)            | ![L3a：紅中放進圓形托盤](../../assets/media/mahjong_l3a_tray_round_isaac.webp)            |
+| L3b          | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect.webp)         | ![L3b：紅中轉正放進牌形托盤](../../assets/media/mahjong_l3b_tray_rect_isaac.webp)         |
+| L4           | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand.webp)                         | ![L4：紅中立起來](../../assets/media/mahjong_l4_stand_isaac.webp)                         |
+| L5           | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one.webp)                    | ![L5：紅中立進牌架](../../assets/media/mahjong_l5_rack_one_isaac.webp)                    |
+| L6           | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two.webp)          | ![L6：紅中、青發依序立進牌架](../../assets/media/mahjong_l6_rack_two_isaac.webp)          |
+| Reach Single | ![Reach Single：停在單獨的二筒上方](../../assets/media/mahjong_reach_single.webp)   | ![Reach Single：停在單獨的二筒上方](../../assets/media/mahjong_reach_single_isaac.webp)   |
+| Reach Fixed  | ![Reach Fixed：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed.webp)   | ![Reach Fixed：七張牌中停在二筒上方](../../assets/media/mahjong_reach_fixed_isaac.webp)   |
+| Reach Random | ![Reach Random：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random.webp) | ![Reach Random：七張牌中停在二萬上方](../../assets/media/mahjong_reach_random_isaac.webp) |
 
 - 自寫模擬用 `scripts/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
 - Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
 - 兩邊都用 `scripts/to_webp.py` 轉檔。
+- Reach 以模擬時間的 1 倍播放。Random 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
 
 ### 1.2 DART 雜訊（選用）
 
