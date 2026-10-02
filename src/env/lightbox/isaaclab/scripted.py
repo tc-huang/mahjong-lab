@@ -38,6 +38,21 @@ For watching in a visualizer, --start_delay renders for that many seconds
 before the policies start, e.g. while the VNC viewer connects, and --hold
 keeps rendering after the result, until the window closes. Neither steps the
 physics.
+
+--hdf5_file adds the cameras too, and records every environment's episode
+with Isaac Lab's own recorders, the successful ones into that HDF5 file and
+the failed ones beside it into <name>_failed.hdf5, for
+src/data/isaaclab_to_lerobot.py: ActionStateRecorderManagerCfg, with the
+cameras' RGB among the policy observations as Isaac Lab's visuomotor tasks
+keep them. Each episode has initial_state, taken once the tiles have settled,
+and per control step (60 Hz) actions, obs/{joint_pos,side_cam,gripper_cam},
+states and policy_active, false once the environment's policy is done, and
+its success from the task's success check. The file's env_args add the task's
+instruction, the joint ranges and the frame rate. The recorders hold the
+frames in memory until the episodes end: about 110 MB per simulated second
+per environment at 640 x 480. Isaac Lab gzips every array as it exports, on
+one core at about 70 MB/s; --no-hdf5_compression writes them as they are,
+several times faster, in files about five times larger.
 """
 
 import argparse
@@ -56,6 +71,10 @@ import gymnasium as gym
 import numpy as np
 import torch
 from isaaclab.app import add_launcher_args, launch_simulation
+from isaaclab.envs import mdp
+from isaaclab.envs.mdp.recorders.recorders_cfg import ActionStateRecorderManagerCfg
+from isaaclab.managers import DatasetExportMode, SceneEntityCfg
+from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
@@ -222,6 +241,31 @@ def joint_range(helper) -> np.ndarray:
     return helper.kin.model.jnt_range[joints].astype(np.float32)
 
 
+def record_hdf5(env_cfg, task_id: str, path: Path, compression: bool):
+    """Record with Isaac Lab's recorders into `path`, the cameras' RGB among
+    the policy observations; the runner exports the episodes itself."""
+    # The file's env_name, which Isaac Lab's replay and Mimic tools look up.
+    env_cfg.env_name = task_id
+    policy = env_cfg.observations.policy
+    policy.concatenate_terms = False
+    for name in CAMERAS:
+        setattr(
+            policy,
+            name,
+            ObsTerm(
+                func=mdp.image_rgb,
+                params={"sensor_cfg": SceneEntityCfg(name), "normalize": False},
+            ),
+        )
+    env_cfg.recorders = ActionStateRecorderManagerCfg()
+    env_cfg.recorders.dataset_export_dir_path = str(path.parent)
+    env_cfg.recorders.dataset_filename = path.stem
+    env_cfg.recorders.dataset_export_mode = (
+        DatasetExportMode.EXPORT_SUCCEEDED_FAILED_IN_SEPARATE_FILES
+    )
+    env_cfg.recorders.dataset_compression = compression
+
+
 def record_viewport(env_cfg, out_dir, task, max_seconds):
     """Record the Kit viewport for as long as the runner can step, every
     other step for 30 fps; closing the env writes a clip that ends early."""
@@ -253,6 +297,10 @@ def main():
     parser.add_argument("--viewport_video_dir", type=Path, default=None)
     parser.add_argument("--start_delay", type=float, default=0.0)
     parser.add_argument("--hold", action="store_true")
+    parser.add_argument("--hdf5_file", type=Path, default=None)
+    parser.add_argument(
+        "--hdf5_compression", action=argparse.BooleanOptionalAction, default=True
+    )
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
     parser.set_defaults(device=None, visualizer=["none"])
@@ -271,9 +319,11 @@ def main():
     env_cfg.terminations.success = None
     # The Kit launcher needs a device; take the one the config resolved.
     args.device = env_cfg.sim.device
-    if args.video_dir or args.dataset_dir:
+    if args.video_dir or args.dataset_dir or args.hdf5_file:
         add_cameras(env_cfg)
         args.enable_cameras = True
+    if args.hdf5_file:
+        record_hdf5(env_cfg, args.task, args.hdf5_file, args.hdf5_compression)
     if args.viewport_video_dir:
         if "kit" not in (args.visualizer or []):
             parser.error("--viewport_video_dir needs --viz kit")
@@ -336,6 +386,34 @@ def main():
         for _ in range(SETTLE_STEPS):
             env.step(hold)
 
+        recorder = unwrapped.recorder_manager if args.hdf5_file else None
+        if recorder is not None:
+            meta = {
+                "sim_args": {
+                    "dt": env_cfg.sim.dt,
+                    "decimation": env_cfg.decimation,
+                    "num_envs": n,
+                },
+                "task": instruction(task),
+                "seed": args.seed,
+                "fps": VIDEO_FPS,
+                "joint_names": list(JOINTS),
+                "joint_range": joint_range(helper).tolist(),
+                "cameras": list(CAMERAS),
+            }
+            # The recorders take the file's env_args from the config's hook.
+            unwrapped.cfg.get_ep_meta = lambda: meta
+            # The episodes start once the tiles are laid and settled.
+            recorder.reset()
+            recorder.add_to_episodes("initial_state", scene.get_state(is_relative=True))
+
+        def record_active(envs):
+            """Mark, for the step about to be taken, which policies act."""
+            if recorder is not None:
+                active = torch.zeros(n, 1, dtype=torch.bool, device=device)
+                active[envs] = True
+                recorder.add_to_episodes("policy_active", active)
+
         cameras = args.video_dir or args.dataset_dir
         every = max(1, round(1 / (VIDEO_FPS * unwrapped.step_dt)))
         limit = round((args.max_seconds or max_seconds) / unwrapped.step_dt)
@@ -358,9 +436,6 @@ def main():
         tracked = on_pad + (["tray"] if trays is not None else [])
         episodes = []
         if args.dataset_dir:
-            from env.lightbox.newton.record_rack import INSTRUCTIONS as RACK
-
-            instruction = INSTRUCTIONS.get(task) or RACK[task]
             width, height = scene[CAMERAS[0]].cfg.width, scene[CAMERAS[0]].cfg.height
             frame_shapes = {
                 "state": ((len(JOINTS),), np.float32),
@@ -442,6 +517,7 @@ def main():
                             env_state=pad[e],
                             **{f"image_{c}": frames[c][e] for c in CAMERAS},
                         )
+            record_active(acted)
             tic = time.monotonic()
             with torch.inference_mode():
                 env.step(actions)
@@ -452,6 +528,7 @@ def main():
                 print(f"[scripted] {steps * unwrapped.step_dt:5.1f} s: {phases}")
         timing["episode"] = time.monotonic() - start
         for i in range(RESULT_SETTLE_STEPS):
+            record_active([])
             env.step(actions)
             if encoders and (steps + i + 1) % every == 0:
                 encode(grab())
@@ -484,20 +561,27 @@ def main():
         if args.video_dir:
             (args.video_dir / "result.json").write_text(json.dumps(summary, indent=2))
 
+        if recorder is not None:
+            tic = time.monotonic()
+            recorder.set_success_to_episodes(None, ok.reshape(n, 1))
+            recorder.export_episodes()
+            print(
+                f"[scripted] {n} episodes in {args.hdf5_file} "
+                f"({time.monotonic() - tic:.1f} s to export)"
+            )
+
         if args.dataset_dir:
             tic = time.monotonic()
-            joints = helper.kin.model.actuator_trnid[:, 0]
-            joint_range = helper.kin.model.jnt_range[joints].astype(np.float32)
             for e, episode in enumerate(episodes):
                 path = args.dataset_dir / f"{task}_seed{args.seed}_env{e:02d}.npz"
                 episode.save(
                     path,
                     joint_names=np.array(JOINTS),
-                    joint_range=joint_range,
+                    joint_range=joint_range(helper),
                     tiles=np.array(tracked),
                     fps=VIDEO_FPS,
                     success=results[e]["ok"],
-                    task=instruction,
+                    task=instruction(task),
                 )
                 results[e]["frames"] = episode.frames
             shutil.rmtree(args.dataset_dir / ".partial")
