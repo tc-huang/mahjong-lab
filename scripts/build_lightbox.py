@@ -38,6 +38,12 @@ everything but the box top and the manipulated objects.
   and the one to pick.
 - scene_sequence.usda: scene_pick.usda's layout, for setting the 1, 2 and 3
   of characters in the rack in that order; customLayerData["tile_sequence"].
+- scene_reach.usda: no rack, and seven tiles on the pad, scene_pick.usda's five
+  and both dragons, for hovering the closed jaws over one of them;
+  customLayerData["tile_reach_fixed"] always names the 2 of dots, and
+  ["tile_reach_random"] any of the seven.
+- scene_reach_single.usda: scene_reach.usda with the 2 of dots alone;
+  customLayerData["tile_reach_single"].
 - Cameras: gripper_cam at the wrist webcam's lens, and side_cam above the
   work area after NVIDIA's workshop, with no mount.
 - preview.usda: scene.usda plus a second tile seated in the tray, which the
@@ -192,6 +198,42 @@ TILE_SEQUENCE = {
         [TILE_PATHS[name] for name in ("characters_1", "characters_2", "characters_3")]
     ),
 }
+# scene_reach.usda and scene_reach_single.usda: hover the closed jaws over one
+# tile and stay there; nothing is grasped. Every episode lays out all of
+# `layout`, in that order, the same way, and keeps `tiles` on the pad, so a
+# seed puts the target at the same place in every variant. The target is drawn
+# from `targets`. The pointer, a point in the gripper body's frame (pick_place's
+# GRASP_POINT, between the jaw pads), counts as over a tile when it is within
+# success_radius_m of its center across and hover_band_m above it; no tile may
+# move more than max_tile_shift_m. A policy has settled there once no arm joint
+# turns faster than max_joint_speed_rad_s.
+#
+# - single: the 2 of dots alone, for reaching precision.
+# - fixed: all seven, always the 2 of dots: the decoys share its rank or are
+#   other suits, which 224 x 224 policy inputs still tell apart.
+# - random: all seven, any of them, named in the instruction; the 1, 2 and 3 of
+#   characters differ only by strokes that 224 x 224 blurs at the pad's far end.
+REACH_TILES = (*SELECT_TILES, "dragon_red", "dragon_green")
+REACH_PATHS = {name: f"/Scene/Tiles/{name}" for name in REACH_TILES}
+REACH_ASSETS = {
+    **{name: TILES_DIR / f"{name}.usda" for name in SELECT_TILES},
+    "dragon_red": MAHJONG,
+    "dragon_green": MAHJONG_FA,
+}
+REACH_TARGET = REACH_PATHS["dots_2"]
+TILE_REACH_RANDOM = {
+    "layout": Vt.StringArray(list(REACH_PATHS.values())),
+    "tiles": Vt.StringArray(list(REACH_PATHS.values())),
+    "targets": Vt.StringArray(list(REACH_PATHS.values())),
+    "pointer_in_gripper_m": Gf.Vec3d(0.007, 0.0, -0.098),
+    "success_radius_m": 0.012,
+    "hover_band_m": Gf.Vec2d(0.02, 0.05),
+    "max_tile_shift_m": 0.005,
+    "max_joint_speed_rad_s": 0.1,
+    "min_tile_spacing_m": 0.045,
+}
+TILE_REACH_FIXED = {**TILE_REACH_RANDOM, "targets": Vt.StringArray([REACH_TARGET])}
+TILE_REACH_SINGLE = {**TILE_REACH_FIXED, "tiles": Vt.StringArray([REACH_TARGET])}
 # The tasks Isaac Lab gets (src/env/lightbox/isaaclab): the scene, the key of
 # its task customLayerData, and the tray variant. The tray tasks have no task
 # customLayerData; theirs is the tray's tile_tray customData.
@@ -203,6 +245,9 @@ LAB_TASKS = {
     "rack": ("scene_rack.usda", "tile_rack", None),
     "pick": ("scene_pick.usda", "tile_pick", None),
     "sequence": ("scene_sequence.usda", "tile_sequence", None),
+    "reach_single": ("scene_reach_single.usda", "tile_reach_single", None),
+    "reach_fixed": ("scene_reach.usda", "tile_reach_fixed", None),
+    "reach_random": ("scene_reach.usda", "tile_reach_random", None),
 }
 # Isaac Lab's static scenes (lab/env_<name>.usda): the scene each is cut from,
 # and the prims taken out of it, which Isaac Lab spawns itself or which the
@@ -527,7 +572,8 @@ def build_scene(filename="scene.usda", task="tray"):
     "tray" adds the placement tray, "stand" leaves it out, and "hand" also adds
     a second tile, the green dragon; "rack_one" adds the rack to "stand", and
     "rack" to "hand". "pick" and "sequence" have the rack and SELECT_TILES on
-    the pad instead of the dragons. The pad stays where the tray layout puts it in all of them, so
+    the pad instead of the dragons; "reach" has REACH_TILES and no rack, and
+    "reach_single" its target alone. The pad stays where the tray layout puts it in all of them, so
     the scenes share one layout.
     """
     stage = new_stage(filename, "Scene")
@@ -594,6 +640,14 @@ def build_scene(filename="scene.usda", task="tray"):
         UsdGeom.Xform.Define(stage, "/Scene/Tiles")
         tiles = [(TILE_PATHS[n], TILES_DIR / f"{n}.usda") for n in SELECT_TILES]
         spacing = 0.05
+    elif task in ("reach", "reach_single"):
+        UsdGeom.Xform.Define(stage, "/Scene/Tiles")
+        tiles = [
+            (REACH_PATHS[n], REACH_ASSETS[n])
+            for n in REACH_TILES
+            if task == "reach" or REACH_PATHS[n] == REACH_TARGET
+        ]
+        spacing = 0.04
     else:
         tiles = [("/Scene/Mahjong", MAHJONG)]
         if task in ("hand", "rack"):
@@ -607,6 +661,17 @@ def build_scene(filename="scene.usda", task="tray"):
     standing_z = pad_center[2] + PAD_SIZE[2] + TILE_HALF_LENGTH
     if task == "tray":
         add_tray(stage, (tray_x, 0.0))
+    elif task == "reach":
+        stage.GetRootLayer().customLayerData = {
+            "table_top_z_m": TABLE_TOP,
+            "tile_reach_fixed": TILE_REACH_FIXED,
+            "tile_reach_random": TILE_REACH_RANDOM,
+        }
+    elif task == "reach_single":
+        stage.GetRootLayer().customLayerData = {
+            "table_top_z_m": TABLE_TOP,
+            "tile_reach_single": TILE_REACH_SINGLE,
+        }
     else:
         key, spec = {
             "stand": ("tile_stand", TILE_STAND),
@@ -1018,6 +1083,7 @@ def lab_cameras():
 def write_lab_layout():
     tile_names = {"/Scene/Mahjong": "dragon_red", "/Scene/Mahjong2": "dragon_green"}
     tile_names |= {path: name for name, path in TILE_PATHS.items()}
+    tile_names |= {path: name for name, path in REACH_PATHS.items()}
     layout = {"tile_names": tile_names, "cameras": lab_cameras()}
     arm = open_arm()  # keep the stage referenced while reading its prims
     for task, (scene_file, key, tray) in LAB_TASKS.items():
@@ -1076,6 +1142,8 @@ def main():
     build_scene("scene_rack.usda", task="rack")
     build_scene("scene_pick.usda", task="pick")
     build_scene("scene_sequence.usda", task="sequence")
+    build_scene("scene_reach.usda", task="reach")
+    build_scene("scene_reach_single.usda", task="reach_single")
     build_preview()
     build_preview_rack()
     build_lab()

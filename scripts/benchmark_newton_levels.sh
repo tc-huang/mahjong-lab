@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Run the Newton scripted policy of every mahjong level, L3a to L6, headless
-# in the isaaclab3-newton-cpu:c9f9e22 image, one container per level in
-# parallel, and print each level's success rate. Logs go to
-# outputs/benchmark/<level>.log.
+# Run the Newton scripted policy of every mahjong level, L3a to L6, and of
+# the three reach tasks headless in the isaaclab3-newton-cpu:c9f9e22 image,
+# one container per level in parallel, and print each level's success rate.
+# Logs go to outputs/benchmark/<level>.log.
 #
 # Usage:
 #   scripts/benchmark_newton_levels.sh [EPISODES] [SEED]
@@ -18,7 +18,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 log_dir="${project_root}/outputs/benchmark"
 mkdir -p "${log_dir}"
 
-levels=(L3a L3b L4 L5 L6)
+levels=(L3a L3b L4 L5 L6 ReachSingle ReachFixed ReachRandom)
 
 # The module and its flags for a level; macOS's bash 3.2 has no associative
 # arrays.
@@ -29,6 +29,9 @@ command_for() {
     L4) echo "env.lightbox.newton.stand_tile" ;;
     L5) echo "env.lightbox.newton.rack --task rack_one" ;;
     L6) echo "env.lightbox.newton.rack" ;;
+    ReachSingle) echo "env.lightbox.newton.reach --task single" ;;
+    ReachFixed) echo "env.lightbox.newton.reach --task fixed" ;;
+    ReachRandom) echo "env.lightbox.newton.reach --task random" ;;
   esac
 }
 

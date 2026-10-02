@@ -6,7 +6,9 @@
     "/Scene/Tiles/characters_2": "characters_2",
     "/Scene/Tiles/characters_3": "characters_3",
     "/Scene/Tiles/dots_2": "dots_2",
-    "/Scene/Tiles/bamboo_2": "bamboo_2"
+    "/Scene/Tiles/bamboo_2": "bamboo_2",
+    "/Scene/Tiles/dragon_red": "dragon_red",
+    "/Scene/Tiles/dragon_green": "dragon_green"
   },
   "cameras": {
     "resolution": [
@@ -804,6 +806,381 @@
         "pos": [
           0.01856527558505533,
           -0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_single": {
+    "scene": "scene_reach_single.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/dots_2"
+      ],
+      "tiles": [
+        "/Scene/Tiles/dots_2"
+      ]
+    },
+    "tiles": {
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_fixed": {
+    "scene": "scene_reach.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/dots_2"
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          -0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_random": {
+    "scene": "scene_reach.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          -0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.12,
           0.6154999999999999
         ],
         "rot": [
