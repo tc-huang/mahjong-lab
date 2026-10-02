@@ -34,18 +34,30 @@ def from_lerobot_units(values: np.ndarray, gripper_range: np.ndarray) -> np.ndar
     return out.astype(np.float32)
 
 
-def features(episode: np.lib.npyio.NpzFile) -> dict:
-    names = [f"{joint}.pos" for joint in episode["joint_names"]]
+def lerobot_features(joint_names, image_shapes: dict[str, tuple]) -> dict:
+    """The dataset's features: joint positions as state and action, and a
+    video per camera of image_shapes, camera name to (height, width, 3)."""
+    names = [f"{joint}.pos" for joint in joint_names]
     joints = {"dtype": "float32", "shape": (len(names),), "names": names}
     feats: dict[str, dict] = {"observation.state": joints, "action": dict(joints)}
-    for key in episode.files:
-        if key.startswith("image_"):
-            feats[f"observation.images.{key.removeprefix('image_')}"] = {
-                "dtype": "video",
-                "shape": episode[key].shape[1:],
-                "names": ["height", "width", "channels"],
-            }
+    for camera, shape in image_shapes.items():
+        feats[f"observation.images.{camera}"] = {
+            "dtype": "video",
+            "shape": tuple(shape),
+            "names": ["height", "width", "channels"],
+        }
     return feats
+
+
+def features(episode: np.lib.npyio.NpzFile) -> dict:
+    return lerobot_features(
+        episode["joint_names"],
+        {
+            key.removeprefix("image_"): episode[key].shape[1:]
+            for key in episode.files
+            if key.startswith("image_")
+        },
+    )
 
 
 def main() -> None:

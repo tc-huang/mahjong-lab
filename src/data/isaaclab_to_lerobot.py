@@ -1,0 +1,140 @@
+"""Convert HDF5 files of env.lightbox.isaaclab.scripted --hdf5_file into a
+LeRobot dataset, with sim_to_lerobot.py's features and units.
+
+A file holds every control step; the dataset takes those at its env_args'
+fps while each environment's policy acted (policy_active), as the npz
+episodes of --dataset_dir do. An existing dataset at --root is appended to,
+so batches can be added as they are recorded; --max-episodes stops once the
+dataset holds that many. Run it in the repository's uv environment, as
+LeRobot does not install into Isaac Lab's. The dataset is only written to
+disk; nothing is pushed to the Hub.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import h5py
+import numpy as np
+from lerobot.datasets import LeRobotDataset
+
+from data.sim_to_lerobot import ROBOT_TYPE, ROOT, lerobot_features, to_lerobot_units
+
+
+def frame_steps(demo: h5py.Group, stride: int) -> np.ndarray:
+    """The control steps the dataset takes: every stride-th, while the
+    policy acted."""
+    steps = np.arange(len(demo["actions"]))
+    keep = steps % stride == 0
+    if "policy_active" in demo:
+        keep &= demo["policy_active"][:].reshape(-1).astype(bool)
+    return steps[keep]
+
+
+def frames(images: h5py.Dataset, steps: np.ndarray):
+    """images[t] for each t of steps, in order. Reads a run of frames at a
+    time: Isaac Lab's files chunk them dozens of frames deep, so reading one
+    frame decompresses its whole chunk."""
+    block = (images.chunks or (32,))[0] * 8
+    for start in range(0, len(images), block):
+        chosen = steps[(steps >= start) & (steps < start + block)]
+        if len(chosen):
+            yield from images[start : start + block][chosen - start]
+
+
+def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
+    """The dataset at root to append to, or a new one for episodes like the
+    file's whose env_args are `meta`. Its PNG frames are written by threads,
+    as lerobot-record does."""
+    if (root / "meta" / "info.json").exists():
+        return LeRobotDataset.resume(repo_id, root=root, image_writer_threads=8)
+    cameras = meta["cameras"]
+    return LeRobotDataset.create(
+        repo_id=repo_id,
+        fps=meta["fps"],
+        features=lerobot_features(
+            meta["joint_names"], {c: obs[c].shape[1:] for c in cameras}
+        ),
+        root=root,
+        robot_type=ROBOT_TYPE,
+        image_writer_threads=8,
+    )
+
+
+def convert(
+    hdf5_files: list[Path],
+    repo_id: str,
+    root: Path,
+    include_failed: bool = False,
+    max_episodes: int | None = None,
+) -> int:
+    """Append the files' episodes to the dataset at root, made if need be,
+    until it holds max_episodes; returns how many were added."""
+    dataset = None
+    saved = 0
+    try:
+        for path in hdf5_files:
+            with h5py.File(path, "r") as file:
+                data = file["data"]
+                names = sorted(data, key=lambda name: int(name.removeprefix("demo_")))
+                if not names:
+                    print(f"skip {path}: no episodes")
+                    continue
+                meta = json.loads(data.attrs["env_args"])
+                step_dt = meta["sim_args"]["dt"] * meta["sim_args"]["decimation"]
+                stride = max(1, round(1 / (meta["fps"] * step_dt)))
+                gripper_range = np.array(meta["joint_range"])[5]
+                if dataset is None:
+                    dataset = open_dataset(repo_id, root, meta, data[names[0]]["obs"])
+                for name in names:
+                    if max_episodes and dataset.meta.total_episodes >= max_episodes:
+                        return saved
+                    demo = data[name]
+                    if not (demo.attrs.get("success", False) or include_failed):
+                        print(f"skip {path}:{name}: failed")
+                        continue
+                    steps = frame_steps(demo, stride)
+                    state = to_lerobot_units(
+                        demo["obs/joint_pos"][:][steps], gripper_range
+                    )
+                    action = to_lerobot_units(demo["actions"][:][steps], gripper_range)
+                    images = {c: frames(demo["obs"][c], steps) for c in meta["cameras"]}
+                    for i in range(len(steps)):
+                        dataset.add_frame(
+                            {
+                                "observation.state": state[i],
+                                "action": action[i],
+                                **{
+                                    f"observation.images.{c}": next(camera)
+                                    for c, camera in images.items()
+                                },
+                                "task": meta["task"],
+                            }
+                        )
+                    dataset.save_episode()
+                    saved += 1
+                    print(f"saved {path}:{name}: {len(steps)} frames")
+    finally:
+        if dataset is not None:
+            dataset.finalize()
+    return saved
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("hdf5_files", type=Path, nargs="+")
+    parser.add_argument("--repo-id", default=None)
+    parser.add_argument("--root", type=Path, default=None)
+    parser.add_argument("--include-failed", action="store_true")
+    parser.add_argument("--max-episodes", type=int, default=None)
+    args = parser.parse_args()
+    repo_id = args.repo_id or f"local/{args.hdf5_files[0].stem}"
+    root = args.root or ROOT / "dataset" / repo_id.split("/")[-1]
+    saved = convert(
+        args.hdf5_files, repo_id, root, args.include_failed, args.max_episodes
+    )
+    print(f"{saved} episodes added to {root}")
+
+
+if __name__ == "__main__":
+    main()
