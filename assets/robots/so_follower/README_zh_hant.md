@@ -155,7 +155,7 @@ script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh
 
 ## 質量
 
-`assets/robots/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值：
+`assets/robots/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值。`so101.usda` 另外以 `newton:inertia` 給每個 link 完整的慣量張量，Newton 的 importer 會優先讀它，而不是 `physics:diagonalInertia`；build 會把它 block 掉，讓 Newton 和 PhysX 都使用下面的慣量：
 
 - 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../scenes/lightbox/README_zh_hant.md#放置托盤)；
 - 每顆 STS3215 以 55 g 計算，這是擁有者給的數值，均勻分布在它的網格裡；
@@ -187,6 +187,8 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 - 把 50 % 填充當成一半的密度是下限：外牆和頂層、底層都是實心的。以 100 % 計算，手臂會是 1083.6 g；秤得的 1 kg 落在兩者之間。Bambu Studio 給出的每個零件線材重量，可以取代這個估計。
 - 螺絲、伺服馬達的線、控制板、USB 線和桌夾都沒有建模。連同填充率的下限，模型比秤得的手臂輕約 284 g。
 - 55 g 是擁有者給的單顆 STS3215 質量，這裡沒有秤過。它均勻分布在網格裡，所以每顆伺服馬達的重心在網格的形心，而不是馬達和齒輪實際所在的位置。
+
+**對任務的影響。** 2026-10-03 用 `scripts/newton/benchmark_newton_tasks.sh` 的任務量測，每個任務 20 回合、seed 0，對照組是同一個 build 但保留 `so101.usda` 的 `newton:inertia`。ReachSingle、ReachFixed、ReachRandom 維持 20/20。所有要抓牌的任務都失敗：TrayRound 和 TrayRect 在第一回合就因「no top-down solution」停止（把這種回合算成失敗時是 0/30），Stand 從 15/20 降到 0/20，RackOne 從 3/20 降到 0/20，RackTwo 維持 0/20。只把 `gripper` 的慣量換回 `so101.usda` 的張量，TrayRect 就回到 6/6；換回其他任何 link 都還是 0/6，而兩個張量只差 10 % 到 15 %。夾爪碰到牌之前，手臂的動作完全相同；碰到之後，牌從兩片夾爪之間被擠出去，沒有被夾住。抓取為什麼會被這麼小的差異決定，目前還不知道：scripted 抓取建立在這麼敏感的接觸上，用它訓練的 policy 也會承接這個問題。
 
 ## 伺服馬達
 
@@ -336,7 +338,7 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 - _裝了 insert 之後夾爪的閉合角度。_ `recenter` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
 - _姿勢。_ 關節範圍擋不住手臂碰到桌面、燈箱牆面或 C920 的支架：前臂水平時，`shoulder_lift` 在 +38.5° 碰到桌面；上臂直立時，`elbow_flex` 在 +50° 碰到桌面。這些都和其他關節的角度有關，要靠任務的規劃、`max_relative_target`，以及手放在電源旁邊來避免。
 
-對任務的影響，Newton benchmark，每個任務 20 回合、seed 0：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
+對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，當時仍沿用 `so101.usda` 的慣量（之後的變化見[質量](#質量)）：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
 
 ## 現有的模型
 

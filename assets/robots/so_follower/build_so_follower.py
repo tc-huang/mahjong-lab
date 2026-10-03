@@ -557,6 +557,11 @@ def write_link_masses(stage):
         api.CreateCenterOfMassAttr().Set(Gf.Vec3f(*com))
         api.CreateDiagonalInertiaAttr().Set(Gf.Vec3f(*inertia))
         api.CreatePrincipalAxesAttr().Set(gf_quat(axes))
+        # so101.usda's full tensor takes precedence over the two above in
+        # Newton's importer, and is for so101.usda's own masses.
+        tensor = body.GetAttribute("newton:inertia")
+        if tensor:
+            tensor.Block()
         masses[body.GetName()] = float(mass)
     return masses
 
