@@ -543,8 +543,8 @@ within 2 cm of the target and 2 mm of the standing height.
    leans 20 degrees away from the arm. If the tile pivoted in the jaws and
    leans more than 24 degrees, tip it on by the difference.
 4. Part the jaws by about 3 mm, slowly, side the gripper 5 mm off the tile,
-   and wait; the tile rocks back onto its end. Rise, back out, rise clear of
-   the pad, and go home.
+   and wait; the tile rocks back onto its end. Rise, turn the arm to its zero
+   pose, and go home.
 
 Why this way:
 
@@ -562,6 +562,12 @@ Why this way:
   cm to the side of the `shoulder_pan` axis, so only the glyph's up is aimed;
   the face points wherever that plane lets it, within a few degrees of the
   arm.
+- Let go, the arm holds `elbow_flex` near its 85 degree limit. Backing out
+  toward the arm from there would take it past the limit; held at the limit,
+  the jaws knocked the tile over in 5 of 20 episodes, so the gripper only
+  rises off the tile. Turning straight from there to the ready pose, the
+  fingers swing down through the standing tile; toward the zero pose they
+  swing out and up over it.
 
 When the tile's +x points back at the arm, the wrist cannot roll far enough for
 that grasp. The policy then picks the tile the other way round, turns it by the

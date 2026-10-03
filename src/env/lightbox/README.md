@@ -24,12 +24,14 @@ Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 `scripts/newton/newton_view.sh`, `scripts/newton/record_pick_place.sh`,
 `scripts/newton/record_reach.sh` and `skypilot/isaaclab/lab.sh` set this up.
 
-> [!WARNING]
-> With the 12 V servo parameters the arm sags (up to 16.9 mm), so the headless
-> checks in both packages currently fail and the scripted policies miss their
-> grasps. The policies need targets that make up for the sag; see
+> [!NOTE]
+> On 2026-10-03, with the 12 V servo parameters and `ServoFeedforward`
+> making up for the arm's sag (see
 > [Effect](../../../assets/robots/so_follower/README.md#effect) in
-> `assets/robots/so_follower`.
+> `assets/robots/so_follower`), `env.lightbox.newton.scene --headless` and
+> `env.lightbox.isaaclab.smoke` (`physics=newton_mjwarp`) pass, and every
+> Newton scripted policy, the shelved ones included, succeeded in 20 of 20
+> episodes at seed 0 in the local CPU image.
 
 ## Newton modules
 

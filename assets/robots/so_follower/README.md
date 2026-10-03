@@ -721,6 +721,15 @@ did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
 `wrist_roll` −153°, and those in `dataset/sim_raw/sequence` `elbow_flex`
 96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
 
+The stand-up in `src/env/lightbox/newton/stand_tile.py`, which the rack
+tasks share, now keeps to these ranges: once the tile is let go, the gripper
+no longer backs out toward the arm, which took `elbow_flex` past 85° and
+knocked the tile over, and it turns the arm to its zero pose before the ready
+pose, which kept the fingers from sweeping the standing tile down. With that,
+on 2026-10-03, every task, Pick and Sequence included, succeeded in 20 of 20
+episodes at seed 0, and in 30 of 30 at seed 1 but for RackTwo's 29, whose
+failure was two missed grasps of a tile beside the rack.
+
 ## Jaw friction
 
 The jaws' colliders, and the wrist mount's four box colliders, bind

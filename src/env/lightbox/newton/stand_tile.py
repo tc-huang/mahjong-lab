@@ -82,8 +82,8 @@ TIP_TIME = 2.5
 # Tipped up, a tile leaning this much more than STAND_TILT is tipped on.
 TIP_TOLERANCE = math.radians(4.0)
 # After letting go, the gripper sides this far off the tile, away from the
-# fixed jaw's inner face, rises this far, backs out along its own axis, then
-# rises to the highest of CLEAR_HEIGHTS above the pad that it reaches.
+# fixed jaw's inner face, rises this far, then rises to the highest of
+# CLEAR_HEIGHTS above the pad that it reaches.
 FIXED_JAW_CLEARANCE = 0.005
 BACK_OUT = 0.04
 CLEAR_HEIGHTS = (0.12, 0.10, 0.08)
@@ -244,19 +244,25 @@ class StandTilePolicy(ScriptedPolicy):
         # side and twists it. Rising first keeps that clearance.
         self.phase = "back out"
         obs = yield from self._move(in_hand, risen, orient, APPROACH_SPEED)
-        backed = risen + rot[:, 2] * BACK_OUT
-        obs = yield from self._move(in_hand, backed, orient, APPROACH_SPEED)
+        # Backing out toward the arm along the gripper's axis from here would
+        # take elbow_flex past its 85 degree limit; held at the limit, the
+        # jaws knocked the tile over in 5 of 20 episodes.
         # Rise well clear before the gripper turns to point down again: turning
         # low, its fingertips swept tiles lying between the arm and the target.
         for height in CLEAR_HEIGHTS:
-            clear_top = np.array([*backed[:2], pad_top + height])
+            clear_top = np.array([*risen[:2], pad_top + height])
             q, ok = self.kin.solve(in_hand, clear_top, orient, self._q, 300)
             # Only on the arm's current branch: elsewhere the way up swings it.
-            if clear_top[2] > backed[2] and ok and np.abs(q - self._q).max() < 1.0:
+            if clear_top[2] > risen[2] and ok and np.abs(q - self._q).max() < 1.0:
                 obs = yield from self._move(
                     in_hand, clear_top, orient, APPROACH_SPEED, goal=q
                 )
                 break
+        # Straight from here to READY, wrist_flex turns the fingers down
+        # through the standing tile. Toward the zero pose they swing out and
+        # up over it instead.
+        self.phase = "clear"
+        obs = yield from self._joint_move(np.array([self._q[0], 0, 0, 0, 0]), 1.0)
         return obs, True
 
     def _reachable(self, obs, offset):

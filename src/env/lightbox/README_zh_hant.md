@@ -13,8 +13,8 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 
 所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh`、`scripts/newton/record_reach.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 
-> [!WARNING]
-> 使用 12 V 伺服參數時手臂會下垂（最多 16.9 mm），所以兩個套件的 headless 檢查目前都會失敗，scripted policy 也夾不到牌。policy 需要補償下垂量的目標位置；見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/README_zh_hant.md#影響)一節。
+> [!NOTE]
+> 2026-10-03 在本機 CPU image 確認：使用 12 V 伺服參數、由 `ServoFeedforward` 補償手臂下垂（見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/README_zh_hant.md#影響)一節）時，`env.lightbox.newton.scene --headless` 和 `env.lightbox.isaaclab.smoke`（`physics=newton_mjwarp`）都通過，Newton 的每個 scripted policy（含擱置的 task）在 seed 0 都是 20 回合成功 20 回合。
 
 ## Newton 模組
 

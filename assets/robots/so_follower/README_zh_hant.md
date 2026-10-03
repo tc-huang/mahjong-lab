@@ -341,6 +341,8 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 
 對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量、關閉 midphase，並讓夾爪、托盤和牌架使用 [PLA 摩擦](#夾爪摩擦)：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20。這三項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是三項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
 
+牌架任務共用的立牌動作（`src/env/lightbox/newton/stand_tile.py`）現在已在這些範圍內完成：放開牌後，gripper 不再往手臂方向退出（那會讓 `elbow_flex` 超過 85° 並把牌撞倒），並且先轉到零點姿勢再去預備姿勢，手指就不會往下掃倒立著的牌。2026-10-03 修改後，每個任務（含 Pick、Sequence）在 seed 0 都是 20/20；seed 1 除了 RackTwo 29/30，其餘都是 30/30，那次失敗是牌架旁的一張牌兩次都沒夾到。
+
 ## 夾爪摩擦
 
 夾爪的碰撞形狀，以及腕部相機支架的四個 box collider，都綁定 `so101.usda` 的 `/so101/Physics/PhysicsMaterial_1`。`build_so_follower.py` 的 `JAW_FRICTION` 把它設成下表的值；這些值取自 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，列印的托盤和牌架也用同一組（見燈箱的[模擬器注意事項](../../scenes/lightbox/README_zh_hant.md#模擬器注意事項)）：
