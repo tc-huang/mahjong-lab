@@ -43,8 +43,9 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 - **固定夾爪。** 停用 `wrist_roll_follower_so101_v1` 的 mesh，改畫 SO-100 的 `Updated_Wrist_Camera_Insert.stl`（`wrist_camera_insert`），材質不變。原因：擁有者的手臂裝的是這個 insert，支架的螺帽就在它上面。它的 STL 和 SO-101 固定夾爪共用座標系，兩者只在指部以下（z < 40 mm）不同，所以沿用 SO-101 固定夾爪的 collider。
 - **六個 actuator 和對應關節的伺服參數。** 原因：實體伺服馬達是 12 V 的 STS3215，以 LeRobot 的 P 16 驅動；`so101.usda` 的 kp 998.22 是從 datasheet 算出來的，不是量測值。這組數值來自 BAM 對 12 V 伺服馬達錄製資料的擬合。見[伺服馬達](#伺服馬達)。
 - **每個 link 的質量**，連同重心和慣量。原因：`so101.usda` 的質量是來源不明的估計值，而組裝好的手臂秤起來約 1 kg；這裡改由網格、線材密度、擁有者的 50 % 填充率和每顆伺服馬達 55 g 算出。見[質量](#質量)。
+- **手臂關節的範圍**，連同 actuator 的 `ctrlRange`：從 `shoulder_pan` 到 `wrist_roll` 依序是 ±100°、±100°、±85°、±95°、±150°。原因：實體手臂的校正以零點為中心，伺服馬達也停在同樣的範圍，而這些範圍都在 SO-100 和 SO-101 的機構限位以內；`so101.usda` 的 `elbow_flex` 超過了前臂碰到上臂的角度。見[關節範圍](#關節範圍)。
 
-沒有改的部分：過時的 `wrist_roll` 範圍 ±157.2（見[注意事項](#注意事項)的 ⚠），以及 SO-101 的 link 和碰撞形狀。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
+沒有改的部分：SO-101 的 link 和碰撞形狀，以及夾爪的範圍。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
 
 ## 腕部相機
 
@@ -298,6 +299,31 @@ uv run scripts/so_follower/check_zero_jig.py --render assets/robots/so_follower/
 - 除了細柱，依決定不考慮列印公差：pad 直接畫在面上。高度誤差每 0.1 mm 的代價：`shoulder_lift` 0.2°（pad B 離它的軸 29 mm）、`elbow_flex` 0.04°、`wrist_flex` 0.07°、`shoulder_pan` 0.25°（跨 pad A 的 23 mm），以及 `wrist_roll` 0.8°（跨細柱的 7 mm），這是最弱的一項。ReachSingle 步驟 15 的 `gripper_cam` 疊圖會把 `wrist_roll` 的誤差顯示成畫面傾斜。
 - 模型沒有畫接線；接線若壓在 pad 下，會把面墊高。
 
+## 關節範圍
+
+手臂各關節在模擬和實機上都只在零點附近的這些範圍內活動。`build_so_follower.py` 把它們寫成關節的 limit、actuator 的 `ctrlRange`，以及 `/so101` 上的 `customData["joint_limits_deg"]`；`scripts/real/so_follower_zero.py recenter` 從 USD 讀出同樣的範圍，寫成伺服馬達的位置上下限。LeRobot 0.6.1 的 degree 模式把 0 放在每個校正範圍的中點，所以每個手臂關節的範圍都對稱於零點，由兩側較近的限位決定。
+
+| 關節            | 範圍                              | `so101.usda` | 機構限位，這裡建置的手臂 | 機構限位，SO-100 | 由什麼決定                               |
+| --------------- | --------------------------------- | ------------ | ------------------------ | ---------------- | ---------------------------------------- |
+| `shoulder_pan`  | ±100°                             | ±110°        | ±112°                    | +110°、−124.5°   | SO-100 在 +110° 的限位，再取整留餘量     |
+| `shoulder_lift` | ±100°                             | ±100°        | +103.5°、−107°           | +103.5°、−106°   | `so101.usda`，離限位 3.5°                |
+| `elbow_flex`    | ±85°                              | ±96.8°       | +91°、−103°              | +90°、−104°      | 前臂在 +90° 碰到上臂                     |
+| `wrist_flex`    | ±95°                              | ±95°         | +102.5°、−104.5°         | +104.5°、−116.5° | `so101.usda`                             |
+| `wrist_roll`    | ±150°                             | ±157.2°      | 無                       | 無               | 接到夾爪馬達的線；取整的數值，需實機確認 |
+| `gripper`       | −10° 到 100°，LeRobot 的 0 到 100 | 相同         | −12°、+121.5°            | 閉合、+130.5°    | `so101.usda`，不變                       |
+
+`scripts/so_follower/check_joint_stops.py` 在網格上找機構限位：從零點姿勢一次只轉一個關節，其他關節維持零點，直到它帶動的連桿和它掛著的連桿，重疊比零點時多出 5 mm³。只要有範圍離任一種手臂的限位不到 3.5°，它就會失敗。角度的正方向和 `so_follower_zero.py pose` 印出的相同；夾爪的角度則是從各模型自己的閉合姿勢算起。
+
+網格判斷不了的部分：
+
+- _`wrist_roll` 的接線。_ 沒有零件會擋住這個關節，擋住它的是從手腕接到夾爪馬達的線，而模型都沒畫出接線。校正前先用手把手腕轉到 ±150°；如果線會拉緊，就把範圍收窄到線不緊的角度。
+- _肩部和手肘的接線。_ 肩部那一圈線，可能在 `shoulder_lift` 或 `elbow_flex` 到達限位前就先拉緊或被夾住。在 `lerobot-calibrate` 把各關節推到限位時，要看著接線。
+- _`shoulder_lift` 只有 3.5°。_ 螺絲頭和列印誤差可能讓實機的限位提早出現。錄到的範圍比表列範圍窄時，`recenter` 會印出 `note:`；這時把 `build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，模擬才不會去到實機到不了的地方。
+- _裝了 insert 之後夾爪的閉合角度。_ `recenter` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
+- _姿勢。_ 關節範圍擋不住手臂碰到桌面、燈箱牆面或 C920 的支架：前臂水平時，`shoulder_lift` 在 +38.5° 碰到桌面；上臂直立時，`elbow_flex` 在 +50° 碰到桌面。這些都和其他關節的角度有關，要靠任務的規劃、`max_relative_target`，以及手放在電源旁邊來避免。
+
+對任務的影響，Newton benchmark，每個任務 20 回合、seed 0：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
+
 ## 現有的模型
 
 以下是手臂的設計者 The Robot Studio，以及三個模擬器維護者發布的 SO-100 和 SO-101 模型。這裡只抓 `newton_robotstudio_so101` 和腕部支架；其他的列出閱讀時所用的 commit。
@@ -352,7 +378,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 
 ### 注意事項
 
-- **⚠ Newton USD 落後 Menagerie。** 它是從 Menagerie commit `da76818`（2026-08-09）轉換的。Menagerie 之後加上了相機支架的 PCB（2026-09-18），並修正了 `wrist_roll` 的上限（2026-09-27），所以 USD 裡還是 ±157.2，Menagerie 則是 −157.2 到 162.8。如果這個關節對你很重要，請用 [mujoco-usd-converter](https://github.com/newton-physics/mujoco-usd-converter) 重新轉換。
+- **⚠ Newton USD 落後 Menagerie。** 它是從 Menagerie commit `da76818`（2026-08-09）轉換的。Menagerie 之後加上了相機支架的 PCB（2026-09-18），並修正了 `wrist_roll` 的上限（2026-09-27），所以 USD 裡還是 ±157.2，Menagerie 則是 −157.2 到 162.8。如果這個關節對你很重要，請用 [mujoco-usd-converter](https://github.com/newton-physics/mujoco-usd-converter) 重新轉換。這裡建置的手臂反正會把 `wrist_roll` 收窄到 ±150；見[關節範圍](#關節範圍)。
 - **Gripper 的單位。** LeRobot 把 gripper 回報成 0（閉合）到 100（張開）。這裡的每個模型都改用以弧度為單位的 revolute joint，所以兩者之間要自己換算；錄下來的 episode 由 `src/data/sim_to_lerobot.py` 換算。
 
 ## 資料來源

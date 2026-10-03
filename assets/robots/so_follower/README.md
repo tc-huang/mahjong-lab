@@ -92,9 +92,15 @@ joint ranges.
   Why: `so101.usda`'s are estimates of unknown origin, and the assembled arm
   weighs about 1 kg; these are built from the meshes, the filament's density,
   the owner's 50 % infill and 55 g a servo. See [Masses](#masses).
+- **The arm joints' ranges**, and their actuators' `ctrlRange`, to ±100°,
+  ±100°, ±85°, ±95° and ±150° from `shoulder_pan` to `wrist_roll`. Why: the
+  real arm's calibration is centred on the zero pose and its servos stop at
+  the same ranges, which stay inside the SO-100's and the SO-101's hard
+  stops; `so101.usda`'s `elbow_flex` went past the forearm meeting the upper
+  arm. See [Joint ranges](#joint-ranges).
 
-Not changed: the stale `wrist_roll` range of ±157.2 (see ⚠ in
-[Notes](#notes)), and the SO-101's links and collision shapes.
+Not changed: the SO-101's links and collision shapes, and the gripper's
+range.
 `customData["sources"]`, `customData["servo"]` and `customData["masses"]` on
 `/so101` and
 `customData["webcam"]["source"]` on `/Webcam` name the inputs listed in
@@ -600,6 +606,68 @@ pose `recenter` expects.
   view.
 - The models draw no cables; one routed under a pad lifts it.
 
+## Joint ranges
+
+The arm joints move within these ranges about the zero pose, in the
+simulator and on the real arm. `build_so_follower.py` writes them as the
+joints' limits and their actuators' `ctrlRange`, and as
+`customData["joint_limits_deg"]` on `/so101`; `scripts/real/so_follower_zero.py
+recenter` reads them from the USD and writes them as the servos' position
+limits. LeRobot 0.6.1's degree mode puts 0 at the middle of each calibrated
+range, so every arm joint's range is symmetric about the zero pose, and the
+nearer of its two stops sets it.
+
+| Joint           | Range                            | `so101.usda` | Hard stops, arm as built here | Hard stops, SO-100 | Set by                                                   |
+| --------------- | -------------------------------- | ------------ | ----------------------------- | ------------------ | -------------------------------------------------------- |
+| `shoulder_pan`  | ±100°                            | ±110°        | ±112°                         | +110°, −124.5°     | the SO-100's stop at +110°, with a round margin          |
+| `shoulder_lift` | ±100°                            | ±100°        | +103.5°, −107°                | +103.5°, −106°     | `so101.usda`, 3.5° inside the stops                      |
+| `elbow_flex`    | ±85°                             | ±96.8°       | +91°, −103°                   | +90°, −104°        | the forearm meeting the upper arm at +90°                |
+| `wrist_flex`    | ±95°                             | ±95°         | +102.5°, −104.5°              | +104.5°, −116.5°   | `so101.usda`                                             |
+| `wrist_roll`    | ±150°                            | ±157.2°      | none                          | none               | the cable to the gripper servo; a round number, to check |
+| `gripper`       | −10° to 100°, LeRobot's 0 to 100 | the same     | −12°, +121.5°                 | closed, +130.5°    | `so101.usda`, unchanged                                  |
+
+`scripts/so_follower/check_joint_stops.py` finds the hard stops on the
+meshes: one joint turns at a time from the zero pose, the others held there,
+until the link it moves and the link it hangs from overlap 5 mm³ more than
+at the zero pose. It fails if a range comes within 3.5° of either arm's
+stops. Angles are positive as `so_follower_zero.py pose` prints them; the
+gripper's are from each model's own closed pose.
+
+What the meshes cannot settle:
+
+- _`wrist_roll`'s cable._ No part stops the joint; the cable from the wrist
+  to the gripper servo does, and no model draws it. Before calibrating, turn
+  the wrist to ±150° by hand; if the cable pulls, narrow the range to where
+  it does not.
+- _Cables at the shoulder and elbow._ The loop at the shoulder may pull or
+  pinch before `shoulder_lift` or `elbow_flex` reaches its stop. Watch the
+  cables while pushing each joint to its stops in `lerobot-calibrate`.
+- _`shoulder_lift`'s 3.5°._ Screw heads and print error may bring the real
+  stops in. `recenter` prints a `note:` when the recorded range is narrower
+  than the table; then set `JOINT_LIMITS_DEG` in `build_so_follower.py` to
+  match and rebuild, so the simulator does not go where the arm cannot.
+- _The gripper's closed angle_ with the insert. `recenter` takes the closed
+  pose held at homing as 0, so the calibration holds; the simulator's closed
+  angle may differ by a few degrees.
+- _Poses._ The ranges do not keep the arm off the table, the light box's
+  walls or the C920's stand: with the forearm level, `shoulder_lift` meets
+  the table at +38.5°, and with the upper arm upright, `elbow_flex` meets it
+  at +50°. Those depend on the other joints; the tasks' plans,
+  `max_relative_target` and a hand near the power keep the arm off them.
+
+Against the tasks, in the Newton benchmark, 20 episodes each at seed 0:
+ReachSingle, ReachFixed, ReachRandom, TrayRound and TrayRect stay at 20/20,
+but Stand falls to 15/20, RackOne to 3/20 and RackTwo to 0/20, from 20/20
+each with `so101.usda`'s ranges. Their scripted policies stand a tile up
+with the wrist rolled far and the elbow bent past 85°: with either
+`elbow_flex` back at ±96.8° or `wrist_roll` back at ±157.2°, all three are
+20/20 again, so it is the two together. They fail with "no quarter turn
+brings the grasp within reach" or "the tile keeps toppling once stood up".
+Episodes recorded before this go past the new ranges where they did that:
+the Newton recordings in `dataset/sim_raw/pick_place` reach `wrist_roll`
+−153°, and those in `dataset/sim_raw/sequence` `elbow_flex` 96.8° and
+`wrist_roll` 157°; ReachSingle's pilot stays inside them.
+
 ## Models available
 
 The SO-100 and SO-101 models published by The Robot Studio, who design the
@@ -676,7 +744,8 @@ ones, a 7.4 V SO-101 does not.
   (2026-09-18) and fixed the `wrist_roll` upper limit (2026-09-27), so the
   USD still has ±157.2 where Menagerie has −157.2 to 162.8. Re-convert with
   [mujoco-usd-converter](https://github.com/newton-physics/mujoco-usd-converter)
-  if that joint matters.
+  if that joint matters. The arm built here narrows `wrist_roll` to ±150
+  either way; see [Joint ranges](#joint-ranges).
 - **Gripper units.** LeRobot reports the gripper as 0 (closed) to 100 (open).
   Every model here uses a revolute joint in radians instead, so map between
   them yourself; `src/data/sim_to_lerobot.py` does for recorded episodes.

@@ -222,6 +222,7 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 | RackTwo     | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
 
 - 自寫模擬每個 task 連續跑 100 回合（`scripts/newton/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
+- 表中是 2026-10-03 收窄[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)之前的結果。收窄之後，自寫模擬每個 task 跑 20 回合：三個 Reach 和兩個 Tray 仍是 20/20，Stand 降到 15/20、RackOne 3/20、RackTwo 0/20，因為它們立牌時同時用到超過 ±85° 的 `elbow_flex` 和超過 ±150° 的 `wrist_roll`。
 - Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個 task 的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
 - Reach task 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。Reach task 的 PhysX 用 `lab.sh run`（headless）執行。
 - PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。Stand 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；RackOne、RackTwo 的牌面朝向誤差都在 3° 以內。
@@ -704,14 +705,14 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    uv run scripts/so_follower/check_zero_jig.py
    ```
 
-4. 執行 `lerobot-calibrate`，取新的 `id` `so100_raw`，不覆蓋舊的校正檔。出現 "Move ... to the middle of its range of motion and press ENTER" 時，照[使用方式](../../assets/robots/so_follower/README_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter，再拿走支架。出現 "Move all joints sequentially through their entire ranges of motion" 時，把 `wrist_roll` 以外的每個關節慢慢推到兩端的機構限位，畫面上的 MIN、MAX 會跟著更新；`wrist_roll` 由 LeRobot 固定為整圈，不用轉。全部推完按 Enter，校正檔寫在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json`。
+4. 執行 `lerobot-calibrate`，取新的 `id` `so100_raw`，不覆蓋舊的校正檔。出現 "Move ... to the middle of its range of motion and press ENTER" 時，照[使用方式](../../assets/robots/so_follower/README_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter，再拿走支架。出現 "Move all joints sequentially through their entire ranges of motion" 時，把 `wrist_roll` 以外的每個關節慢慢推到兩端的機構限位，畫面上的 MIN、MAX 會跟著更新；`wrist_roll` 由 LeRobot 固定為整圈，不用轉。全部推完按 Enter，校正檔寫在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json`。推的時候看著接線，線先拉緊就停在那裡；`wrist_roll` 雖然不用推，也要先用手轉到 ±150°，確認接到夾爪馬達的線不會拉緊。
 
    ```sh
    uv run --with 'lerobot[feetech]==0.6.1' lerobot-calibrate \
      --robot.type=so100_follower --robot.port=<port> --robot.id=so100_raw
    ```
 
-5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍；`note:` 表示實機的限位比模擬窄，寫入的範圍以實機為準，這是正常的。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 4 按 Enter 時手臂沒放好，回到步驟 4 重做。之後連手臂一律用 `--robot.id=so100_sim`。
+5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±85°、±95°、±150°。出現 `note:` 表示實機的限位比表列範圍窄，要把 `scripts/so_follower/build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，讓模擬一致。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 4 按 Enter 時手臂沒放好，回到步驟 4 重做。之後連手臂一律用 `--robot.id=so100_sim`。
 
    ```sh
    uv run scripts/real/so_follower_zero.py recenter \

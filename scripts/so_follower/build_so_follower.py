@@ -177,6 +177,19 @@ SERVO = {
 }
 # LeRobot writes Max_Torque_Limit 500 (of 1000) to the gripper servo only.
 GRIPPER_TORQUE_FRACTION = 0.5
+# The arm joints' range, +- degrees about the zero pose, the same on the real
+# arm, where scripts/real/so_follower_zero.py recenter writes them as the
+# servos' position limits: round numbers at least 3.5 degrees inside the
+# SO-100's and the SO-101's hard stops as their meshes put them. The gripper
+# keeps so101.usda's -10 to 100. Why each: assets/robots/so_follower/README.md,
+# "Joint ranges".
+JOINT_LIMITS_DEG = {
+    "shoulder_pan": 100.0,
+    "shoulder_lift": 100.0,
+    "elbow_flex": 85.0,
+    "wrist_flex": 95.0,
+    "wrist_roll": 150.0,
+}
 
 # Where every input came from; written into the USD files' customData. See
 # assets/robots/so_follower/README.md for reliability and what was taken.
@@ -646,6 +659,23 @@ def write_servos(stage, arm):
         override(stage, joint["newton:friction"], SERVO["frictionloss"])
 
 
+def write_joint_limits(stage, arm):
+    """Narrow the arm joints' limits, and their actuators' ctrlRange, to
+    JOINT_LIMITS_DEG."""
+    joints = {p.GetName(): p for p in arm.Traverse() if p.IsA(UsdPhysics.RevoluteJoint)}
+    actuators = {
+        p.GetName(): p for p in arm.Traverse() if p.GetTypeName() == "MjcActuator"
+    }
+    for name, limit in JOINT_LIMITS_DEG.items():
+        joint = UsdPhysics.RevoluteJoint(joints[name])
+        assert joint.GetUpperLimitAttr().Get() >= limit, name
+        override(stage, joint.GetLowerLimitAttr(), -limit)
+        override(stage, joint.GetUpperLimitAttr(), limit)
+        attrs = {a.GetName(): a for a in actuators[name].GetAttributes()}
+        override(stage, attrs["mjc:ctrlRange:min"], -math.radians(limit))
+        override(stage, attrs["mjc:ctrlRange:max"], math.radians(limit))
+
+
 def write_arm(arm, mount_tri):
     mount_to_gripper, webcam_to_gripper = frames(arm)
     stage = new_stage(OUT_DIR / "so_follower_12v_vinmooog.usda", "so101")
@@ -730,6 +760,8 @@ def write_arm(arm, mount_tri):
         },
     )
     write_servos(stage, arm)
+    write_joint_limits(stage, arm)
+    root.SetCustomDataByKey("joint_limits_deg", JOINT_LIMITS_DEG)
     root.SetCustomDataByKey(
         "servo",
         {**SERVO, "gripper_torque_fraction": GRIPPER_TORQUE_FRACTION},

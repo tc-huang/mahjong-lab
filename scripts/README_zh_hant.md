@@ -28,6 +28,7 @@
 | `fit_wrist_camera.py`  | uv       | 依實機 webcam 的一張畫面，擬合支架繞螺栓的角度和光學傾斜            |
 | `build_zero_jig.py`    | uv       | 產生零點治具的兩件支架，校正實體手臂用                              |
 | `check_zero_jig.py`    | uv       | 在 SO-100 和 SO-101 上檢查零點治具                                  |
+| `check_joint_stops.py` | uv       | 在網格上找各關節的機構限位，並檢查關節範圍                          |
 
 ## 燈箱場景與其中物件：`lightbox/`
 
