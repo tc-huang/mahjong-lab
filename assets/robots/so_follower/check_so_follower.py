@@ -2,7 +2,7 @@
 # requires-python = ">=3.13,<3.14"
 # dependencies = ["manifold3d==3.5.4", "networkx", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
-"""Re-derive and check what scripts/so_follower/build_so_follower.py assumes.
+"""Re-derive and check what assets/robots/so_follower/build_so_follower.py assumes.
 
 The build script hard-codes dimensions measured on the upstream meshes. This
 measures them again from the fetched files and fails if they drift:
@@ -19,8 +19,8 @@ that the webcam only presses into the cradle's tapered walls, and that the
 jaw tips show in the bottom half of the webcam's image.
 
 Usage:
-    uv run scripts/so_follower/build_so_follower.py
-    uv run scripts/so_follower/check_so_follower.py
+    uv run assets/robots/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/check_so_follower.py
 """
 
 import manifold3d as mf

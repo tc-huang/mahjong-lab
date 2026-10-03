@@ -16,19 +16,9 @@
 每一節的腳本都在標題寫的資料夾裡，只有 `train_lerobot.sh` 直接放在 `scripts/`。
 何時執行、怎麼執行，請看每張表標示的說明文件。
 
-## SO follower 機械手臂：`so_follower/`
+## SO follower 機械手臂
 
-說明文件：[assets/robots/so_follower](../assets/robots/so_follower/README_zh_hant.md)。
-
-| 腳本                   | 執行環境 | 用途                                                                |
-| ---------------------- | -------- | ------------------------------------------------------------------- |
-| `fetch_so_arm.py`      | uv       | 下載固定版本的 upstream 輸入到 `assets/robots/so_follower/upstream` |
-| `build_so_follower.py` | uv       | 建立裝上 12 V 伺服參數與 Vinmooog 腕部 webcam 的手臂                |
-| `check_so_follower.py` | uv       | 重新量測 upstream 網格，檢查 mount 與 webcam 的配合                 |
-| `fit_wrist_camera.py`  | uv       | 依實機 webcam 的一張畫面，擬合支架繞螺栓的角度和光學傾斜            |
-| `build_zero_jig.py`    | uv       | 產生零點治具的兩件支架，校正實體手臂用                              |
-| `check_zero_jig.py`    | uv       | 在 SO-100 和 SO-101 上檢查零點治具                                  |
-| `check_joint_stops.py` | uv       | 在網格上找各關節的機構限位，並檢查關節範圍                          |
+產生和檢查手臂的腳本放在手臂旁邊的 `assets/robots/so_follower/`，列表和用法見[它的說明文件](../assets/robots/so_follower/README_zh_hant.md)。
 
 ## 燈箱場景與其中物件：`lightbox/`
 

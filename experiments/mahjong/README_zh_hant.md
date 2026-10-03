@@ -700,9 +700,9 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 3. 印出[零點治具](../../assets/robots/so_follower/README_zh_hant.md#零點治具)：兩件支架在扭力關閉時把手臂撐在模擬的零點姿勢，只要把各節輕壓到 pad 上，不用量角度。治具只碰伺服馬達外殼和底座凸耳的前緣，同一組適用 SO-100 和 SO-101。兩件都用 PLA 直立列印，不需要支撐材，也不需要組裝。底座和兩件支架要放在同一個平面上，先拿掉泡棉墊；前支架底下差 0.5 mm，前臂就會傾斜 0.2°。
 
    ```sh
-   uv run scripts/so_follower/fetch_so_arm.py
-   uv run scripts/so_follower/build_zero_jig.py    # assets/robots/so_follower/zero_jig_rear.stl、zero_jig_front.stl
-   uv run scripts/so_follower/check_zero_jig.py
+   uv run assets/robots/so_follower/fetch_so_arm.py
+   uv run assets/robots/so_follower/build_zero_jig.py    # assets/robots/so_follower/zero_jig_rear.stl、zero_jig_front.stl
+   uv run assets/robots/so_follower/check_zero_jig.py
    ```
 
 4. 執行 `lerobot-calibrate`，取新的 `id` `so100_raw`，不覆蓋舊的校正檔。出現 "Move ... to the middle of its range of motion and press ENTER" 時，照[使用方式](../../assets/robots/so_follower/README_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter，再拿走支架。出現 "Move all joints sequentially through their entire ranges of motion" 時，把 `wrist_roll` 以外的每個關節慢慢推到兩端的機構限位，畫面上的 MIN、MAX 會跟著更新；`wrist_roll` 由 LeRobot 固定為整圈，不用轉。全部推完按 Enter，校正檔寫在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json`。推的時候看著接線，線先拉緊就停在那裡；`wrist_roll` 雖然不用推，也要先用手轉到 ±150°，確認接到夾爪馬達的線不會拉緊。
@@ -712,7 +712,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
      --robot.type=so100_follower --robot.port=<port> --robot.id=so100_raw
    ```
 
-5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±85°、±95°、±150°。出現 `note:` 表示實機的限位比表列範圍窄，要把 `scripts/so_follower/build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，讓模擬一致。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 4 按 Enter 時手臂沒放好，回到步驟 4 重做。之後連手臂一律用 `--robot.id=so100_sim`。
+5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±85°、±95°、±150°。出現 `note:` 表示實機的限位比表列範圍窄，要把 `assets/robots/so_follower/build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，讓模擬一致。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 4 按 Enter 時手臂沒放好，回到步驟 4 重做。之後連手臂一律用 `--robot.id=so100_sim`。
 
    ```sh
    uv run scripts/real/so_follower_zero.py recenter \
@@ -794,11 +794,11 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam --square-mm <邊長>
     ```
 
-12. 寫回模擬並重建 USD。`scripts/lightbox/build_lightbox.py` 的 `C920_VERTICAL_FOV_DEG` 改成 `side_cam` 的 `vfov_deg`；`scripts/so_follower/build_so_follower.py` 的 `WEBCAM_CAMERA["horizontal_aperture"]` 改成 2 × 3.6 × tan(`gripper_cam` 的 `hfov_deg` / 2)，`source` 一併註明是實測。拆掉 webcam 的夾式底座秤重，更新 `WEBCAM_MASS`。`fetch_so_arm.py` 只有第一次需要跑；改過的 script 和重建的 USD 一起 commit，之後錄的資料集才對得上。
+12. 寫回模擬並重建 USD。`scripts/lightbox/build_lightbox.py` 的 `C920_VERTICAL_FOV_DEG` 改成 `side_cam` 的 `vfov_deg`；`assets/robots/so_follower/build_so_follower.py` 的 `WEBCAM_CAMERA["horizontal_aperture"]` 改成 2 × 3.6 × tan(`gripper_cam` 的 `hfov_deg` / 2)，`source` 一併註明是實測。拆掉 webcam 的夾式底座秤重，更新 `WEBCAM_MASS`。`fetch_so_arm.py` 只有第一次需要跑；改過的 script 和重建的 USD 一起 commit，之後錄的資料集才對得上。
 
     ```sh
-    uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-    uv run scripts/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
+    uv run assets/robots/so_follower/build_so_follower.py
     uv run scripts/lightbox/build_lightbox.py
     ```
 

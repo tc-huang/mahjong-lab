@@ -14,13 +14,26 @@ generations share the follower's kinematics, while the servo parameters
 follow the servo version; see [SO-100 and SO-101](#so-100-and-so-101).
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py        # the upstream inputs, ~10 MB
-uv run scripts/so_follower/build_so_follower.py   # the generated files below
-uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
+uv run assets/robots/so_follower/fetch_so_arm.py        # the upstream inputs, ~10 MB
+uv run assets/robots/so_follower/build_so_follower.py   # the generated files below
+uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
 ```
 
 Run the first two before loading any scene: the arm references the fetched
 `so101.usda`, and the mount's mesh is built, not committed.
+
+The scripts that build and check the arm sit next to it, and run with uv from
+the repository root, as `uv run assets/robots/so_follower/<name>.py`:
+
+| Script                 | Does                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `fetch_so_arm.py`      | fetches the pinned upstream inputs into `assets/robots/so_follower/upstream` |
+| `build_so_follower.py` | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
+| `check_so_follower.py` | re-measures the upstream meshes and checks how the mount and webcam fit      |
+| `fit_wrist_camera.py`  | fits the mount's turn and the optics' tilt to a frame of the real webcam     |
+| `build_zero_jig.py`    | builds the zero-pose jig's two stands, for calibrating the real arm          |
+| `check_zero_jig.py`    | checks the zero-pose jig on the SO-100 and the SO-101                        |
+| `check_joint_stops.py` | finds the joints' hard stops on the meshes and checks the joint ranges       |
 
 | File                                      | Contents                                                                                     | Tracked |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
@@ -32,7 +45,7 @@ Run the first two before loading any scene: the arm references the fetched
 | `upstream/<name>/`                        | the fetched inputs                                                                           | no      |
 
 The fetched files are not committed: most meshes are over the 1 MiB
-`check-added-large-files` limit. `scripts/so_follower/fetch_so_arm.py` checks every file
+`check-added-large-files` limit. `assets/robots/so_follower/fetch_so_arm.py` checks every file
 against the git blob SHA-1 in the pinned commit and each Git LFS object
 against the SHA-256 in its pointer, so every fetched file is byte-identical to
 upstream. A directory is only re-downloaded when its entry in `sources.toml`
@@ -160,7 +173,7 @@ range.
    its colliders are one box each for the webcam, the cradle, the tab and
    the arm between them.
 
-`scripts/so_follower/check_so_follower.py` redoes steps 2 and 4 from the fetched meshes
+`assets/robots/so_follower/check_so_follower.py` redoes steps 2 and 4 from the fetched meshes
 and fails if any constant in the build script is more than 0.01 mm off. It
 also checks the built arm: the mount and the webcam do not cut into the fixed
 jaw, the gripper servo or the moving jaw; the webcam presses 46 mm³ into the
@@ -171,7 +184,7 @@ the bottom half of the webcam's image.
 
 The photos and the measured parts leave the webcam's pose a few degrees off,
 which shows up as the jaws sitting tens of pixels away from where the
-simulated `gripper_cam` draws them. `scripts/so_follower/fit_wrist_camera.py`
+simulated `gripper_cam` draws them. `assets/robots/so_follower/fit_wrist_camera.py`
 fits it from one frame of the real webcam. On 2026-10-03 it took the outline
 of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
 
@@ -224,7 +237,7 @@ of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
    fit (green):
 
    ```sh
-   uv run scripts/so_follower/fit_wrist_camera.py \
+   uv run assets/robots/so_follower/fit_wrist_camera.py \
      outputs/compare_camera/<time>_gripper_cam_real_remapped.png
    ```
 
@@ -296,7 +309,7 @@ modelled.
 
 ## Masses
 
-`scripts/so_follower/build_so_follower.py` computes every link's mass,
+`assets/robots/so_follower/build_so_follower.py` computes every link's mass,
 center of mass and inertia from the meshes drawn on it, in place of
 `so101.usda`'s:
 
@@ -361,7 +374,7 @@ the arm, is 13.3 g lighter.
 The six servos are Feetech STS3215, 12 V version, run by LeRobot 0.6.1's
 `so_follower` at its defaults: position mode, P 16, I 0, D 32, and the
 gripper's `Max_Torque_Limit` at 500 of 1000. `SERVO` and
-`GRIPPER_TORQUE_FRACTION` in `scripts/so_follower/build_so_follower.py` override the
+`GRIPPER_TORQUE_FRACTION` in `assets/robots/so_follower/build_so_follower.py` override the
 actuators and joints of `so101.usda` with:
 
 | Parameter          | Value            | Set on                       | From m1                                                                       |
@@ -492,10 +505,10 @@ moves with whoever holds the arm. The same stands fit the SO-100 and the
 SO-101, with either fixed jaw or the camera insert.
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py        # includes the SO-100, for the check
-uv run scripts/so_follower/build_so_follower.py
-uv run scripts/so_follower/build_zero_jig.py      # zero_jig_rear.stl, zero_jig_front.stl
-uv run scripts/so_follower/check_zero_jig.py --render assets/robots/so_follower/media/zero_jig.jpg
+uv run assets/robots/so_follower/fetch_so_arm.py        # includes the SO-100, for the check
+uv run assets/robots/so_follower/build_so_follower.py
+uv run assets/robots/so_follower/build_zero_jig.py      # zero_jig_rear.stl, zero_jig_front.stl
+uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_follower/media/zero_jig.jpg
 ```
 
 ![The SO-100 at its zero pose on the two stands, from the right and from the front right](media/zero_jig.jpg)
@@ -626,7 +639,7 @@ nearer of its two stops sets it.
 | `wrist_roll`    | ±150°                            | ±157.2°      | none                          | none               | the cable to the gripper servo; a round number, to check |
 | `gripper`       | −10° to 100°, LeRobot's 0 to 100 | the same     | −12°, +121.5°                 | closed, +130.5°    | `so101.usda`, unchanged                                  |
 
-`scripts/so_follower/check_joint_stops.py` finds the hard stops on the
+`assets/robots/so_follower/check_joint_stops.py` finds the hard stops on the
 meshes: one joint turns at a time from the zero pose, the others held there,
 until the link it moves and the link it hangs from overlap 5 mm³ more than
 at the zero pose. It fails if a range comes within 3.5° of either arm's
@@ -698,7 +711,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 | `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        | yes     |
 
 The last one is not a robot description but the wrist mount that
-`scripts/so_follower/build_so_follower.py` puts on `newton_robotstudio_so101`. The
+`assets/robots/so_follower/build_so_follower.py` puts on `newton_robotstudio_so101`. The
 SO-101 superseded the SO-100; The Robot Studio marks the SO-100 docs
 deprecated.
 
@@ -833,8 +846,8 @@ copied.
 
 1. Pick the new upstream commit and read its changelog or commit history.
 2. Replace `commit` in `upstream/sources.toml` with the full 40-character SHA.
-3. Run `uv run scripts/so_follower/fetch_so_arm.py <name>`; it re-downloads only that
+3. Run `uv run assets/robots/so_follower/fetch_so_arm.py <name>`; it re-downloads only that
    directory.
-4. Rebuild and re-check the arm with `scripts/so_follower/build_so_follower.py` and
-   `scripts/so_follower/check_so_follower.py`, and re-check the [Notes](#notes), since
+4. Rebuild and re-check the arm with `assets/robots/so_follower/build_so_follower.py` and
+   `assets/robots/so_follower/check_so_follower.py`, and re-check the [Notes](#notes), since
    the ⚠ there describes the pinned commit.

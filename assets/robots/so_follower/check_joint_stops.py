@@ -20,9 +20,9 @@ arms' hard stops. Angles are the simulator's: positive as
 scripts/real/so_follower_zero.py pose prints them.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py
-    uv run scripts/so_follower/build_so_follower.py
-    uv run scripts/so_follower/check_joint_stops.py
+    uv run assets/robots/so_follower/fetch_so_arm.py
+    uv run assets/robots/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/check_joint_stops.py
 """
 
 import math

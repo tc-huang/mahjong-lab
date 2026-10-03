@@ -20,19 +20,11 @@ Each section's scripts are in the folder its heading names; only
 `train_lerobot.sh` is in `scripts/` itself. The guide named in each table
 explains when and how to run each script.
 
-## SO follower arm: `so_follower/`
+## SO follower arm
 
-Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
-
-| Script                 | Runs on | Does                                                                         |
-| ---------------------- | ------- | ---------------------------------------------------------------------------- |
-| `fetch_so_arm.py`      | uv      | fetches the pinned upstream inputs into `assets/robots/so_follower/upstream` |
-| `build_so_follower.py` | uv      | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
-| `check_so_follower.py` | uv      | re-measures the upstream meshes and checks how the mount and webcam fit      |
-| `fit_wrist_camera.py`  | uv      | fits the mount's turn and the optics' tilt to a frame of the real webcam     |
-| `build_zero_jig.py`    | uv      | builds the zero-pose jig's two stands, for calibrating the real arm          |
-| `check_zero_jig.py`    | uv      | checks the zero-pose jig on the SO-100 and the SO-101                        |
-| `check_joint_stops.py` | uv      | finds the joints' hard stops on the meshes and checks the joint ranges       |
+The scripts that build and check the arm sit next to it, in
+`assets/robots/so_follower/`; its [guide](../assets/robots/so_follower/README.md)
+lists them and how to run them.
 
 ## Light box scenes and their objects: `lightbox/`
 

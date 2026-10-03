@@ -9,9 +9,9 @@ commit's tree, and Git LFS objects against the SHA-256 in their pointer, so a
 fetched directory is byte-identical to upstream at that commit.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py                 # all sources
-    uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101
-    uv run scripts/so_follower/fetch_so_arm.py --force         # re-download everything
+    uv run assets/robots/so_follower/fetch_so_arm.py                 # all sources
+    uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101
+    uv run assets/robots/so_follower/fetch_so_arm.py --force         # re-download everything
 
 Set GITHUB_TOKEN to raise the anonymous GitHub API rate limit (60 per hour).
 """
@@ -27,7 +27,7 @@ import tomllib
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-ASSET_DIR = Path(__file__).resolve().parents[2] / "assets/robots/so_follower/upstream"
+ASSET_DIR = Path(__file__).resolve().parent / "upstream"
 LFS_HEADER = b"version https://git-lfs.github.com/spec/v1\n"
 
 

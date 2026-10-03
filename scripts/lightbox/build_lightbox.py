@@ -14,12 +14,12 @@ everything but the box top and the manipulated objects.
   underside does the lighting, since a RectLight emits from one side only.
 - foam_pad.usda: an A4, 2 mm black foam sheet.
 - scene.usda: room ceiling light as a dome, the box raised 60 cm on a stand
-  cube, an SO-101 with a Vinmooog wrist webcam (scripts/so_follower/build_so_follower.py)
-  whose base plate is flush with the middle of the open long
-  edge and whose printed parts are Bambu PLA Basic Gold, the pad in front of
-  the arm, one mahjong tile on the pad, and a placement tray between the arm
-  and the pad whose "tray" variant set picks the pocket from
-  scripts/build_trays.py.
+  cube, an SO-101 with a Vinmooog wrist webcam
+  (assets/robots/so_follower/build_so_follower.py) whose base plate is flush
+  with the middle of the open long edge and whose printed parts are Bambu PLA
+  Basic Gold, the pad in front of the arm, one mahjong tile on the pad, and a
+  placement tray between the arm and the pad whose "tray" variant set picks
+  the pocket from scripts/build_trays.py.
 - scene_stand.usda: scene.usda without the tray, for standing the tile up on
   the pad's center line; its layer's customLayerData["tile_stand"] holds the target
   and the success tolerances.
@@ -59,8 +59,8 @@ all three, +z is up, +x runs from the open front toward the back wall, and the
 long side is along y.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once
-    uv run scripts/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once
+    uv run assets/robots/so_follower/build_so_follower.py
     uv run scripts/lightbox/build_rack.py
     uv run scripts/lightbox/build_lightbox.py
 """
@@ -518,7 +518,7 @@ def build_foam_pad():
 def open_arm():
     if not SO101.exists():
         raise SystemExit(
-            f"{SO101} is missing; run uv run scripts/so_follower/build_so_follower.py"
+            f"{SO101} is missing; run uv run assets/robots/so_follower/build_so_follower.py"
         )
     return Usd.Stage.Open(str(SO101))
 

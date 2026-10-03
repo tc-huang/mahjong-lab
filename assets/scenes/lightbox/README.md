@@ -25,8 +25,8 @@ and an object on the mat. All three USD files are generated; edit
 ![Five tiles on the pad and the empty rack](preview_sequence.jpg)
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
-uv run scripts/so_follower/build_so_follower.py                    # the arm with its wrist webcam
+uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog   # once; not committed
+uv run assets/robots/so_follower/build_so_follower.py                    # the arm with its wrist webcam
 uv run scripts/lightbox/build_c920.py                              # the side camera's body
 uv run scripts/lightbox/build_trays.py                             # tray STL and USD
 uv run scripts/lightbox/build_rack.py                              # rack STL and USD

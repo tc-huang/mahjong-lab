@@ -7,7 +7,7 @@
 The fixed jaw is bolted to the webcam's mount, so it stands still in the
 webcam's image whatever the arm does. This projects the built arm's fixed jaw
 into gripper_cam, scores its outline against the edges of a real frame, and
-searches two angles of scripts/so_follower/build_so_follower.py:
+searches two angles of assets/robots/so_follower/build_so_follower.py:
 MOUNT_TURN_DEG, about the mount's bolt, which moves the jaw across the image,
 and OPTICS_TILT_DEG, about the image's x, which moves it up and down. It
 prints the change to each that fits best, and writes the outline before and
@@ -18,7 +18,7 @@ The frame is one scripts/real/compare_camera.py saves with s, the
 through the scene's lens.
 
 Usage:
-    uv run scripts/so_follower/fit_wrist_camera.py \\
+    uv run assets/robots/so_follower/fit_wrist_camera.py \\
         outputs/compare_camera/<time>_gripper_cam_real_remapped.png
 """
 

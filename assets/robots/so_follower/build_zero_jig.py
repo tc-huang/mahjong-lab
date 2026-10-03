@@ -7,7 +7,7 @@ torque off, at the simulator's zero pose, every joint at 0, while
 lerobot-calibrate's "move to the middle" step records it.
 
 The jig touches the arm only on the STS3215 servos' cases and on the fronts
-of the base's two front lobes. scripts/so_follower/check_zero_jig.py finds
+of the base's two front lobes. assets/robots/so_follower/check_zero_jig.py finds
 both the same on the SO-100 and on the SO-101, within 0.2 mm, so one jig
 serves either, with either fixed jaw. It leaves the faces with the servos'
 connectors alone: they sit on the face opposite the horn, which faces left
@@ -47,9 +47,9 @@ Outputs, in assets/robots/so_follower/, generated and gitignored:
 - zero_jig_rear.stl, zero_jig_front.stl: the stands, in the jig's frame.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-    uv run scripts/so_follower/build_so_follower.py
-    uv run scripts/so_follower/build_zero_jig.py
+    uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
+    uv run assets/robots/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/build_zero_jig.py
 """
 
 from pathlib import Path
@@ -59,7 +59,7 @@ import numpy as np
 import trimesh
 from pxr import Usd, UsdGeom, UsdPhysics
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "assets/robots/so_follower"
 ARM_USD = OUT_DIR / "so_follower_12v_vinmooog.usda"
 OUTPUTS = {name: OUT_DIR / f"zero_jig_{name}.stl" for name in ("rear", "front")}

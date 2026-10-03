@@ -7,10 +7,10 @@ parameters, and a Vinmooog webcam on The Robot Studio's wrist mount for it
 instead of Menagerie's camera mount.
 
 - The mount is Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl
-  from TheRobotStudio/SO-ARM100, fetched by scripts/fetch_so_arm.py. Its tab
-  is bolted with one M3 x 12 into the nut pocket on the fixed jaw's outer face,
-  the one nearer the moving jaw; the cradle hangs off that face, toward the
-  wrist, and holds the webcam face down, its lens through the cradle's floor.
+  from TheRobotStudio/SO-ARM100, fetched by fetch_so_arm.py. Its tab is bolted
+  with one M3 x 12 into the nut pocket on the fixed jaw's outer face, the one
+  nearer the moving jaw; the cradle hangs off that face, toward the wrist, and
+  holds the webcam face down, its lens through the cradle's floor.
 - The fixed jaw is the SO-100's Updated_Wrist_Camera_Insert.stl, from the same
   directory, as on the owner's arm, in place of the SO-101's; the mount bolts
   into its one nut pocket. The SO-101 jaw's colliders stay: the two parts
@@ -36,8 +36,8 @@ Outputs, in assets/robots/so_follower/:
   gitignored, like the rest of assets/robots/so_follower/upstream/.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-    uv run scripts/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
+    uv run assets/robots/so_follower/build_so_follower.py
 """
 
 import math
@@ -49,7 +49,7 @@ import manifold3d as mf
 import numpy as np
 import trimesh
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lightbox"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts/lightbox"))
 from build_trays import (
     PLA_BLACK_ROUGHNESS,
     PLA_BLACK_SRGB,
@@ -58,7 +58,7 @@ from build_trays import (
 )
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "assets/robots/so_follower"
 UPSTREAM = OUT_DIR / "upstream"
 SO101 = UPSTREAM / "newton_robotstudio_so101/usd_structured/so101.usda"
@@ -291,7 +291,7 @@ def load_mount():
     if not MOUNT_STL.exists():
         raise SystemExit(
             f"{MOUNT_STL} is missing; run "
-            "uv run scripts/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
+            "uv run assets/robots/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
         )
     tri = trimesh.load(MOUNT_STL)
     tri.merge_vertices()
@@ -302,7 +302,7 @@ def load_insert():
     if not INSERT_STL.exists():
         raise SystemExit(
             f"{INSERT_STL} is missing; run "
-            "uv run scripts/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
+            "uv run assets/robots/so_follower/fetch_so_arm.py therobotstudio_wrist_cam_vinmooog"
         )
     tri = trimesh.load(INSERT_STL)
     tri.merge_vertices()
@@ -792,7 +792,7 @@ def write_arm(arm, mount_tri):
 def main():
     if not SO101.exists():
         raise SystemExit(
-            f"{SO101} is missing; run uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101"
+            f"{SO101} is missing; run uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101"
         )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     arm = Usd.Stage.Open(str(SO101))

@@ -29,10 +29,10 @@ way with the moving jaw on top. Then:
 front right.
 
 Usage:
-    uv run scripts/so_follower/fetch_so_arm.py
-    uv run scripts/so_follower/build_so_follower.py
-    uv run scripts/so_follower/build_zero_jig.py
-    uv run scripts/so_follower/check_zero_jig.py [--render FILE]
+    uv run assets/robots/so_follower/fetch_so_arm.py
+    uv run assets/robots/so_follower/build_so_follower.py
+    uv run assets/robots/so_follower/build_zero_jig.py
+    uv run assets/robots/so_follower/check_zero_jig.py [--render FILE]
 """
 
 import argparse

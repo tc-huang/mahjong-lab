@@ -7,12 +7,24 @@
 目錄依 LeRobot 的 `so_follower` 命名：`so100_follower` 和 `so101_follower` 兩個 type 背後是同一個 robot class。檔名標出變體：伺服馬達版本和腕部相機。兩代 follower 的運動學相同，伺服參數則跟著馬達版本走；見 [SO-100 和 SO-101](#so-100-和-so-101)。
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py        # the upstream inputs, ~10 MB
-uv run scripts/so_follower/build_so_follower.py   # the generated files below
-uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
+uv run assets/robots/so_follower/fetch_so_arm.py        # the upstream inputs, ~10 MB
+uv run assets/robots/so_follower/build_so_follower.py   # the generated files below
+uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
 ```
 
 載入任何場景之前，都要先跑前兩行：手臂引用了抓下來的 `so101.usda`，而支架的 mesh 是 build 出來的，沒有 commit。
+
+產生和檢查手臂的 script 就放在手臂旁邊，從 repository 根目錄用 uv 執行，例如 `uv run assets/robots/so_follower/<name>.py`：
+
+| 腳本                   | 用途                                                                |
+| ---------------------- | ------------------------------------------------------------------- |
+| `fetch_so_arm.py`      | 下載固定版本的 upstream 輸入到 `assets/robots/so_follower/upstream` |
+| `build_so_follower.py` | 建立裝上 12 V 伺服參數與 Vinmooog 腕部 webcam 的手臂                |
+| `check_so_follower.py` | 重新量測 upstream 網格，檢查 mount 與 webcam 的配合                 |
+| `fit_wrist_camera.py`  | 依實機 webcam 的一張畫面，擬合支架繞螺栓的角度和光學傾斜            |
+| `build_zero_jig.py`    | 產生零點治具的兩件支架，校正實體手臂用                              |
+| `check_zero_jig.py`    | 在 SO-100 和 SO-101 上檢查零點治具                                  |
+| `check_joint_stops.py` | 在網格上找各關節的機構限位，並檢查關節範圍                          |
 
 | 檔案                                      | 內容                                                                                     | 是否追蹤 |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
@@ -23,7 +35,7 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 | `upstream/sources.toml`                   | 上游輸入，各自釘在特定 commit                                                            | 是       |
 | `upstream/<name>/`                        | 抓下來的輸入                                                                             | 否       |
 
-抓下來的檔案不 commit：大多數 mesh 超過 `check-added-large-files` 的 1 MiB 上限。`scripts/so_follower/fetch_so_arm.py` 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS 物件則和 pointer 裡的 SHA-256 比對，所以抓下來的每個檔案都和上游逐 byte 相同。只有在 `sources.toml` 裡對應的項目改變，或加上 `--force` 時，才會重新下載該目錄。每個抓下來的目錄也會有一個 `.source.json`，記錄它是用哪個項目抓的。
+抓下來的檔案不 commit：大多數 mesh 超過 `check-added-large-files` 的 1 MiB 上限。`assets/robots/so_follower/fetch_so_arm.py` 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS 物件則和 pointer 裡的 SHA-256 比對，所以抓下來的每個檔案都和上游逐 byte 相同。只有在 `sources.toml` 裡對應的項目改變，或加上 `--force` 時，才會重新下載該目錄。每個抓下來的目錄也會有一個 `.source.json`，記錄它是用哪個項目抓的。
 
 ## 這裡使用的模型
 
@@ -58,11 +70,11 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 5. **上下顛倒。** 托架其中一側壁留有缺口給夾式底座的頸部通過，在上游的組裝方式裡這決定了 webcam 的 roll。這裡拆掉了夾式底座，模型裡的 webcam 繞鏡頭轉 180 度裝入，所以夾爪會出現在畫面下方。擁有者的 webcam 拍出的畫面方向相反，夾爪在上方，所以在軟體裡把畫面轉 180 度來配合：LeRobot 的相機設定用 `rotation: 180`，`scripts/real/compare_camera.py` 用 `--rotate-180`。內參仍是未旋轉畫面的值。
 6. **放進模擬。** 支架和 webcam 掛在 `camera_mount` 底下，它原本就有連到 `gripper` 的 fixed joint。質量是以手臂的 50 % 填充率計算的列印支架（見[質量](#質量)），加上視為均勻長方體的 webcam；collider 則是 webcam、托架、固定片，以及兩者之間的支架臂各一個 box。
 
-`scripts/so_follower/check_so_follower.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
+`assets/robots/so_follower/check_so_follower.py` 會用抓下來的 mesh 重做第 2 和第 4 步，只要建置 script 裡的任何常數偏差超過 0.01 mm 就會失敗。它也會檢查建好的手臂：支架和 webcam 不會切進固定夾爪、gripper 伺服馬達或活動夾爪；webcam 壓進錐形側壁 46 mm³（也就是夾持的部分），沒有其他重疊；兩個夾爪尖端都落在 webcam 畫面的下半部。
 
 ### 依實機畫面擬合支架
 
-照片和量測出的零件只能讓 webcam 的位姿差到幾度以內，表現出來就是夾爪比模擬的 `gripper_cam` 畫的位置差了幾十 px。`scripts/so_follower/fit_wrist_camera.py` 用一張實機 webcam 的畫面擬合它。2026-10-03 擬合後，固定夾爪的輪廓到畫面邊緣的平均距離從 7.2 px 降到 4.8 px：
+照片和量測出的零件只能讓 webcam 的位姿差到幾度以內，表現出來就是夾爪比模擬的 `gripper_cam` 畫的位置差了幾十 px。`assets/robots/so_follower/fit_wrist_camera.py` 用一張實機 webcam 的畫面擬合它。2026-10-03 擬合後，固定夾爪的輪廓到畫面邊緣的平均距離從 7.2 px 降到 4.8 px：
 
 ![固定夾爪的輪廓疊在實機 gripper_cam 畫面上，擬合前與擬合後](media/wrist_camera_fit.jpg)
 
@@ -93,7 +105,7 @@ uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check
 3. 擬合。程式會印出兩個角度各要改多少、改完的值，並寫出 `<畫面>_fit.png`，黃線是目前的輪廓、綠線是最佳擬合：
 
    ```sh
-   uv run scripts/so_follower/fit_wrist_camera.py \
+   uv run assets/robots/so_follower/fit_wrist_camera.py \
      outputs/compare_camera/<time>_gripper_cam_real_remapped.png
    ```
 
@@ -141,7 +153,7 @@ script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh
 
 ## 質量
 
-`scripts/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值：
+`assets/robots/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值：
 
 - 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../scenes/lightbox/README_zh_hant.md#放置托盤)；
 - 每顆 STS3215 以 55 g 計算，這是擁有者給的數值，均勻分布在它的網格裡；
@@ -176,7 +188,7 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 
 ## 伺服馬達
 
-六顆伺服馬達是 Feetech STS3215 的 12 V 版本，由 LeRobot 0.6.1 的 `so_follower` 以預設值驅動：position mode，P 16、I 0、D 32，gripper 的 `Max_Torque_Limit` 為 1000 中的 500。`scripts/so_follower/build_so_follower.py` 裡的 `SERVO` 和 `GRIPPER_TORQUE_FRACTION` 會用下列數值覆蓋 `so101.usda` 的 actuator 和關節：
+六顆伺服馬達是 Feetech STS3215 的 12 V 版本，由 LeRobot 0.6.1 的 `so_follower` 以預設值驅動：position mode，P 16、I 0、D 32，gripper 的 `Max_Torque_Limit` 為 1000 中的 500。`assets/robots/so_follower/build_so_follower.py` 裡的 `SERVO` 和 `GRIPPER_TORQUE_FRACTION` 會用下列數值覆蓋 `so101.usda` 的 actuator 和關節：
 
 | 參數               | 數值             | 設定位置                     | 由 m1 算出                                                             |
 | ------------------ | ---------------- | ---------------------------- | ---------------------------------------------------------------------- |
@@ -246,10 +258,10 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 兩件列印的支架在扭力關閉時，把手臂撐在模擬的零點姿勢（每個關節都是 0），供 `lerobot-calibrate` 的「移到中間」那一步記錄；之後 `scripts/real/so_follower_zero.py recenter` 會把各關節的範圍置中在這個姿勢上。它取代用尺和水平儀目測擺姿勢，後者會隨扶手臂的人而變。同一組支架適用 SO-100 和 SO-101，不論是哪一種固定夾爪，或裝了相機 insert。
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py        # 包含檢查用的 SO-100
-uv run scripts/so_follower/build_so_follower.py
-uv run scripts/so_follower/build_zero_jig.py      # zero_jig_rear.stl、zero_jig_front.stl
-uv run scripts/so_follower/check_zero_jig.py --render assets/robots/so_follower/media/zero_jig.jpg
+uv run assets/robots/so_follower/fetch_so_arm.py        # 包含檢查用的 SO-100
+uv run assets/robots/so_follower/build_so_follower.py
+uv run assets/robots/so_follower/build_zero_jig.py      # zero_jig_rear.stl、zero_jig_front.stl
+uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_follower/media/zero_jig.jpg
 ```
 
 ![SO-100 在零點姿勢、放在兩件支架上，從右側和右前方看](media/zero_jig.jpg)
@@ -312,7 +324,7 @@ uv run scripts/so_follower/check_zero_jig.py --render assets/robots/so_follower/
 | `wrist_roll`    | ±150°                             | ±157.2°      | 無                       | 無               | 接到夾爪馬達的線；取整的數值，需實機確認 |
 | `gripper`       | −10° 到 100°，LeRobot 的 0 到 100 | 相同         | −12°、+121.5°            | 閉合、+130.5°    | `so101.usda`，不變                       |
 
-`scripts/so_follower/check_joint_stops.py` 在網格上找機構限位：從零點姿勢一次只轉一個關節，其他關節維持零點，直到它帶動的連桿和它掛著的連桿，重疊比零點時多出 5 mm³。只要有範圍離任一種手臂的限位不到 3.5°，它就會失敗。角度的正方向和 `so_follower_zero.py pose` 印出的相同；夾爪的角度則是從各模型自己的閉合姿勢算起。
+`assets/robots/so_follower/check_joint_stops.py` 在網格上找機構限位：從零點姿勢一次只轉一個關節，其他關節維持零點，直到它帶動的連桿和它掛著的連桿，重疊比零點時多出 5 mm³。只要有範圍離任一種手臂的限位不到 3.5°，它就會失敗。角度的正方向和 `so_follower_zero.py pose` 印出的相同；夾爪的角度則是從各模型自己的閉合姿勢算起。
 
 網格判斷不了的部分：
 
@@ -350,7 +362,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 | `nvidia_workshop_so101`             | [Sim-to-Real-SO-101-Workshop `assets/usd`](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/tree/ce807d99724cb65671abec01f908a2fcb4a6eab7/source/sim_to_real_so101/assets/usd)                    | NVIDIA           | USD        | 否   |
 | `therobotstudio_wrist_cam_vinmooog` | [TheRobotStudio/SO-ARM100 `Optional/Wrist_Cam_Mount_Vinmooog_Webcam`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam) | The Robot Studio | STL        | 是   |
 
-最後一項不是機器人模型，而是 `scripts/so_follower/build_so_follower.py` 裝到 `newton_robotstudio_so101` 上的腕部支架。SO-101 是 SO-100 的後繼型號；The Robot Studio 已把 SO-100 的文件標為 deprecated。
+最後一項不是機器人模型，而是 `assets/robots/so_follower/build_so_follower.py` 裝到 `newton_robotstudio_so101` 上的腕部支架。SO-101 是 SO-100 的後繼型號；The Robot Studio 已把 SO-100 的文件標為 deprecated。
 
 ### SO-100 和 SO-101
 
@@ -443,5 +455,5 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 
 1. 選定新的上游 commit，並閱讀它的 changelog 或 commit 歷史。
 2. 把 `upstream/sources.toml` 裡的 `commit` 換成完整 40 字元的 SHA。
-3. 執行 `uv run scripts/so_follower/fetch_so_arm.py <name>`，它只會重新下載那個目錄。
-4. 用 `scripts/so_follower/build_so_follower.py` 和 `scripts/so_follower/check_so_follower.py` 重新建置並檢查手臂，也重新確認[注意事項](#注意事項)，因為那裡的 ⚠ 描述的是釘住的 commit。
+3. 執行 `uv run assets/robots/so_follower/fetch_so_arm.py <name>`，它只會重新下載那個目錄。
+4. 用 `assets/robots/so_follower/build_so_follower.py` 和 `assets/robots/so_follower/check_so_follower.py` 重新建置並檢查手臂，也重新確認[注意事項](#注意事項)，因為那裡的 ⚠ 描述的是釘住的 commit。

@@ -91,9 +91,9 @@ setup: |
   export PATH="$HOME/.local/bin:$PATH"
   # The arm's meshes are fetched, not committed (assets/robots/so_follower/README.md).
   cd ~/sky_workdir
-  uv run scripts/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
+  uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
   # webcam_mount_wrist.usdc is gitignored, so SkyPilot does not sync it.
-  uv run scripts/so_follower/build_so_follower.py
+  uv run assets/robots/so_follower/build_so_follower.py
   if [ ! -d ~/IsaacLab/.git ]; then
     git init -q ~/IsaacLab
     git -C ~/IsaacLab remote add origin https://github.com/isaac-sim/IsaacLab.git

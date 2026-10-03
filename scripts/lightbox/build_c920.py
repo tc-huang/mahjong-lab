@@ -34,7 +34,9 @@ from pathlib import Path
 
 import manifold3d as mf
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "so_follower"))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / "assets/robots/so_follower")
+)
 from build_so_follower import (
     SEGMENTS,
     define_material,
