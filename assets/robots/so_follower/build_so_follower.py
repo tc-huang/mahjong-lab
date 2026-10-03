@@ -698,10 +698,14 @@ def write_gold(stage, arm):
 
 
 def write_simulator_variants(stage, arm):
-    """The "simulator" variant set; see the module docstring."""
-    off = ("/so101/Physics", "/so101/Geometry/base/PhysicsFixedJoint")
-    for path in off:
-        assert arm.GetPrimAtPath(path).IsValid(), path
+    """The "simulator" variant set; see the module docstring. /so101/Physics
+    stays: besides the actuators it holds the colliders' physics materials."""
+    actuators = [
+        str(p.GetPath()) for p in arm.Traverse() if p.GetTypeName() == "MjcActuator"
+    ]
+    assert len(actuators) == 6, actuators
+    off = (*actuators, "/so101/Geometry/base/PhysicsFixedJoint")
+    assert arm.GetPrimAtPath(off[-1]).IsValid(), off[-1]
     simulator = stage.GetDefaultPrim().GetVariantSets().AddVariantSet("simulator")
     simulator.AddVariant("newton")
     simulator.AddVariant("isaaclab")

@@ -489,10 +489,43 @@ def Xform "so101" (
     }
     variantSet "simulator" = {
         "isaaclab" {
-            over "Physics" (
-                active = false
-            )
+            over "Physics"
             {
+                over "shoulder_pan" (
+                    active = false
+                )
+                {
+                }
+
+                over "shoulder_lift" (
+                    active = false
+                )
+                {
+                }
+
+                over "elbow_flex" (
+                    active = false
+                )
+                {
+                }
+
+                over "wrist_flex" (
+                    active = false
+                )
+                {
+                }
+
+                over "wrist_roll" (
+                    active = false
+                )
+                {
+                }
+
+                over "gripper" (
+                    active = false
+                )
+                {
+                }
             }
 
             over "Geometry"

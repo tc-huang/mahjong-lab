@@ -116,10 +116,13 @@ joint ranges.
   real arm is printed in it, and every scene then shows the same arm.
 - **A `simulator` variant set** on `/so101`. `newton`, the default, keeps
   `so101.usda`'s MuJoCo actuators and its fixed joint to the world, for
-  Newton loading the arm as it is. `isaaclab` deactivates `/so101/Physics`
-  and `/so101/Geometry/base/PhysicsFixedJoint`: Isaac Lab drives the joints
-  with its own PD actuators, under PhysX and Newton alike, and places the
-  arm per environment and fixes the root itself (`fix_root_link`).
+  Newton loading the arm as it is. `isaaclab` deactivates the six
+  `MjcActuator`s under `/so101/Physics` and
+  `/so101/Geometry/base/PhysicsFixedJoint`: Isaac Lab drives the joints with
+  its own PD actuators, under PhysX and Newton alike, and places the arm per
+  environment and fixes the root itself (`fix_root_link`). The colliders'
+  physics materials, also under `/so101/Physics`, stay, so both simulators
+  get the same friction.
   `src/env/lightbox/isaaclab/env_cfg.py` spawns it with
   `variants={"simulator": "isaaclab"}`. Why: one arm file for both
   simulators, with what differs between them in plain sight.
