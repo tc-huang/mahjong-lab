@@ -58,6 +58,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 - **手臂關節的範圍**，連同 actuator 的 `ctrlRange`：從 `shoulder_pan` 到 `wrist_roll` 依序是 ±100°、±100°、±85°、±95°、±150°。原因：實體手臂的校正以零點為中心，伺服馬達也停在同樣的範圍，而這些範圍都在 SO-100 和 SO-101 的機構限位以內；`so101.usda` 的 `elbow_flex` 超過了前臂碰到上臂的角度。見[關節範圍](#關節範圍)。
 - **顏色**：十一個列印件的材質改成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`；STS3215 伺服馬達維持黑色。原因：實體手臂就是用這個顏色列印的，每個場景看到的也就是同一支手臂。
 - **`/so101` 上的 `simulator` variant set。** 預設的 `newton` 保留 `so101.usda` 的 MuJoCo actuator 和固定到世界的 fixed joint，讓 Newton 直接載入。`isaaclab` 停用 `/so101/Physics` 底下的六個 `MjcActuator` 和 `/so101/Geometry/base/PhysicsFixedJoint`：Isaac Lab 不論用 PhysX 或 Newton，都以自己的 PD actuator 驅動關節，並且自己把手臂放到每個 env、固定 root（`fix_root_link`）。同樣在 `/so101/Physics` 底下的碰撞物理材質則保留，兩種模擬器因此用同一組摩擦。`src/env/lightbox/isaaclab/env_cfg.py` 以 `variants={"simulator": "isaaclab"}` spawn 它。原因：兩種模擬器共用同一個手臂檔案，兩邊的差異也都寫在這裡，一眼就看得到。
+- **夾爪的摩擦**：靜摩擦 0.25、動摩擦 0.2，取代原本的 1.0，並讓 PhysX 取兩個材質中較小的值。原因：`so101.usda` 的 1.0 沒有註明出處，又是 3D 列印 PLA 文獻值的好幾倍；模擬裡比實機更夾得住，會讓 policy 學到實機夾不住的抓法。見[夾爪摩擦](#夾爪摩擦)。
 
 沒有改的部分：SO-101 的 link 和碰撞形狀，以及夾爪的範圍。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
 
@@ -338,7 +339,43 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 - _裝了 insert 之後夾爪的閉合角度。_ `recenter` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
 - _姿勢。_ 關節範圍擋不住手臂碰到桌面、燈箱牆面或 C920 的支架：前臂水平時，`shoulder_lift` 在 +38.5° 碰到桌面；上臂直立時，`elbow_flex` 在 +50° 碰到桌面。這些都和其他關節的角度有關，要靠任務的規劃、`max_relative_target`，以及手放在電源旁邊來避免。
 
-對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量並關閉 midphase：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 12/20、RackOne 降到 5/20、RackTwo 降到 0/20。這兩項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是兩項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
+對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量、關閉 midphase，並讓夾爪、托盤和牌架使用 [PLA 摩擦](#夾爪摩擦)：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20。這三項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是三項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
+
+## 夾爪摩擦
+
+夾爪的碰撞形狀，以及腕部相機支架的四個 box collider，都綁定 `so101.usda` 的 `/so101/Physics/PhysicsMaterial_1`。`build_so_follower.py` 的 `JAW_FRICTION` 把它設成下表的值；這些值取自 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，列印的托盤和牌架也用同一組（見燈箱的[模擬器注意事項](../../scenes/lightbox/README_zh_hant.md#模擬器注意事項)）：
+
+| 屬性                                | 值    | 誰會讀                                       |
+| ----------------------------------- | ----- | -------------------------------------------- |
+| `physics:staticFriction`            | 0.25  | PhysX                                        |
+| `physics:dynamicFriction`           | 0.2   | PhysX；Newton 把它當成 MuJoCo 唯一的滑動摩擦 |
+| `physxMaterial:frictionCombineMode` | `min` | PhysX，透過 `PhysxMaterialAPI`               |
+
+它們取代 `so101.usda` 兩者都是 1.0 的值。那個 1.0 來自 MuJoCo Menagerie 的 `so101.xml`，`collision_gripper` 類別直接給了這個值，沒有寫出處。扭轉摩擦 0.005、滾動摩擦 0.0005、`condim` 6、`priority` 1 和 `solref` 0.01 維持 `so101.usda` 的值。牌本身的靜摩擦 0.5、動摩擦 0.4（暫定值，見 `assets/objects/mahjong`）不會用在夾爪接觸上，只影響牌在泡棉墊、托盤和牌架上的滑動。
+
+**為什麼是這組值。** 還沒有實測。Stoimenov 等人量了乾的 3D 列印 PLA 對研磨過的鋼，負載 30 到 70 N：靜摩擦 0.20 到 0.30、動摩擦 0.14 到 0.23。上面的值是這兩個範圍的中段。鋼不是麻將牌，所以這只代表數量級，不是真正的係數。刻意往偏低的方向取：模擬比實機更夾得住，policy 會學到實機夾不住的抓法，而且要到實機上才會發現，那時資料已經錄好、policy 也訓練完了；模擬比實機更夾不住，只是讓模擬裡的抓取變難。
+
+**為什麼用 `min`。** 夾爪接觸時，MuJoCo 只用夾爪的摩擦，因為夾爪碰撞形狀的 `priority` 比較高。PhysX 預設把兩個材質取平均，配上牌的 0.4 會得到 0.3；用 `min` 則取較小的，也就是夾爪的 0.2，和 MuJoCo 一致。兩個材質的合併模式不同時，PhysX 採用較大的那個模式，而 `min` 排在牌預設的 `average` 之上。
+
+**對任務的影響。** scripted policy 在較低的摩擦下一樣抓得住。Newton，seed 0，在 session layer 覆寫夾爪材質：
+
+| 夾爪摩擦 | TrayRect，10 回合 | Stand，20 回合 | RackOne，20 回合 |
+| -------- | ----------------- | -------------- | ---------------- |
+| 1.0      | 10/10             | 12/20          | 5/20             |
+| 0.5、0.3 | 10/10             | 沒跑           | 沒跑             |
+| 0.2      | 10/10             | 15/20          | 3/20             |
+| 0.15     | 10/10             | 沒跑           | 沒跑             |
+
+Stand 和 RackOne 的差異落在它們本來的變動範圍內，這兩個任務主要受[關節範圍](#關節範圍)限制。
+夾爪、托盤和牌架都用這組值，跑 `scripts/newton/benchmark_newton_tasks.sh` 的任務，每個 20 回合、seed 0：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 20/20，Stand 15/20，RackOne 3/20，RackTwo 0/20。
+
+**限制。**
+
+- 係數是 PLA 對鋼、負載 30 到 70 N 量到的，不是對麻將牌；夾取時的正向力也還不知道。
+- 腕部相機支架的碰撞形狀共用這個材質。支架同樣是 PLA；webcam 外殼是另一種塑膠，但它很少碰到東西。
+- 這組值只在 Newton 上跑過，PhysX 還沒有。
+
+**什麼時候要實測。** 如果在實機上，牌在模擬裡夾得住的情況下，卻從夾爪間滑動或轉動，就代表實際的摩擦比 0.2 還低。那時用 [`experiments/friction`](../../../experiments/friction/README_zh_hant.md) 的斜面法量測，再依結果設定 `JAW_FRICTION`。
 
 ## 現有的模型
 
@@ -446,6 +483,15 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 | [SO-ARM100 `joints_properties.xml`、`so101_new_calib.xml`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO101)、[PR #141](https://github.com/TheRobotStudio/SO-ARM100/pull/141) | commit `5f6d2b8`         | 沒採用的參數，以及它們的出處                     | 1    |
 | [Gregory119/RBE501-RL-arm-project](https://github.com/Gregory119/RBE501-RL-arm-project) `gymnasium_env/calc_actuator_model.py`                                                                                                          | commit `58ae9dd`         | kp 998.22 的計算方式                             | 4    |
 | [Open Duck Mini `docs/sim2real.md`](https://github.com/apirrone/Open_Duck_Mini/blob/b23317a/docs/sim2real.md)                                                                                                                           | commit `b23317a`         | kp 17.8 是 7.4 V 伺服馬達的 BAM 匯出結果         | 2    |
+
+### 夾爪摩擦
+
+| 來源                                                                                                                                                                                                                          | 版本                    | 用途                                                                                   | 可靠度 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------- | ------ |
+| [Stoimenov 等人，Static and Kinetic Friction of 3D Printed Polymers and Composites，Tribology in Industry 46(1) 97-106](https://tribology.rs/journals/2024/2024-1/9-1546.pdf)，doi:10.24874/ti.1546.08.23.10                  | 2024                    | 夾爪的靜摩擦和動摩擦；限制：PLA 對研磨過的鋼、30 到 70 N，不是對麻將牌                 | 1      |
+| [MuJoCo Menagerie `robotstudio_so101/so101.xml`](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)                                                                                   | `main`，2026-10-03 讀取 | `so101.usda` 的 1.0 出自 `collision_gripper` 類別，沒有出處                            | 2      |
+| [MuJoCo Modeling 的 Contact parameters](https://mujoco.readthedocs.io/en/stable/modeling.html)                                                                                                                                | stable                  | 接觸時採用 `priority` 較高那個 geom 的摩擦                                             | 1      |
+| [PhysX 5.6.1 `PxMaterial`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/classPxMaterial.html)、[`PxCombineMode`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/structPxCombineMode.html) | 5.6.1                   | 預設取平均，以及模式不同時取較大的模式；限制：沒有確認 Isaac Sim 6.1 附帶的 PhysX 版本 | 1      |
 
 ## 授權
 

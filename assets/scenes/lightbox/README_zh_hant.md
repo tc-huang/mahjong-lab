@@ -328,6 +328,16 @@ docker run --rm --cpus 2 --memory 4g -v "$PWD:/workspace:ro" \
 - 把 `scene.usda` 載入 Newton 時，要先呼叫 `SolverMuJoCo.register_custom_attributes(builder)`，並帶上 `schema_resolvers=[SchemaResolverMjc(), SchemaResolverNewton()]`。少了它們，手臂的 `MjcActuator` prim 會被丟掉，手臂會垮下來。
 - `/Scene/PhysicsScene` 設定了 MuJoCo 的 elliptic friction cone 和 `impratio` 10，從 `so101.usda` 自己的 physics scene 複製而來，場景並沒有引用那個 physics scene。如果用預設的 pyramidal cone 和 `impratio` 1，夾住的牌在一秒內就會從 gripper 滑出去。
 - 在 Newton 的 MuJoCo solver 下，牌的圓角 convex-hull collider 會穿過 box collider 往下沉，XPBD 則撐得住。所以 `scene.usda` 把牌的碰撞近似設為 `boundingCube`，誤差在牌 1 mm 的圓角半徑以內。板子和墊子的 collider 也是 `boundingCube`，對它們來說是精確的。
+- 牌和它接觸的表面之間的摩擦。Newton 的 MuJoCo 對兩個 geom 取 `priority` 較高那一個的摩擦；`priority` 相同時取兩者中較大的值。PhysX 則把兩個材質取平均，除非某個材質指定了別的合併模式。
+
+  | 牌對           | Newton（MuJoCo），滑動 | PhysX，靜 / 動 | 來源                                                                                                                                                                                                                                                                 |
+  | -------------- | ---------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 夾爪           | 0.2                    | 0.25 / 0.2     | 3D 列印 PLA 的乾摩擦文獻值，見[夾爪摩擦](../../robots/so_follower/README_zh_hant.md#夾爪摩擦)                                                                                                                                                                        |
+  | 托盤、牌架     | 0.2                    | 0.25 / 0.2     | 同一組係數，`scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`；`bind_pla_physics` 把這個材質綁到每個托盤和牌架的碰撞形狀上，並和夾爪一樣設 MuJoCo `priority` 1、PhysX 的 `min` 合併模式。不這樣設的話，會由牌自己較大的摩擦勝出                                    |
+  | 另一張牌       | 0.4                    | 0.5 / 0.4      | 牌自己的暫定值（`assets/objects/mahjong`）                                                                                                                                                                                                                           |
+  | 泡棉墊、燈箱板 | 1.0                    | 0.5 / 0.45     | 沒有來源：泡棉墊和燈箱都沒有物理材質，Newton 用 `ShapeConfig` 的預設值 1.0，Isaac Lab 用預設材質 0.5 / 0.5，再和牌的值合併。PhysX 欄是依這些預設值推得的，PhysX 沒有實際跑過。沒有合適的文獻值：EVA 泡棉的摩擦隨孔隙率和負載變化很大，找到的資料也都不是對塑膠牌量的 |
+
+  泡棉墊是唯一還停在模擬器預設值的接觸，兩個模擬器的值也不一致。用 [`experiments/friction`](../../../experiments/friction/README_zh_hant.md) 斜面法的組合 B 量測（不需要列印道具），再給泡棉墊設定材質。
 
 ## 預覽與顏色
 

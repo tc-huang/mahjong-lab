@@ -126,6 +126,11 @@ joint ranges.
   `src/env/lightbox/isaaclab/env_cfg.py` spawns it with
   `variants={"simulator": "isaaclab"}`. Why: one arm file for both
   simulators, with what differs between them in plain sight.
+- **The jaws' friction**, static 0.25 and dynamic 0.2 in place of 1.0, with
+  PhysX told to take the lesser of two materials'. Why: `so101.usda`'s 1.0
+  has no stated source and is several times the published friction of
+  printed PLA, and a simulator that holds a tile better than the arm teaches
+  grasps the arm drops. See [Jaw friction](#jaw-friction).
 
 Not changed: the SO-101's links and collision shapes, and the gripper's
 range.
@@ -701,19 +706,89 @@ What the meshes cannot settle:
   `max_relative_target` and a hand near the power keep the arm off them.
 
 Against the tasks, in the Newton benchmark, 20 episodes each at seed 0, with
-the inertias and the midphase fix in [Masses](#masses): ReachSingle,
+the inertias and the midphase fix in [Masses](#masses) and the [PLA
+friction](#jaw-friction) on the jaws, the trays and the rack: ReachSingle,
 ReachFixed, ReachRandom, TrayRound and TrayRect stay at 20/20, but Stand
-falls to 12/20, RackOne to 5/20 and RackTwo to 0/20. Before those two
+falls to 15/20, RackOne to 3/20 and RackTwo to 0/20. Before those three
 changes the same ranges gave 15/20, 3/20 and 0/20, against 20/20 each with
 `so101.usda`'s ranges. Their scripted policies stand a tile up with the
 wrist rolled far and the elbow bent past 85°: with either `elbow_flex` back
 at ±96.8° or `wrist_roll` back at ±157.2°, all three are 20/20 again, so it
-is the two together (measured before the two changes). They fail with "no
+is the two together (measured before the three changes). They fail with "no
 quarter turn brings the grasp within reach" or "the tile keeps toppling once
 stood up". Episodes recorded before this go past the new ranges where they
 did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
 `wrist_roll` −153°, and those in `dataset/sim_raw/sequence` `elbow_flex`
 96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
+
+## Jaw friction
+
+The jaws' colliders, and the wrist mount's four box colliders, bind
+`so101.usda`'s `/so101/Physics/PhysicsMaterial_1`. `JAW_FRICTION` in
+`build_so_follower.py` sets it to the values below, taken from `PLA_FRICTION`
+in `scripts/lightbox/build_trays.py`, which the printed trays and the rack
+use too (see the light box's
+[Simulator notes](../../scenes/lightbox/README.md#simulator-notes)):
+
+| Attribute                           | Value | Read by                                            |
+| ----------------------------------- | ----- | -------------------------------------------------- |
+| `physics:staticFriction`            | 0.25  | PhysX                                              |
+| `physics:dynamicFriction`           | 0.2   | PhysX, and Newton as MuJoCo's one sliding friction |
+| `physxMaterial:frictionCombineMode` | `min` | PhysX, through `PhysxMaterialAPI`                  |
+
+They replace `so101.usda`'s 1.0 for both, which comes from MuJoCo Menagerie's
+`so101.xml`, whose `collision_gripper` class gives it with no source. The
+torsional friction 0.005, rolling friction 0.0005, `condim` 6, `priority` 1
+and `solref` 0.01 stay `so101.usda`'s. The tile's own static 0.5 and dynamic
+0.4 (provisional, `assets/objects/mahjong`) do not enter a jaw contact; they
+set how the tile slides on the pad, the tray and the rack.
+
+**Why these values.** They are not measured. Stoimenov et al. measured dry
+3D-printed PLA against ground steel at 30 to 70 N: static friction 0.20 to
+0.30, kinetic 0.14 to 0.23. The values above are the middle of those
+ranges. Steel is not a mahjong tile, so they give the order of magnitude,
+not the coefficient. They err low on purpose: a simulator that holds a tile
+better than the arm teaches grasps that the arm drops, and that only shows
+on the arm, after the episodes are recorded and the policy is trained; one
+that holds it worse only makes grasps in simulation harder.
+
+**Why `min`.** In a jaw contact MuJoCo takes the jaw's friction alone, as the
+jaws' colliders have the higher `priority`. PhysX by default averages the
+two materials, which with the tile's 0.4 would give 0.3. With `min` it takes
+the lesser, the jaw's 0.2, as MuJoCo does. When two materials' combine modes
+differ PhysX uses the larger mode, and `min` ranks above the tile's default
+`average`.
+
+**Effect on the tasks.** The scripted policies grasp as well at the lower
+friction. Newton, seed 0, the jaw material overridden on the session layer:
+
+| Jaw friction | TrayRect, 10 episodes | Stand, 20 episodes | RackOne, 20 episodes |
+| ------------ | --------------------- | ------------------ | -------------------- |
+| 1.0          | 10/10                 | 12/20              | 5/20                 |
+| 0.5, 0.3     | 10/10                 | not run            | not run              |
+| 0.2          | 10/10                 | 15/20              | 3/20                 |
+| 0.15         | 10/10                 | not run            | not run              |
+
+Stand and RackOne move within their usual spread, which the
+[joint ranges](#joint-ranges) set.
+In `scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes each at
+seed 0, with these values on the jaws, the trays and the rack: ReachSingle,
+ReachFixed, ReachRandom, TrayRound and TrayRect 20/20, Stand 15/20, RackOne
+3/20 and RackTwo 0/20.
+
+**Limits.**
+
+- The coefficients are PLA on steel, not on a tile, and at 30 to 70 N; the
+  normal force in a grasp is not known.
+- The wrist mount's colliders share the material. The mount is PLA too; the
+  webcam's case is another plastic, and rarely touches anything.
+- PhysX has not run with these values; Newton has.
+
+**When to measure.** If on the real arm a tile slips or turns between the
+jaws where the simulated arm holds it, the real friction is below 0.2.
+Measure it then with the tilt test in
+[`experiments/friction`](../../../experiments/friction/README_zh_hant.md) and
+set `JAW_FRICTION` from the result.
 
 ## Models available
 
@@ -853,6 +928,15 @@ includes the clip stand and was not used.
 | [SO-ARM100 `joints_properties.xml`, `so101_new_calib.xml`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO101), [PR #141](https://github.com/TheRobotStudio/SO-ARM100/pull/141) | commit `5f6d2b8`       | the parameters not used, and where they came from              | 1    |
 | [Gregory119/RBE501-RL-arm-project](https://github.com/Gregory119/RBE501-RL-arm-project) `gymnasium_env/calc_actuator_model.py`                                                                                                          | commit `58ae9dd`       | how kp 998.22 was computed                                     | 4    |
 | [Open Duck Mini `docs/sim2real.md`](https://github.com/apirrone/Open_Duck_Mini/blob/b23317a/docs/sim2real.md)                                                                                                                           | commit `b23317a`       | that kp 17.8 is a BAM export of the 7.4 V servo                | 2    |
+
+### Jaw friction
+
+| Source                                                                                                                                                                                                                        | Version                 | Used for                                                                                              | Tier |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
+| [Stoimenov et al., Static and Kinetic Friction of 3D Printed Polymers and Composites, Tribology in Industry 46(1) 97-106](https://tribology.rs/journals/2024/2024-1/9-1546.pdf), doi:10.24874/ti.1546.08.23.10                | 2024                    | the jaws' static and dynamic friction; caveat: PLA on ground steel at 30 to 70 N, not on a tile       | 1    |
+| [MuJoCo Menagerie `robotstudio_so101/so101.xml`](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)                                                                                   | `main`, read 2026-10-03 | that `so101.usda`'s 1.0 is the `collision_gripper` class's, with no source                            | 2    |
+| [MuJoCo Modeling, Contact parameters](https://mujoco.readthedocs.io/en/stable/modeling.html)                                                                                                                                  | stable                  | that the higher-`priority` geom's friction is used                                                    | 1    |
+| [PhysX 5.6.1 `PxMaterial`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/classPxMaterial.html), [`PxCombineMode`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/structPxCombineMode.html) | 5.6.1                   | the default average, and that the larger mode wins; caveat: Isaac Sim 6.1's PhysX release not checked | 1    |
 
 ## License
 

@@ -43,6 +43,7 @@ def Xform "so101" (
         dictionary sources = {
             string arm = "newton-physics/newton-assets robotstudio_so101/usd_structured/so101.usda at a0547548eaa966c2f5478bee496c3cfba1fa98fc, Apache-2.0; referenced, not copied"
             string fixed_jaw = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Updated_Wrist_Camera_Insert.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0; drawn only, the SO-101 jaw's colliders kept"
+            string jaw_friction = "Stoimenov et al., Static and Kinetic Friction of 3D Printed Polymers and Composites, Tribology in Industry 46(1) 97-106, 2024, doi:10.24874/ti.1546.08.23.10: PLA on ground steel, dry, 30 to 70 N; the middle of its ranges, not measured on a tile"
             string mount = "TheRobotStudio/SO-ARM100 Optional/Wrist_Cam_Mount_Vinmooog_Webcam/stl/Webcam_Mount_Wrist.stl at 5f6d2b876a53a4872e405b991dd925556c9e38a4, Apache-2.0"
             string mount_fitting = "the same directory's README.md and stl/Updated_Wrist_Camera_Insert.stl, and media/cam_mount1.jpg and cam_mount2.jpg at the same commit; the angle about the bolt fitted to the owner's gripper_cam on 2026-10-03"
             string servo = "Rhoban/bam pull request 20 at ca3b3a3, bam/params/feetech_sts3215_12V/m1.json, Apache-2.0, not merged; that commit's STS3215Actuator control law at firmware P 16 and 12 V, mapped onto a MuJoCo position actuator. Gripper torque from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py"
@@ -436,6 +437,15 @@ def Xform "so101" (
 
     over "Physics"
     {
+        over "PhysicsMaterial_1" (
+            prepend apiSchemas = ["PhysxMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.2
+            float physics:staticFriction = 0.25
+            uniform token physxMaterial:frictionCombineMode = "min"
+        }
+
         over "shoulder_pan"
         {
             uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]

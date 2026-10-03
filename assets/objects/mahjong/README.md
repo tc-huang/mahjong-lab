@@ -124,7 +124,11 @@ one and has no groove detail, so it cannot model contact from a tiny probe
 reaching into a groove.
 
 The mass is 20 g, weighed on a real tile. Static friction 0.5, dynamic
-friction 0.4 and restitution 0 are provisional, not measured. The simulator
+friction 0.4 and restitution 0 are provisional, not measured. In the light
+box they apply against another tile and, combined with a simulator default,
+against the foam pad; the jaws, the trays and the rack set their own
+(see the light box's
+[Simulator notes](../../scenes/lightbox/README.md#simulator-notes)). The simulator
 computes the center of mass and inertia from the collision shape and total
 mass, which amounts to assuming uniform density. The PhysX contact offset is
 0.2 mm and the rest offset 0; grasping and stacking still need to be verified in

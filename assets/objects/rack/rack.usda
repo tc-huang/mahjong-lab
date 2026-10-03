@@ -64,11 +64,13 @@ def Xform "Rack" (
     def "Collision"
     {
         def Mesh "Box00" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.003, -0.0705, -0.008), (-0.003, -0.0705, 0), (-0.003, 0.0655, -0.008), (-0.003, 0.0655, 0), (0.025, -0.0705, -0.008), (0.025, -0.0705, 0), (0.025, 0.0655, -0.008), (0.025, 0.0655, 0)]
             uniform token purpose = "guide"
@@ -78,11 +80,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box01" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.003, -0.0705, 0), (-0.003, -0.0705, 0.0035), (-0.003, 0.0655, 0), (-0.003, 0.0655, 0.0035), (0, -0.0705, 0), (0, -0.0705, 0.0035), (0, 0.0655, 0), (0, 0.0655, 0.0035)]
             uniform token purpose = "guide"
@@ -92,11 +96,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box02" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.003, -0.0705, 0.0035), (-0.003, -0.0705, 0.005), (-0.003, 0.0655, 0.0035), (-0.003, 0.0655, 0.005), (-0.0015, -0.0705, 0.0035), (-0.0015, -0.0705, 0.005), (-0.0015, 0.0655, 0.0035), (-0.0015, 0.0655, 0.005)]
             uniform token purpose = "guide"
@@ -106,11 +112,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box03" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(0.021, -0.0705, 0), (0.021, -0.0705, 0.0105), (0.021, 0.0655, 0), (0.021, 0.0655, 0.0105), (0.025, -0.0705, 0), (0.025, -0.0705, 0.0105), (0.025, 0.0655, 0), (0.025, 0.0655, 0.0105)]
             uniform token purpose = "guide"
@@ -120,11 +128,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box04" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(0.0225, -0.0705, 0.0105), (0.0225, -0.0705, 0.012), (0.0225, 0.0655, 0.0105), (0.0225, 0.0655, 0.012), (0.025, -0.0705, 0.0105), (0.025, -0.0705, 0.012), (0.025, 0.0655, 0.0105), (0.025, 0.0655, 0.012)]
             uniform token purpose = "guide"
@@ -134,11 +144,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box05" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.0010606601, -0.0705, -0.00053033006), (-0.0010606601, -0.0705, 0.00053033006), (-0.0010606601, 0.0655, -0.00053033006), (-0.0010606601, 0.0655, 0.00053033006), (0.0010606601, -0.0705, -0.00053033006), (0.0010606601, -0.0705, 0.00053033006), (0.0010606601, 0.0655, -0.00053033006), (0.0010606601, 0.0655, 0.00053033006)]
             uniform token purpose = "guide"
@@ -148,11 +160,13 @@ def Xform "Rack" (
         }
 
         def Mesh "Box06" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.0010606601, -0.0705, -0.00053033006), (-0.0010606601, -0.0705, 0.00053033006), (-0.0010606601, 0.0655, -0.00053033006), (-0.0010606601, 0.0655, 0.00053033006), (0.0010606601, -0.0705, -0.00053033006), (0.0010606601, -0.0705, 0.00053033006), (0.0010606601, 0.0655, -0.00053033006), (0.0010606601, 0.0655, 0.00053033006)]
             uniform token purpose = "guide"
@@ -162,14 +176,28 @@ def Xform "Rack" (
         }
 
         def Mesh "Box07" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI", "MjcCollisionAPI"]
         )
         {
             int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
             int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+            rel material:binding:physics = </Rack/Physics/PLA>
+            uniform int mjc:priority = 1
             uniform token physics:approximation = "boundingCube"
             point3f[] points = [(-0.01444825, 0.0655, 0), (-0.01444825, 0.0655, 0.022), (-0.01444825, 0.0705, 0), (-0.01444825, 0.0705, 0.022), (0.01444825, 0.0655, 0), (0.01444825, 0.0655, 0.022), (0.01444825, 0.0705, 0), (0.01444825, 0.0705, 0.022)]
             uniform token purpose = "guide"
+        }
+    }
+
+    def "Physics"
+    {
+        def Material "PLA" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.2
+            float physics:staticFriction = 0.25
+            uniform token physxMaterial:frictionCombineMode = "min"
         }
     }
 }

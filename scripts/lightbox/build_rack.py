@@ -45,6 +45,7 @@ from build_trays import (
     PLA_BLACK_SRGB,
     PLA_DENSITY,
     TILE,
+    bind_pla_physics,
     foot_recesses,
     srgb_to_linear,
     write_stl,
@@ -255,8 +256,10 @@ def write_usd(tri, colliders, spec):
     visual.CreateExtentAttr(UsdGeom.Mesh.ComputeExtent(points))
     UsdShade.MaterialBindingAPI.Apply(visual.GetPrim()).Bind(material)
 
+    boxes = []
     for i, (lo, hi, angle, pivot) in enumerate(colliders):
         collider = UsdGeom.Mesh.Define(stage, f"/Rack/Collision/Box{i:02d}")
+        boxes.append(collider.GetPrim())
         (x0, y0, z0), (x1, y1, z1) = [[v / 1000 for v in p] for p in (lo, hi)]
         corners = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
         collider.CreatePointsAttr([Gf.Vec3f(*c) for c in corners])
@@ -274,6 +277,7 @@ def write_usd(tri, colliders, spec):
         UsdPhysics.MeshCollisionAPI.Apply(collider.GetPrim()).CreateApproximationAttr(
             UsdPhysics.Tokens.boundingCube
         )
+    bind_pla_physics(stage, "/Rack/Physics/PLA", boxes)
 
     path.write_text(stage.GetRootLayer().ExportToString().rstrip() + "\n")
     return mass

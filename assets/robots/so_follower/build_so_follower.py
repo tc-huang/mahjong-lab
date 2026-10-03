@@ -27,6 +27,8 @@ instead of Menagerie's camera mount.
   owner's 50% infill of PLA Basic, each STS3215 as 55 g.
 - The printed parts are the owner's Bambu PLA Basic Gold; the STS3215 servos
   keep so101.usda's black.
+- The jaws' friction is JAW_FRICTION, from published PLA coefficients, in
+  place of so101.usda's unsourced 1.0.
 - The "simulator" variant set picks what the simulator drives the arm with.
   "newton", the default, keeps so101.usda's MjcActuators and its fixed joint
   to the world, for Newton loading the arm as it is. "isaaclab" deactivates
@@ -61,6 +63,8 @@ from build_trays import (
     PLA_BLACK_ROUGHNESS,
     PLA_BLACK_SRGB,
     PLA_DENSITY,
+    PLA_FRICTION,
+    PLA_FRICTION_COMBINE,
     srgb_to_linear,
 )
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, Vt
@@ -197,6 +201,15 @@ JOINT_LIMITS_DEG = {
     "wrist_flex": 95.0,
     "wrist_roll": 150.0,
 }
+# The jaws' printed PLA against a tile, in place of so101.usda's 1.0, which
+# has no stated source: build_trays' PLA_FRICTION, the trays' and the rack's
+# too, until the jaws are measured. Newton and MuJoCo use the dynamic one
+# only; PLA_FRICTION_COMBINE makes PhysX, which averages two materials by
+# default, take the jaw's as MuJoCo's geom priority does. Why, and when to
+# measure instead: assets/robots/so_follower/README.md, "Jaw friction".
+JAW_FRICTION = dict(PLA_FRICTION)
+# The physics material the jaws' colliders, and the wrist mount's, bind.
+JAW_MATERIAL = "/so101/Physics/PhysicsMaterial_1"
 
 # Where every input came from; written into the USD files' customData. See
 # assets/robots/so_follower/README.md for reliability and what was taken.
@@ -221,6 +234,10 @@ SOURCES = {
     "commit's STS3215Actuator control law at firmware P 16 and 12 V, mapped onto "
     "a MuJoCo position actuator. Gripper torque "
     "from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py",
+    "jaw_friction": "Stoimenov et al., Static and Kinetic Friction of 3D Printed "
+    "Polymers and Composites, Tribology in Industry 46(1) 97-106, 2024, "
+    "doi:10.24874/ti.1546.08.23.10: PLA on ground steel, dry, 30 to 70 N; "
+    "the middle of its ranges, not measured on a tile",
 }
 
 GOLD_SRGB_HEX = "#E4BD68"  # Bambu Lab PLA Basic Gold (10401)
@@ -702,6 +719,27 @@ def write_gold(stage, arm):
         ).Set(gold)
 
 
+def write_jaw_friction(stage, arm):
+    """Put JAW_FRICTION on the jaws' physics material."""
+    jaw = arm.GetPrimAtPath(f"{GRIPPER}/fixed_jaw_box1")
+    targets = jaw.GetRelationship("material:binding:physics").GetTargets()
+    assert [str(t) for t in targets] == [JAW_MATERIAL], targets
+    source = arm.GetPrimAtPath(JAW_MATERIAL)
+    for name, key in (
+        ("physics:staticFriction", "static"),
+        ("physics:dynamicFriction", "dynamic"),
+    ):
+        override(stage, source.GetAttribute(name), JAW_FRICTION[key])
+    material = stage.OverridePrim(JAW_MATERIAL)
+    material.AddAppliedSchema("PhysxMaterialAPI")
+    material.CreateAttribute(
+        "physxMaterial:frictionCombineMode",
+        Sdf.ValueTypeNames.Token,
+        custom=False,
+        variability=Sdf.VariabilityUniform,
+    ).Set(PLA_FRICTION_COMBINE)
+
+
 def write_simulator_variants(stage, arm):
     """The "simulator" variant set; see the module docstring. /so101/Physics
     stays: besides the actuators it holds the colliders' physics materials."""
@@ -804,6 +842,7 @@ def write_arm(arm, mount_tri):
         },
     )
     write_gold(stage, arm)
+    write_jaw_friction(stage, arm)
     write_servos(stage, arm)
     write_joint_limits(stage, arm)
     write_simulator_variants(stage, arm)

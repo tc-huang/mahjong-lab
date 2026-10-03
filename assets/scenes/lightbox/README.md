@@ -733,6 +733,22 @@ from standing a tile up, not from the other tiles:
   tile's collision approximation to `boundingCube`, which is within the 1 mm
   corner radius of the tile. Board and pad colliders are `boundingCube` too,
   which is exact for them.
+- Friction between the tile and what it touches. Newton's MuJoCo takes, of
+  two geoms, the friction of the one with the higher `priority`, or the
+  larger of the two at equal priority; PhysX averages the two materials
+  unless a material asks for another combine mode.
+
+  | Tile against          | Newton (MuJoCo), sliding | PhysX, static / dynamic | Where it comes from                                                                                                                                                                                                                                                                                                                                                                 |
+  | --------------------- | ------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | the jaws              | 0.2                      | 0.25 / 0.2              | published dry PLA friction; see [Jaw friction](../../robots/so_follower/README.md#jaw-friction)                                                                                                                                                                                                                                                                                     |
+  | a tray, the rack      | 0.2                      | 0.25 / 0.2              | the same coefficients, `PLA_FRICTION` in `scripts/lightbox/build_trays.py`, on a material that `bind_pla_physics` binds to every tray and rack collider, with MuJoCo `priority` 1 and PhysX's `min` combine mode as the jaws have; without them the tile's own friction, the larger, would win                                                                                      |
+  | another tile          | 0.4                      | 0.5 / 0.4               | the tile's own, provisional (`assets/objects/mahjong`)                                                                                                                                                                                                                                                                                                                              |
+  | the foam pad, a board | 1.0                      | 0.5 / 0.45              | none: the pad and the light box have no physics material, so Newton takes its `ShapeConfig` default of 1.0 and Isaac Lab its default material of 0.5 / 0.5, averaged with the tile's. The PhysX column follows from those defaults; PhysX has not run. No published value fits: EVA foam's friction varies widely with porosity and load, and none found was against a plastic tile |
+
+  The pad's is the one contact left on simulator defaults, and the two
+  simulators disagree on it. Measure it with pair B of the tilt test in
+  [`experiments/friction`](../../../experiments/friction/README_zh_hant.md),
+  which needs no printed props, and give the pad a material then.
 
 ## Previews and color
 

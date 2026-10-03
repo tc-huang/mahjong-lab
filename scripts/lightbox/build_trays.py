@@ -73,6 +73,46 @@ PLA_BLACK_ROUGHNESS = 0.35
 # the material's density: a print has voids even at 100% infill, so it
 # weighs a little less.
 PLA_DENSITY = 1240.0  # kg/m^3
+# Printed PLA against a tile, not measured yet: the middle of the dry
+# PLA-on-steel coefficients Stoimenov et al. (Tribology in Industry 46(1),
+# 2024) measured, static 0.20 to 0.30 and kinetic 0.14 to 0.23, taken low
+# rather than high. Why, and when to measure instead:
+# assets/robots/so_follower/README.md, "Jaw friction".
+PLA_FRICTION = {"static": 0.25, "dynamic": 0.2}
+# PhysX's combine mode for a PLA material; see bind_pla_physics.
+PLA_FRICTION_COMBINE = "min"
+
+
+def bind_pla_physics(stage, path, colliders):
+    """Define a physics material with PLA_FRICTION at path and bind colliders to it.
+
+    The colliders get MuJoCo geom priority 1 and the material PhysX's "min"
+    combine mode, as the arm's jaws have: against a tile, whose own friction
+    is higher, both simulators then take PLA_FRICTION, where by default
+    MuJoCo would take the larger of the two and PhysX their average.
+    """
+    material = UsdShade.Material.Define(stage, path)
+    api = UsdPhysics.MaterialAPI.Apply(material.GetPrim())
+    api.CreateStaticFrictionAttr(PLA_FRICTION["static"])
+    api.CreateDynamicFrictionAttr(PLA_FRICTION["dynamic"])
+    material.GetPrim().AddAppliedSchema("PhysxMaterialAPI")
+    material.GetPrim().CreateAttribute(
+        "physxMaterial:frictionCombineMode",
+        Sdf.ValueTypeNames.Token,
+        custom=False,
+        variability=Sdf.VariabilityUniform,
+    ).Set(PLA_FRICTION_COMBINE)
+    for collider in colliders:
+        UsdShade.MaterialBindingAPI.Apply(collider).Bind(
+            material, UsdShade.Tokens.fallbackStrength, "physics"
+        )
+        collider.AddAppliedSchema("MjcCollisionAPI")
+        collider.CreateAttribute(
+            "mjc:priority",
+            Sdf.ValueTypeNames.Int,
+            custom=False,
+            variability=Sdf.VariabilityUniform,
+        ).Set(1)
 
 
 def srgb_to_linear(c):
@@ -254,8 +294,10 @@ def write_usd(name, tri, colliders, pocket_spec):
     visual.CreateExtentAttr(UsdGeom.Mesh.ComputeExtent(points))
     UsdShade.MaterialBindingAPI.Apply(visual.GetPrim()).Bind(material)
 
+    boxes = []
     for i, (lo, hi, angle) in enumerate(colliders):
         collider = UsdGeom.Mesh.Define(stage, f"/Tray/Collision/Box{i:02d}")
+        boxes.append(collider.GetPrim())
         (x0, y0, z0), (x1, y1, z1) = [[v / 1000 for v in p] for p in (lo, hi)]
         corners = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
         collider.CreatePointsAttr([Gf.Vec3f(*c) for c in corners])
@@ -270,6 +312,7 @@ def write_usd(name, tri, colliders, pocket_spec):
         UsdPhysics.MeshCollisionAPI.Apply(collider.GetPrim()).CreateApproximationAttr(
             UsdPhysics.Tokens.boundingCube
         )
+    bind_pla_physics(stage, "/Tray/Physics/PLA", boxes)
 
     path.write_text(stage.GetRootLayer().ExportToString().rstrip() + "\n")
     return mass
