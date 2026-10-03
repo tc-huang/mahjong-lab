@@ -115,64 +115,6 @@ def Xform "Scene"
         double3 xformOp:translate = (-0.2526349992400408, 0, 0.6073999999999997)
         uniform token[] xformOpOrder = ["xformOp:translate"]
 
-        over "Materials"
-        {
-            over "base_motor_holder_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "base_so101_v2_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "waveshare_mounting_plate_so101_v2_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "motor_holder_so101_base_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "rotation_pitch_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "upper_arm_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "under_arm_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "motor_holder_so101_wrist_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "wrist_roll_pitch_so101_v2_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "wrist_roll_follower_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-
-            over "moving_jaw_so101_v1_material"
-            {
-                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
-            }
-        }
-
         over "Geometry"
         {
             over "base"

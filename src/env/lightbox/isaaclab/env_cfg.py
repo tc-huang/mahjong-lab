@@ -36,6 +36,7 @@ from isaaclab_tasks.utils import preset
 from isaaclab_tasks.utils.presets import set_isaac_rtx_global_settings
 
 from . import terminations
+from .kinematics import ARM_USD
 from .layout import LAB_ASSETS, cameras, read_layout
 
 JOINTS = (
@@ -64,7 +65,10 @@ _GRIPPER_EFFORT_LIMIT = 6.3796 * 0.5
 
 SO101_CFG = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
-        usd_path=str(LAB_ASSETS / "so101.usda"),
+        usd_path=str(ARM_USD),
+        # Without its MuJoCo actuators and its fixed joint to the world: the
+        # actuators below drive it, and fix_root_link anchors it in each env.
+        variants={"simulator": "isaaclab"},
         fix_root_link=True,
         # The USD's joints have no UsdPhysics drives (its MuJoCo actuators are
         # off). Without one PhysX has no drive to set the PD gains on, and the

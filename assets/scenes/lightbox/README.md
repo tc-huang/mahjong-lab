@@ -112,10 +112,10 @@ indoor values: 500 lux on a horizontal surface (159 nits, since a uniform dome
 of L nits gives pi \* L lux) at 4000 K. `customData["room_light"]` holds assumed
 randomization bounds of 300 to 1000 lux and 2700 to 6500 K.
 
-`scene.usda` also overrides the arm's eleven printed-part materials to Bambu
-Lab PLA Basic Gold (10401), `#E4BD68`, leaving the STS3215 servos and the
-black PLA webcam mount black. For
-other PLA colors, run `uv run scripts/lightbox/fetch_bambu_pla_colors.py`; it writes a
+The arm comes with its eleven printed parts in Bambu Lab PLA Basic Gold
+(10401), `#E4BD68`, and the STS3215 servos and the black PLA webcam mount
+black; see [`assets/robots/so_follower`](../../robots/so_follower/README.md).
+For other PLA colors, run `uv run scripts/lightbox/fetch_bambu_pla_colors.py`; it writes a
 gitignored table to `assets/filament/`, because the source ships with AGPL-3.0
 Bambu Studio.
 

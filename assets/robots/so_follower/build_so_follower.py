@@ -25,6 +25,13 @@ instead of Menagerie's camera mount.
 - Every link's mass, center of mass and inertia are computed from the meshes
   drawn on it, in place of so101.usda's estimates: the printed parts at the
   owner's 50% infill of PLA Basic, each STS3215 as 55 g.
+- The printed parts are the owner's Bambu PLA Basic Gold; the STS3215 servos
+  keep so101.usda's black.
+- The "simulator" variant set picks what the simulator drives the arm with.
+  "newton", the default, keeps so101.usda's MjcActuators and its fixed joint
+  to the world, for Newton loading the arm as it is. "isaaclab" deactivates
+  both: Isaac Lab drives the joints with its own PD actuators, and places the
+  arm per environment and fixes the root itself (fix_root_link).
 
 Outputs, in assets/robots/so_follower/:
 - so_follower_12v_vinmooog.usda: the arm; reference it where so101.usda was.
@@ -216,6 +223,7 @@ SOURCES = {
     "from LeRobot 0.6.1 lerobot/robots/so_follower/so_follower.py",
 }
 
+GOLD_SRGB_HEX = "#E4BD68"  # Bambu Lab PLA Basic Gold (10401)
 # The mount is printed in Bambu Lab PLA Basic Black (10101), like the trays
 # and the rack.
 MOUNT_MATERIAL = "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate"
@@ -676,6 +684,34 @@ def write_joint_limits(stage, arm):
         override(stage, attrs["mjc:ctrlRange:max"], math.radians(limit))
 
 
+def write_gold(stage, arm):
+    """Color every so101.usda material but the black STS3215 servos' gold."""
+    gold = Gf.Vec3f(
+        *(srgb_to_linear(int(GOLD_SRGB_HEX[i : i + 2], 16) / 255) for i in (1, 3, 5))
+    )
+    for material in arm.GetPrimAtPath("/so101/Materials").GetChildren():
+        if material.GetName().startswith("sts3215"):
+            continue
+        stage.OverridePrim(material.GetPath()).CreateAttribute(
+            "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
+        ).Set(gold)
+
+
+def write_simulator_variants(stage, arm):
+    """The "simulator" variant set; see the module docstring."""
+    off = ("/so101/Physics", "/so101/Geometry/base/PhysicsFixedJoint")
+    for path in off:
+        assert arm.GetPrimAtPath(path).IsValid(), path
+    simulator = stage.GetDefaultPrim().GetVariantSets().AddVariantSet("simulator")
+    simulator.AddVariant("newton")
+    simulator.AddVariant("isaaclab")
+    simulator.SetVariantSelection("isaaclab")
+    with simulator.GetVariantEditContext():
+        for path in off:
+            stage.OverridePrim(path).SetActive(False)
+    simulator.SetVariantSelection("newton")
+
+
 def write_arm(arm, mount_tri):
     mount_to_gripper, webcam_to_gripper = frames(arm)
     stage = new_stage(OUT_DIR / "so_follower_12v_vinmooog.usda", "so101")
@@ -705,8 +741,7 @@ def write_arm(arm, mount_tri):
     mount = UsdGeom.Xform.Define(stage, f"{CAMERA_MOUNT}/webcam_mount")
     mount.AddTransformOp().Set(to_gf(mount_to_gripper, 1e-3))
     mount.GetPrim().GetReferences().AddReference("./webcam_mount_wrist.usdc")
-    # Outside /so101/Materials, which scripts/lightbox/build_lightbox.py recolors to
-    # the arm's gold.
+    # Outside /so101/Materials, which write_gold recolors.
     black = define_material(
         stage, "/so101/Looks/PLABlack", PLA_BLACK_SRGB, PLA_BLACK_ROUGHNESS
     )
@@ -759,8 +794,10 @@ def write_arm(arm, mount_tri):
             "webcam_mass_kg": WEBCAM_MASS,
         },
     )
+    write_gold(stage, arm)
     write_servos(stage, arm)
     write_joint_limits(stage, arm)
+    write_simulator_variants(stage, arm)
     root.SetCustomDataByKey("joint_limits_deg", JOINT_LIMITS_DEG)
     root.SetCustomDataByKey(
         "servo",

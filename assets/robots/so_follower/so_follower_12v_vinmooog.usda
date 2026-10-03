@@ -62,6 +62,10 @@ def Xform "so101" (
         }
     }
     prepend references = @upstream/newton_robotstudio_so101/usd_structured/so101.usda@
+    variants = {
+        string simulator = "newton"
+    }
+    prepend variantSets = "simulator"
 )
 {
     over "Geometry"
@@ -365,6 +369,64 @@ def Xform "so101" (
         }
     }
 
+    over "Materials"
+    {
+        over "base_motor_holder_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "base_so101_v2_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "waveshare_mounting_plate_so101_v2_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "motor_holder_so101_base_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "rotation_pitch_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "upper_arm_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "under_arm_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "motor_holder_so101_wrist_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "wrist_roll_pitch_so101_v2_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "wrist_roll_follower_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+
+        over "moving_jaw_so101_v1_material"
+        {
+            color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+        }
+    }
+
     over "Physics"
     {
         over "shoulder_pan"
@@ -423,6 +485,31 @@ def Xform "so101" (
             uniform double mjc:forceRange:max = 3.1898
             uniform double mjc:forceRange:min = -3.1898
             uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+    }
+    variantSet "simulator" = {
+        "isaaclab" {
+            over "Physics" (
+                active = false
+            )
+            {
+            }
+
+            over "Geometry"
+            {
+                over "base"
+                {
+                    over "PhysicsFixedJoint" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+            }
+
+        }
+        "newton" {
+
         }
     }
 }

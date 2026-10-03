@@ -111,6 +111,18 @@ joint ranges.
   the same ranges, which stay inside the SO-100's and the SO-101's hard
   stops; `so101.usda`'s `elbow_flex` went past the forearm meeting the upper
   arm. See [Joint ranges](#joint-ranges).
+- **The color** of the eleven printed parts' materials, to Bambu Lab PLA
+  Basic Gold (10401), `#E4BD68`; the STS3215 servos stay black. Why: the
+  real arm is printed in it, and every scene then shows the same arm.
+- **A `simulator` variant set** on `/so101`. `newton`, the default, keeps
+  `so101.usda`'s MuJoCo actuators and its fixed joint to the world, for
+  Newton loading the arm as it is. `isaaclab` deactivates `/so101/Physics`
+  and `/so101/Geometry/base/PhysicsFixedJoint`: Isaac Lab drives the joints
+  with its own PD actuators, under PhysX and Newton alike, and places the
+  arm per environment and fixes the root itself (`fix_root_link`).
+  `src/env/lightbox/isaaclab/env_cfg.py` spawns it with
+  `variants={"simulator": "isaaclab"}`. Why: one arm file for both
+  simulators, with what differs between them in plain sight.
 
 Not changed: the SO-101's links and collision shapes, and the gripper's
 range.
@@ -276,7 +288,7 @@ These dimensions were measured on the STL:
 The mount is printed in Bambu Lab PLA Basic Black (10101), like the trays
 and the rack, and rendered with their estimate, sRGB `#262626` with some
 gloss; its material is `/so101/Looks/PLABlack`, outside `/so101/Materials`,
-so the light box's gold override leaves it black. Its mass is at the arm's
+so the arm's gold leaves it black. Its mass is at the arm's
 50 % infill of 1240 kg/m³ (see [Masses](#masses)): 13.4 g. The STL has one small unclosed
 hole; it is filled for the volume only.
 

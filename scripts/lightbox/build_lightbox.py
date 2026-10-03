@@ -16,10 +16,9 @@ everything but the box top and the manipulated objects.
 - scene.usda: room ceiling light as a dome, the box raised 60 cm on a stand
   cube, an SO-101 with a Vinmooog wrist webcam
   (assets/robots/so_follower/build_so_follower.py) whose base plate is flush
-  with the middle of the open long edge and whose printed parts are Bambu PLA
-  Basic Gold, the pad in front of the arm, one mahjong tile on the pad, and a
-  placement tray between the arm and the pad whose "tray" variant set picks
-  the pocket from scripts/build_trays.py.
+  with the middle of the open long edge, the pad in front of the arm, one
+  mahjong tile on the pad, and a placement tray between the arm and the pad
+  whose "tray" variant set picks the pocket from scripts/build_trays.py.
 - scene_stand.usda: scene.usda without the tray, for standing the tile up on
   the pad's center line; its layer's customLayerData["tile_stand"] holds the target
   and the success tolerances.
@@ -51,7 +50,8 @@ everything but the box top and the manipulated objects.
 - preview_rack.usda: scene_rack.usda with both tiles resting in the rack as
   a finished hand, for the rack's preview.
 - lab/: wrappers for Isaac Lab (src/env/lightbox/isaaclab), which spawns the static
-  scene, the arm and the tiles separately; see build_lab().
+  scene, the arm and the tiles separately; see build_lab(). The arm needs none:
+  Isaac Lab spawns its USD with the "isaaclab" simulator variant.
 
 Frame: lightbox.usda and foam_pad.usda put their origin at the center of their
 underside. scene.usda puts it on the floor under the center of the stand. In
@@ -117,7 +117,6 @@ TUBE_SEGMENTS = 32
 
 # A4 landscape: the long side runs along y, facing the arm.
 PAD_SIZE = (0.210, 0.297, 0.002)
-GOLD_SRGB_HEX = "#E4BD68"  # Bambu Lab PLA Basic Gold (10401)
 # Ceiling lights of the room around the box, as a uniform dome. The user has no
 # measurement yet, so these are typical indoor values; the ranges are assumed
 # bounds for domain randomization.
@@ -523,15 +522,6 @@ def open_arm():
     return Usd.Stage.Open(str(SO101))
 
 
-def printed_materials(arm):
-    """Every SO-101 material except the black STS3215 servos."""
-    return [
-        prim.GetName()
-        for prim in arm.GetPrimAtPath("/so101/Materials").GetChildren()
-        if not prim.GetName().startswith("sts3215")
-    ]
-
-
 def arm_footprint(arm):
     """Bounds of the base-link parts that touch the table, in the arm's frame.
 
@@ -623,14 +613,6 @@ def build_scene(filename="scene.usda", task="tray"):
     base = arm_footprint(arm)
     arm_pos = (-DEPTH / 2 - base.GetMin()[0], 0.0, TABLE_TOP - base.GetMin()[2])
     add_reference(stage, "/Scene/SO101", SO101, arm_pos)
-    gold = Gf.Vec3f(
-        *(srgb_to_linear(int(GOLD_SRGB_HEX[i : i + 2], 16) / 255) for i in (1, 3, 5))
-    )
-    for name in printed_materials(arm):
-        prim = stage.OverridePrim(f"/Scene/SO101/Materials/{name}")
-        prim.CreateAttribute(
-            "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
-        ).Set(gold)
     # so101.usda already fixes its base to the /so101 frame, so the arm stays
     # bolted wherever that frame is placed.
 
@@ -969,9 +951,6 @@ def build_lab():
       side_cam stay. An invisible PAD_COLLIDER_DEPTH box under the pad's top
       backs its 2 mm collider: under MuJoCo-Warp in Isaac Lab, a tile set down
       on the pad sank through it and the box floor.
-    - lab/so101.usda: the arm with the scene's gold PLA, without its MuJoCo
-      actuators, so PhysX and Newton get the same Isaac Lab PD drives, and
-      without its fixed joint to the world.
     - lab/tile_<name>.usda: each tile with the box collider the scenes use.
     - lab/tray_<variant>.usda: each tray as a kinematic rigid body, so that
       a reset can move it.
@@ -982,24 +961,6 @@ def build_lab():
     (OUT_DIR / "lab").mkdir(exist_ok=True)
     for name, (scene_file, inactive) in LAB_ENVS.items():
         write_lab_env(name, scene_file, inactive)
-
-    arm = open_arm()
-    stage = new_stage("lab/so101.usda", "so101")
-    stage.GetDefaultPrim().GetReferences().AddReference(
-        os.path.relpath(SO101, OUT_DIR / "lab")
-    )
-    gold = Gf.Vec3f(
-        *(srgb_to_linear(int(GOLD_SRGB_HEX[i : i + 2], 16) / 255) for i in (1, 3, 5))
-    )
-    for name in printed_materials(arm):
-        stage.OverridePrim(f"/so101/Materials/{name}").CreateAttribute(
-            "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
-        ).Set(gold)
-    stage.OverridePrim("/so101/Physics").SetActive(False)
-    # Its world anchor was authored with the arm at the origin; Isaac Lab places
-    # the arm per environment and fixes the root itself (fix_root_link).
-    stage.OverridePrim("/so101/Geometry/base/PhysicsFixedJoint").SetActive(False)
-    save(stage)
 
     tiles = {"dragon_red": MAHJONG, "dragon_green": MAHJONG_FA}
     tiles |= {name: TILES_DIR / f"{name}.usda" for name in SELECT_TILES}

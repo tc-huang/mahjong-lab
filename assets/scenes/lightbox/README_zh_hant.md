@@ -79,7 +79,7 @@ bash scripts/newton/newton_view.sh rack --task sequence          # watch three o
 
 `scene.usda` 用 `/Scene/RoomLight` 照亮房間，這是一個均勻的 `DomeLight`，用來代替天花板燈。目前還沒有實測，所以採用一般室內的數值：水平面 500 lux（159 nits，因為 L nits 的均勻 dome 會產生 pi \* L lux），色溫 4000 K。`customData["room_light"]` 存放假設的 randomization 範圍：300 到 1000 lux、2700 到 6500 K。
 
-`scene.usda` 也把手臂的十一個列印件材質 override 成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`，STS3215 伺服馬達和黑色 PLA 的 webcam 支架維持黑色。要用其他 PLA 顏色，執行 `uv run scripts/lightbox/fetch_bambu_pla_colors.py`；它會把色表寫到 `assets/filament/`，並列入 gitignore，因為色表來源隨附於 AGPL-3.0 授權的 Bambu Studio。
+手臂本身的十一個列印件就是 Bambu Lab PLA Basic Gold（10401），`#E4BD68`，STS3215 伺服馬達和黑色 PLA 的 webcam 支架是黑色；見 [`assets/robots/so_follower`](../../robots/so_follower/README_zh_hant.md)。要用其他 PLA 顏色，執行 `uv run scripts/lightbox/fetch_bambu_pla_colors.py`；它會把色表寫到 `assets/filament/`，並列入 gitignore，因為色表來源隨附於 AGPL-3.0 授權的 Bambu Studio。
 
 ## 燈管
 

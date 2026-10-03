@@ -56,6 +56,8 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 - **六個 actuator 和對應關節的伺服參數。** 原因：實體伺服馬達是 12 V 的 STS3215，以 LeRobot 的 P 16 驅動；`so101.usda` 的 kp 998.22 是從 datasheet 算出來的，不是量測值。這組數值來自 BAM 對 12 V 伺服馬達錄製資料的擬合。見[伺服馬達](#伺服馬達)。
 - **每個 link 的質量**，連同重心和慣量。原因：`so101.usda` 的質量是來源不明的估計值，而組裝好的手臂秤起來約 1 kg；這裡改由網格、線材密度、擁有者的 50 % 填充率和每顆伺服馬達 55 g 算出。見[質量](#質量)。
 - **手臂關節的範圍**，連同 actuator 的 `ctrlRange`：從 `shoulder_pan` 到 `wrist_roll` 依序是 ±100°、±100°、±85°、±95°、±150°。原因：實體手臂的校正以零點為中心，伺服馬達也停在同樣的範圍，而這些範圍都在 SO-100 和 SO-101 的機構限位以內；`so101.usda` 的 `elbow_flex` 超過了前臂碰到上臂的角度。見[關節範圍](#關節範圍)。
+- **顏色**：十一個列印件的材質改成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`；STS3215 伺服馬達維持黑色。原因：實體手臂就是用這個顏色列印的，每個場景看到的也就是同一支手臂。
+- **`/so101` 上的 `simulator` variant set。** 預設的 `newton` 保留 `so101.usda` 的 MuJoCo actuator 和固定到世界的 fixed joint，讓 Newton 直接載入。`isaaclab` 停用 `/so101/Physics` 和 `/so101/Geometry/base/PhysicsFixedJoint`：Isaac Lab 不論用 PhysX 或 Newton，都以自己的 PD actuator 驅動關節，並且自己把手臂放到每個 env、固定 root（`fix_root_link`）。`src/env/lightbox/isaaclab/env_cfg.py` 以 `variants={"simulator": "isaaclab"}` spawn 它。原因：兩種模擬器共用同一個手臂檔案，兩邊的差異也都寫在這裡，一眼就看得到。
 
 沒有改的部分：SO-101 的 link 和碰撞形狀，以及夾爪的範圍。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](#資料來源)列出的各項輸入。
 
@@ -130,7 +132,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 | 托架側壁     | 底部間距 27 mm，20 mm 高處為 25.4 mm：夾住 webcam 的 26 mm |
 | M3 x 35 兩根 | 沿 y 方向穿過兩側壁，在底板上方 21.5 mm，越過 webcam 背面  |
 
-支架用 Bambu Lab PLA Basic Black（10101）列印，和托盤、牌架相同，算圖也沿用它們的估計值：sRGB `#262626`，帶一點光澤。它的材質是 `/so101/Looks/PLABlack`，放在 `/so101/Materials` 之外，所以燈箱的金色 override 不會影響它，維持黑色。質量以手臂的 50 % 填充率、1240 kg/m³ 計算（見[質量](#質量)）：13.4 g。STL 有一個沒封閉的小洞，只在計算體積時補起來。
+支架用 Bambu Lab PLA Basic Black（10101）列印，和托盤、牌架相同，算圖也沿用它們的估計值：sRGB `#262626`，帶一點光澤。它的材質是 `/so101/Looks/PLABlack`，放在 `/so101/Materials` 之外，所以手臂的金色不會影響它，維持黑色。質量以手臂的 50 % 填充率、1240 kg/m³ 計算（見[質量](#質量)）：13.4 g。STL 有一個沒封閉的小洞，只在計算體積時補起來。
 
 ### Webcam
 
