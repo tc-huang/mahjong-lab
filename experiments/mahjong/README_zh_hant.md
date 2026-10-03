@@ -553,7 +553,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正時記錄到的範圍中�
    | `wrist_roll`    | 夾爪轉軸左右向，左端高 2.8°；活動夾爪在固定夾爪上方                 |
    | `gripper`       | 閉合                                                                |
 
-2. 校正 follower，另取一個 `id`，不覆蓋目前的檔案。「移到中間」那一步扭力是關閉的，要扶住手臂維持上面的零點姿勢再按 Enter；接著把每個關節推到兩端的機構限位：
+2. 校正 follower，另取一個 `id`，不覆蓋目前的檔案。「移到中間」那一步扭力是關閉的，要用[零點治具](../../assets/robots/so_follower/README_zh_hant.md#零點治具)把手臂撐在零點姿勢再按 Enter，沒有治具時就扶住手臂維持上面的零點姿勢；接著把每個關節推到兩端的機構限位：
 
    ```sh
    uv run --with 'lerobot[feetech]==0.6.1' lerobot-calibrate --robot.type=so100_follower --robot.port=<port> \
@@ -689,23 +689,29 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 
 目標是讓實體手臂經 LeRobot 讀到的角度和模擬一致：兩邊的 0 度是同一個姿勢，轉向也相同。為什麼這樣做見[關節校正](#41-關節校正)。
 
-2. 手臂接上 12 V 電源和 USB，用 `lerobot-find-port` 找出序列埠：照提示拔掉 USB 再按 Enter，它會印出消失的那個 port。再印出模擬的零點姿勢與各關節的正方向，下面兩步都要對照。下一步的「移到中間」扭力是關閉的，最好兩個人做，一人扶手臂、一人按鍵；也可以用書或積木把手臂墊在零點姿勢。
+2. 手臂接上 12 V 電源和 USB，用 `lerobot-find-port` 找出序列埠：照提示拔掉 USB 再按 Enter，它會印出消失的那個 port。再印出模擬的零點姿勢與各關節的正方向，步驟 7 要對照。
 
    ```sh
    uv run --with 'lerobot[feetech]==0.6.1' lerobot-find-port
    uv run scripts/real/so_follower_zero.py pose
    ```
 
-3. 把手臂擺成零點姿勢：上臂往前傾約 14°，前臂、手腕都水平朝前，夾爪轉軸左右向、活動夾爪在上，夾爪閉合。手臂朝正前方，和底座的左右對稱線平行。以伺服馬達 horn 的中心當關節軸，用尺和水平儀照[零點姿勢表](#41-關節校正)量，例如 `elbow_flex` 軸心要在 `shoulder_lift` 軸心前方 28.0 mm、上方 112.6 mm。這裡擺偏幾度，模擬和實機的角度就差幾度。
+3. 印出[零點治具](../../assets/robots/so_follower/README_zh_hant.md#零點治具)：兩件支架在扭力關閉時把手臂撐在模擬的零點姿勢，只要把各節輕壓到 pad 上，不用量角度。治具只碰伺服馬達外殼和底座凸耳的前緣，同一組適用 SO-100 和 SO-101。兩件都用 PLA 直立列印，不需要支撐材，也不需要組裝。底座和兩件支架要放在同一個平面上，先拿掉泡棉墊；前支架底下差 0.5 mm，前臂就會傾斜 0.2°。
 
-4. 執行 `lerobot-calibrate`，取新的 `id` `so100_raw`，不覆蓋舊的校正檔。出現 "Move ... to the middle of its range of motion and press ENTER" 時，扶住步驟 3 的零點姿勢按 Enter。出現 "Move all joints sequentially through their entire ranges of motion" 時，把 `wrist_roll` 以外的每個關節慢慢推到兩端的機構限位，畫面上的 MIN、MAX 會跟著更新；`wrist_roll` 由 LeRobot 固定為整圈，不用轉。全部推完按 Enter，校正檔寫在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json`。
+   ```sh
+   uv run scripts/so_follower/fetch_so_arm.py
+   uv run scripts/so_follower/build_zero_jig.py    # assets/robots/so_follower/zero_jig_rear.stl、zero_jig_front.stl
+   uv run scripts/so_follower/check_zero_jig.py
+   ```
+
+4. 執行 `lerobot-calibrate`，取新的 `id` `so100_raw`，不覆蓋舊的校正檔。出現 "Move ... to the middle of its range of motion and press ENTER" 時，照[使用方式](../../assets/robots/so_follower/README_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter，再拿走支架。出現 "Move all joints sequentially through their entire ranges of motion" 時，把 `wrist_roll` 以外的每個關節慢慢推到兩端的機構限位，畫面上的 MIN、MAX 會跟著更新；`wrist_roll` 由 LeRobot 固定為整圈，不用轉。全部推完按 Enter，校正檔寫在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json`。
 
    ```sh
    uv run --with 'lerobot[feetech]==0.6.1' lerobot-calibrate \
      --robot.type=so100_follower --robot.port=<port> --robot.id=so100_raw
    ```
 
-5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍；`note:` 表示實機的限位比模擬窄，寫入的範圍以實機為準，這是正常的。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 3 的姿勢離中點太遠，回到步驟 3 重做。之後連手臂一律用 `--robot.id=so100_sim`。
+5. 用 `recenter` 把範圍改成以零點為中心，另存成 `so100_sim`。它逐關節印出錄到的範圍和寫入的範圍；`note:` 表示實機的限位比模擬窄，寫入的範圍以實機為準，這是正常的。出現 "the encoder wrapped" 或 "outside the recorded range" 的錯誤，表示步驟 4 按 Enter 時手臂沒放好，回到步驟 4 重做。之後連手臂一律用 `--robot.id=so100_sim`。
 
    ```sh
    uv run scripts/real/so_follower_zero.py recenter \
@@ -729,7 +735,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    "
    ```
 
-7. 開著步驟 6 的讀值檢查：把手臂擺回零點姿勢，五個手臂關節應讀到 0 度附近，閉合的夾爪接近 0。再把每個關節從零點往下表的方向轉一點，讀值要變大；左右以站在手臂後方、面向前方為準。全部一致，關節校正就完成了。有相反的關節要先停下來處理：degree 模式不能在校正檔裡反轉方向，要另外在程式裡換算。
+7. 開著步驟 6 的讀值檢查：把手臂放回零點治具上，五個手臂關節應讀到 0 度附近，閉合的夾爪接近 0。再把每個關節從零點往下表的方向轉一點，讀值要變大；左右以站在手臂後方、面向前方為準。全部一致，關節校正就完成了。有相反的關節要先停下來處理：degree 模式不能在校正檔裡反轉方向，要另外在程式裡換算。
 
    | 關節            | 讀值變大的方向                     |
    | --------------- | ---------------------------------- |

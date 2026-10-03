@@ -2,3 +2,5 @@
 # not redistributed, like the fetched files in upstream/.
 /webcam_mount_wrist.usdc
 /wrist_camera_insert.usdc
+# The zero-pose jig's stands, from scripts/so_follower/build_zero_jig.py.
+/zero_jig_*.stl

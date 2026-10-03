@@ -23,3 +23,12 @@ root = "Optional/Wrist_Cam_Mount_Vinmooog_Webcam"
 # scripts/so_follower/check_so_follower.py locates its nut pocket on the SO-101's.
 include = ["README.md", "stl/*.stl"]
 license = "LICENSE"
+
+[therobotstudio_so100]
+repo = "TheRobotStudio/SO-ARM100"
+commit = "5f6d2b876a53a4872e405b991dd925556c9e38a4"
+root = "Simulation/SO100"
+# Not built into the arm: scripts/so_follower/check_zero_jig.py checks the
+# zero-pose jig against the SO-100's servos, base and fixed jaw.
+include = ["so100.urdf", "assets/*.stl"]
+license = "LICENSE"

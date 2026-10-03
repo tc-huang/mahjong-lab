@@ -30,6 +30,8 @@ Guide: [assets/robots/so_follower](../assets/robots/so_follower/README.md).
 | `build_so_follower.py` | uv      | builds the arm with its 12 V servos and the Vinmooog wrist webcam            |
 | `check_so_follower.py` | uv      | re-measures the upstream meshes and checks how the mount and webcam fit      |
 | `fit_wrist_camera.py`  | uv      | fits the mount's turn and the optics' tilt to a frame of the real webcam     |
+| `build_zero_jig.py`    | uv      | builds the zero-pose jig's two stands, for calibrating the real arm          |
+| `check_zero_jig.py`    | uv      | checks the zero-pose jig on the SO-100 and the SO-101                        |
 
 ## Light box scenes and their objects: `lightbox/`
 

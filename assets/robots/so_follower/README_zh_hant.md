@@ -7,20 +7,21 @@
 目錄依 LeRobot 的 `so_follower` 命名：`so100_follower` 和 `so101_follower` 兩個 type 背後是同一個 robot class。檔名標出變體：伺服馬達版本和腕部相機。兩代 follower 的運動學相同，伺服參數則跟著馬達版本走；見 [SO-100 和 SO-101](#so-100-和-so-101)。
 
 ```
-uv run scripts/so_follower/fetch_so_arm.py        # the two upstream inputs, ~7 MB
+uv run scripts/so_follower/fetch_so_arm.py        # the upstream inputs, ~10 MB
 uv run scripts/so_follower/build_so_follower.py   # the generated files below
 uv run scripts/so_follower/check_so_follower.py   # re-measure the inputs, check the fit
 ```
 
 載入任何場景之前，都要先跑前兩行：手臂引用了抓下來的 `so101.usda`，而支架的 mesh 是 build 出來的，沒有 commit。
 
-| 檔案                            | 內容                                                                                     | 是否追蹤 |
-| ------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
-| `so_follower_12v_vinmooog.usda` | 手臂，由 script 產生；引用 `upstream/newton_robotstudio_so101/usd_structured/so101.usda` | 是       |
-| `vinmooog_webcam.usda`          | webcam，由 script 產生                                                                   | 是       |
-| `webcam_mount_wrist.usdc`       | 上游的 `Webcam_Mount_Wrist.stl`，換算成公尺、維持 STL 座標系，由 script 產生             | 否       |
-| `upstream/sources.toml`         | 兩個上游輸入，各自釘在特定 commit                                                        | 是       |
-| `upstream/<name>/`              | 抓下來的輸入                                                                             | 否       |
+| 檔案                                      | 內容                                                                                     | 是否追蹤 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
+| `so_follower_12v_vinmooog.usda`           | 手臂，由 script 產生；引用 `upstream/newton_robotstudio_so101/usd_structured/so101.usda` | 是       |
+| `vinmooog_webcam.usda`                    | webcam，由 script 產生                                                                   | 是       |
+| `webcam_mount_wrist.usdc`                 | 上游的 `Webcam_Mount_Wrist.stl`，換算成公尺、維持 STL 座標系，由 script 產生             | 否       |
+| `zero_jig_rear.stl`、`zero_jig_front.stl` | [零點治具](#零點治具)的兩件支架，由 script 產生                                          | 否       |
+| `upstream/sources.toml`                   | 上游輸入，各自釘在特定 commit                                                            | 是       |
+| `upstream/<name>/`                        | 抓下來的輸入                                                                             | 否       |
 
 抓下來的檔案不 commit：大多數 mesh 超過 `check-added-large-files` 的 1 MiB 上限。`scripts/so_follower/fetch_so_arm.py` 會把每個檔案和釘住 commit 裡的 git blob SHA-1 比對，Git LFS 物件則和 pointer 裡的 SHA-256 比對，所以抓下來的每個檔案都和上游逐 byte 相同。只有在 `sources.toml` 裡對應的項目改變，或加上 `--force` 時，才會重新下載該目錄。每個抓下來的目錄也會有一個 `.source.json`，記錄它是用哪個項目抓的。
 
@@ -239,6 +240,64 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 
 作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的（2026-10-01 以 `so101.usda` 的質量量測）。
 
+## 零點治具
+
+兩件列印的支架在扭力關閉時，把手臂撐在模擬的零點姿勢（每個關節都是 0），供 `lerobot-calibrate` 的「移到中間」那一步記錄；之後 `scripts/real/so_follower_zero.py recenter` 會把各關節的範圍置中在這個姿勢上。它取代用尺和水平儀目測擺姿勢，後者會隨扶手臂的人而變。同一組支架適用 SO-100 和 SO-101，不論是哪一種固定夾爪，或裝了相機 insert。
+
+```
+uv run scripts/so_follower/fetch_so_arm.py        # 包含檢查用的 SO-100
+uv run scripts/so_follower/build_so_follower.py
+uv run scripts/so_follower/build_zero_jig.py      # zero_jig_rear.stl、zero_jig_front.stl
+uv run scripts/so_follower/check_zero_jig.py --render assets/robots/so_follower/media/zero_jig.jpg
+```
+
+![SO-100 在零點姿勢、放在兩件支架上，從右側和右前方看](media/zero_jig.jpg)
+
+![兩件支架單獨的樣子，以及在這裡建置的手臂、SO-101 原廠固定夾爪上，穿過各 pad 的剖面](media/zero_jig_detail.jpg)
+
+### 接觸哪裡
+
+| Pad | 決定的關節                 | 接觸的面                                                | 靠什麼保持接觸     |
+| --- | -------------------------- | ------------------------------------------------------- | ------------------ |
+| A   | `shoulder_pan`             | `shoulder_lift` 馬達前側大面的上方 14 mm                | 用手把肩部轉到貼平 |
+| B   | `shoulder_lift`            | elbow 馬達的底面，`shoulder_lift` 軸前方 21 到 38 mm 處 | 手臂往前傾         |
+| C   | `elbow_flex`               | `wrist_flex` 馬達的底面                                 | 前臂的重量         |
+| D   | `wrist_flex`、`wrist_roll` | 夾爪馬達的下端面，穿過固定夾爪底部的孔                  | 夾爪的重量         |
+
+| 支架   | 承載的 pad | 怎麼定位                           | 尺寸（mm）     | 體積    |
+| ------ | ---------- | ---------------------------------- | -------------- | ------- |
+| 後支架 | A、B       | 底板後緣頂住底座前方兩個凸耳的前緣 | 74 × 80 × 219  | 102 cm³ |
+| 前支架 | C、D       | 細柱插進固定夾爪底部的孔           | 166 × 80 × 224 | 166 cm³ |
+
+`gripper` 不需要 pad：活動夾爪在上方，重力會讓它閉合，正是 `recenter` 預期的姿勢。
+
+- _只碰伺服馬達外殼和底座。_ 兩代的連桿不同，固定夾爪也不同，STS3215 則相同。`check_zero_jig.py` 在零點姿勢比對 SO-100 和 SO-101：治具接觸的每個面都在 0.2 mm 以內，底座離桌面 8 mm 以內的輪廓也相同，兩代凸耳前緣都在 25.80 mm。例外是 `wrist_roll` 馬達，兩代相差 24 mm、轉了 10°，所以 pad D 改從再往外一顆的夾爪馬達，同時決定 `wrist_flex` 和 `wrist_roll`。後支架的底板只頂住凸耳前緣，不包覆底座。
+- _避開接頭那一面。_ STS3215 的兩個接頭在舵盤對面那一面（SpotPear 的照片），在肩部、elbow 和手腕的馬達上朝左，在夾爪馬達上朝右；接線沿手臂左側和連桿上緣走（The Robot Studio 的 SO-100 照片）。所有模型都沒畫出接線。pad A 和 C 離左側面留 4 mm，兩件支架都在手臂中線的正下方。
+- _靠重力，再用手輕壓。_ 扭力關閉時，`shoulder_lift`、`elbow_flex` 和 `wrist_flex` 在零點姿勢都會往前倒，所以 pad B、C、D 朝上、承接手臂的重量。一個平面繞著和 pad 平行的軸轉動時，會整面同時碰到 pad，而且正好在 pad 設計的角度，所以手臂會剛好停在那裡。pad D 跨在 `wrist_roll` 軸的兩側，所以 `wrist_roll` 往哪邊轉都會被擋住。不過重量很小：`check_zero_jig.py` 依手臂的質量算出 pad B 受 0.64 N、C 受 1.16 N、D 受 1.69 N，重力力矩分別是 0.019、0.155 和 0.143 N m，而從外面轉動減速箱可能需要更大的力矩。所以要用手把每一節輕壓到 pad 上，不要等它自己落定。
+- _力把支架壓向桌面。_ 除了 A，每個 pad 都是垂直受力，所以柱子不需要斜撐。第一版設計把 pad B 放在 elbow 馬達前方，手臂會把後支架推離底座。pad A 會把後支架往前推，而擋住它的只有手：手臂放上去時，約 0.4 N 就能讓它滑動或翻倒。
+- _pad A 放在較靠近軸的面。_ pad A 若有間隙，`shoulder_pan` 會轉過去補上，0.1 mm 就差 0.5°；面若凸出，只會把後支架往前推。所以 pad A 放在 SO-101 的面上；SO-100 的面多凸出 0.2 mm，會把後支架往前推這麼多，其他 pad 都不受影響。
+- _兩件，各有底板。_ pad C 和 D 朝上，只有高度要準；細柱插進孔就定住了前支架，pad C 也跟著到位。兩件都站在 6 mm 厚的底板上，不論有沒有放手臂，都要傾斜超過 10° 才會翻倒：`check_zero_jig.py` 以半密度的 PLA 算出後支架 13° 和 25°、前支架 12° 和 33°。
+- _細柱留間隙。_ 三種固定夾爪中 SO-101 的孔最小，放得進直徑 8.98 mm 的圓；SO-100 和 insert 的孔分別是 13.6 和 13.8 mm。細柱直徑 6.98 mm，四周離 SO-101 的孔各 1.0 mm，因為細柱和夾爪都是列印件，兩邊都有公差。
+- _直立列印，不需要支撐材。_ 每件都照擺放的方向直立列印：pad 的面印成頂面或牆面，懸空的部分都是 45° 以上的斜面，`check_zero_jig.py` 會檢查。pad A 只蓋住那一面上方 14 mm：肩部支架到那一面可用區域下方 3 mm，pad A 下面的斜面要避開它。
+
+### 使用方式
+
+1. 兩件都用 PLA，照擺放方向直立列印，不需要支撐材，也不需要組裝。
+2. 底座和兩件支架放在同一個平面上。拿掉泡棉墊：前支架底下差 0.5 mm 的高度，前臂就會傾斜 0.2°。
+3. 開始 `lerobot-calibrate`（[`experiments/mahjong`](../../../experiments/mahjong/README_zh_hant.md) 的 ReachSingle 步驟 4）。出現「Move ... to the middle of its range of motion」時：
+   1. 把後支架往後推，直到底板碰到兩個凸耳，之後一隻手一直按住它；
+   2. 另一隻手扶著手臂，轉動肩部，直到 `shoulder_lift` 馬達的前側大面剛好平貼 pad A；
+   3. 讓手臂往前靠到 pad B 上；
+   4. 扶著夾爪，把前支架放到手臂下方，再放下夾爪，讓細柱伸進固定夾爪的孔、前臂落在 pad C 上；
+   5. 把夾爪、前臂和上臂分別輕壓到 pad D、C、B 上，確認每個 pad 和面之間都沒有透光、沒有接線壓在 pad 下、後支架仍然碰著凸耳、夾爪是閉合的，再按 Enter。
+4. 把手臂抬起、拿走支架，繼續錄關節範圍，再跑 `recenter`。
+
+### 限制
+
+- 還沒有列印，也還沒在實體手臂上試過。這裡的數字都是幾何計算。
+- 除了細柱，依決定不考慮列印公差：pad 直接畫在面上。高度誤差每 0.1 mm 的代價：`shoulder_lift` 0.2°（pad B 離它的軸 29 mm）、`elbow_flex` 0.04°、`wrist_flex` 0.07°、`shoulder_pan` 0.25°（跨 pad A 的 23 mm），以及 `wrist_roll` 0.8°（跨細柱的 7 mm），這是最弱的一項。ReachSingle 步驟 15 的 `gripper_cam` 疊圖會把 `wrist_roll` 的誤差顯示成畫面傾斜。
+- 模型沒有畫接線；接線若壓在 pad 下，會把面墊高。
+
 ## 現有的模型
 
 以下是手臂的設計者 The Robot Studio，以及三個模擬器維護者發布的 SO-100 和 SO-101 模型。這裡只抓 `newton_robotstudio_so101` 和腕部支架；其他的列出閱讀時所用的 commit。
@@ -325,6 +384,15 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 
 這個支架是上游 README 為這台 webcam 連結的那一款；webcam 也是它指名的那一款。商品頁自己標示的「Size: 3.74 x 2.12 x 3.26 inches」包含夾式底座，所以沒有採用。
 
+### 零點治具
+
+| 來源                                                                                                                                                                             | 版本                | 用途                                                                                                           | 等級 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---- |
+| [SO-ARM100 `Simulation/SO100`](https://github.com/TheRobotStudio/SO-ARM100/tree/5f6d2b876a53a4872e405b991dd925556c9e38a4/Simulation/SO100) `so100.urdf` 及其 STL                 | commit `5f6d2b8`    | SO-100 的伺服馬達、底座和固定夾爪，擺在 SO-101 的零點姿勢                                                      | 1    |
+| [SO-ARM100 `media/Leader_And_Follower_SO100.jpg`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/media/Leader_And_Follower_SO100.jpg) | commit `5f6d2b8`    | SO-100 follower 的接線走向；注意：只是某一位組裝者的走線方式                                                   | 2    |
+| [SpotPear ST3215 Servo](https://spotpear.com/shop/Serial-UART-Bus-Magnetic-Encoder-ST3215-Servo-30kg/ST3215-Servo.html)，商品照片與 2D 圖                                        | 2026-10-03 時的內容 | 接頭在舵盤對面那一面、緊鄰軸蓋圓盤；注意：這是經銷商的 Waveshare 品牌伺服馬達商品頁，不是 Feetech 的 datasheet | 2    |
+| [Waveshare ST3215 Servo wiki](https://www.waveshare.com/wiki/ST3215_Servo)                                                                                                       | 2026-10-03 時的內容 | 每顆伺服馬達有兩個可串接的接頭；沒有寫位置                                                                     | 2    |
+
 ### 伺服馬達
 
 | 來源                                                                                                                                                                                                                                    | 版本                     | 用途                                             | 等級 |
@@ -342,6 +410,8 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 這裡的每個上游都是 Apache-2.0。每個抓下來的目錄都附有上游的 `LICENSE`：newton-assets 是從模型資料夾複製，TheRobotStudio/SO-ARM100 則是從 repository 根目錄複製。本 repository 不重新散布抓下來的檔案。如果你要 commit 或發布其中任何一個，請保留該 `LICENSE` 和既有的聲明，並註明你做了哪些修改（Apache-2.0 第 4 節）。引用硬體時，請使用 TheRobotStudio/SO-ARM100 裡的 [`CITATION.cff`](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/CITATION.cff)。
 
 支架 STL 採下載方式取得而不 commit；`webcam_mount_wrist.usdc` 由它衍生（縮放成公尺），基於相同理由列入 gitignore。webcam 模型是這裡自己畫的；除了上面列出的尺寸與規格，沒有從商品頁複製任何內容。`so_follower_12v_vinmooog.usda` 只引用並 override newton-assets 的 `so101.usda`。
+
+零點治具是這裡自己畫的：沒有複製任何幾何，只是把 pad 放在從抓下來的模型量到的面上。SO-100 的檔案是為了 `check_zero_jig.py` 才抓的，不會 commit；SpotPear 的照片沒有複製任何內容。
 
 ## 更新釘住的版本
 
