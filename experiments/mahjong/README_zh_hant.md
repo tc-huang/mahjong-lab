@@ -77,33 +77,43 @@ Newton 另外有 `hand`：把紅中、青發並排立在墊子上（`scene_hand.
 
 ### 牌面辨識的肉眼檢查
 
-Pick、Sequence 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索。訓練 policy 之前，先把相機畫面縮成 policy 實際看到的大小，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。托盤、立牌、牌架的 task 只用紅中、青發，靠顏色就分得開，不需要這項檢查。Pick、Sequence 的畫面還沒檢查過。
+Pick、Sequence 要分辨一萬、二萬、三萬，以及當干擾牌的二筒、二索；ReachRandom 也要依指令從這幾張牌裡找出目標。訓練 policy 之前，先把相機畫面轉成 policy 實際收到的樣子，用肉眼確認牌面還分得出來；人眼都分不出來，換哪個模型都學不會，要先調相機。托盤、立牌、牌架的 task 只用紅中、青發，靠顏色就分得開，不需要這項檢查。
 
-LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
+LeRobot 0.6.1 各 policy 對 640 × 480 相機畫面的前處理（`lerobot/policies/common/vla_utils.py`）：
 
-| Policy     | 縮放後            | 前處理                                                  |
-| ---------- | ----------------- | ------------------------------------------------------- |
-| ACT        | 640 × 480，不縮放 | 無                                                      |
-| pi0、pi0.5 | 224 × 168         | `resize_with_pad_torch`，保持比例縮放後補邊到 224 × 224 |
-| SmolVLA    | 512 × 384         | `resize_with_pad`，保持比例縮放後補邊到 512 × 512       |
+| Policy     | Policy 收到的影像                               | 前處理                                                                                                  |
+| ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| ACT        | 640 × 480，不縮放                               | 無                                                                                                      |
+| pi0、pi0.5 | 縮到 224 × 168，上下各補 28 px 黑邊成 224 × 224 | `resize_with_pad_torch`（照抄 openpi）：`F.interpolate` bilinear、`align_corners=False`，不做 antialias |
+| SmolVLA    | 縮到 512 × 384，上方補 128 px 黑邊成 512 × 512  | `resize_with_pad`：同樣是不做 antialias 的 bilinear，黑邊補在上方和左側                                 |
+
+不做 antialias 時，每個輸出像素只內插周圍 2 × 2 個來源像素；640 縮到 224 是 2.86 倍，細筆畫會斷開，落在取樣點之間的甚至整條消失。ffmpeg 和 PIL 的縮放預設會做面積平均，筆畫變成淡淡的灰塊，看起來和 policy 收到的不一樣。所以用 `src/data/policy_view.py` 檢查，它直接呼叫 LeRobot 的這兩個函式，解析度也讀 LeRobot 的 config 預設值。
 
 **指令**
 
-1. 用 scripted policy 跑 Pick，錄兩台相機的影片，再拉回本機：
+1. 錄下兩台相機的畫面。本機用 Newton 錄 ReachRandom（每回合一個 npz），雲端用 Isaac Lab 錄 Pick 的影片再拉回本機：
 
    ```sh
+   OUT_DIR=outputs/tile_check/reach scripts/newton/record_reach.sh --task random --episodes 3
+
    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
      --task Mahjong-Pick-SO101-v0 --num_envs 4 --video_dir outputs/tile_check/pick
    skypilot/isaaclab/lab.sh pull outputs/tile_check/pick outputs/tile_check/pick
+   ffmpeg -i outputs/tile_check/pick/env0_side_cam.mp4 -vf "select=eq(n\,0)" \
+     -frames:v 1 outputs/tile_check/pick/env0_side_cam_f0.png
    ```
 
-2. 取一幀縮成 policy 的大小，再用 nearest neighbor 放大 4 倍方便看。`side_cam` 取第 0 幀，五張牌都還在墊子上；`gripper_cam` 取夾爪接近牌、牌面還在畫面裡的那幀。SmolVLA 把 `224:168` 和 `896:672` 換成 `512:384` 和 `2048:1536`：
+2. 轉成 policy 收到的影像，另存一份用 nearest neighbor 放大 3 倍的方便看（`--zoom`）。`side_cam` 取第 0 幀，牌都還在墊子上；`gripper_cam` 取夾爪接近牌、牌面還在畫面裡的那幀：
 
    ```sh
-   ffmpeg -i outputs/tile_check/pick/env0_side_cam.mp4 \
-     -vf "select=eq(n\,0),scale=224:168:flags=bilinear,scale=896:672:flags=neighbor" \
-     -frames:v 1 outputs/tile_check/pick/env0_side_cam_224.png
+   uv run python src/data/policy_view.py \
+     --npz outputs/tile_check/reach/reach_random_seed0_ep000.npz --frames 0 \
+     --policy pi0 smolvla --out outputs/tile_check/view
+   uv run python src/data/policy_view.py outputs/tile_check/pick/env0_side_cam_f0.png \
+     --out outputs/tile_check/view
    ```
+
+   `--key image_gripper_cam` 改看 wrist 相機；`--crop X0 Y0 X1 Y1` 先裁切再前處理，用來試裁切的效果。
 
 3. 依結果決定下一步：
 
@@ -113,7 +123,23 @@ LeRobot 各 policy 對 640 × 480 相機畫面的前處理：
    | 勉強分得出，或只有 `gripper_cam` 分得出 | 比較各牌在 vision encoder 裡的 embedding 相似度，或做 linear probe；SmolVLA 預設凍結 VLM，特別需要 |
    | 都分不出                                | 先調相機位置、提高解析度或裁切畫面，再重新檢查                                                     |
 
-- 以 TrayRect 資料集第 0 回合第 0 幀試過這個指令：紅中在墊子遠端的角落，`side_cam` 縮到 224 × 168 後牌面約 15 px 寬，只看得出一個紅色字形，筆畫已經糊掉。萬子之間只差上方一個字，在 `side_cam` 的 224 畫面裡大概分不出來，Pick、Sequence 可能要靠 `gripper_cam`。
+**2026-10-03 的結果（本機 Newton 渲染，相機為校正後的視角與位置）**
+
+ReachRandom 場景的七張牌（一萬、二萬、三萬、二筒、二索、紅中、青發）隨機擺 6 種，由 Newton 的 `SensorTiledCamera` 渲染 `side_cam`，再依牌的位姿投影到畫面上，逐張裁出牌面比較；`gripper_cam` 用 `record_reach` 錄的 3 回合。Pick、Sequence 的五張牌是這七張的一部分，在墊子上的擺法相同。
+
+| 輸入                               | 牌面外接框（px） | `side_cam` 上能分辨的牌                                                                                       |
+| ---------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| ACT，640 × 480                     | 35.8 到 74.1     | 七張都可以，一、二、三萬的筆畫數都算得出                                                                      |
+| SmolVLA，512 × 384                 | 28.6 到 59.3     | 七張都可以                                                                                                    |
+| pi0、pi0.5，224 × 168              | 12.5 到 25.9     | 花色和三元牌分得開，一萬大致可以；二萬的兩橫約 4/6 種擺法看得到，三萬只有 1 到 2 種看得出三橫，其餘和二萬難分 |
+| pi0、pi0.5，先裁成包住墊子的正方形 | 17.7 到 36.6     | 二萬 6/6、三萬約 4/6 種擺法看得出筆畫數                                                                       |
+
+- 外接框是牌面四角投影後的外接矩形，中位數依序約 57、46、20、28 px。
+- `gripper_cam` 靠近牌時牌面佔畫面一大塊，在 pi0 的 224 × 224 裡萬子也清楚。但手臂在 READY 時它只看得到一兩張牌，要找出目標牌得靠 `side_cam`。
+- 包住墊子的正方形約 454 px，`side_cam` 裡是 `--crop 67 30 520 484`（下緣超出畫面 4 px，補黑）。縮到 224 × 224 不必補邊，牌面放大約 1.41 倍。
+- Newton 的渲染只有一盞向下的光源、畫面偏暗，也沒有 RTX 的 DLAA；牌面多少像素由相機幾何決定，可以沿用，但對比和鋸齒會和 RTX 資料集不同，雲端錄好 Pick 後要再用上面的指令看一次。
+- 用 pi0、pi0.5 做要分辨萬子的 task（ReachRandom、Pick、Sequence）時，`side_cam` 在 224 下不夠可靠。可以在轉成資料集時先把 `side_cam` 裁到墊子（評估時 server 也要同樣裁切）、改用 SmolVLA，或讓 policy 靠 `gripper_cam` 近看確認；都還沒實作。
+- 更早之前（相機調整位置前、用 ffmpeg 縮放）以 TrayRect 資料集第 0 回合第 0 幀試過：紅中在墊子遠端的角落，`side_cam` 縮到 224 × 168 後牌面約 15 px 寬，只看得出一個紅色字形。
 
 ## 流程
 
