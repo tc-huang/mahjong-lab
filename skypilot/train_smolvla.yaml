@@ -4,22 +4,23 @@
 #     -i 60 --down skypilot/train_smolvla.yaml
 # DATASET is a directory under dataset/. smolvla_base and its SmolVLM2 backbone
 # are public, so no HF_TOKEN is needed. The preset trains with batch 64 on
-# 512 x 512 images, on the same 48 GB GPUs as train_pi0.yaml.
+# 512 x 512 images on an A100, or else an L40S.
 resources:
   cpus: 8+
   memory: 48+
   # Each checkpoint holds the weights plus optimizer state.
   disk_size: 200
   use_spot: false
-  max_hourly_cost: 1.5
+  max_hourly_cost: 2.0
   autostop:
     idle_minutes: 5
     down: true
-  any_of:
-    - {infra: vast, accelerators: L40S:1}
-    - {infra: vast, accelerators: RTXPRO6000WS:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
+  # In this order, not the cheapest first: LeRobot's SmolVLA guide times its
+  # 20,000 steps (about 4 hours) on an A100, and 80 GB leaves room for batch
+  # 64 at 512 x 512. Vast does not work with SkyPilot 0.13 (README).
+  ordered:
+    - {infra: runpod, accelerators: A100-80GB:1}
+    - {infra: runpod, accelerators: A100-80GB-SXM:1}
     - {infra: runpod, accelerators: L40S:1}
 
 envs:
