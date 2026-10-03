@@ -1,6 +1,6 @@
 # 2026-10-03：換成自算慣量後抓取全部失敗，以及 Newton 的 BVH 座標系 bug
 
-這份紀錄寫一件事：手臂的連桿慣量改用 `assets/robots/so_follower/build_so_follower.py` 由網格算出的值之後，Newton 上所有要抓牌的 scripted policy 都失敗。查到最後，原因不在慣量，而是 Newton 1.6.0 的 `SolverMuJoCo` 在 MuJoCo compile 之後改寫 body 的慣性座標系，MuJoCo 的碰撞 BVH 卻還留在 compile 時的座標系，midphase 因此把真實的接觸丟掉。**已繞過**：`src/env/lightbox/newton/scene.py` 的 `Sim` 關閉 MuJoCo 的 midphase。Newton 上游還沒有修，issue 草稿在附錄 B。
+這份紀錄寫一件事：手臂的連桿慣量改用 `assets/robots/so_follower/build_so_follower.py` 由網格算出的值之後，Newton 上所有要抓牌的 scripted policy 都失敗。查到最後，原因不在慣量，而是 Newton 1.6.0 的 `SolverMuJoCo` 在 MuJoCo compile 之後改寫 body 的慣性座標系，MuJoCo 的碰撞 BVH 卻還留在 compile 時的座標系，midphase 因此把真實的接觸丟掉。**已繞過**：`src/env/lightbox/newton/scene.py` 的 `Sim` 關閉 MuJoCo 的 midphase。決定不向 Newton 回報，自行繞過（見第 8 節）；當時寫好的 issue 草稿留在附錄 B。
 
 ## 0. 結果總覽
 
@@ -214,7 +214,7 @@ midphase 關掉後，MuJoCo 對每一組可能碰撞的 geom 對都做 narrowpha
 | 調整慣量的寫法，讓兩邊的特徵分解挑同一個方向 | 依賴兩邊實作細節，下一次改質量就可能又翻過去                                                        |
 | 開啟 Newton 的 `enable_multiccd`             | 跟這個問題無關：multi-CCD 決定一組 geom 產生幾個接觸點，不影響 midphase 篩選                        |
 
-根本的修正要在 Newton：改寫 `body_iquat`、`body_ipos` 之後也要讓 BVH 一致，或者寫入和 MuJoCo compile 相同的座標系。等上游修好後可以把這行拿掉，拿掉前先跑 `scripts/newton/repro_newton_bvh_frame.py` 確認。
+根本的修正要在 Newton：改寫 `body_iquat`、`body_ipos` 之後也要讓 BVH 一致，或者寫入和 MuJoCo compile 相同的座標系。這裡不等上游修，`Sim` 的那一行會一直保留；升級 Newton 時的處理見第 8 節。
 
 ## 6. 驗證
 
@@ -243,7 +243,9 @@ midphase 關掉後，MuJoCo 對每一組可能碰撞的 geom 對都做 narrowpha
 
 ## 8. 尚未解決與待辦
 
-- 向 Newton 回報（附錄 B）。修好之後拿掉 `Sim` 裡的那一行，先跑重現腳本確認。
+- **決定不向 Newton 回報。** 繞過的方法完全在這個 repository 裡，不需要上游修改，也不用等別人回覆或合併；Newton 的版本被 `isaaclab3-newton-cpu:c9f9e22` 釘在 1.6.0，上游改版不會自己影響到這裡。附錄 B 的草稿只留作紀錄。
+- **升級 Newton 時**，先跑 `uv run scripts/newton/repro_newton_bvh_frame.py`（PEP 723 標頭裡的版本要一起改）。三個偏移方向在開著 midphase 時都是 4 個接觸，就代表新版本修好了，可以拿掉 `Sim` 裡那一行；不拿掉，結果也仍然正確。
+- **場景變大時**，關閉 midphase 後 MuJoCo 會檢查每一組可能碰撞的 geom 對。目前只在 5 張牌的 `scene_pick.usda` 量過，速度沒有差別；用到很多張牌時（例如 144 張的 `mahjong_144.usda`）要重新量。
 - Stand、RackOne、RackTwo 的低成功率是關節範圍的問題，和這裡無關，還沒處理。
 - `camera_mount` 的 18 mm 錯位在修正之前就存在，之前錄的資料集裡，腕部相機支架和環境之間可能漏過接觸；沒有回頭檢查。
 
@@ -255,7 +257,7 @@ midphase 關掉後，MuJoCo 對每一組可能碰撞的 geom 對都做 narrowpha
 
 ## 附錄 B：給 Newton 的 issue 草稿
 
-尚未送出。
+決定不送出（見第 8 節），只留作紀錄。
 
 ```markdown
 ### SolverMuJoCo drops contacts: MuJoCo's BVH stays in the compiled inertial frame after body_iquat is rewritten
