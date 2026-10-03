@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Train a LeRobot policy (ACT or PI0) on a local LeRobot v3 dataset with
+# Train a LeRobot policy (ACT, PI0 or SmolVLA) on a local LeRobot v3 dataset with
 # lerobot-train. Arguments after the policy name are passed to lerobot-train
 # after the presets below, so they override them.
 #
 # Usage:
-#   scripts/train_lerobot.sh {act|pi0} [lerobot-train args...]
+#   scripts/train_lerobot.sh {act|pi0|smolvla} [lerobot-train args...]
 #
 # Environment:
 #   DATASET_ROOT     LeRobot dataset directory
@@ -71,6 +71,16 @@ main() {
         --policy.dtype=bfloat16
         --policy.gradient_checkpointing=true
         --batch_size=32
+        --steps=20000
+      )
+      ;;
+    smolvla)
+      # Fine-tune from smolvla_base with LeRobot's SmolVLA defaults (the VLM
+      # frozen, only the action expert trained, images padded to 512 x 512),
+      # at the batch and steps of LeRobot's SmolVLA guide.
+      preset=(
+        --policy.path=lerobot/smolvla_base
+        --batch_size=64
         --steps=20000
       )
       ;;
