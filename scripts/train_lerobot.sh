@@ -77,9 +77,13 @@ main() {
     smolvla)
       # Fine-tune from smolvla_base with LeRobot's SmolVLA defaults (the VLM
       # frozen, only the action expert trained, images padded to 512 x 512),
-      # at the batch and steps of LeRobot's SmolVLA guide.
+      # at the batch and steps of LeRobot's SmolVLA guide. Its pretraining
+      # named the views camera1, camera2 and camera3, top, wrist and side
+      # first (SmolVLA paper, section 3.3); side_cam, looking down on the pad,
+      # takes the top's place. Evaluate with the same --rename_map.
       preset=(
         --policy.path=lerobot/smolvla_base
+        '--rename_map={"observation.images.side_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}'
         --batch_size=64
         --steps=20000
       )
