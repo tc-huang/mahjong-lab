@@ -192,7 +192,7 @@ bash scripts/newton/newton_view.sh rack --task sequence          # watch three o
 
   鏡頭比立柱離牆遠 3.1 cm，因為相機在夾子上往前傾。開啟相機檢查瞄準時，畫面中央應該落在前緣後方 28.1 cm、燈箱中線稍微偏左的地方。
 
-- **Randomization。** 範圍只記錄、不套用：沿用 workshop 外部相機 ±2 cm（z 為 ±1 cm）和 ±0.05 rad 的姿勢擾動。
+- **Randomization。** 沿用 workshop 外部相機 ±2 cm（z 為 ±1 cm）和 ±0.05 rad 的姿勢擾動，記錄為 `position_jitter_m`、`rotation_jitter_rad`。`env.lightbox.isaaclab.scripted --randomize camera` 會在 Reach task 套用它們；C920 機身不會跟著相機動，所以往後移進機身的偏移會改成往前（見 [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#domain-randomization選用reach-task)）。
 
 `src/env/lightbox/newton/scene.py` 裡的 `Cameras` 用 Newton 的 ray-traced `SensorTiledCamera` 渲染彩色、深度和 shape index，用一個朝下的光源代替燈管，並開啟貼圖。兩台相機在兩個 CPU 核心上每幀約 0.2 秒。兩種 viewer 都會在 GUI 裡顯示彩色影像、在場景中顯示視錐，每個模擬秒更新兩次。
 

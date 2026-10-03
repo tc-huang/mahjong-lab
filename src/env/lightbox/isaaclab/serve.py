@@ -75,6 +75,7 @@ from env.lightbox.isaaclab.scripted import (
     joint_range,
     newton_episode,
     sample,
+    use_newton_renderer,
 )
 from env.remote.server import EnvServer
 
@@ -296,14 +297,6 @@ def render_once_a_frame(env_cfg) -> None:
     env_cfg.sim.render_interval = env_cfg.decimation * control_steps
     for name in CAMERAS:
         getattr(env_cfg.scene, name).update_period = 0.75 / VIDEO_FPS
-
-
-def use_newton_renderer(env_cfg) -> None:
-    """Render the cameras with Newton's Warp ray tracer, which needs no Kit."""
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
-    for name in CAMERAS:
-        getattr(env_cfg.scene, name).renderer_cfg = NewtonWarpRendererCfg()
 
 
 def start_lerobot_eval(args, eval_args) -> subprocess.Popen:

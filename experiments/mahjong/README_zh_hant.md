@@ -271,6 +271,48 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 - 兩邊都用 `scripts/media/to_webp.py` 轉檔。
 - Reach task 以模擬時間的 1 倍播放。ReachRandom 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
 
+#### Domain randomization（選用，Reach task）
+
+`scripted.py` 的 `--randomize` 在錄資料時打開 domain randomization，預設關閉，只開放三個 Reach task。依 group 開，逗號分隔，例如 `--randomize camera,arm`，或 `--randomize all`。`record_dataset.py` 會把它原樣轉給 `scripted.py`。取樣在 `src/env/lightbox/domain_randomization.py`，套用在 `scripted.py` 的 `randomize()`。
+
+| Group    | 改什麼                                                               | 範圍                                                                           | 來源                                                                                      |
+| -------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `camera` | `side_cam` 的位姿，每個環境各抽一次                                  | 位置沿燈箱的 x、y ±2 cm、z ±1 cm；繞相機自身的軸 roll、pitch、yaw 各 ±0.05 rad | 場景 USD 的 `position_jitter_m`、`rotation_jitter_rad`，即 NVIDIA workshop 外部相機的範圍 |
+| `light`  | 燈管的曝光與色溫（每個環境各抽），室內光的照度與色溫（全部環境共用） | 燈管 −1 到 +0.5 EV、5000 到 6500 K；室內 300 到 1000 lux、2700 到 6500 K       | 燈管是自訂、未實測；室內光是場景 USD 的 `room_light` 範圍                                 |
+| `arm`    | 手臂的起始姿勢                                                       | 五個手臂關節各在零點 ±5° 內，夾爪不變                                          | 自訂                                                                                      |
+
+- **單張與多張用同一組設定**。單張（ReachSingle）主要考定位，`camera`、`arm` 就夠了；多張（ReachFixed、ReachRandom）要讀牌面，牌面的明暗與色彩會隨光源改變，建議三組全開。
+- **每個 group 有自己的亂數流** `(seed, 2, group)`，和牌的擺法、DART 雜訊 `(seed, 1)` 分開。同一個 seed，不論開不開 DR、開哪幾組，牌的擺法和目標都相同；第 e 個環境抽到的值也不受環境總數影響。
+- **紀錄**：`--hdf5_file` 每個回合有 `randomization`（欄位與寬度寫在 `env_args["randomization"]`），`--dataset_dir` 的 npz 有 `randomization_<名稱>`，`result.json` 逐環境列出。記的是實際套用的值。
+- **`side_cam` 只往前或往側邊移**：場景的 C920 機身模型不會跟著相機動，而相機原點就在鏡片上；往後移超過約 0.5 mm 就會進到機身裡、整張畫面全黑。所以往後的分量會鏡射成往前。
+- **`gripper_cam` 不隨機**：支架已依實拍畫面擬合（見 `assets/robots/so_follower`）。用 Isaac Lab 的 `set_world_poses` 移動掛在連桿上的相機，會不會跟著連桿走也還沒確認。
+- **室內光全部環境共用**：DomeLight 是無限遠的光，會照到所有環境，沒辦法逐環境設定；每批（`record_dataset` 的一個 seed）抽一次。
+- **`light` 只在 RTX 上有效**：本機 Newton（`physics=newton_mjwarp`）的 Warp ray tracer 不讀 UsdLux 燈光，而且 kit-less 時 USD stage 上只有 `env_0`，所以 `scripted.py` 會印出警告並略過 `light`，也不寫進紀錄。`light` 在 PhysX 加 RTX 上還沒跑過。
+- **不在 DR 裡的**：牌的位置與 yaw 本來就隨機；伺服增益沒有隨機，因為 scripted policy 依標稱的伺服模型補償下垂，增益一變，示範裡的 action 就不再對應實際姿勢。感光雜訊、模糊、壓縮、色彩偏移，留給訓練時的 `--dataset.image_transforms.enable=true`（LeRobot 0.6.1 預設 brightness、contrast、saturation、hue ±0.05、sharpness、affine）；hue 不要開太大，紅中和青發靠顏色區分。
+
+**指令**
+
+```sh
+# Local CPU image: camera and arm only (light is skipped on Newton)
+docker run --rm -v "$PWD:/workspace" -v isaaclab-cpu-cache:/root/.cache \
+  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
+  /opt/IsaacLab/.venv/bin/python -m env.lightbox.isaaclab.scripted \
+  --task Mahjong-ReachRandom-SO101-v0 --num_envs 4 --device cpu --viz none \
+  --dataset_dir outputs/dr_check --randomize camera,arm physics=newton_mjwarp
+
+# Cloud GPU, PhysX and RTX: a dataset with every group
+skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+  --task Mahjong-ReachRandom-SO101-v0 --num_envs 20 --episodes 60 \
+  --root dataset/mahjong_isaac/reach_random_dr --randomize all --no-hdf5_compression
+```
+
+2026-10-03 在本機 CPU image（`physics=newton_mjwarp`）上檢查過：
+
+- ReachRandom 與 ReachFixed 各 4 個環境，開 `--randomize all` 時都 4/4 成功。
+- 同一個 seed 開與不開 DR，第 0 幀牌的位姿相同（差 1e-9 m 量級），手臂起始角度的差與抽到的值相差 0.1° 以內（settle 時的下垂）。
+- 修正機身問題後，seed 0 與 seed 1 各 8 個環境的 `side_cam` 都沒有黑畫面。
+- `--hdf5_file` 的 ReachSingle 回合可以照常用 `isaaclab_to_lerobot` 轉成 LeRobot 資料集。
+
 ### 1.2 DART 雜訊（選用）
 
 錄製時在手臂關節的目標上加時間相關的雜訊，讓手臂偏離 scripted policy 的軌跡，夾爪不加；資料集裡的 action 仍是 policy 原本的目標，等於示範了怎麼回到原本的軌跡（Laskey et al., "DART: Noise Injection for Robust Imitation Learning", CoRL 2017）。目前還沒用它錄過資料集，`--action_noise_std` 該設多少也還沒試。

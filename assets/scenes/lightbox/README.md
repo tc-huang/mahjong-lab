@@ -447,8 +447,12 @@ are in `customData["camera"]`.
   image should fall 28.1 cm back from the front edge, just left of the box's
   center line.
 
-- **Randomization.** Bounds are stored, not applied: the workshop's external camera's
-  ±2 cm (±1 cm in z) and ±0.05 rad pose jitter.
+- **Randomization.** The workshop's external camera's ±2 cm (±1 cm in z)
+  and ±0.05 rad pose jitter, stored as `position_jitter_m` and
+  `rotation_jitter_rad`. `env.lightbox.isaaclab.scripted --randomize camera`
+  applies them to the reach tasks; the C920 body does not move with the
+  camera, so a shift back into it goes forward instead (see
+  [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#domain-randomization選用reach-task)).
 
 `Cameras` in `src/env/lightbox/newton/scene.py` renders color, depth and shape
 index with Newton's ray-traced `SensorTiledCamera`, with a downward light

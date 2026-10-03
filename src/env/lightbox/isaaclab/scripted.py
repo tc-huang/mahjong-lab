@@ -66,6 +66,15 @@ sent, but not to the gripper's. The datasets keep the policy's own targets as
 the action: --dataset_dir's npz episodes, and --hdf5_file's intended_actions,
 which src/data/isaaclab_to_lerobot.py takes over actions. The noise has its
 own random stream, so a seed lays out the same tiles with or without it.
+
+--randomize turns on domain randomization for the reach tasks
+(env.lightbox.domain_randomization), by group: camera (side_cam's pose),
+light (the tube's and the room's light) and arm (its start), or all. Each
+environment draws its own values once, before its tiles settle, from streams
+of its own, so a seed lays out the same tiles either way. The datasets keep
+what was drawn: --dataset_dir's npz episodes as randomization_<name> arrays,
+--hdf5_file's episodes as randomization, its fields named in env_args, and
+result.json per environment.
 """
 
 import argparse
@@ -92,6 +101,7 @@ from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
 import env.lightbox.isaaclab.shelved  # noqa: F401  (registers every task)
+from env.lightbox import domain_randomization
 from env.lightbox.action_noise import OrnsteinUhlenbeckNoise
 from env.lightbox.isaaclab import terminations
 from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras, view_env0_in_kit
@@ -294,6 +304,111 @@ def perturbed(actions: torch.Tensor, noise, envs) -> torch.Tensor:
     return actions + offsets
 
 
+def use_newton_renderer(env_cfg) -> None:
+    """Render the cameras with Newton's Warp ray tracer, which needs no Kit."""
+    from isaaclab_newton.renderers import NewtonWarpRendererCfg
+
+    for name in CAMERAS:
+        getattr(env_cfg.scene, name).renderer_cfg = NewtonWarpRendererCfg()
+
+
+def randomization_bounds(stage, env_path: str) -> domain_randomization.Bounds:
+    """The ranges the scene stores, on side_cam and the room light, read
+    from an environment's prims. Imports pxr: call it after the launch."""
+    camera = stage.GetPrimAtPath(f"{env_path}/Env/side_cam").GetCustomDataByKey(
+        "camera"
+    )
+    room = lights(stage, env_path)[1].GetCustomDataByKey("room_light")
+    return domain_randomization.Bounds(
+        side_cam_shift_m=tuple(camera["position_jitter_m"]),
+        side_cam_turn_rad=tuple(camera["rotation_jitter_rad"]),
+        room_lux=tuple(room["illuminance_lux_range"]),
+        room_cct_k=tuple(room["cct_range_k"]),
+    )
+
+
+def lights(stage, env_path: str):
+    """An environment's tube (a RectLight) and room light (a DomeLight)."""
+    from pxr import Usd, UsdLux
+
+    tube = room = None
+    for prim in Usd.PrimRange(stage.GetPrimAtPath(f"{env_path}/Env")):
+        if prim.IsA(UsdLux.RectLight):
+            tube = prim
+        elif prim.IsA(UsdLux.DomeLight):
+            room = prim
+    assert tube is not None and room is not None, env_path
+    return tube, room
+
+
+def randomize(scene, drawn: dict, arm_joint_ids) -> None:
+    """Apply domain_randomization.draw()'s values to every environment.
+
+    side_cam_shift_m is updated to the shift applied, which may differ in
+    sign from the one drawn."""
+    import isaaclab.sim as sim_utils
+    from isaaclab.utils.math import (
+        matrix_from_quat,
+        quat_from_euler_xyz,
+        quat_mul,
+    )
+    from pxr import Sdf
+
+    device = scene.device
+
+    def tensor(name):
+        return torch.tensor(drawn[name], dtype=torch.float32, device=device)
+
+    if "side_cam_shift_m" in drawn:
+        camera = scene["side_cam"]
+        pos = camera.data.pos_w.torch.clone()
+        quat = camera.data.quat_w_opengl.torch.clone()
+        # Shifted along the world's axes, which the light box's are, as the
+        # workshop does. The scene's C920 body stays where it is, right behind
+        # the camera, which renders black from inside it: a shift back, along
+        # the camera's +z, goes forward instead.
+        axes = matrix_from_quat(quat)
+        local = torch.einsum("nji,nj->ni", axes, tensor("side_cam_shift_m"))
+        local[:, 2] = -local[:, 2].abs()
+        shift = torch.einsum("nij,nj->ni", axes, local)
+        drawn["side_cam_shift_m"] = shift.cpu().numpy().astype(float)
+        # Turned about the camera's own axes, as the workshop does.
+        turn = tensor("side_cam_turn_rad")
+        delta = quat_from_euler_xyz(turn[:, 0], turn[:, 1], turn[:, 2])
+        camera.set_world_poses(pos + shift, quat_mul(quat, delta), convention="opengl")
+    if "tube_exposure_ev" in drawn:
+        stage = sim_utils.get_current_stage()
+        tube, room = lights(stage, scene.env_prim_paths[0])
+        tube_exposure = tube.GetAttribute("inputs:exposure").Get()
+        room_intensity = room.GetAttribute("inputs:intensity").Get()
+        room_lux = room.GetCustomDataByKey("room_light")["illuminance_lux"]
+        with Sdf.ChangeBlock():
+            for e, path in enumerate(scene.env_prim_paths):
+                tube, room = lights(stage, path)
+                tube.GetAttribute("inputs:exposure").Set(
+                    float(tube_exposure + drawn["tube_exposure_ev"][e])
+                )
+                tube.GetAttribute("inputs:colorTemperature").Set(
+                    float(drawn["tube_cct_k"][e])
+                )
+                room.GetAttribute("inputs:intensity").Set(
+                    float(room_intensity * drawn["room_lux"][e] / room_lux)
+                )
+                room.GetAttribute("inputs:colorTemperature").Set(
+                    float(drawn["room_cct_k"][e])
+                )
+    if "arm_start_rad" in drawn:
+        robot = scene["robot"]
+        ids = list(arm_joint_ids)
+        start = robot.data.joint_pos.torch[:, ids] + tensor("arm_start_rad")
+        robot.write_joint_state_to_sim_index(
+            position=start,
+            velocity=torch.zeros_like(start),
+            joint_ids=ids,
+            env_ids=torch.arange(scene.num_envs, device=device),
+        )
+
+
 def record_hdf5(env_cfg, task_id: str, path: Path, compression: bool):
     """Record with Isaac Lab's recorders into `path`, the cameras' RGB among
     the policy observations; the runner exports the episodes itself."""
@@ -366,6 +481,13 @@ def main():
         default=0.5,
         help="the noise's correlation time, seconds",
     )
+    parser.add_argument(
+        "--randomize",
+        default="",
+        help="domain randomization, reach tasks only: groups of "
+        f"{','.join(domain_randomization.GROUPS)}, comma-separated, or all; "
+        "none by default",
+    )
     parser.add_argument("--disable_fabric", action="store_true", default=False)
     add_launcher_args(parser)
     parser.set_defaults(device=None, visualizer=["none"])
@@ -379,6 +501,26 @@ def main():
         view_env0_in_kit(env_cfg)
     task, max_seconds = env_cfg.task, env_cfg.episode_length_s
     layout = read_layout(task)
+    asked = {g for g in args.randomize.split(",") if g}
+    if asked - {*domain_randomization.GROUPS, "all"}:
+        parser.error(f"--randomize takes {domain_randomization.GROUPS} or all")
+    groups = tuple(
+        g for g in domain_randomization.GROUPS if g in asked or "all" in asked
+    )
+    if groups and layout.kind != "reach":
+        parser.error("--randomize is set up for the reach tasks only")
+    if "camera" in groups and not (
+        args.video_dir or args.dataset_dir or args.hdf5_file
+    ):
+        parser.error(
+            "--randomize camera needs --video_dir, --dataset_dir or --hdf5_file"
+        )
+    on_newton = type(env_cfg.sim.physics).__name__.startswith("Newton")
+    if "light" in groups and on_newton:
+        # Kit-less, only env_0 is on the USD stage, and Newton's ray tracer
+        # renders without the scene's UsdLux lights anyway.
+        print("[scripted] --randomize light: Newton renders no scene lights; skipped")
+        groups = tuple(g for g in groups if g != "light")
     # The runner ends and judges the episodes itself.
     env_cfg.terminations.time_out = None
     env_cfg.terminations.success = None
@@ -387,7 +529,11 @@ def main():
     args.device = env_cfg.sim.device
     if args.video_dir or args.dataset_dir or args.hdf5_file:
         add_cameras(env_cfg)
-        args.enable_cameras = True
+        # RTX needs Kit; on Newton, as on the CPU image, Newton's ray tracer.
+        if on_newton:
+            use_newton_renderer(env_cfg)
+        else:
+            args.enable_cameras = True
     if args.hdf5_file:
         record_hdf5(env_cfg, args.task, args.hdf5_file, args.hdf5_compression)
     if args.viewport_video_dir:
@@ -446,6 +592,20 @@ def main():
             write_poses("tray", trays)
         targets = [t for _, t in starts] if layout.kind == "reach" else None
         extras = trays or targets
+        drawn = {}
+        if groups:
+            import isaaclab.sim as sim_utils
+
+            bounds = randomization_bounds(
+                sim_utils.get_current_stage(), scene.env_prim_paths[0]
+            )
+            drawn = domain_randomization.draw(groups, bounds, n, args.seed)
+            randomize(scene, drawn, joint_ids[:5])
+            for e in range(n):
+                values = "  ".join(
+                    f"{k} {np.round(v[e], 3).tolist()}" for k, v in drawn.items()
+                )
+                print(f"[scripted] env {e} randomization: {values}")
         hold = torch.tensor(
             as_numpy(robot.data.joint_pos)[:, joint_ids],
             dtype=torch.float32,
@@ -482,12 +642,28 @@ def main():
                     "std_rad": args.action_noise_std,
                     "tau_s": args.action_noise_tau,
                 },
+                # Each episode's randomization holds these fields, in order.
+                "randomization": {
+                    "groups": list(groups),
+                    "fields": {k: int(np.prod(v.shape[1:])) for k, v in drawn.items()},
+                },
             }
             # The recorders take the file's env_args from the config's hook.
             unwrapped.cfg.get_ep_meta = lambda: meta
             # The episodes start once the tiles are laid and settled.
             recorder.reset()
             recorder.add_to_episodes("initial_state", scene.get_state(is_relative=True))
+            if drawn:
+                recorder.add_to_episodes(
+                    "randomization",
+                    torch.tensor(
+                        np.concatenate(
+                            [v.reshape(n, -1) for v in drawn.values()], axis=1
+                        ),
+                        dtype=torch.float32,
+                        device=device,
+                    ),
+                )
             if targets is not None:
                 meta["instructions"] = instructions
                 recorder.add_to_episodes(
@@ -642,7 +818,12 @@ def main():
         results = []
         for e in range(n):
             results.append(
-                {"env": e, "ok": passed[e], "phase": errors[e] or policies[e].phase}
+                {
+                    "env": e,
+                    "ok": passed[e],
+                    "phase": errors[e] or policies[e].phase,
+                    **{k: v[e].tolist() for k, v in drawn.items()},
+                }
             )
             measured = "  ".join(
                 f"{k} {(np.round(v[e], 4) if v.dtype.kind == 'f' else v[e]).tolist()}"
@@ -682,6 +863,7 @@ def main():
                     fps=VIDEO_FPS,
                     success=results[e]["ok"],
                     task=instruction(task, None if targets is None else targets[e]),
+                    **{f"randomization_{k}": v[e] for k, v in drawn.items()},
                 )
                 results[e]["frames"] = episode.frames
             shutil.rmtree(args.dataset_dir / ".partial")
