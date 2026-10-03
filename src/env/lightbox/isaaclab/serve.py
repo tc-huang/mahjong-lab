@@ -11,10 +11,11 @@ the tiles, and the tray, out as the scripted runner does, from one rng per
 environment, seeded as gymnasium seeds vector envs, and lets them settle;
 options={"layout_seed": s} instead lays them out as scripted --seed s did,
 from one rng drawn environment by environment, so a recorded episode can be
-replayed from its start. An episode is terminated, with is_success, once the
-task's success check passes, and truncated after the task's time. The client can also get the task's
-instruction (task_description, task), _max_episode_steps and render, the last
-side_cam frames.
+replayed from its start. An episode is terminated once the task's success
+check passes, with is_success, or a reach task's failure check, and truncated
+after the task's time. The client can also get each environment's
+instruction (task_description, task), which in a reach task names the tile
+its reset drew, _max_episode_steps and render, the last side_cam frames.
 
 The cameras render with RTX on PhysX, and on Newton with Newton's Warp ray
 tracer, which needs no Kit and so runs on the CPU image too, e.g.:
@@ -63,6 +64,7 @@ from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
+from env.lightbox.isaaclab import terminations
 from env.lightbox.isaaclab.env_cfg import JOINTS, add_cameras, view_env0_in_kit
 from env.lightbox.isaaclab.layout import Layout, read_layout
 from env.lightbox.isaaclab.scripted import (
@@ -107,7 +109,17 @@ class MahjongVectorEnv:
         self.env_ids = torch.arange(self.num_envs, device=self.device)
         self.control_steps = max(1, round(1 / (VIDEO_FPS * lab.step_dt)))
         self.max_steps = round(max_seconds * VIDEO_FPS)
-        self.instruction = instruction(env.unwrapped.cfg.task)
+        task = env.unwrapped.cfg.task
+        # A reach task's episodes each name their target; the task has one
+        # instruction only when it has one target.
+        self.instruction: str | None
+        if layout.kind != "reach":
+            self.instruction = instruction(task)
+        elif len(layout.targets) == 1:
+            self.instruction = instruction(task, layout.targets[0])
+        else:
+            self.instruction = None
+        self.instructions = [self.instruction] * self.num_envs
         self.joint_range = joint_range(self.helper)
         self.rng = np.random.default_rng(seed)
         self.elapsed = 0
@@ -202,6 +214,13 @@ class MahjongVectorEnv:
         lab = self.env.unwrapped
         while lab._sim_step_counter % lab.cfg.sim.render_interval:
             self.env.step(hold)
+        if self.layout.kind == "reach":
+            targets = [target for _, target in starts]
+            task = lab.cfg.task
+            self.instructions = [instruction(task, target) for target in targets]
+            terminations.begin_reach(
+                lab, [self.layout.targets.index(target) for target in targets]
+            )
         self.elapsed = 0
         self.returned_at = None
         return self._observe(), {}
@@ -212,12 +231,16 @@ class MahjongVectorEnv:
             self.timing["outside"] += start - self.returned_at
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
         terminated = np.zeros(self.num_envs, bool)
+        success = np.zeros(self.num_envs, bool)
+        manager = self.env.unwrapped.termination_manager
         # An environment done in the first control step is reset by Isaac
         # Lab before the second; the client ignores it from then on.
         for _ in range(self.control_steps):
             with torch.inference_mode():
                 _, _, done, _, _ = self.env.step(target)
             terminated |= done.cpu().numpy().astype(bool)
+            # The reach tasks also terminate on failure.
+            success |= manager.get_term("success").cpu().numpy().astype(bool)
         self.elapsed += 1
         truncated = np.full(self.num_envs, self.elapsed >= self.max_steps) & ~terminated
         reward = np.zeros(self.num_envs, np.float32)
@@ -230,7 +253,7 @@ class MahjongVectorEnv:
             reward,
             terminated,
             truncated,
-            {"is_success": terminated},
+            {"is_success": success},
         )
 
     def _time(self, sim: float, observe: float, every: int = 100) -> None:
@@ -257,7 +280,7 @@ class MahjongVectorEnv:
 
     def get_attr(self, name):
         if name in ("task_description", "task"):
-            return (self.instruction,) * self.num_envs
+            return tuple(self.instructions)
         if name == "_max_episode_steps":
             return (self.max_steps,) * self.num_envs
         raise AttributeError(name)
