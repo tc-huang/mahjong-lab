@@ -664,6 +664,34 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
 - 資料改好後還不行，再考慮解凍視覺編碼器（`freeze_vision_encoder=false`）。
 - 重新訓練後，先在本機跑同一個推論實驗，「換指令」的終點移動要接近對照組，再花錢上雲端評估。只要幾分鐘，不用開模擬。
 
+**側邊相機要不要拍到手臂（文獻調查）**
+
+`lerobot-eval` 錄的評估影片就是 `side_cam` 的畫面：server 的 `render` 回傳 `side_cam` 那一幀，640 × 480、30 fps，和 policy 收到的是同一份影像，只錄前 10 回合，沒有 `gripper_cam`。起始姿勢時手臂在畫面外，只露出左上角一小塊；手臂伸到墊子上方時，夾爪從畫面上方進入，看得到夾爪和牌的相對位置（只從 5,000 步評估的 2 個回合確認過，還沒檢查墊子四個角落）。
+
+主要論文的相機配置：
+
+| 論文／資料集             | 相機                                               | 有沒有拍到機器人                                                  |
+| ------------------------ | -------------------------------------------------- | ----------------------------------------------------------------- |
+| ALOHA／ACT               | 上方、前方各 1 台固定，2 台腕部                    | 有；前方相機轉 90°，拍到更多垂直空間                              |
+| DROID                    | 2 台外部（腳架，每個場景重新擺），1 台腕部         | 有；資料蒐集規範把「camera cannot see robot」列為要防止的常見錯誤 |
+| π0                       | 每個平台 1 台 base 或 over-the-shoulder，加腕部    | 有                                                                |
+| BridgeData V2            | 1 台固定 over-the-shoulder、2 台位置隨機、1 台腕部 | 有；每 50 條軌跡隨機改一次相機位置                                |
+| SmolVLA                  | SO100：top 加 wrist；SO101：top 加 side            | 有；論文 Figure 4 的 top 與 side 畫面都看得到手臂                 |
+| Diffusion Policy（雙臂） | 2 台場景、2 台腕部                                 | 文中沒有逐一說明                                                  |
+
+- 沒有論文規定一定要拍到手臂，但主流配置都有一台固定的第三人稱相機看得到手臂或夾爪的工作區，再加腕部相機。
+- Hsu 等人比較腕部與第三人稱視角：腕部視角的分布外泛化較好；目標一開始不在腕部畫面裡時，第三人稱視角是把夾爪帶到正確位置所必需的；但加入第三人稱視角會讓 policy「overfit to training conditions」，他們用 information bottleneck 壓制第三人稱這一路的資訊。ReachRandom 正是這種情況：起始姿勢時 `gripper_cam` 看不全 7 張牌，需要 `side_cam`，而 SmolVLA 就是靠 `side_cam` 背下擺法。
+- Mirage、RoVi-Aug：第三人稱 policy 依賴畫面中機器人的外觀與相機角度，換機器人或換角度就會失效，要用 inpainting 或生成式增強處理。拍到機器人很普遍，但它也是容易過擬合的資訊。
+- SmolVLA 預訓練時把各資料集的相機統一成 top、wrist、side，依序改名為 `OBS_IMAGE_1` 到 `OBS_IMAGE_3`；作者發現相機順序不一致對預訓練有害。我們把 `side_cam` 放在 `camera1`（top）、`gripper_cam` 放在 `camera2`（wrist）。`side_cam` 從前上方斜看墊子，接近俯視，但沒拍到手臂本體，和預訓練常見的 top 畫面不完全一樣。
+
+對這次失敗的判斷：
+
+- 相機視角不是主因。推論實驗用的是訓練資料本身的畫面，模型照樣不讀指令；同一組相機下，ACT 在 ReachSingle 有 98 %；模型也確實用到 `side_cam`（換畫面，終點移動 13.8°），問題是拿畫面來背擺法，不是看不懂畫面。
+- 但兩者有關：第三人稱視角本來就容易被拿來背訓練條件，每種擺法只配一個目標，等於把這條捷徑送到模型面前。BridgeData V2 與 DROID 刻意變動相機位置，是用多樣性對抗同一個問題，對應到我們的相機 DR。
+- 先改資料，相機維持現狀。之後如果失敗變成「選對牌但停不準」，或開相機 DR 後成功率明顯下降，再調整：讓 `side_cam` 拍到夾爪在墊子四個角落的工作範圍，必要時拍到手臂，更接近 SmolVLA 預訓練的 top 視角；調整後用 `src/data/policy_view.py` 確認 512（SmolVLA）與 224（pi0、pi0.5）下牌面還分得出來。
+
+來源（可靠度：1 為同儕審查論文，2 為開發團隊自行發表）：[ALOHA／ACT](https://arxiv.org/abs/2304.13705)（RSS 2023，1，讀全文）、[DROID](https://arxiv.org/abs/2403.12945)（RSS 2024，1，讀全文）、[π0](https://arxiv.org/abs/2410.24164)（Physical Intelligence 技術報告，2，讀全文）、[BridgeData V2](https://arxiv.org/abs/2308.12952)（CoRL 2023，1，只讀了 HTML 全文的摘要，沒有逐字核對）、[SmolVLA](https://arxiv.org/abs/2506.01844)（Hugging Face，2，讀全文與 Figure 4）、[Diffusion Policy](https://arxiv.org/abs/2303.04137)（RSS 2023，1，PDF 抽不出文字，只讀了 HTML 版的摘要）、[Hsu 等人，Vision-Based Manipulators Need to Also See from Their Hands](https://arxiv.org/abs/2203.12677)（ICLR 2022，1，讀全文）、[Mirage](https://arxiv.org/abs/2402.19249)（RSS 2024，1，只讀摘要）、[RoVi-Aug](https://arxiv.org/abs/2409.03403)（CoRL 2024，1，只讀摘要）。
+
 重現推論實驗（本機 MPS，2 個 checkpoint、各 20 回合，約 5 分鐘），結果寫進 `outputs/probe/`：
 
 ```sh
