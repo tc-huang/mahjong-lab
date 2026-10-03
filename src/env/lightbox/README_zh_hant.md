@@ -9,7 +9,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 | `newton/`   | 直接用 Newton，不經過 Isaac Lab 或 Kit                 | 場景、相機和 viewer（`scene`）、scripted policy（`pick_place`、`stand_tile`、`hand`、`rack`）、錄製（`record_pick_place`、`record_rack`、`record_reach`、`record`） |
 | `isaaclab/` | Isaac Lab，可用 Newton（本機 CPU）或 PhysX（雲端 GPU） | 下面的任務、它們的配置、成功判定和 IK model，以及 [Isaac Lab 模組](#isaac-lab-模組)                                                                                 |
 
-`notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。
+`notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。`Sim` 為什麼關閉 MuJoCo 的 midphase，以及背後的 Newton bug：[`notes/2026-10-03-gripper-inertia-and-midphase.md`](notes/2026-10-03-gripper-inertia-and-midphase.md)。
 
 所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh`、`scripts/newton/record_reach.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
 

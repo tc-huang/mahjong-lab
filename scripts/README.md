@@ -64,13 +64,14 @@ other scripts are its steps.
 
 ## Newton viewers and benchmarks: `newton/`
 
-| Script                      | Runs on | Does                                                                          | Guide                                                               |
-| --------------------------- | ------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `newton_view.sh`            | host    | starts a light box or mahjong viewer in the Newton CPU image                  | [src/env/lightbox](../src/env/lightbox/README.md)                   |
-| `record_pick_place.sh`      | host    | records scripted pick-and-place episodes in the Newton CPU image              | [src/env/lightbox](../src/env/lightbox/README.md)                   |
-| `record_reach.sh`           | host    | records scripted reach episodes in the Newton CPU image                       | [src/env/lightbox](../src/env/lightbox/README.md)                   |
-| `benchmark_newton_tasks.sh` | host    | runs every unshelved task's scripted policy headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
-| `plot_tray_place.py`        | uv      | plots an TrayRect episode's tile height on MuJoCo C and MuJoCo-Warp           | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) |
+| Script                      | Runs on | Does                                                                          | Guide                                                                         |
+| --------------------------- | ------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `newton_view.sh`            | host    | starts a light box or mahjong viewer in the Newton CPU image                  | [src/env/lightbox](../src/env/lightbox/README.md)                             |
+| `record_pick_place.sh`      | host    | records scripted pick-and-place episodes in the Newton CPU image              | [src/env/lightbox](../src/env/lightbox/README.md)                             |
+| `record_reach.sh`           | host    | records scripted reach episodes in the Newton CPU image                       | [src/env/lightbox](../src/env/lightbox/README.md)                             |
+| `benchmark_newton_tasks.sh` | host    | runs every unshelved task's scripted policy headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)           |
+| `plot_tray_place.py`        | uv      | plots an TrayRect episode's tile height on MuJoCo C and MuJoCo-Warp           | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)           |
+| `repro_newton_bvh_frame.py` | uv      | reproduces Newton's SolverMuJoCo losing contacts to a stale BVH frame         | [notes](../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md) |
 
 ## Replays: `replay/`
 

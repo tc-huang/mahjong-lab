@@ -395,6 +395,12 @@ class Sim:
         self.control = self.model.control()
         newton.eval_fk(self.model, self.model.joint_q, self.model.joint_qd, self.state)
         self.solver = newton.solvers.SolverMuJoCo(self.model, use_mujoco_cpu=True)
+        # Newton 1.6.0 compiles each body's inertial frame with its COM 1 mm off
+        # and then rewrites the frame, but MuJoCo's body bounding boxes stay in
+        # the compiled one; where the two frames differ (by 180 degrees on the
+        # gripper) the midphase culls real contacts. Every geom pair is cheap
+        # here. See notes/2026-10-03-gripper-inertia-and-midphase.md.
+        self.solver.mj_model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_MIDPHASE
 
         labels = self.model.joint_label
         q_start = self.model.joint_q_start.numpy()

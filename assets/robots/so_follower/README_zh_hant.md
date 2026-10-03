@@ -188,7 +188,7 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 - 螺絲、伺服馬達的線、控制板、USB 線和桌夾都沒有建模。連同填充率的下限，模型比秤得的手臂輕約 284 g。
 - 55 g 是擁有者給的單顆 STS3215 質量，這裡沒有秤過。它均勻分布在網格裡，所以每顆伺服馬達的重心在網格的形心，而不是馬達和齒輪實際所在的位置。
 
-**對任務的影響。** 2026-10-03 用 `scripts/newton/benchmark_newton_tasks.sh` 的任務量測，每個任務 20 回合、seed 0，對照組是同一個 build 但保留 `so101.usda` 的 `newton:inertia`。ReachSingle、ReachFixed、ReachRandom 維持 20/20。所有要抓牌的任務都失敗：TrayRound 和 TrayRect 在第一回合就因「no top-down solution」停止（把這種回合算成失敗時是 0/30），Stand 從 15/20 降到 0/20，RackOne 從 3/20 降到 0/20，RackTwo 維持 0/20。只把 `gripper` 的慣量換回 `so101.usda` 的張量，TrayRect 就回到 6/6；換回其他任何 link 都還是 0/6，而兩個張量只差 10 % 到 15 %。夾爪碰到牌之前，手臂的動作完全相同；碰到之後，牌從兩片夾爪之間被擠出去，沒有被夾住。抓取為什麼會被這麼小的差異決定，目前還不知道：scripted 抓取建立在這麼敏感的接觸上，用它訓練的 policy 也會承接這個問題。
+**對任務的影響。** 一開始，換成這些慣量後，Newton 上所有要抓牌的任務都失敗了，但原因不在慣量本身，而是它觸發了 Newton 1.6.0 的一個 bug：`SolverMuJoCo` 在 MuJoCo compile 之後改寫每個 body 的慣性座標系，MuJoCo 的碰撞 BVH 卻還留在 compile 時的座標系。`gripper` 的兩個座標系剛好差 180°，BVH 不再包住固定夾爪，MuJoCo 的 midphase 就把固定夾爪和牌的接觸丟掉了。`src/env/lightbox/newton/scene.py` 的 `Sim` 現在關閉 MuJoCo 的 midphase；追查過程見[紀錄](../../../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md)。修正後，用 `scripts/newton/benchmark_newton_tasks.sh` 的任務量測，每個任務 20 回合、seed 0，這些慣量和 `so101.usda` 的慣量成績相當：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 兩者都是 20/20，Stand 12/20 對 10/20，RackOne 5/20 對 6/20，RackTwo 都是 0/20。
 
 ## 伺服馬達
 
@@ -338,7 +338,7 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 - _裝了 insert 之後夾爪的閉合角度。_ `recenter` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
 - _姿勢。_ 關節範圍擋不住手臂碰到桌面、燈箱牆面或 C920 的支架：前臂水平時，`shoulder_lift` 在 +38.5° 碰到桌面；上臂直立時，`elbow_flex` 在 +50° 碰到桌面。這些都和其他關節的角度有關，要靠任務的規劃、`max_relative_target`，以及手放在電源旁邊來避免。
 
-對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，當時仍沿用 `so101.usda` 的慣量（之後的變化見[質量](#質量)）：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
+對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量並關閉 midphase：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 12/20、RackOne 降到 5/20、RackTwo 降到 0/20。這兩項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是兩項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
 
 ## 現有的模型
 

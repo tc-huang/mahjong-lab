@@ -15,7 +15,9 @@ this directory holds the code that simulates them, in two packages:
 `notes/` records how the Isaac Lab tasks were brought up, the problems hit and
 how they were solved, and open questions:
 [`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)
-(in Traditional Chinese).
+(in Traditional Chinese). Why `Sim` runs MuJoCo without its midphase, and the
+Newton bug behind it:
+[`notes/2026-10-03-gripper-inertia-and-midphase.md`](notes/2026-10-03-gripper-inertia-and-midphase.md).
 
 Everything runs as a module from the repository root with `PYTHONPATH=src`, in
 Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.

@@ -387,20 +387,19 @@ the arm, is 13.3 g lighter.
   evenly through its mesh, it puts each servo's center of mass at the mesh's
   centroid, not where its motor and gears sit.
 
-**Effect on the tasks.** Measured on 2026-10-03 with
-`scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes each at
-seed 0, against the same build with `so101.usda`'s `newton:inertia` left
-in place. ReachSingle, ReachFixed and ReachRandom stay at 20/20. Every task
-that grasps a tile fails: TrayRound and TrayRect stop at their first
-episode with "no top-down solution" (0/30 counting such episodes as
-failures), Stand falls from 15/20 to 0/20 and RackOne from 3/20 to 0/20;
-RackTwo stays at 0/20. Putting `so101.usda`'s tensor back on `gripper`
-alone brings TrayRect back to 6/6, on any other link it stays at 0/6;
-the two tensors differ by 10 to 15 %. The arm moves the same up to the
-jaws touching the tile; then the tile squeezes out between them instead of
-being held. Why a grasp turns on so small a change is not yet known: the
-scripted grasps rest on a contact this sensitive, which a policy trained
-on them inherits.
+**Effect on the tasks.** At first every Newton task that grasps a tile
+failed with these inertias, though not because of them: they set off a bug in
+Newton 1.6.0. `SolverMuJoCo` rewrites each body's inertial frame after MuJoCo
+compiles it, while MuJoCo keeps its collision BVH in the compiled frame. On
+`gripper` the two frames came out 180° apart, the BVH no longer bounded the
+fixed jaw, and MuJoCo's midphase dropped the jaw's contacts with the tile.
+`Sim` in `src/env/lightbox/newton/scene.py` now runs MuJoCo with its midphase
+disabled; how this was found is in the
+[note](../../../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md).
+With it, in `scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes
+each at seed 0, these inertias and `so101.usda`'s score alike: ReachSingle,
+ReachFixed, ReachRandom, TrayRound and TrayRect 20/20 with either, Stand
+12/20 against 10/20, RackOne 5/20 against 6/20, and RackTwo 0/20.
 
 ## Servos
 
@@ -702,18 +701,19 @@ What the meshes cannot settle:
   `max_relative_target` and a hand near the power keep the arm off them.
 
 Against the tasks, in the Newton benchmark, 20 episodes each at seed 0, with
-`so101.usda`'s inertia still in place; [Masses](#masses) has what changed
-after: ReachSingle, ReachFixed, ReachRandom, TrayRound and TrayRect stay at
-20/20, but Stand falls to 15/20, RackOne to 3/20 and RackTwo to 0/20, from
-20/20 each with `so101.usda`'s ranges. Their scripted policies stand a tile
-up with the wrist rolled far and the elbow bent past 85°: with either
-`elbow_flex` back at ±96.8° or `wrist_roll` back at ±157.2°, all three are
-20/20 again, so it is the two together. They fail with "no quarter turn
-brings the grasp within reach" or "the tile keeps toppling once stood up".
-Episodes recorded before this go past the new ranges where they did that:
-the Newton recordings in `dataset/sim_raw/pick_place` reach `wrist_roll`
-−153°, and those in `dataset/sim_raw/sequence` `elbow_flex` 96.8° and
-`wrist_roll` 157°; ReachSingle's pilot stays inside them.
+the inertias and the midphase fix in [Masses](#masses): ReachSingle,
+ReachFixed, ReachRandom, TrayRound and TrayRect stay at 20/20, but Stand
+falls to 12/20, RackOne to 5/20 and RackTwo to 0/20. Before those two
+changes the same ranges gave 15/20, 3/20 and 0/20, against 20/20 each with
+`so101.usda`'s ranges. Their scripted policies stand a tile up with the
+wrist rolled far and the elbow bent past 85°: with either `elbow_flex` back
+at ±96.8° or `wrist_roll` back at ±157.2°, all three are 20/20 again, so it
+is the two together (measured before the two changes). They fail with "no
+quarter turn brings the grasp within reach" or "the tile keeps toppling once
+stood up". Episodes recorded before this go past the new ranges where they
+did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
+`wrist_roll` −153°, and those in `dataset/sim_raw/sequence` `elbow_flex`
+96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
 
 ## Models available
 
