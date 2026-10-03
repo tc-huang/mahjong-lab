@@ -20,6 +20,8 @@ resources:
     - {infra: vast, accelerators: L40S:1}
     - {infra: vast, accelerators: RTX5880-Ada:1}
     - {infra: runpod, accelerators: RTXPRO4500:1}
+    - {infra: runpod, accelerators: RTX4090:1}
+    - {infra: runpod, accelerators: RTX5090:1}
 
 envs:
   POLICY: act
