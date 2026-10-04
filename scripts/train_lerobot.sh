@@ -14,6 +14,10 @@
 #                    (default: local/<basename of DATASET_ROOT>)
 #   JOB_NAME         run name (default: <policy>_<dataset name>)
 #   OUTPUT_DIR       must not exist yet (default: outputs/lerobot/<JOB_NAME>)
+#   SMOLVLA_PATH     SmolVLA only: checkpoint to fine-tune from, e.g. a run's
+#                    pretrained_model to train on from it (default:
+#                    lerobot/smolvla_base). lerobot-train reads the first
+#                    --policy.path only, so a later one cannot override it.
 #   HF_TOKEN         PI0 only: Hugging Face token whose account has accepted
 #                    the google/paligemma-3b-pt-224 license (tokenizer).
 
@@ -27,7 +31,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 main() {
@@ -82,7 +86,7 @@ main() {
       # first (SmolVLA paper, section 3.3); side_cam, looking down on the pad,
       # takes the top's place. Evaluate with the same --rename_map.
       preset=(
-        --policy.path=lerobot/smolvla_base
+        --policy.path="${SMOLVLA_PATH:-lerobot/smolvla_base}"
         '--rename_map={"observation.images.side_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}'
         --batch_size=64
         --steps=20000
