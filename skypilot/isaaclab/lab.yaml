@@ -15,7 +15,7 @@ resources:
   # used; setup installs the pinned ones below.
   image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0-rc1
   cpus: 4+
-  memory: 32+
+  memory: 24+
   disk_size: 150
   use_spot: false
   max_hourly_cost: 2.0
@@ -23,12 +23,19 @@ resources:
     idle_minutes: 20
     down: true
   # RunPod only: Vast does not work with SkyPilot 0.13
-  # (skypilot/isaac/README.md). RT cores for RTX, and 32 GB of RAM (RunPod's
-  # RTX 4090 has 29 GB).
+  # (skypilot/isaac/README.md). RT cores for RTX. any_of takes the cheapest
+  # free one, so more GPUs mean more hosts to land on when one is out of stock
+  # or fails lab.sh's host checks. RunPod's RTX 4090 and 3090 come with 29 and
+  # 25 GB of RAM, hence 24+; neither, with 24 GB of VRAM, has run Isaac Sim
+  # here yet.
   any_of:
     - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTX3090:1}
     - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: RTX4090:1}
+    - {infra: runpod, accelerators: L40:1}
     - {infra: runpod, accelerators: RTX6000-Ada:1}
+    - {infra: runpod, accelerators: RTX5090:1}
     - {infra: runpod, accelerators: L40S:1}
 
 envs:

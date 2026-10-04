@@ -443,8 +443,12 @@ skypilot/isaaclab/lab.sh down
 `up` takes the cluster down and launches again on another host, up to
 `UP_TRIES` (default 3) times, when the host is at fault: no GPU free, a driver
 older than `lab.yaml`'s `MIN_DRIVER` (Isaac Lab's PyTorch is built for CUDA 13
-and needs R580 or later), no NVIDIA graphics libraries, or still pulling the
-image after `UP_PULL_MINUTES` (default 25). SkyPilot 0.13 cannot ask RunPod for
+and needs R580 or later), no NVIDIA graphics libraries, still pulling the
+image after `UP_PULL_MINUTES` (default 25), or a smoke test slower than
+`UP_MAX_SMOKE_MS` (default 150) per step. Hosts with the same GPU can differ a
+lot: A40s took 29 to 40 ms per step and an RTX 4090 24, but one RTX 4090 host
+took 377 and then recorded 5 times or more slower. `UP_GPUS` (e.g.
+`RTX4090:1`) picks the GPU instead of `lab.yaml`. SkyPilot 0.13 cannot ask RunPod for
 a driver or CUDA version; one evaluation on 2026-10-04 met two hosts on 570 and
 two that took over 20 minutes to pull. Other failures keep the cluster for
 debugging.

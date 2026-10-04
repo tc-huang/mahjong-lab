@@ -25,7 +25,10 @@
 # up retries on another host, up to UP_TRIES (default 3) launches, when the
 # host is the problem: no GPU left, a driver older than lab.yaml's MIN_DRIVER,
 # no NVIDIA graphics libraries, or no pod within UP_PULL_MINUTES (default 25)
-# while the large image pulls. Other failures keep the cluster for debugging.
+# while the large image pulls, or a smoke test slower than UP_MAX_SMOKE_MS
+# (default 150) per step: hosts with the same GPU can differ by 7 times or
+# more. Other failures keep the cluster for debugging.
+# UP_GPUS (e.g. RTX5090:1) launches on that GPU instead of lab.yaml's choice.
 
 set -euo pipefail
 
@@ -34,6 +37,9 @@ readonly TASK_YAML=skypilot/isaaclab/lab.yaml
 readonly VIEWER=/Applications/TigerVNC.app/Contents/MacOS/vncviewer
 readonly UP_TRIES="${UP_TRIES:-3}"
 readonly UP_PULL_MINUTES="${UP_PULL_MINUTES:-25}"
+# A40s took 29 to 40 ms per step and an RTX 4090 24, but one slow RTX 4090
+# host 377, and it then recorded 5 times or more slower.
+readonly UP_MAX_SMOKE_MS="${UP_MAX_SMOKE_MS:-150}"
 # What lab.yaml's setup prints when the host, not the code, is at fault.
 readonly HOST_FAULTS='relaunch for another host|did not expose NVIDIA graphics'
 
@@ -42,7 +48,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,29p' "$0" >&2
+  sed -n '3,32p' "$0" >&2
   exit 64
 }
 
@@ -57,7 +63,8 @@ launch_once() {
   local log="$1" pid status=0
   local deadline=$((SECONDS + UP_PULL_MINUTES * 60))
   # shellcheck disable=SC2046
-  sky launch -y -c "${CLUSTER}" $(sky_args) "${TASK_YAML}" > >(tee "${log}") 2>&1 &
+  sky launch -y -c "${CLUSTER}" $(sky_args) ${UP_GPUS:+--gpus "${UP_GPUS}"} \
+    "${TASK_YAML}" > >(tee "${log}") 2>&1 &
   pid=$!
   while kill -0 "${pid}" 2>/dev/null; do
     if ((SECONDS > deadline)) && ! grep -aq "Cluster launched" "${log}"; then
@@ -72,6 +79,15 @@ launch_once() {
   return "${status}"
 }
 
+# Prints the smoke test's ms per step from a launch's output in $1, and
+# succeeds, if it is over UP_MAX_SMOKE_MS. No smoke test, no verdict.
+smoke_too_slow() {
+  local ms
+  ms="$(grep -aoE '\[smoke\] .*\([0-9]+ ms per step\)' "$1" |
+    grep -oE '[0-9]+ ms per step' | tail -1 | cut -d' ' -f1)"
+  [[ -n "${ms}" ]] && ((ms > UP_MAX_SMOKE_MS)) && echo "${ms}"
+}
+
 up() {
   if [[ "${ACCEPT_EULA:-}" != Y ]]; then
     err "Set ACCEPT_EULA=Y to accept the NVIDIA Isaac Sim license."
@@ -84,12 +100,17 @@ up() {
     status=0
     launch_once "${log}" || status=$?
     if ((status == 0)); then
-      rm -f "${log}"
-      return 0
+      local slow
+      if ! slow="$(smoke_too_slow "${log}")"; then
+        rm -f "${log}"
+        return 0
+      fi
+      err "${CLUSTER}: smoke test at ${slow} ms per step, over ${UP_MAX_SMOKE_MS}; a slow host."
+      status=3
     fi
     # Retry only what another host can fix: no pod (none free, or too slow
-    # to pull the image), or a setup that blames the host.
-    if ((status != 2)) && grep -aq "Cluster launched" "${log}" &&
+    # to pull the image), a setup that blames the host, or a slow host.
+    if ((status != 2 && status != 3)) && grep -aq "Cluster launched" "${log}" &&
       ! grep -aqE "${HOST_FAULTS}" "${log}"; then
       rm -f "${log}"
       err "${CLUSTER}: failed on its host; kept for debugging (lab.sh down)."
