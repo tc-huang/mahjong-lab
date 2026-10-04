@@ -467,6 +467,30 @@ uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \
   environments, and about 44 with 16 (recording only). Reading back the RTX
   cameras takes most of the time; see notes 4.4 to 4.5. For how realistic the
   images look, see notes 4.6.
+- `record_dataset` on ReachRandom (short episodes, about 90 steps), 20
+  environments and 20 episodes a batch, measured on an A40 (2026-10-03) and an
+  RTX 4090 (2026-10-04):
+
+  | Per batch                 | A40              | RTX 4090         |
+  | ------------------------- | ---------------- | ---------------- |
+  | Simulating and rendering  | about 110 s      | about 31 s       |
+  | Starting Kit              | about 30 s       | about 20 s       |
+  | Recording a batch         | about 195 s      | about 77 s       |
+  | Episodes an hour          | about 370        | about 935        |
+  | 1,000 episodes on one pod | 2.7 hours, $1.33 | 1.1 hours, $0.79 |
+  - A batch's raw HDF5 is about 8.6 GB. `record_dataset` converts one batch
+    while it records the next and deletes it once converted, so the disk peaks
+    at about two batches however many episodes there are. On the A40,
+    converting and recording a batch both take about 195 s; on the 4090,
+    converting keeps up with recording.
+  - On the 4090, 20 environments peak at about 16 GB of VRAM headless and
+    17.9 GB with `--viz kit` (to watch over VNC), of 24.5 GB. That suggests at
+    most about 30 to 35 environments, untested; more environments spread the
+    batch's fixed 45 s or so, but converting may fall behind. RunPod's catalog
+    lists the 4090 with 29 GB of RAM; the two pods' cgroup limits were 125 and
+    167 GB.
+  - With `--viz kit`, a pod's first Kit start compiles shaders, about 7
+    minutes this time.
 
 - `ACCEPT_EULA=Y` means you accept the NVIDIA Isaac Sim license terms.
 - The host's driver must be ≥ 580.95.05 (PyTorch for CUDA 13). If it is
