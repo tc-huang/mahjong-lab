@@ -14,6 +14,11 @@ E.g., on the GPU pod:
         --task Mahjong-RackOne-SO101-v0 --num_envs 3 \
         --root dataset/mahjong_rack_one
 
+Once the dataset holds --episodes, --push_to_hub pushes it to that Hub
+repository with src/data/push_to_hub.py, also in the uv environment, with the
+token in HF_TOKEN. Rerun with the same arguments to push a dataset already
+recorded: it records nothing more.
+
 Arguments it does not take go to scripted.py, e.g. physics=isaacsim_physx.
 """
 
@@ -111,6 +116,10 @@ def main():
     parser.add_argument("--first_seed", type=int, default=0)
     parser.add_argument("--max_batches", type=int, default=100)
     parser.add_argument("--example_hdf5", type=Path, default=None)
+    parser.add_argument("--push_to_hub", metavar="REPO_ID", default=None)
+    parser.add_argument("--hub_private", action="store_true")
+    # A file, as lab.sh run splits its arguments on spaces.
+    parser.add_argument("--hub_description_file", type=Path, default=None)
     args, scripted_args = parser.parse_known_args()
     root = args.root.resolve()
     repo_id = args.repo_id or f"local/{root.name}"
@@ -163,6 +172,14 @@ def main():
     )
     if done < args.episodes:
         sys.exit(1)
+    if args.push_to_hub:
+        push = [UV, "run", "--frozen", "--no-dev", "python", "-m", "data.push_to_hub"]
+        push += [str(root), args.push_to_hub]
+        if args.hub_private:
+            push.append("--private")
+        if args.hub_description_file:
+            push += ["--description_file", str(args.hub_description_file.resolve())]
+        subprocess.run(push, cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":
