@@ -21,19 +21,28 @@
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
 # viewers go through SSH tunnels to localhost.
+#
+# up retries on another host, up to UP_TRIES (default 3) launches, when the
+# host is the problem: no GPU left, a driver older than lab.yaml's MIN_DRIVER,
+# no NVIDIA graphics libraries, or no pod within UP_PULL_MINUTES (default 25)
+# while the large image pulls. Other failures keep the cluster for debugging.
 
 set -euo pipefail
 
 readonly CLUSTER="${CLUSTER:-isaaclab}"
 readonly TASK_YAML=skypilot/isaaclab/lab.yaml
 readonly VIEWER=/Applications/TigerVNC.app/Contents/MacOS/vncviewer
+readonly UP_TRIES="${UP_TRIES:-3}"
+readonly UP_PULL_MINUTES="${UP_PULL_MINUTES:-25}"
+# What lab.yaml's setup prints when the host, not the code, is at fault.
+readonly HOST_FAULTS='relaunch for another host|did not expose NVIDIA graphics'
 
 err() {
   echo "[$(date +%H:%M:%S)] $*" >&2
 }
 
 usage() {
-  sed -n '3,24p' "$0" >&2
+  sed -n '3,29p' "$0" >&2
   exit 64
 }
 
@@ -42,13 +51,56 @@ sky_args() {
   echo --secret-file .env --env "ACCEPT_EULA=${ACCEPT_EULA:-Y}"
 }
 
+# One sky launch, its output also in $1. Returns 0 once up, 2 if the pod did
+# not start within UP_PULL_MINUTES, else sky launch's status.
+launch_once() {
+  local log="$1" pid status=0
+  local deadline=$((SECONDS + UP_PULL_MINUTES * 60))
+  # shellcheck disable=SC2046
+  sky launch -y -c "${CLUSTER}" $(sky_args) "${TASK_YAML}" > >(tee "${log}") 2>&1 &
+  pid=$!
+  while kill -0 "${pid}" 2>/dev/null; do
+    if ((SECONDS > deadline)) && ! grep -aq "Cluster launched" "${log}"; then
+      err "${CLUSTER}: no pod after ${UP_PULL_MINUTES} min; giving up on this host."
+      kill "${pid}" 2>/dev/null || true
+      wait "${pid}" 2>/dev/null || true
+      return 2
+    fi
+    sleep 10
+  done
+  wait "${pid}" || status=$?
+  return "${status}"
+}
+
 up() {
   if [[ "${ACCEPT_EULA:-}" != Y ]]; then
     err "Set ACCEPT_EULA=Y to accept the NVIDIA Isaac Sim license."
     exit 1
   fi
-  # shellcheck disable=SC2046
-  sky launch -y -c "${CLUSTER}" $(sky_args) "${TASK_YAML}"
+  local log try status
+  log="$(mktemp)"
+  for ((try = 1; try <= UP_TRIES; try++)); do
+    err "${CLUSTER}: launch ${try} of ${UP_TRIES}"
+    status=0
+    launch_once "${log}" || status=$?
+    if ((status == 0)); then
+      rm -f "${log}"
+      return 0
+    fi
+    # Retry only what another host can fix: no pod (none free, or too slow
+    # to pull the image), or a setup that blames the host.
+    if ((status != 2)) && grep -aq "Cluster launched" "${log}" &&
+      ! grep -aqE "${HOST_FAULTS}" "${log}"; then
+      rm -f "${log}"
+      err "${CLUSTER}: failed on its host; kept for debugging (lab.sh down)."
+      return "${status}"
+    fi
+    err "${CLUSTER}: the host is at fault; down, then another host."
+    sky down -y "${CLUSTER}" || true
+  done
+  rm -f "${log}"
+  err "${CLUSTER}: no working host in ${UP_TRIES} launches."
+  return 1
 }
 
 run() {

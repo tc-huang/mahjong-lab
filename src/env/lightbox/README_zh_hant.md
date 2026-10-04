@@ -274,6 +274,8 @@ skypilot/isaaclab/lab.sh vnc                                                    
 skypilot/isaaclab/lab.sh down
 ```
 
+`up` 遇到主機本身的問題會關機、換一台重開，最多 `UP_TRIES` 次（預設 3）：沒有空機、驅動低於 `lab.yaml` 的 `MIN_DRIVER`（Isaac Lab 的 PyTorch 是 CUDA 13 版，需要 R580 以上）、主機沒提供 NVIDIA 圖形函式庫，或超過 `UP_PULL_MINUTES`（預設 25）分鐘還在下載 image。SkyPilot 0.13 開 RunPod 時無法指定驅動或 CUDA 版本，2026-10-04 一次評估就遇到兩台 570 的主機與兩台下載超過 20 分鐘的主機。其他失敗不重試，叢集留著除錯。
+
 ### 錄 LeRobot dataset
 
 ```sh

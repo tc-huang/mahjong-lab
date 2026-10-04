@@ -440,6 +440,15 @@ skypilot/isaaclab/lab.sh vnc                                                    
 skypilot/isaaclab/lab.sh down
 ```
 
+`up` takes the cluster down and launches again on another host, up to
+`UP_TRIES` (default 3) times, when the host is at fault: no GPU free, a driver
+older than `lab.yaml`'s `MIN_DRIVER` (Isaac Lab's PyTorch is built for CUDA 13
+and needs R580 or later), no NVIDIA graphics libraries, or still pulling the
+image after `UP_PULL_MINUTES` (default 25). SkyPilot 0.13 cannot ask RunPod for
+a driver or CUDA version; one evaluation on 2026-10-04 met two hosts on 570 and
+two that took over 20 minutes to pull. Other failures keep the cluster for
+debugging.
+
 ### Recording a LeRobot dataset
 
 ```sh
