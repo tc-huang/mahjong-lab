@@ -75,6 +75,10 @@ class Probe:
     def __init__(self, checkpoint: Path, rename_map: dict[str, str], device: str):
         config = PreTrainedConfig.from_pretrained(checkpoint)
         config.device = device
+        # A run trained with torch.compile saves compile_model; probing
+        # needs no compiling.
+        if hasattr(config, "compile_model"):
+            config.compile_model = False
         policy = get_policy_class(config.type).from_pretrained(
             checkpoint, config=config
         )
