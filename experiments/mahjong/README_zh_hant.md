@@ -402,6 +402,7 @@ LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset
 
 - `dataset/mahjong_isaac/tray_round/`、`tray_rect/`、`stand/`、`rack_one/`：各 task 60 回合。
 - `dataset/mahjong_isaac/examples/<名稱>.hdf5`：各 task 1 個回合的原始 HDF5。
+- `dataset/mahjong_isaac/reach_random_1k/`：ReachRandom 1,000 回合、77,707 幀，每回合一種新擺法、隨機指定目標，無 DR。用兩台 RTX 4090 平行錄製（seed 100 起與 seed 200 起各 500 回合，`reach_random_1k_a`、`_b`），避開評估用的 seed 1000 起；1,000 回合的懸停姿勢兩兩不同。在本機用 `lerobot-edit-dataset` 合併後，上傳到 HF Hub 的私有資料集 [tc-huang/mahjong_reach_random_1k](https://huggingface.co/datasets/tc-huang/mahjong_reach_random_1k)，授權 CC BY-SA 4.0（畫面裡有牌面圖案，見 `assets/objects/mahjong/ARTWORK_NOTICE.md`），卡片附原作者標示。2026-10-04 錄製共約 2.7 小時、約 $2.7，包含驅動太舊而換掉的主機，以及一台慢了 5 倍以上、中途換掉的 RTX 4090。
 
 **指令**
 
@@ -416,6 +417,13 @@ skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isa
 ```sh
 uv run lerobot-dataset-viz --repo-id local/tray_round \
   --root dataset/mahjong_isaac/tray_round --episode-index 0
+```
+
+上傳到 HF Hub：`src/data/push_to_hub.py` 會把授權設成 CC BY-SA 4.0，並在卡片寫入牌面圖案的原作者標示。token 讀 `HF_TOKEN` 或本機登入；在 pod 上錄完直接上傳的話，把 `HF_TOKEN` 放進 `.env`（`lab.sh` 會當成 secret 傳過去），再給 `record_dataset` 加 `--push_to_hub <repo> --hub_private --hub_description_file <檔案>`。token 會以明文留在 pod 上，建議用只能寫自己 repo 的 fine-grained token。
+
+```sh
+uv run python src/data/push_to_hub.py dataset/mahjong_isaac/<名稱> tc-huang/<repo> \
+  --private --description_file <說明.md>
 ```
 
 ## 2. 訓練
