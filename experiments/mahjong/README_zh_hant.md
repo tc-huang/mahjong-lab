@@ -1012,7 +1012,7 @@ W&B run `team-tc-huang/lerobot/4gb05r0n`：
 對照組：這 20 回合錄製的終點兩兩平均相差 16.25°。
 
 - 4,000 步時，輸出幾乎不隨輸入改變：20 回合中有 18 個，換指令或換畫面後終點都移動不到 5°，接近一條平均軌跡。
-- 12,000 步時，換指令讓終點移動 13.5°，接近對照組，模型有讀指令。換畫面後，離提供畫面的回合錄製的終點 14.1°，不像只用 `reach_random` 訓練的 SmolVLA 只差 2.1°：模型不是背下「這種擺法對應這個終點」。資料仍是每種擺法只配一個目標，但擺法從 100 種增加到 1,000 種之後，背擺法不再是捷徑。
+- 12,000 步時，換指令讓終點移動 13.5°，接近對照組，模型有讀指令。換畫面後，離提供畫面的回合錄製的終點 14.1°，不像只用 `reach_random` 訓練的 SmolVLA 只差 2.1°：模型不是背下「這種擺法對應這個終點」。資料仍是每種擺法只配一個目標，但擺法從 100 種增加到 1,000 種之後，pi0.5 不再背擺法。同一份資料訓練的 SmolVLA 仍然背擺法，見下方「SmolVLA 跑 ReachRandom（1,000 回合）」一節。
 
 **閉環評估**
 
@@ -1150,7 +1150,7 @@ uv run python src/instruction_probe.py <pretrained_model> \
 | 合計   | 26/50（52 %）     | 23/50（46 %）     |
 
 - 39 回合的結果相同；4 回合變成成功，7 回合變成失敗。整體差 3 回合，在評估本身的波動範圍內；萬子從 7/24 降到 3/24，沒有改善。
-- 只練了不到 1 個 epoch，loss 也還沒降回凍結時的水準，所以只能說「這麼少的訓練量解凍視覺沒有幫助」，不能斷定解凍沒有用。另一個可能是瓶頸在 224 × 224 的解析度：遠端萬子的筆畫在輸入裡已經斷掉，編碼器解不解凍都分不出來。用 512 × 512 輸入的 SmolVLA 在同一份資料上的結果可以幫忙分辨這兩種情況。
+- 只練了不到 1 個 epoch，loss 也還沒降回凍結時的水準，所以只能說「這麼少的訓練量解凍視覺沒有幫助」，不能斷定解凍沒有用。另一個可能是瓶頸在 224 × 224 的解析度：遠端萬子的筆畫在輸入裡已經斷掉，編碼器解不解凍都分不出來。原本想用 512 × 512 輸入的 SmolVLA 在同一份資料上的結果分辨這兩種情況，但它不讀指令，分辨不了，見下一節。
 - 第一次啟動時，資料集從本機經 `file_mounts` 上傳到捷克的 pod，12 分鐘只傳了 136 MB。取消後讓 pod 從 Hub 下載同一份資料集只要 16 秒，再對同一個叢集重新啟動。之後 `train_pi05.yaml` 改成由 pod 從 Hub 下載資料集，`skypilot/launch.sh` 也會擋下超過 200 MB 的上傳。
 
 耗時與成本，依各機器的每小時單價估算：
@@ -1186,6 +1186,69 @@ skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>
 uv run python -c "import json, sys; o = json.load(open(sys.argv[1]))['overall']; \
 print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
   outputs/eval/<dir>/eval_info.json
+```
+
+#### 2026-10-05：SmolVLA 跑 ReachRandom（1,000 回合）
+
+想知道 pi0.5 分不出萬子，是不是 224 × 224 的解析度造成的。SmolVLA 的輸入是 512 × 512，用同一份資料訓練，如果它的萬子明顯比較好，就指向解析度。訓練在本機跑，不花錢。
+
+| 設定        | 值                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 起點        | `lerobot/smolvla_base`                                                                                                            |
+| 資料        | `dataset/mahjong_isaac/reach_random_1k`，和 pi0.5 相同；`side_cam` 不裁切，由 SmolVLA 縮放並補邊到 512 × 512，`--rename_map` 同前 |
+| 凍結        | LeRobot 預設：凍結 VLM，只訓練 action expert；可訓練參數 1.00 億，總共 4.50 億                                                    |
+| 步數、batch | 10,000 步、batch 64，共 64 萬個樣本，約 8.2 個 epoch；lr 1e-4，chunk 50；沒有 compile；每 2,500 步存一次                          |
+| 機器        | 本機 MacBook Pro（M5 Max，MPS）                                                                                                   |
+| 模型        | 私有 repo `tc-huang/smolvla_mahjong_reach_random_1k`，branch `step-002500` 到 `step-010000`，`main` 是 10,000 步                  |
+
+- 速度：平均每步 3.72 秒（每秒 17 個樣本），共 10 小時 20 分。W&B run `team-tc-huang/lerobot/kh2eb4os`。
+- loss：第 200 步 0.468、4,000 步 0.115、8,000 步 0.028、10,000 步 0.025。
+- 上傳：每個 checkpoint 的 `model.safetensors` 907 MB，Hub 只傳和已上傳內容不同的部分，每個約 134 MB；本機上傳約 0.3 到 0.9 MB/秒，4 個 checkpoint 共約 29 分鐘。
+
+**probe：同一份資料，SmolVLA 仍然背擺法**
+
+方法同前，`reach_random_1k` 前 20 回合，10,000 步，本機 MPS：
+
+| 項目                                 | SmolVLA，`reach_random`，20,000 步 | SmolVLA，`reach_random_1k`，10,000 步 | pi0.5，`reach_random_1k`，12,000 步 |
+| ------------------------------------ | ---------------------------------- | ------------------------------------- | ----------------------------------- |
+| 和錄製的 action 的差距（open loop）  | 0.25°                              | 0.93°                                 | 0.61°                               |
+| 換指令，終點移動                     | 2.38°                              | 5.42°                                 | 13.48°                              |
+| 換畫面，終點移動                     | 13.78°                             | 14.01°                                | 14.79°                              |
+| 換畫面後，離提供畫面的回合錄製的終點 | 2.06°                              | 5.63°                                 | 14.10°                              |
+| 對照：錄製的終點兩兩相差             | 15.1°                              | 16.25°                                | 16.25°                              |
+
+- 換指令，終點只移動 5.4°，約是對照組的三分之一，pi0.5 是 13.5°。
+- 換畫面後，離提供畫面的回合錄製的終點只差 5.6°：多半照擺法，去那個擺法在訓練資料裡的目標牌，不是指令說的那張。比只用 100 回合時（2.1°）鬆一些，但仍以背擺法為主。
+- 所以「擺法增加到 1,000 種，背擺法就不再是捷徑」只對 pi0.5 成立。兩者最明顯的差別是 SmolVLA 凍結 VLM、只訓練 action expert，指令與牌面的對應只能靠預訓練的 VLM，pi0.5 則有訓練 Gemma 語言模型。練多久應該不是主因：100 回合時 5,000 步與 20,000 步對指令的反應相同。這次沒有拆開驗證。
+
+**閉環評估：沒有做**
+
+- 原本要看萬子的成功率，但模型不讀指令，萬子成功或失敗都反映不出解析度，回答不了這節的問題。
+- 評估的擺法都沒在訓練裡出現過，背下的擺法派不上用場，預期接近只用 100 回合時的 4 % 到 8 %。結果不會改變 pi0.5 的下一步，所以取消。
+- pi0.5 的萬子是不是解析度問題，仍然沒有答案。要回答，得直接改 pi0.5 的輸入重練，例如只裁出牌所在的區域，或先裁切再用 antialias 的 Lanczos 縮放。
+
+取消前已經在開評估機：RTX 6000 Ada 各區幾乎都沒有空機，新加坡開到的一台驅動是 570.x，約 16 分鐘後才在安裝時檢查出來並換機，之後兩次各區都沒有空機，`lab.sh up` 試滿 3 次放棄。改用 `lab.yaml` 預設的 `any_of`（不設 `UP_GPUS`）後，很快在日本開到 A40，在安裝途中關機。
+
+模型在 `outputs/lerobot/smolvla_20261005_053447/checkpoints/<步數>/pretrained_model`（2,500 到 10,000 步）與 Hub；probe 結果在 `outputs/probe/smolvla_20261005_053447_010000_reach_random_1k.json`。
+
+耗時與成本：
+
+| 項目                   | 機器                                        | 時間                  | 成本         |
+| ---------------------- | ------------------------------------------- | --------------------- | ------------ |
+| 訓練與上傳 Hub         | 本機 MacBook Pro（MPS）                     | 約 10 小時 50 分      | 不另計       |
+| probe                  | 本機 MacBook Pro（MPS）                     | 幾分鐘                | 不另計       |
+| 開機失敗與取消的評估機 | RTX 6000 Ada，新加坡，$0.84/小時；A40，日本 | 約 16 分鐘、約 2 分鐘 | 最多約 $0.24 |
+| 合計                   |                                             |                       | 最多約 $0.24 |
+
+```sh
+DATASET_ROOT=dataset/mahjong_isaac/reach_random_1k \
+  scripts/train_lerobot.sh smolvla --steps=10000 --save_freq=2500 \
+  --policy.device=mps --num_workers=8 --wandb.enable=true --wandb.disable_artifact=true
+uv run python src/instruction_probe.py \
+  outputs/lerobot/<run>/checkpoints/010000/pretrained_model \
+  --dataset dataset/mahjong_isaac/reach_random_1k --episodes 20 \
+  --rename_map '{"observation.images.side_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}' \
+  --out outputs/probe/<run>_010000_reach_random_1k.json
 ```
 
 ## 4. 實機
