@@ -8,6 +8,11 @@
 # would pass all of .env, and SKYPILOT_DOCKER_PASSWORD alone there makes
 # SkyPilot ask for the registry server and user too.
 #
+# It also refuses a task that would upload more than LAUNCH_MAX_UPLOAD_MB
+# (default 200) from this machine through file_mounts: from a home
+# connection that can take an hour while the cluster bills. Have the task
+# download the data from the Hub instead, or set ALLOW_UPLOAD=1.
+#
 # Usage:
 #   skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
 #
@@ -25,7 +30,48 @@ err() {
 }
 
 usage() {
-  sed -n '3,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+}
+
+# The megabytes of this machine's files that the task's file_mounts upload,
+# with ${VAR} taken from the task's envs and the --env arguments.
+upload_mb() {
+  uv run --no-dev --project "${REPO_ROOT}" python - "$@" <<'PY'
+import os
+import re
+import sys
+
+import yaml
+
+task, args = sys.argv[1], sys.argv[2:]
+spec = yaml.safe_load(open(task)) or {}
+env = {k: str(v) for k, v in (spec.get("envs") or {}).items()}
+i = 0
+while i < len(args):
+    if args[i] == "--env" and i + 1 < len(args):
+        pair, i = args[i + 1], i + 2
+    elif args[i].startswith("--env="):
+        pair, i = args[i][len("--env="):], i + 1
+    else:
+        i += 1
+        continue
+    key, _, value = pair.partition("=")
+    env[key] = value if "=" in pair else os.environ.get(key, "")
+total = 0
+for source in (spec.get("file_mounts") or {}).values():
+    if isinstance(source, dict):
+        source = source.get("source")
+    if not isinstance(source, str) or "://" in source:
+        continue
+    path = os.path.expanduser(
+        re.sub(r"\$\{(\w+)\}", lambda m: env.get(m.group(1), ""), source)
+    )
+    if os.path.isfile(path):
+        total += os.path.getsize(path)
+    for root, _, files in os.walk(path):
+        total += sum(os.path.getsize(os.path.join(root, f)) for f in files)
+print(total >> 20)
+PY
 }
 
 # The keys under the task's top-level secrets: whose value is null.
@@ -63,6 +109,14 @@ main() {
   if [[ -z "${task}" || ! -f "${task}" ]]; then
     usage
     exit 2
+  fi
+
+  local mb
+  mb="$(upload_mb "${task}" "$@")"
+  if ((mb > ${LAUNCH_MAX_UPLOAD_MB:-200})) && [[ "${ALLOW_UPLOAD:-0}" != 1 ]]; then
+    err "${task} would upload ${mb} MB from this machine (file_mounts)." \
+      "Have the task download it from the Hub, or rerun with ALLOW_UPLOAD=1."
+    exit 1
   fi
 
   local -a secret_args=()

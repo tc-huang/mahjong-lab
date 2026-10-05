@@ -12,8 +12,12 @@ from the shell, else from `.env` at the repository root, else, for
 `--secret-file .env` for them: it sends every key in `.env`, and with the
 Isaac Lab image's `SKYPILOT_DOCKER_PASSWORD` there SkyPilot asks for the
 registry server and user too and refuses to launch. `isaaclab/lab.sh` still
-launches the Isaac Lab tasks with `--secret-file .env`. Every task tears its
-cluster down after it goes idle.
+launches the Isaac Lab tasks with `--secret-file .env`. `launch.sh` also
+refuses a task that would upload more than 200 MB (`LAUNCH_MAX_UPLOAD_MB`)
+from this machine through `file_mounts`: a 0.9 GB dataset took over 45
+minutes from a home connection while the cluster billed. Put the data on the
+Hugging Face Hub for the task to download, or set `ALLOW_UPLOAD=1`. Every
+task tears its cluster down after it goes idle.
 
 Only RunPod works today. Some tasks also list vast.ai GPUs, but Vast does not
 work with SkyPilot 0.13, so those candidates fail and the launch fails over to
@@ -44,8 +48,11 @@ skypilot/launch.sh --env EXP=E001-R001 -r skypilot/train.yaml
 `train_pi05.yaml` fine-tunes pi0.5 from `lerobot/pi05_base`: the vision
 encoder frozen, the language model and action expert trained in float32,
 compiled, batch 16 for 12,000 steps on an RTX PRO 6000 (96 GB), about 4.6
-hours and $10. Its setup adds a step to `pi05_base`'s
-`policy_preprocessor.json` that crops `side_cam` to the pad, so training,
+hours and $10. Its setup downloads `pi05_base` (or, with `BASE_REPO` and
+`BASE_REVISION`, a checkpoint another run pushed, to train on from) and the
+dataset `DATASET_REPO` from the Hub, failing if either takes over 15
+minutes, then adds a step to the `policy_preprocessor.json` that crops
+`side_cam` to the pad, so training,
 evaluation and the instruction probe all see the same crop. Each checkpoint's
 `pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
 the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`

@@ -1,8 +1,12 @@
-# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a local LeRobot dataset with
-# scripts/train_lerobot.sh, and push each checkpoint to the Hugging Face Hub.
+# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
+# Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
+# the Hub.
 #   skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 #     --env HUB_REPO=tc-huang/<model repo>
-# DATASET is a directory under dataset/ (default: ReachRandom, 1,000 episodes).
+# DATASET_REPO is the Hub dataset the pod downloads (default: ReachRandom,
+# 1,000 episodes), to ~/datasets/$DATASET. A dataset only on this machine goes
+# to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
+# seconds, while uploading it from a home connection took over 45 minutes.
 # skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
 # account that has accepted the google/paligemma-3b-pt-224 license (the
 # tokenizer) and, with HUB_REPO, that can write that repo.
@@ -13,6 +17,11 @@
 # larger; the crop is saved with each checkpoint, so lerobot-eval and
 # src/instruction_probe.py crop alike. The prompt is padded to 80 tokens, not
 # 200; a ReachRandom prompt, with the state, takes about 46.
+#
+# BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
+# default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
+# trains on from it. Its processors are edited the same way, which leaves a
+# run's own crop as it is.
 #
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
@@ -39,15 +48,14 @@ resources:
 envs:
   POLICY: pi05
   DATASET: mahjong_isaac/reach_random_1k
+  DATASET_REPO: tc-huang/mahjong_reach_random_1k
   TRAIN_ARGS: ""
+  BASE_REPO: lerobot/pi05_base
+  BASE_REVISION: main
   HUB_REPO: ""
   HUB_UPLOAD_CKPTS: "1"
 
 workdir: .
-
-# /dataset/ is gitignored, so the workdir sync skips it.
-file_mounts:
-  ~/datasets/${DATASET}: ./dataset/${DATASET}
 
 secrets:
   WANDB_API_KEY: null
@@ -60,9 +68,16 @@ setup: |
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
   # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
-  # the Python API downloads and uploads instead.
-  uv run --no-dev python -c "from huggingface_hub import snapshot_download; \
-  snapshot_download('lerobot/pi05_base', local_dir='$HOME/pi05_base')"
+  # the Python API downloads and uploads instead. A download that fails or
+  # stalls past 15 minutes fails the setup, and the idle cluster then tears
+  # itself down instead of billing on.
+  fetch() {  # fetch <repo> <model|dataset> <revision> <dir>
+    timeout 900 uv run --no-dev python -c "from huggingface_hub import \
+  snapshot_download; snapshot_download('$1', repo_type='$2', revision='$3', \
+  local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
+  }
+  fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
+  fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
   uv run --no-dev python - <<'EOF'
   import json
   from pathlib import Path
@@ -105,16 +120,18 @@ run: |
   ---
   library_name: lerobot
   pipeline_tag: robotics
-  base_model: lerobot/pi05_base
+  base_model: ${BASE_REPO}
   tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
   ---
 
   # pi0.5 fine-tuned on ${DATASET}
 
-  Fine-tuned from [lerobot/pi05_base](https://huggingface.co/lerobot/pi05_base)
-  with LeRobot 0.6.1 on the LeRobot dataset \`${DATASET}\`
-  (run \`${JOB_NAME}\`): the vision encoder frozen, the language model and
-  the action expert trained in float32. Its preprocessor crops
+  Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
+  (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
+  \`${DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
+  in float32, the vision encoder frozen unless those arguments unfreeze it.
+  Its preprocessor crops
   \`observation.images.side_cam\` to the pad before pi0.5 resizes it.
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
