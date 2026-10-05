@@ -186,22 +186,23 @@ flowchart TB
   class realeval todo
 ```
 
-| 大項                       | 子項                                             | uv 專案                    | 執行在                  |
-| -------------------------- | ------------------------------------------------ | -------------------------- | ----------------------- |
-| [1. 資料蒐集](#1-資料蒐集) | [1.1 Scripted policy](#11-scripted-policy)       | Isaac Lab                  | `isaaclab` 叢集         |
-|                            | [1.2 DART 雜訊（選用）](#12-dart-雜訊選用)       | Isaac Lab                  | `isaaclab` 叢集         |
-|                            | [1.3 錄製 HDF5](#13-錄製-hdf5)                   | Isaac Lab                  | `isaaclab` 叢集         |
-|                            | [1.4 轉換](#14-轉換)                             | repository                 | `isaaclab` 叢集         |
-|                            | [1.5 LeRobot 資料集](#15-lerobot-資料集)         | repository                 | 本機                    |
-| [2. 訓練](#2-訓練)         | [2.1 訓練 ACT](#21-訓練-act)                     | repository                 | `act-mahjong` 叢集      |
-|                            | [2.2 Checkpoint](#22-checkpoint)                 | repository                 | 本機                    |
-| [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集         |
-|                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集         |
-|                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                    |
-| [4. 實機](#4-實機)         | [4.1 關節校正](#41-關節校正)                     | PEP 723 script、repository | 本機，接實體手臂        |
-|                            | [4.2 相機對照](#42-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂  |
-|                            | [4.3 AR 預覽（實驗中）](#43-ar-預覽實驗中)       | PEP 723 script、Docker     | 本機，加 iPhone 或 iPad |
-|                            | [4.4 實機評估（尚未實作）](#44-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂  |
+| 大項                       | 子項                                             | uv 專案                    | 執行在                        |
+| -------------------------- | ------------------------------------------------ | -------------------------- | ----------------------------- |
+| [1. 資料蒐集](#1-資料蒐集) | [1.1 Scripted policy](#11-scripted-policy)       | Isaac Lab                  | `isaaclab` 叢集               |
+|                            | [1.2 DART 雜訊（選用）](#12-dart-雜訊選用)       | Isaac Lab                  | `isaaclab` 叢集               |
+|                            | [1.3 錄製 HDF5](#13-錄製-hdf5)                   | Isaac Lab                  | `isaaclab` 叢集               |
+|                            | [1.4 轉換](#14-轉換)                             | repository                 | `isaaclab` 叢集               |
+|                            | [1.5 LeRobot 資料集](#15-lerobot-資料集)         | repository                 | 本機                          |
+| [2. 訓練](#2-訓練)         | [2.1 訓練 ACT](#21-訓練-act)                     | repository                 | `act-mahjong` 叢集            |
+|                            | [2.2 Checkpoint](#22-checkpoint)                 | repository                 | 本機                          |
+|                            | [2.3 pi0.5 的完整流程](#23-pi05-的完整流程)      | repository                 | `pi05-reach`、`isaaclab` 叢集 |
+| [3. 模擬評估](#3-模擬評估) | [3.1 lerobot-eval](#31-lerobot-eval)             | repository                 | `isaaclab` 叢集               |
+|                            | [3.2 任務 server](#32-任務-server)               | Isaac Lab                  | `isaaclab` 叢集               |
+|                            | [3.3 評估結果](#33-評估結果)                     | 無                         | 本機                          |
+| [4. 實機](#4-實機)         | [4.1 關節校正](#41-關節校正)                     | PEP 723 script、repository | 本機，接實體手臂              |
+|                            | [4.2 相機對照](#42-相機對照)                     | PEP 723 script、repository | 本機，接實體相機與手臂        |
+|                            | [4.3 AR 預覽（實驗中）](#43-ar-預覽實驗中)       | PEP 723 script、Docker     | 本機，加 iPhone 或 iPad       |
+|                            | [4.4 實機評估（尚未實作）](#44-實機評估尚未實作) | repository                 | 本機，接實體相機與手臂        |
 
 ## 1. 資料蒐集
 
@@ -474,6 +475,43 @@ rsync -a act-mahjong:sky_workdir/outputs/lerobot/<job name>/checkpoints/050000 \
 sky down act-mahjong
 ```
 
+### 2.3 pi0.5 的完整流程
+
+從訓練到評估，照抄就能跑。指令都在 repository 根目錄執行。事前準備：`.env` 裡要有 `HF_TOKEN`，它的帳號要接受過 `google/paligemma-3b-pt-224` 的授權、能寫入要上傳的 repo；W&B 用 `uv run wandb login` 登入過即可。設定的理由、速度與費用見[評估結果](#2026-10-05pi05-跑-reachrandom1000-回合)。
+
+**1. 訓練**（約 4.6 小時、約 $10）
+
+```sh
+skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+  --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+```
+
+- `skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../skypilot/README_zh_hant.md)。
+- 指令會一直顯示 log；按 Ctrl+C 只停止顯示，訓練照跑。之後用 `sky logs pi05-reach` 再看，或打開 log 開頭印出的 W&B 連結。
+- 每 4,000 步的 checkpoint 存好後就推到 Hub 的 `step-<步數>` branch，最後一個也放在 `main`。訓練結束、閒置 10 分鐘後叢集自動刪除。
+- 改步數時，cosine 衰減的長度要一起改：`--env TRAIN_ARGS="--steps=20000 --policy.scheduler_decay_steps=20000"`。
+
+**2. 評估**（約 45 分鐘、約 $0.6）
+
+```sh
+ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 skypilot/isaaclab/lab.sh up
+for seed in 1000 1025; do
+  skypilot/isaaclab/lab.sh eval hf:tc-huang/pi05_mahjong_reach_random_1k@step-012000 \
+    Mahjong-ReachRandom-SO101-v0 --num_envs 25 --n_episodes 25 --viz none \
+    --eval_arg=--seed=$seed \
+    --eval_arg=--policy.n_action_steps=10 --eval_arg=--policy.compile_model=false
+done
+skypilot/isaaclab/lab.sh down
+```
+
+- 50 回合分成兩次各跑 25 回合（seed 1000 到 1024、1025 到 1049），每次只有一批。一次跑 50 回合時，第二批的成功率會被評估流程壓低，原因還沒查到，見[重新評估](#重新評估每批都放在第一批)。
+
+- `hf:<repo>@<branch>` 讓 pod 直接從 Hub 下載 checkpoint（16.6 GB 約 40 秒），不經過本機；本機從 Hub 下載同一份花了 3.5 小時。
+- 結果拉回 `outputs/eval/<task>_<UTC 時間>/`，結束時印出成功率。
+- 一定要指定 `UP_GPUS`：fp32 的 pi0.5 權重 16.6 GB，加上 25 個環境要 48 GB 的卡，而 `lab.yaml` 預設挑最便宜的，可能挑到 24 GB 的 RTX 3090。RTX 6000 Ada 沒有空機時，改試 `RTXA6000:1` 或 `L40S:1`；RunPod 的 A40 常遇到太舊的驅動。
+- 評完立刻 `down`：`lab.yaml` 閒置 20 分鐘才會自動關機。
+- 評估中途斷線時，job 仍在 pod 上跑；等它結束後用 `skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>` 拉回結果。
+
 ## 3. 模擬評估
 
 把 checkpoint 送回 `isaaclab` 叢集，在錄資料用的同一個模擬（PhysX、RTX）裡評估成功率。
@@ -501,7 +539,7 @@ skypilot/isaaclab/lab.sh eval \
 
 `eval` 依序做三件事：
 
-1. `lab.sh push` 把 checkpoint 同步到 pod 上的同一個路徑；checkpoint 被 git 忽略，`sky exec` 不會同步它。
+1. `lab.sh push` 把 checkpoint 同步到 pod 上的同一個路徑；checkpoint 被 git 忽略，`sky exec` 不會同步它。checkpoint 若在 Hugging Face Hub 上，改傳 `hf:<user>/<repo>@<branch>`，pod 會直接從 Hub 下載到 `outputs/hub/` 下，不經過本機；`.env` 的 `HF_TOKEN` 經 stdin 傳過去，用來讀私有 repo。大型 checkpoint（例如 16.6 GB 的 pi0.5）一定要這樣做，見 [2.3](#23-pi05-的完整流程)。
 2. 在 pod 上執行 `env.lightbox.isaaclab.serve --lerobot_eval`：先在 repository 的 uv 專案啟動 `lerobot-eval`，再在 Isaac Lab 的 uv 專案啟動任務 server，兩邊透過 `ws://127.0.0.1:8765` 連線。`--eval.batch_size` 會自動設成 `--num_envs`；`lerobot-eval` 結束後 server 也跟著結束，並沿用它的 exit status。
 3. `lab.sh pull` 把結果拉回本機，見[評估結果](#33-評估結果)。
 
@@ -911,7 +949,7 @@ Isaac Lab（PhysX、RTX，headless），`--num_envs 25`、50 回合、seed 從 1
 
 #### 2026-10-05：pi0.5 跑 ReachRandom（1,000 回合）
 
-用 `dataset/mahjong_isaac/reach_random_1k`（1,000 回合、77,707 幀，每回合一種新擺法、隨機一個目標，無 DR）從 `lerobot/pi05_base` 微調 pi0.5，共 12,000 步。評估方式和前面相同（Isaac Lab、PhysX、RTX，headless，`--num_envs 25`、50 回合，seed 從 1000 開始），另外設 `n_action_steps=10`、關掉 compile：**19/50（38 %）**。同一組評估回合，SmolVLA 是 4 % 到 8 %。
+用 `dataset/mahjong_isaac/reach_random_1k`（1,000 回合、77,707 幀，每回合一種新擺法、隨機一個目標，無 DR）從 `lerobot/pi05_base` 微調 pi0.5，共 12,000 步。評估方式和前面相同（Isaac Lab、PhysX、RTX，headless，`--num_envs 25`、50 回合，seed 從 1000 開始），另外設 `n_action_steps=10`、關掉 compile：**19/50（38 %）**。同一組評估回合，SmolVLA 是 4 % 到 8 %。後來發現一次跑 50 回合時第二批會被評估流程壓低；兩批各自當成第一批重新評估是 **26/50（52 %）**，見[重新評估](#重新評估每批都放在第一批)。
 
 | 設定        | 值                                                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1008,7 +1046,22 @@ W&B run `team-tc-huang/lerobot/4gb05r0n`：
 - 把這三回合的第 0 幀轉成 policy 收到的影像（`src/data/policy_view.py` 用的同一個 resize）來看：花色與三元牌在任何處理下都分得開，近端萬子的筆畫數也看得出；遠端萬子在不裁切時常常分不出（三萬的三橫糊成一團或像兩橫），裁切後大多數得出但有斷筆，先裁切再用 antialias 的 Lanczos 縮放最清楚。
 - 所以三個失敗的原因不同：第 9 回合的目標是遠端的一萬，和遠端萬子不好認的情況吻合；第 2 回合方向對了但沒對準，比較像定位不準；第 5 回合的一萬在近端、一橫很清楚，卻停在三萬，不是解析度造成的，比較可能是指令與牌面的對應出錯。
 - 要改善遠端萬子，可以試先裁切再用 antialias 縮放，或讓 policy 靠 `gripper_cam` 近看確認。
-- **第二批的問題更大。** 31 個失敗中有 21 個在第二批，萬子與其他牌在第二批都變差（1/12、3/13），所以不只是認牌的問題。第二批沒有錄影。要分辨是評估端還是 policy 的問題，可以把 seed 1025 到 1049 放在第一批重跑：如果照樣成功，問題就在評估端。
+- **第二批的問題更大。** 31 個失敗中有 21 個在第二批，萬子與其他牌在第二批都變差（1/12、3/13），所以不只是認牌的問題。重新評估確認是評估流程的問題，見下一節。
+
+##### 重新評估：每批都放在第一批
+
+同一個 checkpoint，在美國的 RTX 6000 Ada 上把兩批各自當成一次 25 回合的評估（`--eval_arg=--seed=1000` 與 `1025`，`--n_episodes 25`），checkpoint 用 `lab.sh eval hf:` 由 pod 直接從 Hub 下載：
+
+| 回合（seed） | 一次跑 50 回合  | 各自跑 25 回合 | 兩次結果相同的回合 |
+| ------------ | --------------- | -------------- | ------------------ |
+| 1000 到 1024 | 15/25（第一批） | 13/25          | 23/25              |
+| 1025 到 1049 | 4/25（第二批）  | 13/25          | 12/25              |
+| 合計         | 19/50（38 %）   | 26/50（52 %）  |                    |
+
+- seed 1000 起的回合兩次幾乎一樣（只有第 0、12 回合從成功變失敗），所以結果可以重現；seed 1025 起的回合從 4 個成功變成 13 個。第二批變差是評估流程造成的，不是擺法：前面量過，兩批目標牌的位置與周圍牌的間距都和訓練資料相同。
+- 原因還沒查到。已排除的：手臂沒歸位（Isaac Lab 預設的 `reset_scene_to_default` 每次都會歸位）、指令沿用第一批（`lerobot-eval` 每一步都重新取指令）、成功判定沿用舊的起始位置（`begin_reach` 每次 reset 都重記）。ACT 在 ReachSingle 的 10,000 步，第二批仍有 24/25，所以不是每個 policy 都受影響。在查清楚之前，評估一次只跑一批（`--n_episodes` 不超過 `--num_envs`）。
+- 依目標牌：紅中 11/14、一萬 2/11、二萬 2/9、青發 3/5、二索 2/4、三萬 3/4、二筒 3/3。萬子 7/24（29 %），其他牌 19/26（73 %）。排除評估流程的影響後，主要的失敗是一萬與二萬。
+- 兩次評估共約 25 分鐘（開機後），rollout 383 與 416 秒；叢集約 25 分鐘，$0.84/小時，約 $0.35。評估結果在 `outputs/eval/Mahjong-ReachRandom-SO101-v0_20261005_060414`（seed 1000）與 `..._055335`（seed 1025）。
 
 **上傳到 Hub**
 
