@@ -487,6 +487,7 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 ```
 
 - `skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../skypilot/README_zh_hant.md)。
+- 資料集由 pod 從 Hub 的 `DATASET_REPO`（預設 `tc-huang/mahjong_reach_random_1k`）下載，不從本機上傳：pod 上 0.9 GB 只要約 16 秒，從家用網路上傳到歐洲的 pod 則要 45 分鐘以上。只在本機的資料集先用 `src/data/push_to_hub.py` 推成私有 dataset。
 - 指令會一直顯示 log；按 Ctrl+C 只停止顯示，訓練照跑。之後用 `sky logs pi05-reach` 再看，或打開 log 開頭印出的 W&B 連結。
 - 每 4,000 步的 checkpoint 存好後就推到 Hub 的 `step-<步數>` branch，最後一個也放在 `main`。訓練結束、閒置 10 分鐘後叢集自動刪除。
 - 改步數時，cosine 衰減的長度要一起改：`--env TRAIN_ARGS="--steps=20000 --policy.scheduler_decay_steps=20000"`。
@@ -1102,6 +1103,73 @@ uv run python src/instruction_probe.py <pretrained_model> \
 | 評估（`isaaclab`）       | RTX 6000 Ada，美國，$0.84/小時   | 共約 41 分鐘：開機與安裝約 19 分鐘，下載 checkpoint 39 秒，評估約 18 分鐘（rollout 14.1 分鐘），probe 2.6 分鐘                                                                  | 約 $0.57     |
 | 下載 checkpoint、probe   | 本機 MacBook Pro                 | 下載約 3.5 小時，4,000 步的 probe 2.5 分鐘                                                                                                                                      | 不另計       |
 | 合計                     |                                  |                                                                                                                                                                                 | 約 $12.8     |
+
+##### 失敗型態與 n_action_steps
+
+修正評估之後，把 50 回合拆成 5 次各 10 回合的評估（seed 1000、1010、…、1040 起），讓 `lerobot-eval` 錄下每個回合的 `side_cam` 影片（它只錄每次評估的前 10 回合）。結果同樣是 26/50。24 個失敗依影片長度與最後一幀分類：
+
+| 類型     | 回合數 | 目標是萬子 | 影片裡看到的                                                    |
+| -------- | ------ | ---------- | --------------------------------------------------------------- |
+| 提早失敗 | 13     | 9          | 43 到 58 幀就結束（2 個較長），手臂很快停在一張不是目標的牌上方 |
+| 逾時     | 11     | 7          | 跑滿 450 幀，手臂在墊子遠端附近徘徊，始終沒有停在任何一張牌上   |
+
+- 一半是很快做了錯的決定，一半是做不了決定；兩者都指向「分不清目標是哪一張」，萬子佔了 16 個。
+- 和目標牌的位置無關：成功、提早失敗、逾時三組的目標位置平均值與周圍牌的間距（51 到 53 mm）都相近。
+- 影片只有 `side_cam`，手臂停在哪張牌上方，有些回合只能大致判斷。
+
+同一次開機另外用 `--eval_arg=--policy.n_action_steps=5` 跑 50 回合：23/50（46 %），47 回合的結果和 `n_action_steps=10` 相同，沒有任何一回合因此變成成功。更頻繁地重新規劃救不回失敗，問題在選牌，不在動作的精度，所以維持 10。
+
+兩項共開機約 50 分鐘（美國的 RTX 6000 Ada，$0.84/小時），約 $0.7。評估結果在 `outputs/eval/Mahjong-ReachRandom-SO101-v0_20261005_080242` 到 `..._082317`（每次 10 回合）與 `..._082838`（`n_action_steps=5`）。
+
+#### 2026-10-05：pi0.5 解凍視覺編碼器，從 12,000 步接著練
+
+想知道凍結的 SigLIP 是不是分不出萬子的原因，所以從上一節的 12,000 步接著練，只把視覺編碼器解凍，資料不變。預算約 $5，所以只練了 3,500 步。
+
+| 設定        | 值                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| 起點        | `tc-huang/pi05_mahjong_reach_random_1k` 的 `step-012000`（`BASE_REPO`、`BASE_REVISION`）                          |
+| 解凍        | `--policy.freeze_vision_encoder=false`，可訓練參數 41.4 億（凍結時 37.3 億）                                      |
+| 步數、batch | 3,500 步、batch 16，約 0.7 個 epoch；lr 峰值 2.5e-5、warmup 200 步、cosine 在 3,500 步衰減；每 1,750 步存一次     |
+| 機器        | RunPod 捷克的 RTX PRO 6000（96 GB）                                                                               |
+| 模型        | 私有 repo `tc-huang/pi05_mahjong_reach_random_1k_vision`，branch `step-001750`、`step-003500`，`main` 是 3,500 步 |
+
+- 速度與記憶體：穩定後每步 1.40 秒（凍結時 1.34 秒），PyTorch 峰值 75.4 GB，nvidia-smi 92.3 GB，batch 16 仍放得下。
+- loss：從 12,000 步接著練，第 200 步 0.043，學習率升到峰值時到 0.083，之後降到第 3,000 步的 0.029；凍結時練到 12,000 步是 0.022。
+
+評估方式同前（Isaac Lab、PhysX、RTX，headless，`--num_envs 25`、50 回合、seed 從 1000 起，修正後的 `serve.py`）：
+
+| 目標牌 | 凍結（12,000 步） | 解凍再練 3,500 步 |
+| ------ | ----------------- | ----------------- |
+| 紅中   | 11/14             | 11/14             |
+| 一萬   | 2/11              | 1/11              |
+| 二萬   | 2/9               | 1/9               |
+| 青發   | 3/5               | 4/5               |
+| 二索   | 2/4               | 2/4               |
+| 三萬   | 3/4               | 1/4               |
+| 二筒   | 3/3               | 3/3               |
+| 合計   | 26/50（52 %）     | 23/50（46 %）     |
+
+- 39 回合的結果相同；4 回合變成成功，7 回合變成失敗。整體差 3 回合，在評估本身的波動範圍內；萬子從 7/24 降到 3/24，沒有改善。
+- 只練了不到 1 個 epoch，loss 也還沒降回凍結時的水準，所以只能說「這麼少的訓練量解凍視覺沒有幫助」，不能斷定解凍沒有用。另一個可能是瓶頸在 224 × 224 的解析度：遠端萬子的筆畫在輸入裡已經斷掉，編碼器解不解凍都分不出來。用 512 × 512 輸入的 SmolVLA 在同一份資料上的結果可以幫忙分辨這兩種情況。
+- 第一次啟動時，資料集從本機經 `file_mounts` 上傳到捷克的 pod，12 分鐘只傳了 136 MB。取消後讓 pod 從 Hub 下載同一份資料集只要 16 秒，再對同一個叢集重新啟動。之後 `train_pi05.yaml` 改成由 pod 從 Hub 下載資料集，`skypilot/launch.sh` 也會擋下超過 200 MB 的上傳。
+
+耗時與成本，依各機器的每小時單價估算：
+
+| 項目                      | 機器                           | 時間                                                                                                 | 成本        |
+| ------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------- |
+| 訓練叢集（`pi05-vision`） | RTX PRO 6000，捷克，$2.15/小時 | 共約 1.7 小時：上傳資料集與重新啟動約 15 分鐘，安裝與下載 checkpoint 約 3 分鐘，編譯與訓練約 85 分鐘 | 約 $3.7     |
+| 評估（`isaaclab`）        | RTX 6000 Ada，美國，$0.84/小時 | 開機約 19 分鐘（含找空機），評估約 18 分鐘                                                           | 最多約 $0.5 |
+| 合計                      |                                |                                                                                                      | 約 $4.2     |
+
+評估結果在 `outputs/eval/Mahjong-ReachRandom-SO101-v0_20261005_110254`。
+
+```sh
+skypilot/launch.sh -c pi05-vision -i 5 --down skypilot/train_pi05.yaml \
+  --env BASE_REPO=tc-huang/pi05_mahjong_reach_random_1k --env BASE_REVISION=step-012000 \
+  --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k_vision \
+  --env TRAIN_ARGS="--policy.freeze_vision_encoder=false --steps=3500 --save_freq=1750 \
+--policy.scheduler_warmup_steps=200 --policy.scheduler_decay_steps=3500"
+```
 
 **相關檔案**
 
