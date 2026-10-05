@@ -223,6 +223,13 @@ def begin_reach(env, targets) -> None:
     )
 
 
+def end_reach(env) -> None:
+    """Forget the last reach episode's tiles before laying out the next:
+    measured against their start, tiles laid out anew count as moved, and
+    tile_reached() ends the episode before begin_reach() records them."""
+    env.reach_start = None
+
+
 def tile_reached(env, layout: Layout):
     """reach_result(): the pointer, a point in the gripper's frame, within
     success_radius_m across and hover_band_m above the center of the tile

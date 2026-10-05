@@ -193,6 +193,11 @@ class MahjongVectorEnv:
         else:
             starts = [sample(self.helper, self.layout, rng) for rng in self._rngs(seed)]
         self.env.reset()
+        lab = self.env.unwrapped
+        # Else the last episode's start makes every new layout's tiles count as
+        # moved, and Isaac Lab resets the environments to the scene's default
+        # layout while they settle.
+        terminations.end_reach(lab)
         for i, name in enumerate(self.layout.tiles):
             self._write_poses(
                 f"tile_{name}",
@@ -206,14 +211,19 @@ class MahjongVectorEnv:
             dtype=torch.float32,
             device=self.device,
         )
+        ended = np.zeros(self.num_envs, bool)
         for _ in range(SETTLE_STEPS):
-            self.env.step(hold)
+            ended |= self._settle_step(hold)
         # Kit renders every render_interval physics steps (see
         # render_once_a_frame); end the settling on a render, so the last
         # control step of every client step renders.
-        lab = self.env.unwrapped
         while lab._sim_step_counter % lab.cfg.sim.render_interval:
-            self.env.step(hold)
+            ended |= self._settle_step(hold)
+        if ended.any():
+            raise RuntimeError(
+                f"environments {np.flatnonzero(ended).tolist()} ended while "
+                "settling, so Isaac Lab reset them to the scene's default layout"
+            )
         if self.layout.kind == "reach":
             targets = [target for _, target in starts]
             task = lab.cfg.task
@@ -224,6 +234,11 @@ class MahjongVectorEnv:
         self.elapsed = 0
         self.returned_at = None
         return self._observe(), {}
+
+    def _settle_step(self, hold) -> np.ndarray:
+        """One physics step holding the arm; which environments it ended."""
+        _, _, done, _, _ = self.env.step(hold)
+        return done.cpu().numpy().astype(bool)
 
     def step(self, action):
         start = time.perf_counter()
