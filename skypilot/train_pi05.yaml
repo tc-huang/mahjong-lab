@@ -1,0 +1,191 @@
+# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a local LeRobot dataset with
+# scripts/train_lerobot.sh, and push each checkpoint to the Hugging Face Hub.
+#   WANDB_API_KEY=... sky launch -c pi05-reach --secret-file .env \
+#     --secret WANDB_API_KEY -i 60 --down skypilot/train_pi05.yaml \
+#     --env HUB_REPO=tc-huang/<model repo>
+# DATASET is a directory under dataset/ (default: ReachRandom, 1,000 episodes).
+# .env must define HF_TOKEN for an account that has accepted the
+# google/paligemma-3b-pt-224 license (the tokenizer) and, with HUB_REPO, that
+# can write that repo.
+#
+# setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
+# side_cam is cropped to the pad, the box from experiments/mahjong (camera
+# check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4 times
+# larger; the crop is saved with each checkpoint, so lerobot-eval and
+# src/instruction_probe.py crop alike. The prompt is padded to 80 tokens, not
+# 200; a ReachRandom prompt, with the state, takes about 46.
+#
+# Each checkpoint's pretrained_model is pushed, once saved, to the branch
+# step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
+# empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
+# the token can write the repo.
+resources:
+  cpus: 8+
+  memory: 64+
+  # pi05_base is 16.6 GB in fp32, and each checkpoint about 42 GB: the
+  # weights plus the fp32 optimizer state.
+  disk_size: 400
+  use_spot: false
+  max_hourly_cost: 2.5
+  autostop:
+    idle_minutes: 10
+    down: true
+  # fp32 weights, gradients and AdamW state take about 55 GB before
+  # activations: batch 16 peaks at 72 GB. Vast does not work with SkyPilot 0.13
+  # (README).
+  ordered:
+    - {infra: runpod, accelerators: RTXPRO6000:1}
+    - {infra: runpod, accelerators: RTXPRO6000-WK:1}
+
+envs:
+  POLICY: pi05
+  DATASET: mahjong_isaac/reach_random_1k
+  TRAIN_ARGS: ""
+  HUB_REPO: ""
+  HUB_UPLOAD_CKPTS: "1"
+
+workdir: .
+
+# /dataset/ is gitignored, so the workdir sync skips it.
+file_mounts:
+  ~/datasets/${DATASET}: ./dataset/${DATASET}
+
+secrets:
+  WANDB_API_KEY: null
+  HF_TOKEN: null
+
+setup: |
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq libgl1 libglib2.0-0
+  uv sync --no-dev
+  # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
+  # the Python API downloads and uploads instead.
+  uv run --no-dev python -c "from huggingface_hub import snapshot_download; \
+  snapshot_download('lerobot/pi05_base', local_dir='$HOME/pi05_base')"
+  uv run --no-dev python - <<'EOF'
+  import json
+  from pathlib import Path
+
+  path = Path.home() / "pi05_base" / "policy_preprocessor.json"
+  pipeline = json.loads(path.read_text())
+  steps = [s for s in pipeline["steps"] if s["registry_name"] != "image_crop_resize_processor"]
+  # (top, left, height, width): x 67 to 520, y 30 to 484; the 4 rows past
+  # the frame's bottom are padded black.
+  crop = {
+      "registry_name": "image_crop_resize_processor",
+      "config": {
+          "crop_params_dict": {"observation.images.side_cam": [30, 67, 454, 453]},
+          "resize_size": None,
+      },
+  }
+  steps.insert(1, crop)
+  for step in steps:
+      if step["registry_name"] == "tokenizer_processor":
+          step["config"]["max_length"] = 80
+  pipeline["steps"] = steps
+  path.write_text(json.dumps(pipeline, indent=2))
+  print([s["registry_name"] for s in steps])
+  EOF
+
+run: |
+  export PATH="$HOME/.local/bin:$PATH"
+  export DATASET_ROOT="$HOME/datasets/$DATASET"
+  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
+  export PI05_PATH="$HOME/pi05_base"
+  ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
+  mkdir -p outputs/gpu
+  nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
+    --format=csv -l 30 > "outputs/gpu/$JOB_NAME.csv" &
+  # The job stays running while any child holds its output.
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+
+  card="$HOME/README_$JOB_NAME.md"
+  cat > "$card" <<EOF
+  ---
+  library_name: lerobot
+  pipeline_tag: robotics
+  base_model: lerobot/pi05_base
+  tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
+  ---
+
+  # pi0.5 fine-tuned on ${DATASET}
+
+  Fine-tuned from [lerobot/pi05_base](https://huggingface.co/lerobot/pi05_base)
+  with LeRobot 0.6.1 on the LeRobot dataset \`${DATASET}\`
+  (run \`${JOB_NAME}\`): the vision encoder frozen, the language model and
+  the action expert trained in float32. Its preprocessor crops
+  \`observation.images.side_cam\` to the pad before pi0.5 resizes it.
+  \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
+  saved one.
+
+  The training frames show mahjong tile faces adapted from
+  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
+  by Cangjie6, licensed under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  No endorsement by the source author is implied.
+  EOF
+
+  push() {  # push <local dir or card> <revision> <message>
+    uv run --no-dev python - "$HUB_REPO" "$1" "$2" "$3" <<'PY'
+  import sys
+  from pathlib import Path
+
+  from huggingface_hub import HfApi
+
+  repo, src, revision, message = sys.argv[1:]
+  api = HfApi()
+  api.create_repo(repo, private=True, exist_ok=True)
+  if revision != "main":
+      api.create_branch(repo, branch=revision, exist_ok=True)
+  if Path(src).is_dir():
+      api.upload_folder(
+          repo_id=repo, folder_path=src, revision=revision, commit_message=message
+      )
+  else:
+      api.upload_file(
+          path_or_fileobj=src, path_in_repo="README.md", repo_id=repo,
+          revision=revision, commit_message=message,
+      )
+  PY
+  }
+  # Pushes each checkpoint lerobot has finished saving: checkpoints/last
+  # moves to a step only once its directory is complete.
+  push_ckpts() {
+    [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ] || return 0
+    local last
+    last=$(basename "$(readlink -f "$ckpts/last")")
+    for dir in "$ckpts"/[0-9]*; do
+      local step
+      step=$(basename "$dir")
+      [ "$step" -le "$last" ] && [ ! -e "$dir/.pushed" ] || continue
+      push "$dir/pretrained_model" "step-$step" "$JOB_NAME step $step" \
+        && touch "$dir/.pushed"
+    done
+  }
+
+  if [ -n "$HUB_REPO" ]; then
+    push "$card" main "Card for $JOB_NAME" || exit 1
+  fi
+
+  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
+  scripts/train_lerobot.sh "$POLICY" \
+    --wandb.enable=true \
+    --wandb.disable_artifact=true \
+    --num_workers=8 \
+    $TRAIN_ARGS &
+  train_pid=$!
+  while kill -0 "$train_pid" 2>/dev/null; do
+    push_ckpts
+    sleep 120
+  done
+  wait "$train_pid"
+  train_rc=$?
+  push_ckpts
+  if [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ]; then
+    last=$(readlink -f "$ckpts/last")
+    push "$last/pretrained_model" main "$JOB_NAME step $(basename "$last")" \
+      || train_rc=1
+  fi
+  exit $train_rc

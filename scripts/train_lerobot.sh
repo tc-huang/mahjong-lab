@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Train a LeRobot policy (ACT, PI0 or SmolVLA) on a local LeRobot v3 dataset with
-# lerobot-train. Arguments after the policy name are passed to lerobot-train
+# Train a LeRobot policy (ACT, PI0, PI0.5 or SmolVLA) on a local LeRobot v3
+# dataset with lerobot-train. Arguments after the policy name are passed to lerobot-train
 # after the presets below, so they override them.
 #
 # Usage:
-#   scripts/train_lerobot.sh {act|pi0|smolvla} [lerobot-train args...]
+#   scripts/train_lerobot.sh {act|pi0|pi05|smolvla} [lerobot-train args...]
 #
 # Environment:
 #   DATASET_ROOT     LeRobot dataset directory
@@ -18,8 +18,11 @@
 #                    pretrained_model to train on from it (default:
 #                    lerobot/smolvla_base). lerobot-train reads the first
 #                    --policy.path only, so a later one cannot override it.
-#   HF_TOKEN         PI0 only: Hugging Face token whose account has accepted
-#                    the google/paligemma-3b-pt-224 license (tokenizer).
+#   PI05_PATH        PI0.5 only: checkpoint to fine-tune from, weights and
+#                    processors (default: lerobot/pi05_base)
+#   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
+#                    accepted the google/paligemma-3b-pt-224 license
+#                    (tokenizer).
 
 set -euo pipefail
 
@@ -31,7 +34,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 main() {
@@ -78,6 +81,32 @@ main() {
         --steps=20000
       )
       ;;
+    pi05)
+      # Fine-tune with the vision encoder frozen and the language model and
+      # action expert trained. float32, the config's default, keeps every
+      # weight in fp32: with bfloat16, LeRobot 0.6.1 stores Gemma and the
+      # expert in bf16, which rounds away most AdamW updates at pi0.5's
+      # learning rate. compile_model also turns on TF32 matmuls. On an RTX PRO
+      # 6000 (96 GB), batch 16 peaks at 72 GB and keeps the GPU busy at 1.22
+      # s/step; batch 32 runs out of memory in the compiled backward. 12,000
+      # steps, about 4.1 hours there, see 192,000 samples, 2.5 epochs of
+      # ReachRandom's 1,000 episodes, with the cosine decay over all of them.
+      # The processors come from PI05_PATH too, so a copy of pi05_base whose
+      # policy_preprocessor.json crops a camera trains, and later evaluates,
+      # on the crop (skypilot/train_pi05.yaml).
+      preset=(
+        --policy.type=pi05
+        --policy.pretrained_path="${PI05_PATH:-lerobot/pi05_base}"
+        --policy.freeze_vision_encoder=true
+        --policy.gradient_checkpointing=true
+        --policy.compile_model=true
+        --policy.compile_mode=default
+        --policy.scheduler_decay_steps=12000
+        --batch_size=16
+        --steps=12000
+        --save_freq=4000
+      )
+      ;;
     smolvla)
       # Fine-tune from smolvla_base with LeRobot's SmolVLA defaults (the VLM
       # frozen, only the action expert trained, images padded to 512 x 512),
@@ -93,7 +122,7 @@ main() {
       )
       ;;
     *)
-      err "unknown policy: ${policy} (expected act or pi0)"
+      err "unknown policy: ${policy} (expected act, pi0, pi05 or smolvla)"
       usage
       exit 2
       ;;
