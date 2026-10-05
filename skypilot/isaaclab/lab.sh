@@ -9,7 +9,7 @@
 #   skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
 #   skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
 #   skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
-#   skypilot/isaaclab/lab.sh eval <pretrained_model> <task> [serve args]
+#   skypilot/isaaclab/lab.sh eval <pretrained_model|hf:repo[@rev]> <task> [args]
 #                                    lerobot-eval on the VNC display, pull results
 #   skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
 #   skypilot/isaaclab/lab.sh push <local dir> <remote dir>
@@ -192,6 +192,33 @@ push() {
   rsync -avz "${local_dir%/}/" "${CLUSTER}:sky_workdir/${remote%/}/"
 }
 
+# hf:<user>/<repo>[@<revision>]: the pod downloads that checkpoint from the
+# Hugging Face Hub to outputs/hub/<user>/<repo>/<revision>, much faster than
+# pulling it to this machine and pushing it up, and the path is echoed.
+# HF_TOKEN, for a private repo, goes from .env to the pod on stdin, so it
+# stays off the command line.
+hub_checkpoint() {
+  local ref="${1#hf:}" repo revision=main token
+  repo="${ref%%@*}"
+  [[ "${ref}" == *@* ]] && revision="${ref#*@}"
+  if [[ ! "${repo}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
+    ! "${revision}" =~ ^[A-Za-z0-9_./-]+$ ]]; then
+    err "Expected hf:<user>/<repo>[@<revision>], got $1"
+    exit 1
+  fi
+  local dir="outputs/hub/${repo}/${revision}"
+  token="$(grep -E '^HF_TOKEN=' .env 2>/dev/null | tail -n 1 | cut -d= -f2- |
+    tr -d "\"'" || true)"
+  err "Downloading ${repo}@${revision} on ${CLUSTER} to ${dir}"
+  # shellcheck disable=SC2029
+  printf '%s\n' "${token}" | ssh "${CLUSTER}" "read -r HF_TOKEN; \
+    if [ -n \"\$HF_TOKEN\" ]; then export HF_TOKEN; else unset HF_TOKEN; fi; \
+    cd sky_workdir && ~/.local/bin/uv run --frozen --no-dev python -c \
+    \"from huggingface_hub import snapshot_download; \
+snapshot_download('${repo}', revision='${revision}', local_dir='${dir}')\"" >&2
+  echo "${dir}"
+}
+
 # Evaluate a LeRobot checkpoint on a task: serve.py runs the task on the VNC
 # display, with Kit's viewport on env_0 (or headless with --viz none), and
 # runs lerobot-eval against it in the repository's uv environment. The
@@ -201,13 +228,16 @@ eval_policy() {
   [[ $# -ge 2 ]] || usage
   local checkpoint="${1%/}" task="$2"
   shift 2
-  if [[ "${checkpoint}" == /* || ! -f "${checkpoint}/config.json" ]]; then
-    err "Expected a pretrained_model directory relative to the repository root."
+  if [[ "${checkpoint}" == hf:* ]]; then
+    checkpoint="$(hub_checkpoint "${checkpoint}")"
+  elif [[ "${checkpoint}" == /* || ! -f "${checkpoint}/config.json" ]]; then
+    err "Expected a pretrained_model directory relative to the repository root,"
+    err "or hf:<user>/<repo>[@<revision>]."
     exit 1
   fi
   local out
   out="outputs/eval/${task}_$(date -u +%Y%m%d_%H%M%S)"
-  push "${checkpoint}" "${checkpoint}"
+  [[ "${checkpoint}" == outputs/hub/* ]] || push "${checkpoint}" "${checkpoint}"
   # Kit's viewport on the VNC display, recorded to <out>/viewport for smooth
   # playback, unless the arguments pick a --viz; --viz none runs headless,
   # which is faster.
