@@ -4,9 +4,16 @@ English | [繁體中文](README_zh_hant.md)
 
 SkyPilot tasks for cloud GPUs, launched from the repository root with the
 SkyPilot CLI of the root uv project. Set it up once as in
-[Test on cloud GPUs](../README.md#test-on-cloud-gpus-with-skypilot). Every task
-reads its secrets from `.env` at the repository root through
-`--secret-file .env`, and tears its cluster down after it goes idle.
+[Test on cloud GPUs](../README.md#test-on-cloud-gpus-with-skypilot). Launch the
+training tasks with `skypilot/launch.sh`: it passes, by name with `--secret`,
+only the keys a task lists under `secrets:` with the value `null`, each taken
+from the shell, else from `.env` at the repository root, else, for
+`WANDB_API_KEY`, from the `uv run wandb login` entry in `~/.netrc`. Do not use
+`--secret-file .env` for them: it sends every key in `.env`, and with the
+Isaac Lab image's `SKYPILOT_DOCKER_PASSWORD` there SkyPilot asks for the
+registry server and user too and refuses to launch. `isaaclab/lab.sh` still
+launches the Isaac Lab tasks with `--secret-file .env`. Every task tears its
+cluster down after it goes idle.
 
 Only RunPod works today. Some tasks also list vast.ai GPUs, but Vast does not
 work with SkyPilot 0.13, so those candidates fail and the launch fails over to
@@ -17,18 +24,37 @@ RunPod; see [isaac](isaac/README.md#limits).
 These sync the repository as the workdir and run `uv sync` on a stock VM.
 Their Vast candidates (RTX 3090/4090/5090, L40S and more) fail over as above.
 
-| Task             | Runs                                                                  | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                                           |
-| ---------------- | --------------------------------------------------------------------- | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `train.yaml`     | `src/train.py +experiment=$EXP`                                       | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](../README.md#train-an-experiment)                         |
-| `train_act.yaml` | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101) | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi0.yaml` | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101) | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `dev.yaml`       | nothing; drive it with `sky exec dev` or `ssh dev`                    | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](../README.md#run-your-own-code-on-a-dev-cluster)                  |
+| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                                           |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------------------- |
+| `train.yaml`      | `src/train.py +experiment=$EXP`                                          | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](../README.md#train-an-experiment)                         |
+| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                                                      |
+| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](../README.md#run-your-own-code-on-a-dev-cluster)                  |
 
 `EXP` picks `conf/experiment/<EXP>.yaml`. It has no default, so a launch
 without it fails before any VM is provisioned:
 
 ```
-sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
+skypilot/launch.sh --env EXP=E001-R001 -r skypilot/train.yaml
+```
+
+### Train pi0.5
+
+`train_pi05.yaml` fine-tunes pi0.5 from `lerobot/pi05_base`: the vision
+encoder frozen, the language model and action expert trained in float32,
+compiled, batch 16 for 12,000 steps on an RTX PRO 6000 (96 GB), about 4.6
+hours and $10. Its setup adds a step to `pi05_base`'s
+`policy_preprocessor.json` that crops `side_cam` to the pad, so training,
+evaluation and the instruction probe all see the same crop. Each checkpoint's
+`pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
+the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`
+pushes nothing. The run and its evaluation are recorded in
+[experiments/mahjong](../experiments/mahjong/README_zh_hant.md#23-pi05-的完整流程).
+
+```sh
+skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+  --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
 ## Isaac Sim and Isaac Lab (private image)

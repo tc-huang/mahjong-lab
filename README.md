@@ -125,12 +125,12 @@ uv run pytest
 
 ### Train an experiment
 
-`EXP` selects `conf/experiment/<EXP>.yaml`. `.env` must define
-`WANDB_API_KEY`. See [skypilot/README.md](skypilot/README.md) and
+`EXP` selects `conf/experiment/<EXP>.yaml`. It needs `WANDB_API_KEY`. See
+[skypilot/README.md](skypilot/README.md) and
 [conf/experiment/README.md](conf/experiment/README.md).
 
 ```sh
-sky launch --secret-file .env --env EXP=E001-R001 -r skypilot/train.yaml
+skypilot/launch.sh --env EXP=E001-R001 -r skypilot/train.yaml
 ```
 
 ### Train LeRobot ACT or PI0 on the SO-101 dataset
@@ -173,20 +173,15 @@ tasks need `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
 `TRAIN_ARGS`, and `DATASET` picks another directory under `dataset/`.
 
 ```sh
-sky launch --secret-file .env -r skypilot/train_act.yaml
-sky launch --secret-file .env --env DATASET=mahjong_isaac/tray_round -r skypilot/train_act.yaml
-sky launch --secret-file .env --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+skypilot/launch.sh -r skypilot/train_act.yaml
+skypilot/launch.sh --env DATASET=mahjong_isaac/tray_round -r skypilot/train_act.yaml
+skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
 ```
 
-`--secret-file .env` sends every key in `.env` to the pod, the GHCR token for
-the Isaac Lab tasks too. To send only the wandb key, take it from the
-`uv run wandb login` credentials in `~/.netrc` and pass `--secret` instead:
-
-```sh
-export WANDB_API_KEY=$(uv run python -c \
-  "import netrc; print(netrc.netrc().authenticators('api.wandb.ai')[2])")
-sky launch --secret WANDB_API_KEY -r skypilot/train_act.yaml
-```
+`skypilot/launch.sh` sends only the secrets a task asks for, each from the
+shell, `.env`, or, for the wandb key, the `uv run wandb login` credentials in
+`~/.netrc`. `--secret-file .env` would send every key in `.env`, the GHCR
+token for the Isaac Lab tasks too; see [skypilot](skypilot/README.md).
 
 Clusters tear down after they go idle, so the wandb artifact is the only copy
 of a cloud checkpoint. It holds the whole last checkpoint, `pretrained_model`

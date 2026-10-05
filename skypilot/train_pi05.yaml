@@ -1,12 +1,11 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a local LeRobot dataset with
 # scripts/train_lerobot.sh, and push each checkpoint to the Hugging Face Hub.
-#   WANDB_API_KEY=... sky launch -c pi05-reach --secret-file .env \
-#     --secret WANDB_API_KEY -i 60 --down skypilot/train_pi05.yaml \
+#   skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 #     --env HUB_REPO=tc-huang/<model repo>
 # DATASET is a directory under dataset/ (default: ReachRandom, 1,000 episodes).
-# .env must define HF_TOKEN for an account that has accepted the
-# google/paligemma-3b-pt-224 license (the tokenizer) and, with HUB_REPO, that
-# can write that repo.
+# skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
+# account that has accepted the google/paligemma-3b-pt-224 license (the
+# tokenizer) and, with HUB_REPO, that can write that repo.
 #
 # setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
 # side_cam is cropped to the pad, the box from experiments/mahjong (camera
