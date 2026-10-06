@@ -1,1 +1,4 @@
-"""The mahjong tasks, imported by Isaac Lab through the isaaclab.tasks entry point."""
+"""The mahjong tasks, imported by Isaac Lab through the isaaclab.tasks entry
+point; importing them registers every task with gymnasium."""
+
+from env.mahjong.tasks.reach.config import so101  # noqa: F401

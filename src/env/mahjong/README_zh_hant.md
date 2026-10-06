@@ -19,15 +19,19 @@
 
 ## Task
 
-| 項目     | 決定                                                                                 |
-| -------- | ------------------------------------------------------------------------------------ |
-| Task ID  | `Mahjong-Reach{N}-SO101-v1`，N 是墊子上的牌數，每個 N 註冊一個 ID                    |
-| N 的範圍 | 1 到 17：台灣麻將一副胡牌（五組面子加一對）的張數，也是莊家起手的張數                |
-| 目標     | 夾爪固定側的尖點停在指令點名的牌的牌面上                                             |
-| 指令     | `Point at the {name} tile.`，例如 "Point at the Two Dots tile."                      |
-| 時限     | 30 s                                                                                 |
-| 控制頻率 | 30 Hz，和 LeRobot 0.6.1 錄資料與跑 policy 的預設 fps 相同；物理 210 Hz，decimation 7 |
-| 動作     | 六個關節的絕對位置目標，順序 `shoulder_pan` 到 `gripper`                             |
+| 項目                  | 決定                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task ID               | `Mahjong-Reach{N}-SO101-v1`，N 是墊子上的牌數，每個 N 註冊一個 ID                                                            |
+| N 的範圍              | 1 到 17：台灣麻將一副胡牌（五組面子加一對）的張數，也是莊家起手的張數                                                        |
+| 目標                  | 夾爪固定側的尖點停在指令點名的牌的牌面上                                                                                     |
+| 指令                  | `Point at the {name} tile.`，例如 "Point at the Two Dots tile."                                                              |
+| 時限                  | 30 s                                                                                                                         |
+| 起始姿勢              | 0°、-90°、90°、0°、0°、0°                                                                                                    | 決定 | 擁有者選的整數角度，`assets/__init__.py` 的 `SO101_REST_DEG`。`elbow_flex` 的 90° 是放寬後的範圍極限：這隻手臂的網格到 90.5° 前臂才碰到上臂（`assets/robots/so_follower/README.md` 的 Joint ranges）。2026-10-07 Docker 實測：PD 維持 1 s，每個關節都在 0.2° 內，最低點離燈箱底板 27 mm，手肘前後的零件不重疊 |
+| 沒有指定 base seed 時 | 0                                                                                                                            | 決定 | 訓練的 seed 範圍從 0 開始；不傳 seed 的指令（例如 `zero_agent`）也可重現                                                                                                                                                                                                                                      |
+| `images` 的格式       | 相機給的 uint8                                                                                                               | 決定 | 和實機相機、LeRobot 錄的資料相同，正規化交給 policy                                                                                                                                                                                                                                                           |
+| 控制頻率              | 30 Hz，和 LeRobot 0.6.1 錄資料與跑 policy 的預設 fps 相同；物理 210 Hz，decimation 7                                         |
+| 動作                  | 六個關節的絕對位置目標，順序 `shoulder_pan` 到 `gripper`                                                                     |
+| 起始姿勢              | 每回合從休息姿勢開始：`shoulder_pan` 到 `gripper` 依序 0°、-90°、90°、0°、0°、0°，上臂往後仰、前臂折疊在上方，腕部和夾爪朝前 |
 
 ### 成功與失敗
 
@@ -45,7 +49,7 @@
 | 逾時     | 30 s 內沒有成功或失敗                                                                                             |
 | 同時發生 | 同一步裡成功和推動或停錯牌同時成立，算失敗                                                                        |
 
-位移從牌擺好、穩定之後開始算。看牌面的四個角而不只看中心，牌被碰到一角而原地轉動也算推動。
+位移從擺下的位置算起：牌落定時移動的 0.05 到 0.11 mm（第 9 階段實測）算在 1 mm 內，不另外等它穩定。看牌面的四個角而不只看中心，牌被碰到一角而原地轉動也算推動。
 
 ### 擺牌
 
@@ -60,7 +64,7 @@
 | 搆得到   | 牌的四個角離 shoulder_pan 軸都不超過 `reach.json` 的半徑（0.3196 m）。`tools/check_reach.py` 量出這個半徑內墊子上每個 1 mm 格點都搆得到（高度在牌面上，夾爪不低於尖點）；墊子或手臂改了要重量 |
 | 方向     | 牌面朝上，yaw 在 360° 內均勻                                                                                                                                                                  |
 | 順序     | 先抽目標牌和它的位置，再依序抽干擾牌；同一個 seed 在任何 N 下，目標的牌面和位置都相同                                                                                                         |
-| Seed     | 每回合的亂數流是 numpy 對（base seed、env 編號、回合序號）的 `SeedSequence`，寫進 `extras`；訓練用 0 到 999,999，評估從 1,000,000 開始                                                        |
+| Seed     | 每回合的亂數流是 numpy 對（base seed、env 編號、回合序號）的 `SeedSequence`，寫進 `extras`；訓練用 0 到 999,999，評估從 1,000,000 開始；沒有指定 base seed 時用 0                             |
 
 ### 牌名
 
@@ -80,14 +84,14 @@
 
 ### 觀測
 
-| 組別     | 內容                                                                |
-| -------- | ------------------------------------------------------------------- |
-| `policy` | 六個關節角度                                                        |
-| `images` | `side_cam`、`gripper_cam`，RGB，640 × 480；`top_cam` 位置定案後加入 |
-| `task`   | 目標牌面的編號                                                      |
-| `extras` | `instruction`（指令字串）、每回合的 seed、成功與失敗的細節          |
+| 組別     | 內容                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `policy` | 六個關節角度                                                                                                                |
+| `images` | `side_cam`、`gripper_cam`，RGB，640 × 480，相機給的 uint8，和 LeRobot 錄的一樣，正規化交給 policy；`top_cam` 位置定案後加入 |
+| `task`   | 目標牌面的編號，`faces()` 的順序，0 到 41                                                                                   |
+| `extras` | `instruction`（每個 env 的指令字串）、`episode`（每個 env 的 base seed、env 編號、回合序號）                                |
 
-gym 的觀測不能放字串，所以指令放在 `extras`。
+gym 的觀測不能放字串，所以指令放在 `extras`。成功與失敗各是一個 termination term（`success`、`pushed`、`wrong_tile`、`time_out`），由 `termination_manager` 查。
 
 ## 場景
 
@@ -164,6 +168,7 @@ tests/
   test_mahjong_registration.py  test_mahjong_isolation.py  test_mahjong_faces.py
   test_mahjong_reach_sampling.py  test_mahjong_reach_success.py
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
+  test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
 ```
 
 測試照 repo 的慣例直接放在 `tests/`，加上 `mahjong_` 前綴。`test_mahjong_isolation.py` 在乾淨的子行程 import 純邏輯模組，檢查 `isaaclab`、`isaacsim`、`pxr`、`newton`、`warp`、`env.lightbox` 都不在 `sys.modules` 裡。
@@ -288,20 +293,20 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 本機 Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab、Newton MuJoCo-Warp      |
 | 雲端 PhysX                                 | 最後驗收時才用，會計費，先確認費用 |
 
-| #   | 階段                           | 檔案                                                                                      | 驗證                                                                                                                                                                                                            |
-| --- | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                               |
-| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                          | uv pytest                                                                                                                                                                                                       |
-| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`            | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                    |
-| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                                        | uv pytest                                                                                                                                                                                                       |
-| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                 | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                            |
-| 6   | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json` | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                             |
-| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限              | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                      |
-| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                           | uv pytest                                                                                                                                                                                                       |
-| 9   | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                   | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖 |
-| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_registration.py`                       | uv：註冊測試；Docker：`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`                                                                                                                |
-| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                            | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                                                                                                    |
-| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                            | pre-commit                                                                                                                                                                                                      |
+| #   | 階段                           | 檔案                                                                                                     | 驗證                                                                                                                                                                                                                            |
+| --- | ------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                               | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                                               |
+| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                                         | uv pytest                                                                                                                                                                                                                       |
+| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`                           | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                                    |
+| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                                                       | uv pytest                                                                                                                                                                                                                       |
+| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                                | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                                            |
+| 6   | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json`                | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                                             |
+| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限                             | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                                      |
+| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                                          | uv pytest                                                                                                                                                                                                                       |
+| 9   | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                  | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
+| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py` | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
+| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                                                                                                                    |
+| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                                           | pre-commit                                                                                                                                                                                                                      |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。驗收通過後，另一個 commit 刪除 v0。
 

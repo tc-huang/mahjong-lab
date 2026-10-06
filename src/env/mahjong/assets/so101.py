@@ -9,13 +9,15 @@ joint friction is a unitless PhysX coefficient; nor do the firmware's rate
 limit and command delay.
 """
 
+import math
+
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
 from isaaclab_newton.sim.schemas import NewtonArticulationCfg
 from isaaclab_physx.sim.schemas import PhysxArticulationCfg
 
-from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_layout
 
 SERVO = read_layout().arm_servo
@@ -42,7 +44,7 @@ SO101_CFG = ArticulationCfg(
         ],
     ),
     init_state=ArticulationCfg.InitialStateCfg(
-        joint_pos=dict.fromkeys(SO101_JOINTS, 0.0)
+        joint_pos={j: math.radians(SO101_REST_DEG[j]) for j in SO101_JOINTS}
     ),
     actuators={
         "servos": ImplicitActuatorCfg(
@@ -61,4 +63,4 @@ SO101_CFG = ArticulationCfg(
         ),
     },
 )
-"""The arm at its zero pose; a scene places it with init_state.pos."""
+"""The arm at its rest pose; a scene places it with init_state.pos."""
