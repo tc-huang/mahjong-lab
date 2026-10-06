@@ -1,11 +1,13 @@
 """side_cam: a Logitech C920 beside the pad's left edge, as a camera only.
 
-Its lens is 30 cm above the box floor, facing the right wall square and
-looking down 54 degrees at the pad; a tile on the pad spans about 46 px.
-Position and aim are offsets from where the shoulder_pan axis meets the
-table. The vertical field of view is the real C920's at 640 x 480,
-calibrated with scripts/real/calibrate_camera.py (fy 619.4 px); its
-distortion and off-centre principal point are not modelled.
+Its lens is 30 cm above the box floor, within the owner's 35 cm limit,
+facing the right wall square and looking down 54 degrees at the pad: as
+close as it gets with the pad, a tray and a rack all in frame, where a tile
+spans about 46 px. Position and aim are offsets from where the shoulder_pan
+axis meets the table. The focal length is Logitech's; the vertical field of
+view is the real C920's at 640 x 480, calibrated with
+scripts/real/calibrate_camera.py (fy 619.4 px). Its distortion and
+off-centre principal point are not modelled.
 """
 
 import math
@@ -13,7 +15,9 @@ import math
 from pxr import Gf, UsdGeom
 
 RESOLUTION = (640, 480)
-CLIPPING_RANGE = (0.01, 10.0)
+# Isaac Lab's PinholeCameraCfg default. Authored, since a USD camera's own
+# default near plane, 1 m, would clip the whole box.
+CLIPPING_RANGE = (0.01, 1e6)
 FOCAL_LENGTH = 3.67
 VERTICAL_FOV_DEG = 42.36
 POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.22, 0.24, 0.30)

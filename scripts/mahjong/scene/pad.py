@@ -4,9 +4,11 @@ from pxr import Gf, UsdGeom
 
 from .usd import add_box, add_hidden_collider, define_material
 
-# A4 landscape: the long side runs along y, facing the arm.
+# The real pad: A4 landscape, the long side along y, facing the arm; 2 mm.
 SIZE = (0.210, 0.297, 0.002)
+# Black foam: color and roughness are estimates, not measured.
 FOAM_SRGB = (0.08, 0.08, 0.08)
+FOAM_ROUGHNESS = 0.95
 # The pad's center, straight out from the shoulder_pan axis: v0's 0.2324 m
 # rounded toward the arm, which has to reach the far corners. v0's trays
 # still fit between the arm and the pad, with 2.6 mm to spare.
@@ -25,7 +27,7 @@ def add_pad(stage, path, center: Gf.Vec3d) -> None:
     """The pad with its underside centered at center, and its backing."""
     pad = UsdGeom.Xform.Define(stage, path)
     pad.AddTranslateOp().Set(center)
-    foam = define_material(stage, f"{path}/Looks/Foam", FOAM_SRGB, 0.95)
+    foam = define_material(stage, f"{path}/Looks/Foam", FOAM_SRGB, FOAM_ROUGHNESS)
     sx, sy, sz = SIZE
     add_box(
         stage,

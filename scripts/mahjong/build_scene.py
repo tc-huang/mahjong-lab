@@ -4,7 +4,7 @@
 # ///
 """Build the v1 mahjong scene's assets into assets/scenes/mahjong.
 
-- env.usda: the stand, the light box with its tube, the foam pad and
+- env.usda: the light box with its tube, the foam pad and
   side_cam; no arm, tiles, physics scene or room light, which Isaac Lab
   spawns or sets.
 - so101.usda: the arm, without the jaws' provisional friction.
@@ -31,7 +31,6 @@ ENV_ROOT = "Env"
 
 def build_env(placements: dict) -> None:
     stage = new_stage(OUT_DIR / "env.usda", ENV_ROOT)
-    light_box.add_stand(stage, f"/{ENV_ROOT}/Stand", f"/{ENV_ROOT}/Looks")
     light_box.add_light_box(stage, f"/{ENV_ROOT}/LightBox")
     pad.add_pad(stage, f"/{ENV_ROOT}/FoamPad", placements["pad_center"])
     side_camera.add_side_camera(stage, f"/{ENV_ROOT}/side_cam", placements["side_cam"])
@@ -60,7 +59,7 @@ def layout(so101, placements: dict) -> dict:
     wrist = arm.wrist_camera(so101)
     width, height = side_camera.RESOLUTION
     return {
-        "frame": "origin on the floor under the stand's center; +z up; "
+        "frame": "origin under the center of the box's base board; +z up; "
         "+x from the box's open front toward its back wall",
         "env_usd": "env.usda",
         "arm_usd": "so101.usda",

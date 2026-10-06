@@ -1,8 +1,9 @@
-"""The stand, the open-front light box on it, and the tube light inside.
+"""The open-front light box and the tube light inside it.
 
 Modeled on NVIDIA's Sim-to-Real-SO-101-Workshop scene. The frame has its
-origin on the floor under the stand's center, +z up, +x from the open front
-toward the back wall, and the box's long side along y.
+origin under the center of the box's base board, +z up, +x from the open
+front toward the back wall, and the box's long side along y. Where each value
+comes from: src/env/mahjong/README_zh_hant.md, "參數來源".
 """
 
 import itertools
@@ -12,24 +13,29 @@ from pxr import Gf, UsdGeom, UsdLux, UsdPhysics, UsdShade
 
 from .usd import add_box, define_material
 
+# Measured on the real box.
 LENGTH = 0.90
 DEPTH = 0.55
 HEIGHT = 0.61
 BOARD = 0.005
-STAND_HEIGHT = 0.60
-TABLE_TOP = STAND_HEIGHT + BOARD
-ROOF_TOP = STAND_HEIGHT + HEIGHT
+TABLE_TOP = BOARD
+ROOF_TOP = HEIGHT
 
-# Rigid white polypropylene board. The color and satin roughness are estimates;
-# 1.49 is the usual refractive index quoted for PP.
+# Rigid white polypropylene. Color and roughness are estimates, not measured;
+# 1.49 is the refractive index usually quoted for PP.
 PP_SRGB = (0.94, 0.94, 0.93)
 PP_ROUGHNESS = 0.4
 PP_IOR = 1.49
-STAND_SRGB = (0.45, 0.45, 0.45)
+# The tube's black housing and white diffuser: estimates, not measured. The
+# diffuser glows so that it looks lit; the RectLight does the lighting.
 HOUSING_SRGB = (0.10, 0.10, 0.10)
+HOUSING_ROUGHNESS = 0.6
+DIFFUSER_SRGB = (1.0, 1.0, 1.0)
+DIFFUSER_ROUGHNESS = 0.8
+DIFFUSER_EMISSIVE = (1.0, 1.0, 1.0)
 
-# Ulanzi UA20 (L110): 3 ft, 20 W, 2820 lux at 0.5 m and 6500 K, 2700-6500 K,
-# as given by the owner. The diameter is estimated from Ulanzi's product photo.
+# Ulanzi UA20 (L110): length, illuminance, CCT range and power as given by the
+# owner and Ulanzi's listing; the diameter is estimated from its product photo.
 TUBE = {
     "model": "Ulanzi UA20 Portable Air Tube Light (L110)",
     "length_m": 0.90,
@@ -44,26 +50,11 @@ TUBE_CCT = 6500.0
 TUBE_SEGMENTS = 32
 
 
-def add_stand(stage, path, looks):
-    """The cube the box stands on, of the box's footprint; its material goes
-    under looks."""
-    grey = define_material(stage, f"{looks}/Stand", STAND_SRGB, 0.8)
-    add_box(
-        stage,
-        path,
-        (-DEPTH / 2, -LENGTH / 2, 0.0),
-        (DEPTH / 2, LENGTH / 2, STAND_HEIGHT),
-        grey,
-        collide=True,
-    )
-
-
 def add_light_box(stage, path):
     """Five white boards, open at the front, and the tube along the middle of
     the top. Every board collides, the top too, so that tiles can be laid on
     it."""
-    box = UsdGeom.Xform.Define(stage, path)
-    box.AddTranslateOp().Set(Gf.Vec3d(0, 0, STAND_HEIGHT))
+    UsdGeom.Xform.Define(stage, path)
     pp = define_material(
         stage, f"{path}/Looks/WhitePP", PP_SRGB, PP_ROUGHNESS, ior=PP_IOR
     )
@@ -93,9 +84,15 @@ def add_tube_light(stage, path, center, length):
     radius = TUBE["diameter_m"] / 2
     tube = UsdGeom.Xform.Define(stage, path)
     tube.AddTranslateOp().Set(Gf.Vec3d(*center))
-    housing = define_material(stage, f"{path}/Looks/Housing", HOUSING_SRGB, 0.6)
+    housing = define_material(
+        stage, f"{path}/Looks/Housing", HOUSING_SRGB, HOUSING_ROUGHNESS
+    )
     diffuser = define_material(
-        stage, f"{path}/Looks/Diffuser", (1.0, 1.0, 1.0), 0.8, emissive=(1.0, 1.0, 1.0)
+        stage,
+        f"{path}/Looks/Diffuser",
+        DIFFUSER_SRGB,
+        DIFFUSER_ROUGHNESS,
+        emissive=DIFFUSER_EMISSIVE,
     )
     _add_half_tube(stage, f"{path}/Housing", radius, length, 0.0, housing)
     _add_half_tube(stage, f"{path}/Diffuser", radius, length, math.pi, diffuser)

@@ -3,8 +3,9 @@ writes it to layout.json.
 
 Isaac Lab builds its configs before it starts, when pxr cannot be imported,
 so the geometry they need comes from this file rather than from the USD.
-Positions are in meters in the scene's frame: origin on the floor under the
-stand's center, +z up, +x from the box's open front toward its back wall.
+Positions are in meters in the scene's frame: origin under the center of
+the box's base board, +z up, +x from the box's open front toward its back
+wall.
 """
 
 import json
