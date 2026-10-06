@@ -210,9 +210,14 @@ def test_gripper_cam_rides_the_gripper(settled):
         pos, rot = gripper_pose(settled)
         return np.einsum("nji,nj->ni", rot, cam.data.pos_w.torch.cpu().numpy() - pos)
 
-    drive_arm(settled, random_q(1))
+    # Two poses that touch nothing, so the steps add no contacts: the rest
+    # pose, and the zero pose, the arm level 23 cm over the pad.
+    robot = settled.scene["robot"]
+    ids = [robot.joint_names.index(j) for j in SO101_JOINTS]
+    rest = robot.data.default_joint_pos.torch[:, ids].cpu().numpy()
+    drive_arm(settled, rest)
     before = in_gripper()
-    drive_arm(settled, random_q(2))
+    drive_arm(settled, np.zeros_like(rest))
     after = in_gripper()
 
     assert np.abs(after - before).max() < FLOAT_TOLERANCE

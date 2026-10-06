@@ -236,6 +236,8 @@ q_goal = q_want + g(q_want) / kp + b · q̇_want / kp
 
 第二項抵消重力，靜止時實際角度就落在 `q_want`；第三項抵消移動時的阻尼拖累。g(q) 用手臂的動力學模型（各連桿的質量與質心），以遞迴牛頓-尤拉法計算，也就是 MuJoCo 的 `mj_rne`。v0 的 `ServoFeedforward` 這樣做，零點維持在 0.08 mm 內，移動中每個關節約差 1°。
 
+v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手臂 USD 建出 MuJoCo 模型，kp 和阻尼也從那裡讀，和 Isaac Lab 驅動器用的 `layout.json` 同一個來源。2026-10-07 在 Docker（Newton，CPU）實測，`Sampler` 抽出的 6 個目標牌上方 4.5 mm，維持 1.5 s：不補償時尖點最多偏 11.5 mm，往下掉 2.7 到 9.6 mm，`shoulder_lift` 少 1.95°、`elbow_flex` 少 0.88°；加上前饋後最多偏 0.002 mm。`tests/test_mahjong_feedforward.py` 每次重驗：不補償要偏過高度下限的 1 mm，補償後要在 `IK_TOLERANCE`（0.1 mm）內。
+
 **補不掉的部分。** 前饋只補得了算得出來的力：
 
 - 庫倫摩擦：實機約 0.2 N·m，0.2 / 18.2 ≈ 0.6°，方向看手臂從哪邊轉過來，所以無法預先補；只算肩部，尖點就可能偏約 3 mm。Isaac Lab 的驅動器沒有這一項，模擬裡不會出現。
@@ -293,6 +295,7 @@ src/env/mahjong/
   scripted/
     __init__.py
     kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
+    feedforward.py                     # servo goals that add the gravity and damping loads back
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -324,6 +327,7 @@ tests/
   test_mahjong_registration.py         # the Isaac Lab half skips without it
   test_mahjong_so101.py                # Isaac Lab only: the arm's config
   test_mahjong_check_reach.py          # Isaac Lab only: reach.json still holds
+  test_mahjong_feedforward.py          # Isaac Lab only: the tip holds its target with the feedforward
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
 ```
