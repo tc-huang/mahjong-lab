@@ -1,0 +1,197 @@
+"""Run in Isaac Lab's environment: the scene on Newton MuJoCo-Warp, on the
+CPU, two environments each with a reach episode of MAX_TILES laid out."""
+
+from dataclasses import dataclass
+
+import pytest
+
+pytest.importorskip("isaaclab_newton")
+
+import newton
+import numpy as np
+import torch
+import warp as wp
+from isaaclab.scene import InteractiveScene
+from isaaclab.sim import SimulationCfg, SimulationContext, build_simulation_context
+from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
+from isaaclab_newton.physics.newton_manager import NewtonManager
+from isaaclab_tasks.utils.hydra import resolve_presets
+from scipy.spatial.transform import Rotation
+
+from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.layout import read_layout, read_reach
+from env.mahjong.scene_cfg import (
+    PHYSICS_HZ,
+    MahjongSceneCfg,
+    PhysicsCfg,
+    tile_names,
+    tiles_cfg,
+)
+from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
+from env.mahjong.tasks.reach.spec import MAX_TILES, ReachSpec
+from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tools.check_reach import FLOAT_TOLERANCE, IK_TOLERANCE, Reach
+
+NUM_ENVS = 2
+SECONDS = 2
+SPEC = ReachSpec(num_tiles=MAX_TILES)
+PRESETS = ("newton_mjwarp",)
+
+
+@dataclass
+class Settled:
+    scene: InteractiveScene
+    sim: SimulationContext
+    laid: list[list[int]]
+    """Per environment, the indices of the tiles on the pad."""
+    shift: torch.Tensor
+    """(envs, tiles): each tile's largest corner shift [m]."""
+    constraints: int
+    """The most constraint rows an environment needed."""
+    contacts: float
+    """The most contacts an environment needed, on average."""
+
+
+def lay_out(scene: InteractiveScene) -> list[list[int]]:
+    """Each environment's episode, as reach events will lay it out."""
+    layout = read_layout()
+    tiles = scene["tiles"]
+    sampler = Sampler(SPEC, layout, read_reach())
+    laid = []
+    for env in range(NUM_ENVS):
+        free = tile_names(SPEC.copies_per_face)
+        ids, poses = [], []
+        for t in sampler.sample(episode_rng(0, env, 0)).tiles:
+            name = next(n for n in free if n.rsplit("_", 1)[0] == t.face_id)
+            free.remove(name)
+            ids.append(tiles.body_names.index(name))
+            pos = torch.tensor([*t.xy, layout.pad.top_z + layout.tile_size[2] / 2])
+            yaw = torch.tensor([t.yaw])
+            quat = quat_from_euler_xyz(torch.zeros(1), torch.zeros(1), yaw)[0]
+            poses.append(torch.cat([pos + scene.env_origins[env].cpu(), quat]))
+        tiles.write_body_pose_to_sim_index(
+            body_poses=torch.stack(poses)[None], body_ids=ids, env_ids=[env]
+        )
+        laid.append(ids)
+    return laid
+
+
+def corners(scene: InteractiveScene) -> torch.Tensor:
+    data = scene["tiles"].data
+    return face_corners(
+        data.body_link_pos_w.torch,
+        matrix_from_quat(data.body_link_quat_w.torch),
+        read_layout().tile_size,
+    )
+
+
+def pose_arm(settled: Settled, q: np.ndarray) -> None:
+    """Put the arm at joint positions q, (envs, joints), without stepping."""
+    robot = settled.scene["robot"]
+    robot.write_joint_position_to_sim_index(
+        position=torch.tensor(q, dtype=torch.float32),
+        joint_ids=[robot.joint_names.index(j) for j in SO101_JOINTS],
+    )
+    settled.sim.forward()
+    settled.scene.update(0.0)
+
+
+def random_q(seed: int) -> np.ndarray:
+    reach = Reach(read_layout(), batch=1)
+    rng = np.random.default_rng(seed)
+    return rng.uniform(reach.lower, reach.upper, (NUM_ENVS, len(SO101_JOINTS)))
+
+
+def gripper_pose(settled: Settled) -> tuple[np.ndarray, np.ndarray]:
+    robot = settled.scene["robot"]
+    gripper = robot.body_names.index("gripper")
+    pos = robot.data.body_link_pos_w.torch[:, gripper]
+    rot = matrix_from_quat(robot.data.body_link_quat_w.torch[:, gripper])
+    return pos.cpu().numpy(), rot.cpu().numpy()
+
+
+@pytest.fixture(scope="module")
+def settled():
+    """The scene after SECONDS of nothing touching the tiles."""
+    cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), PRESETS)
+    cfg.tiles = tiles_cfg(SPEC.copies_per_face)
+    sim_cfg = resolve_presets(
+        SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), PRESETS
+    )
+    with build_simulation_context(device="cpu", sim_cfg=sim_cfg) as sim:
+        scene = InteractiveScene(cfg)
+        sim.reset()
+        laid = lay_out(scene)
+        scene.update(0.0)
+        start = corners(scene)
+        data = NewtonManager._solver.mjw_data
+        constraints, contacts = 0, 0.0
+        for _ in range(SECONDS * PHYSICS_HZ):
+            scene.write_data_to_sim()
+            sim.step(render=False)
+            scene.update(1 / PHYSICS_HZ)
+            constraints = max(constraints, int(data.nefc.numpy().max()))
+            contacts = max(contacts, data.nacon.numpy()[0] / NUM_ENVS)
+        shift = (corners(scene) - start).norm(dim=-1).amax(dim=-1)
+        yield Settled(scene, sim, laid, shift, constraints, contacts)
+
+
+def test_the_episode_lies_on_the_pad(settled):
+    layout = read_layout()
+    z = settled.scene["tiles"].data.body_link_pos_w.torch[..., 2]
+    on_pad = layout.pad.top_z + layout.tile_size[2] / 2
+
+    for env, ids in enumerate(settled.laid):
+        assert (z[env, ids] - on_pad).abs().max() < SPEC.max_corner_shift_m
+
+
+def test_no_tile_moves_as_far_as_a_push(settled):
+    assert settled.shift.max() <= SPEC.max_corner_shift_m
+
+
+def test_the_solver_keeps_within_its_buffers(settled):
+    solver = PhysicsCfg().newton_mjwarp.solver_cfg
+
+    assert settled.constraints <= solver.njmax
+    assert settled.contacts <= solver.nconmax
+
+
+def test_the_jaw_tip_is_where_newtons_kinematics_put_it(settled):
+    reach = Reach(read_layout(), batch=1)
+    q = random_q(0)
+    pose_arm(settled, q)
+    pos, rot = gripper_pose(settled)
+    tip = pos + rot @ reach.tip - settled.scene.env_origins.cpu().numpy()
+    arm = read_layout().arm
+    state = reach.model.state()
+
+    for env in range(NUM_ENVS):
+        joint_q = wp.array(q[env].astype(np.float32), dtype=wp.float32)
+        newton.eval_fk(reach.model, joint_q, reach.model.joint_qd, state)
+        body = state.body_q.numpy()[reach.gripper]
+        expected = Rotation.from_quat(body[3:7]).apply(reach.tip) + body[:3]
+        expected = Rotation.from_quat(arm.rot).apply(expected) + arm.pos
+        assert np.linalg.norm(tip[env] - expected) < IK_TOLERANCE
+
+
+def test_gripper_cam_rides_the_gripper(settled):
+    cam = settled.scene["gripper_cam"]
+
+    def in_gripper():
+        pos, rot = gripper_pose(settled)
+        return np.einsum("nji,nj->ni", rot, cam.data.pos_w.torch.cpu().numpy() - pos)
+
+    pose_arm(settled, random_q(1))
+    before = in_gripper()
+    pose_arm(settled, random_q(2))
+    after = in_gripper()
+
+    assert np.abs(after - before).max() < FLOAT_TOLERANCE
+
+
+def test_both_cameras_render(settled):
+    width, height = read_layout().cameras.resolution
+
+    for name in ("side_cam", "gripper_cam"):
+        rgb = settled.scene[name].data.output["rgb"]
+        assert tuple(rgb.shape) == (NUM_ENVS, height, width, 3)
