@@ -1,17 +1,19 @@
 """Acceptance: lay each number of tiles out and let the arm rest through a
-whole episode, on Newton MuJoCo-Warp on the CPU.
+whole episode, on either physics engine.
 
 Runs in Isaac Lab's environment:
 
     python -m env.mahjong.tools.smoke --num-tiles 1 2 17 --envs 1 --seed 0
+    python -m env.mahjong.tools.smoke --physics isaacsim_physx --device cuda:0
 
 The arm holds its rest pose and touches nothing, so nothing but time_out
 should end an episode: a tile moving as far as a push is the simulation
 drifting. The cameras are left out; they render, and do not move anything.
 Prints, per number of tiles, how each environment's episode ended, the
 largest corner shift, and the most constraint rows and contacts an
-environment needed against njmax and nconmax. Exits with 1 if an episode
-ended otherwise or a buffer would have overflowed.
+environment needed against njmax and nconmax, which only MuJoCo-Warp has.
+Exits with 1 if an episode ended otherwise or a buffer would have
+overflowed.
 """
 
 import argparse
@@ -22,16 +24,12 @@ from dataclasses import dataclass
 import torch
 from isaaclab.envs import ManagerBasedRLEnv
 from isaaclab.utils.math import matrix_from_quat
-from isaaclab_newton.physics.newton_manager import NewtonManager
-from isaaclab_tasks.utils.hydra import resolve_presets
-from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
-import env.mahjong.tasks  # noqa: F401
 from env.mahjong.layout import read_layout
 from env.mahjong.scene_cfg import PhysicsCfg
-from env.mahjong.tasks.reach.config.so101 import task_id
 from env.mahjong.tasks.reach.spec import MAX_TILES
 from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tools.runtime import PHYSICS, make_env, session
 
 OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
 
@@ -41,30 +39,19 @@ class Result:
     num_tiles: int
     ended: list[str]
     shift_mm: float
-    constraints: int
-    contacts: float
+    constraints: int | None
+    """MuJoCo-Warp's peak constraint rows; None on other engines."""
+    contacts: float | None
     seconds: float
 
     @property
     def ok(self) -> bool:
         solver = PhysicsCfg().newton_mjwarp.solver_cfg
-        return (
-            all(e == "time_out" for e in self.ended)
-            and self.constraints <= solver.njmax
-            and self.contacts <= solver.nconmax
+        return all(e == "time_out" for e in self.ended) and (
+            self.constraints is None
+            or self.contacts is None
+            or (self.constraints <= solver.njmax and self.contacts <= solver.nconmax)
         )
-
-
-def make_env(num_tiles: int, num_envs: int, seed: int) -> ManagerBasedRLEnv:
-    cfg = load_cfg_from_registry(task_id(num_tiles), "env_cfg_entry_point")
-    cfg = resolve_presets(cfg, ("newton_mjwarp",))
-    cfg.scene.num_envs = num_envs
-    cfg.sim.device = "cpu"
-    cfg.seed = seed
-    cfg.scene.side_cam = None
-    cfg.scene.gripper_cam = None
-    cfg.observations.images = None
-    return ManagerBasedRLEnv(cfg)
 
 
 def shift(env: ManagerBasedRLEnv) -> torch.Tensor:
@@ -82,15 +69,26 @@ def shift(env: ManagerBasedRLEnv) -> torch.Tensor:
     return (corners - episode.laid_corners).norm(dim=-1).flatten(1).amax(dim=1)
 
 
-def run(num_tiles: int, num_envs: int, seed: int) -> Result:
-    env = make_env(num_tiles, num_envs, seed)
+def run(num_tiles: int, num_envs: int, seed: int, physics: str, device: str) -> Result:
+    env = make_env(
+        num_tiles,
+        num_envs=num_envs,
+        physics=physics,
+        device=device,
+        seed=seed,
+        cameras=False,
+    )
     start = time.time()
     env.reset()
     hold = env.scene["robot"].data.default_joint_pos.torch.clone()
-    data = NewtonManager._solver.mjw_data
     ended: list[str | None] = [None] * num_envs
     largest = torch.zeros(num_envs)
-    constraints, contacts = 0, 0.0
+    constraints, contacts = None, None
+    if physics == "newton_mjwarp":
+        from isaaclab_newton.physics.newton_manager import NewtonManager
+
+        data = NewtonManager._solver.mjw_data
+        constraints, contacts = 0, 0.0
     while None in ended:
         _, _, terminated, truncated, _ = env.step(hold)
         done = (terminated | truncated).cpu()
@@ -98,8 +96,9 @@ def run(num_tiles: int, num_envs: int, seed: int) -> Result:
         largest = torch.where(
             running, torch.maximum(largest, shift(env).cpu()), largest
         )
-        constraints = max(constraints, int(data.nefc.numpy().max()))
-        contacts = max(contacts, float(data.nacon.numpy()[0]) / num_envs)
+        if constraints is not None and contacts is not None:
+            constraints = max(constraints, int(data.nefc.numpy().max()))
+            contacts = max(contacts, float(data.nacon.numpy()[0]) / num_envs)
         for e in done.nonzero().flatten().tolist():
             if ended[e] is None:
                 ended[e] = next(
@@ -128,20 +127,28 @@ def main() -> None:
     )
     parser.add_argument("--envs", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
+    parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
     solver = PhysicsCfg().newton_mjwarp.solver_cfg
-    print(f"njmax {solver.njmax}, nconmax {solver.nconmax}")
+    print(f"{args.physics} on {args.device}")
+    print(f"njmax {solver.njmax}, nconmax {solver.nconmax} (MuJoCo-Warp only)")
     print("tiles  ended                  shift mm  constraints  contacts  wall s")
     results = []
-    for n in args.num_tiles:
-        r = run(n, args.envs, args.seed)
-        results.append(r)
-        print(
-            f"{r.num_tiles:5d}  {','.join(r.ended):21s}  {r.shift_mm:8.3f}"
-            f"  {r.constraints:11d}  {r.contacts:8.1f}  {r.seconds:6.0f}"
-            f"  {'ok' if r.ok else 'FAIL'}",
-            flush=True,
-        )
+    with session(args.physics, args.device, cameras=False):
+        for n in args.num_tiles:
+            r = run(n, args.envs, args.seed, args.physics, args.device)
+            results.append(r)
+            used = (
+                "           -         -"
+                if r.constraints is None or r.contacts is None
+                else f"  {r.constraints:10d}  {r.contacts:8.1f}"
+            )
+            print(
+                f"{r.num_tiles:5d}  {','.join(r.ended):21s}  {r.shift_mm:8.3f}"
+                f"{used}  {r.seconds:6.0f}  {'ok' if r.ok else 'FAIL'}",
+                flush=True,
+            )
     sys.exit(0 if all(r.ok for r in results) else 1)
 
 

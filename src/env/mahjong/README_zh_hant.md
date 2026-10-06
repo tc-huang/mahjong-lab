@@ -7,14 +7,14 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                        |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果) |
-| PhysX（Isaac Sim）                          | 設定已寫好，還沒實際跑過；要用雲端 GPU，先確認費用                          |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                              |
-| Scripted policy                             | 設計好了，還沒實作，見 [Scripted policy](#scripted-policy設計中)            |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                               |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                             |
+| 項目                                        | 狀態                                                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                         |
+| PhysX（Isaac Sim）                          | 設定已寫好，測試與工具都能選 PhysX（第 13 階段），還沒在 Isaac Sim 上跑過；要用雲端 GPU，先確認費用 |
+| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                      |
+| Scripted policy                             | 設計好了，還沒實作，見 [Scripted policy](#scripted-policy設計中)；實作順序是第 14 到 20 階段        |
+| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                       |
+| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                     |
 
 ## 使用方式
 
@@ -53,7 +53,7 @@ obs, extras = env.reset()
 | ---------------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
 | 重建場景資產     | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                           | uv（PEP 723） |
 | 驗證搆得到的半徑 | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量 | Isaac Lab     |
-| 驗收             | `python -m env.mahjong.tools.smoke --envs 4`                                                                  | Isaac Lab     |
+| 驗收             | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`             | Isaac Lab     |
 | 效能             | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`               | Isaac Lab     |
 
 ### 測試
@@ -67,6 +67,8 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python pytest
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'
 ```
+
+需要 Isaac Lab 的測試預設用 Newton MuJoCo-Warp 和 CPU。在裝了 Isaac Sim、有 GPU 的環境換成 PhysX：`pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`；Kit 由 Isaac Lab 的 `launch_simulation` 視需要啟動，整個測試行程只啟動一次。
 
 ## 範圍
 
@@ -310,8 +312,10 @@ src/env/mahjong/
           joint_pos_env_cfg.py         # absolute joint position actions, a config class per N
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with newton.ik
+    runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for 30 s
 tests/
+  conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
   test_mahjong_reach_spec.py  test_mahjong_reach_sampling.py  test_mahjong_reach_success.py
   test_mahjong_registration.py         # the Isaac Lab half skips without it
@@ -446,22 +450,31 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 本機 Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab、Newton MuJoCo-Warp      |
 | 雲端 PhysX                                 | 最後驗收時才用，會計費，先確認費用 |
 
-| #   | 階段                           | 檔案                                                                                                     | 驗證                                                                                                                                                                                                                            |
-| --- | ------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                               | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                                               |
-| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                                         | uv pytest                                                                                                                                                                                                                       |
-| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`                           | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                                    |
-| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                                                       | uv pytest                                                                                                                                                                                                                       |
-| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                                | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                                            |
-| 6   | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json`                | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                                             |
-| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限                             | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                                      |
-| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                                          | uv pytest                                                                                                                                                                                                                       |
-| 9   | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                  | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
-| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py` | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
-| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內沒有牌被判定推動，求解器用量在緩衝區內；`isaaclab benchmark runtime`，見[驗收結果](#驗收結果)                                                                                                      |
-| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                                           | pre-commit                                                                                                                                                                                                                      |
+| #    | 階段                           | 檔案                                                                                                     | 驗證                                                                                                                                                                                                                            |
+| ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                               | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                                               |
+| 2    | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                                         | uv pytest                                                                                                                                                                                                                       |
+| 3    | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`                           | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                                    |
+| 4    | 讀取幾何資料                   | `layout.py` 與測試                                                                                       | uv pytest                                                                                                                                                                                                                       |
+| 5    | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                                | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                                            |
+| 6    | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json`                | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                                             |
+| 7    | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限                             | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                                      |
+| 8    | 成功判定                       | `tasks/reach/success.py` 與測試                                                                          | uv pytest                                                                                                                                                                                                                       |
+| 9    | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                  | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
+| 10   | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py` | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
+| 11   | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內沒有牌被判定推動，求解器用量在緩衝區內；`isaaclab benchmark runtime`，見[驗收結果](#驗收結果)                                                                                                      |
+| 12   | 文件                           | 這份 README 改成實際用法與狀態                                                                           | pre-commit                                                                                                                                                                                                                      |
+| 13   | 測試與工具可選物理引擎         | `tools/runtime.py`、`tests/conftest.py`；`smoke.py` 與兩個 Isaac Lab 測試改用它                          | Docker（Newton）：測試全過、`smoke.py` 照舊                                                                                                                                                                                     |
+| 13.5 | 雲端 PhysX 檢查                | 不改程式；用 `skypilot/isaaclab/lab.yaml`                                                                | Isaac Sim PhysX：env 的測試與 `smoke.py`；先確認費用                                                                                                                                                                            |
+| 14   | 共用的 IK                      | `tools/check_reach.py` 的 `Reach` 移到 `scripted/kinematics.py`                                          | `check_reach` 測試照舊                                                                                                                                                                                                          |
+| 15   | 前饋補償                       | `scripted/feedforward.py`                                                                                | Newton：補償前後的尖點誤差                                                                                                                                                                                                      |
+| 16   | 量測                           | 預備點高度上限、懸停殘差、速度比例，寫進[Scripted policy](#scripted-policy設計中)                        | Newton                                                                                                                                                                                                                          |
+| 17   | 狀態機                         | `scripted/reach_policy.py`                                                                               | 單元測試、Newton                                                                                                                                                                                                                |
+| 18   | 執行與驗收                     | `tools/run_scripted.py`                                                                                  | Newton：每個 N 都成功                                                                                                                                                                                                           |
+| 19   | 雲端 PhysX 驗收                | 不改程式                                                                                                 | Isaac Sim PhysX：scripted policy 的成功率，重量懸停殘差；先確認費用                                                                                                                                                             |
+| 20   | 文件                           | 這份 README 的 Scripted policy 改成實際狀態                                                              | pre-commit                                                                                                                                                                                                                      |
 
-`top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。驗收通過後，另一個 commit 刪除 v0。
+`top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。Scripted policy 完成後，另一個 commit 刪除 v0：v0 的前饋補償與動作規劃要先搬過來。
 
 ### 驗收結果
 

@@ -1,5 +1,5 @@
-"""Run in Isaac Lab's environment: Mahjong-Reach5-SO101-v1 on Newton
-MuJoCo-Warp, on the CPU, two environments."""
+"""Run in Isaac Lab's environment: Mahjong-Reach5-SO101-v1, two
+environments, on pytest's --physics and --device."""
 
 import pytest
 
@@ -7,18 +7,14 @@ pytest.importorskip("isaaclab_newton")
 
 import numpy as np
 import torch
-from isaaclab.envs import ManagerBasedRLEnv
-from isaaclab_tasks.utils.hydra import resolve_presets
-from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
-import env.mahjong.tasks  # noqa: F401
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.faces import index
 from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.tasks.reach.config.so101 import task_id
 from env.mahjong.tasks.reach.instruction import instruction
 from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import ReachSpec
+from env.mahjong.tools.runtime import make_env
 
 NUM_TILES = 5
 NUM_ENVS = 2
@@ -26,13 +22,10 @@ SEED = 7
 
 
 @pytest.fixture(scope="module")
-def reach():
-    cfg = load_cfg_from_registry(task_id(NUM_TILES), "env_cfg_entry_point")
-    cfg = resolve_presets(cfg, ("newton_mjwarp",))
-    cfg.scene.num_envs = NUM_ENVS
-    cfg.sim.device = "cpu"
-    cfg.seed = SEED
-    env = ManagerBasedRLEnv(cfg)
+def reach(isaac_session, physics, device):
+    env = make_env(
+        NUM_TILES, num_envs=NUM_ENVS, physics=physics, device=device, seed=SEED
+    )
     obs, extras = env.reset()
     yield env, obs, extras
     env.close()
@@ -47,13 +40,13 @@ def test_reset_lays_each_environments_episode_out(reach):
     env, _, _ = reach
     tiles = env.scene["tiles"]
     on_pad = env.event_manager.get_term_cfg("lay_out").func.on_pad
-    pos = tiles.data.body_link_pos_w.torch - env.scene.env_origins[:, None]
+    pos = (tiles.data.body_link_pos_w.torch - env.scene.env_origins[:, None]).cpu()
 
     for e in range(NUM_ENVS):
         laid = expected(e, 0).tiles
         names = [tiles.body_names[i] for i in on_pad[e].tolist()]
         assert [n.rsplit("_", 1)[0] for n in names] == [t.face_id for t in laid]
-        xy = pos[e, on_pad[e], :2].cpu().numpy()
+        xy = pos[e, on_pad[e].cpu(), :2].numpy()
         assert np.allclose(xy, [t.xy for t in laid], atol=1e-6)
 
 
@@ -61,7 +54,7 @@ def test_the_tiles_left_over_stay_parked(reach):
     env, _, _ = reach
     tiles = env.scene["tiles"]
     on_pad = env.event_manager.get_term_cfg("lay_out").func.on_pad
-    z = tiles.data.body_link_pos_w.torch[..., 2]
+    z = tiles.data.body_link_pos_w.torch[..., 2].cpu()
     roof = read_layout().parking_slots[0][2]
 
     for e in range(NUM_ENVS):

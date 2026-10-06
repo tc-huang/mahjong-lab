@@ -1,5 +1,6 @@
-"""Run in Isaac Lab's environment: the scene on Newton MuJoCo-Warp, on the
-CPU, two environments each with a reach episode of MAX_TILES laid out."""
+"""Run in Isaac Lab's environment: the scene on pytest's --physics and
+--device, two environments each with a reach episode of MAX_TILES laid
+out."""
 
 from dataclasses import dataclass
 
@@ -14,7 +15,6 @@ import warp as wp
 from isaaclab.scene import InteractiveScene
 from isaaclab.sim import SimulationCfg, SimulationContext, build_simulation_context
 from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
-from isaaclab_newton.physics.newton_manager import NewtonManager
 from isaaclab_tasks.utils.hydra import resolve_presets
 from scipy.spatial.transform import Rotation
 
@@ -35,7 +35,6 @@ from env.mahjong.tools.check_reach import FLOAT_TOLERANCE, IK_TOLERANCE, Reach
 NUM_ENVS = 2
 SECONDS = 2
 SPEC = ReachSpec(num_tiles=MAX_TILES)
-PRESETS = ("newton_mjwarp",)
 
 
 @dataclass
@@ -46,10 +45,10 @@ class Settled:
     """Per environment, the indices of the tiles on the pad."""
     shift: torch.Tensor
     """(envs, tiles): each tile's largest corner shift [m]."""
-    constraints: int
-    """The most constraint rows an environment needed."""
-    contacts: float
-    """The most contacts an environment needed, on average."""
+    constraints: int | None
+    """The most constraint rows an environment needed; MuJoCo-Warp only."""
+    contacts: float | None
+    """The most contacts an environment needed, on average; MuJoCo-Warp only."""
 
 
 def lay_out(scene: InteractiveScene) -> list[list[int]]:
@@ -70,7 +69,9 @@ def lay_out(scene: InteractiveScene) -> list[list[int]]:
             quat = quat_from_euler_xyz(torch.zeros(1), torch.zeros(1), yaw)[0]
             poses.append(torch.cat([pos + scene.env_origins[env].cpu(), quat]))
         tiles.write_body_pose_to_sim_index(
-            body_poses=torch.stack(poses)[None], body_ids=ids, env_ids=[env]
+            body_poses=torch.stack(poses)[None].to(scene.device),
+            body_ids=ids,
+            env_ids=[env],
         )
         laid.append(ids)
     return laid
@@ -89,7 +90,7 @@ def pose_arm(settled: Settled, q: np.ndarray) -> None:
     """Put the arm at joint positions q, (envs, joints), without stepping."""
     robot = settled.scene["robot"]
     robot.write_joint_position_to_sim_index(
-        position=torch.tensor(q, dtype=torch.float32),
+        position=torch.tensor(q, dtype=torch.float32, device=settled.scene.device),
         joint_ids=[robot.joint_names.index(j) for j in SO101_JOINTS],
     )
     settled.sim.forward()
@@ -111,27 +112,33 @@ def gripper_pose(settled: Settled) -> tuple[np.ndarray, np.ndarray]:
 
 
 @pytest.fixture(scope="module")
-def settled():
+def settled(isaac_session, physics, device):
     """The scene after SECONDS of nothing touching the tiles."""
-    cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), PRESETS)
+    cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), (physics,))
     cfg.tiles = tiles_cfg(SPEC.copies_per_face)
     sim_cfg = resolve_presets(
-        SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), PRESETS
+        SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), (physics,)
     )
-    with build_simulation_context(device="cpu", sim_cfg=sim_cfg) as sim:
+    mjwarp = physics == "newton_mjwarp"
+    with build_simulation_context(device=device, sim_cfg=sim_cfg) as sim:
         scene = InteractiveScene(cfg)
         sim.reset()
         laid = lay_out(scene)
         scene.update(0.0)
         start = corners(scene)
-        data = NewtonManager._solver.mjw_data
-        constraints, contacts = 0, 0.0
+        constraints, contacts = None, None
+        if mjwarp:
+            from isaaclab_newton.physics.newton_manager import NewtonManager
+
+            data = NewtonManager._solver.mjw_data
+            constraints, contacts = 0, 0.0
         for _ in range(SECONDS * PHYSICS_HZ):
             scene.write_data_to_sim()
             sim.step(render=False)
             scene.update(1 / PHYSICS_HZ)
-            constraints = max(constraints, int(data.nefc.numpy().max()))
-            contacts = max(contacts, data.nacon.numpy()[0] / NUM_ENVS)
+            if mjwarp:
+                constraints = max(constraints, int(data.nefc.numpy().max()))
+                contacts = max(contacts, data.nacon.numpy()[0] / NUM_ENVS)
         shift = (corners(scene) - start).norm(dim=-1).amax(dim=-1)
         yield Settled(scene, sim, laid, shift, constraints, contacts)
 
@@ -150,6 +157,8 @@ def test_no_tile_moves_as_far_as_a_push(settled):
 
 
 def test_the_solver_keeps_within_its_buffers(settled):
+    if settled.constraints is None:
+        pytest.skip("njmax and nconmax are MuJoCo-Warp's")
     solver = PhysicsCfg().newton_mjwarp.solver_cfg
 
     assert settled.constraints <= solver.njmax
