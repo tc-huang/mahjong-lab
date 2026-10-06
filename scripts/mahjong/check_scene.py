@@ -1,0 +1,118 @@
+# /// script
+# requires-python = ">=3.13,<3.14"
+# dependencies = ["usd-core==25.11"]
+# ///
+"""Check the assets scripts/mahjong/build_scene.py wrote.
+
+Usage:
+    uv run scripts/mahjong/check_scene.py
+"""
+
+import json
+import sys
+
+from pxr import Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
+from scene import arm, light_box, pad, parking
+from scene.usd import OUT_DIR, ROOT
+
+sys.path.insert(0, str(ROOT / "src"))
+from env.mahjong.faces import faces
+
+TOLERANCE = 1e-6
+
+
+def physics_material(prim: Usd.Prim) -> str | None:
+    material, _ = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")
+    return str(material.GetPath()) if material else None
+
+
+def colliders(stage: Usd.Stage) -> list[Usd.Prim]:
+    return [p for p in stage.Traverse() if p.HasAPI(UsdPhysics.CollisionAPI)]
+
+
+def check_resolves(path) -> None:
+    _, _, unresolved = UsdUtils.ComputeAllDependencies(str(path))
+    assert not unresolved, f"{path.name}: unresolved {unresolved}"
+
+
+def check_env() -> None:
+    stage = Usd.Stage.Open(str(OUT_DIR / "env.usda"))
+    for board in ("Base", "Back", "Left", "Right", "Top"):
+        prim = stage.GetPrimAtPath(f"/Env/LightBox/{board}")
+        assert prim.HasAPI(UsdPhysics.CollisionAPI), f"{board} does not collide"
+    prims = list(stage.Traverse())
+    assert not [p for p in prims if p.IsA(UsdPhysics.Scene)], (
+        "env.usda has a physics scene"
+    )
+    assert not [p for p in prims if p.IsA(UsdLux.DomeLight)], (
+        "env.usda has a dome light"
+    )
+    assert not [p for p in prims if p.HasAPI(UsdPhysics.RigidBodyAPI)], (
+        "env.usda has a rigid body"
+    )
+    assert stage.GetPrimAtPath("/Env/side_cam").IsA(UsdGeom.Camera)
+
+
+def check_arm() -> None:
+    stage = Usd.Stage.Open(str(OUT_DIR / "so101.usda"))
+    simulator = stage.GetDefaultPrim().GetVariantSet("simulator")
+    for variant in simulator.GetVariantNames():
+        simulator.SetVariantSelection(variant)
+        bound = {physics_material(p) for p in colliders(stage)}
+        assert arm.JAW_MATERIAL not in bound, (
+            f"{variant}: a collider keeps the jaws' friction"
+        )
+        assert "/so101/Physics/PhysicsMaterial" in bound, (
+            f"{variant}: the links lost theirs"
+        )
+
+
+def check_tiles() -> None:
+    for face in faces():
+        path = OUT_DIR / "tiles" / f"{face.id}.usda"
+        check_resolves(path)
+        stage = Usd.Stage.Open(str(path))
+        assert stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI), face.id
+        (collision,) = colliders(stage)
+        approximation = (
+            UsdPhysics.MeshCollisionAPI(collision).GetApproximationAttr().Get()
+        )
+        assert approximation == UsdPhysics.Tokens.boundingCube, (
+            f"{face.id}: {approximation}"
+        )
+        assert physics_material(collision) is None, f"{face.id} has a physics material"
+
+
+def check_layout() -> None:
+    layout = json.loads((OUT_DIR / "layout.json").read_text())
+    pan_x, pan_y = layout["pan_axis_xy_m"]
+    center_x, center_y = layout["pad"]["center_xy_m"]
+    assert abs(center_x - pan_x - pad.CENTER_FROM_PAN_AXIS) < TOLERANCE
+    assert abs(center_y - pan_y) < TOLERANCE
+    size_x, size_y = layout["pad"]["size_xy_m"]
+    inner_x = (-light_box.DEPTH / 2, light_box.DEPTH / 2 - light_box.BOARD)
+    inner_y = light_box.LENGTH / 2 - light_box.BOARD
+    assert inner_x[0] <= center_x - size_x / 2 and center_x + size_x / 2 <= inner_x[1]
+    assert abs(center_y) + size_y / 2 <= inner_y
+    near, far = layout["tray_zone"]["x_range_m"]
+    assert near < far, f"no room for a tray: {near} to {far}"
+    slots = layout["parking_slots_m"]
+    assert len(slots) == sum(f.count for f in faces()) == parking.SLOTS_PER_SIDE**2
+    thickness = layout["tile_size_m"][2]
+    for x, y, z in slots:
+        assert abs(x) < light_box.DEPTH / 2 and abs(y) < light_box.LENGTH / 2
+        assert abs(z - light_box.ROOF_TOP - thickness / 2) < TOLERANCE
+
+
+def main() -> None:
+    for name in ("env.usda", "so101.usda"):
+        check_resolves(OUT_DIR / name)
+    check_env()
+    check_arm()
+    check_tiles()
+    check_layout()
+    print("scene ok")
+
+
+if __name__ == "__main__":
+    main()

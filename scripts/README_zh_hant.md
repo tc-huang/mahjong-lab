@@ -55,6 +55,16 @@
 | `mahjong_recess_mesh.py`    | （模組）     | 在 Blender 中把凹刻面片接到牌身                 |
 | `requirements-mahjong.txt`  |              | mahjong env 的套件版本                          |
 
+## 麻將模擬環境 v1：`mahjong/`
+
+說明文件：[src/env/mahjong](../src/env/mahjong/README_zh_hant.md)。
+
+| 腳本             | 執行環境 | 用途                                                                         |
+| ---------------- | -------- | ---------------------------------------------------------------------------- |
+| `build_scene.py` | uv       | 產生 `assets/scenes/mahjong/`：燈箱場景、手臂包裝層、42 種牌與 `layout.json` |
+| `check_scene.py` | uv       | 檢查 `build_scene.py` 的輸出                                                 |
+| `scene/`         | （模組） | 場景各部件，由 `build_scene.py` 組裝                                         |
+
 ## Newton viewer 與 benchmark：`newton/`
 
 | 腳本                        | 執行環境 | 用途                                                        | 說明文件                                                                     |

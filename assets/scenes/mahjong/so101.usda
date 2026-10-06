@@ -1,0 +1,154 @@
+#usda 1.0
+(
+    defaultPrim = "so101"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "so101" (
+    prepend references = @../../robots/so_follower/so_follower_12v_vinmooog.usda@
+)
+{
+    over "Geometry"
+    {
+        over "base"
+        {
+            over "shoulder"
+            {
+                over "upper_arm"
+                {
+                    over "lower_arm"
+                    {
+                        over "wrist"
+                        {
+                            over "gripper"
+                            {
+                                over "fixed_jaw_box1"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box2"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_sph_tip1"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_sph_tip2"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_sph_tip3"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "wrist_roll_follower_so101_gripper_part0_v1"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box3"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box4"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box5"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box6"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "fixed_jaw_box7"
+                                {
+                                    rel material:binding:physics = None
+                                }
+
+                                over "camera_mount"
+                                {
+                                    over "webcam_box"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "cradle_box"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "tab_box"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "arm_box"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+                                }
+
+                                over "moving_jaw_so101_v1"
+                                {
+                                    over "moving_jaw_so101_gripper_part0_v1"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_so101_gripper_part1_v1"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_box1"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_sph_tip1"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_sph_tip2"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_sph_tip3"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_box2"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+
+                                    over "moving_jaw_box3"
+                                    {
+                                        rel material:binding:physics = None
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

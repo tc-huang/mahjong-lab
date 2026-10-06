@@ -40,7 +40,7 @@
 | 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透                |
 | 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                     |
 | 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                      |
-| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停放板上的牌不算                         |
+| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                       |
 | 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                              |
 | 逾時   | 30 s 內沒有成功或失敗                                                                           |
 
@@ -90,17 +90,22 @@ gym 的觀測不能放字串，所以指令放在 `extras`。
 
 ## 場景
 
-| 項目                | 決定                                                                                                      |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| 燈箱、墊子          | 沿用 v0 的尺寸與材質                                                                                      |
-| `side_cam`          | Logitech C920，沿用 v0 的位置與校正；支架和相機模型保留，讓畫面和實機一致，也用 collider 檢查手臂不會撞到 |
-| `top_cam`           | Logitech C910，參數之後校正，位置之後討論                                                                 |
-| `gripper_cam`       | 沿用 v0                                                                                                   |
-| 牌                  | 42 種牌面都產生 Isaac Lab 用的 USD，用 `RigidObjectCollectionCfg` 包成一個 asset                          |
-| 每種牌面 spawn 幾張 | 變數，預設 2 張；花牌、季牌只有 1 張，所以每個 env 是 34 × 2 + 8 = 76 張                                  |
-| 停放板              | 底座下方一層看不見、只有碰撞的板子，沒用到的牌排成格子停在上面；相機都在燈箱裡，看不到                    |
+| 項目                | 決定                                                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 燈箱、墊子          | 沿用 v0 的尺寸與材質；燈箱頂板也有 collider，讓牌可以停在上面                                                                                                                                                        |
+| 墊子位置            | 中心在 shoulder_pan 軸前方 0.23 m（v0 是 0.2324 m，往手臂靠）；手臂和墊子之間仍放得下 v0 的托盤，`layout.json` 的 `tray_zone` 記錄這塊保留區                                                                         |
+| 房間光              | 不放；燈箱裡只有燈管                                                                                                                                                                                                 |
+| `side_cam`          | Logitech C920，沿用 v0 的位置與校正；只有相機，沒有相機模型和支架。實機支架所在的位置在模擬裡是空的，scripted policy 要自己避開                                                                                      |
+| `top_cam`           | Logitech C910，參數之後校正，位置之後討論                                                                                                                                                                            |
+| `gripper_cam`       | 沿用 v0                                                                                                                                                                                                              |
+| 牌                  | 42 種牌面都產生 Isaac Lab 用的 USD，用 `RigidObjectCollectionCfg` 包成一個 asset                                                                                                                                     |
+| 每種牌面 spawn 幾張 | 變數，預設 2 張；花牌、季牌只有 1 張，所以每個 env 是 34 × 2 + 8 = 76 張                                                                                                                                             |
+| 沒用到的牌          | 排在燈箱頂板上，12 × 12 格、間距 4 cm，整副 144 張都放得下；相機都在頂板下面，手臂也碰不到                                                                                                                           |
+| 摩擦                | 牌和夾爪都沒有自己的摩擦材質，用模擬器的預設值：PhysX 靜、動摩擦都是 0.5，Newton MuJoCo-Warp 是 μ = 1.0。原本的值（牌 0.5 / 0.4、夾爪 0.25 / 0.2）都是沒有實測的暫定值；共用資產不改，由 v1 的牌和手臂包裝層取消綁定 |
 
-76 張牌約 86 萬個三角形，是手臂的兩倍多，大部分停在停放板上。MuJoCo-Warp 的 `njmax` 要配合調高。實際效能用 `isaaclab benchmark runtime` 量過再調整每種牌面的張數。
+兩種物理引擎的預設摩擦差一倍，同一個推動情境的結果可能不同，驗收時分開記錄。
+
+76 張牌約 86 萬個三角形，是手臂的兩倍多，大部分停在頂板上。MuJoCo-Warp 的 `njmax` 要配合調高。實際效能用 `isaaclab benchmark runtime` 量過再調整每種牌面的張數。
 
 ## 程式架構
 
@@ -114,12 +119,15 @@ gym 的觀測不能放字串，所以指令放在 `extras`。
 
 ```
 assets/scenes/mahjong/                 # generated, do not edit by hand
-  env.usda                             # box, pad, cameras, side camera stand, parking shelf
-  tiles/<face>.usda                    # 42 faces, each with its collider
-  layout.json                          # pad bounds, arm pose, pan axis, cameras, parking slots
+  env.usda                             # stand, light box and tube, pad, side_cam
+  so101.usda                           # the shared arm, its jaws without friction of their own
+  tiles/<face>.usda                    # 42 faces, box colliders, no friction of their own
+  layout.json                          # arm pose, pan axis, pad, tray zone, parking slots, cameras
   reach_map.npz                        # fixed-jaw tip point and its reachability over the pad
 scripts/mahjong/
-  build_scene.py                       # PEP 723, usd-core: env.usda, tiles/, layout.json
+  build_scene.py                       # PEP 723, usd-core: writes assets/scenes/mahjong
+  check_scene.py                       # checks what build_scene.py wrote
+  scene/                               # usd, light_box, arm, pad, side_camera, parking, tiles
 src/env/mahjong/
   assets/
     __init__.py                        # MAHJONG_ASSETS_DIR
@@ -150,12 +158,12 @@ src/env/mahjong/
   tools/
     build_reach_map.py                 # runs in Isaac Lab's env: tip point and reach map
     smoke.py                           # acceptance: corner drift < 1 mm over 30 s
-tests/mahjong/
-  test_registration.py  test_isolation.py  test_faces.py
-  test_reach_sampling.py  test_reach_success.py
+tests/
+  test_mahjong_registration.py  test_mahjong_isolation.py  test_mahjong_faces.py
+  test_mahjong_reach_sampling.py  test_mahjong_reach_success.py
 ```
 
-`test_isolation.py` 在 import 純邏輯模組之後，檢查 `isaaclab` 和 `pxr` 都不在 `sys.modules` 裡。
+測試照 repo 的慣例直接放在 `tests/`，加上 `mahjong_` 前綴。`test_mahjong_isolation.py` 在乾淨的子行程 import 純邏輯模組，檢查 `isaaclab`、`isaacsim`、`pxr`、`newton`、`warp`、`env.lightbox` 都不在 `sys.modules` 裡。
 
 ### 參數放哪裡
 
@@ -186,11 +194,11 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 
 ### 從 v0 帶過來的檔案
 
-| 類別       | 檔案                                                                                                                                                                                                                                                                           | 處理                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| v0 專屬    | `scripts/lightbox/build_lightbox.py` 裡燈箱、墊子、相機的部分，`scripts/lightbox/build_c920.py`；`src/env/lightbox/isaaclab/` 的 `kinematics.py`、手臂致動器參數、physics preset、相機設定；`newton/scene.py` 的 `ServoFeedforward`、`yaw_quat`；`notes/` 裡說明參數由來的紀錄 | 複製過來改寫；USD 由新的建置腳本重新產生，不手動複製                                    |
-| 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                              | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0 |
-| 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                                          | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                 |
+| 類別       | 檔案                                                                                                                                                                                                                                                              | 處理                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| v0 專屬    | `scripts/lightbox/build_lightbox.py` 裡燈箱、燈管、墊子、手臂擺放、side_cam 的部分；`src/env/lightbox/isaaclab/` 的 `kinematics.py`、手臂致動器參數、physics preset、相機設定；`newton/scene.py` 的 `ServoFeedforward`、`yaw_quat`；`notes/` 裡說明參數由來的紀錄 | 複製過來改寫；USD 由新的建置腳本重新產生，不手動複製。C920 模型和支架、房間光、托盤、牌架不帶過來 |
+| 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                 | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0           |
+| 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                             | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                           |
 
 `src/env/mahjong/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 `src/env/lightbox/newton/mahjong_viewer.py`，隨 v0 處理；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
 

@@ -1,0 +1,43 @@
+"""The A4 black foam pad the tiles lie on."""
+
+from pxr import Gf, UsdGeom
+
+from .usd import add_box, add_hidden_collider, define_material
+
+# A4 landscape: the long side runs along y, facing the arm.
+SIZE = (0.210, 0.297, 0.002)
+FOAM_SRGB = (0.08, 0.08, 0.08)
+# The pad's center, straight out from the shoulder_pan axis: v0's 0.2324 m
+# rounded toward the arm, which has to reach the far corners. v0's trays
+# still fit between the arm and the pad, with 2.6 mm to spare.
+CENTER_FROM_PAN_AXIS = 0.23
+# Under MuJoCo-Warp a tile set down on the 2 mm pad sank through it and the
+# box floor, so a thicker hidden box backs the pad's top.
+BACKING_DEPTH = 0.05
+
+
+def pad_center(pan_axis_xy: tuple[float, float], table_top: float) -> Gf.Vec3d:
+    """The center of the pad's underside."""
+    return Gf.Vec3d(pan_axis_xy[0] + CENTER_FROM_PAN_AXIS, pan_axis_xy[1], table_top)
+
+
+def add_pad(stage, path, center: Gf.Vec3d) -> None:
+    """The pad with its underside centered at center, and its backing."""
+    pad = UsdGeom.Xform.Define(stage, path)
+    pad.AddTranslateOp().Set(center)
+    foam = define_material(stage, f"{path}/Looks/Foam", FOAM_SRGB, 0.95)
+    sx, sy, sz = SIZE
+    add_box(
+        stage,
+        f"{path}/Foam",
+        (-sx / 2, -sy / 2, 0.0),
+        (sx / 2, sy / 2, sz),
+        foam,
+        collide=True,
+    )
+    add_hidden_collider(
+        stage,
+        f"{path}/Backing",
+        (0.0, 0.0, sz - BACKING_DEPTH / 2),
+        (sx, sy, BACKING_DEPTH),
+    )

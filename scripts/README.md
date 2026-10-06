@@ -62,6 +62,16 @@ other scripts are its steps.
 | `mahjong_recess_mesh.py`    | (module)     | joins the recessed patches to the tile bodies, in Blender         |
 | `requirements-mahjong.txt`  |              | the mahjong env's package versions                                |
 
+## Mahjong environment v1: `mahjong/`
+
+Guide: [src/env/mahjong](../src/env/mahjong/README_zh_hant.md) (Traditional Chinese only).
+
+| Script           | Runs on  | Does                                                                                                  |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `build_scene.py` | uv       | writes `assets/scenes/mahjong/`: the light box scene, the arm wrapper, the 42 tiles and `layout.json` |
+| `check_scene.py` | uv       | checks what `build_scene.py` wrote                                                                    |
+| `scene/`         | (module) | the scene's parts, assembled by `build_scene.py`                                                      |
+
 ## Newton viewers and benchmarks: `newton/`
 
 | Script                      | Runs on | Does                                                                          | Guide                                                                         |
