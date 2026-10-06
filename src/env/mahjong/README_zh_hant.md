@@ -33,16 +33,16 @@
 
 每一步都檢查以下條件。
 
-| 條件   | 內容                                                                                            |
-| ------ | ----------------------------------------------------------------------------------------------- |
-| 判定點 | 夾爪固定側的尖點，在 gripper 座標系的位置由 `tools/build_reach_map.py` 從手臂的 MuJoCo 模型算出 |
-| 水平   | 尖點投影落在目標牌 22 × 29 mm 的牌面內，用牌自己的座標系算，不內縮                              |
-| 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透                |
-| 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                     |
-| 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                      |
-| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                       |
-| 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                              |
-| 逾時   | 30 s 內沒有成功或失敗                                                                           |
+| 條件   | 內容                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------- |
+| 判定點 | 夾爪固定側的尖點，在 gripper 座標系的位置由 `tools/build_reach_map.py` 從手臂的碰撞形狀算出 |
+| 水平   | 尖點投影落在目標牌 22 × 29 mm 的牌面內，用牌自己的座標系算，不內縮                          |
+| 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透            |
+| 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                 |
+| 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                  |
+| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                   |
+| 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                          |
+| 逾時   | 30 s 內沒有成功或失敗                                                                       |
 
 位移從牌擺好、穩定之後開始算。看牌面的四個角而不只看中心，牌被碰到一角而原地轉動也算推動。
 
@@ -114,6 +114,7 @@ gym 的觀測不能放字串，所以指令放在 `extras`。
 1. **純邏輯和模擬器分開**：牌面資料、抽樣、成功判定寫成純 Python 加 torch，不 import Isaac Lab 和 `pxr`，在 uv 環境就能測。v0 的判定在 numpy 和 torch 各寫一份，抽樣要另外開 Newton `Sim`，這樣拆開之後只剩一份。
 2. **env 自己負責重設**：擺牌是 Isaac Lab 的 reset 事件，不由外部 runner 決定。
 3. **資料單向流動**：建置腳本產生資產和幾何資料 → 純邏輯讀取 → Isaac Lab 綁定 → runner。
+4. **有權威、可靠的現成工具就不自己實作**：例如 IK 用 Newton 的 `newton.ik.IKSolver`（批次、可指定連桿上的點、可加權姿態、有關節極限）和 Isaac Lab 的 `DifferentialIKController`（Isaac Lab 自己的 SO-101 疊方塊 task 就用它處理五軸手臂），不沿用 v0 自己寫的 IK。每個階段動手前先查現成工具。
 
 ### 檔案結構
 
@@ -135,7 +136,6 @@ src/env/mahjong/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json and reach_map.npz
   scene_cfg.py                         # Isaac Lab: env.usda, arm, three cameras, tile collection
-  kinematics.py                        # arm MuJoCo model via Newton
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -156,7 +156,7 @@ src/env/mahjong/
           __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
           joint_pos_env_cfg.py
   tools/
-    build_reach_map.py                 # runs in Isaac Lab's env: tip point and reach map
+    build_reach_map.py                 # Isaac Lab env: tip point, reach map by newton.ik
     smoke.py                           # acceptance: corner drift < 1 mm over 30 s
 tests/
   test_mahjong_registration.py  test_mahjong_isolation.py  test_mahjong_faces.py
@@ -194,11 +194,11 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 
 ### 從 v0 帶過來的檔案
 
-| 類別       | 檔案                                                                                                                                                                                                                                                              | 處理                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| v0 專屬    | `scripts/lightbox/build_lightbox.py` 裡燈箱、燈管、墊子、手臂擺放、side_cam 的部分；`src/env/lightbox/isaaclab/` 的 `kinematics.py`、手臂致動器參數、physics preset、相機設定；`newton/scene.py` 的 `ServoFeedforward`、`yaw_quat`；`notes/` 裡說明參數由來的紀錄 | 複製過來改寫；USD 由新的建置腳本重新產生，不手動複製。C920 模型和支架、房間光、托盤、牌架不帶過來 |
-| 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                 | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0           |
-| 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                             | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                           |
+| 類別       | 檔案                                                                                                                                                                                                                                            | 處理                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| v0 專屬    | `scripts/lightbox/build_lightbox.py` 裡燈箱、燈管、墊子、手臂擺放、side_cam 的部分；`src/env/lightbox/isaaclab/` 的手臂致動器參數、physics preset、相機設定；`newton/scene.py` 的 `ServoFeedforward`、`yaw_quat`；`notes/` 裡說明參數由來的紀錄 | 複製過來改寫；USD 由新的建置腳本重新產生，不手動複製。C920 模型和支架、房間光、托盤、牌架，以及 v0 自己寫的 IK 不帶過來 |
+| 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                               | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0                                 |
+| 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                           | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                                                 |
 
 `src/env/mahjong/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 `src/env/lightbox/newton/mahjong_viewer.py`，隨 v0 處理；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
 
@@ -232,11 +232,11 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                               | uv pytest                                                                                                                         |
 | 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/` | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                      |
 | 4   | 讀取幾何資料                   | `layout.py` 與測試                                                             | uv pytest                                                                                                                         |
-| 5   | 手臂設定與運動學               | `assets/__init__.py`、`assets/so101.py`、`kinematics.py`                       | Docker：FK 與 IK 互相驗算                                                                                                         |
-| 6   | 尖點與可及範圍圖               | `tools/build_reach_map.py`，產出 `reach_map.npz`                               | Docker；報告尖點座標與可及範圍的比例                                                                                              |
+| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                      | Docker：設定載入，致動器涵蓋六個關節                                                                                              |
+| 6   | 尖點與可及範圍圖               | `tools/build_reach_map.py`，用 `newton.ik` 批次計算，產出 `reach_map.npz`      | Docker；報告尖點座標與可及範圍的比例                                                                                              |
 | 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限   | uv pytest：不重疊、四角在墊子上、搆得到、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                |
 | 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                | uv pytest                                                                                                                         |
-| 9   | Isaac Lab 場景                 | `scene_cfg.py`                                                                 | Docker：牌穩定後停放的牌不漂移；手臂位姿與 `kinematics.py` 的 FK 一致                                                             |
+| 9   | Isaac Lab 場景                 | `scene_cfg.py`                                                                 | Docker：牌穩定後停放的牌不漂移；手臂位姿與 Newton 的 FK（`newton.eval_fk`）一致                                                   |
 | 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_registration.py`            | uv：註冊測試；Docker：`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`                                  |
 | 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                 | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                      |
 | 12  | 文件                           | 這份 README 改成實際用法與狀態                                                 | pre-commit                                                                                                                        |
