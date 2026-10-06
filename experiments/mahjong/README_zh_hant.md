@@ -1450,7 +1450,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    uv run scripts/real/so_follower_home.py --port <port> --id so100_sim
    ```
 
-5. 看步驟 4 的輸出。它逐關節印出推到的限位和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±85°、±95°、±150°，校正已經寫進馬達，也存在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json`。
+5. 看步驟 4 的輸出。它逐關節印出推到的限位和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±90°、±95°、±150°，校正已經寫進馬達，也存在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json`。
    - 出現 `note:`：實機的限位比表列範圍窄，要把 `assets/robots/so_follower/build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，讓模擬一致。
    - 出現 "the encoder wrapped"：有關節從歸零的姿勢轉過了半圈，多半是 `wrist_roll` 轉太多，或步驟 4 按 Enter 時手臂沒放好。這時不會寫入，重做步驟 4。
    - 最後出現 `reversed:`：那些關節的轉向和模擬相反，degree 模式不能在校正檔裡反轉方向，要先停下來，在程式裡換算。

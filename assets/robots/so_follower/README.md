@@ -106,11 +106,12 @@ joint ranges.
   weighs about 1 kg; these are built from the meshes, the filament's density,
   the owner's 50 % infill and 55 g a servo. See [Masses](#masses).
 - **The arm joints' ranges**, and their actuators' `ctrlRange`, to ±100°,
-  ±100°, ±85°, ±95° and ±150° from `shoulder_pan` to `wrist_roll`. Why: the
+  ±100°, ±90°, ±95° and ±150° from `shoulder_pan` to `wrist_roll`. Why: the
   real arm's calibration is centred on the zero pose and its servos stop at
   the same ranges, which stay inside the SO-100's and the SO-101's hard
   stops; `so101.usda`'s `elbow_flex` went past the forearm meeting the upper
-  arm. See [Joint ranges](#joint-ranges).
+  arm, and `elbow_flex` reaches the owner's rest pose at 90°. See
+  [Joint ranges](#joint-ranges).
 - **The color** of the eleven printed parts' materials, to Bambu Lab PLA
   Basic Gold (10401), `#E4BD68`; the STS3215 servos stay black. Why: the
   real arm is printed in it, and every scene then shows the same arm.
@@ -666,20 +667,20 @@ as the servos' position limits. LeRobot 0.6.1's degree mode puts 0 at the
 middle of each calibrated range, so every arm joint's range is symmetric
 about the zero pose, and the nearer of its two stops sets it.
 
-| Joint           | Range                            | `so101.usda` | Hard stops, arm as built here | Hard stops, SO-100 | Set by                                                   |
-| --------------- | -------------------------------- | ------------ | ----------------------------- | ------------------ | -------------------------------------------------------- |
-| `shoulder_pan`  | ±100°                            | ±110°        | ±112°                         | +110°, −124.5°     | the SO-100's stop at +110°, with a round margin          |
-| `shoulder_lift` | ±100°                            | ±100°        | +103.5°, −107°                | +103.5°, −106°     | `so101.usda`, 3.5° inside the stops                      |
-| `elbow_flex`    | ±85°                             | ±96.8°       | +91°, −103°                   | +90°, −104°        | the forearm meeting the upper arm at +90°                |
-| `wrist_flex`    | ±95°                             | ±95°         | +102.5°, −104.5°              | +104.5°, −116.5°   | `so101.usda`                                             |
-| `wrist_roll`    | ±150°                            | ±157.2°      | none                          | none               | the cable to the gripper servo; a round number, to check |
-| `gripper`       | −10° to 100°, LeRobot's 0 to 100 | the same     | −12°, +121.5°                 | closed, +130.5°    | `so101.usda`, unchanged                                  |
+| Joint           | Range                            | `so101.usda` | Hard stops, arm as built here | Hard stops, SO-100 | Set by                                                                   |
+| --------------- | -------------------------------- | ------------ | ----------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `shoulder_pan`  | ±100°                            | ±110°        | ±112°                         | +110°, −124.5°     | the SO-100's stop at +110°, with a round margin                          |
+| `shoulder_lift` | ±100°                            | ±100°        | +103.5°, −107°                | +103.5°, −106°     | `so101.usda`, 3.5° inside the stops                                      |
+| `elbow_flex`    | ±90°                             | ±96.8°       | +91°, −103°                   | +90°, −104°        | the owner's rest pose, short of this arm's forearm meeting its upper arm |
+| `wrist_flex`    | ±95°                             | ±95°         | +102.5°, −104.5°              | +104.5°, −116.5°   | `so101.usda`                                                             |
+| `wrist_roll`    | ±150°                            | ±157.2°      | none                          | none               | the cable to the gripper servo; a round number, to check                 |
+| `gripper`       | −10° to 100°, LeRobot's 0 to 100 | the same     | −12°, +121.5°                 | closed, +130.5°    | `so101.usda`, unchanged                                                  |
 
 `assets/robots/so_follower/check_joint_stops.py` finds the hard stops on the
 meshes: one joint turns at a time from the zero pose, the others held there,
 until the link it moves and the link it hangs from overlap 5 mm³ more than
 at the zero pose. It fails if a range comes within 3.5° of either arm's
-stops. Angles are positive as `so_follower_zero_pose.py` prints them; the
+stops, except `elbow_flex`'s, which only has to stop short of this arm's. Angles are positive as `so_follower_zero_pose.py` prints them; the
 gripper's are from each model's own closed pose.
 
 What the meshes cannot settle:
@@ -695,6 +696,10 @@ What the meshes cannot settle:
   stops in. `so_follower_home.py` prints a `note:` when a stop comes inside
   the table's range; then set `JOINT_LIMITS_DEG` in `build_so_follower.py`
   to match and rebuild, so the simulator does not go where the arm cannot.
+- _`elbow_flex` without a margin._ This arm's meshes leave the forearm
+  clear of the upper arm up to +90.5°, but the SO-100's meet at +90°, and
+  print error may stop the real arm short of 90°. `so_follower_home.py`
+  then prints a `note:` as above.
 - _The gripper's closed angle_ with the insert. `so_follower_home.py` takes
   the closed pose held at homing as 0, so the calibration holds; the
   simulator's closed angle may differ by a few degrees.

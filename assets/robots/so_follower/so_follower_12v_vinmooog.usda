@@ -9,7 +9,7 @@
 def Xform "so101" (
     customData = {
         dictionary joint_limits_deg = {
-            double elbow_flex = 85
+            double elbow_flex = 90
             double shoulder_lift = 100
             double shoulder_pan = 100
             double wrist_flex = 95
@@ -328,8 +328,8 @@ def Xform "so101" (
                             float newton:armature = 0.028
                             float newton:damping = 0.021966714
                             float newton:friction = 0.2
-                            float physics:lowerLimit = -85
-                            float physics:upperLimit = 85
+                            float physics:lowerLimit = -90
+                            float physics:upperLimit = 90
                         }
                     }
 
@@ -469,8 +469,8 @@ def Xform "so101" (
         over "elbow_flex"
         {
             uniform double[] mjc:biasPrm = [0, -18.2335, 0, 0, 0, 0, 0, 0, 0, 0]
-            uniform double mjc:ctrlRange:max = 1.4835298641951802
-            uniform double mjc:ctrlRange:min = -1.4835298641951802
+            uniform double mjc:ctrlRange:max = 1.5707963267948966
+            uniform double mjc:ctrlRange:min = -1.5707963267948966
             uniform double mjc:forceRange:max = 6.3796
             uniform double mjc:forceRange:min = -6.3796
             uniform double[] mjc:gainPrm = [18.2335, 0, 0, 0, 0, 0, 0, 0, 0, 0]

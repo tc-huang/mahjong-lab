@@ -16,7 +16,8 @@ reported. A mesh that is not a closed solid, like the SO-100's lower arm, is
 remeshed from 0.4 mm voxels first.
 
 Then every joint's range in JOINT_LIMITS_DEG has to stay MARGIN inside both
-arms' hard stops. Angles are the simulator's: positive as
+arms' hard stops, except where OWN_STOP_ONLY says only this arm's stop
+counts, with no margin. Angles are the simulator's: positive as
 scripts/real/so_follower_zero_pose.py prints them.
 
 Usage:
@@ -51,6 +52,10 @@ STEP = 0.5
 LIMIT = 200.0
 OVERLAP = 5.0
 MARGIN = 3.5
+# elbow_flex reaches the owner's rest pose at 90 degrees: this arm's forearm
+# meets its upper arm past 90.5, the SO-100's at 90. so_follower_home.py
+# still pushes the real arm to its stops and notes one inside the range.
+OWN_STOP_ONLY = {"elbow_flex"}
 VOXEL = 0.4
 TABLE = mf.Manifold.cube([2000, 2000, 100]).translate([-1000, -1000, -100.5])
 
@@ -208,15 +213,19 @@ def main():
             limit = JOINT_LIMITS_DEG.get(name)
             if limit is None:
                 continue
+            own_only = name in OWN_STOP_ONLY
+            if own_only and arm != "as built here":
+                continue
+            margin = 0.0 if own_only else MARGIN
             for sign in (1, -1):
                 hard = found[sign][0]
-                if hard is not None and abs(hard) < limit + MARGIN:
+                if hard is not None and abs(hard) < limit + margin:
                     failed.append(f"{arm} {name} {sign * limit:+g}")
         if name in JOINT_LIMITS_DEG:
             print(f"  range +-{JOINT_LIMITS_DEG[name]:g}")
     if failed:
         raise SystemExit(
-            f"less than {MARGIN} deg inside a hard stop: " + ", ".join(failed)
+            "a range within its margin of a hard stop: " + ", ".join(failed)
         )
     print("ok")
 

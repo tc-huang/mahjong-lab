@@ -191,13 +191,15 @@ GRIPPER_TORQUE_FRACTION = 0.5
 # The arm joints' range, +- degrees about the zero pose, the same on the real
 # arm, where scripts/real/so_follower_home.py writes them as the
 # servos' position limits: round numbers at least 3.5 degrees inside the
-# SO-100's and the SO-101's hard stops as their meshes put them. The gripper
-# keeps so101.usda's -10 to 100. Why each: assets/robots/so_follower/README.md,
+# SO-100's and the SO-101's hard stops as their meshes put them, except
+# elbow_flex, which reaches the owner's rest pose at 90 degrees, short of
+# where this arm's forearm meets its upper arm. The gripper keeps
+# so101.usda's -10 to 100. Why each: assets/robots/so_follower/README.md,
 # "Joint ranges".
 JOINT_LIMITS_DEG = {
     "shoulder_pan": 100.0,
     "shoulder_lift": 100.0,
-    "elbow_flex": 85.0,
+    "elbow_flex": 90.0,
     "wrist_flex": 95.0,
     "wrist_roll": 150.0,
 }
