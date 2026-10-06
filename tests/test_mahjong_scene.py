@@ -30,7 +30,8 @@ from env.mahjong.scene_cfg import (
 from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import MAX_TILES, ReachSpec
 from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tools.check_reach import FLOAT_TOLERANCE, IK_TOLERANCE, Reach
+from env.mahjong.tools.check_reach import DEVICE, FLOAT_TOLERANCE, IK_TOLERANCE, Reach
+from env.mahjong.tools.runtime import presets
 
 NUM_ENVS = 2
 SECONDS = 2
@@ -97,6 +98,20 @@ def pose_arm(settled: Settled, q: np.ndarray) -> None:
     settled.scene.update(0.0)
 
 
+def drive_arm(settled: Settled, q: np.ndarray, steps: int = 3) -> None:
+    """Put the arm at q and step there, rendering, as an episode moves it:
+    PhysX passes the links' poses on to the cameras only then."""
+    robot = settled.scene["robot"]
+    ids = [robot.joint_names.index(j) for j in SO101_JOINTS]
+    target = torch.tensor(q, dtype=torch.float32, device=settled.scene.device)
+    robot.write_joint_position_to_sim_index(position=target, joint_ids=ids)
+    robot.set_joint_position_target_index(target=target, joint_ids=ids)
+    for _ in range(steps):
+        settled.scene.write_data_to_sim()
+        settled.sim.step(render=True)
+        settled.scene.update(1 / PHYSICS_HZ)
+
+
 def random_q(seed: int) -> np.ndarray:
     reach = Reach(read_layout(), batch=1)
     rng = np.random.default_rng(seed)
@@ -112,9 +127,9 @@ def gripper_pose(settled: Settled) -> tuple[np.ndarray, np.ndarray]:
 
 
 @pytest.fixture(scope="module")
-def settled(isaac_session, physics, device):
+def settled(physics, device):
     """The scene after SECONDS of nothing touching the tiles."""
-    cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), (physics,))
+    cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), presets(physics))
     cfg.tiles = tiles_cfg(SPEC.copies_per_face)
     sim_cfg = resolve_presets(
         SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), (physics,)
@@ -175,7 +190,7 @@ def test_the_jaw_tip_is_where_newtons_kinematics_put_it(settled):
     state = reach.model.state()
 
     for env in range(NUM_ENVS):
-        joint_q = wp.array(q[env].astype(np.float32), dtype=wp.float32)
+        joint_q = wp.array(q[env].astype(np.float32), dtype=wp.float32, device=DEVICE)
         newton.eval_fk(reach.model, joint_q, reach.model.joint_qd, state)
         body = state.body_q.numpy()[reach.gripper]
         expected = Rotation.from_quat(body[3:7]).apply(reach.tip) + body[:3]
@@ -190,9 +205,9 @@ def test_gripper_cam_rides_the_gripper(settled):
         pos, rot = gripper_pose(settled)
         return np.einsum("nji,nj->ni", rot, cam.data.pos_w.torch.cpu().numpy() - pos)
 
-    pose_arm(settled, random_q(1))
+    drive_arm(settled, random_q(1))
     before = in_gripper()
-    pose_arm(settled, random_q(2))
+    drive_arm(settled, random_q(2))
     after = in_gripper()
 
     assert np.abs(after - before).max() < FLOAT_TOLERANCE

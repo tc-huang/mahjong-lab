@@ -41,6 +41,8 @@ from scipy.spatial.transform import Rotation
 from env.mahjong.layout import Layout, read_layout, read_reach
 
 GRIPPER = "gripper"
+# Every model and array here, whatever warp's default device is.
+DEVICE = "cpu"
 BELOW_TIP = ("gripper", "camera_mount", "moving_jaw_so101_v1")
 # The task's smallest tolerances are 1 mm (the face's -1 mm height band, the
 # 1 mm push); a tenth of that.
@@ -107,7 +109,7 @@ class Reach:
             str(layout.arm_usd),
             schema_resolvers=[SchemaResolverMjc(), SchemaResolverNewton()],
         )
-        self.model = builder.finalize(device="cpu")
+        self.model = builder.finalize(device=DEVICE)
         self.batch = batch
         self.tip = np.array(layout.fixed_jaw_tip_in_gripper)
         self.gripper = body_index(self.model, GRIPPER)
@@ -115,7 +117,7 @@ class Reach:
         self.upper = self.model.joint_limit_upper.numpy()
         many = newton.ModelBuilder()
         many.replicate(builder, batch)
-        self.many = many.finalize(device="cpu")
+        self.many = many.finalize(device=DEVICE)
         self.state = self.many.state()
         self.below = [
             (
@@ -149,16 +151,16 @@ class Reach:
                 ik.IKObjectivePosition(
                     link_index=self.gripper,
                     link_offset=wp.vec3(*self.tip),
-                    target_positions=wp.array(targets, dtype=wp.vec3),
+                    target_positions=wp.array(targets, dtype=wp.vec3, device=DEVICE),
                 ),
                 ik.IKObjectiveJointLimit(
                     joint_limit_lower=self.model.joint_limit_lower,
                     joint_limit_upper=self.model.joint_limit_upper,
                 ),
             ],
-            joint_dof_mask=wp.array(mask, dtype=wp.bool),
+            joint_dof_mask=wp.array(mask, dtype=wp.bool, device=DEVICE),
         )
-        q = wp.array(starts, dtype=wp.float32)
+        q = wp.array(starts, dtype=wp.float32, device=DEVICE)
         solver.step(q, q)
         return q.numpy()
 
@@ -168,7 +170,7 @@ class Reach:
         n = len(q)
         padded = np.zeros((self.batch, q.shape[1]), dtype=np.float32)
         padded[:n] = q
-        joint_q = wp.array(padded.reshape(-1), dtype=wp.float32)
+        joint_q = wp.array(padded.reshape(-1), dtype=wp.float32, device=DEVICE)
         newton.eval_fk(self.many, joint_q, self.many.joint_qd, self.state)
         body_q = self.state.body_q.numpy().reshape(self.batch, -1, 7)[:n]
 

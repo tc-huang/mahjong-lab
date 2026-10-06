@@ -20,9 +20,9 @@ import argparse
 import sys
 import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import torch
-from isaaclab.envs import ManagerBasedRLEnv
 from isaaclab.utils.math import matrix_from_quat
 
 from env.mahjong.layout import read_layout
@@ -30,6 +30,9 @@ from env.mahjong.scene_cfg import PhysicsCfg
 from env.mahjong.tasks.reach.spec import MAX_TILES
 from env.mahjong.tasks.reach.success import face_corners
 from env.mahjong.tools.runtime import PHYSICS, make_env, session
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
 
 OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
 
@@ -54,7 +57,7 @@ class Result:
         )
 
 
-def shift(env: ManagerBasedRLEnv) -> torch.Tensor:
+def shift(env: "ManagerBasedRLEnv") -> torch.Tensor:
     """Each environment's largest corner shift of a tile on the pad [m]."""
     episode = env.event_manager.get_term_cfg("lay_out").func
     data = env.scene["tiles"].data

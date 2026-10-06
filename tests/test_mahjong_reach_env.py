@@ -22,13 +22,15 @@ SEED = 7
 
 
 @pytest.fixture(scope="module")
-def reach(isaac_session, physics, device):
+def reach(physics, device):
     env = make_env(
         NUM_TILES, num_envs=NUM_ENVS, physics=physics, device=device, seed=SEED
     )
-    obs, extras = env.reset()
-    yield env, obs, extras
-    env.close()
+    try:
+        obs, extras = env.reset()
+        yield env, obs, extras
+    finally:
+        env.close()
 
 
 def expected(env_index: int, episode: int):

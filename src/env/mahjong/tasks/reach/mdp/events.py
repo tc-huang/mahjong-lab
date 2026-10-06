@@ -79,9 +79,12 @@ class lay_out(ManagerTermBase):
             self.target_face[env_id] = index(episode.target.face_id)
             self.instructions[env_id] = instruction(episode.target.face_id)
             self.episodes[env_id] += 1
-        tiles.write_body_pose_to_sim_index(body_poses=poses, env_ids=ids)
+        # On the env's device: PhysX's kernels take no CPU tensor there.
+        on_device = ids.to(env.device)
+        tiles.write_body_pose_to_sim_index(body_poses=poses, env_ids=on_device)
         tiles.write_body_velocity_to_sim_index(
-            body_velocities=tiles.data.default_body_vel.torch[ids].clone(), env_ids=ids
+            body_velocities=tiles.data.default_body_vel.torch[on_device].clone(),
+            env_ids=on_device,
         )
         laid = torch.gather(
             poses, 1, self.on_pad[ids, :, None].expand(-1, -1, 7).to(poses.device)
