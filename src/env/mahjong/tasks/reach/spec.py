@@ -31,8 +31,15 @@ class ReachSpec:
     max_corner_shift_m: float = 0.001
     """How far a corner of a tile's face may move from where it was laid."""
     max_joint_speed_rad_s: float = 2 * math.pi / ENCODER_COUNTS * CONTROL_HZ
-    """An arm joint at most this fast counts as still: one encoder count per
-    control step, the least motion the real arm registers."""
+    """A joint, the gripper's too, at most this fast counts as still: one
+    encoder count per control step, the least motion the real arm
+    registers."""
     dwell_s: float = 1.0
     """How long the tip has to stay over the target, still, to succeed."""
     episode_length_s: float = 30.0
+
+    @property
+    def dwell_steps(self) -> int:
+        """dwell_s in control steps, counted rather than summed so that
+        float error cannot drop the last one."""
+        return round(self.dwell_s * CONTROL_HZ)
