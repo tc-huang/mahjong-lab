@@ -9,7 +9,13 @@ import sys
 
 import pytest
 
-PURE = ["env.mahjong", "env.mahjong.faces", "env.mahjong.tasks"]
+PURE = [
+    "env.mahjong",
+    "env.mahjong.assets",
+    "env.mahjong.faces",
+    "env.mahjong.layout",
+    "env.mahjong.tasks",
+]
 FORBIDDEN = ["isaaclab", "isaacsim", "pxr", "newton", "warp", "env.lightbox"]
 
 

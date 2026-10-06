@@ -1,0 +1,109 @@
+"""Where the v1 scene puts everything, as scripts/mahjong/build_scene.py
+writes it to layout.json.
+
+Isaac Lab builds its configs before it starts, when pxr cannot be imported,
+so the geometry they need comes from this file rather than from the USD.
+Positions are in meters in the scene's frame: origin on the floor under the
+stand's center, +z up, +x from the box's open front toward its back wall.
+"""
+
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+from env.mahjong.assets import MAHJONG_ASSETS_DIR
+
+Vec2 = tuple[float, float]
+Vec3 = tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class Pose:
+    pos: Vec3
+    rot: tuple[float, float, float, float]
+    """Quaternion (x, y, z, w), as Isaac Lab's configs take it."""
+
+
+@dataclass(frozen=True)
+class Pad:
+    center_xy: Vec2
+    size_xy: Vec2
+    top_z: float
+
+
+@dataclass(frozen=True)
+class GripperCamera:
+    parent_in_arm: str
+    """The prim the camera goes under, relative to the arm's root."""
+    focal_length: float
+    horizontal_aperture: float
+    vertical_aperture: float
+
+
+@dataclass(frozen=True)
+class Cameras:
+    resolution: tuple[int, int]
+    clipping_range: Vec2
+    side_cam_prim: str
+    """side_cam's prim, relative to the environment's root."""
+    gripper_cam: GripperCamera
+
+
+@dataclass(frozen=True)
+class Layout:
+    assets_dir: Path
+    env_usd: Path
+    arm_usd: Path
+    tile_usd_pattern: str
+    table_top_z: float
+    arm: Pose
+    pan_axis_xy: Vec2
+    pad: Pad
+    tile_size: Vec3
+    """Width (x), height (y) and thickness (z); the face is the +z side."""
+    tray_zone_x: Vec2
+    """Kept free between the arm and the pad, for a tray."""
+    tray_zone_y: Vec2
+    parking_slots: tuple[Vec3, ...]
+    """Centers of the tiles off the pad, face up on the box's roof."""
+    cameras: Cameras
+
+    def tile_usd(self, face_id: str) -> Path:
+        return self.assets_dir / self.tile_usd_pattern.format(face=face_id)
+
+
+@cache
+def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
+    data = json.loads((assets_dir / "layout.json").read_text())
+    cameras = data["cameras"]
+    gripper = cameras["gripper_cam"]
+    return Layout(
+        assets_dir=assets_dir,
+        env_usd=assets_dir / data["env_usd"],
+        arm_usd=assets_dir / data["arm_usd"],
+        tile_usd_pattern=data["tile_usd"],
+        table_top_z=data["table_top_z_m"],
+        arm=Pose(tuple(data["arm"]["pos"]), tuple(data["arm"]["rot"])),
+        pan_axis_xy=tuple(data["pan_axis_xy_m"]),
+        pad=Pad(
+            center_xy=tuple(data["pad"]["center_xy_m"]),
+            size_xy=tuple(data["pad"]["size_xy_m"]),
+            top_z=data["pad"]["top_z_m"],
+        ),
+        tile_size=tuple(data["tile_size_m"]),
+        tray_zone_x=tuple(data["tray_zone"]["x_range_m"]),
+        tray_zone_y=tuple(data["tray_zone"]["y_range_m"]),
+        parking_slots=tuple(tuple(slot) for slot in data["parking_slots_m"]),
+        cameras=Cameras(
+            resolution=tuple(cameras["resolution"]),
+            clipping_range=tuple(cameras["clipping_range"]),
+            side_cam_prim=cameras["side_cam"]["prim"],
+            gripper_cam=GripperCamera(
+                parent_in_arm=gripper["parent_in_arm"],
+                focal_length=gripper["focal_length"],
+                horizontal_aperture=gripper["horizontal_aperture"],
+                vertical_aperture=gripper["vertical_aperture"],
+            ),
+        ),
+    )

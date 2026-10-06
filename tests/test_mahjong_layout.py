@@ -1,0 +1,47 @@
+import pytest
+
+from env.mahjong.faces import faces
+from env.mahjong.layout import read_layout
+
+
+@pytest.fixture(scope="module")
+def layout():
+    return read_layout()
+
+
+def test_every_asset_it_names_exists(layout):
+    assert layout.env_usd.is_file()
+    assert layout.arm_usd.is_file()
+    for face in faces():
+        assert layout.tile_usd(face.id).is_file(), face.id
+
+
+def test_the_pad_is_23_cm_out_from_the_pan_axis(layout):
+    pad_x, pad_y = layout.pad.center_xy
+    pan_x, pan_y = layout.pan_axis_xy
+
+    assert pad_x - pan_x == pytest.approx(0.23)
+    assert pad_y == pytest.approx(pan_y)
+    assert layout.pad.top_z > layout.table_top_z
+
+
+def test_tiles_are_22_by_29_by_17_mm(layout):
+    assert layout.tile_size == pytest.approx((0.022, 0.029, 0.017))
+
+
+def test_the_tray_zone_ends_at_the_pad(layout):
+    near, far = layout.tray_zone_x
+    pad_near = layout.pad.center_xy[0] - layout.pad.size_xy[0] / 2
+
+    assert near < far
+    assert far == pytest.approx(pad_near)
+
+
+def test_every_tile_of_the_set_has_a_slot_off_the_pad(layout):
+    assert len(layout.parking_slots) == sum(f.count for f in faces())
+    assert len(set(layout.parking_slots)) == len(layout.parking_slots)
+    assert all(z > layout.pad.top_z + 0.5 for _, _, z in layout.parking_slots)
+
+
+def test_cameras_render_at_640_by_480(layout):
+    assert layout.cameras.resolution == (640, 480)
