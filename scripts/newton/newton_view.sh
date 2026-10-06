@@ -23,7 +23,7 @@ shift
 case "${name}" in
   lightbox) module=env.lightbox.newton.scene ;;
   pick_place | stand_tile | hand | rack | reach) module="env.lightbox.newton.${name}" ;;
-  mahjong) module=env.mahjong.viewer ;;
+  mahjong) module=env.lightbox.newton.mahjong_viewer ;;
   *) usage ;;
 esac
 

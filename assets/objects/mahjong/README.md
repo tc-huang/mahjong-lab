@@ -158,11 +158,6 @@ Change `usd_path` to a path such as `tiles/characters_1.usda` to switch faces.
 single `RigidObject`; reference it into the USD stage and manage the tiles with
 the scene configuration or a rigid object collection.
 
-The project also includes `src/env/mahjong/isaaclab_drop.py`, a fixed-length drop
-check for an existing Isaac Lab 2.x environment. It has not been run in Isaac
-Sim yet, and the API and physics backend differences in 3.x need checking
-against the version you use.
-
 Source: [Isaac Lab 2.2 rigid object tutorial](https://isaac-sim.github.io/IsaacLab/v2.2.0/source/tutorials/01_assets/run_rigid_object.html),
 tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 
@@ -181,7 +176,7 @@ itself 15 minutes after it starts. It is limited to 2 CPUs / 4 GB RAM and
 mounts the project read-only. To stop it early, run
 `docker stop mahjong-newton-view`.
 
-`src/env/mahjong/viewer.py` also offers `--layout single|catalog|full` and
+`src/env/lightbox/newton/mahjong_viewer.py` also offers `--layout single|catalog|full` and
 `--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
 is not Isaac Lab task training. The Viser texture materials are explicitly set
 to non-metallic with a white multiplier, and each tile's roughness texture is

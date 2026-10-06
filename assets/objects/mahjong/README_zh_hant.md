@@ -74,8 +74,6 @@ tile_cfg = RigidObjectCfg(
 
 可將 `usd_path` 改成 `tiles/characters_1.usda` 等路徑切換牌面。`mahjong_144.usda` 是包含多個剛體的場景，不能當成單一 `RigidObject`；應引用到 USD stage 後，以 scene configuration 或 rigid object collection 管理各牌。
 
-專案另附 `src/env/mahjong/isaaclab_drop.py`，提供有限步數的落地檢查，供既有 Isaac Lab 2.x 環境使用。範例尚未在 Isaac Sim 執行，3.x 的 API 與物理後端差異需依所用版本確認。
-
 來源：[Isaac Lab 2.2 剛體教學](https://isaac-sim.github.io/IsaacLab/v2.2.0/source/tutorials/01_assets/run_rigid_object.html)，可靠度第 1 級，官方文件；限制：本機未進行 Isaac Sim 執行期驗證。
 
 ## Docker Newton CPU 預覽
@@ -88,7 +86,7 @@ bash scripts/newton/newton_view.sh mahjong
 
 開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-newton-view`。
 
-`src/env/mahjong/viewer.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
+`src/env/lightbox/newton/mahjong_viewer.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
 
 已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14 與映像自己的套件，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
 

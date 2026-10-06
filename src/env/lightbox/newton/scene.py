@@ -25,7 +25,7 @@ from newton.usd import SchemaResolverMjc, SchemaResolverNewton
 from pxr import Gf, Usd, UsdGeom, UsdLux
 from trimesh.visual.material import PBRMaterial
 
-from env.mahjong.viewer import MahjongViewer
+from env.lightbox.newton.mahjong_viewer import MahjongViewer
 from env.paths import ROOT
 
 SCENE = ROOT / "assets/scenes/lightbox/scene.usda"
