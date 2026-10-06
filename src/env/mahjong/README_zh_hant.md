@@ -1,0 +1,229 @@
+# 麻將模擬環境 v1（設計中）
+
+> [!NOTE]
+> 這份文件是 v1 的設計，程式還沒寫。它取代 [`src/env/lightbox`](../lightbox/README_zh_hant.md)（以下稱 v0）的 Reach task；v0 在 v1 驗收通過前保留不動，通過後另外用一個 commit 刪除。
+
+讓 SO-101 在燈箱裡，依指令把夾爪固定側的尖點停到指定的麻將牌牌面上。墊子上的牌數從 1 張到十幾張，每個牌數是一個 Isaac Lab task。
+
+## 範圍
+
+| 項目                 | 決定                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Task                 | 只做 Reach；托盤、立牌、牌架之後再照同一套架構搬過來                                                           |
+| 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`） |
+| Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                           |
+| Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                        |
+| 錄製、評估           | 先不做，見[待討論](#待討論)                                                                                    |
+| Domain randomization | 先不做                                                                                                         |
+| Reward               | 不做                                                                                                           |
+
+## Task
+
+| 項目     | 決定                                                                                 |
+| -------- | ------------------------------------------------------------------------------------ |
+| Task ID  | `Mahjong-Reach{N}-SO101-v1`，N 是墊子上的牌數，每個 N 註冊一個 ID                    |
+| N 的範圍 | 1 到 N 上限；上限等可及範圍圖算出來再定，目前估計約 18                               |
+| 目標     | 夾爪固定側的尖點停在指令點名的牌的牌面上                                             |
+| 指令     | `Point at the {name} tile.`，例如 "Point at the Two Dots tile."                      |
+| 時限     | 30 s                                                                                 |
+| 控制頻率 | 30 Hz，和 LeRobot 0.6.1 錄資料與跑 policy 的預設 fps 相同；物理 240 Hz，decimation 8 |
+| 動作     | 六個關節的絕對位置目標，順序 `shoulder_pan` 到 `gripper`                             |
+
+### 成功與失敗
+
+每一步都檢查以下條件。
+
+| 條件   | 內容                                                                                            |
+| ------ | ----------------------------------------------------------------------------------------------- |
+| 判定點 | 夾爪固定側的尖點，在 gripper 座標系的位置由 `tools/build_reach_map.py` 從手臂的 MuJoCo 模型算出 |
+| 水平   | 尖點投影落在目標牌 22 × 29 mm 的牌面內，用牌自己的座標系算，不內縮                              |
+| 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透                |
+| 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                     |
+| 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                      |
+| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停放板上的牌不算                         |
+| 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                              |
+| 逾時   | 30 s 內沒有成功或失敗                                                                           |
+
+位移從牌擺好、穩定之後開始算。看牌面的四個角而不只看中心，牌被碰到一角而原地轉動也算推動。
+
+### 擺牌
+
+每回合在 env 的 reset 事件裡抽樣，任何 runner（scripted policy、評估、之後的 RL）拿到的回合分布都相同。
+
+| 項目     | 決定                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------- |
+| 目標牌面 | 每回合從 42 種裡均勻抽一種                                                                                            |
+| 牌面重複 | 目標牌面在墊子上只有一張；干擾牌可以重複，但遵守實體牌組的張數（一般牌 4 張，花牌、季牌 1 張），也不超過 spawn 的張數 |
+| 不重疊   | 用牌轉過角度後的 22 × 29 mm 輪廓判斷，最小間隙 0 mm；smoke test 若顯示貼在一起的牌會互相推動，改成 1 mm               |
+| 在墊子上 | 牌的四個角都在墊子上                                                                                                  |
+| 搆得到   | 尖點在高度 0 mm 時，用 IK 碰得到牌面的四個角；查 `reach_map.npz`，不在抽樣時跑 IK                                     |
+| 方向     | 牌面朝上，yaw 在 360° 內均勻                                                                                          |
+| 順序     | 先抽目標牌和它的位置，再依序抽干擾牌；同一個 seed 在任何 N 下，目標的牌面和位置都相同                                 |
+| Seed     | 每回合的 seed 由（base seed、env 編號、回合序號）推出，寫進 `extras`；訓練用 0 到 999,999，評估從 1,000,000 開始      |
+
+### 牌名
+
+依世界麻將組織《Mahjong Competition Rules》的用詞。資產 ID 本來就和它一致，不改。
+
+| 牌     | 資產 ID                | 指令裡的名稱                                             |
+| ------ | ---------------------- | -------------------------------------------------------- |
+| 萬子   | `characters_1` 到 `_9` | One Character、Two Characters、…、Nine Characters        |
+| 筒子   | `dots_1` 到 `_9`       | One Dot、Two Dots、…、Nine Dots                          |
+| 索子   | `bamboo_1` 到 `_9`     | One Bamboo、Two Bamboo、…、Nine Bamboo                   |
+| 風牌   | `wind_*`               | East Wind、South Wind、West Wind、North Wind             |
+| 三元牌 | `dragon_*`             | Red Dragon、Green Dragon、White Dragon                   |
+| 花牌   | `flower_*`             | Plum、Orchid、Chrysanthemum、Bamboo Flower（和索子區分） |
+| 季牌   | `season_*`             | Spring、Summer、Autumn、Winter                           |
+
+數字寫成英文字：PaliGemma 和 SmolVLM2 的 tokenizer 把 "Two" 當一個 token，"2" 會拆成兩個。整句 7 到 10 個 token，SmolVLA 的上限 48、pi0.5 的上限 200（含狀態約 132）都夠用。
+
+### 觀測
+
+| 組別     | 內容                                                       |
+| -------- | ---------------------------------------------------------- |
+| `policy` | 六個關節角度                                               |
+| `images` | `side_cam`、`top_cam`、`gripper_cam`，RGB，640 × 480       |
+| `task`   | 目標牌面的編號                                             |
+| `extras` | `instruction`（指令字串）、每回合的 seed、成功與失敗的細節 |
+
+gym 的觀測不能放字串，所以指令放在 `extras`。
+
+## 場景
+
+| 項目                | 決定                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| 燈箱、墊子          | 沿用 v0 的尺寸與材質                                                                                      |
+| `side_cam`          | Logitech C920，沿用 v0 的位置與校正；支架和相機模型保留，讓畫面和實機一致，也用 collider 檢查手臂不會撞到 |
+| `top_cam`           | Logitech C910，參數之後校正，位置之後討論                                                                 |
+| `gripper_cam`       | 沿用 v0                                                                                                   |
+| 牌                  | 42 種牌面都產生 Isaac Lab 用的 USD，用 `RigidObjectCollectionCfg` 包成一個 asset                          |
+| 每種牌面 spawn 幾張 | 變數，預設 2 張；花牌、季牌只有 1 張，所以每個 env 是 34 × 2 + 8 = 76 張                                  |
+| 停放板              | 底座下方一層看不見、只有碰撞的板子，沒用到的牌排成格子停在上面；相機都在燈箱裡，看不到                    |
+
+76 張牌約 86 萬個三角形，是手臂的兩倍多，大部分停在停放板上。MuJoCo-Warp 的 `njmax` 要配合調高。實際效能用 `isaaclab benchmark runtime` 量過再調整每種牌面的張數。
+
+## 程式架構
+
+### 原則
+
+1. **純邏輯和模擬器分開**：牌面資料、抽樣、成功判定寫成純 Python 加 torch，不 import Isaac Lab 和 `pxr`，在 uv 環境就能測。v0 的判定在 numpy 和 torch 各寫一份，抽樣要另外開 Newton `Sim`，這樣拆開之後只剩一份。
+2. **env 自己負責重設**：擺牌是 Isaac Lab 的 reset 事件，不由外部 runner 決定。
+3. **資料單向流動**：建置腳本產生資產和幾何資料 → 純邏輯讀取 → Isaac Lab 綁定 → runner。
+
+### 檔案結構
+
+```
+assets/scenes/mahjong/                 # generated, do not edit by hand
+  env.usda                             # box, pad, cameras, side camera stand, parking shelf
+  tiles/<face>.usda                    # 42 faces, each with its collider
+  layout.json                          # pad bounds, arm pose, pan axis, cameras, parking slots
+  reach_map.npz                        # fixed-jaw tip point and its reachability over the pad
+scripts/mahjong/
+  build_scene.py                       # PEP 723, usd-core: env.usda, tiles/, layout.json
+src/env/mahjong/
+  assets/
+    __init__.py                        # MAHJONG_ASSETS_DIR
+    so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives
+  faces.py                             # pure: 42 face IDs, MCR names, physical counts
+  layout.py                            # pure: reads layout.json and reach_map.npz
+  scene_cfg.py                         # Isaac Lab: env.usda, arm, three cameras, tile collection
+  kinematics.py                        # arm MuJoCo model via Newton
+  tasks/
+    __init__.py                        # loaded by the isaaclab.tasks entry point
+    reach/
+      __init__.py
+      spec.py                          # pure: ReachSpec
+      sampling.py                      # pure: target first, then decoys
+      success.py                       # pure torch: face, height band, corner shift, dwell
+      instruction.py                   # pure: "Point at the {name} tile."
+      reach_env_cfg.py                 # Isaac Lab, robot-agnostic: scene groups, events, terminations
+      mdp/
+        __init__.py                    # lazy_export(), as Isaac Lab's tasks do
+        __init__.pyi                   # isaaclab.envs.mdp plus the terms below
+        events.py                      # reset: sample, place tiles, park the rest
+        observations.py                # target face ID
+        terminations.py                # success and failure, wrapping success.py
+      config/
+        so101/
+          __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
+          joint_pos_env_cfg.py
+  tools/
+    build_reach_map.py                 # runs in Isaac Lab's env: tip point and reach map
+    smoke.py                           # acceptance: corner drift < 1 mm over 30 s
+tests/mahjong/
+  test_registration.py  test_isolation.py  test_faces.py
+  test_reach_sampling.py  test_reach_success.py
+```
+
+`test_isolation.py` 在 import 純邏輯模組之後，檢查 `isaaclab` 和 `pxr` 都不在 `sys.modules` 裡。
+
+### 參數放哪裡
+
+| 參數                                                                 | 位置                                 |
+| -------------------------------------------------------------------- | ------------------------------------ |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                  |
+| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出 |
+| 尖點與可及範圍                                                       | `reach_map.npz`                      |
+
+v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 傳給 Isaac Lab；v1 不再這樣做。
+
+### 套用的 Isaac Lab 慣例
+
+依 Isaac Lab `c9f9e22` 的 `isaaclab_tasks/contrib/lift` 與外部專案範本 `tools/template/templates/external`：
+
+| 慣例                         | 做法                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mdp/`                       | 自己的 term 和 `isaaclab.envs.mdp` 合併在同一個命名空間，用 `lazy_export()` 加 `.pyi`                            |
+| `config/<robot>/`            | 註冊和手臂專屬的 cfg 放在 `config/so101/`                                                                        |
+| env cfg 分組                 | `SceneCfg`、`ActionsCfg`、`ObservationsCfg`、`EventCfg`、`TerminationsCfg` 各一個 `@configclass`                 |
+| 手臂設定常數                 | `assets/so101.py` 的 `SO101_CFG`；Isaac Lab 內建的 `SO101_CFG` 用的 USD 沒有腕部相機、致動器參數也不同，只學寫法 |
+| `physics=` preset            | 沿用 v0                                                                                                          |
+| entry point `isaaclab.tasks` | 根專案改成可安裝，`isaaclab list_envs`、`zero_agent`、`random_agent`、`benchmark` 都找得到這些 task              |
+| 註冊測試                     | 檢查每個 ID 的 entry point 與 cfg 路徑                                                                           |
+| 資產路徑常數                 | `MAHJONG_ASSETS_DIR`；USD 依 repo 慣例放在根目錄的 `assets/`，不放進套件，也不用 Git LFS                         |
+
+不套用的：`CommandsCfg`（目標和擺法要一起抽，拆成兩個 manager 會把一次抽樣拆成兩半）、`-Play` 版本、`agents/`、範本附的 docker 與 pre-commit。
+
+### 從 v0 帶過來的檔案
+
+| 類別       | 檔案                                                                                                                                                                                                                                                                           | 處理                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| v0 專屬    | `scripts/lightbox/build_lightbox.py` 裡燈箱、墊子、相機的部分，`scripts/lightbox/build_c920.py`；`src/env/lightbox/isaaclab/` 的 `kinematics.py`、手臂致動器參數、physics preset、相機設定；`newton/scene.py` 的 `ServoFeedforward`、`yaw_quat`；`notes/` 裡說明參數由來的紀錄 | 複製過來改寫；USD 由新的建置腳本重新產生，不手動複製                                    |
+| 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                              | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0 |
+| 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                                          | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                 |
+
+`src/env/mahjong/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 `src/env/lightbox/newton/mahjong_viewer.py`，隨 v0 處理；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
+
+## Python 環境
+
+Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留 LeRobot 0.6.1，用 uv 的 `override-dependencies` 放寬它的上限：
+
+| 套件        | LeRobot 0.6.1 宣告 | 共用時的版本                       |
+| ----------- | ------------------ | ---------------------------------- |
+| torch       | `<2.12.0`          | 2.12.0                             |
+| torchvision | `<0.27.0`          | 0.27.0                             |
+| torchcodec  | `<0.12.0`          | 0.12.x                             |
+| numpy       | `<2.3.0`           | 2.3.1，等於 Isaac Sim 6.1 釘的版本 |
+
+2026-10-06 用 `uv pip compile`（Linux x86_64、Python 3.12）確認這組版本解得出來，但還沒實際安裝執行。LeRobot 的 numpy 上限來自 `opencv-python-headless` 4.12，4.13 已經沒有限制；torch 的上限有 [PR #4837](https://github.com/huggingface/lerobot/pull/4837) 在放寬。Mac 上用 MPS 訓練的環境無論如何要分開，因為 Isaac Sim 沒有 macOS 版。
+
+## 實作順序
+
+1. 根專案改成可安裝，宣告 `isaaclab.tasks` entry point；`faces.py` 和它的測試。
+2. `scripts/mahjong/build_scene.py`：產生 `env.usda`、42 種 `tiles/`、`layout.json`。
+3. `kinematics.py`、`tools/build_reach_map.py`：算出尖點座標與可及範圍圖，定出 N 的上限。
+4. 純邏輯：`spec.py`、`sampling.py`、`success.py`、`instruction.py` 和測試。
+5. Isaac Lab 綁定：`assets/so101.py`、`scene_cfg.py`、`reach_env_cfg.py`、`mdp/`、`config/so101/`。
+6. 驗收：`tools/smoke.py`、`isaaclab zero_agent`、`isaaclab benchmark runtime`；依結果調整最小間隙、每種牌面的張數與 `njmax`。
+7. 驗收通過後，另一個 commit 刪除 v0，更新 README 與文件。
+
+## 待討論
+
+- Scripted policy：怎麼靠近、停在多高。
+- `top_cam`：C910 的位置、校正，以及 `side_cam` 要不要重新取景、拍到夾爪。
+- Domain randomization。
+- 錄製與評估：中間格式、每回合的 metadata、資料集切分、評估的目標牌分層、指標、上傳 Hub、實機評估。
+- 共用 Python 環境的實際驗證。
+- 根專案可安裝後，`src/` 底下的 `env`、`data` 這類通用名稱會成為全域可 import 的套件名稱，是否要改成有前綴的命名空間。
+- 牌組預覽工具 `mahjong_viewer.py` 會隨 v0 一起刪除，屆時要不要保留成獨立工具。
+- 這份文件的英文版 `README.md`。
