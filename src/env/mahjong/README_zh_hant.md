@@ -79,12 +79,12 @@
 
 ### 觀測
 
-| 組別     | 內容                                                       |
-| -------- | ---------------------------------------------------------- |
-| `policy` | 六個關節角度                                               |
-| `images` | `side_cam`、`top_cam`、`gripper_cam`，RGB，640 × 480       |
-| `task`   | 目標牌面的編號                                             |
-| `extras` | `instruction`（指令字串）、每回合的 seed、成功與失敗的細節 |
+| 組別     | 內容                                                                |
+| -------- | ------------------------------------------------------------------- |
+| `policy` | 六個關節角度                                                        |
+| `images` | `side_cam`、`gripper_cam`，RGB，640 × 480；`top_cam` 位置定案後加入 |
+| `task`   | 目標牌面的編號                                                      |
+| `extras` | `instruction`（指令字串）、每回合的 seed、成功與失敗的細節          |
 
 gym 的觀測不能放字串，所以指令放在 `extras`。
 
@@ -171,16 +171,16 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 
 依 Isaac Lab `c9f9e22` 的 `isaaclab_tasks/contrib/lift` 與外部專案範本 `tools/template/templates/external`：
 
-| 慣例                         | 做法                                                                                                             |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `mdp/`                       | 自己的 term 和 `isaaclab.envs.mdp` 合併在同一個命名空間，用 `lazy_export()` 加 `.pyi`                            |
-| `config/<robot>/`            | 註冊和手臂專屬的 cfg 放在 `config/so101/`                                                                        |
-| env cfg 分組                 | `SceneCfg`、`ActionsCfg`、`ObservationsCfg`、`EventCfg`、`TerminationsCfg` 各一個 `@configclass`                 |
-| 手臂設定常數                 | `assets/so101.py` 的 `SO101_CFG`；Isaac Lab 內建的 `SO101_CFG` 用的 USD 沒有腕部相機、致動器參數也不同，只學寫法 |
-| `physics=` preset            | 沿用 v0                                                                                                          |
-| entry point `isaaclab.tasks` | 根專案改成可安裝，`isaaclab list_envs`、`zero_agent`、`random_agent`、`benchmark` 都找得到這些 task              |
-| 註冊測試                     | 檢查每個 ID 的 entry point 與 cfg 路徑                                                                           |
-| 資產路徑常數                 | `MAHJONG_ASSETS_DIR`；USD 依 repo 慣例放在根目錄的 `assets/`，不放進套件，也不用 Git LFS                         |
+| 慣例                         | 做法                                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mdp/`                       | 自己的 term 和 `isaaclab.envs.mdp` 合併在同一個命名空間，用 `lazy_export()` 加 `.pyi`                                                                                              |
+| `config/<robot>/`            | 註冊和手臂專屬的 cfg 放在 `config/so101/`                                                                                                                                          |
+| env cfg 分組                 | `SceneCfg`、`ActionsCfg`、`ObservationsCfg`、`EventCfg`、`TerminationsCfg` 各一個 `@configclass`                                                                                   |
+| 手臂設定常數                 | `assets/so101.py` 的 `SO101_CFG`；Isaac Lab 內建的 `SO101_CFG` 用的 USD 沒有腕部相機、致動器參數也不同，只學寫法                                                                   |
+| `physics=` preset            | 沿用 v0                                                                                                                                                                            |
+| entry point `isaaclab.tasks` | 根專案改成可安裝，但只安裝 `env` 套件（`src/` 底下 `utils`、`data` 這類通用名稱不裝，免得撞名），`isaaclab list_envs`、`zero_agent`、`random_agent`、`benchmark` 都找得到這些 task |
+| 註冊測試                     | 檢查每個 ID 的 entry point 與 cfg 路徑                                                                                                                                             |
+| 資產路徑常數                 | `MAHJONG_ASSETS_DIR`；USD 依 repo 慣例放在根目錄的 `assets/`，不放進套件，也不用 Git LFS                                                                                           |
 
 不套用的：`CommandsCfg`（目標和擺法要一起抽，拆成兩個 manager 會把一次抽樣拆成兩半）、`-Play` 版本、`agents/`、範本附的 docker 與 pre-commit。
 
@@ -209,13 +209,31 @@ Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留 LeR
 
 ## 實作順序
 
-1. 根專案改成可安裝，宣告 `isaaclab.tasks` entry point；`faces.py` 和它的測試。
-2. `scripts/mahjong/build_scene.py`：產生 `env.usda`、42 種 `tiles/`、`layout.json`。
-3. `kinematics.py`、`tools/build_reach_map.py`：算出尖點座標與可及範圍圖，定出 N 的上限。
-4. 純邏輯：`spec.py`、`sampling.py`、`success.py`、`instruction.py` 和測試。
-5. Isaac Lab 綁定：`assets/so101.py`、`scene_cfg.py`、`reach_env_cfg.py`、`mdp/`、`config/so101/`。
-6. 驗收：`tools/smoke.py`、`isaaclab zero_agent`、`isaaclab benchmark runtime`；依結果調整最小間隙、每種牌面的張數與 `njmax`。
-7. 驗收通過後，另一個 commit 刪除 v0，更新 README 與文件。
+From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 帶過來的檔案](#從-v0-帶過來的檔案)複製後改寫，由 `test_isolation.py` 把關。每個階段驗證通過後 commit 一次。
+
+| 驗證環境                                   | 用途                               |
+| ------------------------------------------ | ---------------------------------- |
+| uv 環境                                    | 純邏輯的 pytest                    |
+| PEP 723 腳本（`usd-core`）                 | 資產建置                           |
+| 本機 Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab、Newton MuJoCo-Warp      |
+| 雲端 PhysX                                 | 最後驗收時才用，會計費，先確認費用 |
+
+| #   | 階段                           | 檔案                                                                           | 驗證                                                                                                                              |
+| --- | ------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`     | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行 |
+| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                               | uv pytest                                                                                                                         |
+| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/` | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                      |
+| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                             | uv pytest                                                                                                                         |
+| 5   | 手臂設定與運動學               | `assets/__init__.py`、`assets/so101.py`、`kinematics.py`                       | Docker：FK 與 IK 互相驗算                                                                                                         |
+| 6   | 尖點與可及範圍圖               | `tools/build_reach_map.py`，產出 `reach_map.npz`                               | Docker；報告尖點座標與可及範圍的比例                                                                                              |
+| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限   | uv pytest：不重疊、四角在墊子上、搆得到、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                |
+| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                | uv pytest                                                                                                                         |
+| 9   | Isaac Lab 場景                 | `scene_cfg.py`                                                                 | Docker：牌穩定後停放的牌不漂移；手臂位姿與 `kinematics.py` 的 FK 一致                                                             |
+| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_registration.py`            | uv：註冊測試；Docker：`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`                                  |
+| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                 | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                      |
+| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                 | pre-commit                                                                                                                        |
+
+`top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。驗收通過後，另一個 commit 刪除 v0。
 
 ## 待討論
 
@@ -224,6 +242,5 @@ Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留 LeR
 - Domain randomization。
 - 錄製與評估：中間格式、每回合的 metadata、資料集切分、評估的目標牌分層、指標、上傳 Hub、實機評估。
 - 共用 Python 環境的實際驗證。
-- 根專案可安裝後，`src/` 底下的 `env`、`data` 這類通用名稱會成為全域可 import 的套件名稱，是否要改成有前綴的命名空間。
 - 牌組預覽工具 `mahjong_viewer.py` 會隨 v0 一起刪除，屆時要不要保留成獨立工具。
 - 這份文件的英文版 `README.md`。
