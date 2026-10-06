@@ -1,0 +1,28 @@
+"""The v1 modules meant to run without a simulator import none.
+
+Each module is imported in a fresh interpreter, since this one may already
+hold what another test imported.
+"""
+
+import subprocess
+import sys
+
+import pytest
+
+PURE = ["env.mahjong", "env.mahjong.faces", "env.mahjong.tasks"]
+FORBIDDEN = ["isaaclab", "isaacsim", "pxr", "newton", "warp", "env.lightbox"]
+
+
+@pytest.mark.parametrize("module", PURE)
+def test_pure_module_imports_no_simulator(module):
+    check = (
+        "import importlib, sys\n"
+        f"importlib.import_module({module!r})\n"
+        "print(sorted(m for m in sys.modules\n"
+        f"    if any(m == p or m.startswith(p + '.') for p in {FORBIDDEN!r})))\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", check], capture_output=True, text=True, check=True
+    )
+
+    assert out.stdout.strip() == "[]", out.stdout
