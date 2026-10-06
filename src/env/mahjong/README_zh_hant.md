@@ -59,7 +59,7 @@
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 目標牌面 | 每回合從 42 種裡均勻抽一種                                                                                                                                                                    |
 | 牌面重複 | 目標牌面在墊子上只有一張；干擾牌可以重複，但遵守實體牌組的張數（一般牌 4 張，花牌、季牌 1 張），也不超過 spawn 的張數                                                                         |
-| 不重疊   | 用牌轉過角度後的 22 × 29 mm 輪廓判斷（shapely），最小間隙 0 mm；smoke test 若顯示貼在一起的牌會互相推動，改成 1 mm                                                                            |
+| 不重疊   | 用牌轉過角度後的 22 × 29 mm 輪廓判斷（shapely），最小間隙 0 mm；第 11 階段驗收的 68 個回合都沒有推動                                                                                          |
 | 在墊子上 | 牌的四個角都在墊子上                                                                                                                                                                          |
 | 搆得到   | 牌的四個角離 shoulder_pan 軸都不超過 `reach.json` 的半徑（0.3196 m）。`tools/check_reach.py` 量出這個半徑內墊子上每個 1 mm 格點都搆得到（高度在牌面上，夾爪不低於尖點）；墊子或手臂改了要重量 |
 | 方向     | 牌面朝上，yaw 在 360° 內均勻                                                                                                                                                                  |
@@ -110,7 +110,7 @@ gym 的觀測不能放字串，所以指令放在 `extras`。成功與失敗各�
 
 兩種物理引擎的預設摩擦差一倍，同一個推動情境的結果可能不同，驗收時分開記錄。
 
-76 張牌約 86 萬個三角形，是手臂的兩倍多，大部分停在頂板上。MuJoCo-Warp 的 `njmax`、`nconmax` 依實測調高，見[參數來源](#參數來源)。實際效能用 `isaaclab benchmark runtime` 量過再調整每種牌面的張數。
+76 張牌約 86 萬個三角形，是手臂的兩倍多，大部分停在頂板上。MuJoCo-Warp 的 `njmax`、`nconmax` 依實測調高，見[參數來源](#參數來源)。效能見[驗收結果](#驗收結果)：CPU 上相機算圖佔大部分時間，每種牌面的張數等 GPU 量過再決定。
 
 ## Scripted policy（設計中）
 
@@ -307,7 +307,7 @@ tests/
 | 墊底隱形 collider 厚度                                                           | 5 cm                                                            | 數值       | v0 在 MuJoCo-Warp 上觀察到牌會穿過 2 mm 的墊子；5 cm 只是夠厚                                                                                                                                                                                |
 | 牌的 collider                                                                    | 方塊                                                            | 數值       | v0 觀察到圓角 convex hull 在 Newton 的 MuJoCo solver 會陷進方塊；方塊和實物差在 1 mm 圓角內                                                                                                                                                  |
 | 停放格點                                                                         | 12 × 12、間距 4 cm                                              | 決定       | 放得下整副 144 張，又在頂板範圍內                                                                                                                                                                                                            |
-| 每種牌面 spawn 幾張                                                              | 2                                                               | 決定       | 第 11 階段量測效能後再調                                                                                                                                                                                                                     |
+| 每種牌面 spawn 幾張                                                              | 2                                                               | 決定       | 第 11 階段在 CPU 上量過，算圖才是瓶頸；改張數也會改變干擾牌能不能重複，等雲端 GPU 的 benchmark 再決定                                                                                                                                        |
 | 物理頻率                                                                         | 210 Hz（decimation 7）                                          | 規格       | 上游手臂模型 newton-assets `a054754` `robotstudio_so101` 的 physics scene 設 200 Hz（`newton:timeStepsPerSecond`），取不低於它、又是 LeRobot 30 fps 整數倍的最小值。Isaac Lab 內建的 SO-101 task：stack 100 Hz，keyboard 100 Hz × 2 substeps |
 | MuJoCo-Warp 摩擦錐、`impratio`、積分器                                           | elliptic、10、implicitfast                                      | 規格       | 同一個 physics scene 的 `mjc:option`；Isaac Lab 的 SO-101 stack task 也用這組                                                                                                                                                                |
 | MuJoCo-Warp 其他求解設定（`ls_iterations` 等）、PhysX 設定                       | 不設定                                                          | 預設       | Isaac Lab 的預設；上游模型的 `ls_iterations` 20 不採用，v0 設 15 時印了 2.7 萬行 line search 警告                                                                                                                                            |
@@ -391,10 +391,35 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                                          | uv pytest                                                                                                                                                                                                                       |
 | 9   | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                  | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
 | 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py` | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
-| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                                                                                                                    |
+| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內沒有牌被判定推動，求解器用量在緩衝區內；`isaaclab benchmark runtime`，見[驗收結果](#驗收結果)                                                                                                      |
 | 12  | 文件                           | 這份 README 改成實際用法與狀態                                                                           | pre-commit                                                                                                                                                                                                                      |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。驗收通過後，另一個 commit 刪除 v0。
+
+### 驗收結果
+
+2026-10-07 在本機 Docker `isaaclab3-newton-cpu:c9f9e22`（aarch64，10 核）上，`physics=newton_mjwarp`、CPU。
+
+**`tools/smoke.py --envs 4`**：N 從 1 到 17，每個 N 4 個 env 各跑一個 30 s 回合（seed 0），手臂停在休息姿勢、不碰牌，不開相機。68 個回合都以 `time_out` 結束。
+
+| N   | 最大四角位移 | 約束列數峰值 | 接觸數峰值（每個 env） |
+| --- | ------------ | ------------ | ---------------------- |
+| 1   | 0.290 mm     | 931          | 324.5                  |
+| 9   | 0.290 mm     | 1,027        | 362.2                  |
+| 17  | 0.290 mm     | 1,123        | 401.5                  |
+
+每多一張牌約多 12 列約束；N = 17 離 `njmax` 1200 還有 77 列，手臂碰牌時的用量等 scripted policy 再驗。最大位移每個 N 都是 0.290 mm，來自每個 N 都有的同一張牌（同一個 seed 的目標牌位置不隨 N 改變）；第 9 階段跑 2 s 時是 0.054 mm，所以是 30 s 內的緩慢移動，不是落定。
+
+**`isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1`**，隨機動作，含兩台相機，200 步：
+
+| env 數 | 每步時間 | env 步數 / s |
+| ------ | -------- | ------------ |
+| 1      | 0.513 s  | 1.95         |
+| 4      | 1.91 s   | 2.09         |
+
+CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時每步 0.126 s，算圖約佔四分之三。一個 30 s 回合要約 7.7 分鐘，本機只適合測試，大量產生資料要用 GPU。
+
+結論：最小間隙維持 0 mm，`njmax` 維持 1200，每種牌面的張數等雲端 GPU 量過再決定。
 
 ## 待討論
 
