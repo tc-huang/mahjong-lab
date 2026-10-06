@@ -26,6 +26,30 @@ class Pose:
 
 
 @dataclass(frozen=True)
+class Servo:
+    """The STS3215 12 V model fitted in
+    assets/robots/so_follower/build_so_follower.py, as the arm's USD
+    carries it; README "Servos" there says where each value comes from."""
+
+    kp: float
+    """N m/rad, at LeRobot's firmware P 16."""
+    damping: float
+    """N m s/rad: viscous friction and back-EMF."""
+    armature: float
+    """kg m^2."""
+    forcerange: float
+    """N m, the arm joints' torque limit."""
+    gripper_torque_fraction: float
+    """Of forcerange, on the gripper, as LeRobot limits it."""
+    frictionloss: float
+    """N m of Coulomb friction."""
+    max_velocity: float
+    """rad/s, the firmware's limit on how fast its goal moves."""
+    command_delay: float
+    """s."""
+
+
+@dataclass(frozen=True)
 class Pad:
     center_xy: Vec2
     size_xy: Vec2
@@ -58,6 +82,7 @@ class Layout:
     tile_usd_pattern: str
     table_top_z: float
     arm: Pose
+    arm_servo: Servo
     pan_axis_xy: Vec2
     pad: Pad
     tile_size: Vec3
@@ -85,6 +110,7 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
         tile_usd_pattern=data["tile_usd"],
         table_top_z=data["table_top_z_m"],
         arm=Pose(tuple(data["arm"]["pos"]), tuple(data["arm"]["rot"])),
+        arm_servo=Servo(**data["arm_servo"]),
         pan_axis_xy=tuple(data["pan_axis_xy_m"]),
         pad=Pad(
             center_xy=tuple(data["pad"]["center_xy_m"]),

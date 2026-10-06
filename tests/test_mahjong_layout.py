@@ -43,5 +43,12 @@ def test_every_tile_of_the_set_has_a_slot_off_the_pad(layout):
     assert all(z > layout.pad.top_z + 0.5 for _, _, z in layout.parking_slots)
 
 
+def test_the_servo_model_is_physical(layout):
+    servo = layout.arm_servo
+
+    assert min(servo.kp, servo.damping, servo.armature, servo.forcerange) > 0
+    assert 0 < servo.gripper_torque_fraction <= 1
+
+
 def test_cameras_render_at_640_by_480(layout):
     assert layout.cameras.resolution == (640, 480)

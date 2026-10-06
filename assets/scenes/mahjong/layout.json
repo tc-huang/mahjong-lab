@@ -17,6 +17,16 @@
       1.0
     ]
   },
+  "arm_servo": {
+    "armature": 0.028,
+    "command_delay": 0.0041,
+    "damping": 1.2586,
+    "forcerange": 6.3796,
+    "frictionloss": 0.2,
+    "gripper_torque_fraction": 0.5,
+    "kp": 18.2335,
+    "max_velocity": 4.9398
+  },
   "pan_axis_xy_m": [
     -0.21379969924004077,
     0.0

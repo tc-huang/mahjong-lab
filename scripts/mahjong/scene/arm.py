@@ -59,6 +59,12 @@ def pan_axis_xy(arm: Usd.Stage, position: Gf.Vec3d) -> tuple[float, float]:
     return position[0] + axis[0], position[1] + axis[1]
 
 
+def servo(arm: Usd.Stage) -> dict:
+    """The servo model the arm's USD carries, as
+    assets/robots/so_follower/build_so_follower.py fits it."""
+    return dict(arm.GetDefaultPrim().GetCustomDataByKey("servo"))
+
+
 def wrist_camera(arm: Usd.Stage) -> dict:
     """The wrist webcam's lens and its prim under the arm, from the arm's
     customData."""

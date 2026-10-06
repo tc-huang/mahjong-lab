@@ -85,6 +85,7 @@ def check_tiles() -> None:
 
 def check_layout() -> None:
     layout = json.loads((OUT_DIR / "layout.json").read_text())
+    assert layout["arm_servo"] == arm.servo(arm.open_arm()), "arm_servo is stale"
     pan_x, pan_y = layout["pan_axis_xy_m"]
     center_x, center_y = layout["pad"]["center_xy_m"]
     assert abs(center_x - pan_x - pad.CENTER_FROM_PAN_AXIS) < TOLERANCE
