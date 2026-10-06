@@ -260,7 +260,7 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 
 ## 零點治具
 
-兩件列印的支架在扭力關閉時，把手臂撐在模擬的零點姿勢（每個關節都是 0），供 `lerobot-calibrate` 的「移到中間」那一步記錄；之後 `scripts/real/so_follower_zero.py recenter` 會把各關節的範圍置中在這個姿勢上。它取代用尺和水平儀目測擺姿勢，後者會隨扶手臂的人而變。同一組支架適用 SO-100 和 SO-101，不論是哪一種固定夾爪，或裝了相機 insert。
+兩件列印的支架在扭力關閉時，把手臂撐在模擬的零點姿勢（每個關節都是 0），讓 `scripts/real/so_follower_home.py` 在這個姿勢設定各馬達的 homing offset，並把各關節的範圍置中在這個姿勢上。它取代用尺和水平儀目測擺姿勢，後者會隨扶手臂的人而變。同一組支架適用 SO-100 和 SO-101，不論是哪一種固定夾爪，或裝了相機 insert。
 
 ```
 uv run assets/robots/so_follower/fetch_so_arm.py        # 包含檢查用的 SO-100
@@ -287,7 +287,7 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 | 後支架 | A、B       | 底板後緣頂住底座前方兩個凸耳的前緣 | 74 × 80 × 219  | 102 cm³ |
 | 前支架 | C、D       | 細柱插進固定夾爪底部的孔           | 166 × 80 × 224 | 166 cm³ |
 
-`gripper` 不需要 pad：活動夾爪在上方，重力會讓它閉合，正是 `recenter` 預期的姿勢。
+`gripper` 不需要 pad：活動夾爪在上方，重力會讓它閉合，正是 `so_follower_home.py` 預期的姿勢。
 
 - _只碰伺服馬達外殼和底座。_ 兩代的連桿不同，固定夾爪也不同，STS3215 則相同。`check_zero_jig.py` 在零點姿勢比對 SO-100 和 SO-101：治具接觸的每個面都在 0.2 mm 以內，底座離桌面 8 mm 以內的輪廓也相同，兩代凸耳前緣都在 25.80 mm。例外是 `wrist_roll` 馬達，兩代相差 24 mm、轉了 10°，所以 pad D 改從再往外一顆的夾爪馬達，同時決定 `wrist_flex` 和 `wrist_roll`。後支架的底板只頂住凸耳前緣，不包覆底座。
 - _避開接頭那一面。_ STS3215 的兩個接頭在舵盤對面那一面（SpotPear 的照片），在肩部、elbow 和手腕的馬達上朝左，在夾爪馬達上朝右；接線沿手臂左側和連桿上緣走（The Robot Studio 的 SO-100 照片）。所有模型都沒畫出接線。pad A 和 C 離左側面留 4 mm，兩件支架都在手臂中線的正下方。
@@ -302,13 +302,13 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 
 1. 兩件都用 PLA，照擺放方向直立列印，不需要支撐材，也不需要組裝。
 2. 底座和兩件支架放在同一個平面上。拿掉泡棉墊：前支架底下差 0.5 mm 的高度，前臂就會傾斜 0.2°。
-3. 開始 `lerobot-calibrate`（[`experiments/mahjong`](../../../experiments/mahjong/README_zh_hant.md) 的 ReachSingle 步驟 4）。出現「Move ... to the middle of its range of motion」時：
+3. 開始 `scripts/real/so_follower_home.py`（[`experiments/mahjong`](../../../experiments/mahjong/README_zh_hant.md) 的 ReachSingle 步驟 4）。出現 "Hold the arm on the zero jig" 時：
    1. 把後支架往後推，直到底板碰到兩個凸耳，之後一隻手一直按住它；
    2. 另一隻手扶著手臂，轉動肩部，直到 `shoulder_lift` 馬達的前側大面剛好平貼 pad A；
    3. 讓手臂往前靠到 pad B 上；
    4. 扶著夾爪，把前支架放到手臂下方，再放下夾爪，讓細柱伸進固定夾爪的孔、前臂落在 pad C 上；
    5. 把夾爪、前臂和上臂分別輕壓到 pad D、C、B 上，確認每個 pad 和面之間都沒有透光、沒有接線壓在 pad 下、後支架仍然碰著凸耳、夾爪是閉合的，再按 Enter。
-4. 把手臂抬起、拿走支架，繼續錄關節範圍，再跑 `recenter`。
+4. 把手臂抬起、拿走支架，繼續腳本的方向和限位檢查。
 
 ### 限制
 
@@ -318,7 +318,7 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 
 ## 關節範圍
 
-手臂各關節在模擬和實機上都只在零點附近的這些範圍內活動。`build_so_follower.py` 把它們寫成關節的 limit、actuator 的 `ctrlRange`，以及 `/so101` 上的 `customData["joint_limits_deg"]`；`scripts/real/so_follower_zero.py recenter` 從 USD 讀出同樣的範圍，寫成伺服馬達的位置上下限。LeRobot 0.6.1 的 degree 模式把 0 放在每個校正範圍的中點，所以每個手臂關節的範圍都對稱於零點，由兩側較近的限位決定。
+手臂各關節在模擬和實機上都只在零點附近的這些範圍內活動。`build_so_follower.py` 把它們寫成關節的 limit、actuator 的 `ctrlRange`，以及 `/so101` 上的 `customData["joint_limits_deg"]`；`scripts/real/so_follower_home.py` 從 USD 讀出同樣的範圍，寫成伺服馬達的位置上下限。LeRobot 0.6.1 的 degree 模式把 0 放在每個校正範圍的中點，所以每個手臂關節的範圍都對稱於零點，由兩側較近的限位決定。
 
 | 關節            | 範圍                              | `so101.usda` | 機構限位，這裡建置的手臂 | 機構限位，SO-100 | 由什麼決定                               |
 | --------------- | --------------------------------- | ------------ | ------------------------ | ---------------- | ---------------------------------------- |
@@ -329,14 +329,14 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 | `wrist_roll`    | ±150°                             | ±157.2°      | 無                       | 無               | 接到夾爪馬達的線；取整的數值，需實機確認 |
 | `gripper`       | −10° 到 100°，LeRobot 的 0 到 100 | 相同         | −12°、+121.5°            | 閉合、+130.5°    | `so101.usda`，不變                       |
 
-`assets/robots/so_follower/check_joint_stops.py` 在網格上找機構限位：從零點姿勢一次只轉一個關節，其他關節維持零點，直到它帶動的連桿和它掛著的連桿，重疊比零點時多出 5 mm³。只要有範圍離任一種手臂的限位不到 3.5°，它就會失敗。角度的正方向和 `so_follower_zero.py pose` 印出的相同；夾爪的角度則是從各模型自己的閉合姿勢算起。
+`assets/robots/so_follower/check_joint_stops.py` 在網格上找機構限位：從零點姿勢一次只轉一個關節，其他關節維持零點，直到它帶動的連桿和它掛著的連桿，重疊比零點時多出 5 mm³。只要有範圍離任一種手臂的限位不到 3.5°，它就會失敗。角度的正方向和 `so_follower_zero_pose.py` 印出的相同；夾爪的角度則是從各模型自己的閉合姿勢算起。
 
 網格判斷不了的部分：
 
 - _`wrist_roll` 的接線。_ 沒有零件會擋住這個關節，擋住它的是從手腕接到夾爪馬達的線，而模型都沒畫出接線。校正前先用手把手腕轉到 ±150°；如果線會拉緊，就把範圍收窄到線不緊的角度。
-- _肩部和手肘的接線。_ 肩部那一圈線，可能在 `shoulder_lift` 或 `elbow_flex` 到達限位前就先拉緊或被夾住。在 `lerobot-calibrate` 把各關節推到限位時，要看著接線。
-- _`shoulder_lift` 只有 3.5°。_ 螺絲頭和列印誤差可能讓實機的限位提早出現。錄到的範圍比表列範圍窄時，`recenter` 會印出 `note:`；這時把 `build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，模擬才不會去到實機到不了的地方。
-- _裝了 insert 之後夾爪的閉合角度。_ `recenter` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
+- _肩部和手肘的接線。_ 肩部那一圈線，可能在 `shoulder_lift` 或 `elbow_flex` 到達限位前就先拉緊或被夾住。在 `so_follower_home.py` 把各關節推到限位時，要看著接線。
+- _`shoulder_lift` 只有 3.5°。_ 螺絲頭和列印誤差可能讓實機的限位提早出現。推到的限位比表列範圍窄時，`so_follower_home.py` 會印出 `note:`；這時把 `build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，模擬才不會去到實機到不了的地方。
+- _裝了 insert 之後夾爪的閉合角度。_ `so_follower_home.py` 把 homing 時夾住的閉合姿勢當成 0，所以校正不受影響；模擬裡的閉合角度可能差幾度。
 - _姿勢。_ 關節範圍擋不住手臂碰到桌面、燈箱牆面或 C920 的支架：前臂水平時，`shoulder_lift` 在 +38.5° 碰到桌面；上臂直立時，`elbow_flex` 在 +50° 碰到桌面。這些都和其他關節的角度有關，要靠任務的規劃、`max_relative_target`，以及手放在電源旁邊來避免。
 
 對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量、關閉 midphase，並讓夾爪、托盤和牌架使用 [PLA 摩擦](#夾爪摩擦)：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20。這三項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是三項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。

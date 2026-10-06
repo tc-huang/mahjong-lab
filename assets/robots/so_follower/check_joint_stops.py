@@ -17,7 +17,7 @@ remeshed from 0.4 mm voxels first.
 
 Then every joint's range in JOINT_LIMITS_DEG has to stay MARGIN inside both
 arms' hard stops. Angles are the simulator's: positive as
-scripts/real/so_follower_zero.py pose prints them.
+scripts/real/so_follower_zero_pose.py prints them.
 
 Usage:
     uv run assets/robots/so_follower/fetch_so_arm.py

@@ -82,11 +82,12 @@
 
 ## 實機手臂與相機：`real/`
 
-| 腳本                  | 執行環境 | 用途                                                      | 說明文件                                                                    |
-| --------------------- | -------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `so_follower_zero.py` | uv       | 印出模擬手臂的零點姿勢；把 LeRobot 校正檔改成以零點為中心 | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) |
-| `calibrate_camera.py` | uv       | 在 640 × 480 下校正 webcam 的內參                         | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
-| `compare_camera.py`   | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上  | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
+| 腳本                       | 執行環境 | 用途                                                                                     | 說明文件                                                                    |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `so_follower_zero_pose.py` | uv       | 印出模擬手臂的零點姿勢與各關節的正方向                                                   | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) |
+| `so_follower_home.py`      | uv       | 校正實體 SO 手臂（follower 或 leader），讓讀到的角度和模擬一致；取代 `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) |
+| `calibrate_camera.py`      | uv       | 在 640 × 480 下校正 webcam 的內參                                                        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
+| `compare_camera.py`        | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上                                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
 
 ## README 中的 GIF：`media/`
 

@@ -4,7 +4,7 @@
 # ///
 """Build the zero-pose jig: two printed stands that hold the SO follower,
 torque off, at the simulator's zero pose, every joint at 0, while
-lerobot-calibrate's "move to the middle" step records it.
+scripts/real/so_follower_home.py sets the servos' homing offsets there.
 
 The jig touches the arm only on the STS3215 servos' cases and on the fronts
 of the base's two front lobes. assets/robots/so_follower/check_zero_jig.py finds

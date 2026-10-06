@@ -2,37 +2,20 @@
 # requires-python = ">=3.13"
 # dependencies = ["numpy==2.5.3", "usd-core==26.8"]
 # ///
-"""Make the real SO follower's LeRobot calibration read the simulator's angles.
+"""Print the simulated SO follower's zero pose, to hold the real arm at.
 
-LeRobot 0.6.1 with use_degrees reads 0 degrees at the middle of each joint's
-calibrated range, and the "move to the middle" step of lerobot-calibrate only
-sets the homing offset, so that the pose held then reads 2047. The simulated
-arm, assets/robots/so_follower/so_follower_12v_vinmooog.usda, has its zero at
-the middle of each arm joint's limits. So: hold the real arm at the
-simulator's zero pose in that step, and centre each recorded range on 2047;
-0 degrees is then the same pose on both. Degree mode ignores drive_mode, so a
-joint that turns the other way cannot be fixed in the calibration.
-
-pose prints the zero pose to hold, between the servo horn centres (on the
-joint axes), and which way each joint turns for a positive angle, to check
-the real arm against.
-
-recenter reads the file lerobot-calibrate wrote and writes one whose arm
-ranges are centred on 2047, as wide as both the simulator's limits and the
-recorded range allow. The gripper is held closed in that step instead: the
-simulator's lower limit, -10 degrees, leaves its jaw tips about 2 mm apart.
-Its range spans the simulator's 110 degrees from there, so 0 to 100 is the
-same opening on both. The file read is left as it is.
+The simulated arm, assets/robots/so_follower/so_follower_12v_vinmooog.usda,
+has its zero at the middle of each arm joint's limits, and
+scripts/real/so_follower_home.py makes the real arm read 0 degrees at this
+pose. Printed: the pose, between the servo horn centres (on the joint axes),
+for holding the arm there without the zero jig; which way each joint turns
+for a positive angle; and the limits.
 
 Usage:
-    uv run scripts/real/so_follower_zero.py pose
-    uv run scripts/real/so_follower_zero.py recenter \\
-        ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_raw.json \\
-        --out ~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json
+    uv run scripts/real/so_follower_zero_pose.py
 """
 
 import argparse
-import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,11 +28,6 @@ ARM_USD = ROOT / "assets/robots/so_follower/so_follower_12v_vinmooog.usda"
 
 ARM = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")
 GRIPPER = "gripper"
-FULL_TURN = "wrist_roll"
-# STS3215: LeRobot maps its 4096 ticks to degrees over 4095, and homing puts
-# the pose held in the middle step at 2047.
-MAX_RES = 4095
-MID = 2047
 # The views a joint's turn is described from: (axis index, sign) of the
 # direction the viewer looks from, in the base frame (+x forward, +y left).
 VIEWS = {(2, 1): "above", (0, -1): "behind", (1, 1): "the left"}
@@ -66,14 +44,6 @@ class Joint:
     axis: np.ndarray
     body0: str
     body1: str
-
-
-def ticks(degrees: float) -> int:
-    return round(degrees * MAX_RES / 360)
-
-
-def degrees(n: float) -> float:
-    return n * 360 / MAX_RES
 
 
 def fmt(x: float) -> str:
@@ -173,6 +143,12 @@ def move_words(delta_m: np.ndarray) -> str:
     return ", ".join(parts)
 
 
+def positive_turn(joint: Joint, tip: np.ndarray) -> str:
+    """How joint turns for a positive angle, and where that takes the jaw tip."""
+    moved = rotate(tip, joint, TURN_DEG).mean(axis=0) - tip.mean(axis=0)
+    return f"{turn_words(joint.axis)}; the moving jaw's tip moves {move_words(moved)}"
+
+
 def pose(path: Path) -> None:
     joints, bodies = load(path)
     pan, lift, elbow, flex, roll, grip = (joints[n] for n in (*ARM, GRIPPER))
@@ -214,60 +190,10 @@ def pose(path: Path) -> None:
     )
     print(f"\nPositive angles, turning {TURN_DEG:.0f} deg from the zero pose:")
     for joint in (*(joints[n] for n in ARM), grip):
-        moved = rotate(tip, joint, TURN_DEG).mean(axis=0) - tip.mean(axis=0)
-        print(
-            f"  {joint.name:14s} {turn_words(joint.axis)}; "
-            f"the moving jaw's tip moves {move_words(moved)}"
-        )
+        print(f"  {joint.name:14s} {positive_turn(joint, tip)}")
     print("\nLimits (deg):")
     for joint in (*(joints[n] for n in ARM), grip):
         print(f"  {joint.name:14s} {joint.lower:8.2f} to {joint.upper:7.2f}")
-
-
-def recenter(calibration: dict, joints: dict) -> tuple[dict, list[str]]:
-    """calibration with its ranges centred on the pose held at homing; and
-    notes on joints the recorded range, or the simulator, cut short."""
-    out = {name: dict(motor) for name, motor in calibration.items()}
-    notes = []
-    for name in ARM:
-        low, high = calibration[name]["range_min"], calibration[name]["range_max"]
-        joint = joints[name]
-        if name != FULL_TURN and low == 0 and high >= MAX_RES - 1:
-            raise SystemExit(
-                f"{name}: the recorded range is {low} to {high}, a full turn: the encoder "
-                "wrapped. Calibrate again, holding the zero pose in the middle step."
-            )
-        if not low < MID < high:
-            raise SystemExit(
-                f"{name}: {MID} is outside the recorded range {low} to {high}"
-            )
-        if not math.isclose(-joint.lower, joint.upper, abs_tol=1e-3):
-            raise SystemExit(f"{name}: the simulator's limits are not centred on 0")
-        half_sim = ticks(joint.upper)
-        half = min(half_sim, MID - low, high - MID)
-        if half < half_sim:
-            notes.append(
-                f"{name}: the recorded range allows +-{degrees(half):.1f} deg "
-                f"of the simulator's +-{joint.upper:.1f}"
-            )
-        out[name].update(range_min=MID - half, range_max=MID + half, drive_mode=0)
-
-    low, high = calibration[GRIPPER]["range_min"], calibration[GRIPPER]["range_max"]
-    grip = joints[GRIPPER]
-    opens_up = high - MID >= MID - low
-    span = ticks(grip.upper - grip.lower)
-    reach = high - MID if opens_up else MID - low
-    if reach < span:
-        notes.append(
-            f"gripper: it opened {degrees(reach):.1f} deg past the pose held at homing, "
-            f"less than the simulator's {grip.upper - grip.lower:.1f}; 100 is past its stop"
-        )
-    out[GRIPPER].update(
-        range_min=MID if opens_up else MID - span,
-        range_max=MID + span if opens_up else MID,
-        drive_mode=0 if opens_up else 1,
-    )
-    return out, notes
 
 
 def main():
@@ -275,35 +201,8 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--arm", type=Path, default=ARM_USD)
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("pose", help="print the zero pose and the positive directions")
-    p = sub.add_parser("recenter", help="centre a LeRobot calibration on the zero pose")
-    p.add_argument("calibration", type=Path)
-    p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-
-    if args.command == "pose":
-        pose(args.arm.resolve())
-        return
-    if args.out.resolve() == args.calibration.resolve():
-        raise SystemExit("--out must differ from the calibration read")
-    calibration = json.loads(args.calibration.read_text())
-    joints, _ = load(args.arm.resolve())
-    out, notes = recenter(calibration, joints)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, indent=4) + "\n")
-    print(f"{'joint':14s} {'recorded (deg from homing)':>28s} {'written (deg)':>18s}")
-    for name in (*ARM, GRIPPER):
-        old, new = calibration[name], out[name]
-        print(
-            f"{name:14s} {degrees(old['range_min'] - MID):12.1f} to "
-            f"{degrees(old['range_max'] - MID):6.1f}    "
-            f"{degrees(new['range_min'] - MID):8.1f} to {degrees(new['range_max'] - MID):6.1f}"
-            + ("  drive_mode 1" if new["drive_mode"] else "")
-        )
-    for note in notes:
-        print(f"note: {note}")
-    print(f"wrote {args.out}; use it with --robot.id={args.out.stem}")
+    pose(args.arm.resolve())
 
 
 if __name__ == "__main__":

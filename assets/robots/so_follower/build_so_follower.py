@@ -189,7 +189,7 @@ SERVO = {
 # LeRobot writes Max_Torque_Limit 500 (of 1000) to the gripper servo only.
 GRIPPER_TORQUE_FRACTION = 0.5
 # The arm joints' range, +- degrees about the zero pose, the same on the real
-# arm, where scripts/real/so_follower_zero.py recenter writes them as the
+# arm, where scripts/real/so_follower_home.py writes them as the
 # servos' position limits: round numbers at least 3.5 degrees inside the
 # SO-100's and the SO-101's hard stops as their meshes put them. The gripper
 # keeps so101.usda's -10 to 100. Why each: assets/robots/so_follower/README.md,

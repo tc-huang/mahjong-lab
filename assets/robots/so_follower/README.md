@@ -535,9 +535,8 @@ pose itself as the goal, which no STS3215 at P 16 does (measured on
 ## Zero-pose jig
 
 Two printed stands hold the arm, torque off, at the simulator's zero pose,
-every joint at 0, for the "move to the middle" step of `lerobot-calibrate`;
-`scripts/real/so_follower_zero.py recenter` then centres each range on that
-pose. They replace posing the arm by eye with a ruler and a level, which
+every joint at 0, for `scripts/real/so_follower_home.py` to set each
+servo's homing offset at and centre each range on. They replace posing the arm by eye with a ruler and a level, which
 moves with whoever holds the arm. The same stands fit the SO-100 and the
 SO-101, with either fixed jaw or the camera insert.
 
@@ -567,7 +566,7 @@ uv run assets/robots/so_follower/check_zero_jig.py --render assets/robots/so_fol
 | front | C, D    | its stem in the fixed jaw's hole                                       | 166 × 80 × 224 | 166 cm³ |
 
 `gripper` needs no pad: the moving jaw is on top, so gravity closes it, the
-pose `recenter` expects.
+pose `so_follower_home.py` expects.
 
 - _Only the servo cases and the base._ The links differ between the two
   generations, and so do the fixed jaws; the STS3215s do not. At the zero
@@ -626,9 +625,9 @@ pose `recenter` expects.
    assembled.
 2. Stand the base and the stands on one flat surface. Take the foam pad
    away; a 0.5 mm step under the front stand tilts the forearm 0.2°.
-3. Start `lerobot-calibrate` (ReachSingle step 4 in
+3. Start `scripts/real/so_follower_home.py` (ReachSingle step 4 in
    [`experiments/mahjong`](../../../experiments/mahjong/README_zh_hant.md)).
-   At "Move ... to the middle of its range of motion":
+   At "Hold the arm on the zero jig":
    1. slide the rear stand back until its base plate touches both lobes, and
       keep a hand on it;
    2. holding the arm up with the other hand, turn the shoulder until the
@@ -641,8 +640,8 @@ pose `recenter` expects.
       and B, and check that no pad shows light under its face, no cable is
       under a pad, the rear stand still touches the lobes, and the gripper
       is closed; then press Enter.
-4. Lift the arm off, take the stands away, and go on with the range of
-   motion and `recenter`.
+4. Lift the arm off, take the stands away, and go on with the script's
+   direction and stop checks.
 
 ### Limits
 
@@ -661,11 +660,11 @@ pose `recenter` expects.
 The arm joints move within these ranges about the zero pose, in the
 simulator and on the real arm. `build_so_follower.py` writes them as the
 joints' limits and their actuators' `ctrlRange`, and as
-`customData["joint_limits_deg"]` on `/so101`; `scripts/real/so_follower_zero.py
-recenter` reads them from the USD and writes them as the servos' position
-limits. LeRobot 0.6.1's degree mode puts 0 at the middle of each calibrated
-range, so every arm joint's range is symmetric about the zero pose, and the
-nearer of its two stops sets it.
+`customData["joint_limits_deg"]` on `/so101`;
+`scripts/real/so_follower_home.py` reads them from the USD and writes them
+as the servos' position limits. LeRobot 0.6.1's degree mode puts 0 at the
+middle of each calibrated range, so every arm joint's range is symmetric
+about the zero pose, and the nearer of its two stops sets it.
 
 | Joint           | Range                            | `so101.usda` | Hard stops, arm as built here | Hard stops, SO-100 | Set by                                                   |
 | --------------- | -------------------------------- | ------------ | ----------------------------- | ------------------ | -------------------------------------------------------- |
@@ -680,7 +679,7 @@ nearer of its two stops sets it.
 meshes: one joint turns at a time from the zero pose, the others held there,
 until the link it moves and the link it hangs from overlap 5 mm³ more than
 at the zero pose. It fails if a range comes within 3.5° of either arm's
-stops. Angles are positive as `so_follower_zero.py pose` prints them; the
+stops. Angles are positive as `so_follower_zero_pose.py` prints them; the
 gripper's are from each model's own closed pose.
 
 What the meshes cannot settle:
@@ -691,14 +690,14 @@ What the meshes cannot settle:
   it does not.
 - _Cables at the shoulder and elbow._ The loop at the shoulder may pull or
   pinch before `shoulder_lift` or `elbow_flex` reaches its stop. Watch the
-  cables while pushing each joint to its stops in `lerobot-calibrate`.
+  cables while pushing each joint to its stops in `so_follower_home.py`.
 - _`shoulder_lift`'s 3.5°._ Screw heads and print error may bring the real
-  stops in. `recenter` prints a `note:` when the recorded range is narrower
-  than the table; then set `JOINT_LIMITS_DEG` in `build_so_follower.py` to
-  match and rebuild, so the simulator does not go where the arm cannot.
-- _The gripper's closed angle_ with the insert. `recenter` takes the closed
-  pose held at homing as 0, so the calibration holds; the simulator's closed
-  angle may differ by a few degrees.
+  stops in. `so_follower_home.py` prints a `note:` when a stop comes inside
+  the table's range; then set `JOINT_LIMITS_DEG` in `build_so_follower.py`
+  to match and rebuild, so the simulator does not go where the arm cannot.
+- _The gripper's closed angle_ with the insert. `so_follower_home.py` takes
+  the closed pose held at homing as 0, so the calibration holds; the
+  simulator's closed angle may differ by a few degrees.
 - _Poses._ The ranges do not keep the arm off the table, the light box's
   walls or the C920's stand: with the forearm level, `shoulder_lift` meets
   the table at +38.5°, and with the upper arm upright, `elbow_flex` meets it

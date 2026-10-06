@@ -89,11 +89,12 @@ other scripts are its steps.
 
 ## Real arm and cameras: `real/`
 
-| Script                | Runs on | Does                                                                      | Guide                                                                                                  |
-| --------------------- | ------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `so_follower_zero.py` | uv      | prints the simulated arm's zero pose; centres a LeRobot calibration on it | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
-| `calibrate_camera.py` | uv      | calibrates a webcam's intrinsics at 640 x 480                             | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
-| `compare_camera.py`   | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
+| Script                     | Runs on | Does                                                                                                       | Guide                                                                                                  |
+| -------------------------- | ------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `so_follower_zero_pose.py` | uv      | prints the simulated arm's zero pose and positive directions                                               | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
+| `so_follower_home.py`      | uv      | calibrates a real SO arm, follower or leader, to read the simulator's angles; replaces `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
+| `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                              | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
+| `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                  | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 
 ## README GIFs: `media/`
 
