@@ -84,6 +84,9 @@ class Layout:
     table_top_z: float
     arm: Pose
     arm_servo: Servo
+    fixed_jaw_tip_in_gripper: Vec3
+    """The fixed jaw's tip in the gripper body's frame: the lowest vertex,
+    along the gripper's -z, of the jaw's printed part."""
     pan_axis_xy: Vec2
     pad: Pad
     tile_size: Vec3
@@ -112,6 +115,7 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
         table_top_z=data["table_top_z_m"],
         arm=Pose(tuple(data["arm"]["pos"]), tuple(data["arm"]["rot"])),
         arm_servo=Servo(**data["arm_servo"]),
+        fixed_jaw_tip_in_gripper=tuple(data["fixed_jaw_tip_in_gripper_m"]),
         pan_axis_xy=tuple(data["pan_axis_xy_m"]),
         pad=Pad(
             center_xy=tuple(data["pad"]["center_xy_m"]),
@@ -134,3 +138,19 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
             ),
         ),
     )
+
+
+@dataclass(frozen=True)
+class Reach:
+    """How far the fixed jaw's tip reaches, as
+    src/env/mahjong/tools/check_reach.py measures it into reach.json."""
+
+    radius_from_pan_axis: float
+    """Every point of the pad within this distance of the shoulder_pan axis
+    is reachable [m]."""
+
+
+@cache
+def read_reach(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Reach:
+    data = json.loads((assets_dir / "reach.json").read_text())
+    return Reach(radius_from_pan_axis=data["radius_from_pan_axis_m"])

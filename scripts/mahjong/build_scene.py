@@ -67,6 +67,7 @@ def layout(so101, placements: dict) -> dict:
         "table_top_z_m": light_box.TABLE_TOP,
         "arm": {"pos": list(placements["arm_position"]), "rot": [0.0, 0.0, 0.0, 1.0]},
         "arm_servo": arm.servo(so101),
+        "fixed_jaw_tip_in_gripper_m": list(arm.fixed_jaw_tip(so101)),
         "pan_axis_xy_m": list(placements["pan_axis"]),
         "pad": {
             "center_xy_m": [pad_center[0], pad_center[1]],

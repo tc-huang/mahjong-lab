@@ -1,7 +1,8 @@
+import numpy as np
 import pytest
 
 from env.mahjong.faces import faces
-from env.mahjong.layout import read_layout
+from env.mahjong.layout import read_layout, read_reach
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +49,24 @@ def test_the_servo_model_is_physical(layout):
 
     assert min(servo.kp, servo.damping, servo.armature, servo.forcerange) > 0
     assert 0 < servo.gripper_torque_fraction <= 1
+
+
+def test_the_tip_is_the_jaw_end_10_cm_below_the_gripper_frame(layout):
+    x, y, z = layout.fixed_jaw_tip_in_gripper
+
+    assert -0.11 < z < -0.10
+    assert abs(x) < 0.02 and abs(y) < 0.01
+
+
+def test_the_reach_radius_covers_the_pad_center_not_beyond_its_corners(layout):
+    pan = np.array(layout.pan_axis_xy)
+    center = np.array(layout.pad.center_xy)
+    half = np.array(layout.pad.size_xy) / 2
+    corners = [center + half * (sx, sy) for sx in (-1, 1) for sy in (-1, 1)]
+    radius = read_reach().radius_from_pan_axis
+
+    assert np.linalg.norm(center - pan) < radius
+    assert radius <= max(np.linalg.norm(c - pan) for c in corners)
 
 
 def test_cameras_render_at_640_by_480(layout):

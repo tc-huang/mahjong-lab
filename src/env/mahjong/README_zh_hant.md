@@ -22,7 +22,7 @@
 | 項目     | 決定                                                                                 |
 | -------- | ------------------------------------------------------------------------------------ |
 | Task ID  | `Mahjong-Reach{N}-SO101-v1`，N 是墊子上的牌數，每個 N 註冊一個 ID                    |
-| N 的範圍 | 1 到 N 上限；上限等可及範圍圖算出來再定，目前估計約 18                               |
+| N 的範圍 | 1 到 N 上限；上限在第 7 階段由擺牌規則定出，目前估計約 18                            |
 | 目標     | 夾爪固定側的尖點停在指令點名的牌的牌面上                                             |
 | 指令     | `Point at the {name} tile.`，例如 "Point at the Two Dots tile."                      |
 | 時限     | 30 s                                                                                 |
@@ -33,16 +33,16 @@
 
 每一步都檢查以下條件。
 
-| 條件   | 內容                                                                                        |
-| ------ | ------------------------------------------------------------------------------------------- |
-| 判定點 | 夾爪固定側的尖點，在 gripper 座標系的位置由 `tools/build_reach_map.py` 從手臂的碰撞形狀算出 |
-| 水平   | 尖點投影落在目標牌 22 × 29 mm 的牌面內，用牌自己的座標系算，不內縮                          |
-| 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透            |
-| 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                 |
-| 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                  |
-| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                   |
-| 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                          |
-| 逾時   | 30 s 內沒有成功或失敗                                                                       |
+| 條件   | 內容                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| 判定點 | 夾爪固定側的尖點：固定側列印零件 mesh 沿 gripper 的 -z 最低的頂點，`build_scene.py` 寫進 `layout.json` |
+| 水平   | 尖點投影落在目標牌 22 × 29 mm 的牌面內，用牌自己的座標系算，不內縮                                     |
+| 高度   | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透                       |
+| 停住   | 手臂關節的轉速都不超過 `max_joint_speed_rad_s`（0.1 rad/s）                                            |
+| 停留   | 水平、高度、停住同時成立連續 1 s，才算成功                                                             |
+| 推動   | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                              |
+| 停錯牌 | 在別張牌的牌面上滿足水平、高度、停住連續 1 s，失敗                                                     |
+| 逾時   | 30 s 內沒有成功或失敗                                                                                  |
 
 位移從牌擺好、穩定之後開始算。看牌面的四個角而不只看中心，牌被碰到一角而原地轉動也算推動。
 
@@ -50,16 +50,16 @@
 
 每回合在 env 的 reset 事件裡抽樣，任何 runner（scripted policy、評估、之後的 RL）拿到的回合分布都相同。
 
-| 項目     | 決定                                                                                                                  |
-| -------- | --------------------------------------------------------------------------------------------------------------------- |
-| 目標牌面 | 每回合從 42 種裡均勻抽一種                                                                                            |
-| 牌面重複 | 目標牌面在墊子上只有一張；干擾牌可以重複，但遵守實體牌組的張數（一般牌 4 張，花牌、季牌 1 張），也不超過 spawn 的張數 |
-| 不重疊   | 用牌轉過角度後的 22 × 29 mm 輪廓判斷，最小間隙 0 mm；smoke test 若顯示貼在一起的牌會互相推動，改成 1 mm               |
-| 在墊子上 | 牌的四個角都在墊子上                                                                                                  |
-| 搆得到   | 尖點在高度 0 mm 時，用 IK 碰得到牌面的四個角；查 `reach_map.npz`，不在抽樣時跑 IK                                     |
-| 方向     | 牌面朝上，yaw 在 360° 內均勻                                                                                          |
-| 順序     | 先抽目標牌和它的位置，再依序抽干擾牌；同一個 seed 在任何 N 下，目標的牌面和位置都相同                                 |
-| Seed     | 每回合的 seed 由（base seed、env 編號、回合序號）推出，寫進 `extras`；訓練用 0 到 999,999，評估從 1,000,000 開始      |
+| 項目     | 決定                                                                                                                                                                                          |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 目標牌面 | 每回合從 42 種裡均勻抽一種                                                                                                                                                                    |
+| 牌面重複 | 目標牌面在墊子上只有一張；干擾牌可以重複，但遵守實體牌組的張數（一般牌 4 張，花牌、季牌 1 張），也不超過 spawn 的張數                                                                         |
+| 不重疊   | 用牌轉過角度後的 22 × 29 mm 輪廓判斷，最小間隙 0 mm；smoke test 若顯示貼在一起的牌會互相推動，改成 1 mm                                                                                       |
+| 在墊子上 | 牌的四個角都在墊子上                                                                                                                                                                          |
+| 搆得到   | 牌的四個角離 shoulder_pan 軸都不超過 `reach.json` 的半徑（0.3196 m）。`tools/check_reach.py` 量出這個半徑內墊子上每個 1 mm 格點都搆得到（高度在牌面上，夾爪不低於尖點）；墊子或手臂改了要重量 |
+| 方向     | 牌面朝上，yaw 在 360° 內均勻                                                                                                                                                                  |
+| 順序     | 先抽目標牌和它的位置，再依序抽干擾牌；同一個 seed 在任何 N 下，目標的牌面和位置都相同                                                                                                         |
+| Seed     | 每回合的 seed 由（base seed、env 編號、回合序號）推出，寫進 `extras`；訓練用 0 到 999,999，評估從 1,000,000 開始                                                                              |
 
 ### 牌名
 
@@ -124,8 +124,8 @@ assets/scenes/mahjong/                 # generated, do not edit by hand
   env.usda                             # stand, light box and tube, pad, side_cam
   so101.usda                           # the shared arm, its jaws without friction of their own
   tiles/<face>.usda                    # 42 faces, box colliders, no friction of their own
-  layout.json                          # arm pose, pan axis, pad, tray zone, parking slots, cameras
-  reach_map.npz                        # fixed-jaw tip point and its reachability over the pad
+  layout.json                          # arm pose and servo, jaw tip, pan axis, pad, tray zone, parking slots, cameras
+  reach.json                           # the radius the jaw tip reaches, measured by check_reach.py
 scripts/mahjong/
   build_scene.py                       # PEP 723, usd-core: writes assets/scenes/mahjong
   check_scene.py                       # checks what build_scene.py wrote
@@ -135,7 +135,7 @@ src/env/mahjong/
     __init__.py                        # MAHJONG_ASSETS_DIR
     so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
-  layout.py                            # pure: reads layout.json and reach_map.npz
+  layout.py                            # pure: reads layout.json
   scene_cfg.py                         # Isaac Lab: env.usda, arm, three cameras, tile collection
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
@@ -157,7 +157,7 @@ src/env/mahjong/
           __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
           joint_pos_env_cfg.py
   tools/
-    build_reach_map.py                 # Isaac Lab env: tip point, reach map by newton.ik
+    check_reach.py                     # Isaac Lab env: measures and checks reach.json with newton.ik
     smoke.py                           # acceptance: corner drift < 1 mm over 30 s
 tests/
   test_mahjong_registration.py  test_mahjong_isolation.py  test_mahjong_faces.py
@@ -170,44 +170,53 @@ tests/
 
 類別：**實物**（量測或擁有者提供的實物尺寸）、**規格**（廠商資料）、**校正**（本專案量測）、**擬合**（實測資料擬合的模型）、**文獻**、**預設**（工具的預設值）、**決定**（為了需求選的值，寫明理由）、**估計**（沒有量測，待量測）、**數值**（只影響計算或外觀的設定）。
 
-| 參數                                                                             | 值                                                              | 類別       | 出處                                                                                                 |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| 燈箱外尺寸、板厚                                                                 | 90 × 55 × 61 cm、5 mm                                           | 實物       | 實機燈箱（`experiments/mahjong` 的實體擺設）                                                         |
-| 泡棉墊尺寸                                                                       | A4（210 × 297 mm）、2 mm                                        | 實物       | 實機泡棉墊                                                                                           |
-| 牌的尺寸、質量                                                                   | 22 × 29 × 17 mm、20 g                                           | 實物       | `assets/objects/mahjong/metadata.json`，實際量測、秤重                                               |
-| 燈管長度、照度、色溫範圍、功率                                                   | 90 cm、2,820 lux @ 0.5 m 與 6,500 K、2,700 至 6,500 K、20 W     | 實物、規格 | 擁有者提供；Ulanzi UA20 的商品資料                                                                   |
-| 燈管色溫                                                                         | 6,500 K                                                         | 決定       | 燈管最冷的設定，最接近 sRGB 的 D65 白點                                                              |
-| 燈管直徑                                                                         | 9 cm                                                            | 估計       | 從 Ulanzi 商品照片估計                                                                               |
-| 燈管亮度                                                                         | 由照度換算                                                      | 數值       | 2,820 lux @ 0.5 m 對 90 × 9 cm 發光面的數值積分（400 格）                                            |
-| C920 焦距                                                                        | 3.67 mm                                                         | 規格       | Logitech                                                                                             |
-| C920 垂直視角                                                                    | 42.36°                                                          | 校正       | `scripts/real/calibrate_camera.py`，640 × 480，fy 619.4 px                                           |
-| side_cam 位置與朝向                                                              | 離 shoulder_pan 軸 (0.22, 0.24, 0.30) m，看向 (0.22, 0.02, 0) m | 決定       | 鏡頭高度在擁有者的上限 35 cm 內，取墊子、托盤、牌架都入鏡的最近位置                                  |
-| 相機 clipping range                                                              | 0.01 至 1e6 m                                                   | 預設       | Isaac Lab `PinholeCameraCfg` 的預設；明確寫入，因為 USD 相機自己的預設近平面 1 m 會裁掉整個燈箱      |
-| 墊子位置                                                                         | 中心離 shoulder_pan 軸 0.23 m                                   | 決定       | v0 的 0.2324 m 往手臂取整；仍放得下 v0 的托盤                                                        |
-| 手臂位置                                                                         | 底板後緣齊燈箱開口，底面貼燈箱底板                              | 實物       | 實機手臂夾在開口邊緣                                                                                 |
-| 伺服馬達模型（kp、阻尼、armature、力矩上限、夾爪比例、庫倫摩擦、速度上限、延遲） | 見 `layout.json` 的 `arm_servo`                                 | 擬合       | Rhoban BAM PR #20 對 12 V STS3215 的 m1 擬合，換算見 `assets/robots/so_follower/README.md` 的 Servos |
-| 關節 drive 類型                                                                  | force                                                           | 校正       | v0 在 PhysX 上量測：force 型和 Newton 差 0.0007 rad 以內，acceleration 型約鬆 20 倍                  |
-| 手臂自碰撞                                                                       | 關閉                                                            | 規格       | NVIDIA Sim-to-Real-SO-101-Workshop（`ce807d9`）與 Isaac Lab 內建 `SO101_CFG` 的設定                  |
-| PhysX 求解迭代次數                                                               | 不設定                                                          | 預設       | Workshop 的 32 / 1 沒有理由，等實測需要再調                                                          |
-| 牌和夾爪的摩擦                                                                   | 不設定                                                          | 預設       | 原本的值沒有實測；PhysX 預設 0.5，Newton MuJoCo-Warp 預設 μ = 1.0                                    |
-| PP 板的顏色、粗糙度                                                              | sRGB (0.94, 0.94, 0.93)、0.4                                    | 估計       | 待量測                                                                                               |
-| PP 板的折射率                                                                    | 1.49                                                            | 文獻       | PP 常見的引用值                                                                                      |
-| 泡棉墊的顏色、粗糙度                                                             | sRGB (0.08, 0.08, 0.08)、0.95                                   | 估計       | 待量測；只知道是黑色                                                                                 |
-| 燈管外殼的顏色、粗糙度                                                           | sRGB (0.10, 0.10, 0.10)、0.6                                    | 估計       | 待量測；只知道是黑色                                                                                 |
-| 燈管擴散罩的顏色、粗糙度、自發光                                                 | 白、0.8、白                                                     | 估計       | 待量測；自發光只讓它看起來是亮的，照明由 RectLight 負責                                              |
-| 墊底隱形 collider 厚度                                                           | 5 cm                                                            | 數值       | v0 在 MuJoCo-Warp 上觀察到牌會穿過 2 mm 的墊子；5 cm 只是夠厚                                        |
-| 牌的 collider                                                                    | 方塊                                                            | 數值       | v0 觀察到圓角 convex hull 在 Newton 的 MuJoCo solver 會陷進方塊；方塊和實物差在 1 mm 圓角內          |
-| 停放格點                                                                         | 12 × 12、間距 4 cm                                              | 決定       | 放得下整副 144 張，又在頂板範圍內                                                                    |
-| 每種牌面 spawn 幾張                                                              | 2                                                               | 決定       | 第 11 階段量測效能後再調                                                                             |
-| 燈管 mesh 分段、RectLight 離擴散罩 1 mm、底板判斷容差 1 mm                       | 32、1 mm、1 mm                                                  | 數值       | 只影響外觀或幾何判斷                                                                                 |
+| 參數                                                                             | 值                                                              | 類別       | 出處                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 燈箱外尺寸、板厚                                                                 | 90 × 55 × 61 cm、5 mm                                           | 實物       | 實機燈箱（`experiments/mahjong` 的實體擺設）                                                                                                                                                                  |
+| 泡棉墊尺寸                                                                       | A4（210 × 297 mm）、2 mm                                        | 實物       | 實機泡棉墊                                                                                                                                                                                                    |
+| 牌的尺寸、質量                                                                   | 22 × 29 × 17 mm、20 g                                           | 實物       | `assets/objects/mahjong/metadata.json`，實際量測、秤重                                                                                                                                                        |
+| 燈管長度、照度、色溫範圍、功率                                                   | 90 cm、2,820 lux @ 0.5 m 與 6,500 K、2,700 至 6,500 K、20 W     | 實物、規格 | 擁有者提供；Ulanzi UA20 的商品資料                                                                                                                                                                            |
+| 燈管色溫                                                                         | 6,500 K                                                         | 決定       | 燈管最冷的設定，最接近 sRGB 的 D65 白點                                                                                                                                                                       |
+| 燈管直徑                                                                         | 9 cm                                                            | 估計       | 從 Ulanzi 商品照片估計                                                                                                                                                                                        |
+| 燈管亮度                                                                         | 由照度換算                                                      | 數值       | 2,820 lux @ 0.5 m 對 90 × 9 cm 發光面的數值積分（400 格）                                                                                                                                                     |
+| C920 焦距                                                                        | 3.67 mm                                                         | 規格       | Logitech                                                                                                                                                                                                      |
+| C920 垂直視角                                                                    | 42.36°                                                          | 校正       | `scripts/real/calibrate_camera.py`，640 × 480，fy 619.4 px                                                                                                                                                    |
+| side_cam 位置與朝向                                                              | 離 shoulder_pan 軸 (0.22, 0.24, 0.30) m，看向 (0.22, 0.02, 0) m | 決定       | 鏡頭高度在擁有者的上限 35 cm 內，取墊子、托盤、牌架都入鏡的最近位置                                                                                                                                           |
+| 相機 clipping range                                                              | 0.01 至 1e6 m                                                   | 預設       | Isaac Lab `PinholeCameraCfg` 的預設；明確寫入，因為 USD 相機自己的預設近平面 1 m 會裁掉整個燈箱                                                                                                               |
+| 墊子位置                                                                         | 中心離 shoulder_pan 軸 0.23 m                                   | 決定       | v0 的 0.2324 m 往手臂取整；仍放得下 v0 的托盤                                                                                                                                                                 |
+| 手臂位置                                                                         | 底板後緣齊燈箱開口，底面貼燈箱底板                              | 實物       | 實機手臂夾在開口邊緣                                                                                                                                                                                          |
+| 伺服馬達模型（kp、阻尼、armature、力矩上限、夾爪比例、庫倫摩擦、速度上限、延遲） | 見 `layout.json` 的 `arm_servo`                                 | 擬合       | Rhoban BAM PR #20 對 12 V STS3215 的 m1 擬合，換算見 `assets/robots/so_follower/README.md` 的 Servos                                                                                                          |
+| 關節 drive 類型                                                                  | force                                                           | 校正       | v0 在 PhysX 上量測：force 型和 Newton 差 0.0007 rad 以內，acceleration 型約鬆 20 倍                                                                                                                           |
+| 手臂自碰撞                                                                       | 關閉                                                            | 規格       | NVIDIA Sim-to-Real-SO-101-Workshop（`ce807d9`）與 Isaac Lab 內建 `SO101_CFG` 的設定                                                                                                                           |
+| PhysX 求解迭代次數                                                               | 不設定                                                          | 預設       | Workshop 的 32 / 1 沒有理由，等實測需要再調                                                                                                                                                                   |
+| 牌和夾爪的摩擦                                                                   | 不設定                                                          | 預設       | 原本的值沒有實測；PhysX 預設 0.5，Newton MuJoCo-Warp 預設 μ = 1.0                                                                                                                                             |
+| PP 板的顏色、粗糙度                                                              | sRGB (0.94, 0.94, 0.93)、0.4                                    | 估計       | 待量測                                                                                                                                                                                                        |
+| PP 板的折射率                                                                    | 1.49                                                            | 文獻       | PP 常見的引用值                                                                                                                                                                                               |
+| 泡棉墊的顏色、粗糙度                                                             | sRGB (0.08, 0.08, 0.08)、0.95                                   | 估計       | 待量測；只知道是黑色                                                                                                                                                                                          |
+| 燈管外殼的顏色、粗糙度                                                           | sRGB (0.10, 0.10, 0.10)、0.6                                    | 估計       | 待量測；只知道是黑色                                                                                                                                                                                          |
+| 燈管擴散罩的顏色、粗糙度、自發光                                                 | 白、0.8、白                                                     | 估計       | 待量測；自發光只讓它看起來是亮的，照明由 RectLight 負責                                                                                                                                                       |
+| 固定側尖點                                                                       | gripper 座標系 (-9.95, -0.55, -104.75) mm                       | 實物       | 固定側列印零件 mesh 沿 -z 最低的頂點。夾爪末端近乎平面：42 個頂點在最低點上方 0.5 mm 內，分布約 3 × 3.5 mm；Newton 簡化過的凸包最低點高 0.06 mm、水平差約 1.3 mm                                              |
+| 搆得到的半徑                                                                     | 0.3196 m                                                        | 校正       | `tools/check_reach.py --write`，2026-10-07：1 mm 格點上 62,370 點有 497 點（0.8 %，都在墊子遠端兩角）搆不到，取最近的一點減一個格距。圓形半徑排除了墊子 13.2 % 的面積，包括遠端約 1.5 cm 寬、其實搆得到的長條 |
+| 搆得到的驗證：位置容差                                                           | 0.1 mm                                                          | 決定       | 任務最小的容差 1 mm（高度下限、推動門檻）的十分之一                                                                                                                                                           |
+| 搆得到的驗證：格點                                                               | 1 mm                                                            | 決定       | 任務容差的解析度                                                                                                                                                                                              |
+| 搆得到的驗證：隨機初始姿態                                                       | 每點 128 組，之後沿相鄰格點延續                                 | 數值       | 5 mm 格點上 16、32、64、128 組分別達 99.46、99.81、99.96、100 %，64 和 128 只差一點                                                                                                                           |
+| 搆得到的驗證：關節極限權重、IK 迭代次數                                          | 不設定                                                          | 預設       | Newton IK 的預設；0.1 到 100 的權重結果差異不大，解是否在極限內另外硬性檢查                                                                                                                                   |
+| 搆得到的驗證：夾爪開合                                                           | 閉合在下限 -10°                                                 | 實物       | 手臂 USD 的夾爪關節下限                                                                                                                                                                                       |
+| 浮點容差                                                                         | 1e-6 m                                                          | 數值       | float32 在 0.1 m 量級的精度約 1e-7 m，往上取                                                                                                                                                                  |
+| 墊底隱形 collider 厚度                                                           | 5 cm                                                            | 數值       | v0 在 MuJoCo-Warp 上觀察到牌會穿過 2 mm 的墊子；5 cm 只是夠厚                                                                                                                                                 |
+| 牌的 collider                                                                    | 方塊                                                            | 數值       | v0 觀察到圓角 convex hull 在 Newton 的 MuJoCo solver 會陷進方塊；方塊和實物差在 1 mm 圓角內                                                                                                                   |
+| 停放格點                                                                         | 12 × 12、間距 4 cm                                              | 決定       | 放得下整副 144 張，又在頂板範圍內                                                                                                                                                                             |
+| 每種牌面 spawn 幾張                                                              | 2                                                               | 決定       | 第 11 階段量測效能後再調                                                                                                                                                                                      |
+| 燈管 mesh 分段、RectLight 離擴散罩 1 mm、底板判斷容差 1 mm                       | 32、1 mm、1 mm                                                  | 數值       | 只影響外觀或幾何判斷                                                                                                                                                                                          |
 
 ### 參數放哪裡
 
-| 參數                                                                 | 位置                                 |
-| -------------------------------------------------------------------- | ------------------------------------ |
-| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                  |
-| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出 |
-| 尖點與可及範圍                                                       | `reach_map.npz`                      |
+| 參數                                                                 | 位置                                                 |
+| -------------------------------------------------------------------- | ---------------------------------------------------- |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                                  |
+| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                 |
+| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出           |
+| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出 |
 
 v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 傳給 Isaac Lab；v1 不再這樣做。
 
@@ -262,20 +271,20 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 本機 Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab、Newton MuJoCo-Warp      |
 | 雲端 PhysX                                 | 最後驗收時才用，會計費，先確認費用 |
 
-| #   | 階段                           | 檔案                                                                           | 驗證                                                                                                                              |
-| --- | ------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`     | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行 |
-| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                               | uv pytest                                                                                                                         |
-| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/` | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                      |
-| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                             | uv pytest                                                                                                                         |
-| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                      | Docker：設定載入，致動器涵蓋六個關節                                                                                              |
-| 6   | 尖點與可及範圍圖               | `tools/build_reach_map.py`，用 `newton.ik` 批次計算，產出 `reach_map.npz`      | Docker；報告尖點座標與可及範圍的比例                                                                                              |
-| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限   | uv pytest：不重疊、四角在墊子上、搆得到、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                |
-| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                | uv pytest                                                                                                                         |
-| 9   | Isaac Lab 場景                 | `scene_cfg.py`                                                                 | Docker：牌穩定後停放的牌不漂移；手臂位姿與 Newton 的 FK（`newton.eval_fk`）一致                                                   |
-| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_registration.py`            | uv：註冊測試；Docker：`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`                                  |
-| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                 | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                      |
-| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                 | pre-commit                                                                                                                        |
+| #   | 階段                           | 檔案                                                                                      | 驗證                                                                                                                              |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行 |
+| 2   | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                          | uv pytest                                                                                                                         |
+| 3   | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`            | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                      |
+| 4   | 讀取幾何資料                   | `layout.py` 與測試                                                                        | uv pytest                                                                                                                         |
+| 5   | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                 | Docker：設定載入，致動器涵蓋六個關節                                                                                              |
+| 6   | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json` | Docker：5 mm 格點在半徑內全部搆得到                                                                                               |
+| 7   | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限              | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                        |
+| 8   | 成功判定                       | `tasks/reach/success.py` 與測試                                                           | uv pytest                                                                                                                         |
+| 9   | Isaac Lab 場景                 | `scene_cfg.py`                                                                            | Docker：牌穩定後停放的牌不漂移；手臂位姿與 Newton 的 FK（`newton.eval_fk`）一致                                                   |
+| 10  | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_registration.py`                       | uv：註冊測試；Docker：`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`                                  |
+| 11  | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                            | Docker：每個 N 擺牌後 30 s 內四角漂移小於 1 mm；`isaaclab benchmark runtime`                                                      |
+| 12  | 文件                           | 這份 README 改成實際用法與狀態                                                            | pre-commit                                                                                                                        |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。驗收通過後，另一個 commit 刪除 v0。
 
