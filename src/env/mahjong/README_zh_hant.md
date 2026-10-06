@@ -290,6 +290,9 @@ src/env/mahjong/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   scene_cfg.py                         # Isaac Lab: env.usda, arm, side_cam, gripper_cam, tiles; physics presets
+  scripted/
+    __init__.py
+    kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -311,7 +314,7 @@ src/env/mahjong/
           __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
           joint_pos_env_cfg.py         # absolute joint position actions, a config class per N
   tools/
-    check_reach.py                     # Isaac Lab env: measures and checks reach.json with newton.ik
+    check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for 30 s
 tests/

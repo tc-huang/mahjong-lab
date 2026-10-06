@@ -27,10 +27,15 @@ from env.mahjong.scene_cfg import (
     tile_names,
     tiles_cfg,
 )
+from env.mahjong.scripted.kinematics import (
+    DEVICE,
+    FLOAT_TOLERANCE,
+    IK_TOLERANCE,
+    ArmKinematics,
+)
 from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import MAX_TILES, ReachSpec
 from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tools.check_reach import DEVICE, FLOAT_TOLERANCE, IK_TOLERANCE, Reach
 from env.mahjong.tools.runtime import presets
 
 NUM_ENVS = 2
@@ -113,7 +118,7 @@ def drive_arm(settled: Settled, q: np.ndarray, steps: int = 3) -> None:
 
 
 def random_q(seed: int) -> np.ndarray:
-    reach = Reach(read_layout(), batch=1)
+    reach = ArmKinematics(read_layout(), batch=1)
     rng = np.random.default_rng(seed)
     return rng.uniform(reach.lower, reach.upper, (NUM_ENVS, len(SO101_JOINTS)))
 
@@ -181,7 +186,7 @@ def test_the_solver_keeps_within_its_buffers(settled):
 
 
 def test_the_jaw_tip_is_where_newtons_kinematics_put_it(settled):
-    reach = Reach(read_layout(), batch=1)
+    reach = ArmKinematics(read_layout(), batch=1)
     q = random_q(0)
     pose_arm(settled, q)
     pos, rot = gripper_pose(settled)

@@ -5,11 +5,12 @@ import pytest
 pytest.importorskip("newton")
 
 from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.tools.check_reach import Reach, pan_distance, unreached
+from env.mahjong.scripted.kinematics import ArmKinematics
+from env.mahjong.tools.check_reach import pan_distance, unreached
 
 
 def test_no_collider_of_newtons_gripper_sits_below_the_tip():
-    assert Reach(read_layout(), batch=1).tip_is_lowest()
+    assert ArmKinematics(read_layout(), batch=1).tip_is_lowest()
 
 
 def test_the_tip_reaches_a_5_mm_grid_within_the_radius():
