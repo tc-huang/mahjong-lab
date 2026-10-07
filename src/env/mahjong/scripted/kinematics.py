@@ -133,9 +133,12 @@ class ArmKinematics:
         solver.step(q, q)
         return q.numpy()
 
-    def check(self, targets: np.ndarray, q: np.ndarray) -> np.ndarray:
+    def check(
+        self, targets: np.ndarray, q: np.ndarray, floor: float | None = None
+    ) -> np.ndarray:
         """Whether each pose puts the tip within IK_TOLERANCE of its target,
-        within the joint limits, with nothing below the tip."""
+        within the joint limits, with nothing below the tip, or, given a
+        floor height, nothing below the floor."""
         n = len(q)
         padded = np.zeros((self.batch, q.shape[1]), dtype=np.float32)
         padded[:n] = q
@@ -160,4 +163,5 @@ class ArmKinematics:
             ],
             axis=0,
         )
-        return reached & within & (lowest >= tip[:, 2] - FLOAT_TOLERANCE)
+        least = tip[:, 2] if floor is None else floor
+        return reached & within & (lowest >= least - FLOAT_TOLERANCE)
