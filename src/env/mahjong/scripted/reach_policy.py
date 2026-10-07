@@ -35,6 +35,11 @@ SPEED_FRACTION = 0.5
 DESCENT_STEP_M = 0.001
 """How far apart the descent's IK points are on its line: the task's
 tolerances' resolution, as check_reach's grid."""
+JUMP_RAD = math.radians(2)
+"""Most a joint may turn between neighboring points of a descent solved in
+one batch, as MoveIt's Cartesian paths bound theirs: about five times the
+largest turn of descents solved point by point, 0.38 deg, and far short of
+a change of configuration, tens of degrees."""
 POLICY_STREAM = 1
 """The spawn key of the policy's stream within an episode's SeedSequence."""
 
@@ -91,17 +96,43 @@ class ReachPolicy:
     ) -> np.ndarray | None:
         """Poses, (points, joints), putting the tip on the line from top
         down to bottom, (3,) each, every DESCENT_STEP_M, with nothing below
-        bottom; None if there are none. Solved up from q at bottom, each from
-        the one below, so the arm keeps the configuration it hovers in."""
+        bottom; None if there are none. Solved up from q at bottom, keeping
+        the configuration the arm hovers in: every point at once from q,
+        else, if that batch fails or turns a joint more than JUMP_RAD
+        between neighbors, point by point, each from the one below."""
         points = max(2, math.ceil(np.linalg.norm(top - bottom) / DESCENT_STEP_M) + 1)
+        targets = np.linspace(bottom, top, points)
+        path = self.batched_descent(q, targets)
+        if path is None:
+            path = self.stepwise_descent(q, targets)
+        return None if path is None else path[::-1]
+
+    def batched_descent(self, q: np.ndarray, targets: np.ndarray) -> np.ndarray | None:
+        """targets[1:] solved together from q, in one batch of SEEDS
+        problems, which hovers' solver already holds."""
+        if len(targets) > SEEDS:
+            return None
+        padded = np.concatenate(
+            [targets, np.repeat(targets[-1:], SEEDS - len(targets), 0)]
+        )
+        starts = np.tile(q, (SEEDS, 1)).astype(np.float32)
+        path = self.kinematics.solve(padded, starts)[: len(targets)]
+        path[0] = q
+        held = self.kinematics.check(targets, path, floor=targets[0][2]).all()
+        if not held or np.abs(np.diff(path, axis=0)).max() > JUMP_RAD:
+            return None
+        return path
+
+    def stepwise_descent(self, q: np.ndarray, targets: np.ndarray) -> np.ndarray | None:
         path = [q]
-        for target in np.linspace(bottom, top, points)[1:]:
-            targets = target[None]
-            pose = self.kinematics.solve(targets, path[-1][None].astype(np.float32))
-            if not self.kinematics.check(targets, pose, floor=bottom[2])[0]:
+        for target in targets[1:]:
+            pose = self.kinematics.solve(
+                target[None], path[-1][None].astype(np.float32)
+            )
+            if not self.kinematics.check(target[None], pose, floor=targets[0][2])[0]:
                 return None
             path.append(pose[0])
-        return np.array(path[::-1])
+        return np.array(path)
 
     def reset(
         self,
