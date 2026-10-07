@@ -97,6 +97,9 @@ def layout(so101, placements: dict) -> dict:
                     light_box.LENGTH / 2 - light_box.BOARD,
                     light_box.TABLE_TOP,
                 ),
+                "stand": front_camera.stand(
+                    placements["front_cam"], light_box.TABLE_TOP
+                ),
             },
             "gripper_cam": {
                 "parent_in_arm": wrist["prim"],

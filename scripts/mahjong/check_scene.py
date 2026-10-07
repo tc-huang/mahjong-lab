@@ -106,6 +106,12 @@ def check_layout() -> None:
     inner_y = light_box.LENGTH / 2 - light_box.BOARD
     assert inner_x[0] <= center_x - size_x / 2 and center_x + size_x / 2 <= inner_x[1]
     assert abs(center_y) + size_y / 2 <= inner_y
+    (base_x0, base_y0, _), (base_x1, base_y1, _) = layout["cameras"]["front_cam"][
+        "stand"
+    ]["boxes_m"]["base"]
+    assert inner_x[0] <= base_x0 and base_x1 <= inner_x[1], "the stand leaves the box"
+    assert -inner_y <= base_y0 and base_y1 <= inner_y, "the stand leaves the box"
+    assert base_x0 > center_x + size_x / 2, "the stand's base lies on the pad"
     near, far = layout["tray_zone"]["x_range_m"]
     assert near < far, f"no room for a tray: {near} to {far}"
     slots = layout["parking_slots_m"]

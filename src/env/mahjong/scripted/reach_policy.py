@@ -143,9 +143,28 @@ class ReachPolicy:
         normal: np.ndarray,
     ) -> Plan:
         """Plan an episode from the arm's joint positions start, (joints,),
-        to the target's face, its center and its normal, both (3,)."""
+        to the target's face, its center and its normal, both (3,), at
+        heights drawn from rng."""
         waypoint_height = rng.uniform(*WAYPOINT_HEIGHT_M)
         hover_height = rng.uniform(*HOVER_HEIGHT_M)
+        plan = self.plan(rng, start, face, normal, waypoint_height, hover_height)
+        self.plans[env_index] = plan
+        self.steps[env_index] = 0
+        self.direction[env_index] = 0
+        return plan
+
+    def plan(
+        self,
+        rng: np.random.Generator,
+        start: np.ndarray,
+        face: np.ndarray,
+        normal: np.ndarray,
+        waypoint_height: float,
+        hover_height: float,
+    ) -> Plan:
+        """The moves from start, (joints,), to waypoint_height above the
+        target's face, its center and its normal both (3,), then straight
+        down to hover_height above it; rng draws the IK's starts."""
         above = face + waypoint_height * normal
         target = face + hover_height * normal
         descent = next(
@@ -163,7 +182,7 @@ class ReachPolicy:
             min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
             for path in paths
         ]
-        plan = Plan(
+        return Plan(
             q=np.concatenate([q for q, _, _ in moves]),
             qd=np.concatenate([qd for _, qd, _ in moves]),
             qdd=np.concatenate([qdd for _, _, qdd in moves]),
@@ -171,10 +190,6 @@ class ReachPolicy:
             hover_height=hover_height,
             hover=target,
         )
-        self.plans[env_index] = plan
-        self.steps[env_index] = 0
-        self.direction[env_index] = 0
-        return plan
 
     def act(self) -> np.ndarray:
         """Every environment's servo goals for this control step, (envs,

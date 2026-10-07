@@ -50,14 +50,15 @@ obs, extras = env.reset()
 
 ### 工具
 
-| 用途                 | 指令                                                                                                          | 環境          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
-| 重建場景資產         | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                           | uv（PEP 723） |
-| 驗證搆得到的半徑     | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量 | Isaac Lab     |
-| 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`             | Isaac Lab     |
-| Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數                            | Isaac Lab     |
-| 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`               | Isaac Lab     |
-| 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)               | Isaac Lab     |
+| 用途                 | 指令                                                                                                                      | 環境          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 重建場景資產         | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                       | uv（PEP 723） |
+| 驗證支架不被手臂碰到 | `python -m env.mahjong.tools.check_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑 | Isaac Lab     |
+| 驗證搆得到的半徑     | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量             | Isaac Lab     |
+| 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                         | Isaac Lab     |
+| Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數                                        | Isaac Lab     |
+| 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                           | Isaac Lab     |
+| 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)                           | Isaac Lab     |
 
 ### 測試
 
@@ -313,9 +314,9 @@ v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手
 
 預備點高度、懸停高度範圍和速度比例已經在第 16、19 階段量完，結果見[參數來源](#參數來源)。
 
-| 項目     | 怎麼量                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 實機支架 | `front_cam` 的支架在墊子遠端外、正對手臂，模擬裡是空的；尺寸照 v0 的支架模型（桿子截面 1.5 cm、在鏡頭後 3.1 cm，底座 7 cm 見方，C920 機身 9.4 × 3.8 × 3.8 cm）。2026-10-08 量了兩次，都以 Newton FK 算手臂碰撞體到支架各部件的最小距離。Reach17 的 64 個隨機回合（4,896 個姿勢）：桿子 14.3 mm，其他 38 mm 以上，但隨機很少抽到墊子遠端。再把目標擺在擺牌規則允許的最遠處（y 每 2 cm 從 -0.12 到 0.12 m、yaw 每 30°，預備點 5、10 cm，懸停 3、8 mm，從休息姿勢以 `ReachPolicy` 規劃，共 312 條）：鏡頭在墊子遠端外 9 mm 時，目標在中央 ±6 cm 內，腕部相機座會穿進桿子 3.3 mm；往後移 3 cm 後最近 17.7 mm（目標在 y = 0、x = 0.094 m），底座 62.0 mm、機身 54.9 mm。量的是規劃的姿勢，不含伺服下垂與追蹤誤差；實機也要確認 |
+| 項目     | 怎麼量                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 實機支架 | `front_cam` 的支架在墊子遠端外、正對手臂，模擬裡是空的；`layout.json` 的 `cameras.front_cam.stand` 記著它：照 v0 的支架模型，桿子截面 1.5 cm、立在 C920 模型的螺孔下（鏡頭後約 3.05 cm），底座 7 cm 見方，C920 機身照模型的外框。`tools/check_stand.py` 把目標擺在擺牌規則允許的最遠處（中線與兩側每 2 cm、yaw 每 30°），從休息姿勢在兩種高度的兩端各規劃一次，每次換 16 個 IK 起點的 seed：IK 的起點決定手臂的構形，同一個目標在中線上，16 個 seed 讓桿子的空隙從 16.5 到 37.8 mm 不等。2026-10-08 共 4,992 條規劃，最近是腕部相機座離桿子 16.5 mm（目標在中線、x = 0.094 m，seed 4），機身 54.5 mm、底座 60.6 mm。鏡頭原本在墊子遠端外 9 mm 時會穿進桿子 3.3 mm，見[front_cam 取景](#front_cam-取景)。量的是規劃的姿勢，不含伺服下垂與追蹤誤差，門檻 1 cm 留給它們；實機也要確認 |
 
 ## 錄製
 
@@ -429,6 +430,7 @@ src/env/mahjong/
           joint_pos_env_cfg.py         # absolute joint position actions, a config class per N
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
+    check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for 30 s
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
@@ -522,12 +524,13 @@ tests/
 
 ### 參數放哪裡
 
-| 參數                                                                 | 位置                                                 |
-| -------------------------------------------------------------------- | ---------------------------------------------------- |
-| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                                  |
-| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                 |
-| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出           |
-| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出 |
+| 參數                                                                 | 位置                                                                               |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                                                                |
+| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                               |
+| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                         |
+| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出                               |
+| `front_cam` 的實機支架                                               | `layout.json`，由建置腳本從 C920 模型的螺孔與外框算出；`tools/check_stand.py` 讀它 |
 
 v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 傳給 Isaac Lab；v1 不再這樣做。
 
@@ -614,6 +617,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 27   | 文件                                          | 這份 README 的錄製量測與 IK                                                                                                                                                                             | pre-commit                                                                                                                                                                                                                      |
 | 28   | `front_cam` 取代 `side_cam`；停用手臂的標記球 | `scripts/mahjong/scene/front_camera.py`（原 `side_camera.py`）、`build_scene.py`、`scene/arm.py`、`check_scene.py`；`layout.py`、`scene_cfg.py`、`reach_env_cfg.py`、`tools/runtime.py` 與測試改名      | 建兩次輸出相同、`check_scene.py`；uv pytest；Docker（Newton）：`test_mahjong_*.py` 165 個全過；渲染一個 Reach17 回合，`images` 是 `front_cam`、`gripper_cam`，兩台都看不到標記球                                                |
 | 29   | `front_cam` 往後 3 cm，讓開手臂               | `scripts/mahjong/scene/front_camera.py`，重建 `env.usda`、`layout.json`                                                                                                                                 | 墊子遠端的目標 312 條規劃，腕部相機座離支架桿子 17.7 mm 以上；`check_scene.py`；uv pytest；Docker（Newton）：`test_mahjong_*.py` 全過                                                                                           |
+| 30   | 支架檢查工具                                  | `tools/check_stand.py`、`test_mahjong_check_stand.py`；支架幾何由 `scene/front_camera.py` 寫進 `layout.json`、`layout.py` 讀出；`ReachPolicy.plan` 從 `reset` 拆出、`ArmKinematics.body_poses`          | Docker（Newton）：`test_mahjong_*.py` 169 個全過；`check_stand` 4,992 條規劃最近 16.5 mm                                                                                                                                        |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 

@@ -67,11 +67,31 @@ class GripperCamera:
 
 
 @dataclass(frozen=True)
+class OrientedBox:
+    center: Vec3
+    half_size: Vec3
+    """Along the box's own axes."""
+    axes: tuple[Vec3, Vec3, Vec3]
+    """The box's x, y and z axes in the scene's frame, as rows."""
+
+
+@dataclass(frozen=True)
+class Stand:
+    """The real front_cam's stand, which the scene leaves out."""
+
+    boxes: dict[str, tuple[Vec3, Vec3]]
+    """Lower and upper corners of each axis-aligned part."""
+    camera_body: OrientedBox
+    """The C920's body, along the camera's axes."""
+
+
+@dataclass(frozen=True)
 class Cameras:
     resolution: tuple[int, int]
     clipping_range: Vec2
     front_cam_prim: str
     """front_cam's prim, relative to the environment's root."""
+    front_cam_stand: Stand
     gripper_cam: GripperCamera
 
 
@@ -107,6 +127,8 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
     data = json.loads((assets_dir / "layout.json").read_text())
     cameras = data["cameras"]
     gripper = cameras["gripper_cam"]
+    stand = cameras["front_cam"]["stand"]
+    body = stand["camera_body_m"]
     return Layout(
         assets_dir=assets_dir,
         env_usd=assets_dir / data["env_usd"],
@@ -130,6 +152,21 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
             resolution=tuple(cameras["resolution"]),
             clipping_range=tuple(cameras["clipping_range"]),
             front_cam_prim=cameras["front_cam"]["prim"],
+            front_cam_stand=Stand(
+                boxes={
+                    name: (tuple(lo), tuple(hi))
+                    for name, (lo, hi) in stand["boxes_m"].items()
+                },
+                camera_body=OrientedBox(
+                    center=tuple(body["center"]),
+                    half_size=tuple(body["half_size"]),
+                    axes=(
+                        tuple(body["axes"][0]),
+                        tuple(body["axes"][1]),
+                        tuple(body["axes"][2]),
+                    ),
+                ),
+            ),
             gripper_cam=GripperCamera(
                 parent_in_arm=gripper["parent_in_arm"],
                 focal_length=gripper["focal_length"],

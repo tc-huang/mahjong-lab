@@ -72,6 +72,13 @@ def collider_points(model: newton.Model, body: int) -> tuple[np.ndarray, np.ndar
     return np.concatenate(points), np.concatenate(radii)
 
 
+def in_world(body_q: np.ndarray, body: int, points: np.ndarray) -> np.ndarray:
+    """points, (p, 3) in the body's frame, at each of body_q's poses, as
+    ArmKinematics.body_poses gives them: (n, p, 3) in the arm's frame."""
+    rot = Rotation.from_quat(body_q[:, body, 3:7]).as_matrix()
+    return np.einsum("nij,pj->npi", rot, points) + body_q[:, body, None, :3]
+
+
 class ArmKinematics:
     """IK for the tip and the check below it, in batches of problems."""
 
@@ -146,24 +153,25 @@ class ArmKinematics:
         solver.step(q, q)
         return q.numpy()
 
-    def forward(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """The tip, (n, 3), and the lowest point of the colliders of
-        BELOW_TIP, (n,), at each pose of q, (n, joints), n at most batch."""
+    def body_poses(self, q: np.ndarray) -> np.ndarray:
+        """Every body's pose, (n, bodies, 7) as position and quaternion
+        (x, y, z, w) in the arm's frame, at each pose of q, (n, joints), n at
+        most batch."""
         n = len(q)
         padded = np.zeros((self.batch, q.shape[1]), dtype=np.float32)
         padded[:n] = q
         joint_q = wp.array(padded.reshape(-1), dtype=wp.float32, device=DEVICE)
         newton.eval_fk(self.many, joint_q, self.many.joint_qd, self.state)
-        body_q = self.state.body_q.numpy().reshape(self.batch, -1, 7)[:n]
+        return self.state.body_q.numpy().reshape(self.batch, -1, 7)[:n]
 
-        def world(body, points):
-            rot = Rotation.from_quat(body_q[:, body, 3:7]).as_matrix()
-            return np.einsum("nij,pj->npi", rot, points) + body_q[:, body, None, :3]
-
-        tip = world(self.gripper, self.tip[None])[:, 0]
+    def forward(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The tip, (n, 3), and the lowest point of the colliders of
+        BELOW_TIP, (n,), at each pose of q, (n, joints), n at most batch."""
+        body_q = self.body_poses(q)
+        tip = in_world(body_q, self.gripper, self.tip[None])[:, 0]
         lowest = np.min(
             [
-                (world(body, points)[..., 2] - radii).min(-1)
+                (in_world(body_q, body, points)[..., 2] - radii).min(-1)
                 for body, points, radii in self.below
             ],
             axis=0,

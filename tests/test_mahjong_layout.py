@@ -71,3 +71,11 @@ def test_the_reach_radius_covers_the_pad_center_not_beyond_its_corners(layout):
 
 def test_cameras_render_at_640_by_480(layout):
     assert layout.cameras.resolution == (640, 480)
+
+
+def test_the_front_cam_stand_stands_beyond_the_pad_on_its_center_line(layout):
+    lo, hi = layout.cameras.front_cam_stand.boxes["base"]
+    pad_far = layout.pad.center_xy[0] + layout.pad.size_xy[0] / 2
+
+    assert lo[0] > pad_far
+    assert (lo[1] + hi[1]) / 2 == pytest.approx(layout.pad.center_xy[1])
