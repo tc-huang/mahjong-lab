@@ -28,8 +28,9 @@ of characters is written 伍萬, and the flowers are numbered 1 plum, 2 orchid,
 3 chrysanthemum, 4 bamboo. The outlines keep the photo's character, and their
 detail is still limited by the photo's resolution.
 
-The ink has a roughness of about 0.16 and the white face about 0.34, both
-non-metallic; the highlights in the grooves change with the light and the view.
+The white face has a roughness of about 0.16 and the ink about 0.34, both
+non-metallic: on the owner's tiles the face is what reflects, while the ink in
+the grooves has a sheen but keeps its color.
 The color textures do not bake in the photo's fixed white highlights, and the
 recesses come from real geometry, not from normal or bump maps faking depth.
 The roughness values are visual design values, not measurements. USD uses a

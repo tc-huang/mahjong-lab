@@ -24,7 +24,10 @@ def main():
         )
         alpha = np.asarray(Image.open(root / tile["ink_mask"]), dtype=float) / 255
         assert roughness.shape == alpha.shape == (512, 512)
-        expected = 0.34 * (1 - alpha) + 0.16 * alpha
+        material = manifest["material"]
+        expected = (
+            material["face_roughness"] * (1 - alpha) + material["ink_roughness"] * alpha
+        )
         assert np.max(np.abs(roughness - expected)) <= 0.5 / 255 + 1e-8
         assert 0.015 < alpha.mean() < 0.55
         assert alpha[0].max() == alpha[-1].max() == 0

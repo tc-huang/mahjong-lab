@@ -25,8 +25,10 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage
 
 SIZE = (660, 870)
-INK_ROUGHNESS = 0.16
-FACE_ROUGHNESS = 0.34
+# On the owner's tiles the white face is what reflects; the ink in the
+# grooves has a sheen but keeps its color. Estimates, not measurements.
+INK_ROUGHNESS = 0.34
+FACE_ROUGHNESS = 0.16
 SOURCE_URL = "https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg"
 SOURCE_SHA256 = "135ffd0c91bb5ccae3ad12da583d361854c8fd1e68827d72d1337b5302d2ffd8"
 
