@@ -7,14 +7,14 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                                    |
-| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                                 |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                                                 |
-| Scripted policy                             | 第 19 階段修正後在 Newton 上通過：17 個 N、136 個回合全部成功；PhysX 第一次 119/136，修正後待雲端重驗，見[驗收結果](#驗收結果) |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                                  |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                |
+| 項目                                        | 狀態                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                               |
+| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                            |
+| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                                            |
+| Scripted policy                             | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果) |
+| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                             |
+| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                           |
 
 ## 使用方式
 
@@ -518,7 +518,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 16   | 量測                           | 預備點高度上限、懸停殘差、速度比例，寫進[Scripted policy](#scripted-policy設計中)                                                                                                                       | Newton                                                                                                                                                                                                                          |
 | 17   | 狀態機                         | `scripted/reach_policy.py`                                                                                                                                                                              | 單元測試、Newton                                                                                                                                                                                                                |
 | 18   | 執行與驗收                     | `tools/run_scripted.py`                                                                                                                                                                                 | Newton：每個 N 都成功                                                                                                                                                                                                           |
-| 19   | 雲端 PhysX 驗收與修正          | 驗收找到過衝後：`assets/so101.py` 的阻尼每個引擎只算一次；`feedforward.py` 改用 `mj_inverse`；`reach_policy.py` 從懸停點往上解出直線下降；`run_scripted.py` 印尖點殘差；`test_mahjong_scripted_plan.py` | PhysX 第一次 119/136；Newton 本機重驗；PhysX 再上雲端重驗，先確認費用                                                                                                                                                           |
+| 19   | 雲端 PhysX 驗收與修正          | 驗收找到過衝後：`assets/so101.py` 的阻尼每個引擎只算一次；`feedforward.py` 改用 `mj_inverse`；`reach_policy.py` 從懸停點往上解出直線下降；`run_scripted.py` 印尖點殘差；`test_mahjong_scripted_plan.py` | PhysX 第一次 119/136；修正後 Newton、PhysX 都 136/136                                                                                                                                                                           |
 | 20   | 文件                           | 這份 README 的 Scripted policy 改成實際狀態                                                                                                                                                             | pre-commit                                                                                                                                                                                                                      |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。Scripted policy 完成後，另一個 commit 刪除 v0：v0 的前饋補償與動作規劃要先搬過來。
@@ -572,6 +572,8 @@ CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時
 | 本機 64 個回合裡有一個在 Newton、PhysX 上都推到牌：預備點和懸停點的 IK 解是不同構形（`elbow_flex` +70° 對 −55°），關節空間內插讓尖點繞到牌旁 4 cm、牌面下 8 mm | 從懸停點沿垂直線往上解出下降路徑，每點以下面那點的解為起點；`test_mahjong_scripted_plan.py` 重驗這個回合 |
 
 **Newton 重驗（第 19 階段修正後）**：2026-10-07 在本機 Docker（Newton，CPU）。`run_scripted.py --envs 4 --episodes 2` 17 個 N、136 個回合都以 `success` 結束，成功花 2.2 到 2.7 s；抽到的預備點 5.6 到 9.7 cm、懸停 3.6 到 7.6 mm；停住後尖點高度偏差 −2.6 到 −1.3 mm、水平 1.0 到 1.3 mm；約束列數峰值和 `smoke.py` 相同，手臂沒碰到牌。另外 8 個 env 各 8 個回合（N = 1）64 個都成功，高度偏差 −1.05 到 +1.64 mm、水平最多 2.90 mm；`Sampler` 的 512 個回合離線規劃全部可行。`pytest tests/test_mahjong_*.py` 156 個通過。
+
+**PhysX 重驗（第 19 階段修正後）**：2026-10-07 在 RunPod 的 A40 上，設定同第 13.5 階段。`pytest` 155 個通過、1 個跳過；`run_scripted.py --envs 4 --episodes 2` 17 個 N、136 個回合都以 `success` 結束，成功花 2.2 到 2.7 s，停住後尖點偏差 0.0 mm（PhysX 沒有庫倫摩擦）；每個 N 141 到 159 s，本機 Newton 約 90 s。第一台機器就通過驅動檢查，開機到關機 70 分鐘，約 0.6 美元。
 
 ## 待討論
 
