@@ -126,18 +126,26 @@ def wrist_camera(arm: Usd.Stage) -> dict:
     return dict(arm.GetDefaultPrim().GetCustomDataByKey("wrist_camera"))
 
 
-def write_wrapper(path: Path) -> list[str]:
+def write_wrapper(path: Path) -> tuple[list[str], list[str]]:
     """The arm's USD with no friction of its own on the jaws and the wrist
     camera mount: their colliders' binding to JAW_MATERIAL, a provisional
     value from the literature, is blocked, so the simulator's default
-    applies. Returns the colliders unbound."""
+    applies. The spheres that are not colliders, upstream's 5 mm markers of
+    the base and gripper frames, are deactivated: they are guides RTX does
+    not render, but Newton's renderer draws them, in both cameras, where
+    the real arm has nothing. Returns the colliders unbound and the markers
+    deactivated."""
     stage = new_stage(path, "so101")
     stage.GetDefaultPrim().GetReferences().AddReference(reference_path(ARM_USD, path))
-    unbound = []
+    unbound, markers = [], []
     for prim in stage.Traverse():
         binding = prim.GetRelationship("material:binding:physics")
         if binding and [str(t) for t in binding.GetTargets()] == [JAW_MATERIAL]:
             binding.SetTargets([])
             unbound.append(str(prim.GetPath()))
+        if prim.IsA(UsdGeom.Sphere) and not prim.HasAPI(UsdPhysics.CollisionAPI):
+            markers.append(prim.GetPath())
+    for marker in markers:
+        stage.GetPrimAtPath(marker).SetActive(False)
     save(stage)
-    return unbound
+    return unbound, [str(m) for m in markers]

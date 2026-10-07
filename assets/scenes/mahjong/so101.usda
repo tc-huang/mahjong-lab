@@ -144,10 +144,22 @@ def Xform "so101" (
                                         rel material:binding:physics = None
                                     }
                                 }
+
+                                over "gripperframe" (
+                                    active = false
+                                )
+                                {
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            over "baseframe" (
+                active = false
+            )
+            {
             }
         }
     }

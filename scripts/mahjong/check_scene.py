@@ -65,6 +65,12 @@ def check_arm() -> None:
         assert "/so101/Physics/PhysicsMaterial" in bound, (
             f"{variant}: the links lost theirs"
         )
+        markers = [
+            str(p.GetPath())
+            for p in stage.Traverse()
+            if p.IsA(UsdGeom.Sphere) and not p.HasAPI(UsdPhysics.CollisionAPI)
+        ]
+        assert not markers, f"{variant}: frame markers still active: {markers}"
 
 
 def check_tiles() -> None:

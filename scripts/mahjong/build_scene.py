@@ -7,7 +7,8 @@
 - env.usda: the light box with its tube, the foam pad and
   side_cam; no arm, tiles, physics scene or room light, which Isaac Lab
   spawns or sets.
-- so101.usda: the arm, without the jaws' provisional friction.
+- so101.usda: the arm, without the jaws' provisional friction or upstream's
+  frame-marker spheres.
 - tiles/<face>.usda: one rigid tile per face of the set.
 - layout.json: where everything is, read by src/env/mahjong. Isaac Lab
   builds its configs before it starts, so they cannot read the USD.
@@ -109,14 +110,14 @@ def main() -> None:
     so101 = arm.open_arm()
     placements = place(so101)
     build_env(placements)
-    unbound = arm.write_wrapper(OUT_DIR / "so101.usda")
+    unbound, markers = arm.write_wrapper(OUT_DIR / "so101.usda")
     for f in faces():
         tiles.write_tile(OUT_DIR / "tiles" / f"{f.id}.usda", f.id)
     path = OUT_DIR / "layout.json"
     path.write_text(json.dumps(layout(so101, placements), indent=2) + "\n")
     print(
-        f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound), "
-        f"{len(faces())} tiles, layout.json"
+        f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound, "
+        f"{len(markers)} frame markers deactivated), {len(faces())} tiles, layout.json"
     )
 
 
