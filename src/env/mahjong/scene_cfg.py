@@ -1,6 +1,6 @@
 """The v1 scene in Isaac Lab, and the physics it runs on.
 
-Every environment holds the light box with the pad and side_cam, the arm
+Every environment holds the light box with the pad and front_cam, the arm
 with gripper_cam, and copies_per_face tiles of every face, parked face up
 on the box's roof until an episode lays some of them out.
 
@@ -129,8 +129,8 @@ class MahjongSceneCfg(InteractiveSceneCfg):
             pos=read_layout().arm.pos, rot=read_layout().arm.rot
         ),
     )
-    side_cam = _camera(
-        f"{{ENV_REGEX_NS}}/{read_layout().cameras.side_cam_prim}", spawn=None
+    front_cam = _camera(
+        f"{{ENV_REGEX_NS}}/{read_layout().cameras.front_cam_prim}", spawn=None
     )
     gripper_cam = _gripper_cam()
     tiles: RigidObjectCollectionCfg | None = None

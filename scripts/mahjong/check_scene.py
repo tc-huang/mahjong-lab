@@ -50,7 +50,7 @@ def check_env() -> None:
     assert not [p for p in prims if p.HasAPI(UsdPhysics.RigidBodyAPI)], (
         "env.usda has a rigid body"
     )
-    assert stage.GetPrimAtPath("/Env/side_cam").IsA(UsdGeom.Camera)
+    assert stage.GetPrimAtPath("/Env/front_cam").IsA(UsdGeom.Camera)
 
 
 def check_arm() -> None:

@@ -226,6 +226,6 @@ def test_gripper_cam_rides_the_gripper(settled):
 def test_both_cameras_render(settled):
     width, height = read_layout().cameras.resolution
 
-    for name in ("side_cam", "gripper_cam"):
+    for name in ("front_cam", "gripper_cam"):
         rgb = settled.scene[name].data.output["rgb"]
         assert tuple(rgb.shape) == (NUM_ENVS, height, width, 3)

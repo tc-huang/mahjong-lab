@@ -1,13 +1,19 @@
-"""side_cam: a Logitech C920 beside the pad's left edge, as a camera only.
+"""front_cam: a Logitech C920 across the pad from the arm, as a camera only.
 
-Its lens is 30 cm above the box floor, within the owner's 35 cm limit,
-facing the right wall square and looking down 54 degrees at the pad: as
-close as it gets with the pad, a tray and a rack all in frame, where a tile
-spans about 46 px. Position and aim are offsets from where the shoulder_pan
-axis meets the table. The focal length is Logitech's; the vertical field of
-view is the real C920's at 640 x 480, calibrated with
-scripts/real/calibrate_camera.py (fy 619.4 px). Its distortion and
-off-centre principal point are not modelled.
+It faces the arm square, on the pad's center line, its lens 9 mm beyond the
+pad's far edge, so that the real stand's base plate, 3.1 cm behind the lens
+and 7 cm square, clears the pad by 5 mm. Its lens is 31 cm above the box
+floor, the lowest that keeps the whole pad in frame, within the owner's
+35 cm limit, and it looks down 68.5 degrees: the frame sees only the box
+floor, none of its edges or walls, and its bottom edge shows about 17 px
+of floor beyond the pad. The pad's two corners nearest the lens sit about
+3 px inside the frame's sides. A tile's face spans about 20 px across its
+short side at pi0's 224 x 224 input; the arm shows only from the wrist
+down. Position and aim are offsets from where the shoulder_pan axis meets
+the table. The
+focal length is Logitech's; the vertical field of view is the real C920's
+at 640 x 480, calibrated with scripts/real/calibrate_camera.py (fy
+619.4 px). Its distortion and off-centre principal point are not modelled.
 """
 
 import math
@@ -20,8 +26,8 @@ RESOLUTION = (640, 480)
 CLIPPING_RANGE = (0.01, 1e6)
 FOCAL_LENGTH = 3.67
 VERTICAL_FOV_DEG = 42.36
-POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.22, 0.24, 0.30)
-LOOK_AT_FROM_PAN_AXIS = Gf.Vec3d(0.22, 0.02, 0.0)
+POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.344, 0.0, 0.31)
+LOOK_AT_FROM_PAN_AXIS = Gf.Vec3d(0.222, 0.0, 0.0)
 
 
 def horizontal_aperture() -> float:
@@ -45,7 +51,7 @@ def pose(pan_axis_xy: tuple[float, float], table_top: float) -> Gf.Matrix4d:
     return look_at(anchor + POSITION_FROM_PAN_AXIS, anchor + LOOK_AT_FROM_PAN_AXIS)
 
 
-def add_side_camera(stage, path: str, camera_pose: Gf.Matrix4d) -> None:
+def add_front_camera(stage, path: str, camera_pose: Gf.Matrix4d) -> None:
     width, height = RESOLUTION
     camera = UsdGeom.Camera.Define(stage, path)
     camera.CreateFocalLengthAttr(FOCAL_LENGTH)

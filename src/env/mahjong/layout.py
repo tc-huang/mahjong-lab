@@ -70,8 +70,8 @@ class GripperCamera:
 class Cameras:
     resolution: tuple[int, int]
     clipping_range: Vec2
-    side_cam_prim: str
-    """side_cam's prim, relative to the environment's root."""
+    front_cam_prim: str
+    """front_cam's prim, relative to the environment's root."""
     gripper_cam: GripperCamera
 
 
@@ -129,7 +129,7 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
         cameras=Cameras(
             resolution=tuple(cameras["resolution"]),
             clipping_range=tuple(cameras["clipping_range"]),
-            side_cam_prim=cameras["side_cam"]["prim"],
+            front_cam_prim=cameras["front_cam"]["prim"],
             gripper_cam=GripperCamera(
                 parent_in_arm=gripper["parent_in_arm"],
                 focal_length=gripper["focal_length"],

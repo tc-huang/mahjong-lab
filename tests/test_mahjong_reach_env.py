@@ -78,7 +78,7 @@ def test_the_policy_sees_the_joints_the_cameras_and_the_target(reach):
     width, height = read_layout().cameras.resolution
 
     assert obs["policy"].shape == (NUM_ENVS, len(SO101_JOINTS))
-    for camera in ("side_cam", "gripper_cam"):
+    for camera in ("front_cam", "gripper_cam"):
         assert obs["images"][camera].shape == (NUM_ENVS, height, width, 3)
         assert obs["images"][camera].dtype == torch.uint8
     assert obs["task"][:, 0].tolist() == [

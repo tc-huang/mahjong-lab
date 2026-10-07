@@ -71,10 +71,10 @@ def test_every_step_has_the_state_acted_on_and_the_goals_sent(recorded):
     width, height = read_layout().cameras.resolution
     assert demo["actions"].shape == (steps, len(SO101_JOINTS))
     assert demo["obs"]["joint_pos"].shape == (steps, len(SO101_JOINTS))
-    for camera in ("side_cam", "gripper_cam"):
+    for camera in ("front_cam", "gripper_cam"):
         assert demo["obs"][camera].shape == (steps, height, width, 3)
         assert demo["obs"][camera].dtype == np.uint8
-    assert demo["obs"]["side_cam"].any()
+    assert demo["obs"]["front_cam"].any()
 
 
 def test_the_episode_names_its_target_and_draws(recorded):
@@ -98,7 +98,7 @@ def test_the_file_says_how_to_read_it(recorded):
     )
     assert args["joint_names"] == list(SO101_JOINTS)
     assert np.shape(args["joint_range"]) == (len(SO101_JOINTS), 2)
-    assert args["cameras"] == ["side_cam", "gripper_cam"]
+    assert args["cameras"] == ["front_cam", "gripper_cam"]
     assert len(args["instructions"]) == len(faces())
     assert args["task"] is None
     assert (args["num_tiles"], args["seed"]) == (NUM_TILES, SEED)

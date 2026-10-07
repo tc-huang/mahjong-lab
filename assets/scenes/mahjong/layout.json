@@ -793,16 +793,16 @@
       0.01,
       1000000.0
     ],
-    "side_cam": {
-      "prim": "Env/side_cam",
+    "front_cam": {
+      "prim": "Env/front_cam",
       "placement_in_box": {
-        "lens_from_front_edge_m": 0.2812003007599593,
-        "lens_from_left_inner_wall_m": 0.20500000000000002,
-        "lens_above_floor_m": 0.3,
-        "aim_on_floor_from_front_edge_m": 0.2812003007599593,
-        "aim_on_floor_from_left_inner_wall_m": 0.42500000000000004,
-        "heading_deg": -90.0,
-        "tilt_down_deg": 53.74616226255521
+        "lens_from_front_edge_m": 0.4052003007599592,
+        "lens_from_left_inner_wall_m": 0.445,
+        "lens_above_floor_m": 0.31,
+        "aim_on_floor_from_front_edge_m": 0.2832003007599593,
+        "aim_on_floor_from_left_inner_wall_m": 0.445,
+        "heading_deg": 180.0,
+        "tilt_down_deg": 68.51796167369226
       }
     },
     "gripper_cam": {

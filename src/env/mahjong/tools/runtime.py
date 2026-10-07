@@ -55,7 +55,7 @@ def reach_cfg(
     cfg.sim.device = device
     cfg.seed = seed
     if not cameras:
-        cfg.scene.side_cam = None
+        cfg.scene.front_cam = None
         cfg.scene.gripper_cam = None
         cfg.observations.images = None
     return cfg

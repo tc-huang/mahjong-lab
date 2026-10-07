@@ -69,7 +69,7 @@ def errors(physics, device):
         "with": ServoFeedforward(kinematics)(q.astype(float)).astype(np.float32),
     }
     cfg = resolve_presets(MahjongSceneCfg(num_envs=EPISODES), presets(physics))
-    cfg.side_cam = None
+    cfg.front_cam = None
     cfg.gripper_cam = None
     sim_cfg = resolve_presets(
         SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), presets(physics)

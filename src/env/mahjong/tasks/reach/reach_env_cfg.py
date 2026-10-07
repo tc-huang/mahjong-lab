@@ -39,9 +39,9 @@ class ObservationsCfg:
     class ImagesCfg(ObsGroup):
         """RGB as the cameras give it, as LeRobot records it."""
 
-        side_cam = ObsTerm(
+        front_cam = ObsTerm(
             func=mdp.image_rgb,
-            params={"sensor_cfg": SceneEntityCfg("side_cam"), "normalize": False},
+            params={"sensor_cfg": SceneEntityCfg("front_cam"), "normalize": False},
         )
         gripper_cam = ObsTerm(
             func=mdp.image_rgb,

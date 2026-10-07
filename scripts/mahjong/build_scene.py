@@ -5,7 +5,7 @@
 """Build the v1 mahjong scene's assets into assets/scenes/mahjong.
 
 - env.usda: the light box with its tube, the foam pad and
-  side_cam; no arm, tiles, physics scene or room light, which Isaac Lab
+  front_cam; no arm, tiles, physics scene or room light, which Isaac Lab
   spawns or sets.
 - so101.usda: the arm, without the jaws' provisional friction or upstream's
   frame-marker spheres.
@@ -21,7 +21,7 @@ Usage:
 import json
 import sys
 
-from scene import arm, light_box, pad, parking, side_camera, tiles
+from scene import arm, front_camera, light_box, pad, parking, tiles
 from scene.usd import OUT_DIR, ROOT, new_stage, save
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -34,12 +34,14 @@ def build_env(placements: dict) -> None:
     stage = new_stage(OUT_DIR / "env.usda", ENV_ROOT)
     light_box.add_light_box(stage, f"/{ENV_ROOT}/LightBox")
     pad.add_pad(stage, f"/{ENV_ROOT}/FoamPad", placements["pad_center"])
-    side_camera.add_side_camera(stage, f"/{ENV_ROOT}/side_cam", placements["side_cam"])
+    front_camera.add_front_camera(
+        stage, f"/{ENV_ROOT}/front_cam", placements["front_cam"]
+    )
     save(stage)
 
 
 def place(so101) -> dict:
-    """Where the arm, the pad and side_cam go."""
+    """Where the arm, the pad and front_cam go."""
     box_front_x = -light_box.DEPTH / 2
     arm_position = arm.arm_position(so101, box_front_x, light_box.TABLE_TOP)
     pan_axis = arm.pan_axis_xy(so101, arm_position)
@@ -49,7 +51,7 @@ def place(so101) -> dict:
         "arm_plate_front_x": arm_position[0] + arm.base_plate(so101).GetMax()[0],
         "pan_axis": pan_axis,
         "pad_center": pad.pad_center(pan_axis, light_box.TABLE_TOP),
-        "side_cam": side_camera.pose(pan_axis, light_box.TABLE_TOP),
+        "front_cam": front_camera.pose(pan_axis, light_box.TABLE_TOP),
     }
 
 
@@ -58,7 +60,7 @@ def layout(so101, placements: dict) -> dict:
     pad_center = placements["pad_center"]
     pad_x, pad_y, pad_z = pad.SIZE
     wrist = arm.wrist_camera(so101)
-    width, height = side_camera.RESOLUTION
+    width, height = front_camera.RESOLUTION
     return {
         "frame": "origin under the center of the box's base board; +z up; "
         "+x from the box's open front toward its back wall",
@@ -86,11 +88,11 @@ def layout(so101, placements: dict) -> dict:
         ],
         "cameras": {
             "resolution": [width, height],
-            "clipping_range": list(side_camera.CLIPPING_RANGE),
-            "side_cam": {
-                "prim": f"{ENV_ROOT}/side_cam",
-                "placement_in_box": side_camera.placement_in_box(
-                    placements["side_cam"],
+            "clipping_range": list(front_camera.CLIPPING_RANGE),
+            "front_cam": {
+                "prim": f"{ENV_ROOT}/front_cam",
+                "placement_in_box": front_camera.placement_in_box(
+                    placements["front_cam"],
                     placements["box_front_x"],
                     light_box.LENGTH / 2 - light_box.BOARD,
                     light_box.TABLE_TOP,
