@@ -1,29 +1,42 @@
-"""Joint-space minimum-jerk moves, one sample per control step."""
+"""Minimum-jerk moves along joint-space paths, one sample per control step."""
 
 import math
 
 import numpy as np
 
 MIN_JERK_PEAK = 15 / 8
-"""A minimum-jerk move's peak speed over its mean speed."""
+"""A minimum-jerk move's peak rate of progress over its mean rate."""
 
 
-def steps_for(q0: np.ndarray, q1: np.ndarray, peak_speed: float, hz: float) -> int:
-    """Control steps for a minimum-jerk move from q0 to q1, (joints,), whose
-    fastest joint peaks at peak_speed [rad/s]; at least one."""
-    seconds = MIN_JERK_PEAK * float(np.abs(q1 - q0).max()) / peak_speed
+def steps_for(path: np.ndarray, peak_speed: float, hz: float) -> int:
+    """Control steps for a minimum-jerk move along path, (points, joints)
+    evenly spaced in progress, so no joint outruns peak_speed [rad/s]; at
+    least one."""
+    rate = np.abs(np.diff(path, axis=0)).max() * (len(path) - 1)
+    seconds = MIN_JERK_PEAK * float(rate) / peak_speed
     return max(1, math.ceil(seconds * hz))
 
 
 def min_jerk(
-    q0: np.ndarray, q1: np.ndarray, steps: int, hz: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """Positions and velocities, (steps, joints), at the end of each step of
-    a minimum-jerk move from q0 to q1, (joints,)."""
-    tau = np.arange(1, steps + 1)[:, None] / steps
+    path: np.ndarray, steps: int, hz: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Positions, velocities and accelerations, (steps, joints), at the end
+    of each step of a minimum-jerk move along path, (points, joints) evenly
+    spaced in progress from its first point to its last."""
+    tau = np.arange(1, steps + 1) / steps
+    rate = hz / steps
     s = 10 * tau**3 - 15 * tau**4 + 6 * tau**5
-    ds = (30 * tau**2 - 60 * tau**3 + 30 * tau**4) * hz / steps
-    return q0 + (q1 - q0) * s, (q1 - q0) * ds
+    ds = (30 * tau**2 - 60 * tau**3 + 30 * tau**4) * rate
+    dds = (60 * tau - 180 * tau**2 + 120 * tau**3) * rate**2
+    grid = np.linspace(0.0, 1.0, len(path))
+    slope = np.gradient(path, grid, axis=0)
+    bend = np.gradient(slope, grid, axis=0)
+
+    def at(values: np.ndarray) -> np.ndarray:
+        return np.column_stack([np.interp(s, grid, v) for v in values.T])
+
+    q, dq, ddq = at(path), at(slope), at(bend)
+    return q, dq * ds[:, None], ddq * ds[:, None] ** 2 + dq * dds[:, None]
 
 
 def held_direction(qd: np.ndarray, before: np.ndarray) -> np.ndarray:

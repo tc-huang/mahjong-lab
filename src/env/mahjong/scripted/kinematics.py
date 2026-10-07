@@ -92,6 +92,9 @@ class ArmKinematics:
         many.replicate(builder, batch)
         self.many = many.finalize(device=DEVICE)
         self.state = self.many.state()
+        self._solvers: dict[int, tuple[ik.IKSolver, ik.IKObjectivePosition]] = {}
+        """An IK solver per number of problems, built once: building one
+        costs more than solving with it."""
         self.below = [
             (
                 body_index(self.model, name),
@@ -115,34 +118,37 @@ class ArmKinematics:
 
     def solve(self, targets: np.ndarray, starts: np.ndarray) -> np.ndarray:
         """Joint positions putting the tip at each target; the gripper held."""
-        mask = np.ones(len(self.lower), dtype=bool)
-        mask[-1] = False
-        solver = ik.IKSolver(
-            model=self.model,
-            n_problems=len(targets),
-            objectives=[
-                ik.IKObjectivePosition(
-                    link_index=self.gripper,
-                    link_offset=wp.vec3(*self.tip),
-                    target_positions=wp.array(targets, dtype=wp.vec3, device=DEVICE),
-                ),
-                ik.IKObjectiveJointLimit(
-                    joint_limit_lower=self.model.joint_limit_lower,
-                    joint_limit_upper=self.model.joint_limit_upper,
-                ),
-            ],
-            joint_dof_mask=wp.array(mask, dtype=wp.bool, device=DEVICE),
-        )
+        positions = wp.array(targets, dtype=wp.vec3, device=DEVICE)
+        if len(targets) not in self._solvers:
+            mask = np.ones(len(self.lower), dtype=bool)
+            mask[-1] = False
+            position = ik.IKObjectivePosition(
+                link_index=self.gripper,
+                link_offset=wp.vec3(*self.tip),
+                target_positions=positions,
+            )
+            solver = ik.IKSolver(
+                model=self.model,
+                n_problems=len(targets),
+                objectives=[
+                    position,
+                    ik.IKObjectiveJointLimit(
+                        joint_limit_lower=self.model.joint_limit_lower,
+                        joint_limit_upper=self.model.joint_limit_upper,
+                    ),
+                ],
+                joint_dof_mask=wp.array(mask, dtype=wp.bool, device=DEVICE),
+            )
+            self._solvers[len(targets)] = (solver, position)
+        solver, position = self._solvers[len(targets)]
+        position.set_target_positions(positions)
         q = wp.array(starts, dtype=wp.float32, device=DEVICE)
         solver.step(q, q)
         return q.numpy()
 
-    def check(
-        self, targets: np.ndarray, q: np.ndarray, floor: float | None = None
-    ) -> np.ndarray:
-        """Whether each pose puts the tip within IK_TOLERANCE of its target,
-        within the joint limits, with nothing below the tip, or, given a
-        floor height, nothing below the floor."""
+    def forward(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The tip, (n, 3), and the lowest point of the colliders of
+        BELOW_TIP, (n,), at each pose of q, (n, joints), n at most batch."""
         n = len(q)
         padded = np.zeros((self.batch, q.shape[1]), dtype=np.float32)
         padded[:n] = q
@@ -155,17 +161,26 @@ class ArmKinematics:
             return np.einsum("nij,pj->npi", rot, points) + body_q[:, body, None, :3]
 
         tip = world(self.gripper, self.tip[None])[:, 0]
-        reached = np.linalg.norm(tip - targets, axis=-1) < IK_TOLERANCE
-        within = np.all(
-            (q >= self.lower - FLOAT_TOLERANCE) & (q <= self.upper + FLOAT_TOLERANCE),
-            axis=-1,
-        )
         lowest = np.min(
             [
                 (world(body, points)[..., 2] - radii).min(-1)
                 for body, points, radii in self.below
             ],
             axis=0,
+        )
+        return tip, lowest
+
+    def check(
+        self, targets: np.ndarray, q: np.ndarray, floor: float | None = None
+    ) -> np.ndarray:
+        """Whether each pose puts the tip within IK_TOLERANCE of its target,
+        within the joint limits, with nothing below the tip, or, given a
+        floor height, nothing below the floor."""
+        tip, lowest = self.forward(q)
+        reached = np.linalg.norm(tip - targets, axis=-1) < IK_TOLERANCE
+        within = np.all(
+            (q >= self.lower - FLOAT_TOLERANCE) & (q <= self.upper + FLOAT_TOLERANCE),
+            axis=-1,
         )
         least = tip[:, 2] if floor is None else floor
         return reached & within & (lowest >= least - FLOAT_TOLERANCE)

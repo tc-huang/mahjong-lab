@@ -7,14 +7,14 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                          |
-| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)       |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                       |
-| Scripted policy                             | 第 18 階段在 Newton 上通過：17 個 N、136 個回合全部成功；PhysX 待第 19 階段，見[驗收結果](#驗收結果) |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                        |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                      |
+| 項目                                        | 狀態                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                                    |
+| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                                 |
+| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                                                 |
+| Scripted policy                             | 第 19 階段修正後在 Newton 上通過：17 個 N、136 個回合全部成功；PhysX 第一次 119/136，修正後待雲端重驗，見[驗收結果](#驗收結果) |
+| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                                  |
+| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                |
 
 ## 使用方式
 
@@ -194,16 +194,16 @@ gym 的觀測不能放字串，所以指令放在 `extras`。成功與失敗各�
 
 ### 設計
 
-| 項目       | 決定                                                                                                                                                                                                                             |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 階段       | 休息姿勢 → 目標上方的預備點 → 垂直下降到懸停高度 → 停住，由 env 判定停留 1 s。依時間切換，像 ACT 的 scripted policy：第 16 階段的量測就是這樣跑的，已經滿足所有餘量；Newton 上關節會停在摩擦死區裡，「誤差在門檻內」不一定達得到 |
-| IK         | Newton `IKSolver`，和量 `reach.json` 的是同一套；第 9 階段驗證過它和 Isaac Lab 的 FK 差 6.4 × 10⁻⁸ m。每回合只在預備點和懸停點各解一次，中間用關節空間的 min-jerk 內插，並檢查尖點偏離垂直線多少                                 |
-| 下垂補償   | 前饋：送出的目標 = 想要的角度 +（g(q) + 阻尼 × 規劃速度 + 摩擦 × 最後的轉動方向）/ kp；g(q) 在另外建的 MuJoCo 手臂模型上用 `mj_rne` 算，PhysX、Newton 和實機都能用。摩擦項只在 Newton 上加，見[重力下垂](#重力下垂)              |
-| 預備點高度 | 每回合在 5 到 10 cm 內均勻抽：下限是 ManiSkill 的 5 cm，上限是 Isaac Lab 的 10 cm；預備點只要求夾爪不低於牌面上方 10 mm（高度範圍的上限），整個半徑內都搆得到                                                                    |
-| 懸停高度   | 每回合在 2 到 8 mm 內均勻抽：補償後尖點停住的高度偏差在 −1.82 到 +1.69 mm，下限讓尖點不碰牌面，上限讓它不超過 10 mm                                                                                                              |
-| 隨機性     | 兩個高度用自己的亂數流，不影響擺牌；同一個 seed 擺出同樣的牌                                                                                                                                                                     |
-| 動作時間   | 每段 min-jerk 的時長，讓關節的峰值速度等於伺服速度上限（`layout.json` 的 `max_velocity`，4.94 rad/s）的一半；休息姿勢到懸停約 2 s                                                                                                |
-| 夾爪       | 全程閉合在下限 -10°，和量 `reach.json` 時相同                                                                                                                                                                                    |
+| 項目       | 決定                                                                                                                                                                                                                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 階段       | 休息姿勢 → 目標上方的預備點 → 垂直下降到懸停高度 → 停住，由 env 判定停留 1 s。依時間切換，像 ACT 的 scripted policy：第 16 階段的量測就是這樣跑的，已經滿足所有餘量；Newton 上關節會停在摩擦死區裡，「誤差在門檻內」不一定達得到                                                                                                               |
+| IK         | Newton `IKSolver`，和量 `reach.json` 的是同一套；第 9 階段驗證過它和 Isaac Lab 的 FK 差 6.4 × 10⁻⁸ m。先解懸停點，要求沒有碰撞體比尖點低，通過的解依關節空間離目前姿勢由近到遠試；再從懸停點沿垂直線每 1 mm 往上解到預備點，每點以下面那點的解為起點，整條路徑不讓碰撞體低於懸停點，像 MoveIt 從抓取點往回規劃接近路徑。走不通就換下一個懸停解 |
+| 下垂補償   | 前饋：送出的目標 = 想要的角度 +（τ + 摩擦 × 最後的轉動方向）/ kp；τ 是規劃的 q、q̇、q̈ 的逆動力學（慣性、armature、重力、阻尼），在另外建的 MuJoCo 手臂模型上用 `mj_inverse` 算，PhysX、Newton 和實機都能用。摩擦項只在 Newton 上加，見[重力下垂](#重力下垂)                                                                                     |
+| 預備點高度 | 每回合在 5 到 10 cm 內均勻抽：下限是 ManiSkill 的 5 cm，上限是 Isaac Lab 的 10 cm；下降路徑全程不讓碰撞體低於懸停點                                                                                                                                                                                                                            |
+| 懸停高度   | 每回合在 3 到 8 mm 內均勻抽：第 19 階段修正後，尖點停住的高度偏差在 −2.6 到 +1.64 mm，下限讓尖點不碰牌面，上限讓它不超過 10 mm                                                                                                                                                                                                                 |
+| 隨機性     | 兩個高度用自己的亂數流，不影響擺牌；同一個 seed 擺出同樣的牌                                                                                                                                                                                                                                                                                   |
+| 動作時間   | 兩段：目前姿勢到預備點在關節空間走直線，預備點到懸停點沿上面解出的路徑走；都用 min-jerk 時間律，時長讓路徑上最快的關節峰值速度不超過伺服速度上限（`layout.json` 的 `max_velocity`，4.94 rad/s）的一半；休息姿勢到懸停 1.1 到 2.2 s                                                                                                             |
+| 夾爪       | 全程閉合在下限 -10°，和量 `reach.json` 時相同                                                                                                                                                                                                                                                                                                  |
 
 兩個高度改成隨機是擁有者的決定。[Belkhale 等人，NeurIPS 2023](https://arxiv.org/abs/2306.02437) 指出，同一個狀態下示範動作不一致（action divergence）會降低資料品質，而且狀態多樣性不一定有益：每回合抽到的高度從影像和關節角度看不出來，手臂在同一個位置時，示範有時往下、有時繼續往上，正是這種情況。之後如果訓練結果受影響，可以改回固定高度。
 
@@ -235,19 +235,35 @@ kp · (q_goal − q) = g(q)   →   q_goal − q = g(q) / kp
 q_goal = q_want + g(q_want) / kp + b · q̇_want / kp
 ```
 
-第二項抵消重力，靜止時實際角度就落在 `q_want`；第三項抵消移動時的阻尼拖累。g(q) 用手臂的動力學模型（各連桿的質量與質心），以遞迴牛頓-尤拉法計算，也就是 MuJoCo 的 `mj_rne`。v0 的 `ServoFeedforward` 這樣做，零點維持在 0.08 mm 內，移動中每個關節約差 1°。
+第二項抵消重力，靜止時實際角度就落在 `q_want`；第三項抵消移動時的阻尼拖累。g(q) 用手臂的動力學模型（各連桿的質量與質心），以遞迴牛頓-尤拉法計算。v0 的 `ServoFeedforward` 這樣做，零點維持在 0.08 mm 內，移動中每個關節約差 1°。
 
-v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手臂 USD 建出 MuJoCo 模型，kp 和阻尼也從那裡讀，和 Isaac Lab 驅動器用的 `layout.json` 同一個來源。2026-10-07 在 Docker（Newton，CPU）實測，`Sampler` 抽出的 6 個目標牌上方 4.5 mm，維持 1.5 s：不補償時尖點最多偏 11.5 mm，往下掉 2.7 到 9.6 mm，`shoulder_lift` 少 1.95°、`elbow_flex` 少 0.88°；加上前饋後最多偏 0.002 mm。`tests/test_mahjong_feedforward.py` 每次重驗：不補償要偏過高度下限的 1 mm，補償後要在 `IK_TOLERANCE`（0.1 mm）內。
+移動時還要加上讓手臂加速和減速的力矩，也就是完整的逆動力學（[Modern Robotics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-4-motion-control-with-torque-or-force-inputs-part-1-of-3/) 第 11.4 節的前饋）：
+
+```
+τ      = M(q) · q̈_want + c(q, q̇_want) + g(q) + b · q̇_want
+q_goal = q_want + τ / kp
+```
+
+M 是慣性矩陣，含馬達轉子的 armature；c 是科氏力與離心力。靜止時 q̇、q̈ 都是 0，τ 就只剩 g(q)。v1 用 MuJoCo 的 `mj_inverse` 算 τ，關掉約束（`mjDSBL_CONSTRAINT`），讓關節極限和庫倫摩擦不混進來，摩擦另外加。
+
+v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手臂 USD 建出 MuJoCo 模型，kp、阻尼和 armature 也從那裡讀，和 Isaac Lab 驅動器用的 `layout.json` 同一個來源。2026-10-07 在 Docker（Newton，CPU）實測，`Sampler` 抽出的 6 個目標牌上方 4.5 mm，維持 1.5 s：不補償時尖點最多偏 11.5 mm，往下掉 2.7 到 9.6 mm，`shoulder_lift` 少 1.95°、`elbow_flex` 少 0.88°；加上前饋後最多偏 0.002 mm。`tests/test_mahjong_feedforward.py` 每次重驗：不補償要偏過高度下限的 1 mm，補償後要在 `IK_TOLERANCE`（0.1 mm）內。
 
 **補不掉的部分。** 前饋只補得了算得出來的力：
 
-- 庫倫摩擦：實機約 0.2 N·m，0.2 / 18.2 ≈ 0.6°，方向看手臂從哪邊轉過來；只算肩部，尖點就可能偏約 3 mm。Newton 從手臂 USD 的 `newton:friction` 讀到同樣的 0.2 N·m（Isaac Lab 的 `joint_friction_coeff`），PhysX 不讀，它的關節摩擦是沒有單位的係數。所以 Newton 和實機有這一項，PhysX 沒有。對規劃好的動作，每個關節最後往哪轉是已知的，所以前饋可以補它，見下面的實測；剩下的是死區裡停在哪一點的不確定。
+- 庫倫摩擦：實機約 0.2 N·m，0.2 / 18.2 ≈ 0.6°，方向看手臂從哪邊轉過來；只算肩部，尖點就可能偏約 3 mm。Newton 從手臂 USD 的 `newton:friction` 讀到同樣的 0.2 N·m（Isaac Lab 的 `joint_friction_coeff`），PhysX 不讀 USD 裡的這一項，所以 Newton 和實機有，PhysX 沒有；Isaac Lab 致動器的 `friction` 可以給 PhysX 同樣的力矩門檻，第 19 階段決定先不加。對規劃好的動作，每個關節最後往哪轉是已知的，所以前饋可以補它，見下面的實測；剩下的是死區裡停在哪一點的不確定。
 - 質量模型的誤差：連桿質量由網格、PLA 密度和填充率估算，不是實秤。
 - 接觸力。
 
 所以懸停高度的範圍要扣掉這些殘差，不能用滿 -1 到 10 mm。
 
-**實測（第 16 階段）。** 2026-10-07 在 Docker（Newton，CPU），`Sampler` 前 64 個回合的目標牌上方 4.5 mm，從休息姿勢經 5 cm 的預備點下降，關節峰值速度為伺服上限的一半，到位後停 1 s：
+**移動中的誤差（第 19 階段）。** 第 18 階段 Newton 上 136 個回合都成功，但第 19 階段在 PhysX 上，同一個 policy 每 8 個回合就推到 1 次牌：下降一結束，尖點比規劃低 3 到 7 mm，之後才回到懸停點。查下來有兩個原因，彼此掩蓋：
+
+- **Newton 的阻尼算了兩次。** 手臂 USD 照 BAM 的 `to_mujoco`，把 b 寫成關節本身的阻尼，致動器沒有 kv；`assets/so101.py` 又在 Isaac Lab 的驅動器設了 `damping=b`。Newton 兩個都讀，總阻尼 2b；PhysX 不讀 USD 的關節阻尼，總共 b。多一倍的阻尼讓 Newton 上的手臂慢下來，下降結束時還落後規劃約 15 mm，所以看不出過衝。修法是 `ServoDampingCfg`：Newton 的驅動器阻尼設 0，PhysX 照舊設 b，兩邊都只有一份。
+- **沒補慣性。** 舊的前饋只有 g(q) 和 b · q̇，沒有 M(q) · q̈。阻尼正確時，手臂減速不夠，下降結束時往下衝過頭。
+
+在 Newton 上把阻尼改成一份、拿掉摩擦，就重現了 PhysX 的過衝：8 個回合推到 4 個，最深比規劃低 9 mm。加上 M(q) · q̈ 以後，8 個都成功，最多低 1.7 mm。
+
+**實測（第 16 階段，阻尼還算兩次、前饋還沒有慣性項）。** 2026-10-07 在 Docker（Newton，CPU），`Sampler` 前 64 個回合的目標牌上方 4.5 mm，從休息姿勢經 5 cm 的預備點下降，關節峰值速度為伺服上限的一半，到位後停 1 s：
 
 | 補償                                        | 尖點偏差（8 個目標） | 高度偏差                                                                      |
 | ------------------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
@@ -266,12 +282,12 @@ v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手
 
 ### 待實測
 
-| 項目               | 怎麼量                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| ~~預備點高度上限~~ | 第 16 階段：5 mm 格點上，要求夾爪不低於尖點時連 5 cm 都有 18 點搆不到；改成不低於牌面上方 10 mm 後，5 到 10 cm 全部搆得到 |
-| ~~懸停高度範圍~~   | 第 16 階段：Newton 上 2 到 8 mm；PhysX 第 19 階段重量                                                                     |
-| ~~速度比例~~       | 第 16 階段：0.5                                                                                                           |
-| 實機支架           | 實機 C920 支架所在的位置在模擬裡是空的，確認手臂經過的範圍不會碰到那裡                                                    |
+| 項目               | 怎麼量                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~預備點高度上限~~ | 第 16 階段：5 mm 格點上，要求夾爪不低於尖點時連 5 cm 都有 18 點搆不到，改成不低於牌面上方 10 mm 後全部搆得到；第 19 階段改成從懸停點往上解下降路徑，`Sampler` 的 512 個回合離線規劃全部可行 |
+| ~~懸停高度範圍~~   | 第 16 階段：Newton 上 2 到 8 mm；第 19 階段修正後改成 3 到 8 mm                                                                                                                             |
+| ~~速度比例~~       | 第 16 階段：0.5                                                                                                                                                                             |
+| 實機支架           | 實機 C920 支架所在的位置在模擬裡是空的，確認手臂經過的範圍不會碰到那裡                                                                                                                      |
 
 ## 程式架構
 
@@ -299,16 +315,16 @@ scripts/mahjong/
 src/env/mahjong/
   assets/
     __init__.py                        # MAHJONG_ASSETS_DIR, SO101_JOINTS, SO101_REST_DEG
-    so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives
+    so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives, damping once per engine
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   scene_cfg.py                         # Isaac Lab: env.usda, arm, side_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
     kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
-    feedforward.py                     # servo goals that add the gravity, damping and friction loads back
-    trajectory.py                      # pure: minimum-jerk moves, one sample per control step
-    reach_policy.py                    # the state machine, on the arm's own models, no engine
+    feedforward.py                     # servo goals that add the planned move's inverse dynamics and friction back
+    trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
+    reach_policy.py                    # the plan: a free move, then a straight descent; on the arm's own models
     bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
@@ -344,6 +360,7 @@ tests/
   test_mahjong_check_reach.py          # Isaac Lab only: reach.json still holds
   test_mahjong_feedforward.py          # Isaac Lab only: the tip holds its target with the feedforward
   test_mahjong_scripted_trajectory.py  # pure: minimum-jerk moves
+  test_mahjong_scripted_plan.py        # Newton only: plans keep the descent straight and above the hover
   test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
@@ -371,6 +388,7 @@ tests/
 | 墊子位置                                                                         | 中心離 shoulder_pan 軸 0.23 m                                                                                                        | 決定       | v0 的 0.2324 m 往手臂取整；仍放得下 v0 的托盤                                                                                                                                                                                                                                                                 |
 | 手臂位置                                                                         | 底板後緣齊燈箱開口，底面貼燈箱底板                                                                                                   | 實物       | 實機手臂夾在開口邊緣                                                                                                                                                                                                                                                                                          |
 | 伺服馬達模型（kp、阻尼、armature、力矩上限、夾爪比例、庫倫摩擦、速度上限、延遲） | 見 `layout.json` 的 `arm_servo`                                                                                                      | 擬合       | Rhoban BAM PR #20 對 12 V STS3215 的 m1 擬合，換算見 `assets/robots/so_follower/README.md` 的 Servos                                                                                                                                                                                                          |
+| 驅動器阻尼                                                                       | PhysX b，Newton 0                                                                                                                    | 決定       | 伺服的阻尼 b 只算一次：Newton 從手臂 USD 讀到關節本身的阻尼 b（BAM `to_mujoco` 的寫法），PhysX 不讀，改由驅動器帶；見[重力下垂](#重力下垂)的「移動中的誤差」                                                                                                                                                  |
 | 關節 drive 類型                                                                  | force                                                                                                                                | 校正       | v0 在 PhysX 上量測：force 型和 Newton 差 0.0007 rad 以內，acceleration 型約鬆 20 倍                                                                                                                                                                                                                           |
 | 手臂自碰撞                                                                       | 關閉                                                                                                                                 | 規格       | NVIDIA Sim-to-Real-SO-101-Workshop（`ce807d9`）與 Isaac Lab 內建 `SO101_CFG` 的設定                                                                                                                                                                                                                           |
 | PhysX 求解迭代次數                                                               | 不設定                                                                                                                               | 預設       | Workshop 的 32 / 1 沒有理由，等實測需要再調                                                                                                                                                                                                                                                                   |
@@ -410,9 +428,9 @@ tests/
 | env 間距                                                                         | 1.0 m                                                                                                                                | 數值       | 各 env 的物理互不相干，只影響檢視；燈箱長邊 0.90 m 往上取整                                                                                                                                                                                                                                                   |
 | 相機 renderer                                                                    | Isaac Lab `MultiBackendRendererCfg`，依物理引擎選：Newton 用 Newton Warp，PhysX 用 Isaac Sim RTX（`tools/runtime.py` 的 `RENDERER`） | 決定       | 預設的 Newton Warp 在 kit-less 的 CPU 也出得了圖。2026-10-07 雲端實測：PhysX 下用 Newton Warp 時，`gripper_cam` 停在起始位置，不跟著夾爪走；換成 Kit 自己的 RTX 才跟著走                                                                                                                                      |
 | Scripted policy：預備點高度                                                      | 5 到 10 cm，每回合均勻抽                                                                                                             | 文獻       | 下限 ManiSkill PickCube 的 5 cm，上限 Isaac Lab `lift_cube_sm.py` 的 10 cm；第 16 階段實測兩者之間整個半徑都搆得到                                                                                                                                                                                            |
-| Scripted policy：預備點的夾爪下限                                                | 牌面上方 10 mm                                                                                                                       | 決定       | 高度範圍的上限；懸停點仍要求夾爪不低於尖點                                                                                                                                                                                                                                                                    |
-| Scripted policy：懸停高度                                                        | 2 到 8 mm，每回合均勻抽                                                                                                              | 校正       | 第 16 階段 Newton 上 64 個目標，補償後尖點高度偏差 −1.82 到 +1.69 mm，取整後讓尖點不碰牌面、不超過 10 mm                                                                                                                                                                                                      |
-| Scripted policy：關節峰值速度                                                    | 伺服上限 4.94 rad/s 的一半                                                                                                           | 決定       | 擁有者依第 16 階段的追隨誤差選定：移動中偏離規劃路徑最多 12.3 mm，休息姿勢到懸停約 2 s                                                                                                                                                                                                                        |
+| Scripted policy：下降路徑的 IK 間距                                              | 1 mm                                                                                                                                 | 決定       | 任務容差的解析度，和 `check_reach.py` 的格點相同；每點以下面那點的解為起點，手臂不換構形                                                                                                                                                                                                                      |
+| Scripted policy：懸停高度                                                        | 3 到 8 mm，每回合均勻抽                                                                                                              | 校正       | 第 19 階段 Newton 上 64 個回合加上驗收的 8 種回合，補償後尖點高度偏差 −2.6 到 +1.64 mm，取整後讓尖點不碰牌面、不超過 10 mm；第 16 階段阻尼還算兩次時是 −1.82 到 +1.69 mm，下限 2 mm                                                                                                                           |
+| Scripted policy：關節峰值速度                                                    | 伺服上限 4.94 rad/s 的一半                                                                                                           | 決定       | 擁有者依第 16 階段的追隨誤差選定（阻尼還算兩次時，移動中偏離規劃路徑最多 12.3 mm）；第 19 階段修正後最多約 10 mm，休息姿勢到懸停 1.0 到 2.2 s                                                                                                                                                                 |
 | Scripted policy：摩擦前饋                                                        | 0.2 N·m，只在 Newton 上                                                                                                              | 擬合       | 手臂 USD 的伺服模型（BAM 擬合）；PhysX 沒有這個摩擦，加了反而偏約 3 mm                                                                                                                                                                                                                                        |
 | `gripper_cam` 每次出圖前更新位姿                                                 | `update_latest_camera_pose=True`                                                                                                     | 規格       | Isaac Lab 的說明：關閉時用初始化當下的位姿。2026-10-07 實測關閉時，手臂受重力下垂約 1.3 cm 後鏡頭卡進 webcam 外殼，畫面全黑                                                                                                                                                                                   |
 | 燈管 mesh 分段、RectLight 離擴散罩 1 mm、底板判斷容差 1 mm                       | 32、1 mm、1 mm                                                                                                                       | 數值       | 只影響外觀或幾何判斷                                                                                                                                                                                                                                                                                          |
@@ -479,29 +497,29 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 本機 Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab、Newton MuJoCo-Warp      |
 | 雲端 PhysX                                 | 最後驗收時才用，會計費，先確認費用 |
 
-| #    | 階段                           | 檔案                                                                                                     | 驗證                                                                                                                                                                                                                            |
-| ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                               | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                                               |
-| 2    | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                                         | uv pytest                                                                                                                                                                                                                       |
-| 3    | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`                           | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                                    |
-| 4    | 讀取幾何資料                   | `layout.py` 與測試                                                                                       | uv pytest                                                                                                                                                                                                                       |
-| 5    | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                                | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                                            |
-| 6    | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json`                | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                                             |
-| 7    | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限                             | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                                      |
-| 8    | 成功判定                       | `tasks/reach/success.py` 與測試                                                                          | uv pytest                                                                                                                                                                                                                       |
-| 9    | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                  | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
-| 10   | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py` | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
-| 11   | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                           | Docker：每個 N 擺牌後 30 s 內沒有牌被判定推動，求解器用量在緩衝區內；`isaaclab benchmark runtime`，見[驗收結果](#驗收結果)                                                                                                      |
-| 12   | 文件                           | 這份 README 改成實際用法與狀態                                                                           | pre-commit                                                                                                                                                                                                                      |
-| 13   | 測試與工具可選物理引擎         | `tools/runtime.py`、`tests/conftest.py`；`smoke.py` 與兩個 Isaac Lab 測試改用它                          | Docker（Newton）：測試全過、`smoke.py` 照舊                                                                                                                                                                                     |
-| 13.5 | 雲端 PhysX 檢查                | 用 `skypilot/isaaclab/lab.yaml`；修正 PhysX 才出現的問題                                                 | Isaac Sim PhysX：env 的測試與 `smoke.py`；先確認費用                                                                                                                                                                            |
-| 14   | 共用的 IK                      | `tools/check_reach.py` 的 `Reach` 移到 `scripted/kinematics.py`                                          | `check_reach` 測試照舊                                                                                                                                                                                                          |
-| 15   | 前饋補償                       | `scripted/feedforward.py`                                                                                | Newton：補償前後的尖點誤差                                                                                                                                                                                                      |
-| 16   | 量測                           | 預備點高度上限、懸停殘差、速度比例，寫進[Scripted policy](#scripted-policy設計中)                        | Newton                                                                                                                                                                                                                          |
-| 17   | 狀態機                         | `scripted/reach_policy.py`                                                                               | 單元測試、Newton                                                                                                                                                                                                                |
-| 18   | 執行與驗收                     | `tools/run_scripted.py`                                                                                  | Newton：每個 N 都成功                                                                                                                                                                                                           |
-| 19   | 雲端 PhysX 驗收                | 不改程式                                                                                                 | Isaac Sim PhysX：scripted policy 的成功率，重量懸停殘差；先確認費用                                                                                                                                                             |
-| 20   | 文件                           | 這份 README 的 Scripted policy 改成實際狀態                                                              | pre-commit                                                                                                                                                                                                                      |
+| #    | 階段                           | 檔案                                                                                                                                                                                                    | 驗證                                                                                                                                                                                                                            |
+| ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `env` 可安裝並宣告 entry point | `pyproject.toml`（`uv_build`，`module-name = "env"`）、`tasks/__init__.py`                                                                                                                              | uv：`importlib.metadata` 找得到 entry point，原有測試全過；Docker：`uv pip install -e . --no-deps` 後 `isaaclab list_envs` 能執行                                                                                               |
+| 2    | 牌面資料                       | `faces.py`、`test_faces.py`、`test_isolation.py`                                                                                                                                                        | uv pytest                                                                                                                                                                                                                       |
+| 3    | 場景建置                       | `scripts/mahjong/build_scene.py` 與各部件的模組，產出 `assets/scenes/mahjong/`                                                                                                                          | 連續建兩次輸出相同；沒有解析不到的引用；42 種牌都有 collider                                                                                                                                                                    |
+| 4    | 讀取幾何資料                   | `layout.py` 與測試                                                                                                                                                                                      | uv pytest                                                                                                                                                                                                                       |
+| 5    | 手臂設定                       | `assets/__init__.py`（`SO101_JOINTS`）、`assets/so101.py`                                                                                                                                               | Docker：設定載入，致動器涵蓋六個關節                                                                                                                                                                                            |
+| 6    | 尖點與搆得到的半徑             | 尖點寫進 `layout.json`；`tools/check_reach.py` 用 `newton.ik` 量出半徑，寫進 `reach.json`                                                                                                               | Docker：5 mm 格點在半徑內全部搆得到                                                                                                                                                                                             |
+| 7    | 規格與擺牌                     | `tasks/reach/spec.py`、`sampling.py`、`instruction.py` 與測試；定出 N 的上限                                                                                                                            | uv pytest：不重疊、四角在墊子上、目標唯一、張數、同 seed 跨 N 對齊、可重現                                                                                                                                                      |
+| 8    | 成功判定                       | `tasks/reach/success.py` 與測試                                                                                                                                                                         | uv pytest                                                                                                                                                                                                                       |
+| 9    | Isaac Lab 場景                 | `scene_cfg.py`、`test_mahjong_scene.py`                                                                                                                                                                 | Docker：擺好 17 張、停放 59 張，2 s 內沒有一張牌的四角位移超過 1 mm；MuJoCo-Warp 用量在 `njmax`、`nconmax` 內；尖點與 Newton 的 FK（`newton.eval_fk`）差不到 0.1 mm；`gripper_cam` 跟著夾爪移動；兩台相機都出圖                 |
+| 10   | Reach task                     | `reach_env_cfg.py`、`mdp/`、`config/so101/`、`test_mahjong_registration.py`、`test_mahjong_reach_env.py`                                                                                                | uv：註冊測試；Docker：17 個 cfg 都載入得了、`isaaclab list_envs`、`isaaclab zero_agent --task Mahjong-Reach5-SO101-v1`；reset 擺出和 `Sampler` 相同的牌、其餘停放；`extras` 與觀測正確；挪動一張牌只讓那個 env 以 `pushed` 結束 |
+| 11   | 驗收                           | `tools/smoke.py`；依結果調整最小間隙、每種牌面的張數與 `njmax`                                                                                                                                          | Docker：每個 N 擺牌後 30 s 內沒有牌被判定推動，求解器用量在緩衝區內；`isaaclab benchmark runtime`，見[驗收結果](#驗收結果)                                                                                                      |
+| 12   | 文件                           | 這份 README 改成實際用法與狀態                                                                                                                                                                          | pre-commit                                                                                                                                                                                                                      |
+| 13   | 測試與工具可選物理引擎         | `tools/runtime.py`、`tests/conftest.py`；`smoke.py` 與兩個 Isaac Lab 測試改用它                                                                                                                         | Docker（Newton）：測試全過、`smoke.py` 照舊                                                                                                                                                                                     |
+| 13.5 | 雲端 PhysX 檢查                | 用 `skypilot/isaaclab/lab.yaml`；修正 PhysX 才出現的問題                                                                                                                                                | Isaac Sim PhysX：env 的測試與 `smoke.py`；先確認費用                                                                                                                                                                            |
+| 14   | 共用的 IK                      | `tools/check_reach.py` 的 `Reach` 移到 `scripted/kinematics.py`                                                                                                                                         | `check_reach` 測試照舊                                                                                                                                                                                                          |
+| 15   | 前饋補償                       | `scripted/feedforward.py`                                                                                                                                                                               | Newton：補償前後的尖點誤差                                                                                                                                                                                                      |
+| 16   | 量測                           | 預備點高度上限、懸停殘差、速度比例，寫進[Scripted policy](#scripted-policy設計中)                                                                                                                       | Newton                                                                                                                                                                                                                          |
+| 17   | 狀態機                         | `scripted/reach_policy.py`                                                                                                                                                                              | 單元測試、Newton                                                                                                                                                                                                                |
+| 18   | 執行與驗收                     | `tools/run_scripted.py`                                                                                                                                                                                 | Newton：每個 N 都成功                                                                                                                                                                                                           |
+| 19   | 雲端 PhysX 驗收與修正          | 驗收找到過衝後：`assets/so101.py` 的阻尼每個引擎只算一次；`feedforward.py` 改用 `mj_inverse`；`reach_policy.py` 從懸停點往上解出直線下降；`run_scripted.py` 印尖點殘差；`test_mahjong_scripted_plan.py` | PhysX 第一次 119/136；Newton 本機重驗；PhysX 再上雲端重驗，先確認費用                                                                                                                                                           |
+| 20   | 文件                           | 這份 README 的 Scripted policy 改成實際狀態                                                                                                                                                             | pre-commit                                                                                                                                                                                                                      |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。Scripted policy 完成後，另一個 commit 刪除 v0：v0 的前饋補償與動作規劃要先搬過來。
 
@@ -544,9 +562,21 @@ CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時
 | PhysX 下用 Newton Warp renderer 時，`gripper_cam` 不跟著夾爪走                               | renderer 依物理引擎選，PhysX 用 RTX                  |
 | reach env 的測試 fixture 出錯時沒關掉 env，後面的測試因為 `SimulationContext` 還在而全部出錯 | fixture 用 `try`、`finally` 關掉 env                 |
 
+**PhysX（第 19 階段）**：2026-10-07 在 RunPod 的 A40 上，設定同第 13.5 階段。`pytest` 143 個通過、1 個跳過、1 個失敗：`test_mahjong_scripted.py` 的 Reach3 有一個環境推到牌。`run_scripted.py --envs 4 --episodes 2` 每個 N 都是 7 個成功、1 個推到牌，共 119/136。成功的回合停住後尖點偏差 0.0 mm（PhysX 沒有庫倫摩擦），但下降一結束尖點比規劃低 3 到 7 mm；原因與修正見[重力下垂](#重力下垂)的「移動中的誤差」。前兩台機器的 NVIDIA 驅動 570 比映像要的 580 舊，`lab.sh` 自動換機；開機到關機 65 分鐘，約 0.55 美元。
+
+這次另外找到並修正的問題：
+
+| 問題                                                                                                                                                           | 修正                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `run_scripted.py` 在 Kit 啟動前就 import 了會載入 `pxr` 的 `scripted.bridge`，PhysX 下 Kit 起不來                                                              | 改在 `session()` 之後才 import                                                                           |
+| 本機 64 個回合裡有一個在 Newton、PhysX 上都推到牌：預備點和懸停點的 IK 解是不同構形（`elbow_flex` +70° 對 −55°），關節空間內插讓尖點繞到牌旁 4 cm、牌面下 8 mm | 從懸停點沿垂直線往上解出下降路徑，每點以下面那點的解為起點；`test_mahjong_scripted_plan.py` 重驗這個回合 |
+
+**Newton 重驗（第 19 階段修正後）**：2026-10-07 在本機 Docker（Newton，CPU）。`run_scripted.py --envs 4 --episodes 2` 17 個 N、136 個回合都以 `success` 結束，成功花 2.2 到 2.7 s；抽到的預備點 5.6 到 9.7 cm、懸停 3.6 到 7.6 mm；停住後尖點高度偏差 −2.6 到 −1.3 mm、水平 1.0 到 1.3 mm；約束列數峰值和 `smoke.py` 相同，手臂沒碰到牌。另外 8 個 env 各 8 個回合（N = 1）64 個都成功，高度偏差 −1.05 到 +1.64 mm、水平最多 2.90 mm；`Sampler` 的 512 個回合離線規劃全部可行。`pytest tests/test_mahjong_*.py` 156 個通過。
+
 ## 待討論
 
 - Scripted policy：隨機範圍、速度比例和實機支架的避讓，見[Scripted policy](#scripted-policy設計中)的「待實測」。
+- Scripted policy 的規劃時間：下降路徑每 1 mm 解一次 IK，一個接一個解，CPU 上每回合約 2 s（最多約 6 s），每次 Newton `IKSolver.step` 約 24 ms。大量產生資料時可以改成一次批次解完整條路徑，再檢查相鄰兩點的關節沒有跳變，像 MoveIt 的 `jump_threshold`。
 - 量測標成「估計」的材質：在燈管下用 C920 拍實物（泡棉墊、燈箱 PP 板、燈管），對照色卡取得顏色與粗糙度。
 - `top_cam`：C910 的位置、校正，以及 `side_cam` 要不要重新取景、拍到夾爪。
 - Domain randomization。

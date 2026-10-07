@@ -10,7 +10,8 @@ Each environment runs --episodes episodes; its seeds follow from --seed as
 every reach episode's do. The cameras are left out, as the policy reads the
 env's state, not images. Prints, per number of tiles, how the episodes
 ended, how long the successful ones took, the waypoint and hover heights
-drawn, and the solver's peak use against njmax and nconmax, which only
+drawn, how far the tip held from its planned hover, in height and across,
+and the solver's peak use against njmax and nconmax, which only
 MuJoCo-Warp has. Exits with 1 if an episode did not succeed or a buffer
 would have overflowed.
 """
@@ -24,7 +25,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from env.mahjong.layout import read_layout
-from env.mahjong.scripted.bridge import actions, make_policy, replan
 from env.mahjong.tasks.reach.spec import CONTROL_HZ, MAX_TILES
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, make_env, outcome, session
 
@@ -37,6 +37,8 @@ class Result:
     """How long each successful episode took [s]."""
     waypoints: list[float] = field(default_factory=list)
     hovers: list[float] = field(default_factory=list)
+    errors: list[np.ndarray] = field(default_factory=list)
+    """Each success's tip against its planned hover, held still, (3,) [m]."""
     solver: SolverUse | None = None
     wall: float = 0.0
 
@@ -49,6 +51,9 @@ class Result:
 def run(
     num_tiles: int, envs: int, episodes: int, seed: int, physics: str, device: str
 ) -> Result:
+    # The policy's Newton imports pxr, which must wait for the session's Kit.
+    from env.mahjong.scripted.bridge import actions, make_policy, replan, tip_errors
+
     layout = read_layout()
     env = make_env(
         num_tiles,
@@ -67,6 +72,7 @@ def run(
         replan(env, layout, policy, list(range(envs)))
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
+        last = np.zeros((envs, 3))
         while left.any():
             for e in np.flatnonzero(left):
                 plan = policy.plans[e]
@@ -76,6 +82,7 @@ def run(
             _, _, terminated, truncated, _ = env.step(actions(env, policy))
             solver.update()
             steps += 1
+            running = tip_errors(env, layout, policy)
             done = (terminated | truncated).cpu().nonzero().flatten().tolist()
             for e in done:
                 if left[e]:
@@ -83,8 +90,10 @@ def run(
                     result.ended[ended] += 1
                     if ended == "success":
                         result.seconds.append(steps[e] / CONTROL_HZ)
+                        result.errors.append(last[e].copy())
                     left[e] -= 1
                 steps[e] = 0
+            last = running
             replan(env, layout, policy, done)
     finally:
         env.close()
@@ -114,7 +123,7 @@ def main() -> None:
     print(f"{args.physics} on {args.device}")
     print(
         "tiles  ended                          success s  waypoint cm  hover mm"
-        "  constraints  contacts  wall s"
+        "  tip z mm       across mm  constraints  contacts  wall s"
     )
     results = []
     with session(args.physics, args.device, cameras=False):
@@ -130,6 +139,8 @@ def main() -> None:
             print(
                 f"{n:5d}  {ended:29s}  {spread(r.seconds, 1):>9s}"
                 f"  {spread(r.waypoints, 100):>11s}  {spread(r.hovers, 1000):>8s}"
+                f"  {spread([e[2] for e in r.errors], 1000):>13s}"
+                f"  {spread([float(np.hypot(*e[:2])) for e in r.errors], 1000):>11s}"
                 f"{used}  {r.wall:6.0f}  {'ok' if r.ok else 'FAIL'}",
                 flush=True,
             )

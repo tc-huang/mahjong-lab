@@ -1,6 +1,8 @@
 """The scripted policy of the reach tasks, which demonstrates them: from
 where the arm starts, to a waypoint over the target's face, straight down to
-a hover over it, and still there until the episode ends.
+a hover over it, and still there until the episode ends. The first move is
+free, in joint space; the descent keeps the tip on the line, planned back
+up from the hover as MoveIt plans a grasp's approach.
 
 Each episode draws its waypoint and hover heights uniformly, and its IK
 starts, from a random stream of its own: a child of the episode's
@@ -11,6 +13,7 @@ engine running the scene. Points are in the arm's frame. Where each value
 comes from: README_zh_hant.md, "Scripted policy".
 """
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,14 +27,14 @@ from env.mahjong.tasks.reach.spec import CONTROL_HZ
 WAYPOINT_HEIGHT_M = (0.05, 0.10)
 """Over the face: ManiSkill PickCube's 5 cm to Isaac Lab's lift_cube_sm's
 10 cm."""
-GRIPPER_CLEARANCE_M = 0.010
-"""How far over the face the gripper keeps at the waypoint: the top of the
-task's height band."""
-HOVER_HEIGHT_M = (0.002, 0.008)
+HOVER_HEIGHT_M = (0.003, 0.008)
 """Over the face, inside the height band by the tip's measured error after
 the feedforward."""
 SPEED_FRACTION = 0.5
 """Of the servos' top speed, at which the fastest joint of a move peaks."""
+DESCENT_STEP_M = 0.001
+"""How far apart the descent's IK points are on its line: the task's
+tolerances' resolution, as check_reach's grid."""
 POLICY_STREAM = 1
 """The spawn key of the policy's stream within an episode's SeedSequence."""
 
@@ -50,8 +53,12 @@ class Plan:
     """(steps, joints): where the arm is to be at the end of each step."""
     qd: np.ndarray
     """(steps, joints): how fast it is to move then."""
+    qdd: np.ndarray
+    """(steps, joints): how fast it is to speed up then."""
     waypoint_height: float
     hover_height: float
+    hover: np.ndarray
+    """(3,): where the tip is to hover, in the arm's frame."""
 
 
 class ReachPolicy:
@@ -66,24 +73,35 @@ class ReachPolicy:
         self.steps = np.zeros(num_envs, dtype=int)
         self.direction = np.zeros((num_envs, joints))
 
-    def solve(
-        self,
-        target: np.ndarray,
-        rng: np.random.Generator,
-        start: np.ndarray | None = None,
-        floor: float | None = None,
+    def hovers(
+        self, target: np.ndarray, rng: np.random.Generator, start: np.ndarray
     ) -> np.ndarray:
-        """A pose putting the tip at target, (3,), from SEEDS starts, start
-        first when given; floor as ArmKinematics.check takes it."""
+        """Poses, (n, joints), putting the tip at target, (3,), with nothing
+        below it, solved from SEEDS starts, start first, the gripper closed
+        in each; the nearest start in joint space first."""
         starts = self.kinematics.random_starts(rng, SEEDS)
-        if start is not None:
-            starts[0] = start
+        starts[0, :-1] = start[:-1]
         targets = np.tile(target, (SEEDS, 1))
         q = self.kinematics.solve(targets, starts)
-        good = np.flatnonzero(self.kinematics.check(targets, q, floor))
-        if not len(good):
-            raise RuntimeError(f"no pose puts the tip at {target}")
-        return q[good[0]]
+        good = q[self.kinematics.check(targets, q)]
+        return good[np.argsort(np.linalg.norm(good - start, axis=1))]
+
+    def descent(
+        self, q: np.ndarray, top: np.ndarray, bottom: np.ndarray
+    ) -> np.ndarray | None:
+        """Poses, (points, joints), putting the tip on the line from top
+        down to bottom, (3,) each, every DESCENT_STEP_M, with nothing below
+        bottom; None if there are none. Solved up from q at bottom, each from
+        the one below, so the arm keeps the configuration it hovers in."""
+        points = max(2, math.ceil(np.linalg.norm(top - bottom) / DESCENT_STEP_M) + 1)
+        path = [q]
+        for target in np.linspace(bottom, top, points)[1:]:
+            targets = target[None]
+            pose = self.kinematics.solve(targets, path[-1][None].astype(np.float32))
+            if not self.kinematics.check(targets, pose, floor=bottom[2])[0]:
+                return None
+            path.append(pose[0])
+        return np.array(path[::-1])
 
     def reset(
         self,
@@ -97,22 +115,30 @@ class ReachPolicy:
         to the target's face, its center and its normal, both (3,)."""
         waypoint_height = rng.uniform(*WAYPOINT_HEIGHT_M)
         hover_height = rng.uniform(*HOVER_HEIGHT_M)
-        hover = self.solve(face + hover_height * normal, rng)
-        waypoint = self.solve(
-            face + waypoint_height * normal,
-            rng,
-            start=hover,
-            floor=face[2] + GRIPPER_CLEARANCE_M,
+        above = face + waypoint_height * normal
+        target = face + hover_height * normal
+        descent = next(
+            (
+                path
+                for hover in self.hovers(target, rng, start)
+                if (path := self.descent(hover, above, target)) is not None
+            ),
+            None,
         )
+        if descent is None:
+            raise RuntimeError(f"no pose descends from {above} to {target}")
+        paths = (np.stack([start, descent[0]]), descent)
         moves = [
-            min_jerk(a, b, steps_for(a, b, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
-            for a, b in ((start, waypoint), (waypoint, hover))
+            min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
+            for path in paths
         ]
         plan = Plan(
-            q=np.concatenate([q for q, _ in moves]),
-            qd=np.concatenate([qd for _, qd in moves]),
+            q=np.concatenate([q for q, _, _ in moves]),
+            qd=np.concatenate([qd for _, qd, _ in moves]),
+            qdd=np.concatenate([qdd for _, _, qdd in moves]),
             waypoint_height=waypoint_height,
             hover_height=hover_height,
+            hover=target,
         )
         self.plans[env_index] = plan
         self.steps[env_index] = 0
@@ -124,13 +150,15 @@ class ReachPolicy:
         joints); after its moves, an environment holds the last pose."""
         q = np.zeros_like(self.direction)
         qd = np.zeros_like(self.direction)
+        qdd = np.zeros_like(self.direction)
         for env, plan in enumerate(self.plans):
             if plan is None:
                 raise RuntimeError(f"environment {env} has no plan")
-            if self.steps[env] < len(plan.q):
-                q[env], qd[env] = plan.q[self.steps[env]], plan.qd[self.steps[env]]
+            step = self.steps[env]
+            if step < len(plan.q):
+                q[env], qd[env], qdd[env] = plan.q[step], plan.qd[step], plan.qdd[step]
             else:
                 q[env] = plan.q[-1]
         self.direction = held_direction(qd, self.direction)
         self.steps += 1
-        return self.feedforward(q, qd, self.direction)
+        return self.feedforward(q, qd=qd, qdd=qdd, direction=self.direction)

@@ -1,10 +1,12 @@
 """Servo goals that land the arm where the scripted policy plans it.
 
 The STS3215 is a proportional servo with no integral term: held still, it
-stops short of its goal by the joint's load over kp, and it trails a moving
-goal by the damping times the speed over kp (README_zh_hant.md, "重力下垂").
-The goals add both back, computed on a MuJoCo model of the arm that Newton
-builds from the arm's USD, so they hold whatever engine runs the scene.
+stops short of its goal by the joint's load over kp, and moving, it falls
+behind by the torque the move takes, its links' and rotor's inertia, the
+damping and gravity, over kp (README_zh_hant.md, "重力下垂"). The goals add
+that torque back, MuJoCo's inverse dynamics of the planned move on a model
+of the arm that Newton builds from the arm's USD, so they hold whatever
+engine runs the scene.
 
 The servo's Coulomb friction stops the arm short by up to its friction over
 kp, in the direction it was moving; given the direction each joint last
@@ -38,40 +40,48 @@ class ServoFeedforward:
             for name in SO101_JOINTS
         ]
         actuators = [list(model.actuator_trnid[:, 0]).index(j) for j in joints]
+        model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONSTRAINT
         self.model = model
         self.data = mujoco.MjData(model)
         self.qpos = model.jnt_qposadr[joints]
         self.dof = model.jnt_dofadr[joints]
         self.kp = model.actuator_gainprm[actuators, 0].copy()
-        self.damping = model.dof_damping[self.dof].copy()
         self.friction = model.dof_frictionloss[self.dof] * coulomb
-        self._bias = np.zeros(model.nv)
 
-    def gravity(self, q: np.ndarray) -> np.ndarray:
-        """The torques, (n, 6), that hold the arm still at q, (n, 6) in
-        SO101_JOINTS' order."""
+    def torques(
+        self,
+        q: np.ndarray,
+        qd: np.ndarray | None = None,
+        qdd: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """The torques, (n, 6), that move the arm through q at qd and qdd,
+        all (n, 6) in SO101_JOINTS' order, zero when not given: MuJoCo's
+        inverse dynamics, the links' and rotors' inertia, gravity and the
+        damping, without the joint limits and the friction, which are
+        constraints."""
+        qd = np.zeros_like(q) if qd is None else qd
+        qdd = np.zeros_like(q) if qdd is None else qdd
         torques = np.zeros_like(q, dtype=float)
         for row, pose in enumerate(q):
             self.data.qpos[self.qpos] = pose
-            self.data.qvel[:] = 0.0
-            mujoco.mj_kinematics(self.model, self.data)
-            mujoco.mj_comPos(self.model, self.data)
-            mujoco.mj_rne(self.model, self.data, 0, self._bias)
-            torques[row] = self._bias[self.dof]
+            self.data.qvel[self.dof] = qd[row]
+            self.data.qacc[self.dof] = qdd[row]
+            mujoco.mj_inverse(self.model, self.data)
+            torques[row] = self.data.qfrc_inverse[self.dof]
         return torques
 
     def __call__(
         self,
         q: np.ndarray,
         qd: np.ndarray | None = None,
+        qdd: np.ndarray | None = None,
         direction: np.ndarray | None = None,
     ) -> np.ndarray:
-        """Goals, (n, 6), for the arm to be at q moving at qd, both (n, 6) in
-        SO101_JOINTS' order, each joint having last moved in direction, -1,
-        0 or 1; qd and direction are zero when not given."""
-        torque = self.gravity(q)
-        if qd is not None:
-            torque = torque + self.damping * qd
+        """Goals, (n, 6), for the arm to be at q moving at qd and qdd, all
+        (n, 6) in SO101_JOINTS' order, each joint having last moved in
+        direction, -1, 0 or 1; qd, qdd and direction are zero when not
+        given."""
+        torque = self.torques(q, qd, qdd)
         if direction is not None:
             torque = torque + self.friction * direction
         return q + torque / self.kp

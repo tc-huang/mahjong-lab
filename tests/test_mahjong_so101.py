@@ -6,6 +6,8 @@ import pytest
 
 pytest.importorskip("isaaclab")
 
+from isaaclab_tasks.utils.hydra import resolve_presets
+
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.assets.so101 import SO101_CFG
 from env.mahjong.layout import read_layout
@@ -22,14 +24,18 @@ def test_its_drives_cover_every_joint_once():
     assert sorted(driven) == sorted(SO101_JOINTS)
 
 
-def test_its_drives_take_the_servo_model_from_the_layout():
+@pytest.mark.parametrize(
+    ("physics", "drives_damp"), [("isaacsim_physx", True), ("newton_mjwarp", False)]
+)
+def test_its_drives_take_the_servo_model_from_the_layout(physics, drives_damp):
     servo = read_layout().arm_servo
-    arm, gripper = SO101_CFG.actuators["servos"], SO101_CFG.actuators["gripper"]
+    cfg = resolve_presets(SO101_CFG.copy(), (physics,))
+    arm, gripper = cfg.actuators["servos"], cfg.actuators["gripper"]
 
     for drive in (arm, gripper):
         assert (drive.stiffness, drive.damping, drive.armature) == (
             servo.kp,
-            servo.damping,
+            servo.damping if drives_damp else 0.0,
             servo.armature,
         )
     assert arm.joint_effort_limit == servo.forcerange

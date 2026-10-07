@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
-from isaaclab.utils.math import matrix_from_quat
+from isaaclab.utils.math import matrix_from_quat, quat_apply
 from isaaclab_newton.physics import NewtonCfg
 
 from env.mahjong.assets import SO101_JOINTS
@@ -51,6 +51,22 @@ def joint_positions(env: ManagerBasedRLEnv, env_ids: list[int]) -> np.ndarray:
     robot = env.scene["robot"]
     joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
     return robot.data.joint_pos.torch[env_ids][:, joints].cpu().numpy()
+
+
+def tip_errors(
+    env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy
+) -> np.ndarray:
+    """Where the fixed jaw's tip is against where each environment's plan
+    hovers it, (envs, 3), in the arm's frame."""
+    robot = env.scene["robot"]
+    gripper = robot.body_names.index("gripper")
+    pos = robot.data.body_link_pos_w.torch[:, gripper]
+    quat = robot.data.body_link_quat_w.torch[:, gripper]
+    offset = torch.tensor(layout.fixed_jaw_tip_in_gripper, device=env.device)
+    tip = pos + quat_apply(quat, offset.expand_as(pos)) - env.scene.env_origins
+    arm = torch.tensor(layout.arm.pos, device=env.device)
+    hovers = np.array([plan.hover for plan in policy.plans if plan is not None])
+    return (tip - arm).cpu().numpy() - hovers
 
 
 def replan(

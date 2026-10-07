@@ -2,11 +2,11 @@
 driven by PD drives that stand in for its servos.
 
 The drives take the servo model the arm's USD carries (see layout.Servo):
-its kp as stiffness, its joint damping (viscous friction and back-EMF) as
-damping, its armature, and its force range, the gripper's cut to
-LeRobot's fraction. Its Coulomb friction has no match, since Isaac Lab's
-joint friction is a unitless PhysX coefficient; nor do the firmware's rate
-limit and command delay.
+its kp as stiffness, its armature, and its force range, the gripper's cut
+to LeRobot's fraction; its joint damping (viscous friction and back-EMF)
+once on either engine, as ServoDampingCfg has it. Its Coulomb friction has
+no match on PhysX, which does not read it from the USD; nor do the
+firmware's rate limit and command delay.
 """
 
 import math
@@ -16,11 +16,24 @@ from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
 from isaaclab_newton.sim.schemas import NewtonArticulationCfg
 from isaaclab_physx.sim.schemas import PhysxArticulationCfg
+from isaaclab_tasks.utils import PresetCfg
 
 from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_layout
 
 SERVO = read_layout().arm_servo
+
+
+class ServoDampingCfg(PresetCfg):
+    """The drives' damping per engine, so the joints have the servo's damping
+    once. Newton reads it from the arm's USD as the joints' own, where the
+    USD puts it as bam.to_mujoco does, so its drives add none; PhysX does
+    not read it, so its drives carry it, the same with no target velocity."""
+
+    isaacsim_physx = SERVO.damping
+    newton_mjwarp = 0.0
+    default = isaacsim_physx
+
 
 SO101_CFG = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
@@ -50,14 +63,14 @@ SO101_CFG = ArticulationCfg(
         "servos": ImplicitActuatorCfg(
             joint_names_expr=list(SO101_JOINTS[:-1]),
             stiffness=SERVO.kp,
-            damping=SERVO.damping,
+            damping=ServoDampingCfg(),
             armature=SERVO.armature,
             joint_effort_limit=SERVO.forcerange,
         ),
         "gripper": ImplicitActuatorCfg(
             joint_names_expr=[SO101_JOINTS[-1]],
             stiffness=SERVO.kp,
-            damping=SERVO.damping,
+            damping=ServoDampingCfg(),
             armature=SERVO.armature,
             joint_effort_limit=SERVO.forcerange * SERVO.gripper_torque_fraction,
         ),
