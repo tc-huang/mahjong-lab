@@ -7,14 +7,14 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                                           |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                    |
-| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果) |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                 |
-| Scripted policy                             | 設計好了，還沒實作，見 [Scripted policy](#scripted-policy設計中)；實作順序是第 14 到 20 階段   |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                  |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                |
+| 項目                                        | 狀態                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                             |
+| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)          |
+| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                          |
+| Scripted policy                             | 第 17 階段實作了狀態機，Newton 上 Reach3 的兩個回合都成功；見 [Scripted policy](#scripted-policy設計中) |
+| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                           |
+| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                         |
 
 ## 使用方式
 
@@ -193,16 +193,16 @@ gym 的觀測不能放字串，所以指令放在 `extras`。成功與失敗各�
 
 ### 設計
 
-| 項目       | 決定                                                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 階段       | 休息姿勢 → 目標上方的預備點 → 垂直下降到懸停高度 → 停住，由 env 判定停留 1 s；切換條件照 Isaac Lab：誤差在門檻內，且停留超過最短時間                                                                                |
-| IK         | Newton `IKSolver`，和量 `reach.json` 的是同一套；第 9 階段驗證過它和 Isaac Lab 的 FK 差 6.4 × 10⁻⁸ m。每回合只在預備點和懸停點各解一次，中間用關節空間的 min-jerk 內插，並檢查尖點偏離垂直線多少                    |
-| 下垂補償   | 前饋：送出的目標 = 想要的角度 +（g(q) + 阻尼 × 規劃速度 + 摩擦 × 最後的轉動方向）/ kp；g(q) 在另外建的 MuJoCo 手臂模型上用 `mj_rne` 算，PhysX、Newton 和實機都能用。摩擦項只在 Newton 上加，見[重力下垂](#重力下垂) |
-| 預備點高度 | 每回合在 5 到 10 cm 內均勻抽：下限是 ManiSkill 的 5 cm，上限是 Isaac Lab 的 10 cm；預備點只要求夾爪不低於牌面上方 10 mm（高度範圍的上限），整個半徑內都搆得到                                                       |
-| 懸停高度   | 每回合在 2 到 8 mm 內均勻抽：補償後尖點停住的高度偏差在 −1.82 到 +1.69 mm，下限讓尖點不碰牌面，上限讓它不超過 10 mm                                                                                                 |
-| 隨機性     | 兩個高度用自己的亂數流，不影響擺牌；同一個 seed 擺出同樣的牌                                                                                                                                                        |
-| 動作時間   | 每段 min-jerk 的時長，讓關節的峰值速度等於伺服速度上限（`layout.json` 的 `max_velocity`，4.94 rad/s）的一半；休息姿勢到懸停約 2 s                                                                                   |
-| 夾爪       | 全程閉合在下限 -10°，和量 `reach.json` 時相同                                                                                                                                                                       |
+| 項目       | 決定                                                                                                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 階段       | 休息姿勢 → 目標上方的預備點 → 垂直下降到懸停高度 → 停住，由 env 判定停留 1 s。依時間切換，像 ACT 的 scripted policy：第 16 階段的量測就是這樣跑的，已經滿足所有餘量；Newton 上關節會停在摩擦死區裡，「誤差在門檻內」不一定達得到 |
+| IK         | Newton `IKSolver`，和量 `reach.json` 的是同一套；第 9 階段驗證過它和 Isaac Lab 的 FK 差 6.4 × 10⁻⁸ m。每回合只在預備點和懸停點各解一次，中間用關節空間的 min-jerk 內插，並檢查尖點偏離垂直線多少                                 |
+| 下垂補償   | 前饋：送出的目標 = 想要的角度 +（g(q) + 阻尼 × 規劃速度 + 摩擦 × 最後的轉動方向）/ kp；g(q) 在另外建的 MuJoCo 手臂模型上用 `mj_rne` 算，PhysX、Newton 和實機都能用。摩擦項只在 Newton 上加，見[重力下垂](#重力下垂)              |
+| 預備點高度 | 每回合在 5 到 10 cm 內均勻抽：下限是 ManiSkill 的 5 cm，上限是 Isaac Lab 的 10 cm；預備點只要求夾爪不低於牌面上方 10 mm（高度範圍的上限），整個半徑內都搆得到                                                                    |
+| 懸停高度   | 每回合在 2 到 8 mm 內均勻抽：補償後尖點停住的高度偏差在 −1.82 到 +1.69 mm，下限讓尖點不碰牌面，上限讓它不超過 10 mm                                                                                                              |
+| 隨機性     | 兩個高度用自己的亂數流，不影響擺牌；同一個 seed 擺出同樣的牌                                                                                                                                                                     |
+| 動作時間   | 每段 min-jerk 的時長，讓關節的峰值速度等於伺服速度上限（`layout.json` 的 `max_velocity`，4.94 rad/s）的一半；休息姿勢到懸停約 2 s                                                                                                |
+| 夾爪       | 全程閉合在下限 -10°，和量 `reach.json` 時相同                                                                                                                                                                                    |
 
 兩個高度改成隨機是擁有者的決定。[Belkhale 等人，NeurIPS 2023](https://arxiv.org/abs/2306.02437) 指出，同一個狀態下示範動作不一致（action divergence）會降低資料品質，而且狀態多樣性不一定有益：每回合抽到的高度從影像和關節角度看不出來，手臂在同一個位置時，示範有時往下、有時繼續往上，正是這種情況。之後如果訓練結果受影響，可以改回固定高度。
 
@@ -305,7 +305,10 @@ src/env/mahjong/
   scripted/
     __init__.py
     kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
-    feedforward.py                     # servo goals that add the gravity and damping loads back
+    feedforward.py                     # servo goals that add the gravity, damping and friction loads back
+    trajectory.py                      # pure: minimum-jerk moves, one sample per control step
+    reach_policy.py                    # the state machine, on the arm's own models, no engine
+    bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -338,6 +341,8 @@ tests/
   test_mahjong_so101.py                # Isaac Lab only: the arm's config
   test_mahjong_check_reach.py          # Isaac Lab only: reach.json still holds
   test_mahjong_feedforward.py          # Isaac Lab only: the tip holds its target with the feedforward
+  test_mahjong_scripted_trajectory.py  # pure: minimum-jerk moves
+  test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
 ```

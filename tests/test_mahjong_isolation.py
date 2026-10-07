@@ -14,6 +14,8 @@ PURE = [
     "env.mahjong.assets",
     "env.mahjong.faces",
     "env.mahjong.layout",
+    "env.mahjong.scripted",
+    "env.mahjong.scripted.trajectory",
     "env.mahjong.tasks",
     "env.mahjong.tasks.reach",
     "env.mahjong.tasks.reach.instruction",

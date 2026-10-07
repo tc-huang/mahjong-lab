@@ -35,14 +35,10 @@ import numpy as np
 import warp as wp
 
 from env.mahjong.layout import Layout, read_layout, read_reach
-from env.mahjong.scripted.kinematics import ArmKinematics
+from env.mahjong.scripted.kinematics import SEEDS, ArmKinematics
 
 # A grid point per millimeter, the resolution of the task's tolerances.
 STEP = 1e-3
-# On a 5 mm grid, 16, 32, 64 and 128 random starts, each followed by starts
-# from neighbors, reached 99.46, 99.81, 99.96 and 100 % of the pad; 64 and
-# 128 differed at one point.
-SEEDS = 128
 NEIGHBORS = [(di, dj) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
 
 

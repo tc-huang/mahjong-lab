@@ -1,0 +1,73 @@
+"""Between the reach env and its scripted policy: what the policy reads of
+each episode, which is the env's own state, and its plan as each episode
+starts. The policy itself needs no Isaac Lab."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+import torch
+from isaaclab.utils.math import matrix_from_quat
+from isaaclab_newton.physics import NewtonCfg
+
+from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.layout import Layout
+from env.mahjong.scripted.reach_policy import ReachPolicy, policy_rng
+from env.mahjong.tasks.reach.mdp import episode_term
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
+
+
+def coulomb(env: ManagerBasedRLEnv) -> bool:
+    """Whether the engine has the servo's Coulomb friction: Newton reads it
+    from the arm's USD, PhysX does not."""
+    return isinstance(env.cfg.sim.physics, NewtonCfg)
+
+
+def make_policy(env: ManagerBasedRLEnv, layout: Layout) -> ReachPolicy:
+    return ReachPolicy(layout, env.num_envs, coulomb(env))
+
+
+def target_faces(
+    env: ManagerBasedRLEnv, layout: Layout, env_ids: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
+    """The centers and normals of the targets' faces, (n, 3) each, in the
+    arm's frame."""
+    episode = episode_term(env)
+    data = env.scene["tiles"].data
+    ids = torch.tensor(env_ids, device=env.device)
+    body = episode.on_pad[ids, 0]
+    pos = data.body_link_pos_w.torch[ids, body] - env.scene.env_origins[ids]
+    normal = matrix_from_quat(data.body_link_quat_w.torch[ids, body])[..., :, 2]
+    face = pos + normal * layout.tile_size[2] / 2
+    arm = torch.tensor(layout.arm.pos, device=env.device)
+    return (face - arm).cpu().numpy(), normal.cpu().numpy()
+
+
+def joint_positions(env: ManagerBasedRLEnv, env_ids: list[int]) -> np.ndarray:
+    """(n, joints), in SO101_JOINTS' order."""
+    robot = env.scene["robot"]
+    joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
+    return robot.data.joint_pos.torch[env_ids][:, joints].cpu().numpy()
+
+
+def replan(
+    env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy, env_ids: list[int]
+) -> None:
+    """Plan the episodes the environments env_ids have just started."""
+    if not env_ids:
+        return
+    episode = episode_term(env)
+    faces, normals = target_faces(env, layout, env_ids)
+    starts = joint_positions(env, env_ids)
+    for row, env_id in enumerate(env_ids):
+        rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
+        policy.reset(env_id, rng, starts[row], faces[row], normals[row])
+
+
+def actions(env: ManagerBasedRLEnv, policy: ReachPolicy) -> torch.Tensor:
+    """The policy's goals as the env's actions, absolute joint positions in
+    SO101_JOINTS' order."""
+    return torch.tensor(policy.act(), dtype=torch.float32, device=env.device)

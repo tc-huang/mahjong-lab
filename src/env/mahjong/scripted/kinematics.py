@@ -26,6 +26,10 @@ IK_TOLERANCE = 1e-4
 # The precision of the float32 poses Newton computes at 0.1 m: about 1e-7 m,
 # rounded up.
 FLOAT_TOLERANCE = 1e-6
+# On a 5 mm grid, 16, 32, 64 and 128 random starts, each followed by starts
+# from neighbors, reached 99.46, 99.81, 99.96 and 100 % of the pad; 64 and
+# 128 differed at one point.
+SEEDS = 128
 
 
 def body_index(model: newton.Model, name: str) -> int:
