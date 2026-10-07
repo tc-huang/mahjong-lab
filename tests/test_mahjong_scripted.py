@@ -8,12 +8,11 @@ pytest.importorskip("isaaclab_newton")
 
 from env.mahjong.layout import read_layout
 from env.mahjong.scripted.bridge import actions, make_policy, replan
-from env.mahjong.tools.runtime import make_env
+from env.mahjong.tools.runtime import make_env, outcome
 
 NUM_TILES = 3
 NUM_ENVS = 2
 SEED = 0
-OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
 
 
 @pytest.fixture(scope="module")
@@ -38,11 +37,7 @@ def outcomes(physics, device):
             done = (terminated | truncated).cpu().nonzero().flatten().tolist()
             for e in done:
                 if ended[e] is None:
-                    ended[e] = next(
-                        name
-                        for name in OUTCOMES
-                        if bool(env.termination_manager.get_term(name)[e])
-                    )
+                    ended[e] = outcome(env, e)
             replan(env, layout, policy, done)
         return ended
     finally:

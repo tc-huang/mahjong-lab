@@ -20,6 +20,7 @@ from isaaclab_tasks.utils.hydra import resolve_presets
 from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
 import env.mahjong.tasks  # noqa: F401
+from env.mahjong.scene_cfg import PhysicsCfg
 from env.mahjong.tasks.reach.config.so101 import task_id
 
 if TYPE_CHECKING:
@@ -73,3 +74,47 @@ def make_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
     from isaaclab.envs import ManagerBasedRLEnv
 
     return ManagerBasedRLEnv(reach_cfg(num_tiles, **kwargs))
+
+
+OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
+"""The reach tasks' termination terms."""
+
+
+def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:
+    """How env_index's episode, which ended this step, ended."""
+    return next(
+        name
+        for name in OUTCOMES
+        if bool(env.termination_manager.get_term(name)[env_index])
+    )
+
+
+class SolverUse:
+    """The most constraint rows and contacts, on average, an environment
+    has needed of MuJoCo-Warp's njmax and nconmax; None on other engines."""
+
+    def __init__(self, env: "ManagerBasedRLEnv", physics: str):
+        self.num_envs = env.num_envs
+        self.constraints: int | None = None
+        self.contacts: float | None = None
+        self.data = None
+        if physics == "newton_mjwarp":
+            from isaaclab_newton.physics.newton_manager import NewtonManager
+
+            self.data = NewtonManager._solver.mjw_data
+            self.constraints, self.contacts = 0, 0.0
+
+    def update(self) -> None:
+        if self.data is None or self.constraints is None or self.contacts is None:
+            return
+        self.constraints = max(self.constraints, int(self.data.nefc.numpy().max()))
+        contacts = float(self.data.nacon.numpy()[0]) / self.num_envs
+        self.contacts = max(self.contacts, contacts)
+
+    @property
+    def within(self) -> bool:
+        """Whether the buffers held: always, where there are none."""
+        if self.constraints is None or self.contacts is None:
+            return True
+        solver = PhysicsCfg().newton_mjwarp.solver_cfg
+        return self.constraints <= solver.njmax and self.contacts <= solver.nconmax

@@ -29,12 +29,16 @@ from env.mahjong.layout import read_layout
 from env.mahjong.scene_cfg import PhysicsCfg
 from env.mahjong.tasks.reach.spec import MAX_TILES
 from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tools.runtime import PHYSICS, make_env, session
+from env.mahjong.tools.runtime import (
+    PHYSICS,
+    SolverUse,
+    make_env,
+    outcome,
+    session,
+)
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
-
-OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
 
 
 @dataclass
@@ -42,19 +46,12 @@ class Result:
     num_tiles: int
     ended: list[str]
     shift_mm: float
-    constraints: int | None
-    """MuJoCo-Warp's peak constraint rows; None on other engines."""
-    contacts: float | None
+    solver: SolverUse
     seconds: float
 
     @property
     def ok(self) -> bool:
-        solver = PhysicsCfg().newton_mjwarp.solver_cfg
-        return all(e == "time_out" for e in self.ended) and (
-            self.constraints is None
-            or self.contacts is None
-            or (self.constraints <= solver.njmax and self.contacts <= solver.nconmax)
-        )
+        return all(e == "time_out" for e in self.ended) and self.solver.within
 
 
 def shift(env: "ManagerBasedRLEnv") -> torch.Tensor:
@@ -86,12 +83,7 @@ def run(num_tiles: int, num_envs: int, seed: int, physics: str, device: str) -> 
     hold = env.scene["robot"].data.default_joint_pos.torch.clone()
     ended: list[str | None] = [None] * num_envs
     largest = torch.zeros(num_envs)
-    constraints, contacts = None, None
-    if physics == "newton_mjwarp":
-        from isaaclab_newton.physics.newton_manager import NewtonManager
-
-        data = NewtonManager._solver.mjw_data
-        constraints, contacts = 0, 0.0
+    solver = SolverUse(env, physics)
     while None in ended:
         _, _, terminated, truncated, _ = env.step(hold)
         done = (terminated | truncated).cpu()
@@ -99,24 +91,17 @@ def run(num_tiles: int, num_envs: int, seed: int, physics: str, device: str) -> 
         largest = torch.where(
             running, torch.maximum(largest, shift(env).cpu()), largest
         )
-        if constraints is not None and contacts is not None:
-            constraints = max(constraints, int(data.nefc.numpy().max()))
-            contacts = max(contacts, float(data.nacon.numpy()[0]) / num_envs)
+        solver.update()
         for e in done.nonzero().flatten().tolist():
             if ended[e] is None:
-                ended[e] = next(
-                    name
-                    for name in OUTCOMES
-                    if bool(env.termination_manager.get_term(name)[e])
-                )
+                ended[e] = outcome(env, e)
     seconds = time.time() - start
     env.close()
     return Result(
         num_tiles,
         [e for e in ended if e is not None],
         float(largest.max()) * 1000,
-        constraints,
-        contacts,
+        solver,
         seconds,
     )
 
@@ -144,8 +129,8 @@ def main() -> None:
             results.append(r)
             used = (
                 "           -         -"
-                if r.constraints is None or r.contacts is None
-                else f"  {r.constraints:10d}  {r.contacts:8.1f}"
+                if r.solver.constraints is None or r.solver.contacts is None
+                else f"  {r.solver.constraints:10d}  {r.solver.contacts:8.1f}"
             )
             print(
                 f"{r.num_tiles:5d}  {','.join(r.ended):21s}  {r.shift_mm:8.3f}"

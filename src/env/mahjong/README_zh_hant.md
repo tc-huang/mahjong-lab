@@ -7,14 +7,14 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                                                    |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                             |
-| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)          |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                          |
-| Scripted policy                             | 第 17 階段實作了狀態機，Newton 上 Reach3 的兩個回合都成功；見 [Scripted policy](#scripted-policy設計中) |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                           |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                         |
+| 項目                                        | 狀態                                                                                                 |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                          |
+| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)       |
+| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                       |
+| Scripted policy                             | 第 18 階段在 Newton 上通過：17 個 N、136 個回合全部成功；PhysX 待第 19 階段，見[驗收結果](#驗收結果) |
+| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                        |
+| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                      |
 
 ## 使用方式
 
@@ -49,12 +49,13 @@ obs, extras = env.reset()
 
 ### 工具
 
-| 用途             | 指令                                                                                                          | 環境          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
-| 重建場景資產     | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                           | uv（PEP 723） |
-| 驗證搆得到的半徑 | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量 | Isaac Lab     |
-| 驗收             | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`             | Isaac Lab     |
-| 效能             | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`               | Isaac Lab     |
+| 用途                 | 指令                                                                                                          | 環境          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
+| 重建場景資產         | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                           | uv（PEP 723） |
+| 驗證搆得到的半徑     | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量 | Isaac Lab     |
+| 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`             | Isaac Lab     |
+| Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數                            | Isaac Lab     |
+| 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`               | Isaac Lab     |
 
 ### 測試
 
@@ -333,6 +334,7 @@ src/env/mahjong/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for 30 s
+    run_scripted.py                    # acceptance: the scripted policy succeeds at every N
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
@@ -527,6 +529,8 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時每步 0.126 s，算圖約佔四分之三。一個 30 s 回合要約 7.7 分鐘，本機只適合測試，大量產生資料要用 GPU。
 
 結論：最小間隙維持 0 mm，`njmax` 維持 1200，每種牌面的張數等雲端 GPU 量過再決定。
+
+**Scripted policy（第 18 階段）**：2026-10-07 在本機 Docker（Newton，CPU），`tools/run_scripted.py --envs 4 --episodes 2`，N 從 1 到 17，每個 N 8 個回合，共 136 個回合都以 `success` 結束。成功花 2.7 到 6.6 s；抽到的預備點 5.6 到 9.7 cm、懸停 2.7 到 7.6 mm。約束列數峰值從 931（N = 1）到 1,123（N = 17），和手臂不動的 `smoke.py` 相同：手臂一直沒碰到牌。同一個 seed 的目標和 policy 的亂數流不隨 N 改變，所以每個 N 的時間和高度相同。
 
 **PhysX（第 13.5 階段）**：2026-10-07 在 RunPod 的 A40 上（`skypilot/isaaclab/lab.yaml`，Isaac Sim、`physics=isaacsim_physx`、`cuda:0`），相機用 RTX。`pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0` 134 個通過、1 個跳過（只有 MuJoCo-Warp 才有的緩衝區檢查）；`smoke.py --envs 4` 的 68 個回合都以 `time_out` 結束，最大四角位移 0.000 mm，每個 N 34 到 66 s。開機約 52 分鐘，約 0.42 美元。
 
