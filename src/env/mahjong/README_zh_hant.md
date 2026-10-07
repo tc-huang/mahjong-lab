@@ -7,14 +7,15 @@
 
 ## 狀態
 
-| 項目                                        | 狀態                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                             | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                               |
-| PhysX（Isaac Sim）                          | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                            |
-| GPU 效能                                    | 還沒量；每種牌面的張數等它決定                                                                                            |
-| Scripted policy                             | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果) |
-| `top_cam`、錄製、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                             |
-| v0                                          | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                           |
+| 項目                                  | 狀態                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                               |
+| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                            |
+| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                            |
+| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果) |
+| 錄製                                  | 第 21 到 23 階段完成，本機 Docker（Newton）端到端驗證；雲端 PhysX 的耗時分配還沒量，見[錄製](#錄製)                       |
+| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                             |
+| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                           |
 
 ## 使用方式
 
@@ -56,6 +57,7 @@ obs, extras = env.reset()
 | 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`             | Isaac Lab     |
 | Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數                            | Isaac Lab     |
 | 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`               | Isaac Lab     |
+| 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)               | Isaac Lab     |
 
 ### 測試
 
@@ -79,7 +81,8 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 | 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`） |
 | Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                           |
 | Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                        |
-| 錄製、評估           | 先不做，見[待討論](#待討論)                                                                                    |
+| 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，每個 N 一個資料集，見[錄製](#錄製)                                             |
+| 評估                 | 先不做，見[待討論](#待討論)                                                                                    |
 | Domain randomization | 先不做                                                                                                         |
 | Reward               | 不做                                                                                                           |
 
@@ -288,6 +291,43 @@ v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手
 | -------- | ---------------------------------------------------------------------- |
 | 實機支架 | 實機 C920 支架所在的位置在模擬裡是空的，確認手臂經過的範圍不會碰到那裡 |
 
+## 錄製
+
+用 scripted policy 錄示範資料，每個 N 一個 LeRobot 資料集。LeRobot 0.6.1 要求 `torch<2.12.0`、`numpy<2.3.0`，Isaac Lab 的環境是 torch 2.12.0、numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
+
+```bash
+python -m env.mahjong.tools.record --num-tiles 1 5 17 --episodes 1000 --chunk 100 \
+  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+```
+
+| 項目     | 決定                                                                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 中間格式 | Isaac Lab recorder 的 HDF5：保留每步的完整場景狀態，可以重轉、重現或之後補渲染；v0 實測匯出只佔每批約 6 %，主要時間在渲染                                             |
+| 壓縮     | 關閉：Isaac Lab 的 gzip 只用一個核心，比模擬還慢；轉完就刪                                                                                                            |
+| 轉換器   | 沿用 `isaaclab_to_lerobot.py`，不另寫：v1 的檔案照它讀的格式寫，30 Hz 控制時 stride 為 1，每個回合的指令由 `target` 查 `instructions`                                 |
+| 資料集   | 每個 N 一個，`<root>/reach<NN>`，repo id `local/<root 名稱>_reach<NN>`                                                                                                |
+| 分檔     | 每 `--chunk` 個成功回合一個檔案（預設 100，約 15 GB），每個 chunk 重建 env、seed 為 `--seed` 加 chunk 編號；轉換和下一個 chunk 的錄製同時進行，磁碟上最多約兩個 chunk |
+| 續錄     | 重跑同一個指令：從 `ceil(資料集回合數 / chunk)` 號的 chunk 接著錄；中斷在一半的 chunk 整個跳過，不重錄同一個 seed，避免重複的回合                                     |
+| 失敗回合 | 寫進旁邊的 `<name>_failed.hdf5` 供除錯，不轉換；沒有失敗時刪掉空檔。一個 chunk 失敗超過 10 % 就停止，驗收時 policy 全部成功，超過代表有東西壞了                       |
+| 共用種子 | 每個 N 用同一組 seed，同一個 seed 的目標牌與兩個高度不隨 N 改變；各 N 是不同的資料集，所以不影響；要合併時再換 seed                                                   |
+
+每個回合在 HDF5 裡的內容（`recording.py`）：
+
+| 欄位                                        | 每步或每回合 | 內容                                                                |
+| ------------------------------------------- | ------------ | ------------------------------------------------------------------- |
+| `obs/joint_pos`                             | 每步         | 送出 action 時的六個關節角度，`SO101_JOINTS` 的順序                 |
+| `obs/side_cam`、`obs/gripper_cam`           | 每步         | RGB，uint8                                                          |
+| `actions`                                   | 每步         | 送出的伺服目標，含前饋補償，和實機要送的一致                        |
+| `states`、`initial_state`                   | 每步、每回合 | Isaac Lab 的場景狀態                                                |
+| `target`                                    | 每回合       | 目標牌面在 `faces()` 的編號，也是 `env_args["instructions"]` 的索引 |
+| `episode`                                   | 每回合       | `(seed, env, 回合)`，擺牌亂數流的編號                               |
+| `plan/waypoint_height`、`plan/hover_height` | 每回合       | policy 抽到的兩個高度 [m]                                           |
+| attr `success`                              | 每回合       | 取自 task 的 `success` termination                                  |
+
+檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`instructions`、`num_tiles`、`seed`、`physics`。
+
+`record.py` 每個 chunk 印出耗時分配：建 env、規劃、step（模擬、渲染、匯出）、等上一個轉換。2026-10-07 本機 Docker（Newton，CPU）2 個 env，每個 chunk 1 到 2 回合：建 env 3 s（第一次 16 s）、規劃 4 到 7 s、step 56 到 80 s；CPU 上相機算圖佔大部分，數字不能套到 GPU。
+
 ## 程式架構
 
 ### 原則
@@ -317,6 +357,7 @@ src/env/mahjong/
     so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives, damping once per engine
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
+  recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
   scene_cfg.py                         # Isaac Lab: env.usda, arm, side_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
@@ -325,6 +366,7 @@ src/env/mahjong/
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     reach_policy.py                    # the plan: a free move, then a straight descent; on the arm's own models
     bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
+    rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -350,6 +392,7 @@ src/env/mahjong/
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for 30 s
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
+    record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
@@ -363,6 +406,9 @@ tests/
   test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
+  test_mahjong_recording.py            # Isaac Lab only: a recorded episode's file
+  test_mahjong_record.py               # Isaac Lab only: which chunks a dataset still needs
+  test_isaaclab_to_lerobot.py          # uv: the converter, a 30 Hz file without policy_active among them
 ```
 
 測試照 repo 的慣例直接放在 `tests/`，加上 `mahjong_` 前綴。`test_mahjong_isolation.py` 在乾淨的子行程 import 純邏輯模組，檢查 `isaaclab`、`isaacsim`、`pxr`、`newton`、`warp`、`env.lightbox` 都不在 `sys.modules` 裡。
@@ -519,6 +565,10 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 18   | 執行與驗收                     | `tools/run_scripted.py`                                                                                                                                                                                 | Newton：每個 N 都成功                                                                                                                                                                                                           |
 | 19   | 雲端 PhysX 驗收與修正          | 驗收找到過衝後：`assets/so101.py` 的阻尼每個引擎只算一次；`feedforward.py` 改用 `mj_inverse`；`reach_policy.py` 從懸停點往上解出直線下降；`run_scripted.py` 印尖點殘差；`test_mahjong_scripted_plan.py` | PhysX 第一次 119/136；修正後 Newton、PhysX 都 136/136                                                                                                                                                                           |
 | 20   | 文件                           | 這份 README 的 Scripted policy 改成實際狀態                                                                                                                                                             | pre-commit                                                                                                                                                                                                                      |
+| 21   | 共用的驅動迴圈                 | `scripted/rollout.py`；`run_scripted.py` 與 scripted 測試改用它                                                                                                                                         | Newton：scripted 測試、`run_scripted.py` 照舊                                                                                                                                                                                   |
+| 22   | 錄成 HDF5                      | `recording.py`、`test_mahjong_recording.py`                                                                                                                                                             | Newton：錄一個成功回合，欄位、形狀、`env_args` 都對                                                                                                                                                                             |
+| 23   | 錄製工具                       | `tools/record.py`、`test_mahjong_record.py`；轉換器的 30 Hz 測試                                                                                                                                        | Newton 錄、uv 轉：幀數等於步數，每個回合有自己的指令                                                                                                                                                                            |
+| 24   | 文件                           | 這份 README 加上[錄製](#錄製)                                                                                                                                                                           | pre-commit                                                                                                                                                                                                                      |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `side_cam` 和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
@@ -581,7 +631,8 @@ CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時
 - 量測標成「估計」的材質：在燈管下用 C920 拍實物（泡棉墊、燈箱 PP 板、燈管），對照色卡取得顏色與粗糙度。
 - `top_cam`：C910 的位置、校正，以及 `side_cam` 要不要重新取景、拍到夾爪。
 - Domain randomization。
-- 錄製與評估：中間格式、每回合的 metadata、資料集切分、評估的目標牌分層、指標、上傳 Hub、實機評估。
+- 錄製：雲端 PhysX 上量耗時分配（建 env、規劃、step、轉換），決定 env 數與 chunk 大小；轉換跟不上錄製時，替轉換器加上 LeRobot 的 `streaming_encoding`；規劃佔太多時，見上一條的批次 IK。
+- 評估：資料集切分（依 `episode` 的 seed）、評估的目標牌分層、指標、上傳 Hub、實機評估。
 - 共用 Python 環境的實際驗證。
 - 牌組預覽工具 `mahjong_viewer.py` 會隨 v0 一起刪除，屆時要不要保留成獨立工具。
 - 這份文件的英文版 `README.md`。
