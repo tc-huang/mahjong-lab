@@ -122,6 +122,9 @@ def record(
                 break
         result.stepping_s = time.perf_counter() - start - result.planning_s
     finally:
+        # Isaac Lab closes the files only once the recorder is collected,
+        # which Kit's references put off; the conversion needs them closed.
+        env.recorder_manager.close()
         env.close()
     if not result.failed:
         path.with_name(f"{path.stem}_failed.hdf5").unlink(missing_ok=True)
