@@ -1,5 +1,7 @@
-"""Convert HDF5 files of env.lightbox.isaaclab.scripted --hdf5_file into a
-LeRobot dataset, with sim_to_lerobot.py's features and units.
+"""Convert HDF5 files of Isaac Lab's recorders into a LeRobot dataset, with
+sim_to_lerobot.py's features and units: those of env.mahjong.tools.record,
+laid out as env.mahjong.recording says, and of
+env.lightbox.isaaclab.scripted --hdf5_file.
 
 A file holds every control step; the dataset takes those at its env_args'
 fps while each environment's policy acted (policy_active), as the npz
