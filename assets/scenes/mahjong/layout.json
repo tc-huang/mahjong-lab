@@ -796,13 +796,13 @@
     "front_cam": {
       "prim": "Env/front_cam",
       "placement_in_box": {
-        "lens_from_front_edge_m": 0.4052003007599592,
+        "lens_from_front_edge_m": 0.43520030075995925,
         "lens_from_left_inner_wall_m": 0.445,
         "lens_above_floor_m": 0.31,
-        "aim_on_floor_from_front_edge_m": 0.2832003007599593,
+        "aim_on_floor_from_front_edge_m": 0.2772003007599593,
         "aim_on_floor_from_left_inner_wall_m": 0.445,
         "heading_deg": 180.0,
-        "tilt_down_deg": 68.51796167369226
+        "tilt_down_deg": 62.993087817973745
       }
     },
     "gripper_cam": {

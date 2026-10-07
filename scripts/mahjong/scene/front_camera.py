@@ -1,19 +1,20 @@
 """front_cam: a Logitech C920 across the pad from the arm, as a camera only.
 
-It faces the arm square, on the pad's center line, its lens 9 mm beyond the
-pad's far edge, so that the real stand's base plate, 3.1 cm behind the lens
-and 7 cm square, clears the pad by 5 mm. Its lens is 31 cm above the box
-floor, the lowest that keeps the whole pad in frame, within the owner's
-35 cm limit, and it looks down 68.5 degrees: the frame sees only the box
-floor, none of its edges or walls, and its bottom edge shows about 17 px
-of floor beyond the pad. The pad's two corners nearest the lens sit about
-3 px inside the frame's sides. A tile's face spans about 20 px across its
-short side at pi0's 224 x 224 input; the arm shows only from the wrist
+It faces the arm square, on the pad's center line, its lens 3.9 cm beyond
+the pad's far edge. Nearer, the wrist camera mount runs into the real
+stand's post, 3.1 cm behind the lens, when the target lies at the middle
+of that edge; here it clears the post by 17.7 mm. Its lens is 31 cm above
+the box floor, the lowest that keeps the whole pad in frame, within the
+owner's 35 cm limit, and it looks down 63 degrees: the frame sees only the
+box floor, none of its edges or walls, and its bottom edge shows about
+17 px of floor beyond the pad. The pad's two corners nearest the lens sit
+about 5 px inside the frame's sides. A tile's face spans about 18 px across
+its short side at pi0's 224 x 224 input; the arm shows only from the wrist
 down. Position and aim are offsets from where the shoulder_pan axis meets
-the table. The
-focal length is Logitech's; the vertical field of view is the real C920's
-at 640 x 480, calibrated with scripts/real/calibrate_camera.py (fy
-619.4 px). Its distortion and off-centre principal point are not modelled.
+the table. The focal length is Logitech's; the vertical field of view is
+the real C920's at 640 x 480, calibrated with
+scripts/real/calibrate_camera.py (fy 619.4 px). Its distortion and
+off-centre principal point are not modelled.
 """
 
 import math
@@ -26,8 +27,8 @@ RESOLUTION = (640, 480)
 CLIPPING_RANGE = (0.01, 1e6)
 FOCAL_LENGTH = 3.67
 VERTICAL_FOV_DEG = 42.36
-POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.344, 0.0, 0.31)
-LOOK_AT_FROM_PAN_AXIS = Gf.Vec3d(0.222, 0.0, 0.0)
+POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.374, 0.0, 0.31)
+LOOK_AT_FROM_PAN_AXIS = Gf.Vec3d(0.216, 0.0, 0.0)
 
 
 def horizontal_aperture() -> float:
