@@ -7,7 +7,8 @@ import pytest
 pytest.importorskip("isaaclab_newton")
 
 from env.mahjong.layout import read_layout
-from env.mahjong.scripted.bridge import actions, make_policy, replan
+from env.mahjong.scripted.bridge import make_policy
+from env.mahjong.scripted.rollout import rollout
 from env.mahjong.tools.runtime import make_env, outcome
 
 NUM_TILES = 3
@@ -28,17 +29,13 @@ def outcomes(physics, device):
         cameras=False,
     )
     try:
-        env.reset()
-        policy = make_policy(env, layout)
-        replan(env, layout, policy, list(range(NUM_ENVS)))
         ended: list[str | None] = [None] * NUM_ENVS
-        while None in ended:
-            _, _, terminated, truncated, _ = env.step(actions(env, policy))
-            done = (terminated | truncated).cpu().nonzero().flatten().tolist()
-            for e in done:
+        for step in rollout(env, layout, make_policy(env, layout)):
+            for e in step.ended:
                 if ended[e] is None:
                     ended[e] = outcome(env, e)
-            replan(env, layout, policy, done)
+            if None not in ended:
+                break
         return ended
     finally:
         env.close()

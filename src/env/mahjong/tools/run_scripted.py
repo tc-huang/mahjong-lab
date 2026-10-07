@@ -52,7 +52,8 @@ def run(
     num_tiles: int, envs: int, episodes: int, seed: int, physics: str, device: str
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from env.mahjong.scripted.bridge import actions, make_policy, replan, tip_errors
+    from env.mahjong.scripted.bridge import make_policy, tip_errors
+    from env.mahjong.scripted.rollout import rollout
 
     layout = read_layout()
     env = make_env(
@@ -66,25 +67,21 @@ def run(
     result = Result(num_tiles)
     start = time.time()
     try:
-        env.reset()
         policy = make_policy(env, layout)
         solver = result.solver = SolverUse(env, physics)
-        replan(env, layout, policy, list(range(envs)))
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         last = np.zeros((envs, 3))
-        while left.any():
-            for e in np.flatnonzero(left):
+        for step in rollout(env, layout, policy):
+            for e in step.planned:
                 plan = policy.plans[e]
-                if steps[e] == 0 and plan is not None:
+                if left[e] and plan is not None:
                     result.waypoints.append(plan.waypoint_height)
                     result.hovers.append(plan.hover_height)
-            _, _, terminated, truncated, _ = env.step(actions(env, policy))
             solver.update()
             steps += 1
             running = tip_errors(env, layout, policy)
-            done = (terminated | truncated).cpu().nonzero().flatten().tolist()
-            for e in done:
+            for e in step.ended:
                 if left[e]:
                     ended = outcome(env, e)
                     result.ended[ended] += 1
@@ -94,7 +91,8 @@ def run(
                     left[e] -= 1
                 steps[e] = 0
             last = running
-            replan(env, layout, policy, done)
+            if not left.any():
+                break
     finally:
         env.close()
     result.wall = time.time() - start
