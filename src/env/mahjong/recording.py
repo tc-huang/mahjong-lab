@@ -1,0 +1,134 @@
+"""What a recorded reach episode holds, in the HDF5 layout of Isaac Lab's
+recorders, and what its file's env_args say: the format
+src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
+
+Each episode has, per control step, obs/joint_pos (6,), the joint positions
+acted on, in SO101_JOINTS' order; obs/<camera> (height, width, 3) uint8, each
+camera's RGB; actions (6,), the servo goals sent; and states, the scene's
+after the step. Once per episode: initial_state; target (1,), the target's
+face as an index into env_args' instructions; episode (3,), its (seed,
+environment, episode) as the layout's random stream numbers them; and
+plan/waypoint_height and plan/hover_height [m], as the policy drew them. Its
+success attribute is the task's success termination. Successful episodes go
+to the file, the others beside it, to <name>_failed.hdf5.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import torch
+from isaaclab.envs.mdp.recorders.recorders_cfg import (
+    InitialStateRecorderCfg,
+    PostStepStatesRecorderCfg,
+    PreStepActionsRecorderCfg,
+)
+from isaaclab.managers import RecorderTerm, RecorderTermCfg
+from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManagerBaseCfg
+from isaaclab.utils import configclass
+
+from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.faces import faces
+from env.mahjong.tasks.reach.instruction import instruction
+from env.mahjong.tasks.reach.mdp import episode_term
+from env.mahjong.tasks.reach.spec import CONTROL_HZ
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    from env.mahjong.scripted.reach_policy import ReachPolicy
+
+
+class ObservationsRecorder(RecorderTerm):
+    """The observations each step acts on: the joint positions and every
+    camera's RGB."""
+
+    def record_pre_step(self):
+        obs = self._env.obs_buf
+        return "obs", {"joint_pos": obs["policy"], **obs["images"]}
+
+
+class TargetRecorder(RecorderTerm):
+    def record_post_reset(self, env_ids: Sequence[int]):
+        return "target", episode_term(self._env).target_face[env_ids, None]
+
+
+class EpisodeRecorder(RecorderTerm):
+    def record_post_reset(self, env_ids: Sequence[int]):
+        term = episode_term(self._env)
+        ids = torch.as_tensor(env_ids, dtype=torch.long).cpu()
+        seeds = torch.full_like(ids, term.seed)
+        return "episode", torch.stack([seeds, ids, term.episodes[ids] - 1], dim=1)
+
+
+@configclass
+class ReachRecorderCfg(RecorderManagerBaseCfg):
+    initial_state = InitialStateRecorderCfg()
+    states = PostStepStatesRecorderCfg()
+    actions = PreStepActionsRecorderCfg()
+    obs = RecorderTermCfg(class_type=ObservationsRecorder)
+    target = RecorderTermCfg(class_type=TargetRecorder)
+    episode = RecorderTermCfg(class_type=EpisodeRecorder)
+    dataset_export_mode = DatasetExportMode.EXPORT_SUCCEEDED_FAILED_IN_SEPARATE_FILES
+    # Isaac Lab's gzip runs on one core and takes longer than the episodes
+    # take to simulate; the files are deleted once converted.
+    dataset_compression = False
+
+
+def recorder_cfg(path: Path) -> ReachRecorderCfg:
+    """Recorders writing to path, an .hdf5 file."""
+    return ReachRecorderCfg(
+        dataset_export_dir_path=str(path.parent), dataset_filename=path.stem
+    )
+
+
+def file_args(env: ManagerBasedRLEnv, physics: str) -> dict:
+    """The env_args of env's files: how to read their episodes."""
+    robot = env.scene["robot"]
+    joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
+    limits = robot.data.joint_pos_limits.torch[0, joints]
+    return {
+        "sim_args": {
+            "dt": env.cfg.sim.dt,
+            "decimation": env.cfg.decimation,
+            "num_envs": env.num_envs,
+        },
+        "fps": CONTROL_HZ,
+        "task": None,
+        "instructions": [instruction(f.id) for f in faces()],
+        "joint_names": list(SO101_JOINTS),
+        "joint_range": limits.tolist(),
+        "cameras": list(env.observation_manager.active_terms["images"]),
+        "num_tiles": env.cfg.num_tiles,
+        "seed": episode_term(env).seed,
+        "physics": physics,
+    }
+
+
+def describe_files(env: ManagerBasedRLEnv, physics: str) -> None:
+    """Have env's recorders write file_args into their files."""
+    args = file_args(env, physics)
+    env.cfg.get_ep_meta = lambda: args
+
+
+def record_plans(
+    env: ManagerBasedRLEnv, policy: ReachPolicy, env_ids: list[int]
+) -> None:
+    """Add the plans of env_ids' episodes, which have just started, to their
+    episodes."""
+    if not env_ids:
+        return
+    plans = [policy.plans[e] for e in env_ids]
+    if any(plan is None for plan in plans):
+        raise RuntimeError(f"environments {env_ids} are not all planned")
+    heights = torch.tensor(
+        [[p.waypoint_height, p.hover_height] for p in plans if p is not None]
+    )
+    env.recorder_manager.add_to_episodes(
+        "plan",
+        {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]},
+        env_ids,
+    )
