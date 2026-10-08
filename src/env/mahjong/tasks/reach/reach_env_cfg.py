@@ -102,4 +102,9 @@ class ReachEnvCfg(ManagerBasedRLEnvCfg):
         self.decimation = PHYSICS_HZ // CONTROL_HZ
         self.sim.dt = 1 / PHYSICS_HZ
         self.sim.render_interval = self.decimation
+        # RTX cameras otherwise keep the frame rendered before a reset, so an
+        # episode's first observation shows the last episode or an empty pad;
+        # 3 as Isaac Lab's visuomotor tasks, letting RTX's temporal
+        # antialiasing settle. Newton's renderer needs none.
+        self.num_rerenders_on_reset = 3
         self.sim.physics = PhysicsCfg()
