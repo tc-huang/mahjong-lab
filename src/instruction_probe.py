@@ -107,9 +107,11 @@ class Probe:
         return self.post(chunk).squeeze(0).float().cpu().numpy()
 
 
-def first_frames(dataset: LeRobotDataset, episodes: list[int]) -> dict[int, int]:
+def first_frames(
+    dataset: LeRobotDataset, episodes: list[int], offset: int = 0
+) -> dict[int, int]:
     starts = dataset.meta.episodes["dataset_from_index"]
-    return {e: int(starts[e]) for e in episodes}
+    return {e: int(starts[e]) + offset for e in episodes}
 
 
 def recorded_chunk(dataset: LeRobotDataset, start: int, steps: int) -> np.ndarray:
@@ -123,9 +125,10 @@ def probe(
     episodes: list[int],
     donor_offset: int,
     steps: int,
+    frame_offset: int = 0,
 ) -> list[dict]:
     tasks = list(dataset.meta.tasks.index)
-    starts = first_frames(dataset, episodes)
+    starts = first_frames(dataset, episodes, frame_offset)
     rows = []
     for episode in episodes:
         frame = dataset[starts[episode]]
@@ -135,7 +138,10 @@ def probe(
         recorded = recorded_chunk(dataset, starts[episode], steps_)
         others = [probe_.predict(frame, other) for other in tasks if other != task]
         donor_episode = (episode + donor_offset) % dataset.meta.total_episodes
-        donor_start = int(dataset.meta.episodes["dataset_from_index"][donor_episode])
+        donor_start = (
+            int(dataset.meta.episodes["dataset_from_index"][donor_episode])
+            + frame_offset
+        )
         donor = dataset[donor_start]
         swapped = dict(frame)
         for key in frame:
@@ -208,6 +214,12 @@ def main() -> None:
         default=3,
         help="episode e takes its swapped frames from episode e + this",
     )
+    parser.add_argument(
+        "--frame",
+        type=int,
+        default=0,
+        help="probe this frame of each episode, e.g. 1 where the first is stale",
+    )
     parser.add_argument("--rename_map", type=json.loads, default={})
     parser.add_argument("--device")
     parser.add_argument("--out", type=Path, help="write the results as JSON")
@@ -220,7 +232,7 @@ def main() -> None:
     for checkpoint in args.checkpoints:
         probe_ = Probe(checkpoint, args.rename_map, device)
         steps = probe_.policy.config.n_action_steps
-        rows = probe(probe_, dataset, episodes, args.donor_offset, steps)
+        rows = probe(probe_, dataset, episodes, args.donor_offset, steps, args.frame)
         results[str(checkpoint)] = {
             "rows": rows,
             "summary": summary(rows),
