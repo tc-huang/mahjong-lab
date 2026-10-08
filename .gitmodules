@@ -1,0 +1,3 @@
+[submodule "third_party/lerobot-policy-robomimic"]
+	path = third_party/lerobot-policy-robomimic
+	url = https://github.com/tc-huang/lerobot-policy-robomimic.git
