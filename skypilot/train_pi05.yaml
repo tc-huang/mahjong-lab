@@ -23,6 +23,10 @@
 # trains on from it. Its processors are edited the same way, which leaves a
 # run's own crop as it is.
 #
+# CROP_SIDE_CAM=0 skips the crop, and drops one a base checkpoint carries:
+# the v1 tasks (src/env/mahjong) have no side_cam, and their front_cam is
+# already framed on the pad.
+#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
@@ -54,6 +58,7 @@ envs:
   BASE_REVISION: main
   HUB_REPO: ""
   HUB_UPLOAD_CKPTS: "1"
+  CROP_SIDE_CAM: "1"
 
 workdir: .
 
@@ -80,6 +85,7 @@ setup: |
   fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
   uv run --no-dev python - <<'EOF'
   import json
+  import os
   from pathlib import Path
 
   path = Path.home() / "pi05_base" / "policy_preprocessor.json"
@@ -94,7 +100,8 @@ setup: |
           "resize_size": None,
       },
   }
-  steps.insert(1, crop)
+  if os.environ["CROP_SIDE_CAM"] == "1":
+      steps.insert(1, crop)
   for step in steps:
       if step["registry_name"] == "tokenizer_processor":
           step["config"]["max_length"] = 80
@@ -116,6 +123,10 @@ run: |
   trap 'kill $(jobs -p) 2>/dev/null' EXIT
 
   card="$HOME/README_$JOB_NAME.md"
+  crop_note="Its preprocessor does not crop the cameras."
+  if [ "$CROP_SIDE_CAM" = 1 ]; then
+    crop_note='Its preprocessor crops `observation.images.side_cam` to the pad before pi0.5 resizes it.'
+  fi
   cat > "$card" <<EOF
   ---
   library_name: lerobot
@@ -131,8 +142,7 @@ run: |
   \`${DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   in float32, the vision encoder frozen unless those arguments unfreeze it.
-  Its preprocessor crops
-  \`observation.images.side_cam\` to the pad before pi0.5 resizes it.
+  ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
 
