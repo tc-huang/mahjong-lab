@@ -23,6 +23,10 @@ that face, so with a multiple of F environments a batch holds every face
 alike. --first-batch skips that many batches, to resume. --faces names a
 set in FACE_SETS, whose task lays out one tile of each of its faces.
 
+render, which lerobot-eval's videos take every step, gives front_cam at
+half size: the videos are for people, and the full frames double the
+transfer.
+
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
@@ -270,7 +274,7 @@ class ReachVectorEnv:
 
     def call(self, name, *args, **kwargs):
         if name == "render":
-            return tuple(self.frames[CAMERAS[0]])
+            return tuple(self.frames[CAMERAS[0]][:, ::2, ::2])
         return self.get_attr(name)
 
     def get_attr(self, name):
