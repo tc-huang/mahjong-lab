@@ -30,7 +30,10 @@ transfer.
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
-over the last second.
+over the last second. Whatever the success terms, it also tells which tile
+the tip went for: per tile on the pad, the target first, how close the tip
+came and how many steps it spent over the face in the task's height band,
+in all and in a row. src/reach_eval_summary.py summarizes the file.
 """
 
 import _thread
@@ -82,7 +85,7 @@ class ReachVectorEnv:
         from env.mahjong.layout import read_layout
         from env.mahjong.tasks.reach.mdp.events import episode_term
         from env.mahjong.tasks.reach.mdp.terminations import GRIPPER
-        from env.mahjong.tasks.reach.spec import CONTROL_HZ
+        from env.mahjong.tasks.reach.spec import CONTROL_HZ, reach_spec
 
         self.env = env
         self.num_envs = env.num_envs
@@ -107,6 +110,8 @@ class ReachVectorEnv:
             layout.fixed_jaw_tip_in_gripper, device=self.device
         )
         self.half_thickness = layout.tile_size[2] / 2
+        self.tile_size = layout.tile_size
+        self.height_band = reach_spec(env.cfg.num_tiles, env.cfg.faces).height_band_m
         tiles = env.scene["tiles"]
         self.body_face = [name.rsplit("_", 1)[0] for name in tiles.body_names]
         # Episode indices per environment whose target is its face.
@@ -170,6 +175,8 @@ class ReachVectorEnv:
         """Where the tip is over each tile on the pad, the target first."""
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
+        from env.mahjong.tasks.reach.success import over_faces
+
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
         gripper = self.robot.body_ids[0]
         pos = robot.data.body_link_pos_w.torch[:, gripper]
@@ -188,7 +195,10 @@ class ReachVectorEnv:
         nearest = horizontal.argmin(dim=1)
         rows = torch.arange(self.num_envs, device=self.device)
         speed = robot.data.joint_vel.torch[:, self.robot.joint_ids].abs().amax(dim=1)
+        over = over_faces(tip, tile_pos, rot, self.tile_size, self.height_band)
         return {
+            "tile_mm": (horizontal * 1000).cpu().numpy(),
+            "over": over.cpu().numpy(),
             "target_mm": (horizontal[:, 0] * 1000).cpu().numpy(),
             "height_mm": ((local[:, 0, 2] - self.half_thickness) * 1000).cpu().numpy(),
             "nearest_slot": nearest.cpu().numpy(),
@@ -216,6 +226,17 @@ class ReachVectorEnv:
         metrics = self._tip_metrics()
         # The tiles' poses update with the first step, so no minimum yet.
         self.diag = dict(metrics, min_target_mm=np.full(self.num_envs, np.inf))
+        # Per tile on the pad, the target first: how close the tip came, and
+        # how many steps it spent over the face, in all and in a row, still
+        # or not.
+        tiles = metrics["over"].shape
+        self.slot_face = [
+            [self.body_face[b] for b in row] for row in self.term.on_pad.tolist()
+        ]
+        self.diag["min_tile_mm"] = np.full(tiles, np.inf)
+        self.diag["over_steps"] = np.zeros(tiles, int)
+        self.diag["over_run"] = np.zeros(tiles, int)
+        self.diag["over_run_max"] = np.zeros(tiles, int)
         return self._observe(obs), {}
 
     def step(self, action):
@@ -236,6 +257,16 @@ class ReachVectorEnv:
             self.diag[key][going] = value[going]
         self.diag["min_target_mm"][going] = np.minimum(
             self.diag["min_target_mm"][going], metrics["target_mm"][going]
+        )
+        d = self.diag
+        d["min_tile_mm"][going] = np.minimum(
+            d["min_tile_mm"][going], metrics["tile_mm"][going]
+        )
+        over = metrics["over"][going]
+        d["over_steps"][going] += over
+        d["over_run"][going] = np.where(over, d["over_run"][going] + 1, 0)
+        d["over_run_max"][going] = np.maximum(
+            d["over_run_max"][going], d["over_run"][going]
         )
         self.speeds[self.elapsed % self.fps, going] = metrics["speed"][going]
         for env_id in np.flatnonzero(self.active & done):
@@ -266,6 +297,16 @@ class ReachVectorEnv:
             "nearest_face": nearest,
             "nearest_mm": round(float(self.diag["nearest_mm"][env_id]), 1),
             "max_speed_last_s": round(float(self.speeds[:, env_id].max()), 3),
+            # Whatever the success terms: which tile the tip went for.
+            "closest_face": self.slot_face[env_id][
+                int(self.diag["min_tile_mm"][env_id].argmin())
+            ],
+            "min_tile_mm": [
+                round(float(v), 1) for v in self.diag["min_tile_mm"][env_id]
+            ],
+            "over_steps": self.diag["over_steps"][env_id].tolist(),
+            "over_run_max": self.diag["over_run_max"][env_id].tolist(),
+            "faces": self.slot_face[env_id],
         }
         print(f"[serve] {json.dumps(row)}")
         if self.log is not None:
