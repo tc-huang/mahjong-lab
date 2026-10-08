@@ -17,9 +17,11 @@ Isaac Lab then resets it into.
 
 Episodes draw from episode_rng(--seed, environment, episode), --seed being
 1,000,000 or more for evaluation. With --stratify, environment i's target is
-faces()[i % 42]: each reset, the batch, moves every environment on to its
-next episode whose target is that face, so with 42 environments a batch
-holds every face once. --first-batch skips that many batches, to resume.
+the task's i % F-th face, of its F (42, or those of --faces): each reset,
+the batch, moves every environment on to its next episode whose target is
+that face, so with a multiple of F environments a batch holds every face
+alike. --first-batch skips that many batches, to resume. --faces names a
+set in FACE_SETS, whose task lays out one tile of each of its faces.
 
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
@@ -45,6 +47,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from env.mahjong.tasks.reach.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session
 
 if TYPE_CHECKING:
@@ -140,7 +143,8 @@ class ReachVectorEnv:
         """The batch-th episode of env_id whose target is its face."""
         from env.mahjong.tasks.reach.sampling import episode_rng
 
-        want = self.faces[env_id % len(self.faces)]
+        drawn = self.term.sampler.faces
+        want = drawn[env_id % len(drawn)]
         found = self.matches[env_id]
         while len(found) <= batch:
             k = self.searched[env_id]
@@ -329,6 +333,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--num-tiles", type=int, required=True)
     parser.add_argument("--num-envs", type=int, default=42)
+    parser.add_argument("--faces", choices=FACE_SETS, default=None)
     parser.add_argument("--seed", type=int, default=EVAL_SEED)
     parser.add_argument(
         "--stratify", action=argparse.BooleanOptionalAction, default=True
@@ -351,7 +356,7 @@ def main() -> None:
 
     from env.mahjong.tasks.reach.config.so101 import task_id
 
-    task = task_id(args.num_tiles)
+    task = task_id(args.num_tiles, args.faces)
     if args.eval_output_dir is None:
         stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
         args.eval_output_dir = REPO / "outputs/eval" / f"{task}_{stamp}"
@@ -374,6 +379,7 @@ def main() -> None:
             physics=args.physics,
             device=args.device,
             seed=args.seed,
+            faces=args.faces,
         )
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             served = ReachVectorEnv(

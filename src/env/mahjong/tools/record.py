@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import MAX_TILES
+from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -69,6 +69,11 @@ def chunks(done: int, episodes: int, size: int, seed: int) -> list[Chunk]:
     return left
 
 
+def dataset_name(num_tiles: int, faces: str | None) -> str:
+    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS."""
+    return f"reach{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
+
+
 def dataset_episodes(root: Path) -> int:
     info = root / "meta" / "info.json"
     return json.loads(info.read_text())["total_episodes"] if info.exists() else 0
@@ -84,7 +89,13 @@ class Recorded:
 
 
 def record(
-    num_tiles: int, chunk: Chunk, path: Path, envs: int, physics: str, device: str
+    num_tiles: int,
+    chunk: Chunk,
+    path: Path,
+    envs: int,
+    physics: str,
+    device: str,
+    faces: str | None = None,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -96,7 +107,12 @@ def record(
 
     start = time.perf_counter()
     cfg = reach_cfg(
-        num_tiles, num_envs=envs, physics=physics, device=device, seed=chunk.seed
+        num_tiles,
+        num_envs=envs,
+        physics=physics,
+        device=device,
+        seed=chunk.seed,
+        faces=faces,
     )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
@@ -177,6 +193,12 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=None)
     parser.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument(
+        "--faces",
+        choices=FACE_SETS,
+        default=None,
+        help="lay out one tile of each face of this set, into reach<NN>_<set>",
+    )
     args = parser.parse_args()
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
@@ -184,12 +206,14 @@ def main() -> None:
     conversion: Conversion | None = None
     with session(args.physics, args.device):
         for n in args.num_tiles:
-            name = f"reach{n:02d}"
+            name = dataset_name(n, args.faces)
             root = datasets / name if datasets else None
             done = dataset_episodes(root) if root else 0
             for chunk in chunks(done, args.episodes, args.chunk, args.seed):
                 path = out / name / f"seed{chunk.seed}.hdf5"
-                r = record(n, chunk, path, args.envs, args.physics, args.device)
+                r = record(
+                    n, chunk, path, args.envs, args.physics, args.device, args.faces
+                )
                 size = path.stat().st_size / 1e9
                 waiting_s = conversion.wait() if conversion else 0.0
                 if root is not None:
@@ -209,7 +233,7 @@ def main() -> None:
         return
     short = []
     for n in args.num_tiles:
-        name = f"reach{n:02d}"
+        name = dataset_name(n, args.faces)
         held = dataset_episodes(datasets / name)
         print(f"[record] {datasets / name}: {held}/{args.episodes} episodes")
         if held < args.episodes:

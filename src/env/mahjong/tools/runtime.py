@@ -47,9 +47,11 @@ def reach_cfg(
     device: str,
     seed: int | None = None,
     cameras: bool = True,
+    faces: str | None = None,
 ):
-    """The task's config on physics, the preset of scene_cfg.PhysicsCfg."""
-    cfg = load_cfg_from_registry(task_id(num_tiles), "env_cfg_entry_point")
+    """The task's config on physics, the preset of scene_cfg.PhysicsCfg;
+    faces names a set in FACE_SETS to lay out instead of all 42."""
+    cfg = load_cfg_from_registry(task_id(num_tiles, faces), "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
     cfg.sim.device = device

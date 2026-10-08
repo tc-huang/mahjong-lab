@@ -14,6 +14,19 @@ CONTROL_HZ = 30
 MAX_TILES = 17
 """A Taiwanese mahjong winning hand: five melds and a pair, also the
 dealer's starting hand. Laying tiles out holds up to 29 (sampling.py)."""
+FACE_SETS: dict[str, tuple[str, ...]] = {
+    "v0": (
+        "characters_1",
+        "characters_2",
+        "characters_3",
+        "dots_2",
+        "bamboo_2",
+        "dragon_red",
+        "dragon_green",
+    ),
+}
+"""Named sets of faces a task may lay out instead of all 42. v0: the seven
+of v0's ReachRandom (src/env/lightbox), to compare v1 with its results."""
 
 
 @dataclass(frozen=True)
@@ -37,9 +50,19 @@ class ReachSpec:
     dwell_s: float = 1.0
     """How long the tip has to stay over the target, still, to succeed."""
     episode_length_s: float = 30.0
+    faces: tuple[str, ...] | None = None
+    """The faces laid out, the target's and the decoys'; None is all 42."""
 
     @property
     def dwell_steps(self) -> int:
         """dwell_s in control steps, counted rather than summed so that
         float error cannot drop the last one."""
         return round(self.dwell_s * CONTROL_HZ)
+
+
+def reach_spec(num_tiles: int, faces: str | None = None) -> ReachSpec:
+    """The spec of a task with num_tiles tiles, laying out all 42 faces, or
+    one tile of each face in FACE_SETS[faces]."""
+    if faces is None:
+        return ReachSpec(num_tiles=num_tiles)
+    return ReachSpec(num_tiles=num_tiles, copies_per_face=1, faces=FACE_SETS[faces])

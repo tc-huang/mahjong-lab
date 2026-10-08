@@ -1,12 +1,13 @@
 """How a reach episode lays its tiles out.
 
-The target comes first: its face, uniform over the set's 42, then its pose,
-so that a seed lays the target out alike whatever the number of tiles. The
-decoys' faces are drawn without replacement from the tiles spawned of every
-other face, at most copies_per_face of each and never more than a full set
-has. Every tile lies face up, uniform in position over the pad and in yaw,
-with its four corners on the pad and within the radius the jaw's tip
-reaches; a decoy also stays min_gap_m clear of the tiles already laid.
+The target comes first: its face, uniform over spec.faces (the set's 42
+unless the spec names fewer), then its pose, so that a seed lays the
+target out alike whatever the number of tiles. The decoys' faces are drawn
+without replacement from the tiles spawned of every other face of those,
+at most copies_per_face of each and never more than a full set has. Every
+tile lies face up, uniform in position over the pad and in yaw, with its
+four corners on the pad and within the radius the jaw's tip reaches; a
+decoy also stays min_gap_m clear of the tiles already laid.
 """
 
 from dataclasses import dataclass
@@ -76,8 +77,12 @@ class Sampler:
         self.pad = (center - half, center + half)
         self.pan = np.array(layout.pan_axis_xy)
         self.radius = reach.radius_from_pan_axis
-        self.faces = [f.id for f in faces()]
-        self.copies = {f.id: min(f.count, spec.copies_per_face) for f in faces()}
+        self.faces = list(spec.faces or [f.id for f in faces()])
+        self.copies = {
+            f.id: min(f.count, spec.copies_per_face)
+            for f in faces()
+            if f.id in self.faces
+        }
 
     def sample(self, rng: np.random.Generator) -> Episode:
         target_face = self.faces[rng.integers(len(self.faces))]

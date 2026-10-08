@@ -10,7 +10,7 @@ from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import ReachSpec
+from env.mahjong.tasks.reach.spec import reach_spec
 from env.mahjong.tasks.reach.success import judge
 
 from .events import episode_term
@@ -32,7 +32,7 @@ class reach_outcome(ManagerTermBase):
 
     def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):
         super().__init__(cfg, env)
-        self.spec = ReachSpec(num_tiles=env.cfg.num_tiles)
+        self.spec = reach_spec(env.cfg.num_tiles, env.cfg.faces)
         self.layout = read_layout()
         self.robot = SceneEntityCfg(
             "robot", joint_names=list(SO101_JOINTS), body_names=[GRIPPER]

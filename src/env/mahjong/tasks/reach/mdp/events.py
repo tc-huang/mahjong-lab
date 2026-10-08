@@ -13,7 +13,7 @@ from env.mahjong.layout import read_layout, read_reach
 from env.mahjong.scene_cfg import tile_names
 from env.mahjong.tasks.reach.instruction import instruction
 from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import ReachSpec
+from env.mahjong.tasks.reach.spec import reach_spec
 from env.mahjong.tasks.reach.success import face_corners
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ class lay_out(ManagerTermBase):
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
         super().__init__(cfg, env)
-        self.spec = ReachSpec(num_tiles=env.cfg.num_tiles)
+        self.spec = reach_spec(env.cfg.num_tiles, env.cfg.faces)
         self.seed = 0 if env.cfg.seed is None else env.cfg.seed
         self.layout = read_layout()
         self.sampler = Sampler(self.spec, self.layout, read_reach())

@@ -15,7 +15,7 @@ from isaaclab.utils import configclass
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
 from env.mahjong.tasks.reach import mdp
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, ReachSpec
+from env.mahjong.tasks.reach.spec import CONTROL_HZ, reach_spec
 
 
 @configclass
@@ -89,6 +89,9 @@ class RewardsCfg:
 class ReachEnvCfg(ManagerBasedRLEnvCfg):
     num_tiles: int = MISSING  # type: ignore[assignment]
     """Tiles on the pad; the rest of ReachSpec keeps its defaults."""
+    faces: str | None = None
+    """A name in FACE_SETS to lay out one tile of each of its faces only;
+    None lays out all 42 (spec.reach_spec)."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()
@@ -96,7 +99,7 @@ class ReachEnvCfg(ManagerBasedRLEnvCfg):
     rewards: RewardsCfg = RewardsCfg()
 
     def __post_init__(self):
-        spec = ReachSpec(num_tiles=self.num_tiles)
+        spec = reach_spec(self.num_tiles, self.faces)
         self.scene.tiles = tiles_cfg(spec.copies_per_face)
         self.episode_length_s = spec.episode_length_s
         self.decimation = PHYSICS_HZ // CONTROL_HZ

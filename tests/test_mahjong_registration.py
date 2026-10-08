@@ -6,7 +6,7 @@ import pytest
 
 import env.mahjong.tasks  # noqa: F401
 from env.mahjong.tasks.reach.config.so101 import task_id
-from env.mahjong.tasks.reach.spec import MAX_TILES
+from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 
 NUM_TILES = range(1, MAX_TILES + 1)
 
@@ -35,3 +35,18 @@ def test_each_task_lays_its_number_of_tiles_out(num_tiles):
     cfg = load_cfg_from_registry(task_id(num_tiles), "env_cfg_entry_point")
 
     assert cfg.num_tiles == num_tiles
+
+
+@pytest.mark.parametrize("faces", FACE_SETS)
+def test_each_face_set_has_a_task_of_one_tile_per_face(faces):
+    pytest.importorskip("isaaclab_tasks")
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
+
+    num_tiles = len(FACE_SETS[faces])
+    cfg = load_cfg_from_registry(task_id(num_tiles, faces), "env_cfg_entry_point")
+
+    assert (
+        task_id(num_tiles, faces)
+        == f"Mahjong-Reach{num_tiles}{faces.upper()}Faces-SO101-v1"
+    )
+    assert (cfg.num_tiles, cfg.faces) == (num_tiles, faces)
