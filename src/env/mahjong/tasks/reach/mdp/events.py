@@ -103,6 +103,15 @@ class lay_out(ManagerTermBase):
         )
 
 
+def step_physics_once(env: ManagerBasedRLEnv, env_ids: torch.Tensor | None):
+    """One physics step at startup. Until physics has stepped, RTX renders
+    the scene as it was built whatever a reset writes, so the first reset's
+    frames would show the arm straight up and no tiles on the pad, however
+    often they are rendered again. The reset that follows lays every tile
+    and the arm out anew."""
+    env.sim.step(render=True)
+
+
 def episode_term(env: ManagerBasedRLEnv) -> lay_out:
     """The lay_out term of env's reset events."""
     return env.event_manager.get_term_cfg("lay_out").func

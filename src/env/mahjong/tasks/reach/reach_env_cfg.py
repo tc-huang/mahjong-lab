@@ -70,6 +70,7 @@ class EventCfg:
     # The arm to its default pose; the tiles, a collection, are lay_out's.
     reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
     lay_out = EventTerm(func=mdp.lay_out, mode="reset")
+    step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
 
 
 @configclass
