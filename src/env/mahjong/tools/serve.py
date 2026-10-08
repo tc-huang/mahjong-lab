@@ -386,6 +386,13 @@ def main() -> None:
             faces=args.faces,
         )
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
+            # On PhysX, until the simulation has stepped once, RTX shows a
+            # reset as the scene was before it: the arm at its USD pose and
+            # no tiles. A reset and a step holding the arm still take that;
+            # the client's resets pick their episodes themselves.
+            with torch.inference_mode():
+                obs, _ = env.reset()
+                env.step(obs["policy"])
             served = ReachVectorEnv(
                 env,
                 stratify=args.stratify,
