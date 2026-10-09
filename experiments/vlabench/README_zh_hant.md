@@ -101,7 +101,7 @@ sky down vlabench
 uv run scripts/vlabench/mahjong_episodes.py
 ```
 
-- 線上 visualizer 已確認讀得到這個資料集：回合列表、指令、state 與 action 曲線都正常。影片在這次的自動化分頁沒有載入（分頁在背景，Chrome 不載入背景分頁的影片），所以影片的播放還沒在前景確認過。
+- 線上 visualizer 可用：回合列表、指令、三個相機的影片、state 與 action 曲線都正常（2026-10-09 在瀏覽器前景分頁確認；自動化用的背景分頁不會載入影片）。
 - 本機的備用做法：`--episodes` 另外下載那幾回合的影片，再用 LeRobot 的 `lerobot-dataset-viz` 開。資料集在 Hub 上沒有 LeRobot 要的 codebase-version tag，不能直接用 `--repo-id` 從 Hub 載入，要用 `--root` 指到下載的資料夾。Episode 0 已確認可以開。
 
   ```sh
@@ -111,6 +111,24 @@ uv run scripts/vlabench/mahjong_episodes.py
   ```
 
   第一次會下載 metadata 與 frame 表格（約 65 MB，沒有影像），之後每回合只下載它在的 3 個影片檔（各約 1 MB）。`lerobot-dataset-viz` 會開 Rerun viewer；加 `--save 1 --output-dir <資料夾>` 則改存 `.rrd` 檔（每回合約 75 MB）。
+
+### 組合任務 `play_mahjong` 沒有官方資料
+
+官方公開的資料集裡，麻將只有 primitive 的 `select_mahjong`：
+
+| 資料集                                                                                                                         | Revision  | 回合 / 指令  | 麻將                                  |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------ | ------------------------------------- |
+| [`VLABench/vlabench_primitive_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_primitive_ft_lerobot_video) | `9846a2f` | 5,000 / 128  | 14 種 `select_mahjong` 指令，500 回合 |
+| [`VLABench/vlabench_composite_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_composite_ft_lerobot_video) | `8ceba7d` | 5,977 / 167  | 無                                    |
+| [`lerobot/vlabench_unified`](https://huggingface.co/datasets/lerobot/vlabench_unified)（上面兩份合併）                         | `f61ad89` | 10,977 / 295 | 同上的 14 種 primitive 指令           |
+
+組合任務 `play_mahjong`（`VLABench/tasks/hierarchical_tasks/composite/play_mahjong.py`）在 VLABench 裡有定義：桌上一手聽牌，加 3 張候選牌，指令固定是 "Please select the winning hand."，夾住能胡的那張就算成功。但它：
+
+- 沒有資料：這句指令不在組合任務資料集的 167 種指令裡，以 tile、hand、pung、chow、game 等字搜尋也沒有麻將相關的指令（查的是上表各 revision 的 `meta/tasks.parquet`）。
+- 沒有評測 track：五個 track 的 json 都沒有它，所以也沒有官方成功率。
+- 沒有 scripted expert：它沒有覆寫 `get_expert_skill_sequence`；組合任務預設的那個是給 `cls_1`、`cls_2` 分類整理用的，套不上，官方的軌跡產生腳本無法直接錄它。
+
+LeRobot 的 `--env.type=vlabench` 有列出 `play_mahjong`，可以用隨機擺放跑 `lerobot-eval`，但沒有訓練資料，也沒有參考數字。要它的示範，得先替它寫 scripted expert（找出胡的那張、用 `SkillLib.pick` 夾起），再用 VLABench 的 `convert_to_lerobot.py` 轉換；這還沒做。
 
 ## 新增與修改的檔案
 
