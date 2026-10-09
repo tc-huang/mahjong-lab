@@ -23,6 +23,84 @@
 
 偏低的可能原因，都還沒驗證：硬體不同（作者 8 張 H100，這次 1 張 A40，flow matching 的取樣與數值都可能不同）；評測端套件版本不同（見[和作者流程的差異](#和作者流程的差異)）；或只是抽樣誤差。要分辨，需要同一份設定重跑幾次，或每格跑超過 50 回合；但 track 設定每格只有 50 個 episode。
 
+## 失敗分析
+
+以下用 `detail_info.json` 的 intention score 與 progress score，加上本機的評測影片。都是看到結果後才決定的切法，只能當線索，不是預先登記的檢定。
+
+### 兩個指標的定義與出處
+
+- **Progress score**：程式碼（`PrimitiveTask.get_task_progress`）是「夾到目標牌」與「目標牌進容器」各占一半，所以 0、0.5、1 分別是沒夾到目標牌、夾到但沒放進容器、成功。論文（repo 附的 `docs/pdf/paper.pdf`，arXiv 2412.18194 v1）的定義不同：`PS = α · n_correct / N + (1 − α) · m_done / M`，α 預設 0.2。這次拿到的是程式碼的版本。
+- **Intention score**：夾爪末端曾經進到目標牌 body 位置的門檻以內就是 1。論文沒有這個指標，門檻也不是論文設定：`Evaluator` 的預設是 `intention_score_threshold = 0.1`（公尺）；fork 的 `eval.py` 宣告了 0.2，但傳給 `Evaluator` 的那一行被註解掉，所以實際是 10 cm。Model card 也只列成功率。
+- **牌距與牌的大小**：track json 裡每個 episode 的牌排成一列，相鄰中心都剛好 0.07 m（`track_1`、`track_4` 全部 episode 檢查過；產生器是 `start_point + i * 0.07`），論文沒有提到。牌的 mesh 範圍 1.8 × 1.45 × 1.2，`mahjong.xml` 的 `scale="0.05 0.01 0.05"`，加上 body 的 `euler="0 1.57 3.14"`，推算是直立、約 6 cm 寬、9 cm 高、1.45 cm 厚（從檔案推算，沒在模擬器裡量）。所以相鄰兩張牌只隔約 1 cm，10 cm 的門檻同時涵蓋目標牌與左右鄰牌：intention score 為 1 不代表選對了牌。
+
+### 失敗卡在哪一段
+
+| Track                          | 計入 | 靠近目標牌（10 cm 內） | 靠近後成功   | 靠近後夾到目標牌 | 夾到後放進容器 |
+| ------------------------------ | ---- | ---------------------- | ------------ | ---------------- | -------------- |
+| `track_1_in_distribution`      | 45   | 32（0.71）             | 13/32 = 0.41 | 20/32 = 0.62     | 13/20 = 0.65   |
+| `track_2_cross_category`       | 46   | 32（0.70）             | 12/32 = 0.38 | 16/32 = 0.50     | 12/16 = 0.75   |
+| `track_3_common_sense`         | 39   | 21（0.54）             | 2/21 = 0.10  | 9/21 = 0.43      | 2/9 = 0.22     |
+| `track_4_semantic_instruction` | 45   | 29（0.64）             | 5/29 = 0.17  | 14/29 = 0.48     | 5/14 = 0.36    |
+| `track_6_unseen_texture`       | 46   | 29（0.63）             | 6/29 = 0.21  | 13/29 = 0.45     | 6/13 = 0.46    |
+
+Track 1 的 0.29 大致是三段相乘：0.71 靠近目標、其中 0.62 夾到、其中 0.65 放進容器。任務不是只有辨識與夾取：要夾起再放進容器，200 步（20 秒）內完成；作者的原始碼也註明 scripted expert 的成功率不是 100 %。
+
+Track 1 失敗回合的影片（俯視相機，也就是 policy 的 `observation/image`）看到四種情況：把一張筒子搬到墊子上但沒被記為夾到目標（看起來拿了鄰牌，episode 1）；把整排牌撞翻成背面朝上（episode 7、8）；沒夾任何牌就移到容器上方（episode 6）。
+
+### 依目標牌的花色
+
+`select_mahjong` 的四個 track（1、2、4、6）合計。沒有直接記錄「選了哪張牌」，所以辨識正確率只能夾在兩欄之間：夾到目標牌是下限（夾到就一定選對），靠近目標牌偏高（含鄰牌）。
+
+| 花色 | 回合 | 靠近目標牌   | 夾到目標牌（Wilson 95 %）    | 成功         |
+| ---- | ---- | ------------ | ---------------------------- | ------------ |
+| 萬子 | 65   | 31/65 = 0.48 | 16/65 = 0.25（0.16 到 0.36） | 7/65 = 0.11  |
+| 筒子 | 70   | 53/70 = 0.76 | 22/70 = 0.31（0.22 到 0.43） | 16/70 = 0.23 |
+| 索子 | 47   | 38/47 = 0.81 | 25/47 = 0.53（0.39 到 0.67） | 13/47 = 0.28 |
+
+萬子對筒子加索子，Fisher p：靠近 < 0.001、夾到 0.036、成功 0.032。桌上 6 到 7 張牌，隨便去一張時，目標牌與左右鄰牌都在 10 cm 內，約 3 / 6.5 ≈ 0.46 的機率算「靠近」；萬子的 0.48 和這個水準差不多，筒子、索子明顯高出。
+
+和畫面一致：把俯視相機縮到 pi0.5 的 224 × 224，每張牌約 13 px 寬，筒子、索子的圖案還分得出來，萬子的國字數字（訓練的 14 種牌裡有一、三、五、七、九萬）已經糊了。每張牌的樣本只有 2 到 24 回合，只看大方向：夾到目標的比例，1 筒 12/20、6 索 9/11 較高，3 筒 3/17、9 筒 4/18、9 萬 2/11、3 萬 3/15 較低。
+
+要直接量辨識正確率，得在 `Evaluator` 外包一層，記下每回合夾爪第一次夾住或停留最久的是哪張牌，再重跑；還沒做。
+
+## 和其他模型的麻將成功率
+
+各模型 model card 自行回報的麻將成功率，都是官方 track、每格 50 個 episode；只有 pi0.5 經過這次復現。2026-10-09 在 Hugging Face 與 AllenAI 的 [VLA leaderboard](https://github.com/allenai/vla-evaluation-harness) 找得到的範圍。
+
+| 模型                                                                                                             | 訓練                                      | T1                                | T2    | T3    | T4    | T6    |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- | ----- | ----- | ----- | ----- |
+| [Xiaomi-Robotics-1-VLABench](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-1-VLABench)                   | 自家預訓練（10 萬小時以上真實資料）後微調 | 五個 track 平均 0.704，未分 track |       |       |       |       |
+| [pi0-fast，delta chunk，two bridges](https://huggingface.co/VLABench/pi0-fast-primitive-deltachunk-w-two-bridge) | 10 個 primitive 任務加 ETC 資料，100k 步  | 0.72                              | 0.51  | 未列  | 未列  | 未列  |
+| [pi0-fast，delta chunk](https://huggingface.co/VLABench/pi0-fast-ft-primitive-10task-deltachunk)                 | 10 個 primitive 任務，30k 步              | 0.52                              | 0.25  | 0.02  | 0.50  | 0.36  |
+| [pi0.5](https://huggingface.co/VLABench/pi05-primitive-10task)                                                   | 10 個 primitive 任務，30k 步              | 0.38                              | 0.27  | 0     | 0.205 | 0.217 |
+| [pi0，5 個任務](https://huggingface.co/VLABench/pi0-base-primitive)                                              | 5 個 select 任務                          | 0.326                             | 0.049 | 0.091 | 0.021 | 0.306 |
+| [pi0](https://huggingface.co/VLABench/pi0-primitive-10task)                                                      | 10 個 primitive 任務，30k 步              | 0.25                              | 0.02  | 0.125 | 0.12  | 0.02  |
+| [pi0-fast，5 個任務](https://huggingface.co/VLABench/pi0-fast-primitive)                                         | 5 個 select 任務                          | 0.25                              | 0.143 | 0.064 | 0.146 | 0.319 |
+| [pi0-fast，relative chunk](https://huggingface.co/VLABench/pi0-fast-primitive-10task)                            | 10 個 primitive 任務，30k 步              | 0.24                              | 0.10  | 0.02  | 0.12  | 0.18  |
+| 這次復現的 pi0.5                                                                                                 |                                           | 0.289                             | 0.261 | 0.051 | 0.111 | 0.130 |
+
+T1 到 T6 是 `track_1_in_distribution`、`track_2_cross_category`、`track_3_common_sense`（任務是 `select_unique_type_mahjong`）、`track_4_semantic_instruction`、`track_6_unseen_texture`；`track_5_cross_task` 沒有固定 episode。
+
+- **pi0.5 不是麻將最好的**，連作者自己發布的模型裡都不是：pi0-fast 從 relative chunk 換成 delta chunk，track 1 從 0.24 到 0.52，再加 two bridges 的共同訓練到 0.72，呼應作者 README 的 "Action representation matters"。
+- Xiaomi 只給各 track 平均，track 3 怎麼算進 `select_mahjong` 沒寫；它的 intention score 有異常值（`select_chemistry_tube` 0.4 %、`select_toy` 10 %，成功率卻是 80 %、63 %），指標的算法看來和 VLABench 不同，要保守看。
+- 訓練資料與訓練量不同（Xiaomi 有大量預訓練；two bridges 版多了 ETC 資料、100k 步），不是單純比架構。
+- AllenAI 的 leaderboard 只有各 track 的彙總，沒有分任務；X-VLA 只公布總分 51.1。
+
+### Relative chunk、delta chunk、two bridges
+
+動作是末端的位置（3）、Euler 角（3）、夾爪（1）。一個 chunk 預測未來幾步，前 6 維怎麼表示，作者的 fork（`src/openpi/transforms.py`）有兩種，夾爪都維持絕對值：
+
+| 名稱                          | Transform                                  | 第 k 步的前 6 維                                      | 用在                                                                     |
+| ----------------------------- | ------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| Relative chunk（作者稱官方）  | `DeltaActions` / `AbsoluteActions`         | `a_k − s`：每一步都相對 chunk 開始時的 state          | `pi05_ft_vlabench_primitive`（這次復現的 pi0.5）、pi0、pi0-fast relative |
+| Delta chunk（作者稱 aligned） | `RLDSDeltaActions` / `RLDSAbsoluteActions` | 第 0 步 `a_0 − s`，之後 `a_k − a_(k−1)`：相鄰步的增量 | `*_aligned` 的 config、pi0-fast delta chunk、two bridges                 |
+
+推論時 delta chunk 用累加加回 state 還原成絕對動作，Euler 角的差都折回 [−π, π]。兩者只差在 chunk 內後面幾步的表示：relative 的數值隨步數變大，delta 的每一步都是小增量，分布比較集中。
+
+**Two bridges** 不是外部資料集，而是作者另一篇論文的訓練法：[Two Bridges, One Pathway（arXiv 2606.08520）](https://arxiv.org/abs/2606.08520)。它從同一批機器人軌跡產生視覺語言的監督資料（embodied trajectory-coupled，ETC），分階段把 VLM 帶到 VLA：先 Distribution Bridging 適應機器人場景的視覺語義，再 Objective Bridging 逐步轉到動作預測，最後 Retentive Adaptation。Checkpoint 卡片說它用兩條 ETC 共同訓練的資料流。它的 config `pifast_w_vlabench_delta_cotrain_eb` 不在 fork 公開的 `main`、`pi05`、`rl` 分支裡，所以目前無法照卡片的指令重訓，連 serve 都要先找到這個 config。
+
+同一條流程上最值得接著驗證的是 pi0-fast 的 delta chunk 版：同作者、同 fork 與評測流程，換 `CKPT_REPO` 與 `POLICY_CONFIG` 即可。但它的卡片指定 `pi0_ft_vlabench_primitive_aligned`，而 fork 裡這個 config 的模型是 pi0（`pi0.Pi0Config`），pi0-fast 的是 `pifast_ft_vlabench_primitive_aligned`；要先確認哪個 config 對得上 checkpoint 的參數，卡片也指定 fork 的 `main` 分支。
+
 ## 設定
 
 | 項目         | 值                                                                                                                                                    |
