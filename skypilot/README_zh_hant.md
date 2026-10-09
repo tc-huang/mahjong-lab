@@ -92,6 +92,24 @@ sky status        # list clusters
 sky down dev      # tear down now
 ```
 
+## VLABench 評測（作者的流程）
+
+`vlabench_eval.yaml` 照官方 VLABench checkpoint 的 model card 評測：用作者 openpi fork 的 policy server，以及它的 `examples/vlabench/eval.py`，在 VLABench 評測 track 的固定 episode 上跑。它不用 repository 的 uv 專案；`setup` 依 task 裡固定的 commit，建立 fork 自己的 uv 環境和評測端的 Python 3.10 環境。預設評測 `VLABench/pi05-primitive-10task` 的五格麻將任務（track 1、2、4、6 的 `select_mahjong`，track 3 的 `select_unique_type_mahjong`），每格 50 回合。不需要任何 secret。
+
+```sh
+# set up, then a 2-episode smoke run of one cell
+skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+  --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
+# every cell, 50 episodes each; skips setup
+sky exec vlabench skypilot/vlabench_eval.yaml
+rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
+sky down vlabench
+```
+
+每次執行寫到 `outputs/vlabench/<checkpoint>_<UTC 時間>/`：`run.json`（固定的版本、GPU 和 MuJoCo 的算圖方式）、server 與每格的 log、VLABench 每個 track 和 task 的 `metrics.json` 與 `detail_info.json`、每回合一支影片，以及 `summary.md`。`summary.md` 列出每格的成功數、實際計入的回合數和 Wilson 區間。VLABench 會把 crash 的回合從成功率裡拿掉，所以一格計入的回合可能少於 50。
+
+作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../experiments/vlabench/README_zh_hant.md)。
+
 ## Isaac Sim 與 Isaac Lab（私有 image）
 
 這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。

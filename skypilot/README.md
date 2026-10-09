@@ -64,6 +64,45 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
+## VLABench evaluation (authors' pipeline)
+
+`vlabench_eval.yaml` evaluates an official VLABench checkpoint the way its
+model card does: the policy server of the authors' openpi fork, and its
+`examples/vlabench/eval.py` on the fixed episodes of VLABench's evaluation
+tracks. It does not use the root uv project; setup builds the fork's own uv
+environment and the eval client's Python 3.10 one, at the commits pinned in
+the task. The defaults are `VLABench/pi05-primitive-10task` on the five
+mahjong cells (`select_mahjong` on tracks 1, 2, 4 and 6,
+`select_unique_type_mahjong` on track 3), 50 episodes each. No secrets.
+
+```sh
+# set up, then a 2-episode smoke run of one cell
+skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+  --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
+# every cell, 50 episodes each; skips setup
+sky exec vlabench skypilot/vlabench_eval.yaml
+rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
+sky down vlabench
+```
+
+Each run writes `outputs/vlabench/<checkpoint>_<UTC time>/`: `run.json` (the
+pins, the GPU and the MuJoCo backend), the server's and each cell's logs,
+VLABench's `metrics.json` and `detail_info.json` per track and task, one video
+per episode, and `summary.md`, which lists each cell's successes, the episodes
+kept and a Wilson interval. VLABench drops an episode that crashes from the
+success rate, so a cell can keep fewer than 50.
+
+Where the authors' instructions do not work as written, the task departs from
+them, each noted in its comments: the fork's submodules are not fetched, the
+eval client's unpinned packages resolve as of 2025-11-11 (the checkpoints'
+release), PyOpenGL stays at 3.1.7, and one request warms the server up before
+the first episode. The job fails if any cell's `eval.py` fails. Setup stops if
+MuJoCo cannot render with EGL on the host, as the authors run it;
+`--env ALLOW_OSMESA=1` renders on the CPU instead. VLABench's assets come from
+Google Drive through `gdown`, which can refuse when the file has been
+downloaded too often; relaunching later is the fix. The runs so far are
+recorded in [experiments/vlabench](../experiments/vlabench/README_zh_hant.md).
+
 ## Isaac Sim and Isaac Lab (private image)
 
 These run on a private copy of NVIDIA's Isaac Lab image, built from
