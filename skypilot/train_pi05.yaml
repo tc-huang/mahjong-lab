@@ -30,7 +30,8 @@
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
-# the token can write the repo.
+# the token can write the repo. HUB_CARD=0 keeps the README a repo already
+# has, e.g. one carrying the terms a public repo's weights are under.
 resources:
   cpus: 8+
   memory: 64+
@@ -58,6 +59,7 @@ envs:
   BASE_REVISION: main
   HUB_REPO: ""
   HUB_UPLOAD_CKPTS: "1"
+  HUB_CARD: "1"
   CROP_SIDE_CAM: "1"
 
 workdir: .
@@ -191,7 +193,7 @@ run: |
     done
   }
 
-  if [ -n "$HUB_REPO" ]; then
+  if [ -n "$HUB_REPO" ] && [ "$HUB_CARD" = 1 ]; then
     push "$card" main "Card for $JOB_NAME" || exit 1
   fi
 
