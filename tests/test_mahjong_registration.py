@@ -47,6 +47,6 @@ def test_each_face_set_has_a_task_of_one_tile_per_face(faces):
 
     assert (
         task_id(num_tiles, faces)
-        == f"Mahjong-Reach{num_tiles}{faces.upper()}Faces-SO101-v1"
+        == f"Mahjong-Reach{num_tiles}{faces.capitalize()}Faces-SO101-v1"
     )
     assert (cfg.num_tiles, cfg.faces) == (num_tiles, faces)

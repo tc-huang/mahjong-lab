@@ -87,13 +87,15 @@ def test_it_refuses_numbers_of_tiles_out_of_range(num_tiles):
         Sampler(ReachSpec(num_tiles=num_tiles), read_layout(), read_reach())
 
 
-def test_a_face_set_lays_each_of_its_faces_out_once():
-    sampler = Sampler(reach_spec(7, "v0"), read_layout(), read_reach())
+@pytest.mark.parametrize("faces", FACE_SETS)
+def test_a_face_set_lays_each_of_its_faces_out_once(faces):
+    face_set = FACE_SETS[faces]
+    sampler = Sampler(reach_spec(len(face_set), faces), read_layout(), read_reach())
     eps = [sampler.sample(episode_rng(seed, 0, 0)) for seed in SEEDS]
 
     for ep in eps:
-        assert sorted(t.face_id for t in ep.tiles) == sorted(FACE_SETS["v0"])
-    assert {ep.target.face_id for ep in eps} == set(FACE_SETS["v0"])
+        assert sorted(t.face_id for t in ep.tiles) == sorted(face_set)
+    assert {ep.target.face_id for ep in eps} == set(face_set)
 
 
 def test_without_a_face_set_the_spec_is_the_default():

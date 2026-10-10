@@ -8,13 +8,13 @@ from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 
 
 def task_id(num_tiles: int, faces: str | None = None) -> str:
-    named = "" if faces is None else f"{faces.upper()}Faces"
+    named = "" if faces is None else f"{faces.capitalize()}Faces"
     return f"Mahjong-Reach{num_tiles}{named}-SO101-v1"
 
 
 def cfg_name(num_tiles: int, faces: str | None = None) -> str:
     """The task's config class in joint_pos_env_cfg."""
-    named = "" if faces is None else f"{faces.upper()}Faces"
+    named = "" if faces is None else f"{faces.capitalize()}Faces"
     return f"Reach{num_tiles}{named}SO101EnvCfg"
 
 
