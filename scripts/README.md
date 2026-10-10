@@ -107,6 +107,7 @@ Guide: [src/env/mahjong](../src/env/mahjong/README_zh_hant.md) (Traditional Chin
 | `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                                      | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 | `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                          | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 | `locate_front_cam.py`      | uv      | finds where the real v1 front_cam stands and points from the A4 checkerboard on the pad, against the simulated one | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#42-相機對照) (Traditional Chinese only) |
+| `touch_pad.py`             | uv      | finds where the real arm stands against the pad from the fixed jaw's tip touched, by hand, on checkerboard corners | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#42-相機對照) (Traditional Chinese only) |
 | `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it                 | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 
 ## README GIFs: `media/`
