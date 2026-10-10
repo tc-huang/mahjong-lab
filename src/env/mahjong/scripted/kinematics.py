@@ -1,8 +1,10 @@
 """The arm's kinematics on its own Newton model, apart from whatever engine
 runs the scene: inverse kinematics putting the fixed jaw's tip at a target,
 and the check that a pose does, within the joint limits, with nothing below
-the tip. tools/check_reach.py measures how far the tip reaches with it, and
-the scripted policy plans its poses with it.
+the tip; and, for grasping, inverse kinematics putting any point of the
+gripper's frame at a target with the gripper turned as asked, and its
+check. tools/check_reach.py measures how far the tip reaches with it, and
+the scripted policies plan their poses with it.
 
 Every pose and point is in the arm's frame, whose axes are the scene's.
 """
@@ -26,10 +28,23 @@ IK_TOLERANCE = 1e-4
 # The precision of the float32 poses Newton computes at 0.1 m: about 1e-7 m,
 # rounded up.
 FLOAT_TOLERANCE = 1e-6
+# The gripper's turn that moves the tip, about 0.1 m from the gripper's
+# origin, by IK_TOLERANCE.
+ROTATION_TOLERANCE = IK_TOLERANCE / 0.1
 # On a 5 mm grid, 16, 32, 64 and 128 random starts, each followed by starts
 # from neighbors, reached 99.46, 99.81, 99.96 and 100 % of the pad; 64 and
 # 128 differed at one point.
 SEEDS = 128
+
+
+def top_down(yaw: np.ndarray) -> np.ndarray:
+    """Gripper rotations, (n, 4) as quaternions (x, y, z, w) in the arm's
+    frame, pointing the fingers, along the gripper's -z, straight down, with
+    the gripper's x, the way the moving jaw opens, at each yaw [rad], (n,)."""
+    yaw = np.asarray(yaw, dtype=float).reshape(-1)
+    x = np.stack([np.cos(yaw), np.sin(yaw), np.zeros_like(yaw)], axis=-1)
+    z = np.broadcast_to([0.0, 0.0, 1.0], x.shape)
+    return Rotation.from_matrix(np.stack([x, np.cross(z, x), z], axis=-1)).as_quat()
 
 
 def body_index(model: newton.Model, name: str) -> int:
@@ -99,9 +114,13 @@ class ArmKinematics:
         many.replicate(builder, batch)
         self.many = many.finalize(device=DEVICE)
         self.state = self.many.state()
-        self._solvers: dict[int, tuple[ik.IKSolver, ik.IKObjectivePosition]] = {}
-        """An IK solver per number of problems, built once: building one
-        costs more than solving with it."""
+        self._solvers: dict[
+            tuple[int, tuple[float, ...], bool],
+            tuple[ik.IKSolver, ik.IKObjectivePosition, ik.IKObjectiveRotation | None],
+        ] = {}
+        """An IK solver per number of problems, gripper-frame point and
+        whether it turns the gripper, built once: building one costs more
+        than solving with it."""
         self.below = [
             (
                 body_index(self.model, name),
@@ -125,33 +144,96 @@ class ArmKinematics:
 
     def solve(self, targets: np.ndarray, starts: np.ndarray) -> np.ndarray:
         """Joint positions putting the tip at each target; the gripper held."""
+        return self._solve(self.tip, targets, None, starts)
+
+    def solve_pose(
+        self,
+        point: np.ndarray,
+        targets: np.ndarray,
+        rotations: np.ndarray,
+        starts: np.ndarray,
+    ) -> np.ndarray:
+        """Joint positions putting point, (3,) in the gripper's frame, at each
+        target, (n, 3), with the gripper turned to each rotation, (n, 4) as
+        quaternions (x, y, z, w); the gripper held."""
+        return self._solve(point, targets, rotations, starts)
+
+    def _solve(
+        self,
+        point: np.ndarray,
+        targets: np.ndarray,
+        rotations: np.ndarray | None,
+        starts: np.ndarray,
+    ) -> np.ndarray:
         positions = wp.array(targets, dtype=wp.vec3, device=DEVICE)
-        if len(targets) not in self._solvers:
+        key = (len(targets), tuple(float(v) for v in point), rotations is not None)
+        if key not in self._solvers:
             mask = np.ones(len(self.lower), dtype=bool)
             mask[-1] = False
             position = ik.IKObjectivePosition(
                 link_index=self.gripper,
-                link_offset=wp.vec3(*self.tip),
+                link_offset=wp.vec3(*point),
                 target_positions=positions,
+            )
+            objectives: list[ik.IKObjective] = [position]
+            rotation = None
+            if rotations is not None:
+                rotation = ik.IKObjectiveRotation(
+                    link_index=self.gripper,
+                    link_offset_rotation=wp.quat(0.0, 0.0, 0.0, 1.0),
+                    target_rotations=wp.array(rotations, dtype=wp.vec4, device=DEVICE),
+                )
+                objectives.append(rotation)
+            objectives.append(
+                ik.IKObjectiveJointLimit(
+                    joint_limit_lower=self.model.joint_limit_lower,
+                    joint_limit_upper=self.model.joint_limit_upper,
+                )
             )
             solver = ik.IKSolver(
                 model=self.model,
                 n_problems=len(targets),
-                objectives=[
-                    position,
-                    ik.IKObjectiveJointLimit(
-                        joint_limit_lower=self.model.joint_limit_lower,
-                        joint_limit_upper=self.model.joint_limit_upper,
-                    ),
-                ],
+                objectives=objectives,
                 joint_dof_mask=wp.array(mask, dtype=wp.bool, device=DEVICE),
             )
-            self._solvers[len(targets)] = (solver, position)
-        solver, position = self._solvers[len(targets)]
+            self._solvers[key] = (solver, position, rotation)
+        solver, position, rotation = self._solvers[key]
         position.set_target_positions(positions)
+        if rotation is not None and rotations is not None:
+            rotation.set_target_rotations(
+                wp.array(rotations, dtype=wp.vec4, device=DEVICE)
+            )
         q = wp.array(starts, dtype=wp.float32, device=DEVICE)
         solver.step(q, q)
         return q.numpy()
+
+    def gripper_pose(self, q: np.ndarray) -> tuple[np.ndarray, Rotation]:
+        """The gripper's origin, (n, 3), and rotation at each pose of q,
+        (n, joints), n at most batch."""
+        body_q = self.body_poses(q)[:, self.gripper]
+        return body_q[:, :3], Rotation.from_quat(body_q[:, 3:7])
+
+    def check_pose(
+        self,
+        point: np.ndarray,
+        targets: np.ndarray,
+        rotations: np.ndarray,
+        q: np.ndarray,
+    ) -> np.ndarray:
+        """Whether each pose puts point, (3,) in the gripper's frame, within
+        IK_TOLERANCE of its target with the gripper within ROTATION_TOLERANCE
+        of its rotation, within the joint limits."""
+        origin, rotation = self.gripper_pose(q)
+        reached = (
+            np.linalg.norm(origin + rotation.apply(point) - targets, axis=-1)
+            < IK_TOLERANCE
+        )
+        turned = (rotation.inv() * Rotation.from_quat(rotations)).magnitude()
+        within = np.all(
+            (q >= self.lower - FLOAT_TOLERANCE) & (q <= self.upper + FLOAT_TOLERANCE),
+            axis=-1,
+        )
+        return reached & (turned < ROTATION_TOLERANCE) & within
 
     def body_poses(self, q: np.ndarray) -> np.ndarray:
         """Every body's pose, (n, bodies, 7) as position and quaternion
