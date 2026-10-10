@@ -11,6 +11,7 @@ episode_rng(--seed, environment, episode); one control step holding the arm
 at rest then renders it. The file holds the frames (frames, uint8), each
 tile's face (faces, index into faces()), the pixel its face's center projects
 to (pixels, u right and v down) and its distance from the camera (depth_m).
+--faces lays out one tile of each face in that FACE_SETS set instead.
 src/face_probe.py asks whether pi0.5's vision encoder tells the faces apart
 there.
 """
@@ -21,6 +22,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from env.mahjong.tasks.reach.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session
 
 
@@ -34,6 +36,7 @@ def main() -> None:
     parser.add_argument("--num-tiles", type=int, default=17)
     parser.add_argument("--num-envs", type=int, default=32)
     parser.add_argument("--resets", type=int, default=20)
+    parser.add_argument("--faces", choices=FACE_SETS, default=None)
     parser.add_argument("--seed", type=int, default=3_000_000)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
@@ -54,6 +57,7 @@ def main() -> None:
             physics=args.physics,
             device=args.device,
             seed=args.seed,
+            faces=args.faces,
         )
         env = ManagerBasedRLEnv(cfg)
         term = episode_term(env)
