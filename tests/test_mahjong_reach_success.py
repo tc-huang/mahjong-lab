@@ -4,7 +4,6 @@ import pytest
 import torch
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tasks.reach.success import face_corners, judge, over_faces
@@ -14,7 +13,6 @@ SIZE = read_layout().tile_size
 W, H, T = SIZE
 TARGET = (0.0, 0.0, T / 2)
 DECOY = (0.1, 0.0, T / 2)
-STILL = [0.0] * len(SO101_JOINTS)
 
 
 def rot(*euler: tuple[str, float]) -> torch.Tensor:
@@ -38,9 +36,9 @@ def tip_on(center, dx=0.0, dy=0.0, up=0.005):
     return torch.tensor([[x + dx, y + dy, z + T / 2 + up]])
 
 
-def run(tip, steps, laid=None, now=None, joint_vel=STILL):
-    """The verdict after holding tip and joint_vel for steps, the tiles laid
-    at laid and now at now."""
+def run(tip, steps, laid=None, now=None):
+    """The verdict after holding tip for steps, the tiles laid at laid and
+    now at now."""
     laid = laid or ((TARGET, None), (DECOY, None))
     now = now or laid
     laid_pos, laid_rot = tiles(*laid)
@@ -55,7 +53,6 @@ def run(tip, steps, laid=None, now=None, joint_vel=STILL):
             tile_pos=pos,
             tile_rot=rots,
             laid_corners=face_corners(laid_pos, laid_rot, SIZE),
-            joint_vel=torch.tensor([joint_vel]),
         )
         held = verdict.held_steps
     return verdict
@@ -70,7 +67,7 @@ def test_dwell_is_a_second_of_control_steps():
     assert SPEC.dwell_steps == 30
 
 
-def test_still_over_the_target_for_the_dwell_succeeds():
+def test_over_the_target_for_the_dwell_succeeds():
     assert not run(tip_on(TARGET), SPEC.dwell_steps - 1).success
     verdict = run(tip_on(TARGET), SPEC.dwell_steps)
 
@@ -114,14 +111,24 @@ def test_height_is_along_the_tiles_own_z():
     assert not over(tip_on(TARGET, dy=H / 2 * 0.9, up=0.0), (TARGET, tilted))
 
 
-@pytest.mark.parametrize("joint", ["elbow_flex", "gripper"])
-def test_a_moving_joint_restarts_the_dwell(joint):
-    joint_vel = STILL.copy()
-    joint_vel[SO101_JOINTS.index(joint)] = -SPEC.max_joint_speed_rad_s * 1.01
-    verdict = run(tip_on(TARGET), SPEC.dwell_steps, joint_vel=joint_vel)
+def test_leaving_the_face_restarts_the_dwell():
+    pos, rots = tiles((TARGET, None), (DECOY, None))
+    held = torch.zeros(1, 2, dtype=torch.long)
+    path = [tip_on(TARGET)] * (SPEC.dwell_steps - 1) + [tip_on(TARGET, dx=W)]
+    for tip in path + [tip_on(TARGET)]:
+        verdict = judge(
+            SPEC,
+            SIZE,
+            held_steps=held,
+            tip=tip,
+            tile_pos=pos,
+            tile_rot=rots,
+            laid_corners=face_corners(pos, rots, SIZE),
+        )
+        held = verdict.held_steps
 
     assert not verdict.success
-    assert (verdict.held_steps == 0).all()
+    assert verdict.held_steps.tolist() == [[1, 0]]
 
 
 def test_dwelling_over_another_tile_fails():
@@ -162,7 +169,6 @@ def test_environments_are_judged_apart():
         tile_pos=pos,
         tile_rot=rots,
         laid_corners=face_corners(pos, rots, SIZE),
-        joint_vel=torch.zeros(2, len(SO101_JOINTS)),
     )
 
     assert verdict.success.tolist() == [True, False]

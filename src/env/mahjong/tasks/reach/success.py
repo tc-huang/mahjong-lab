@@ -17,15 +17,15 @@ from env.mahjong.tasks.reach.spec import ReachSpec
 @dataclass(frozen=True)
 class Verdict:
     held_steps: torch.Tensor
-    """(envs, tiles) int: control steps in a row the tip has stayed still
-    over each tile's face; the next step's input."""
+    """(envs, tiles) int: control steps in a row the tip has stayed over
+    each tile's face; the next step's input."""
     success: torch.Tensor
-    """(envs,) bool: still over the target for dwell_steps, and no failure."""
+    """(envs,) bool: over the target for dwell_steps, and no failure."""
     pushed: torch.Tensor
     """(envs,) bool: a corner of a face moved farther than
     max_corner_shift_m from where it was laid."""
     wrong_tile: torch.Tensor
-    """(envs,) bool: still over another tile for dwell_steps."""
+    """(envs,) bool: over another tile for dwell_steps."""
 
     @property
     def failure(self) -> torch.Tensor:
@@ -72,7 +72,6 @@ def judge(
     tile_pos: torch.Tensor,
     tile_rot: torch.Tensor,
     laid_corners: torch.Tensor,
-    joint_vel: torch.Tensor,
 ) -> Verdict:
     """One control step's verdict.
 
@@ -83,11 +82,9 @@ def judge(
         tile_rot: (envs, tiles, 3, 3), the tiles' rotations.
         laid_corners: (envs, tiles, 4, 3), face_corners once the laid
             tiles have settled.
-        joint_vel: (envs, 6), every joint's, the gripper's too [rad/s].
     """
-    still = (joint_vel.abs() <= spec.max_joint_speed_rad_s).all(dim=1)
     holding = over_faces(tip, tile_pos, tile_rot, tile_size, spec.height_band_m)
-    held_steps = torch.where(holding & still[:, None], held_steps + 1, 0)
+    held_steps = torch.where(holding, held_steps + 1, 0)
     dwelt = held_steps >= spec.dwell_steps
     shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
     pushed = (shift > spec.max_corner_shift_m).flatten(1).any(dim=1)

@@ -3,12 +3,8 @@
 Where each default comes from: src/env/mahjong/README_zh_hant.md, "參數來源".
 """
 
-import math
 from dataclasses import dataclass
 
-ENCODER_COUNTS = 4096
-"""Counts per turn of the STS3215's encoder: LeRobot 0.6.1's
-MODEL_RESOLUTION["sts3215"]."""
 CONTROL_HZ = 30
 """LeRobot's default fps, at which it records and runs policies."""
 MAX_TILES = 17
@@ -43,13 +39,13 @@ class ReachSpec:
     contact sink a little."""
     max_corner_shift_m: float = 0.001
     """How far a corner of a tile's face may move from where it was laid."""
-    max_joint_speed_rad_s: float = 2 * math.pi / ENCODER_COUNTS * CONTROL_HZ
-    """A joint, the gripper's too, at most this fast counts as still: one
-    encoder count per control step, the least motion the real arm
-    registers."""
     dwell_s: float = 1.0
-    """How long the tip has to stay over the target, still, to succeed."""
-    episode_length_s: float = 30.0
+    """How long the tip has to stay over the target to succeed. Staying
+    within the face and the height band that long is what counts as
+    stopping; how fast the joints turn is not judged."""
+    episode_length_s: float = 10.0
+    """A policy that finds the target settles within about 2 s (pi0.5 on
+    Reach7V0Faces); the scripted demonstrations end within about 3 s."""
     faces: tuple[str, ...] | None = None
     """The faces laid out, the target's and the decoys'; None is all 42."""
 

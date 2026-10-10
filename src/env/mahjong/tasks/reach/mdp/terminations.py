@@ -8,7 +8,6 @@ import torch
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
-from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import reach_spec
 from env.mahjong.tasks.reach.success import judge
@@ -34,9 +33,7 @@ class reach_outcome(ManagerTermBase):
         super().__init__(cfg, env)
         self.spec = reach_spec(env.cfg.num_tiles, env.cfg.faces)
         self.layout = read_layout()
-        self.robot = SceneEntityCfg(
-            "robot", joint_names=list(SO101_JOINTS), body_names=[GRIPPER]
-        )
+        self.robot = SceneEntityCfg("robot", body_names=[GRIPPER])
         self.robot.resolve(env.scene)
         self.tip = torch.tensor(self.layout.fixed_jaw_tip_in_gripper, device=env.device)
         self.held = torch.zeros(
@@ -68,7 +65,6 @@ class reach_outcome(ManagerTermBase):
             tile_pos=tile_pos,
             tile_rot=matrix_from_quat(tile_quat),
             laid_corners=episode.laid_corners,
-            joint_vel=robot.data.joint_vel.torch[:, self.robot.joint_ids],
         )
         self.held = verdict.held_steps
         return getattr(verdict, outcome)

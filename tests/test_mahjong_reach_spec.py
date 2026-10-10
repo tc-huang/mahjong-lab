@@ -1,15 +1,6 @@
-import math
-
 import pytest
 
 from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.spec import ReachSpec
-
-
-def test_still_is_one_encoder_count_per_control_step():
-    assert ReachSpec(num_tiles=1).max_joint_speed_rad_s == pytest.approx(
-        2 * math.pi / 4096 * 30
-    )
 
 
 @pytest.mark.parametrize(
