@@ -1270,6 +1270,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正範圍的中點。模擬�
 
 - `scripts/real/so_follower_zero_pose.py`：從模擬手臂的 USD 印出零點姿勢、各關節的正方向與範圍。
 - `scripts/real/so_follower_home.py`：取代 `lerobot-calibrate`，歸零、檢查方向與限位，把校正寫進馬達並存成 LeRobot 的校正檔。`--leader` 改校正 leader。不會覆蓋已存在的 `--id`。
+- `scripts/real/so_follower_read.py`：關閉扭力後持續印出各關節的角度，不送任何目標，手臂只會被手移動；也比對馬達裡的校正和校正檔是否一致。
 - 兩個腳本都依 PEP 723 標頭用 `uv run` 執行。
 - `~/.cache/huggingface/lerobot/calibration/robots/so_follower/<id>.json`：LeRobot 的校正檔；leader 的在 `teleoperators/so_leader/`。
 
@@ -1303,7 +1304,13 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正範圍的中點。模擬�
 
 3. 看輸出：出現 `note:` 時照它把 `build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建；最後列出 `reversed:` 時，那些關節的轉向和模擬相反，腳本以 1 結束，校正檔仍會寫出。
 4. 之後連手臂都用 `--robot.id=so100_sim`（`hold_pose.py` 是 `--id so100_sim`）。
-5. 用 [4.2 相機對照](#42-相機對照)驗證：讓手臂停在資料集的幾幀，看實機手臂和模擬手臂疊不疊得上。
+5. 只讀檢查：把手臂放回治具，每個關節應讀到約 0°、夾爪約 0；再扶著手臂把各關節往正方向轉，讀數要變大。
+
+   ```sh
+   uv run scripts/real/so_follower_read.py --port <port> --id so100_sim
+   ```
+
+6. 用 [4.2 相機對照](#42-相機對照)驗證：讓手臂停在資料集的幾幀，看實機手臂和模擬手臂疊不疊得上。
 
 leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資料才會和模擬的角度一致。零點治具是照 follower 的固定夾爪設計的，leader 末端是握把，治具和握把的零點都還沒驗證過。
 
