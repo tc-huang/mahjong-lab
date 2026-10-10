@@ -26,6 +26,12 @@ set in FACE_SETS, whose task lays out one tile of each of its faces.
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
 
+--full-length drops the success termination, so an episode runs to the time
+limit unless it pushes a tile or dwells on another: a policy that settles on
+the target and then drifts off shows in its point_sequence. is_success is
+then whether the tip has held over the target's face for the task's dwell
+so far.
+
 render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
@@ -123,6 +129,7 @@ class ReachVectorEnv:
         self.half_thickness = layout.tile_size[2] / 2
         self.half_face = (layout.tile_size[0] / 2, layout.tile_size[1] / 2)
         self.band = self.term.spec.height_band_m
+        self.dwell_steps = self.term.spec.dwell_steps
         tiles = env.scene["tiles"]
         self.body_face = [name.rsplit("_", 1)[0] for name in tiles.body_names]
         # Episode indices per environment whose target is its face.
@@ -272,7 +279,6 @@ class ReachVectorEnv:
         manager = self.env.termination_manager
         terminated = terminated.cpu().numpy().astype(bool)
         truncated = truncated.cpu().numpy().astype(bool)
-        success = manager.get_term("success").cpu().numpy().astype(bool)
         done = terminated | truncated
         self.elapsed += 1
         # Isaac Lab has already reset the environments that ended, so their
@@ -293,6 +299,10 @@ class ReachVectorEnv:
             if len(self.run[e]) > len(self.best_run[e]):
                 self.best_run[e] = self.run[e]
         self._point(metrics, going)
+        if "success" in manager.active_terms:
+            success = manager.get_term("success").cpu().numpy().astype(bool)
+        else:
+            success = np.array([len(run) >= self.dwell_steps for run in self.best_run])
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
         self.active &= ~done
@@ -463,6 +473,7 @@ def main() -> None:
     )
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
+    parser.add_argument("--full-length", action="store_true")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -505,6 +516,8 @@ def main() -> None:
             seed=args.seed,
             faces=args.faces,
         )
+        if args.full_length:
+            cfg.terminations.success = None
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             served = ReachVectorEnv(
                 env,

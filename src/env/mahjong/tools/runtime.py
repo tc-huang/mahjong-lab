@@ -83,11 +83,13 @@ OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
 
 
 def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:
-    """How env_index's episode, which ended this step, ended."""
+    """How env_index's episode, which ended this step, ended, by the terms
+    the env has."""
+    manager = env.termination_manager
     return next(
         name
         for name in OUTCOMES
-        if bool(env.termination_manager.get_term(name)[env_index])
+        if name in manager.active_terms and bool(manager.get_term(name)[env_index])
     )
 
 
