@@ -7,15 +7,16 @@
 
 ## 狀態
 
-| 項目                                  | 狀態                                                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                               |
-| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                            |
-| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                            |
-| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果) |
-| 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](#錄製)                                              |
-| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                             |
-| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                           |
+| 項目                                  | 狀態                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                                |
+| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                             |
+| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                             |
+| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果)  |
+| 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](#錄製)                                               |
+| 托盤 task                             | 第 31 到 36 階段：Tray7TwosFaces 的 task 與 scripted policy，PhysX 上 128/128；錄製還沒接上，見[托盤 task](#托盤-task夾取) |
+| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                              |
+| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                            |
 
 ## 使用方式
 
@@ -59,6 +60,8 @@ obs, extras = env.reset()
 | Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
 | 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                     | Isaac Lab     |
 | 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)                                                                                     | Isaac Lab     |
+| 驗證夾取搆得到的範圍 | `python -m env.mahjong.tools.check_grasp`，約 5 分鐘；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量                                                | Isaac Lab     |
+| 托盤 task 驗收       | `python -m env.mahjong.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                           | Isaac Lab     |
 
 ### 測試
 
@@ -78,7 +81,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 | 項目                 | 決定                                                                                                           |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Task                 | 只做 Reach；托盤、立牌、牌架之後再照同一套架構搬過來                                                           |
+| Task                 | Reach，以及放進托盤的[托盤 task](#托盤-task夾取)；立牌、牌架之後再照同一套架構搬過來                           |
 | 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`） |
 | Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                           |
 | Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                        |
@@ -349,6 +352,102 @@ v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手
 | 實機支架     | `front_cam` 的支架在墊子遠端外、正對手臂，模擬裡是空的；`layout.json` 的 `cameras.front_cam.stand` 記著它：照 v0 的支架模型，桿子截面 1.5 cm、立在 C920 模型的螺孔下（鏡頭後約 3.05 cm），底座 7 cm 見方，C920 機身照模型的外框。`tools/check_stand.py` 把目標擺在擺牌規則允許的最遠處（中線與兩側每 2 cm、yaw 每 30°），從休息姿勢在兩種高度的兩端各規劃一次，每次換 16 個 IK 起點的 seed：IK 的起點決定手臂的構形，同一個目標在中線上，16 個 seed 讓桿子的空隙從 16.5 到 37.8 mm 不等。2026-10-08 共 4,992 條規劃，最近是腕部相機座離桿子 16.5 mm（目標在中線、x = 0.094 m，seed 4），機身 54.5 mm、底座 60.6 mm。鏡頭原本在墊子遠端外 9 mm 時會穿進桿子 3.3 mm，見[front_cam 取景](#front_cam-取景)。量的是規劃的姿勢，不含伺服下垂與追蹤誤差，門檻 1 cm 留給它們；實機也要確認 |
 | 實機靜態下垂 | 上面的下垂量都是在模擬裡量的，實機沒有直接量過；`hold_pose.py` 用回授修正，量不到。做法：幾個懸停姿勢送固定目標、不做回授修正，從角度較大和較小的一側各接近一次，各維持 2 s，和 `feedforward.py` 的 g(q) / kp 比；兩側的平均看重力模型準不準，兩側的差看摩擦。為什麼要量見 [第一次實機測試的 5.6](../../../experiments/mahjong/v1_pi05_real_first_test_zh_hant.md#56-下垂怎麼產生)                                                                                                                                                                                                                                                                                                                                                                                                 |
 
+## 托盤 task（夾取）
+
+依指令從墊子上夾起指定的牌，放進手臂和墊子之間的方形托盤凹槽。先只做 7 張牌、twos 牌面，和 Reach 的 `reach07_twos` 實驗對齊。實作在 `tasks/tray/`，擺牌、觀測、起始姿勢沿用 Reach。2026-10-11 在雲端 PhysX 上，scripted policy 128 個回合全部成功，見[托盤的驗收結果](#托盤的驗收結果)。
+
+### 托盤的定義
+
+| 項目    | 決定                                                                                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task ID | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                                |
+| 指令    | `Pick up the {name} tile and place it in the tray.`，擁有者指定                                                                                                  |
+| 時限    | 20 s，沿用 v0 TrayRect；scripted demo 實際 6.9 到 8.6 s，之後可以像 Reach 一樣縮短                                                                               |
+| 抓法    | 從正上方夾住牌的 22 mm 寬邊（牌的 x），夾爪 yaw 跟著牌，兩個方向都可以；指尖在牌底上方 7.4 mm（v0 的 2.4 mm 加 `POCKET_GRASP_RAISE` 5 mm，越過凹槽指槽的 ledge） |
+| 觀測    | 和 Reach 相同：六個關節、`front_cam`、`gripper_cam`、目標牌面編號                                                                                                |
+
+### 托盤的成功與失敗
+
+| 條件     | 內容                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 牌在手中 | 目標牌中心離夾取點不到 11 mm（半個牌寬）；夾取點在夾爪座標系的位置由 `check_grasp.py` 寫進 `grasp.json`，env 不必 import Newton |
+| 放好     | 照 v0 的 `tile_seated`：牌底四角都在凹槽輪廓內（容許 0.5 mm）、中心高度誤差不超過 1 mm、傾斜不超過 5°                           |
+| 成功     | 放好而且不在手中，連續 1 s。比 v0 多「不在手中」：放進托盤指的是放手，夾著牌停在凹槽裡不算                                      |
+| 推動     | 干擾牌的四角位移超過 1 mm；目標牌本來就會被夾走，不算                                                                           |
+| 掉落     | 目標牌抬起過（中心比擺下時高 10 mm 以上，小於一張牌厚，掉在別張牌上也算）之後，不在手中、也不在凹槽輪廓內，連續 1 s             |
+| 逾時     | 20 s 內沒有成功或失敗                                                                                                           |
+
+### 托盤
+
+v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固定不動，由 `scripts/mahjong/scene/tray.py` 包成 `tray.usda`，只有托盤 task 生成，Reach 的場景與畫面不變。
+
+| 項目           | 決定                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 位置           | 手臂和墊子之間，+y 側（手臂的左邊）和墊子的邊對齊，離墊子近端 1 cm，擁有者指定；`front_cam` 看得到整個托盤，離畫面上緣 22 px |
+| 為什麼不在中線 | 中線上時，休息姿勢的夾爪從鏡頭前方垂在凹槽正上方，擋住凹槽                                                                   |
+| 顏色           | 黑色 PLA，放在白色 PP 底板上，輪廓清楚；凹槽在托盤裡是黑對黑，Newton 的平光渲染下較暗，邊緣看得出                            |
+| 摩擦           | 拿掉 v0 托盤的 PLA 材質，和牌、夾爪一樣用引擎預設值                                                                          |
+| 凹槽底下       | 和墊子一樣墊一個 5 cm 的隱形 collider；它擋不住 MuJoCo-Warp 的下沉，見[托盤的限制](#托盤的限制)                              |
+
+### 托盤的擺牌
+
+沿用 Reach 的 `Sampler`，加上目標牌的淨空區（`sampling.Clearance`）；不給的時候 Reach 的抽樣不變（5 種設定、1,500 個回合逐一相同）。
+
+| 項目         | 決定                                                                                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 目標的範圍   | 四角都在離 shoulder_pan 軸 0.2298 m 內（`TraySpec.target_radius_m`）：PhysX 驗收時的範圍。`grasp.json` 實測的夾取半徑 0.2439 m 更大，但這 1.4 cm 還沒在 PhysX 上跑過，擁有者選擇先取兩者的較小值                                                                   |
+| 淨空區       | 兩個矩形的聯集，每邊再加 5 mm（擁有者指定）：夾取時手臂低於牌頂的 collider 在牌的座標系裡佔的範圍（`grasp.json`，沿牌的 x 34.9 mm、y 6.2 mm），以及目標牌閉合時沿 x 往兩邊各橫移 4 mm 掃過的範圍。干擾牌和托盤都不能進來；夾爪是垂直下降的，比牌頂高的部分只會更高 |
+| 為什麼算橫移 | 閉合時只有活動爪動，把牌推向固定爪（v0 留的 4 mm 間隙，PhysX 實測 3.3 mm）。第一版只算夾爪的投影，沿牌的 y 只有 6.2 mm，比牌的半長 14.5 mm 短，干擾牌可以貼著目標牌的短邊；PhysX 上 128 個回合有 3 個在閉合時帶動貼著的干擾牌超過 1 mm。加上橫移後 128 個全部成功  |
+| 托盤         | 夾取時指尖離底板 14.4 mm，托盤頂 16 mm，張開的夾爪會撞到托盤，所以托盤也在淨空區外                                                                                                                                                                                 |
+
+### 夾取搆得到的範圍
+
+`tools/check_grasp.py` 量，寫進 `grasp.json`。手指朝下時夾爪 yaw 約等於 `shoulder_pan` 角加 `wrist_roll`；兩爪可以反過來夾，所以只要徑向方向前後各 90° 內的夾爪 yaw 都夾得到，任何牌的 yaw 都夾得到，`wrist_roll` 也離 ±150° 的限制至少 55°（實測 `wrist_roll` ≈ yaw 偏移 + 3°）。
+
+- 格點只取牌中心可能在的位置（離墊子每條邊至少半個牌寬），每 15° 一個 yaw；解夾取姿勢，再從夾取點每 1 mm 往上解到 4 cm，整條都成立才算。
+- 同一點常有好幾種構形，有些構形的 `wrist_flex` 卡在 95° 的限制上，往上抬就超出。所以先從相鄰格點沿用成功的構形，最後再像 policy 一樣用 128 個隨機起點搜，任何一種構形抬得起來就算。
+- 格點 5 mm，一次約 5 分鐘（1 mm 約 2 小時）；取最近的失敗點再退一格，最多少算 5 mm。
+- 也檢查托盤：牌長邊沿凹槽長軸、兩個方向，從凹槽上方 2.5 cm 垂直放下都解得出。Newton 上牌在手中只轉 0.08°，所以只算方正夾住的情況。
+
+2026-10-11 的結果：0.24 m 內每個格點、每個 yaw 都夾得到，0.24 到 0.26 m 是邊界（230 點有 125 點失敗），0.26 m 以外都夾不到；半徑 0.2439 m。比尖點搆得到的 0.3196 m 小，所以目標牌只擺在墊子靠手臂的大約一半，干擾牌照舊擺滿整塊墊子；要再遠，就得允許斜著夾。
+
+**IK 卡住的問題。** 量測一開始在 0.24 m 內零星有點夾不到，周圍都成功、單獨算又夾得到。查到最後是 Newton 1.6.0 的 IK：姿態殘差先算 `v_norm = sqrt(...)` 再算 `atan2(v_norm, …)`，姿態剛好完全對準時 `sqrt` 在零點的導數無限大，自動微分的 Jacobian 變成 NaN，之後同一次求解的每一步都被拒絕，關節就停在原地。逐毫米往上解路徑時，起點的姿態剛好完全對準，就會卡住；約每一萬個格點一次，和距離無關。`ArmKinematics.solve_pose` 改用解析 Jacobian（Newton 的姿態目標有提供）後，零星的失敗全部消失，量測也從 70 分鐘降到 5 分鐘。只約束尖點位置的 IK（Reach 用的）維持自動微分。
+
+### 托盤的 scripted policy
+
+`scripted/tray_policy.py`，沿用 Reach 的 IK、前饋與 min-jerk 時間律，流程與數值照 v0 的 `pick_place`；`scripted/tray_bridge.py` 讀 env 的狀態、分兩次規劃。
+
+| 項目     | 決定                                                                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 夾取     | 張開夾爪（0.35 rad）在關節空間移到牌上方 4 cm → 平均 5 cm/s 垂直下降 → 0.4 s 閉合到 -0.17 rad（以力矩上限夾緊）→ 停 0.2 s → 垂直抬 4 cm → 停 0.3 s                                                   |
+| 放牌     | 抬起後依牌在手中的實際位置重新規劃（v0 的做法，閉合時牌被推向固定爪）→ 移到凹槽上方 2.5 cm → 垂直下降到放好的高度再低 1.5 mm → 停 0.2 s → 0.3 s 張到 0.13 rad → 停 0.3 s → 垂直退回                  |
+| 選姿勢   | 兩個夾爪方向的所有解裡，先排除垂直路徑不可行的，再優先腕部相機朝外（v0：朝內時在托盤上方撞到肩部外殼），再選關節空間最近的。探測時只取第一個解，曾選到 `wrist_roll` -145° 的解，路徑走一步就超出限制 |
+| 姿態 IK  | `ArmKinematics.solve_pose`：Newton IK 加姿態目標、解析 Jacobian；姿態容差是讓離夾爪原點 0.1 m 的尖點移動 0.1 mm 的角度                                                                               |
+| 亂數     | 夾取與放牌依序用同一條 policy 亂數流（和 Reach 相同的 spawn key），同一個 seed 可以重現                                                                                                              |
+| 驗收工具 | `tools/run_tray.py`：回合怎麼結束、抬升高度、牌在手中的位置、失敗回合當時在哪一段與被推動的牌；Newton 上加 `--pick-only` 只判定夾起                                                                  |
+
+### 托盤的驗收結果
+
+**PhysX**：2026-10-11 在 RunPod 的 A40 上（`CLUSTER=isaaclab-tray skypilot/isaaclab/lab.sh`），`run_tray.py --envs 16 --episodes 4`：
+
+| 設定                    | 結果          | 成功花的時間 | 抬升            | 牌在手中，對規劃的夾取點（x / y / z） |
+| ----------------------- | ------------- | ------------ | --------------- | ------------------------------------- |
+| 淨空區只算夾爪，不偏移  | 62/64，推動 2 | 6.9 到 8.5 s | 38.8 到 39.6 mm | -3.4 / ±0.8 / -0.7 到 -0.1 mm         |
+| 淨空區只算夾爪，5° 偏移 | 63/64，推動 1 | 6.9 到 8.6 s | 38.8 到 39.8 mm | -3.4 / ±0.6 / -0.7 到 +0.2 mm         |
+| 加上橫移，不偏移        | 64/64         | 6.9 到 8.5 s | 38.8 到 39.7 mm | -3.4 / ±0.6 / -0.6 到 +0.2 mm         |
+| 加上橫移，5° 偏移       | 64/64         | 6.9 到 8.6 s | 38.9 到 39.8 mm | -3.4 / ±0.6 / -0.7 到 +0.2 mm         |
+
+- 3 次推動都在閉合那一段，被推動的干擾牌貼著目標牌的短邊或角；加上橫移後消失，見[托盤的擺牌](#托盤的擺牌)。
+- `pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`：232 個通過；失敗的 3 個中，entry point 的測試是雲端沒有安裝 `env` 套件（裝上後通過），另外 2 個是托盤 env 測試的 tensor 沒放到 GPU 上（修正後通過）。
+- 開機約 1.5 小時，依過去的費率約 0.8 美元。
+- 這批驗收時 IK 還是自動微分；改成解析 Jacobian 後，PhysX 上還沒重跑。規劃的姿勢在同樣的容差內，Newton 上的規劃測試與夾起驗證照舊通過。
+
+**Newton**：本機 Docker（CPU），`run_tray.py --envs 4 --episodes 2 --pick-only`：8 個都夾起，抬升 40.8 到 42.3 mm，牌在手中 x 偏 -5.2 mm（MuJoCo-Warp 的接觸穿透比 PhysX 多約 2 mm）；放牌照預期失敗，見下面的限制。
+
+### 托盤的限制
+
+**Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。和 v0 notes（[2026-10-01-sts3215-and-mjwarp.md](../lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) 第 2 節）記錄、尚未解決的 MuJoCo-Warp 問題相同：直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。
+
 ## 錄製
 
 用 scripted policy 錄示範資料，每個 N 一個 LeRobot 資料集。LeRobot 0.6.1 要求 `torch<2.12.0`、`numpy<2.3.0`，Isaac Lab 的環境是 torch 2.12.0、numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
@@ -428,10 +527,12 @@ assets/scenes/mahjong/                 # generated, do not edit by hand
   tiles/<face>.usda                    # 42 faces, box colliders, no friction of their own
   layout.json                          # arm pose and servo, jaw tip, pan axis, pad, tray zone, parking slots, cameras
   reach.json                           # the radius the jaw tip reaches, measured by check_reach.py
+  grasp.json                           # where a top-down grasp lifts a tile, and the room it needs, by check_grasp.py
+  tray.usda                            # v0's rect pocket tray, no friction of its own, spawned by the tray task only
 scripts/mahjong/
   build_scene.py                       # PEP 723, usd-core: writes assets/scenes/mahjong
   check_scene.py                       # checks what build_scene.py wrote
-  scene/                               # usd, light_box, arm, pad, front_camera, parking, tiles
+  scene/                               # usd, light_box, arm, pad, front_camera, parking, tiles, tray
 src/env/mahjong/
   assets/
     __init__.py                        # MAHJONG_ASSETS_DIR, SO101_JOINTS, SO101_REST_DEG
@@ -442,13 +543,16 @@ src/env/mahjong/
   scene_cfg.py                         # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
-    kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
+    kinematics.py                      # Newton IK for the jaw tip, or a gripper point with the gripper turned
+    grasp.py                           # where a top-down grasp holds a tile in the gripper's frame
     feedforward.py                     # servo goals that add the planned move's inverse dynamics and friction back
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
     reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
     bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
     rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
+    tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
+    tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans, its rollout
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -469,9 +573,19 @@ src/env/mahjong/
         so101/
           __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
           joint_pos_env_cfg.py         # absolute joint position actions, a config class per N
+    tray/
+      spec.py                          # pure: TraySpec
+      sampling.py                      # pure: the reach sampler with room kept around the target
+      success.py                       # pure torch: seated in the pocket out of the hand, pushed, dropped
+      instruction.py                   # pure: "Pick up the {name} tile and place it in the tray."
+      tray_env_cfg.py                  # Isaac Lab: the reach task's scene with the tray, its terminations
+      mdp/                             # lay_out with the tray's sampler, tray_outcome
+      config/so101/                    # gym.register Mahjong-Tray7TwosFaces-SO101-v1
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
+    check_grasp.py                     # Isaac Lab env: measures and checks grasp.json
+    run_tray.py                        # acceptance: the tray policy's episodes, its lifts and failures
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for an episode
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
@@ -492,6 +606,10 @@ tests/
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
   test_mahjong_recording.py            # Isaac Lab only: a recorded episode's file
   test_mahjong_record.py               # Isaac Lab only: which chunks a dataset still needs
+  test_mahjong_tray_sampling.py  test_mahjong_tray_success.py  # uv: the tray task's layout and verdicts
+  test_mahjong_grasp_kinematics.py     # Newton only: the turned gripper's IK
+  test_mahjong_tray_plan.py            # Newton only: straight descents, the place over the pocket
+  test_mahjong_tray_env.py             # Isaac Lab only: reset, success, drop, push
   test_isaaclab_to_lerobot.py          # uv: the converter, a 30 Hz file without policy_active among them
 ```
 
@@ -663,6 +781,12 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 28   | `front_cam` 取代 `side_cam`；停用手臂的標記球 | `scripts/mahjong/scene/front_camera.py`（原 `side_camera.py`）、`build_scene.py`、`scene/arm.py`、`check_scene.py`；`layout.py`、`scene_cfg.py`、`reach_env_cfg.py`、`tools/runtime.py` 與測試改名      | 建兩次輸出相同、`check_scene.py`；uv pytest；Docker（Newton）：`test_mahjong_*.py` 165 個全過；渲染一個 Reach17 回合，`images` 是 `front_cam`、`gripper_cam`，兩台都看不到標記球                                                |
 | 29   | `front_cam` 往後 3 cm，讓開手臂               | `scripts/mahjong/scene/front_camera.py`，重建 `env.usda`、`layout.json`                                                                                                                                 | 墊子遠端的目標 312 條規劃，腕部相機座離支架桿子 17.7 mm 以上；`check_scene.py`；uv pytest；Docker（Newton）：`test_mahjong_*.py` 全過                                                                                           |
 | 30   | 支架檢查工具                                  | `tools/check_stand.py`、`test_mahjong_check_stand.py`；支架幾何由 `scene/front_camera.py` 寫進 `layout.json`、`layout.py` 讀出；`ReachPolicy.plan` 從 `reset` 拆出、`ArmKinematics.body_poses`          | Docker（Newton）：`test_mahjong_*.py` 169 個全過；`check_stand` 4,992 條規劃最近 16.5 mm                                                                                                                                        |
+| 31   | 托盤場景                                      | `scripts/mahjong/scene/tray.py`、`layout.json` 的 `tray`、`scene_cfg.tray_cfg`                                                                                                                          | 建兩次輸出相同、`check_scene.py`；Docker（Newton）渲染 `front_cam` 確認看得到、沒被休息姿勢的夾爪擋住                                                                                                                           |
+| 32   | 姿態 IK                                       | `scripted/kinematics.py` 的 `solve_pose`、`check_pose`、`top_down`；`test_mahjong_grasp_kinematics.py`                                                                                                  | Docker（Newton）：新測試與 `check_reach`、Reach 規劃測試照舊                                                                                                                                                                    |
+| 33   | 夾取搆得到的範圍                              | `scripted/grasp.py`、`tools/check_grasp.py`、`grasp.json`；姿態 IK 改用解析 Jacobian                                                                                                                    | Docker（Newton）：0.24 m 內沒有夾不到的格點，半徑 0.2439 m；托盤兩個方向都搆得到                                                                                                                                                |
+| 34   | 托盤的擺牌與判定                              | `tasks/tray/spec.py`、`sampling.py`、`success.py`、`instruction.py`；Reach `Sampler` 的 `Clearance`                                                                                                     | uv pytest；Reach 的抽樣 1,500 個回合逐一相同                                                                                                                                                                                    |
+| 35   | 托盤 task                                     | `tasks/tray/tray_env_cfg.py`、`mdp/`、`config/so101/`；Reach `lay_out` 可覆寫 spec、sampler、指令；`runtime.task_cfg`                                                                                   | Docker（Newton）與 PhysX：註冊、reset、成功、掉落、推動                                                                                                                                                                         |
+| 36   | 托盤的 scripted policy                        | `scripted/tray_policy.py`、`tray_bridge.py`、`tools/run_tray.py`、`test_mahjong_tray_plan.py`                                                                                                           | Newton：`--pick-only` 8/8；PhysX：128/128，`pytest` 全過                                                                                                                                                                        |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
