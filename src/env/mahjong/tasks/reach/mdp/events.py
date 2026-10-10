@@ -17,7 +17,7 @@ from env.mahjong.layout import read_layout, read_reach
 from env.mahjong.scene_cfg import tile_names
 from env.mahjong.tasks.reach.instruction import instruction
 from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import reach_spec
+from env.mahjong.tasks.reach.spec import ReachSpec, reach_spec
 from env.mahjong.tasks.reach.success import face_corners
 
 if TYPE_CHECKING:
@@ -48,15 +48,16 @@ class lay_out(ManagerTermBase):
     count of episodes so far), seed being cfg.seed, or 0 when it is None. env.extras gets "instruction", a sentence per
     environment, and "episode", its (seed, environment, episode) rows.
     Each episode is judged from its start, until whoever runs it sets
-    judged_from.
+    judged_from. Another task lays its tiles out the same way by overriding
+    make_spec, make_sampler and instruction.
     """
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
         super().__init__(cfg, env)
-        self.spec = reach_spec(env.cfg.num_tiles, env.cfg.faces)
+        self.spec = self.make_spec(env)
         self.seed = 0 if env.cfg.seed is None else env.cfg.seed
         self.layout = read_layout()
-        self.sampler = Sampler(self.spec, self.layout, read_reach())
+        self.sampler = self.make_sampler()
         tiles = env.scene["tiles"]
         self.copies: dict[str, list[int]] = {f.id: [] for f in faces()}
         for name in tile_names(self.spec.copies_per_face):
@@ -76,6 +77,15 @@ class lay_out(ManagerTermBase):
         over the target counting only from then: a scripted policy's
         pushes end there."""
         self.instructions = [""] * n
+
+    def make_spec(self, env: ManagerBasedRLEnv) -> ReachSpec:
+        return reach_spec(env.cfg.num_tiles, env.cfg.faces)
+
+    def make_sampler(self) -> Sampler:
+        return Sampler(self.spec, self.layout, read_reach())
+
+    def instruction(self, face_id: str) -> str:
+        return instruction(face_id)
 
     def __call__(self, env: ManagerBasedRLEnv, env_ids: torch.Tensor | slice | None):
         tiles = env.scene["tiles"]
@@ -98,7 +108,7 @@ class lay_out(ManagerTermBase):
                 poses[row, body, :3] += origins[row]
                 poses[row, body, 3:] = quat_from_euler_xyz(0 * yaw, 0 * yaw, yaw)[0]
             self.target_face[env_id] = index(episode.target.face_id)
-            self.instructions[env_id] = instruction(episode.target.face_id)
+            self.instructions[env_id] = self.instruction(episode.target.face_id)
             self.episodes[env_id] += 1
         # On the env's device: PhysX's kernels take no CPU tensor there.
         on_device = ids.to(env.device)

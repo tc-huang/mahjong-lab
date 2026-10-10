@@ -50,3 +50,28 @@ def test_each_face_set_has_a_task_of_one_tile_per_face(faces):
         == f"Mahjong-Reach{num_tiles}{faces.capitalize()}Faces-SO101-v1"
     )
     assert (cfg.num_tiles, cfg.faces) == (num_tiles, faces)
+
+
+def test_the_tray_task_of_the_twos_set_is_registered():
+    from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
+
+    spec = gym.spec(tray_task_id(7, "twos"))
+    module, name = spec.kwargs["env_cfg_entry_point"].split(":")
+
+    assert spec.id == "Mahjong-Tray7TwosFaces-SO101-v1"
+    assert importlib.util.find_spec(module) is not None
+    assert name == "Tray7TwosFacesSO101EnvCfg"
+
+
+def test_the_tray_task_spawns_the_tray_and_ends_as_the_tray_task():
+    pytest.importorskip("isaaclab_tasks")
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
+
+    cfg = load_cfg_from_registry(
+        "Mahjong-Tray7TwosFaces-SO101-v1", "env_cfg_entry_point"
+    )
+
+    assert cfg.num_tiles == 7 and cfg.faces == "twos"
+    assert cfg.scene.tray is not None
+    assert cfg.episode_length_s == 20.0
+    assert {"success", "pushed", "dropped", "time_out"} <= set(vars(cfg.terminations))

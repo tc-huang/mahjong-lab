@@ -1,4 +1,5 @@
-"""Run the reach tasks outside Isaac Lab's CLI, on either physics engine.
+"""Run the reach and tray tasks outside Isaac Lab's CLI, on either physics
+engine.
 
 The engine is a preset of scene_cfg.PhysicsCfg, picked with Isaac Lab's
 resolve_presets as the CLI's physics= does, so the presets keep their own
@@ -50,10 +51,33 @@ def reach_cfg(
     faces: str | None = None,
     start_offset_deg: float = 0.0,
 ):
-    """The task's config on physics, the preset of scene_cfg.PhysicsCfg;
-    faces names a set in FACE_SETS to lay out instead of all 42, and
-    start_offset_deg how far each joint may start from rest."""
-    cfg = load_cfg_from_registry(task_id(num_tiles, faces), "env_cfg_entry_point")
+    """The reach task's config on physics, the preset of
+    scene_cfg.PhysicsCfg; faces names a set in FACE_SETS to lay out instead
+    of all 42, and start_offset_deg how far each joint may start from
+    rest."""
+    return task_cfg(
+        task_id(num_tiles, faces),
+        num_envs=num_envs,
+        physics=physics,
+        device=device,
+        seed=seed,
+        cameras=cameras,
+        start_offset_deg=start_offset_deg,
+    )
+
+
+def task_cfg(
+    task: str,
+    *,
+    num_envs: int,
+    physics: str,
+    device: str,
+    seed: int | None = None,
+    cameras: bool = True,
+    start_offset_deg: float = 0.0,
+):
+    """The registered task's config on physics, as reach_cfg's."""
+    cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
     cfg.sim.device = device
@@ -81,8 +105,8 @@ def make_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
     return ManagerBasedRLEnv(reach_cfg(num_tiles, **kwargs))
 
 
-OUTCOMES = ("success", "pushed", "wrong_tile", "time_out")
-"""The reach tasks' termination terms."""
+OUTCOMES = ("success", "pushed", "wrong_tile", "dropped", "time_out")
+"""The reach and tray tasks' termination terms."""
 
 
 def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:

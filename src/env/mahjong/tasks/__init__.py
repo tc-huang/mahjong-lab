@@ -2,3 +2,4 @@
 point; importing them registers every task with gymnasium."""
 
 from env.mahjong.tasks.reach.config import so101  # noqa: F401
+from env.mahjong.tasks.tray.config import so101 as tray_so101  # noqa: F401
