@@ -19,15 +19,23 @@ is where the camera stands and points. Without it the raw frame is shown.
 its image the other way up from the scene's camera; the intrinsics, measured
 on unrotated frames, are turned with it.
 
-For side_cam, set the scene up as in the reference: the lightbox, pad and
-props stay put across episodes. For gripper_cam, and for the arm in side_cam,
-hold the arm at the reference's joint state with scripts/real/hold_pose.py,
-whose command this prints.
+The lens comes from the v0 lightbox's scene.usda for side_cam and gripper_cam,
+and from the v1 mahjong env.usda for front_cam, unless --usd names another.
+v1's gripper_cam is spawned by Isaac Lab, not in a USD, with the lightbox's
+lens (assets/scenes/mahjong/layout.json, cameras.gripper_cam).
+
+For side_cam and front_cam, set the scene up as in the reference: the
+lightbox, pad and props stay put across episodes. For gripper_cam, and for the
+arm in side_cam or front_cam, hold the arm at the reference's joint state with
+scripts/real/hold_pose.py, whose command this prints.
 
 Usage:
     uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
         --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
         --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
+    uv run scripts/real/compare_camera.py --camera 0 --key front_cam \
+        --intrinsics outputs/camera_calib/front_cam/intrinsics.json \
+        --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 
 Keys: 1 blend, 2 sim edges on the live frame, 3 flicker between the two;
 [ and ] change the blend; g toggles a grid; s saves the live frame, raw and
@@ -51,6 +59,11 @@ from calibrate_camera import HEIGHT, WIDTH, open_camera
 from pxr import Usd, UsdGeom
 
 ROOT = Path(__file__).resolve().parents[2]
+SCENE_USD = {
+    "side_cam": ROOT / "assets/scenes/lightbox/scene.usda",
+    "front_cam": ROOT / "assets/scenes/mahjong/env.usda",
+    "gripper_cam": ROOT / "assets/scenes/lightbox/scene.usda",
+}
 WINDOW = "compare_camera"
 MODES = ("blend", "edges", "flicker")
 FLICKER_HZ = 2.5
@@ -185,22 +198,20 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--camera", type=int, default=0, help="OpenCV camera index")
-    parser.add_argument("--key", choices=("side_cam", "gripper_cam"), required=True)
+    parser.add_argument("--key", choices=tuple(SCENE_USD), required=True)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--episode", type=int, default=0)
     parser.add_argument("--frame", type=int, default=0)
     parser.add_argument("--intrinsics", type=Path, help="calibrate_camera.py output")
     parser.add_argument("--rotate-180", action="store_true")
-    parser.add_argument(
-        "--usd", type=Path, default=ROOT / "assets/scenes/lightbox/scene.usda"
-    )
+    parser.add_argument("--usd", type=Path, help="the scene with the camera's lens")
     parser.add_argument(
         "--snapshots", type=Path, default=ROOT / "outputs/compare_camera"
     )
     args = parser.parse_args()
 
     sim, state, names = reference(args.dataset, args.key, args.episode, args.frame)
-    K_sim = sim_camera_matrix(args.usd, args.key)
+    K_sim = sim_camera_matrix(args.usd or SCENE_USD[args.key], args.key)
     sim_fov = fov_deg(K_sim)
     print(f"sim {args.key}: FOV {sim_fov[0]:.1f} x {sim_fov[1]:.1f} deg")
     remap = None

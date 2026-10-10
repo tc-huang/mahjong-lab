@@ -1353,7 +1353,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 ### 4.2 相機對照
 
-把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [src/env/lightbox 的「對照實機相機」](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。
+把實體的 `side_cam`（v0）、`front_cam`（v1）、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [src/env/lightbox 的「對照實機相機」](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。
 
 **相關檔案**
 
@@ -1387,6 +1387,14 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
    uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
      --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
+   ```
+
+4. v1 的 `front_cam`：照 `assets/scenes/mahjong/layout.json` 的 `cameras.front_cam.placement_in_box` 擺好 C920 和支架，泡棉墊照 `pad` 擺，再和 v1 資料集的第 0 幀比對；手臂在休息姿勢，畫面上方只露出夾爪。鏡頭讀自 `assets/scenes/mahjong/env.usda`。墊子靠鏡頭的兩個角離畫面左右邊只有約 5 px，擺歪就會被切掉。`gripper_cam` 照步驟 3 比對，資料集換成 v1 的；v1 的 `gripper_cam` 和 v0 是同一顆鏡頭。
+
+   ```sh
+   uv run scripts/real/compare_camera.py --camera 0 --key front_cam \
+     --intrinsics outputs/camera_calib/front_cam/intrinsics.json \
+     --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
    ```
 
 ### 4.3 AR 預覽（實驗中）
