@@ -1359,6 +1359,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 - `scripts/real/calibrate_camera.py`：在 640 × 480 下校正 webcam 的內參，依 OpenCV 的 Python 校正教學。依 PEP 723 標頭用 `uv run` 執行。
 - `scripts/real/compare_camera.py`：把 webcam 即時畫面透過場景的鏡頭重新映射，疊在資料集同一台相機的畫面上。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/real/locate_front_cam.py`：用平放在墊子上的 A4 棋盤，以 `solvePnP` 算出實機 `front_cam` 的位置與朝向，印出要怎麼移動、轉動才會和模擬一致，並在畫面上畫出角點與墊子應在的位置。依 PEP 723 標頭用 `uv run` 執行。
 - `scripts/real/hold_pose.py`：讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位。依 PEP 723 標頭用 `uv run` 執行。還沒在實體手臂上跑過。
 
 **指令**
@@ -1396,6 +1397,16 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
      --intrinsics outputs/camera_calib/front_cam/intrinsics.json \
      --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
    ```
+
+5. v1 的 `front_cam` 用棋盤量化：把[相機內參校正](#相機內參校正)的 A4 棋盤平放在墊子上，四邊對齊墊子，長邊橫過畫面。印表機沒有以 100 % 列印時，格子和白邊不是 PDF 的 20 mm、左右 38.5 mm、上下 25 mm，量實際印出的四邊白邊（從紙邊量到棋盤最外側黑格的邊，左右上下以相機畫面為準，上是靠手臂那邊）傳給 `--margins-mm`，格寬和棋盤位置由它算出。棋盤貼在板子上時，用 `--thickness-mm` 填紙面比墊子高多少。v1 的 `front_cam` 和 v0 的 `side_cam` 是同一台 C920，內參沿用 `side_cam` 的。
+
+   ```sh
+   uv run scripts/real/locate_front_cam.py --camera 0 \
+     --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+     --margins-mm <左> <右> <上> <下>
+   ```
+
+   畫面上綠圈是模擬相機裡角點的位置、綠框是墊子，紅色十字是找到的角點；文字列出角點差幾 px、相機要往哪裡移幾 mm、俯角與水平轉向差幾度。移動相機直到紅色十字落在綠圈上、移動量接近 0。`s` 存下畫面和數字。2026-10-10 用合成畫面驗證：相機偏 8 mm、低 5 mm、俯角多 1.5°、轉 1° 時，算出的移動與角度和真值差 0.2 mm、0.04° 以內。
 
 ### 4.3 AR 預覽（實驗中）
 

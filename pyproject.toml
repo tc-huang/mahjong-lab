@@ -68,6 +68,10 @@ check_untyped_defs = true
 pythonpath = ["src"]
 testpaths = ["tests"]
 
+[tool.typos.default.extend-identifiers]
+# OpenCV's perspective-n-point solver, read as the typo "Pn".
+solvePnP = "solvePnP"
+
 [tool.ruff]
 # Only src/ holds first-party code. Without this, ruff's default src = [".",
 # "src"] also treats gitignored root directories (wandb/, outputs/) as
