@@ -23,6 +23,9 @@ that face, so with a multiple of F environments a batch holds every face
 alike. --first-batch skips that many batches, to resume. --faces names a
 set in FACE_SETS, whose task lays out one tile of each of its faces.
 
+--action-ema smooths the policy's actions before the task takes them, each
+step's target alpha of the new action and the rest the last target's.
+
 render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
@@ -30,7 +33,8 @@ transfer.
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
-over the last second.
+over the last second; the longest it held over the target's face and how
+exactly; and which tile it pointed at, step by step.
 """
 
 import _thread
@@ -62,6 +66,13 @@ CALLS = ("task_description", "task", "_max_episode_steps", "render")
 ATTRS = ("task_description", "task", "_max_episode_steps")
 REPO = Path(__file__).resolve().parents[4]
 EVAL_SEED = 1_000_000
+POINT_ACROSS_MM = 20.0
+POINT_ABOVE_MM = (-5.0, 50.0)
+"""The tip points at the tile nearest it across when it is this close across
+to its center, about half the face's diagonal, and this high above its
+face: which tile the policy chose, however still or exact."""
+SETTLED_STEPS = 15
+"""Steps in a row, 0.5 s, pointing at one tile that count as settling on it."""
 
 
 class ReachVectorEnv:
@@ -74,6 +85,7 @@ class ReachVectorEnv:
         stratify: bool,
         first_batch: int,
         log: Path | None,
+        action_ema: float | None = None,
     ):
         from isaaclab.managers import SceneEntityCfg
 
@@ -92,6 +104,8 @@ class ReachVectorEnv:
         self.stratify = stratify
         self.batch = first_batch
         self.log = log
+        self.action_ema = action_ema
+        self.last_target: torch.Tensor | None = None
         self.fps = CONTROL_HZ
         self.max_steps = int(env.max_episode_length)
         self.joint_names = list(SO101_JOINTS)
@@ -107,6 +121,8 @@ class ReachVectorEnv:
             layout.fixed_jaw_tip_in_gripper, device=self.device
         )
         self.half_thickness = layout.tile_size[2] / 2
+        self.half_face = (layout.tile_size[0] / 2, layout.tile_size[1] / 2)
+        self.band = self.term.spec.height_band_m
         tiles = env.scene["tiles"]
         self.body_face = [name.rsplit("_", 1)[0] for name in tiles.body_names]
         # Episode indices per environment whose target is its face.
@@ -187,13 +203,30 @@ class ReachVectorEnv:
         horizontal = local[..., :2].norm(dim=-1)
         nearest = horizontal.argmin(dim=1)
         rows = torch.arange(self.num_envs, device=self.device)
-        speed = robot.data.joint_vel.torch[:, self.robot.joint_ids].abs().amax(dim=1)
+        joint_speed = robot.data.joint_vel.torch[:, self.robot.joint_ids].abs()
+        speed = joint_speed.amax(dim=1)
+        height = local[:, 0, 2] - self.half_thickness
+        on_face = torch.cat([local[:, 0, :2], height[:, None]], dim=1)
+        over = (
+            (local[:, 0, 0].abs() <= self.half_face[0])
+            & (local[:, 0, 1].abs() <= self.half_face[1])
+            & (height >= self.band[0])
+            & (height <= self.band[1])
+        )
         return {
+            "over": over.cpu().numpy(),
+            # Across the face from its center, and up from it.
+            "on_face_mm": (on_face * 1000).cpu().numpy(),
             "target_mm": (horizontal[:, 0] * 1000).cpu().numpy(),
             "height_mm": ((local[:, 0, 2] - self.half_thickness) * 1000).cpu().numpy(),
             "nearest_slot": nearest.cpu().numpy(),
             "nearest_body": on_pad[rows, nearest].cpu().numpy(),
             "nearest_mm": (horizontal[rows, nearest] * 1000).cpu().numpy(),
+            "nearest_height_mm": (
+                (local[rows, nearest, 2] - self.half_thickness) * 1000
+            )
+            .cpu()
+            .numpy(),
             "speed": speed.cpu().numpy(),
         }
 
@@ -211,15 +244,29 @@ class ReachVectorEnv:
         self.targets = [self.faces[i] for i in self.term.target_face.tolist()]
         self.episode_rows = self.env.extras["episode"].cpu().tolist()
         self.active[:] = True
+        self.last_target = None
         self.elapsed = 0
         self.speeds[:] = 0
         metrics = self._tip_metrics()
         # The tiles' poses update with the first step, so no minimum yet.
         self.diag = dict(metrics, min_target_mm=np.full(self.num_envs, np.inf))
+        self.run: list[list[np.ndarray]] = [[] for _ in range(self.num_envs)]
+        self.best_run: list[list[np.ndarray]] = [[] for _ in range(self.num_envs)]
+        on_pad = self.term.on_pad.cpu().numpy()
+        self.slot_faces = [[self.body_face[b] for b in row] for row in on_pad]
+        self.pointed = np.zeros(on_pad.shape, int)
+        self.point_slot = np.full(self.num_envs, -1)
+        self.point_run = np.zeros(self.num_envs, int)
+        self.point_target_best = np.zeros(self.num_envs, int)
+        self.first_settled = np.full(self.num_envs, -1)
+        self.point_sequence: list[list[list[int]]] = [[] for _ in range(self.num_envs)]
         return self._observe(obs), {}
 
     def step(self, action):
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
+        if self.action_ema is not None and self.last_target is not None:
+            target = self.action_ema * target + (1 - self.action_ema) * self.last_target
+        self.last_target = target
         with torch.inference_mode():
             obs, _, terminated, truncated, _ = self.env.step(target)
         manager = self.env.termination_manager
@@ -238,6 +285,14 @@ class ReachVectorEnv:
             self.diag["min_target_mm"][going], metrics["target_mm"][going]
         )
         self.speeds[self.elapsed % self.fps, going] = metrics["speed"][going]
+        for e in np.flatnonzero(going):
+            if not metrics["over"][e]:
+                self.run[e] = []
+                continue
+            self.run[e].append(metrics["on_face_mm"][e])
+            if len(self.run[e]) > len(self.best_run[e]):
+                self.best_run[e] = self.run[e]
+        self._point(metrics, going)
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
         self.active &= ~done
@@ -248,6 +303,34 @@ class ReachVectorEnv:
             truncated,
             {"is_success": success},
         )
+
+    def _point(self, metrics: dict[str, np.ndarray], going: np.ndarray) -> None:
+        """Count the steps the tip points at each tile, the runs on the
+        target and the first tile it settles on."""
+        low, high = POINT_ABOVE_MM
+        pointing = (
+            (metrics["nearest_mm"] <= POINT_ACROSS_MM)
+            & (metrics["nearest_height_mm"] >= low)
+            & (metrics["nearest_height_mm"] <= high)
+        )
+        slot = np.where(pointing, metrics["nearest_slot"], -1)
+        for e in np.flatnonzero(going):
+            sequence = self.point_sequence[e]
+            if sequence and sequence[-1][0] == slot[e]:
+                sequence[-1][1] += 1
+            else:
+                sequence.append([int(slot[e]), 1])
+            if slot[e] >= 0:
+                self.pointed[e, slot[e]] += 1
+            same = slot[e] >= 0 and slot[e] == self.point_slot[e]
+            self.point_run[e] = self.point_run[e] + 1 if same else int(slot[e] >= 0)
+            self.point_slot[e] = slot[e]
+            if slot[e] == 0:
+                self.point_target_best[e] = max(
+                    self.point_target_best[e], self.point_run[e]
+                )
+            if self.first_settled[e] < 0 and self.point_run[e] >= SETTLED_STEPS:
+                self.first_settled[e] = slot[e]
 
     def _write(self, env_id: int, how: str) -> None:
         target = self.targets[env_id]
@@ -266,11 +349,47 @@ class ReachVectorEnv:
             "nearest_face": nearest,
             "nearest_mm": round(float(self.diag["nearest_mm"][env_id]), 1),
             "max_speed_last_s": round(float(self.speeds[:, env_id].max()), 3),
+            **self._held(env_id),
+            "pointed_steps": {
+                face: int(n)
+                for face, n in zip(self.slot_faces[env_id], self.pointed[env_id])
+                if n
+            },
+            "most_pointed_face": (
+                self.slot_faces[env_id][int(self.pointed[env_id].argmax())]
+                if self.pointed[env_id].any()
+                else None
+            ),
+            "first_settled_face": (
+                self.slot_faces[env_id][int(self.first_settled[env_id])]
+                if self.first_settled[env_id] >= 0
+                else None
+            ),
+            "longest_point_target_steps": int(self.point_target_best[env_id]),
+            # Runs of the tile pointed at, None for none, step by step.
+            "point_sequence": [
+                [self.slot_faces[env_id][slot] if slot >= 0 else None, steps]
+                for slot, steps in self.point_sequence[env_id]
+            ],
         }
         print(f"[serve] {json.dumps(row)}")
         if self.log is not None:
             with self.log.open("a") as f:
                 f.write(json.dumps(row) + "\n")
+
+    def _held(self, env_id: int) -> dict:
+        """The longest run over the target's face: how long, where the tip
+        was on average, and how far it strayed from there."""
+        run = np.asarray(self.best_run[env_id]).reshape(-1, 3)
+        if not len(run):
+            return {"longest_over_steps": 0}
+        mean = run.mean(axis=0)
+        return {
+            "longest_over_steps": len(run),
+            "held_from_center_mm": round(float(np.linalg.norm(mean[:2])), 1),
+            "held_height_mm": round(float(mean[2]), 1),
+            "held_spread_mm": round(float(np.linalg.norm(run - mean, axis=1).max()), 1),
+        }
 
     def call(self, name, *args, **kwargs):
         if name == "render":
@@ -343,6 +462,7 @@ def main() -> None:
         "--stratify", action=argparse.BooleanOptionalAction, default=True
     )
     parser.add_argument("--first-batch", type=int, default=0)
+    parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -391,6 +511,7 @@ def main() -> None:
                 stratify=args.stratify,
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",
+                action_ema=args.action_ema,
             )
             print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(
