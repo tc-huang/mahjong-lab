@@ -8,6 +8,10 @@ tokens on 80 % of the frames and is scored on the rest: a face it cannot
 tell apart from the frozen encoder's tokens is one pi0.5 has to learn to see,
 or cannot see at 224 at all.
 
+--finetune trains the encoder itself with that classifier, as pi0.5's
+training does with freeze_vision_encoder=false: whether the encoder can learn
+to tell the faces apart that it does not when frozen.
+
     uv run python src/face_probe.py outputs/faces/front_cam.npz \
         --policy ~/pi05_base --out outputs/faces/probe.json
 """
@@ -28,33 +32,105 @@ from env.mahjong.faces import faces
 SIZE = 224
 
 
-@torch.no_grad()
-def tokens_at(policy, frames: np.ndarray, pixels: np.ndarray, batch: int) -> np.ndarray:
-    """The image tokens at each tile, (frames, tiles, dim), bilinearly
-    sampled from the token grid."""
+def embed_at(model, frames: np.ndarray, pixels: np.ndarray, device) -> torch.Tensor:
+    """The image tokens at each tile of a batch of frames, (frames, tiles,
+    dim), bilinearly sampled from the token grid."""
     height, width = frames.shape[1:3]
     ratio = max(width / SIZE, height / SIZE)
     pad_top = (SIZE - int(height / ratio)) // 2
     pad_left = (SIZE - int(width / ratio)) // 2
+    img = torch.from_numpy(frames).to(device).float() / 255
+    img = resize_with_pad_torch(img, SIZE, SIZE)
+    img = img * 2.0 - 1.0
+    if img.shape[-1] == 3:
+        img = img.permute(0, 3, 1, 2)
+    emb = model.embed_image(img)
+    side = round(emb.shape[1] ** 0.5)
+    grid = emb.transpose(1, 2).reshape(len(img), -1, side, side)
+    px = torch.from_numpy(pixels).to(device)
+    u = px[..., 0] / ratio + pad_left
+    v = px[..., 1] / ratio + pad_top
+    where = torch.stack([u / SIZE * 2 - 1, v / SIZE * 2 - 1], dim=-1)
+    sampled = F.grid_sample(grid, where[:, :, None], align_corners=False)
+    return sampled[..., 0].transpose(1, 2).float()
+
+
+@torch.no_grad()
+def tokens_at(policy, frames: np.ndarray, pixels: np.ndarray, batch: int) -> np.ndarray:
+    """embed_at over all frames, (frames, tiles, dim)."""
     model = policy.model.paligemma_with_expert
     device = next(model.parameters()).device
-    out = []
-    for start in range(0, len(frames), batch):
-        img = torch.from_numpy(frames[start : start + batch]).to(device).float() / 255
-        img = resize_with_pad_torch(img, SIZE, SIZE)
-        img = img * 2.0 - 1.0
-        if img.shape[-1] == 3:
-            img = img.permute(0, 3, 1, 2)
-        emb = model.embed_image(img)
-        side = round(emb.shape[1] ** 0.5)
-        grid = emb.transpose(1, 2).reshape(len(img), -1, side, side)
-        px = torch.from_numpy(pixels[start : start + batch]).to(device)
-        u = px[..., 0] / ratio + pad_left
-        v = px[..., 1] / ratio + pad_top
-        where = torch.stack([u / SIZE * 2 - 1, v / SIZE * 2 - 1], dim=-1)
-        sampled = F.grid_sample(grid, where[:, :, None], align_corners=False)
-        out.append(sampled[..., 0].transpose(1, 2).float().cpu().numpy())
-    return np.concatenate(out)
+    return np.concatenate(
+        [
+            embed_at(model, frames[i : i + batch], pixels[i : i + batch], device)
+            .cpu()
+            .numpy()
+            for i in range(0, len(frames), batch)
+        ]
+    )
+
+
+def finetune(
+    policy,
+    frames: np.ndarray,
+    pixels: np.ndarray,
+    labels: np.ndarray,
+    is_test: np.ndarray,
+    classes: int,
+    device,
+    batch: int,
+    epochs: int,
+) -> np.ndarray:
+    """Train the vision encoder and projector with a linear classifier on
+    each tile's token, on the frames not in is_test; predictions for the
+    tiles of those in it, in frame order."""
+    model = policy.model.paligemma_with_expert
+    # embed_image uses only these; the rest of pi0.5 stays on the CPU.
+    vision = model.paligemma.model.vision_tower.to(device)
+    projector = model.paligemma.model.multi_modal_projector.to(device)
+    dim = projector.linear.out_features
+    head = torch.nn.Sequential(
+        torch.nn.LayerNorm(dim), torch.nn.Linear(dim, classes)
+    ).to(device)
+    encoder = [*vision.parameters(), *projector.parameters()]
+    for param in encoder:
+        param.requires_grad = True
+    opt = torch.optim.AdamW(
+        [{"params": encoder, "lr": 1e-5}, {"params": head.parameters(), "lr": 1e-3}],
+        weight_decay=1e-2,
+    )
+    train = np.flatnonzero(~is_test)
+    steps = epochs * ((len(train) + batch - 1) // batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(
+        opt, [1e-5, 1e-3], total_steps=steps, pct_start=0.1
+    )
+    rng = np.random.default_rng(1)
+    for epoch in range(epochs):
+        vision.train()
+        losses = []
+        for idx in np.array_split(rng.permutation(train), len(train) // batch):
+            tokens = embed_at(model, frames[idx], pixels[idx], device)
+            y = torch.from_numpy(labels[idx]).long().to(device)
+            loss = F.cross_entropy(head(tokens).flatten(0, 1), y.flatten())
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            sched.step()
+            losses.append(loss.item())
+        print(f"[finetune] epoch {epoch + 1} of {epochs}: loss {np.mean(losses):.4f}")
+    vision.eval()
+    test = np.flatnonzero(is_test)
+    with torch.no_grad():
+        return np.concatenate(
+            [
+                head(embed_at(model, frames[i], pixels[i], device))
+                .argmax(-1)
+                .flatten()
+                .cpu()
+                .numpy()
+                for i in np.array_split(test, max(1, len(test) // batch))
+            ]
+        )
 
 
 def fit(x_train, y_train, x_test, classes: int, device, epochs: int = 400):
@@ -152,6 +228,12 @@ def main() -> None:
         help="train a small CNN on the tiles' 224-input crops instead: "
         "whether the faces can be told apart at pi0.5's resolution at all",
     )
+    parser.add_argument(
+        "--finetune",
+        action="store_true",
+        help="train the vision encoder with the linear classifier",
+    )
+    parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--batch", type=int, default=16)
     args = parser.parse_args()
@@ -160,25 +242,33 @@ def main() -> None:
     frames, labels, pixels = data["frames"], data["faces"], data["pixels"]
     depth = data["depth_m"]
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    if args.cnn:
-        feats = crops_at(frames, pixels, 32, args.batch)
-    else:
-        if args.policy is None:
-            parser.error("--policy is needed unless --cnn")
-        policy = PI05Policy.from_pretrained(args.policy).to(device).eval()
-        feats = tokens_at(policy, frames, pixels, args.batch)
-        del policy
+    if args.policy is None and not args.cnn:
+        parser.error("--policy is needed unless --cnn")
 
     rng = np.random.default_rng(0)
     order = rng.permutation(len(frames))
     test_frames = order[: max(1, len(frames) // 5)]
     is_test = np.zeros(len(frames), bool)
     is_test[test_frames] = True
-    x, y = feats.reshape(-1, *feats.shape[2:]), labels.reshape(-1)
+    y = labels.reshape(-1)
     test = np.repeat(is_test, labels.shape[1])
     names = [f.id for f in faces()]
-    fitter = fit_cnn if args.cnn else fit
-    pred = fitter(x[~test], y[~test], x[test], len(names), device)
+    if args.finetune:
+        policy = PI05Policy.from_pretrained(args.policy)
+        pred = finetune(
+            policy, frames, pixels, labels, is_test, len(names), device,
+            args.batch, args.epochs,
+        )  # fmt: skip
+    else:
+        if args.cnn:
+            feats = crops_at(frames, pixels, 32, args.batch)
+        else:
+            policy = PI05Policy.from_pretrained(args.policy).to(device).eval()
+            feats = tokens_at(policy, frames, pixels, args.batch)
+            del policy
+        x = feats.reshape(-1, *feats.shape[2:])
+        fitter = fit_cnn if args.cnn else fit
+        pred = fitter(x[~test], y[~test], x[test], len(names), device)
     truth, far = y[test], depth.reshape(-1)[test]
 
     def accuracy(mask) -> dict:
@@ -194,13 +284,17 @@ def main() -> None:
     report = {
         "tiles": {"train": int((~test).sum()), "test": int(test.sum())},
         "overall": accuracy(np.ones_like(truth, bool)),
-        "by_suit": {s: accuracy(np.isin(truth, ids)) for s, ids in suits.items()},
+        "by_suit": {
+            s: accuracy(np.isin(truth, ids))
+            for s, ids in suits.items()
+            if np.isin(truth, ids).any()
+        },
         "by_distance": {
             "near": accuracy(far < cut[0]),
             "middle": accuracy((far >= cut[0]) & (far < cut[1])),
             "far": accuracy(far >= cut[1]),
         },
-        "by_face": {names[i]: accuracy(truth == i) for i in range(len(names))},
+        "by_face": {names[i]: accuracy(truth == i) for i in np.unique(truth)},
         "characters_confusion": [
             [int(((truth == a) & (pred == b)).sum()) for b in suits["characters"]]
             for a in suits["characters"]
