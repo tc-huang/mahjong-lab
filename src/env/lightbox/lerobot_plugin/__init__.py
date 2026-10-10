@@ -94,11 +94,14 @@ class MahjongEnv(EnvConfig):
         self.features_map[ACTION] = ACTION
         self.features_map["agent_pos"] = OBS_STATE
         for camera in self.cameras:
-            key = f"pixels/{camera}"
+            # Keyed by the policy's name, not pixels/<camera>: lerobot-eval's
+            # --eval.recording names the dataset's columns by these keys, which
+            # may not hold a '/', and matches them to observation.images.*.
+            key = f"{OBS_IMAGES}.{camera}"
             self.features[key] = PolicyFeature(
                 type=FeatureType.VISUAL, shape=(self.image_height, self.image_width, 3)
             )
-            self.features_map[key] = f"{OBS_IMAGES}.{camera}"
+            self.features_map[key] = key
 
     @property
     def gym_kwargs(self) -> dict:
