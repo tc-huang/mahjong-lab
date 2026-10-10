@@ -1,5 +1,7 @@
 # v1 Reach07：pi0.5 做不做得起來（2026-10-08）
 
+後續的七種牌面對照實驗與 SigLIP 解凍驗證見 [v1_pi05_reach07_v0faces_zh_hant.md](v1_pi05_reach07_v0faces_zh_hant.md)。
+
 目標：在 $15、約 6 小時內，判斷 pi0.5 能不能學會 v1 的 `Mahjong-Reach7-SO101-v1`：墊子上 7 張牌，目標從 42 種牌面均勻抽，依指令把夾爪固定側的尖點停在目標牌面上方。
 
 ## 結論
