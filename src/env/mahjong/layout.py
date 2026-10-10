@@ -219,3 +219,32 @@ class Reach:
 def read_reach(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Reach:
     data = json.loads((assets_dir / "reach.json").read_text())
     return Reach(radius_from_pan_axis=data["radius_from_pan_axis_m"])
+
+
+@dataclass(frozen=True)
+class GraspReach:
+    """Where the arm grasps a face-up tile top-down at any yaw and lifts it,
+    as src/env/mahjong/tools/check_grasp.py measures it into grasp.json."""
+
+    radius_from_pan_axis: float
+    """Every point of the pad within this distance of the shoulder_pan axis
+    is grasped [m]."""
+    keep_out_half_size: Vec2
+    """Half the size, along the tile's x and y, of the rectangle around a
+    grasped tile's center that the arm's colliders below its top fill [m]."""
+    grasp_point_in_gripper: Vec3
+    """Where a grasped tile's center is held, in the gripper body's frame."""
+    tile_slide: float
+    """How far the closing jaws slide the tile along its x, against the
+    fixed jaw [m]."""
+
+
+@cache
+def read_grasp(assets_dir: Path = MAHJONG_ASSETS_DIR) -> GraspReach:
+    data = json.loads((assets_dir / "grasp.json").read_text())
+    return GraspReach(
+        radius_from_pan_axis=data["radius_from_pan_axis_m"],
+        keep_out_half_size=tuple(data["keep_out_half_size_in_tile_m"]),
+        grasp_point_in_gripper=tuple(data["grasp_point_in_gripper_m"]),
+        tile_slide=data["tile_slide_m"],
+    )

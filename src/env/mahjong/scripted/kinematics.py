@@ -37,7 +37,7 @@ ROTATION_TOLERANCE = IK_TOLERANCE / 0.1
 SEEDS = 128
 
 
-def top_down(yaw: np.ndarray) -> np.ndarray:
+def top_down(yaw: float | np.ndarray) -> np.ndarray:
     """Gripper rotations, (n, 4) as quaternions (x, y, z, w) in the arm's
     frame, pointing the fingers, along the gripper's -z, straight down, with
     the gripper's x, the way the moving jaw opens, at each yaw [rad], (n,)."""
@@ -57,7 +57,8 @@ def body_index(model: newton.Model, name: str) -> int:
 def collider_points(model: newton.Model, body: int) -> tuple[np.ndarray, np.ndarray]:
     """Points in the body's frame, each with a radius, among which the lowest
     point of its colliders lies in any direction: a box's corners, a sphere's
-    center, a capsule's two ends, a convex mesh's vertices."""
+    center, a capsule's two ends, a convex mesh's vertices; none for a body
+    without colliders."""
     collide = int(newton.ShapeFlags.COLLIDE_SHAPES)
     points, radii = [], []
     for i in range(model.shape_count):
@@ -84,6 +85,8 @@ def collider_points(model: newton.Model, body: int) -> tuple[np.ndarray, np.ndar
             raise ValueError(f"{model.shape_label[i]}: no lowest point for {kind.name}")
         points.append(local @ rot.T + pos)
         radii.append(np.full(len(local), radius))
+    if not points:
+        return np.zeros((0, 3)), np.zeros(0)
     return np.concatenate(points), np.concatenate(radii)
 
 
@@ -190,10 +193,21 @@ class ArmKinematics:
                     joint_limit_upper=self.model.joint_limit_upper,
                 )
             )
+            # With the gripper turned, analytic Jacobians: Newton 1.6.0's
+            # rotation residual takes atan2 of a sqrt that is 0 when the turn
+            # is exact, so its autodiff Jacobian turns NaN there and every
+            # later step of that solve is rejected. A lift solved a millimeter
+            # at a time from exact poses froze that way at about 1 in 10,000
+            # grid points, whatever their reach. The tip's IK keeps autodiff.
             solver = ik.IKSolver(
                 model=self.model,
                 n_problems=len(targets),
                 objectives=objectives,
+                jacobian_mode=(
+                    ik.IKJacobianType.AUTODIFF
+                    if rotation is None
+                    else ik.IKJacobianType.ANALYTIC
+                ),
                 joint_dof_mask=wp.array(mask, dtype=wp.bool, device=DEVICE),
             )
             self._solvers[key] = (solver, position, rotation)

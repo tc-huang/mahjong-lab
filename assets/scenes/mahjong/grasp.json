@@ -1,0 +1,33 @@
+{
+  "radius_from_pan_axis_m": 0.24393221969042098,
+  "keep_out_half_size_in_tile_m": [
+    0.03490007811855501,
+    0.006243492192378965
+  ],
+  "tile_slide_m": 0.004,
+  "grasp_point_in_gripper_m": [
+    0.007000000434927642,
+    0.0,
+    -0.1036524598121643
+  ],
+  "pick_hover_m": 0.04,
+  "yaw_offsets_deg": [
+    -90.0,
+    -75.0,
+    -60.0,
+    -45.0,
+    -30.0,
+    -15.0,
+    0.0,
+    15.0,
+    30.0,
+    45.0,
+    60.0,
+    75.0,
+    90.0
+  ],
+  "grid_step_m": 0.005,
+  "seeds": 8,
+  "ungrasped_points": 958,
+  "pocket_held": true
+}
