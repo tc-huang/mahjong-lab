@@ -1507,7 +1507,7 @@ uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
 
 用訓練好的 checkpoint 驅動實體 SO-100，在燈箱裡跑同樣的任務。repository 裡還沒有這部分的程式，也還沒有指令。
 
-pi0.5 在本機 MacBook Pro（MPS）上用兩個視角推一個 chunk，bf16 約 189 ms、fp32 約 376 ms，30 Hz 控制要用非同步推論；見 [v1_pi05_mac_inference_zh_hant.md](v1_pi05_mac_inference_zh_hant.md)。
+pi0.5 在本機 MacBook Pro（MPS）上用兩個視角推一個 chunk，bf16 約 189 ms、fp32 約 376 ms；見 [v1_pi05_mac_inference_zh_hant.md](v1_pi05_mac_inference_zh_hant.md)。2026-10-10 第一次實機測試（二筒）的經過、問題的診斷方式與修法見 [v1_pi05_real_first_test_zh_hant.md](v1_pi05_real_first_test_zh_hant.md)：實機改用同步推論，並以 `--sim-start` 讓每回合從模擬的起始姿勢開始後，3 回合都先去了二筒，剩下的失敗是撞牌。
 
 模擬的相機是沒有畸變、主點在中央的針孔，實機 webcam 兩者都有，同一個場景在畫面上的位置不同（腕部相機的夾爪差約 50 px，見[`gripper_cam` 比對結果](#gripper_cam-比對結果2026-10-10)）。所以實機跑 policy 要用 `scripts/real/rollout_sim_lens.py`：它照原樣執行 `lerobot-rollout`、接受它所有的參數，只在 robot 的 observation 交給 policy 與錄進資料集之前，用各相機的內參把畫面換算到模擬的鏡頭，和 `compare_camera.py` 的換算相同（2026-10-10 用存下的腕部相機畫面比對，逐像素相同）。`--lens NAME=INTRINSICS` 的 `NAME` 是 `--robot.cameras` 裡的 key；相機設定了 `rotation: 180` 的，後面加 `,rotate180`。少了任一台相機的 `--lens`，或多了沒有畫面的 `--lens`，都會停下來。
 

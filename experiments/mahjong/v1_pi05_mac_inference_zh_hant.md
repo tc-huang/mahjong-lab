@@ -7,7 +7,7 @@
 1. **兩個視角推一個 chunk：fp32 約 376 ms，bf16 約 189 ms。** 這是 [tc-huang/pi05_mahjong_v1_reach07_v0faces_vision](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_v0faces_vision)（`main`，解凍 SigLIP 練 10,000 步）在評估錄影上的 p50。推論時間只取決於架構與設定，換成用 libero 權重量也是 fp32 371 ms、bf16 191 ms。
 2. **bf16 的輸出和 fp32 幾乎相同。** noise 相同時，前五個關節平均差 0.04°；同一幀換一個 noise seed，fp32 自己就差 0.68°，約是 bf16 誤差的 17 倍。實機推論用 bf16 即可，記憶體也從 16.2 GiB 降到 9.2 GiB。
 3. **Mac 上的輸出和 CUDA 上一致。** MPS fp32 的 chunk 和評估時在 CUDA 上算出、實際執行的 chunk 差 0.70°，跟換 noise seed 的差距相同。
-4. **30 Hz 控制要用非同步推論。** bf16 的 189 ms 約是 5.7 個控制步。
+4. **30 Hz 控制要用非同步推論。** bf16 的 189 ms 約是 5.7 個控制步。2026-10-10 的實機測試改用同步推論：LeRobot 的 RTC 在每回合第一個 chunk 跳過了約 16 個動作，見[第一次實機測試](v1_pi05_real_first_test_zh_hant.md#問題-1rtc-在第一個-chunk-跳過了-16-個動作)。
    - `lerobot.async_inference`（policy server 加 robot client）邊執行邊推下一個 chunk。預設剩 25 個動作（約 833 ms）時送出請求，fp32 也來得及。
    - 同步執行時，推論期間手臂會停住：`n_action_steps=50` 時每 1.67 s 停約 0.19 s；評估用的 `n_action_steps=10` 則每動 0.33 s 就停 0.19 s，不適合實機。
 
