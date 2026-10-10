@@ -22,6 +22,11 @@ PURE = [
     "env.mahjong.tasks.reach.sampling",
     "env.mahjong.tasks.reach.spec",
     "env.mahjong.tasks.reach.success",
+    "env.mahjong.tasks.tray",
+    "env.mahjong.tasks.tray.instruction",
+    "env.mahjong.tasks.tray.sampling",
+    "env.mahjong.tasks.tray.spec",
+    "env.mahjong.tasks.tray.success",
 ]
 FORBIDDEN = ["isaaclab", "isaacsim", "pxr", "newton", "warp", "env.lightbox"]
 
