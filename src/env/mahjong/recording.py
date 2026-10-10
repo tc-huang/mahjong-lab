@@ -4,8 +4,10 @@ src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
 
 Each episode has, per control step, obs/joint_pos (6,), the joint positions
 acted on, in SO101_JOINTS' order; obs/<camera> (height, width, 3) uint8, each
-camera's RGB; actions (6,), the servo goals sent; and states, the scene's
-after the step. Once per episode: initial_state; target (1,), the target's
+camera's RGB; actions (6,), the servo goals sent; intended_actions (6,),
+the goals the demonstration intends, which label the step: the actions, but
+while the scripted policy pushes the arm off its hover; and states, the
+scene's after the step. Once per episode: initial_state; target (1,), the target's
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
 plan/waypoint_height and plan/hover_height [m], as the policy drew them. Its
@@ -85,8 +87,9 @@ def recorder_cfg(path: Path) -> ReachRecorderCfg:
     )
 
 
-def file_args(env: ManagerBasedRLEnv, physics: str) -> dict:
-    """The env_args of env's files: how to read their episodes."""
+def file_args(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> dict:
+    """The env_args of env's files: how to read their episodes, and how they
+    were varied: the arm's start offset and whether the policy pushed it."""
     robot = env.scene["robot"]
     joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
     limits = robot.data.joint_pos_limits.torch[0, joints]
@@ -105,12 +108,14 @@ def file_args(env: ManagerBasedRLEnv, physics: str) -> dict:
         "num_tiles": env.cfg.num_tiles,
         "seed": episode_term(env).seed,
         "physics": physics,
+        "start_offset_deg": env.cfg.start_offset_deg,
+        "perturb": perturb,
     }
 
 
-def describe_files(env: ManagerBasedRLEnv, physics: str) -> None:
+def describe_files(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> None:
     """Have env's recorders write file_args into their files."""
-    args = file_args(env, physics)
+    args = file_args(env, physics, perturb)
     env.cfg.get_ep_meta = lambda: args
 
 

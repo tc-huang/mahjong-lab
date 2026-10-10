@@ -21,6 +21,11 @@ Rerun the same command to resume: each dataset's count of episodes tells
 which chunks are done. A chunk cut short by a crash is not recorded again
 but skipped, with its seed, so no episode is recorded twice.
 
+--start-offset-deg starts each episode's arm off its rest pose by up to
+that much per joint; --perturb pushes the arm off each hover and back,
+labeling the steps with the goals the demonstration intends
+(scripted.perturbation). The files' env_args record both.
+
 Prints, per chunk, where its wall time went: building the env, planning,
 stepping (simulating, rendering and exporting), and waiting for the
 previous chunk's conversion. Exits with 1 if a dataset falls short.
@@ -96,6 +101,8 @@ def record(
     physics: str,
     device: str,
     faces: str | None = None,
+    start_offset_deg: float = 0.0,
+    perturb: bool = False,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -113,13 +120,14 @@ def record(
         device=device,
         seed=chunk.seed,
         faces=faces,
+        start_offset_deg=start_offset_deg,
     )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        describe_files(env, physics)
+        describe_files(env, physics, perturb)
         layout = read_layout()
-        policy = make_policy(env, layout)
+        policy = make_policy(env, layout, perturb)
         result = Recorded(build_s=time.perf_counter() - start)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.episodes)
@@ -199,6 +207,8 @@ def main() -> None:
         default=None,
         help="lay out one tile of each face of this set, into reach<NN>_<set>",
     )
+    parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument("--perturb", action="store_true")
     args = parser.parse_args()
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
@@ -212,7 +222,15 @@ def main() -> None:
             for chunk in chunks(done, args.episodes, args.chunk, args.seed):
                 path = out / name / f"seed{chunk.seed}.hdf5"
                 r = record(
-                    n, chunk, path, args.envs, args.physics, args.device, args.faces
+                    n,
+                    chunk,
+                    path,
+                    args.envs,
+                    args.physics,
+                    args.device,
+                    args.faces,
+                    args.start_offset_deg,
+                    args.perturb,
                 )
                 size = path.stat().st_size / 1e9
                 waiting_s = conversion.wait() if conversion else 0.0

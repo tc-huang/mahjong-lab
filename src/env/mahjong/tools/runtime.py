@@ -48,14 +48,17 @@ def reach_cfg(
     seed: int | None = None,
     cameras: bool = True,
     faces: str | None = None,
+    start_offset_deg: float = 0.0,
 ):
     """The task's config on physics, the preset of scene_cfg.PhysicsCfg;
-    faces names a set in FACE_SETS to lay out instead of all 42."""
+    faces names a set in FACE_SETS to lay out instead of all 42, and
+    start_offset_deg how far each joint may start from rest."""
     cfg = load_cfg_from_registry(task_id(num_tiles, faces), "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
     cfg.sim.device = device
     cfg.seed = seed
+    cfg.start_offset_deg = start_offset_deg
     if not cameras:
         cfg.scene.front_cam = None
         cfg.scene.gripper_cam = None

@@ -50,15 +50,15 @@ obs, extras = env.reset()
 
 ### 工具
 
-| 用途                 | 指令                                                                                                                      | 環境          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 重建場景資產         | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                       | uv（PEP 723） |
-| 驗證支架不被手臂碰到 | `python -m env.mahjong.tools.check_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑 | Isaac Lab     |
-| 驗證搆得到的半徑     | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量             | Isaac Lab     |
-| 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                         | Isaac Lab     |
-| Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數                                        | Isaac Lab     |
-| 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                           | Isaac Lab     |
-| 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)                           | Isaac Lab     |
+| 用途                 | 指令                                                                                                                                                                                | 環境          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 重建場景資產         | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                                                                                 | uv（PEP 723） |
+| 驗證支架不被手臂碰到 | `python -m env.mahjong.tools.check_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑                                                           | Isaac Lab     |
+| 驗證搆得到的半徑     | `python -m env.mahjong.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量                                                                       | Isaac Lab     |
+| 驗收                 | `python -m env.mahjong.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                   | Isaac Lab     |
+| Scripted policy 驗收 | `python -m env.mahjong.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
+| 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                     | Isaac Lab     |
+| 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)                                                                                     | Isaac Lab     |
 
 ### 測試
 
@@ -99,7 +99,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 | 時限     | 10 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 控制頻率 | 30 Hz，和 LeRobot 0.6.1 錄資料與跑 policy 的預設 fps 相同；物理 210 Hz，decimation 7                                                                                                                                                                                                                                                                                                                                                                                  |
 | 動作     | 六個關節的絕對位置目標，順序 `shoulder_pan` 到 `gripper`                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 起始姿勢 | 每回合從休息姿勢開始：`shoulder_pan` 到 `gripper` 依序 0°、-90°、90°、0°、0°、0°，上臂往後仰、前臂折疊在上方，腕部和夾爪朝前                                                                                                                                                                                                                                                                                                                                          |
+| 起始姿勢 | 每回合從休息姿勢開始：`shoulder_pan` 到 `gripper` 依序 0°、-90°、90°、0°、0°、0°，上臂往後仰、前臂折疊在上方，腕部和夾爪朝前。`ReachEnvCfg.start_offset_deg` 大於 0 時，每個關節離休息姿勢最多這麼多，在關節範圍內均勻抽（`mdp.offset_start`），用回合自己的亂數流，不影響擺牌和 policy 的亂數                                                                                                                                                                        |
 
 ### 成功與失敗
 
@@ -112,6 +112,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 | 高度     | 尖點在牌面上方 -1 到 10 mm，沿牌自己的 +Z 量；-1 mm 容許接觸時物理引擎的微小穿透                                                                                                                                                                                |
 | 停住     | 不另外看關節轉速：尖點連續 1 s 都在牌面和高度範圍內就算停住。2026-10-08 起；之前要求六個關節（含夾爪）都不超過 0.046 rad/s（每個控制步一個編碼器計數），pi0.5 每 10 步換一個 action chunk，懸停時關節一直有 0.2 到 0.8 rad/s 的抖動，即使尖點沒離開牌面也過不了 |
 | 停留     | 水平、高度同時成立連續 1 s，以控制步計數（30 步），才算成功                                                                                                                                                                                                     |
+| 判定起點 | 預設從回合開始。scripted policy 推開手臂時（[懸停擾動](#懸停擾動)），成功要等擾動結束：那 1 s 的停留整段落在擾動結束之後，由 `bridge.replan` 把該步寫進 `lay_out.judged_from`。推動、停錯牌照常每步判定                                                         |
 | 推動     | 墊子上任何一張牌，牌面四個角的位移超過 1 mm，立刻失敗；停在頂板上的牌不算                                                                                                                                                                                       |
 | 停錯牌   | 在別張牌的牌面上滿足水平、高度連續 1 s，失敗                                                                                                                                                                                                                    |
 | 逾時     | 10 s 內沒有成功或失敗                                                                                                                                                                                                                                           |
@@ -235,8 +236,36 @@ gym 的觀測不能放字串，所以指令放在 `extras`。成功與失敗各�
 | 隨機性     | 兩個高度用自己的亂數流，不影響擺牌；同一個 seed 擺出同樣的牌                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 動作時間   | 兩段：目前姿勢到預備點在關節空間走直線，預備點到懸停點沿上面解出的路徑走；都用 min-jerk 時間律，時長讓路徑上最快的關節峰值速度不超過伺服速度上限（`layout.json` 的 `max_velocity`，4.94 rad/s）的一半；休息姿勢到懸停 1.0 到 2.2 s                                                                                                                                                                                                                                                                |
 | 夾爪       | 全程閉合在下限 -10°，和量 `reach.json` 時相同                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 起始偏移   | 由 env 的 `start_offset_deg` 決定（見 [Task](#task) 的起始姿勢），policy 照常從當下的姿勢規劃，示範的標籤自然正確                                                                                                                                                                                                                                                                                                                                                                                 |
+| 懸停擾動   | `ReachPolicy(perturb=True)`，預設關閉；見[懸停擾動](#懸停擾動)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 兩個高度改成隨機是擁有者的決定。[Belkhale 等人，NeurIPS 2023](https://arxiv.org/abs/2306.02437) 指出，同一個狀態下示範動作不一致（action divergence）會降低資料品質，而且狀態多樣性不一定有益：每回合抽到的高度從影像和關節角度看不出來，手臂在同一個位置時，示範有時往下、有時繼續往上，正是這種情況。之後如果訓練結果受影響，可以改回固定高度。
+
+### 懸停擾動
+
+DART 式的示範（[Laskey 等人，CoRL 2017](https://arxiv.org/abs/1703.09327)）：手臂停在懸停點時，送給伺服的目標把尖點推開一點再帶回來，但每一步的標籤仍是懸停點原本的目標。模型因此看過「已經偏掉」的畫面和 state，並學到從那裡拉回原位。實機上的 pi0.5 停在牌上後會慢慢漂走、換到別張牌，漂到換牌前尖點滑了 3 到 29 mm（[第一次實機測試的問題 5](../../../experiments/mahjong/v1_pi05_real_first_test_zh_hant.md#問題-5停在牌上之後換到別張牌)），原本的示範只有約 1 s 完全靜止的懸停，沒有示範過拉回來。
+
+| 項目     | 決定                                                                                                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 只在懸停 | 懸停的目標是固定的姿勢，手臂被推到哪裡都指回原位；之前的移動照時間切換，被推開後下一步的目標只是時間表上的點，不一定是修正的方向                                                                                                 |
+| 次數     | 每回合 1 到 2 次                                                                                                                                                                                                                 |
+| 一次擾動 | 在懸停點停 0 到 0.5 s → 尖點沿直線移到偏移點，0.4 到 1.0 s → 停 0 到 0.3 s → 沿原路回來，0.3 到 0.6 s；都是 min-jerk，關節峰值速度不超過規劃的上限                                                                               |
+| 偏移     | 水平：半常態分布 σ 6 mm、上限 20 mm，方向均勻，多數不超過半個牌面寬（11 mm）；往上：0 到 10 mm 均勻，且尖點至少在牌面上方 4 mm（比懸停高度下限多 1 mm，留給追不上目標的誤差）；`wrist_roll`：常態分布 σ 3°、上限 10°，沿路線性轉 |
+| 不碰牌   | 路線每 1 mm 解一次 IK，整條路線加上 `wrist_roll` 的轉動都不讓碰撞體低於懸停點；所有牌面同高，所以碰不到任何一張。解不出來就重抽，16 次都不行就省略這一次                                                                         |
+| 標籤     | `actions` 記送出的目標（含擾動），`intended_actions` 記原本的目標；轉換器用後者當 LeRobot 的 `action`。沒有擾動時兩者相同                                                                                                        |
+| 成功判定 | 擾動結束後，在成功範圍內停滿 1 s 才算成功（[成功與失敗](#成功與失敗)的判定起點）                                                                                                                                                 |
+| 亂數     | 接在 policy 原本的亂數流之後抽，同一個 seed 的規劃和不加擾動時一樣                                                                                                                                                               |
+
+範圍是依實機的漂移推出來的起點，還沒驗證。照 DART 的作法，之後要用新模型在模擬裡長時間懸停（`serve.py --full-length`）量它實際漂多遠，再回頭調整。
+
+2026-10-10 在本機 Docker（Newton，CPU）試跑，`run_scripted.py --num-tiles 7 --faces twos --envs 8 --episodes 4 --start-offset-deg 5`：
+
+| 設定     | 結束方式  | 成功花的時間 | 最低碰撞體離牌面最少 |
+| -------- | --------- | ------------ | -------------------- |
+| 加擾動   | 32 個成功 | 3.1 到 6.2 s | 2.2 mm               |
+| 不加擾動 | 32 個成功 | 2.0 到 3.1 s | 1.8 mm               |
+
+兩組都沒有推動牌，約束列數峰值相同。間距的最小值來自懸停本身的下垂（停住後尖點比規劃低最多 2.6 mm），擾動沒有讓它變小。
 
 ### 重力下垂
 
@@ -329,6 +358,14 @@ python -m env.mahjong.tools.record --num-tiles 1 5 17 --episodes 1000 --chunk 10
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
+起始偏移與懸停擾動預設關閉，用 `--start-offset-deg` 和 `--perturb` 打開，例如 twos 牌面：
+
+```bash
+python -m env.mahjong.tools.record --num-tiles 7 --faces twos --episodes 1000 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --physics isaacsim_physx --device cuda:0
+```
+
 | 項目     | 決定                                                                                                                                                                  |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 中間格式 | Isaac Lab recorder 的 HDF5：保留每步的完整場景狀態，可以重轉、重現或之後補渲染；v0 實測匯出只佔每批約 6 %，主要時間在渲染                                             |
@@ -346,14 +383,15 @@ python -m env.mahjong.tools.record --num-tiles 1 5 17 --episodes 1000 --chunk 10
 | ------------------------------------------- | ------------ | ------------------------------------------------------------------- |
 | `obs/joint_pos`                             | 每步         | 送出 action 時的六個關節角度，`SO101_JOINTS` 的順序                 |
 | `obs/front_cam`、`obs/gripper_cam`          | 每步         | RGB，uint8                                                          |
-| `actions`                                   | 每步         | 送出的伺服目標，含前饋補償，和實機要送的一致                        |
+| `actions`                                   | 每步         | 送出的伺服目標，含前饋補償，和實機要送的一致；懸停擾動時含擾動      |
+| `intended_actions`                          | 每步         | 示範原本的目標，也就是訓練的標籤；沒有擾動時和 `actions` 相同       |
 | `states`、`initial_state`                   | 每步、每回合 | Isaac Lab 的場景狀態                                                |
 | `target`                                    | 每回合       | 目標牌面在 `faces()` 的編號，也是 `env_args["instructions"]` 的索引 |
 | `episode`                                   | 每回合       | `(seed, env, 回合)`，擺牌亂數流的編號                               |
 | `plan/waypoint_height`、`plan/hover_height` | 每回合       | policy 抽到的兩個高度 [m]                                           |
 | attr `success`                              | 每回合       | 取自 task 的 `success` termination                                  |
 
-檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`instructions`、`num_tiles`、`seed`、`physics`。
+檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`instructions`、`num_tiles`、`seed`、`physics`，以及 `start_offset_deg`、`perturb`。
 
 `record.py` 每個 chunk 印出耗時分配：建 env、規劃、step（模擬、渲染、匯出）、等上一個轉換。2026-10-07 在 RunPod 的 A40 上（PhysX、RTX），每個 chunk 20 回合：
 
@@ -407,7 +445,8 @@ src/env/mahjong/
     kinematics.py                      # Newton IK for the jaw tip, apart from the engine running the scene
     feedforward.py                     # servo goals that add the planned move's inverse dynamics and friction back
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
-    reach_policy.py                    # the plan: a free move, then a straight descent; on the arm's own models
+    perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
+    reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
     bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
     rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
   tasks/
@@ -446,8 +485,9 @@ tests/
   test_mahjong_check_reach.py          # Isaac Lab only: reach.json still holds
   test_mahjong_feedforward.py          # Isaac Lab only: the tip holds its target with the feedforward
   test_mahjong_scripted_trajectory.py  # pure: minimum-jerk moves
-  test_mahjong_scripted_plan.py        # Newton only: plans keep the descent straight and above the hover
-  test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3
+  test_mahjong_perturbation.py         # pure: the pushes' ranges and timeline
+  test_mahjong_scripted_plan.py        # Newton only: plans keep the descent straight, pushes above the hover, labels unpushed
+  test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3, also started off rest and pushed
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
   test_mahjong_recording.py            # Isaac Lab only: a recorded episode's file
@@ -522,6 +562,8 @@ tests/
 | Scripted policy：懸停高度                                                        | 3 到 8 mm，每回合均勻抽                                                                                                              | 校正       | 第 19 階段 Newton 上 64 個回合加上驗收的 8 種回合，補償後尖點高度偏差 −2.6 到 +1.64 mm，取整後讓尖點不碰牌面、不超過 10 mm；第 16 階段阻尼還算兩次時是 −1.82 到 +1.69 mm，下限 2 mm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Scripted policy：關節峰值速度                                                    | 伺服上限 4.94 rad/s 的一半                                                                                                           | 決定       | 擁有者依第 16 階段的追隨誤差選定（阻尼還算兩次時，移動中偏離規劃路徑最多 12.3 mm）；第 19 階段修正後最多約 10 mm，休息姿勢到懸停 1.0 到 2.2 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Scripted policy：摩擦前饋                                                        | 0.2 N·m，只在 Newton 上                                                                                                              | 擬合       | 手臂 USD 的伺服模型（BAM 擬合）；PhysX 沒有這個摩擦，加了反而偏約 3 mm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 起始偏移                                                                         | 錄製時建議 5°，預設 0                                                                                                                | 決定       | 實機加 `--sim-start` 之前，第 0 幀和起始姿勢差 2 到 4°（[第一次實機測試](../../../experiments/mahjong/v1_pi05_real_first_test_zh_hant.md#43-交換輸入)）；v0 的 `ARM_START_DEG` 也是 5°                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Scripted policy：懸停擾動的範圍與時間                                            | 見[懸停擾動](#懸停擾動)                                                                                                              | 決定       | 依實機換牌前的漂移（第一次實機測試的 5.3），多數較小；待用長時間懸停的評估校準                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `gripper_cam` 每次出圖前更新位姿                                                 | `update_latest_camera_pose=True`                                                                                                     | 規格       | Isaac Lab 的說明：關閉時用初始化當下的位姿。2026-10-07 實測關閉時，手臂受重力下垂約 1.3 cm 後鏡頭卡進 webcam 外殼，畫面全黑                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 燈管 mesh 分段、RectLight 離擴散罩 1 mm、底板判斷容差 1 mm                       | 32、1 mm、1 mm                                                                                                                       | 數值       | 只影響外觀或幾何判斷                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 

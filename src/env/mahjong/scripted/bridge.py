@@ -26,8 +26,10 @@ def coulomb(env: ManagerBasedRLEnv) -> bool:
     return isinstance(env.cfg.sim.physics, NewtonCfg)
 
 
-def make_policy(env: ManagerBasedRLEnv, layout: Layout) -> ReachPolicy:
-    return ReachPolicy(layout, env.num_envs, coulomb(env))
+def make_policy(
+    env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
+) -> ReachPolicy:
+    return ReachPolicy(layout, env.num_envs, coulomb(env), perturb)
 
 
 def target_faces(
@@ -69,10 +71,22 @@ def tip_errors(
     return (tip - arm).cpu().numpy() - hovers
 
 
+def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
+    """How high the arm's lowest collider below the tip stands above each
+    environment's target face, (envs,) [m], by the policy's kinematics at
+    the arm's joint positions."""
+    _, lowest = policy.kinematics.forward(
+        joint_positions(env, list(range(env.num_envs)))
+    )
+    faces = np.array([plan.face[2] for plan in policy.plans if plan is not None])
+    return lowest - faces
+
+
 def replan(
     env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy, env_ids: list[int]
 ) -> None:
-    """Plan the episodes the environments env_ids have just started."""
+    """Plan the episodes the environments env_ids have just started, and
+    have the env judge each one's success from its plan's judged_from."""
     if not env_ids:
         return
     episode = episode_term(env)
@@ -80,10 +94,17 @@ def replan(
     starts = joint_positions(env, env_ids)
     for row, env_id in enumerate(env_ids):
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
-        policy.reset(env_id, rng, starts[row], faces[row], normals[row])
+        plan = policy.reset(env_id, rng, starts[row], faces[row], normals[row])
+        episode.judged_from[env_id] = plan.judged_from
 
 
-def actions(env: ManagerBasedRLEnv, policy: ReachPolicy) -> torch.Tensor:
+def actions(
+    env: ManagerBasedRLEnv, policy: ReachPolicy
+) -> tuple[torch.Tensor, torch.Tensor]:
     """The policy's goals as the env's actions, absolute joint positions in
-    SO101_JOINTS' order."""
-    return torch.tensor(policy.act(), dtype=torch.float32, device=env.device)
+    SO101_JOINTS' order: those it intends, which label the step, and those
+    the env is to take."""
+    goals = policy.act()
+    intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
+    taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
+    return intended, taken

@@ -1,6 +1,7 @@
 """Driving a reach env with its scripted policy: every environment runs
 episode after episode, each planned as it starts, until the caller stops
-iterating."""
+iterating. Each step adds the goals the policy intended to the env's
+recorded episodes as intended_actions, apart from the actions it took."""
 
 from __future__ import annotations
 
@@ -43,7 +44,9 @@ def rollout(
         start = time.perf_counter()
         replan(env, layout, policy, planned)
         planning_s = time.perf_counter() - start
-        _, _, terminated, truncated, _ = env.step(actions(env, policy))
+        intended, taken = actions(env, policy)
+        env.recorder_manager.add_to_episodes("intended_actions", intended)
+        _, _, terminated, truncated, _ = env.step(taken)
         ended = (terminated | truncated).cpu().nonzero().flatten().tolist()
         yield Step(planned, ended, planning_s)
         planned = ended

@@ -70,6 +70,7 @@ class EventCfg:
     # The arm to its default pose; the tiles, a collection, are lay_out's.
     reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
     lay_out = EventTerm(func=mdp.lay_out, mode="reset")
+    offset_start = EventTerm(func=mdp.offset_start, mode="reset")
     step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
 
 
@@ -93,6 +94,9 @@ class ReachEnvCfg(ManagerBasedRLEnvCfg):
     faces: str | None = None
     """A name in FACE_SETS to lay out one tile of each of its faces only;
     None lays out all 42 (spec.reach_spec)."""
+    start_offset_deg: float = 0.0
+    """How far each joint may start from SO101_REST_DEG, drawn per episode
+    (mdp.offset_start); 0 starts every episode at rest."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()

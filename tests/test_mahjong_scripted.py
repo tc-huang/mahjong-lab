@@ -1,19 +1,27 @@
 """Run in Isaac Lab's environment: the scripted policy over
 Mahjong-Reach3-SO101-v1, two environments, on pytest's --physics and
---device."""
+--device, as is and with the arm started off rest and pushed off its
+hover."""
 
+import math
+
+import numpy as np
 import pytest
 
 pytest.importorskip("isaaclab_newton")
 
+from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_layout
-from env.mahjong.scripted.bridge import make_policy
+from env.mahjong.scripted.bridge import joint_positions, make_policy
 from env.mahjong.scripted.rollout import rollout
+from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tools.runtime import make_env, outcome
 
 NUM_TILES = 3
 NUM_ENVS = 2
 SEED = 0
+START_OFFSET_DEG = 5.0
+REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 
 
 @pytest.fixture(scope="module")
@@ -43,3 +51,56 @@ def outcomes(physics, device):
 
 def test_the_policy_succeeds_in_every_first_episode(outcomes):
     assert outcomes == ["success"] * NUM_ENVS
+
+
+@pytest.fixture(scope="module")
+def varied(physics, device):
+    """Where each environment's arm starts after a reset, and how its next
+    episode, pushed off its hover, ended: its outcome, its steps and the
+    step its success was judged from."""
+    layout = read_layout()
+    env = make_env(
+        NUM_TILES,
+        num_envs=NUM_ENVS,
+        physics=physics,
+        device=device,
+        seed=SEED,
+        cameras=False,
+        start_offset_deg=START_OFFSET_DEG,
+    )
+    try:
+        env.reset()
+        starts = joint_positions(env, list(range(NUM_ENVS)))
+        policy = make_policy(env, layout, perturb=True)
+        ended: list[tuple[str, int, int] | None] = [None] * NUM_ENVS
+        judged = [0] * NUM_ENVS
+        for steps, step in enumerate(rollout(env, layout, policy), start=1):
+            if steps == 1:
+                judged = [plan.judged_from for plan in policy.plans]
+            for e in step.ended:
+                if ended[e] is None:
+                    ended[e] = (outcome(env, e), steps, judged[e])
+            if None not in ended:
+                break
+        return starts, ended
+    finally:
+        env.close()
+
+
+def test_the_arm_starts_off_rest_within_the_offset(varied):
+    starts, _ = varied
+    offset = np.abs(starts - REST)
+
+    assert offset.max() <= math.radians(START_OFFSET_DEG) + 1e-6
+    assert (offset > 0).any(axis=1).all()
+    assert not np.allclose(starts[0], starts[1])
+
+
+def test_pushed_episodes_succeed_once_the_pushes_are_over(varied):
+    _, ended = varied
+    dwell = ReachSpec(num_tiles=NUM_TILES).dwell_steps
+
+    for how, steps, judged_from in ended:
+        assert how == "success"
+        assert judged_from > 0
+        assert steps >= judged_from + dwell

@@ -2,7 +2,9 @@
 where the arm starts, to a waypoint over the target's face, straight down to
 a hover over it, and still there until the episode ends. The first move is
 free, in joint space; the descent keeps the tip on the line, planned back
-up from the hover as MoveIt plans a grasp's approach.
+up from the hover as MoveIt plans a grasp's approach. A policy made to
+perturb pushes the arm off its hover and back (scripted.perturbation),
+labeling each step with the goals it would have sent unpushed.
 
 Each episode draws its waypoint and hover heights uniformly, and its IK
 starts, from a random stream of its own: a child of the episode's
@@ -18,9 +20,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.layout import Layout
 from env.mahjong.scripted.feedforward import ServoFeedforward
-from env.mahjong.scripted.kinematics import SEEDS, ArmKinematics
+from env.mahjong.scripted.kinematics import FLOAT_TOLERANCE, SEEDS, ArmKinematics
+from env.mahjong.scripted.perturbation import (
+    PUSHES,
+    Perturbation,
+    Push,
+    draw_push,
+    timeline,
+)
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 
@@ -42,6 +52,10 @@ largest turn of descents solved point by point, 0.38 deg, and far short of
 a change of configuration, tens of degrees."""
 POLICY_STREAM = 1
 """The spawn key of the policy's stream within an episode's SeedSequence."""
+PUSH_DRAWS = 16
+"""Draws of a push before it is left out, each failing when its line leaves
+the arm's reach or limits or puts anything below the hover."""
+ROLL = SO101_JOINTS.index("wrist_roll")
 
 
 def policy_rng(seed: int, env_index: int, episode_index: int) -> np.random.Generator:
@@ -62,21 +76,59 @@ class Plan:
     """(steps, joints): how fast it is to speed up then."""
     waypoint_height: float
     hover_height: float
+    face: np.ndarray
+    """(3,): the center of the target's face, in the arm's frame."""
     hover: np.ndarray
     """(3,): where the tip is to hover, in the arm's frame."""
+    perturbation: Perturbation | None = None
+
+    def at(self, step: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Where the arm is to be at the end of step, how fast it moves and
+        speeds up, (joints,) each; still at the last pose after the moves."""
+        if step < len(self.q):
+            return self.q[step], self.qd[step], self.qdd[step]
+        return self.q[-1], np.zeros_like(self.q[-1]), np.zeros_like(self.q[-1])
+
+    def pushed_at(self, step: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """As at, but where a push takes the arm while one is under way."""
+        p = self.perturbation
+        if p is None or not p.start <= step < p.end:
+            return self.at(step)
+        return p.q[step - p.start], p.qd[step - p.start], p.qdd[step - p.start]
+
+    @property
+    def judged_from(self) -> int:
+        """The step from which the episode's success is judged: once the
+        pushes are over, from the start without them."""
+        return 0 if self.perturbation is None else self.perturbation.end
+
+
+@dataclass(frozen=True)
+class Goals:
+    """Every environment's servo goals for a control step, (envs, joints)."""
+
+    intended: np.ndarray
+    """The demonstration's own, which label the step."""
+    taken: np.ndarray
+    """What the servos are sent: intended, or a push's while one is under way."""
 
 
 class ReachPolicy:
-    def __init__(self, layout: Layout, num_envs: int, coulomb: bool):
+    def __init__(
+        self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
+    ):
         """coulomb: whether the engine running the scene has the servo's
-        Coulomb friction, as Newton has and PhysX has not."""
+        Coulomb friction, as Newton has and PhysX has not. perturb: whether
+        to push the arm off each hover and back."""
         self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.feedforward = ServoFeedforward(self.kinematics, coulomb)
         self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
+        self.perturb = perturb
         joints = len(self.kinematics.lower)
         self.plans: list[Plan | None] = [None] * num_envs
         self.steps = np.zeros(num_envs, dtype=int)
         self.direction = np.zeros((num_envs, joints))
+        self.pushed_direction = np.zeros((num_envs, joints))
 
     def hovers(
         self, target: np.ndarray, rng: np.random.Generator, start: np.ndarray
@@ -144,13 +196,16 @@ class ReachPolicy:
     ) -> Plan:
         """Plan an episode from the arm's joint positions start, (joints,),
         to the target's face, its center and its normal, both (3,), at
-        heights drawn from rng."""
+        heights drawn from rng, then its pushes if the policy perturbs."""
         waypoint_height = rng.uniform(*WAYPOINT_HEIGHT_M)
         hover_height = rng.uniform(*HOVER_HEIGHT_M)
         plan = self.plan(rng, start, face, normal, waypoint_height, hover_height)
+        if self.perturb:
+            plan.perturbation = self.perturbation(rng, plan, normal)
         self.plans[env_index] = plan
         self.steps[env_index] = 0
         self.direction[env_index] = 0
+        self.pushed_direction[env_index] = 0
         return plan
 
     def plan(
@@ -188,23 +243,66 @@ class ReachPolicy:
             qdd=np.concatenate([qdd for _, _, qdd in moves]),
             waypoint_height=waypoint_height,
             hover_height=hover_height,
+            face=face,
             hover=target,
         )
 
-    def act(self) -> np.ndarray:
-        """Every environment's servo goals for this control step, (envs,
-        joints); after its moves, an environment holds the last pose."""
-        q = np.zeros_like(self.direction)
-        qd = np.zeros_like(self.direction)
-        qdd = np.zeros_like(self.direction)
+    def perturbation(
+        self, rng: np.random.Generator, plan: Plan, normal: np.ndarray
+    ) -> Perturbation:
+        """Pushes off plan's hover, over a face whose normal is normal, (3,),
+        from the step its moves end; each push is drawn from rng until its
+        line holds, or left out after PUSH_DRAWS draws."""
+        hover = plan.q[-1]
+        pushes, paths = [], []
+        for _ in range(rng.integers(PUSHES[0], PUSHES[1] + 1)):
+            for _ in range(PUSH_DRAWS):
+                push = draw_push(rng, normal, plan.hover_height)
+                path = self.push_path(hover, plan.hover, push)
+                if path is not None:
+                    pushes.append(push)
+                    paths.append(path)
+                    break
+        q, qd, qdd = timeline(pushes, paths, hover, self.peak_speed, CONTROL_HZ)
+        return Perturbation(len(plan.q), q, qd, qdd)
+
+    def push_path(
+        self, q: np.ndarray, hover: np.ndarray, push: Push
+    ) -> np.ndarray | None:
+        """Poses, (points, joints), from q, which puts the tip at hover,
+        (3,), moving it straight to hover + push.offset, wrist_roll turning
+        by push.roll on the way; None if a pose leaves the limits or puts
+        anything below the hover."""
+        path = self.descent(q, hover + push.offset, hover)
+        if path is None:
+            return None
+        path = path[::-1].copy()
+        path[:, ROLL] += push.roll * np.linspace(0.0, 1.0, len(path))
+        _, lowest = self.kinematics.forward(path)
+        within = np.all(
+            (path >= self.kinematics.lower - FLOAT_TOLERANCE)
+            & (path <= self.kinematics.upper + FLOAT_TOLERANCE)
+        )
+        return path if within and lowest.min() >= hover[2] - FLOAT_TOLERANCE else None
+
+    def act(self) -> Goals:
+        """Every environment's servo goals for this control step; after its
+        moves, an environment holds the last pose, but where it is pushed."""
+        n, joints = self.direction.shape
+        intended = np.zeros((3, n, joints))
+        taken = np.zeros((3, n, joints))
         for env, plan in enumerate(self.plans):
             if plan is None:
                 raise RuntimeError(f"environment {env} has no plan")
-            step = self.steps[env]
-            if step < len(plan.q):
-                q[env], qd[env], qdd[env] = plan.q[step], plan.qd[step], plan.qdd[step]
-            else:
-                q[env] = plan.q[-1]
-        self.direction = held_direction(qd, self.direction)
+            intended[:, env] = plan.at(self.steps[env])
+            taken[:, env] = plan.pushed_at(self.steps[env])
+        self.direction = held_direction(intended[1], self.direction)
+        self.pushed_direction = held_direction(taken[1], self.pushed_direction)
         self.steps += 1
-        return self.feedforward(q, qd=qd, qdd=qdd, direction=self.direction)
+        q, qd, qdd = intended
+        goals = self.feedforward(q, qd, qdd, direction=self.direction)
+        if not self.perturb:
+            return Goals(intended=goals, taken=goals)
+        q, qd, qdd = taken
+        pushed = self.feedforward(q, qd, qdd, direction=self.pushed_direction)
+        return Goals(intended=goals, taken=pushed)

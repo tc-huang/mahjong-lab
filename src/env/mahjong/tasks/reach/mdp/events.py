@@ -1,13 +1,17 @@
-"""The reach task's reset: laying an episode's tiles out."""
+"""The reach task's reset: laying an episode's tiles out, and where the
+arm starts."""
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
+import numpy as np
 import torch
 from isaaclab.managers import EventTermCfg, ManagerTermBase
 from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
 
+from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.faces import faces, index
 from env.mahjong.layout import read_layout, read_reach
 from env.mahjong.scene_cfg import tile_names
@@ -19,6 +23,22 @@ from env.mahjong.tasks.reach.success import face_corners
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
+START_STREAM = 2
+"""The spawn key of the arm's start within an episode's SeedSequence; the
+scripted policy's is 1."""
+
+
+def env_indices(
+    env: ManagerBasedRLEnv, env_ids: torch.Tensor | slice | None
+) -> torch.Tensor:
+    """env_ids as an event gets them, as a CPU tensor of indices."""
+    every = torch.arange(env.num_envs)
+    if env_ids is None:
+        return every
+    if isinstance(env_ids, slice):
+        return every[env_ids]
+    return env_ids.cpu()
+
 
 class lay_out(ManagerTermBase):
     """Samples each resetting environment's episode, parks every tile and
@@ -27,6 +47,8 @@ class lay_out(ManagerTermBase):
     An environment's episodes draw from episode_rng(seed, its index, its
     count of episodes so far), seed being cfg.seed, or 0 when it is None. env.extras gets "instruction", a sentence per
     environment, and "episode", its (seed, environment, episode) rows.
+    Each episode is judged from its start, until whoever runs it sets
+    judged_from.
     """
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
@@ -49,17 +71,16 @@ class lay_out(ManagerTermBase):
         """The tiles on the pad, by index in the collection; the target first."""
         self.laid_corners = torch.zeros(n, self.spec.num_tiles, 4, 3, device=device)
         """Where the corners of their faces were laid, in the world frame."""
+        self.judged_from = torch.zeros(n, dtype=torch.long, device=device)
+        """The step from which each episode's success is judged, its dwell
+        over the target counting only from then: a scripted policy's
+        pushes end there."""
         self.instructions = [""] * n
 
     def __call__(self, env: ManagerBasedRLEnv, env_ids: torch.Tensor | slice | None):
         tiles = env.scene["tiles"]
-        every = torch.arange(env.num_envs)
-        if env_ids is None:
-            ids = every
-        elif isinstance(env_ids, slice):
-            ids = every[env_ids]
-        else:
-            ids = env_ids.cpu()
+        ids = env_indices(env, env_ids)
+        self.judged_from[ids.to(env.device)] = 0
         origins = env.scene.env_origins[ids]
         poses = tiles.data.default_body_pose.torch[ids].clone()
         poses[..., :3] += origins[:, None]
@@ -101,6 +122,53 @@ class lay_out(ManagerTermBase):
             ],
             dim=1,
         )
+
+
+class offset_start(ManagerTermBase):
+    """Starts each resetting environment's arm off its rest pose by up to
+    cfg.start_offset_deg on every joint, uniformly within the joint's
+    limits, drawn from the episode's own stream; at rest when that is 0.
+    Runs after lay_out, which counts the episode."""
+
+    def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
+        super().__init__(cfg, env)
+        robot = env.scene["robot"]
+        self.joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
+        rest = robot.data.default_joint_pos.torch[0, self.joints].cpu().numpy()
+        limits = robot.data.soft_joint_pos_limits.torch[0, self.joints].cpu().numpy()
+        offset = math.radians(env.cfg.start_offset_deg)
+        self.low = np.maximum(rest - offset, limits[:, 0])
+        self.high = np.minimum(rest + offset, limits[:, 1])
+        self.enabled = offset > 0
+
+    def __call__(self, env: ManagerBasedRLEnv, env_ids: torch.Tensor | slice | None):
+        if not self.enabled:
+            return
+        episode = episode_term(env)
+        ids = env_indices(env, env_ids)
+        starts = [
+            start_rng(episode.seed, e, int(episode.episodes[e]) - 1).uniform(
+                self.low, self.high
+            )
+            for e in ids.tolist()
+        ]
+        robot = env.scene["robot"]
+        robot.write_joint_position_to_sim_index(
+            position=torch.tensor(
+                np.array(starts), dtype=torch.float32, device=env.device
+            ),
+            joint_ids=self.joints,
+            env_ids=ids.to(env.device),
+        )
+
+
+def start_rng(seed: int, env_index: int, episode_index: int) -> np.random.Generator:
+    """The arm's start's own stream for an episode, apart from the layout's
+    and the policy's."""
+    sequence = np.random.SeedSequence(
+        [seed, env_index, episode_index], spawn_key=(START_STREAM,)
+    )
+    return np.random.default_rng(sequence)
 
 
 def step_physics_once(env: ManagerBasedRLEnv, env_ids: torch.Tensor | None):

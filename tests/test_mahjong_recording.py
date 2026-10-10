@@ -37,7 +37,7 @@ def recorded(physics, device, tmp_path_factory):
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        describe_files(env, physics)
+        describe_files(env, physics, perturb=False)
         layout = read_layout()
         policy = make_policy(env, layout)
         for step in rollout(env, layout, policy):
@@ -70,6 +70,7 @@ def test_every_step_has_the_state_acted_on_and_the_goals_sent(recorded):
     steps = len(demo["actions"])
     width, height = read_layout().cameras.resolution
     assert demo["actions"].shape == (steps, len(SO101_JOINTS))
+    np.testing.assert_array_equal(demo["intended_actions"], demo["actions"])
     assert demo["obs"]["joint_pos"].shape == (steps, len(SO101_JOINTS))
     for camera in ("front_cam", "gripper_cam"):
         assert demo["obs"][camera].shape == (steps, height, width, 3)
@@ -102,3 +103,4 @@ def test_the_file_says_how_to_read_it(recorded):
     assert len(args["instructions"]) == len(faces())
     assert args["task"] is None
     assert (args["num_tiles"], args["seed"]) == (NUM_TILES, SEED)
+    assert (args["start_offset_deg"], args["perturb"]) == (0.0, False)

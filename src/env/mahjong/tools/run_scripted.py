@@ -8,12 +8,14 @@ Runs in Isaac Lab's environment:
 
 Each environment runs --episodes episodes; its seeds follow from --seed as
 every reach episode's do. The cameras are left out, as the policy reads the
-env's state, not images. Prints, per number of tiles, how the episodes
-ended, how long the successful ones took, the waypoint and hover heights
-drawn, how far the tip held from its planned hover, in height and across,
-and the solver's peak use against njmax and nconmax, which only
-MuJoCo-Warp has. Exits with 1 if an episode did not succeed or a buffer
-would have overflowed.
+env's state, not images. --faces, --start-offset-deg and --perturb vary
+the episodes as record.py's do, to try them before recording. Prints, per
+number of tiles, how the episodes ended, how long the successful ones
+took, the waypoint and hover heights drawn, how far the tip held from its
+planned hover, in height and across, the least height of the arm's lowest
+collider above the target's face, and the solver's peak use against njmax
+and nconmax, which only MuJoCo-Warp has. Exits with 1 if an episode did not
+succeed or a buffer would have overflowed.
 """
 
 import argparse
@@ -25,7 +27,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, MAX_TILES
+from env.mahjong.tasks.reach.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, make_env, outcome, session
 
 
@@ -39,6 +41,9 @@ class Result:
     hovers: list[float] = field(default_factory=list)
     errors: list[np.ndarray] = field(default_factory=list)
     """Each success's tip against its planned hover, held still, (3,) [m]."""
+    clearances: list[float] = field(default_factory=list)
+    """Each success's least height of the arm's lowest collider above the
+    target's face [m]."""
     solver: SolverUse | None = None
     wall: float = 0.0
 
@@ -49,10 +54,18 @@ class Result:
 
 
 def run(
-    num_tiles: int, envs: int, episodes: int, seed: int, physics: str, device: str
+    num_tiles: int,
+    envs: int,
+    episodes: int,
+    seed: int,
+    physics: str,
+    device: str,
+    faces: str | None = None,
+    start_offset_deg: float = 0.0,
+    perturb: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from env.mahjong.scripted.bridge import make_policy, tip_errors
+    from env.mahjong.scripted.bridge import clearances, make_policy, tip_errors
     from env.mahjong.scripted.rollout import rollout
 
     layout = read_layout()
@@ -63,15 +76,18 @@ def run(
         device=device,
         seed=seed,
         cameras=False,
+        faces=faces,
+        start_offset_deg=start_offset_deg,
     )
     result = Result(num_tiles)
     start = time.time()
     try:
-        policy = make_policy(env, layout)
+        policy = make_policy(env, layout, perturb)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         last = np.zeros((envs, 3))
+        least = np.full(envs, np.inf)
         for step in rollout(env, layout, policy):
             for e in step.planned:
                 plan = policy.plans[e]
@@ -81,6 +97,7 @@ def run(
             solver.update()
             steps += 1
             running = tip_errors(env, layout, policy)
+            clearance = clearances(env, policy)
             for e in step.ended:
                 if left[e]:
                     ended = outcome(env, e)
@@ -88,9 +105,12 @@ def run(
                     if ended == "success":
                         result.seconds.append(steps[e] / CONTROL_HZ)
                         result.errors.append(last[e].copy())
+                        result.clearances.append(float(least[e]))
                     left[e] -= 1
                 steps[e] = 0
+                least[e] = np.inf
             last = running
+            least = np.minimum(least, clearance)
             if not left.any():
                 break
     finally:
@@ -117,16 +137,29 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--faces", choices=FACE_SETS, default=None)
+    parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument("--perturb", action="store_true")
     args = parser.parse_args()
     print(f"{args.physics} on {args.device}")
     print(
         "tiles  ended                          success s  waypoint cm  hover mm"
-        "  tip z mm       across mm  constraints  contacts  wall s"
+        "  tip z mm       across mm  clear mm  constraints  contacts  wall s"
     )
     results = []
     with session(args.physics, args.device, cameras=False):
         for n in args.num_tiles:
-            r = run(n, args.envs, args.episodes, args.seed, args.physics, args.device)
+            r = run(
+                n,
+                args.envs,
+                args.episodes,
+                args.seed,
+                args.physics,
+                args.device,
+                args.faces,
+                args.start_offset_deg,
+                args.perturb,
+            )
             results.append(r)
             ended = ",".join(f"{k} {v}" for k, v in sorted(r.ended.items()))
             used = (
@@ -139,6 +172,7 @@ def main() -> None:
                 f"  {spread(r.waypoints, 100):>11s}  {spread(r.hovers, 1000):>8s}"
                 f"  {spread([e[2] for e in r.errors], 1000):>13s}"
                 f"  {spread([float(np.hypot(*e[:2])) for e in r.errors], 1000):>11s}"
+                f"  {spread(r.clearances, 1000):>8s}"
                 f"{used}  {r.wall:6.0f}  {'ok' if r.ok else 'FAIL'}",
                 flush=True,
             )

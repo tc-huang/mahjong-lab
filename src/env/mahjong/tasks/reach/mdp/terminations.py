@@ -26,7 +26,8 @@ class reach_outcome(ManagerTermBase):
     "pushed" or "wrong_tile".
 
     Each outcome's term counts its own dwell; judge gives each the same
-    inputs, so the counts agree.
+    inputs, so the counts agree. Success needs its dwell to lie wholly at or
+    after the episode's judged_from step (events.lay_out).
     """
 
     def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):
@@ -67,4 +68,9 @@ class reach_outcome(ManagerTermBase):
             laid_corners=episode.laid_corners,
         )
         self.held = verdict.held_steps
+        if outcome == "success":
+            judged = (
+                env.episode_length_buf >= episode.judged_from + self.spec.dwell_steps
+            )
+            return verdict.success & judged
         return getattr(verdict, outcome)
