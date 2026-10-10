@@ -1394,6 +1394,8 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 用訓練好的 checkpoint 驅動實體 SO-100，在燈箱裡跑同樣的任務。repository 裡還沒有這部分的程式，也還沒有指令。
 
+pi0.5 在本機 MacBook Pro（MPS）上用兩個視角推一個 chunk，bf16 約 189 ms、fp32 約 376 ms，30 Hz 控制要用非同步推論；見 [v1_pi05_mac_inference_zh_hant.md](v1_pi05_mac_inference_zh_hant.md)。
+
 **相關檔案**
 
 - `courses/sim-to-real-so-101/mac/so_eval_remote.py`：可以參考的實機評估程式。它在實體 SO-100 或 SO-101 上評估遠端的 GR00T policy，policy 和連線方式跟麻將不同，但以下安全機制應該沿用：
