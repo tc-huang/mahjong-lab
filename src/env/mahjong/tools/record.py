@@ -244,20 +244,24 @@ def main() -> None:
                     f"stepping {r.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
                     flush=True,
                 )
-    if conversion is not None:
-        conversion.wait()
+        if conversion is not None:
+            conversion.wait()
+        if datasets is not None and short_of(datasets, args):
+            # Kit's shutdown ends the process with 0 itself, so a shortfall
+            # has to skip it to reach the exit status.
+            sys.stdout.flush()
+            os._exit(1)
 
-    if datasets is None:
-        return
-    short = []
+
+def short_of(datasets: Path, args: argparse.Namespace) -> bool:
+    """Print each dataset's count of episodes; whether any falls short."""
+    short = False
     for n in args.num_tiles:
         name = dataset_name(n, args.faces)
         held = dataset_episodes(datasets / name)
         print(f"[record] {datasets / name}: {held}/{args.episodes} episodes")
-        if held < args.episodes:
-            short.append(name)
-    if short:
-        sys.exit(1)
+        short |= held < args.episodes
+    return short
 
 
 if __name__ == "__main__":
