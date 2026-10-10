@@ -1,0 +1,81 @@
+#usda 1.0
+(
+    defaultPrim = "Tray"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Tray" (
+    prepend references = @../../objects/tray/tray_rect_5x3mm.usda@
+)
+{
+    over "Collision"
+    {
+        over "Box00"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box01"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box02"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box03"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box04"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box05"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box06"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box07"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box08"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box09"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box10"
+        {
+            rel material:binding:physics = None
+        }
+    }
+
+    def Cube "Backing" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {
+        uniform token purpose = "guide"
+        double size = 1
+        float3 xformOp:scale = (0.039, 0.028, 0.05)
+        double3 xformOp:translate = (0, 0, -0.022000000000000002)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}

@@ -58,6 +58,23 @@ class Pad:
 
 
 @dataclass(frozen=True)
+class Tray:
+    """v0's rectangular pocket tray, square to the box; only the tray task
+    spawns it."""
+
+    usd: Path
+    pose: Pose
+    """The center of its underside."""
+    size: Vec3
+    pocket_size: Vec2
+    """Along the tray's x, the pocket's long axis, and y."""
+    seated_tile_center_z: float
+    """A seated tile's center above the tray's underside."""
+    seated_height_tolerance: float
+    max_tilt_deg: float
+
+
+@dataclass(frozen=True)
 class GripperCamera:
     parent_in_arm: str
     """The prim the camera goes under, relative to the arm's root."""
@@ -114,6 +131,7 @@ class Layout:
     tray_zone_x: Vec2
     """Kept free between the arm and the pad, for a tray."""
     tray_zone_y: Vec2
+    tray: Tray
     parking_slots: tuple[Vec3, ...]
     """Centers of the tiles off the pad, face up on the box's roof."""
     cameras: Cameras
@@ -126,6 +144,7 @@ class Layout:
 def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
     data = json.loads((assets_dir / "layout.json").read_text())
     cameras = data["cameras"]
+    tray = data["tray"]
     gripper = cameras["gripper_cam"]
     stand = cameras["front_cam"]["stand"]
     body = stand["camera_body_m"]
@@ -147,6 +166,15 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
         tile_size=tuple(data["tile_size_m"]),
         tray_zone_x=tuple(data["tray_zone"]["x_range_m"]),
         tray_zone_y=tuple(data["tray_zone"]["y_range_m"]),
+        tray=Tray(
+            usd=assets_dir / tray["usd"],
+            pose=Pose(tuple(tray["pos"]), tuple(tray["rot"])),
+            size=tuple(tray["size_m"]),
+            pocket_size=tuple(tray["pocket_size_m"]),
+            seated_tile_center_z=tray["seated_tile_center_z_m"],
+            seated_height_tolerance=tray["seated_height_tolerance_m"],
+            max_tilt_deg=tray["max_tilt_deg"],
+        ),
         parking_slots=tuple(tuple(slot) for slot in data["parking_slots_m"]),
         cameras=Cameras(
             resolution=tuple(cameras["resolution"]),

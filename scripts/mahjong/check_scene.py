@@ -89,6 +89,19 @@ def check_tiles() -> None:
         assert physics_material(collision) is None, f"{face.id} has a physics material"
 
 
+def check_tray() -> None:
+    path = OUT_DIR / "tray.usda"
+    check_resolves(path)
+    stage = Usd.Stage.Open(str(path))
+    assert not stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI), "tray moves"
+    for collider in colliders(stage):
+        assert physics_material(collider) is None, (
+            f"{collider.GetPath()} has a material"
+        )
+    backing = stage.GetPrimAtPath("/Tray/Backing")
+    assert backing.HasAPI(UsdPhysics.CollisionAPI), "the pocket floor has no backing"
+
+
 def check_layout() -> None:
     layout = json.loads((OUT_DIR / "layout.json").read_text())
     assert layout["arm_servo"] == arm.servo(arm.open_arm()), "arm_servo is stale"
@@ -114,6 +127,13 @@ def check_layout() -> None:
     assert base_x0 > center_x + size_x / 2, "the stand's base lies on the pad"
     near, far = layout["tray_zone"]["x_range_m"]
     assert near < far, f"no room for a tray: {near} to {far}"
+    tray_x, tray_y, _ = layout["tray"]["pos"]
+    tray_dx, tray_dy, _ = layout["tray"]["size_m"]
+    assert near <= tray_x - tray_dx / 2 and tray_x + tray_dx / 2 <= far, (
+        "the tray leaves the tray zone"
+    )
+    y0, y1 = layout["tray_zone"]["y_range_m"]
+    assert y0 <= tray_y - tray_dy / 2 and tray_y + tray_dy / 2 <= y1
     slots = layout["parking_slots_m"]
     assert len(slots) == sum(f.count for f in faces()) == parking.SLOTS_PER_SIDE**2
     thickness = layout["tile_size_m"][2]
@@ -128,6 +148,7 @@ def main() -> None:
     check_env()
     check_arm()
     check_tiles()
+    check_tray()
     check_layout()
     print("scene ok")
 
