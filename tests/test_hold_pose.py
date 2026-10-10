@@ -1,11 +1,19 @@
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from env.lightbox.real import hold_pose
+# A PEP 723 script, not a package module: load it from its path.
+_SPEC = importlib.util.spec_from_file_location(
+    "hold_pose", Path(__file__).parents[1] / "scripts/real/hold_pose.py"
+)
+assert _SPEC is not None and _SPEC.loader is not None
+hold_pose = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(hold_pose)
 
 NAMES = [f"{joint}.pos" for joint in ("shoulder_lift", "elbow_flex", "gripper")]
 TARGET = np.array([10.0, -20.0, 9.0])

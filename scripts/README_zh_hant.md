@@ -98,6 +98,7 @@
 | `so_follower_home.py`      | uv       | 校正實體 SO 手臂（follower 或 leader），讓讀到的角度和模擬一致；取代 `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) |
 | `calibrate_camera.py`      | uv       | 在 640 × 480 下校正 webcam 的內參                                                        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
 | `compare_camera.py`        | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上                                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
+| `hold_pose.py`             | uv       | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位             | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)      |
 
 ## README 中的 GIF：`media/`
 

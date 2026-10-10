@@ -21,7 +21,7 @@ on unrotated frames, are turned with it.
 
 For side_cam, set the scene up as in the reference: the lightbox, pad and
 props stay put across episodes. For gripper_cam, and for the arm in side_cam,
-hold the arm at the reference's joint state with env.lightbox.real.hold_pose,
+hold the arm at the reference's joint state with scripts/real/hold_pose.py,
 whose command this prints.
 
 Usage:
@@ -231,8 +231,7 @@ def main():
         print(f"  {name:<18} {value:8.2f}")
     print("hold the arm there with:")
     print(
-        "  PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' "
-        "python -m env.lightbox.real.hold_pose "
+        "  uv run scripts/real/hold_pose.py "
         "--port <port> --id <robot id> "
         f"--dataset {args.dataset} --episode {args.episode} --frame {args.frame}"
     )

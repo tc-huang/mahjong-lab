@@ -105,6 +105,7 @@ Guide: [src/env/mahjong](../src/env/mahjong/README_zh_hant.md) (Traditional Chin
 | `so_follower_home.py`      | uv      | calibrates a real SO arm, follower or leader, to read the simulator's angles; replaces `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正) (Traditional Chinese only) |
 | `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                              | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 | `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                  | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
+| `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it         | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                           |
 
 ## README GIFs: `media/`
 

@@ -1,18 +1,23 @@
+# /// script
+# requires-python = ">=3.13"
+# dependencies = ["lerobot[feetech]==0.6.1", "numpy==2.2.6", "pyarrow==25.0.1"]
+# ///
 """Hold the real SO follower at the joint state of a frame of a sim dataset.
 
 scripts/real/compare_camera.py overlays a webcam on the frame the simulator
-rendered for it; for gripper_cam, and for the arm in side_cam, the real arm
-must stand where the simulated one did. The servos have only a P term, so a
-commanded state leaves the arm short of it under gravity
-(assets/robots/so_follower/README.md, "Effects"). This moves the arm there
-slowly, then nudges each goal by the measured error, at most --max-offset from
-the state, until every joint is within --tolerance. It holds the pose until
-Enter, then moves back to where it started and releases torque, as LeRobot
-does on disconnect: start with the arm in a rest pose it can drop into.
+rendered for it; for gripper_cam, and for the arm in a fixed camera such as
+side_cam or front_cam, the real arm must stand where the simulated one did.
+The servos have only a P term, so a commanded state leaves the arm short of it
+under gravity (assets/robots/so_follower/README.md, "Effects"). This moves the
+arm there slowly, then nudges each goal by the measured error, at most
+--max-offset from the state, until every joint is within --tolerance. It holds
+the pose until Enter, then moves back to where it started and releases torque,
+as LeRobot does on disconnect: start with the arm in a rest pose it can drop
+into.
 
-    PYTHONPATH=src uv run python -m env.lightbox.real.hold_pose \
-        --port /dev/tty.usbmodem58760431541 --id my_follower \
-        --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
+    uv run scripts/real/hold_pose.py \
+        --port /dev/tty.usbmodem58760431541 --id so100_sim \
+        --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 
 States are in the datasets' units, which are LeRobot's: degrees, and the
 gripper on 0 to 100.

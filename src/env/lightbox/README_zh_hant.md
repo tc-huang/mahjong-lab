@@ -210,11 +210,11 @@ ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
 
 以下三個工具把實體的 `side_cam`、`gripper_cam` 和模擬為它們渲染的畫面拿來對照。它們只做比對，不會修改相機或場景。
 
-| 工具                               | 執行環境                            | 用途                                                                         |
-| ---------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `scripts/real/calibrate_camera.py` | uv，依 PEP 723 標頭                 | 在 640 × 480 下校正 webcam 的內參，依 OpenCV 的 Python 校正教學              |
-| `scripts/real/compare_camera.py`   | uv，依 PEP 723 標頭                 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
-| `env.lightbox.real.hold_pose`      | repository 的 uv 專案，需要 LeRobot | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
+| 工具                               | 執行環境            | 用途                                                                         |
+| ---------------------------------- | ------------------- | ---------------------------------------------------------------------------- |
+| `scripts/real/calibrate_camera.py` | uv，依 PEP 723 標頭 | 在 640 × 480 下校正 webcam 的內參，依 OpenCV 的 Python 校正教學              |
+| `scripts/real/compare_camera.py`   | uv，依 PEP 723 標頭 | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中同一台相機的畫面上             |
+| `scripts/real/hold_pose.py`        | uv，依 PEP 723 標頭 | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位 |
 
 **1. 內參，每台相機做一次。** 照 [experiments/mahjong 的「相機內參校正」](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)產生棋盤格，以 100 % 比例列印，固定在平整的板子上，再量一格的邊長。先設定好相機的對焦，因為內參只在量測時的對焦下成立；兩個 script 都不會設定對焦或曝光。
 
@@ -238,7 +238,7 @@ uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
 **3. `gripper_cam`。** 第 0 幀時腕部相機只看到夾爪和後牆，所以這一幀只檢查支架和鏡頭：手臂的姿勢不會讓夾爪在畫面中移動，只有夾爪的開合會。往下看墊子的畫面（例如 episode 0 的第 60 幀）則會檢查整條鏈，包括手臂的校正。先讓手臂處於可以回去的休息姿勢，在一個終端機讓手臂停在該幀的狀態，在另一個終端機比對：
 
 ```sh
-PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
+uv run scripts/real/hold_pose.py \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \

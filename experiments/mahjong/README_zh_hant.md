@@ -1315,7 +1315,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 - `scripts/real/calibrate_camera.py`：在 640 × 480 下校正 webcam 的內參，依 OpenCV 的 Python 校正教學。依 PEP 723 標頭用 `uv run` 執行。
 - `scripts/real/compare_camera.py`：把 webcam 即時畫面透過場景的鏡頭重新映射，疊在資料集同一台相機的畫面上。依 PEP 723 標頭用 `uv run` 執行。
-- `src/env/lightbox/real/hold_pose.py`：讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位。在 repository 的 uv 專案執行，需要 LeRobot。還沒在實體手臂上跑過。
+- `scripts/real/hold_pose.py`：讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位。依 PEP 723 標頭用 `uv run` 執行。還沒在實體手臂上跑過。
 
 **指令**
 
@@ -1337,7 +1337,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 3. `gripper_cam`：選一幀夾爪往下看墊子的畫面，在一個終端機讓手臂停在該幀，在另一個終端機比對：
 
    ```sh
-   PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
+   uv run scripts/real/hold_pose.py \
      --port <port> --id <robot id> \
      --dataset dataset/mahjong_isaac/tray_round --episode 0 --frame <frame>
    uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
@@ -1564,7 +1564,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題；支架的位置可以先用第 0 幀和 `fit_wrist_camera.py` 擬合，見[依實機畫面擬合支架](../../assets/robots/so_follower/README_zh_hant.md#依實機畫面擬合支架)。實拍畫面和模擬的方向相反，所以疊圖時加 `--rotate-180` 把它轉正。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/README_zh_hant.md#影響)），差很多就表示伺服模型不準。
 
 ```sh
- PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
+ uv run scripts/real/hold_pose.py \
    --port <port> --id so100_sim \
    --dataset dataset/mahjong_newton/reach_single_pilot --episode 0 --frame <last frame>
  uv run scripts/real/compare_camera.py --camera <gripper_cam index> --key gripper_cam \

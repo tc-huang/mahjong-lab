@@ -346,11 +346,11 @@ Three tools set the real `side_cam` and `gripper_cam` against the frames the
 simulator rendered for them. They only compare: neither the cameras nor the
 scene change.
 
-| Tool                               | Runs in                                  | Does                                                                                               |
-| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `scripts/real/calibrate_camera.py` | uv, from its PEP 723 header              | calibrates a webcam's intrinsics at 640 x 480, after OpenCV's Python calibration tutorial          |
-| `scripts/real/compare_camera.py`   | uv, from its PEP 723 header              | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
-| `env.lightbox.real.hold_pose`      | the repository's uv project, for LeRobot | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
+| Tool                               | Runs in                     | Does                                                                                               |
+| ---------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
+| `scripts/real/calibrate_camera.py` | uv, from its PEP 723 header | calibrates a webcam's intrinsics at 640 x 480, after OpenCV's Python calibration tutorial          |
+| `scripts/real/compare_camera.py`   | uv, from its PEP 723 header | overlays a live webcam on a dataset frame of the same camera, seen through the scene's lens        |
+| `scripts/real/hold_pose.py`        | uv, from its PEP 723 header | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it |
 
 **1. Intrinsics, once per camera.** Make the chessboard as
 [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)
@@ -396,7 +396,7 @@ chain, the arm's calibration included. Hold the arm at that frame's state in
 one terminal, from a rest pose it can return to, and compare in another:
 
 ```sh
-PYTHONPATH=src uv run --with 'lerobot[feetech]==0.6.1' python -m env.lightbox.real.hold_pose \
+uv run scripts/real/hold_pose.py \
   --port <port> --id <robot id> \
   --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 60
 uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
