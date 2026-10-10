@@ -1,0 +1,393 @@
+# /// script
+# requires-python = ">=3.13"
+# dependencies = [
+#     "lerobot[dataset,feetech,pi]==0.6.1",
+#     "pyarrow==25.0.1",
+#     "usd-core==26.8",
+# ]
+# ///
+"""Run lerobot-rollout with each camera's frames remapped into the simulated lens.
+
+The policies are trained on frames from the simulator's cameras: pinholes
+without distortion, their principal point at the image's centre. A real
+webcam has both, so the same scene lands elsewhere in its frame; the wrist
+webcam's principal point sits about 54 and 26 px off centre. This runs
+lerobot-rollout as it is, with every argument it takes, but hands the robot's
+observation to a processor that remaps each named camera's frame through its
+intrinsics (scripts/real/calibrate_camera.py) into its simulated lens, as
+scripts/real/compare_camera.py does, before the policy sees it or the dataset
+records it.
+
+Name each camera with --lens NAME=INTRINSICS, its key in --robot.cameras; add
+,rotate180 when that camera's config turns its frames upside down (rotation:
+180), as the intrinsics are measured on unrotated frames. A camera without
+--lens, or a --lens without a camera, stops the run.
+
+It also replaces how the rollout returns the arm to where it started, between
+episodes and at the end. LeRobot ramps there over a fixed time, 1 s between
+episodes, and stops; with --robot.max_relative_target each goal is cut short
+of the present position, so the arm can end tens of degrees away and the next
+episode starts from elsewhere. This ramps at RETURN_DEG_PER_S and then holds
+the start until every joint is within RETURN_TOLERANCE or RETURN_TIMEOUT_S
+passes.
+
+With --sim-start, the arm starts every episode where the simulated ones do
+(SO101_REST_DEG). A policy trained only on episodes starting there may read
+its first frame by the state alone: pi0.5 with a pose a fraction of a degree
+off ignored its cameras and instruction. So, before the first episode and in
+place of the return above, the arm is brought to that pose and nudged, as
+hold_pose.py does, until every joint reads a value pi0.5 tokenizes as the
+pose's own (StartPose); and each episode's first frame then reports the pose
+itself when the arm reads within --snap-within (0.5) of it.
+
+Use --inference.type=sync with the policy's evaluation n_action_steps (10 for
+the mahjong pi0.5 checkpoints). RTC skips as many actions at a chunk's start
+as the inference took steps, assuming the arm ran the previous chunk
+meanwhile; at an episode's first chunk it stood still, and the first
+inference on MPS takes about 16 steps, so the arm leapt to the chunk's 16th
+action.
+
+Usage:
+    uv run scripts/real/rollout_sim_lens.py \
+        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \
+        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
+        --inference.type=sync --policy.n_action_steps=10 \
+        --strategy.type=base --policy.path=<checkpoint> ... (lerobot-rollout's)
+"""
+
+import functools
+import json
+import logging
+import math
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")
+
+import cv2
+import numpy as np
+from calibrate_camera import HEIGHT, WIDTH
+from compare_camera import ROOT, SCENE_USD, rotated_180, sim_camera_matrix
+from lerobot.processor import RobotProcessorPipeline
+from lerobot.processor.converters import (
+    observation_to_transition,
+    transition_to_observation,
+)
+from lerobot.processor.pipeline import ObservationProcessorStep
+from safetensors.numpy import load_file
+
+sys.path.insert(0, str(ROOT / "src"))
+from data.sim_to_lerobot import to_lerobot_units
+from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
+
+RETURN_DEG_PER_S = 30.0
+"""Joint units per second: degrees, and the gripper's 0 to 100."""
+RETURN_TOLERANCE = 2.0
+RETURN_TIMEOUT_S = 6.0
+# hold_pose.py's settling: each step moves the goal by GAIN times the error,
+# at most MAX_OFFSET from the target.
+SETTLE_GAIN = 0.1
+SETTLE_MAX_OFFSET = 5.0
+SETTLE_TIMEOUT_S = 8.0
+# An open-ended window's target sits this far inside its finite edge.
+OPEN_WINDOW_MARGIN = 0.8
+GRIPPER_RANGE_DEG = (-10.0, 100.0)
+logger = logging.getLogger(__name__)
+
+
+def ramp(robot, target: dict, fps: int) -> None:
+    """Goals from the present position to target at RETURN_DEG_PER_S."""
+    observation = robot.get_observation()
+    start = {k: observation[k] for k in target}
+    span = max(abs(target[k] - start[k]) for k in target)
+    steps = max(1, math.ceil(span / RETURN_DEG_PER_S * fps))
+    for i in range(1, steps + 1):
+        robot.send_action(
+            {k: start[k] + (target[k] - start[k]) * i / steps for k in target}
+        )
+        time.sleep(1 / fps)
+
+
+def return_to_initial_position(hw, duration_s: float = 3.0, fps: int = 50) -> None:
+    """In place of RolloutStrategy._return_to_initial_position: ramp to the
+    start at RETURN_DEG_PER_S, whatever duration_s it is called with, then
+    send the start until every joint is within RETURN_TOLERANCE of it."""
+    robot, target = hw.robot_wrapper, hw.initial_position
+    try:
+        ramp(robot, target, fps)
+        off, deadline = math.inf, time.monotonic() + RETURN_TIMEOUT_S
+        while time.monotonic() < deadline:
+            observation = robot.get_observation()
+            off = max(abs(target[k] - observation[k]) for k in target)
+            if off <= RETURN_TOLERANCE:
+                return
+            robot.send_action(dict(target))
+            time.sleep(1 / fps)
+        logger.warning("the arm stopped %.1f short of where it started", off)
+    except (OSError, RuntimeError, KeyError) as e:
+        logger.warning("Could not return to initial position: %s", e)
+
+
+class StartPose:
+    """The pose every simulated episode starts from, and how near the real
+    arm must stand to it for pi0.5 to read the same state.
+
+    pi0.5 writes the state into its prompt as tokens: its normalizer maps
+    each joint through the training data's q01 and q99 to [-1, 1], and 256
+    bins discretize that, bin 255 running on above 1 and anything below -1
+    falling out to -1 (Pi05PrepareStateTokenizerProcessorStep). Every
+    simulated episode starts at exactly SO101_REST_DEG, and a pose a bin away
+    leaves the policy ignoring its cameras and instruction, so each joint
+    has a window of values that tokenize like the start pose."""
+
+    def __init__(self, checkpoint: Path):
+        q = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
+        units = to_lerobot_units(q, np.radians(GRIPPER_RANGE_DEG))
+        self.pose = {f"{j}.pos": float(v) for j, v in zip(SO101_JOINTS, units)}
+        (stats_file,) = checkpoint.glob(
+            "policy_preprocessor_step_*_normalizer_processor.safetensors"
+        )
+        stats = load_file(stats_file)
+        q01, q99 = stats["observation.state.q01"], stats["observation.state.q99"]
+        edges = np.linspace(-1, 1, 257)
+        self.windows, self.targets = {}, {}
+        for i, (key, value) in enumerate(self.pose.items()):
+            scale = (q99[i] - q01[i]) / 2
+            normalized = (value - q01[i]) / scale - 1
+            b = int(np.digitize(normalized, edges[:-1]) - 1)
+            if b < 0:
+                raise SystemExit(f"{key} {value} is below its training range")
+            low = q01[i] + (edges[b] + 1) * scale
+            high = q01[i] + (edges[b + 1] + 1) * scale if b < 255 else math.inf
+            self.windows[key] = (float(low), float(high))
+            self.targets[key] = (
+                (low + high) / 2 if b < 255 else float(low) + OPEN_WINDOW_MARGIN
+            )
+        for key, (low, high) in self.windows.items():
+            print(f"start {key}: {self.pose[key]:.2f}, window {low:.3f} to {high:.3f}")
+
+    def outside(self, observation: dict) -> dict[str, float]:
+        return {
+            k: observation[k]
+            for k, (low, high) in self.windows.items()
+            if not low <= observation[k] < high
+        }
+
+    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
+        """Bring the arm to the start pose, nudging each goal by the error as
+        hold_pose.py does, until every joint reads inside its window; in place
+        of RolloutStrategy._return_to_initial_position, whatever duration_s."""
+        robot = hw.robot_wrapper
+        try:
+            ramp(robot, self.targets, fps)
+            goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
+            while time.monotonic() < deadline:
+                observation = robot.get_observation()
+                if not self.outside(observation):
+                    logger.info("the arm stands at the start pose")
+                    return
+                for k, target in self.targets.items():
+                    goal[k] = min(
+                        max(
+                            goal[k] + SETTLE_GAIN * (target - observation[k]),
+                            target - SETTLE_MAX_OFFSET,
+                        ),
+                        target + SETTLE_MAX_OFFSET,
+                    )
+                robot.send_action(goal)
+                time.sleep(1 / fps)
+            logger.warning(
+                "joints outside the start pose's windows: %s",
+                self.outside(robot.get_observation()),
+            )
+        except (OSError, RuntimeError, KeyError) as e:
+            logger.warning("Could not bring the arm to the start pose: %s", e)
+
+
+def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
+    """cv2.remap's maps from the real lens to camera's simulated lens."""
+    calib = json.loads(intrinsics.read_text())
+    if calib["image_size"] != [WIDTH, HEIGHT]:
+        raise SystemExit(f"{intrinsics} is for {calib['image_size']}")
+    K_real, dist = np.array(calib["camera_matrix"]), np.array(calib["dist_coeffs"])
+    if rotate180:
+        K_real, dist = rotated_180(K_real, dist)
+    if camera not in SCENE_USD:
+        raise SystemExit(f"no simulated lens for {camera}; have {', '.join(SCENE_USD)}")
+    K_sim = sim_camera_matrix(SCENE_USD[camera], camera)
+    print(
+        f"{camera}: principal point ({K_real[0, 2]:.0f}, {K_real[1, 2]:.0f}) px -> "
+        f"({K_sim[0, 2]:.0f}, {K_sim[1, 2]:.0f}), fy {K_real[1, 1]:.0f} -> "
+        f"{K_sim[1, 1]:.0f}, k1 {dist[0]:.3f} -> 0"
+    )
+    return cv2.initUndistortRectifyMap(
+        K_real, dist, None, K_sim, (WIDTH, HEIGHT), cv2.CV_16SC2
+    )
+
+
+@dataclass
+class SimLensProcessorStep(ObservationProcessorStep):
+    """Remaps each camera in maps through its maps, and refuses frames of a
+    camera it has no maps for, which would reach the policy unmapped.
+
+    With start, an episode's first frame (snap_next, set when the inference
+    engine resets) reports the start pose itself when every joint reads
+    inside its token window or within snap_within of the pose, the reading's
+    last fraction of a degree being what no settling can remove; the dataset
+    records it so too."""
+
+    maps: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
+    start: dict[str, float] | None = None
+    windows: dict[str, tuple[float, float]] = field(default_factory=dict)
+    snap_within: float = 0.5
+    snap_next: bool = False
+
+    def observation(self, observation):
+        frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
+        if frames != set(self.maps):
+            raise ValueError(
+                f"cameras {sorted(frames)} but --lens for {sorted(self.maps)}"
+            )
+        for name, (map1, map2) in self.maps.items():
+            frame = observation[name]
+            if frame.shape[:2] != (HEIGHT, WIDTH):
+                raise ValueError(f"{name} gives {frame.shape[1]} x {frame.shape[0]}")
+            observation[name] = cv2.remap(frame, map1, map2, cv2.INTER_LINEAR)
+        if self.snap_next and self.start:
+            self.snap_next = False
+            off = {k: observation[k] - v for k, v in self.start.items()}
+            near = {
+                k: abs(d) <= self.snap_within
+                or self.windows.get(k, (math.inf, 0))[0]
+                <= observation[k]
+                < self.windows.get(k, (0, -math.inf))[1]
+                for k, d in off.items()
+            }
+            if all(near.values()):
+                observation.update(self.start)
+                logger.info(
+                    "first frame reported at the start pose (was off by %s)",
+                    {k: round(d, 2) for k, d in off.items()},
+                )
+            else:
+                logger.warning(
+                    "first frame left as read, off the start pose by %s",
+                    {k: round(d, 2) for k, d in off.items()},
+                )
+        return observation
+
+    def transform_features(self, features):
+        return features
+
+
+@dataclass
+class Options:
+    lenses: dict = field(default_factory=dict)
+    sim_start: bool = False
+    snap_within: float = 0.5
+
+
+def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
+    """This script's own arguments, and the rest for lerobot-rollout."""
+    options, rest = Options(), []
+    args = iter(argv)
+    for arg in args:
+        name, _, value = arg.partition("=")
+        if name == "--lens":
+            value = value or next(args)
+            camera, _, spec = value.partition("=")
+            path, _, flag = spec.partition(",")
+            if not camera or not path or flag not in ("", "rotate180"):
+                raise SystemExit(f"--lens {value}: want NAME=INTRINSICS[,rotate180]")
+            options.lenses[camera] = (Path(path), flag == "rotate180")
+        elif name == "--sim-start":
+            options.sim_start = True
+        elif name == "--snap-within":
+            options.snap_within = float(value or next(args))
+        else:
+            rest.append(arg)
+    return options, rest
+
+
+def checkpoint_dir(rest: list[str]) -> Path:
+    """The local directory of --policy.path, downloading a Hub id if needed."""
+    for i, arg in enumerate(rest):
+        name, _, value = arg.partition("=")
+        if name == "--policy.path":
+            value = value or rest[i + 1]
+            if Path(value).is_dir():
+                return Path(value)
+            from huggingface_hub import snapshot_download
+
+            return Path(snapshot_download(value))
+    raise SystemExit("--sim-start needs --policy.path")
+
+
+def sim_lens_processor(lenses: dict):
+    maps = {
+        camera: lens_maps(path, camera, rotate180)
+        for camera, (path, rotate180) in lenses.items()
+    }
+    step = SimLensProcessorStep(maps=maps)
+    pipeline = RobotProcessorPipeline(
+        steps=[step],
+        to_transition=observation_to_transition,
+        to_output=transition_to_observation,
+    )
+    return pipeline, step
+
+
+def snapping_reset(reset, step: SimLensProcessorStep):
+    """An inference engine's reset that also marks the next frame as an
+    episode's first."""
+
+    @functools.wraps(reset)
+    def wrapped(self, *args, **kwargs):
+        reset(self, *args, **kwargs)
+        step.snap_next = True
+
+    return wrapped
+
+
+def main():
+    options, rest = parse_args(sys.argv[1:])
+    if not options.lenses:
+        raise SystemExit("name each camera with --lens NAME=INTRINSICS[,rotate180]")
+    processor, step = sim_lens_processor(options.lenses)
+
+    from lerobot.rollout.inference.rtc import RTCInferenceEngine
+    from lerobot.rollout.inference.sync import SyncInferenceEngine
+    from lerobot.rollout.strategies.core import RolloutStrategy
+    from lerobot.scripts import lerobot_rollout
+
+    start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
+    if start:
+        step.start, step.windows = start.pose, start.windows
+        step.snap_within = options.snap_within
+        RolloutStrategy._return_to_initial_position = staticmethod(start.settle)
+        for engine in (SyncInferenceEngine, RTCInferenceEngine):
+            engine.reset = snapping_reset(engine.reset, step)
+    else:
+        RolloutStrategy._return_to_initial_position = staticmethod(
+            return_to_initial_position
+        )
+    build = lerobot_rollout.build_rollout_context
+
+    def build_rollout_context(cfg, shutdown_event, **kwargs):
+        ctx = build(
+            cfg, shutdown_event, robot_observation_processor=processor, **kwargs
+        )
+        if start:
+            start.settle(ctx.hardware)
+        return ctx
+
+    lerobot_rollout.build_rollout_context = build_rollout_context
+    sys.argv = [sys.argv[0], *rest]
+    lerobot_rollout.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -1509,8 +1509,25 @@ uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
 
 pi0.5 在本機 MacBook Pro（MPS）上用兩個視角推一個 chunk，bf16 約 189 ms、fp32 約 376 ms，30 Hz 控制要用非同步推論；見 [v1_pi05_mac_inference_zh_hant.md](v1_pi05_mac_inference_zh_hant.md)。
 
+模擬的相機是沒有畸變、主點在中央的針孔，實機 webcam 兩者都有，同一個場景在畫面上的位置不同（腕部相機的夾爪差約 50 px，見[`gripper_cam` 比對結果](#gripper_cam-比對結果2026-10-10)）。所以實機跑 policy 要用 `scripts/real/rollout_sim_lens.py`：它照原樣執行 `lerobot-rollout`、接受它所有的參數，只在 robot 的 observation 交給 policy 與錄進資料集之前，用各相機的內參把畫面換算到模擬的鏡頭，和 `compare_camera.py` 的換算相同（2026-10-10 用存下的腕部相機畫面比對，逐像素相同）。`--lens NAME=INTRINSICS` 的 `NAME` 是 `--robot.cameras` 裡的 key；相機設定了 `rotation: 180` 的，後面加 `,rotate180`。少了任一台相機的 `--lens`，或多了沒有畫面的 `--lens`，都會停下來。
+
+```sh
+uv run scripts/real/rollout_sim_lens.py \
+  --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \
+  --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
+  --inference.type=sync --policy.n_action_steps=10 --sim-start \
+  <lerobot-rollout 的其他參數>
+```
+
+`--sim-start` 讓每回合都從模擬的起始姿勢開始（`SO101_REST_DEG`）。2026-10-10 的離線診斷發現，這個 checkpoint 只有在第 0 幀的 state 落在起始姿勢的 token 上時，才會看畫面、讀指令：pi0.5 把 state 依訓練資料的 q01、q99 正規化後切成 256 格寫進 prompt，而模擬的每一回合都從完全相同的姿勢開始。實機第 0 幀差幾度時，7 句指令的預測終點都擠在同一處（相差約 5 mm，和只換 noise seed 相同），模擬是約 60 mm；把 state 換成精確的起始姿勢，同樣的實機畫面上二筒的終點 7 次有 6 次落在二筒上，紅中、青發、二索也大多落在對的牌上。所以第一回合之前、以及取代上面的回起點，手臂都被帶到起始姿勢，依讀到的誤差逐步修正目標，直到每個關節的讀值都和起始姿勢產生相同的 token（`shoulder_pan` 這一格只有 0.065° 寬，比編碼器的一格還窄）；每回合第一幀的讀值若都在起始姿勢 `--snap-within`（0.5°）以內，送給 policy 與錄進資料集的就是起始姿勢本身。長期的做法是訓練時讓起始姿勢隨機偏移，或對 state 加雜訊。
+
+它另外換掉 rollout 讓手臂回到起始姿勢的做法。LeRobot 在回合之間用固定的 1 s 拉回起點，但 `--robot.max_relative_target` 把每個目標限制在目前位置附近，1 s 結束時手臂可能還差幾十度，下一回合就從別的姿勢開始；換成以每秒 30° 移動，再持續送起點，直到每個關節都在 2° 內（最多 6 s）。用會被限速的假手臂測：LeRobot 的做法 1 s 後 `shoulder_lift` 還差 68°，新的 5 s 後差 0.6°。
+
+推論用 `--inference.type=sync` 加評估用的 `--policy.n_action_steps=10`，每個 chunk 從第 0 個動作開始執行，和模擬評估相同；代價是每 0.33 s 停頓一次推論的時間（約 0.25 s）。不用 RTC：它依推論花的步數跳過 chunk 開頭的動作，假設手臂這段時間在執行前一個 chunk；但每回合的第一個 chunk 之前手臂是停著的，而 MPS 上第一次推論約 16 步，手臂一開始就跳到 chunk 的第 16 個動作。
+
 **相關檔案**
 
+- `scripts/real/rollout_sim_lens.py`：照原樣執行 `lerobot-rollout`，只把每台相機的畫面換算到模擬的鏡頭。依 PEP 723 標頭用 `uv run` 執行。
 - `courses/sim-to-real-so-101/mac/so_eval_remote.py`：可以參考的實機評估程式。它在實體 SO-100 或 SO-101 上評估遠端的 GR00T policy，policy 和連線方式跟麻將不同，但以下安全機制應該沿用：
   - 沒有 `--dry_run` 時，必須設定每步的移動上限 `--robot.max_relative_target`；
   - `--dry_run` 只查詢 policy、記錄規劃的動作，手臂不動；
