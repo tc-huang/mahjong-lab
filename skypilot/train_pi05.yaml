@@ -61,6 +61,8 @@ envs:
   HUB_UPLOAD_CKPTS: "1"
   HUB_CARD: "1"
   CROP_SIDE_CAM: "1"
+  # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
+  AMP: ""
 
 workdir: .
 

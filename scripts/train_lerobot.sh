@@ -23,6 +23,8 @@
 #   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
 #                    accepted the google/paligemma-3b-pt-224 license
 #                    (tokenizer).
+#   AMP              bf16: run under bf16 autocast with the weights kept in
+#                    float32 (scripts/lerobot_train_amp.py); empty: as set.
 
 set -euo pipefail
 
@@ -34,7 +36,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 main() {
@@ -128,8 +130,16 @@ main() {
       ;;
   esac
 
+  local entry=(lerobot-train)
+  if [[ "${AMP:-}" == bf16 ]]; then
+    entry=(python scripts/lerobot_train_amp.py)
+  elif [[ -n "${AMP:-}" ]]; then
+    err "unknown AMP: ${AMP} (expected bf16 or empty)"
+    exit 2
+  fi
+
   cd "${REPO_ROOT}"
-  exec uv run --no-dev lerobot-train \
+  exec uv run --no-dev "${entry[@]}" \
     --dataset.repo_id="${repo_id}" \
     --dataset.root="${dataset_root}" \
     --output_dir="${output_dir}" \
