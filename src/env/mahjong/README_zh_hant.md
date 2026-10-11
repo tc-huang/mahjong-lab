@@ -488,18 +488,19 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 
 2026-10-11 在 RunPod 的 A40 上端到端驗證：`--episodes 20 --chunk 20 --envs 20 --start-offset-deg 5`，目標擺滿整塊墊子，20 個回合全部成功；建 env 13 s、規劃 115 s、step 131 s，HDF5 8.7 GB（每回合約 240 個 frame，約是 Reach 的 3 倍），轉換約 3.6 分鐘，資料集 115 MB。LeRobot 讀回 20 個回合、4,745 個 frame，7 種指令句都對。規劃每回合約 5.8 s，本機只要 0.1 到 1.2 s（pod 的 CPU 和別人共用），佔一半時間。
 
-托盤 task 用 `--faces` 選：`twos` 是 Tray7TwosFaces（預設），`red` 是只擺一張紅中的 Tray1RedFaces，給 policy 先學夾放的動作、不必認牌。2026-10-11 錄的兩個資料集，都公開在 HF Hub（CC BY-SA 4.0）：
+托盤 task 用 `--faces` 選：`twos` 是 Tray7TwosFaces（預設），`red` 是只擺一張紅中的 Tray1RedFaces，給 policy 先學夾放的動作、不必認牌。兩個資料集都公開在 HF Hub（CC BY-SA 4.0），都在 2026-10-12 重錄過：
 
-| 資料集                                                                                               | 回合、frame    | 設定                                                         | 每 100 回合 |
-| ---------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------ | ----------- |
-| [`tc-huang/mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos) | 1,000、239,088 | 40 個 env、`--chunk 100`、一次一個 chunk；開頭的殘影沒有去掉 | 約 19 分鐘  |
-| [`tc-huang/mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)   | 500、115,648   | `--parallel 2 --envs 20 --chunk 50 --skip-frames 10`         | 約 15 分鐘  |
+| 資料集                                                                                               | 回合、frame    | 錄製                                                           | 每 100 回合 |
+| ---------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------- | ----------- |
+| [`tc-huang/mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos) | 1,000、230,373 | RTX 3090，`--parallel 1 --envs 16 --chunk 50 --skip-frames 10` | 約 19 分鐘  |
+| [`tc-huang/mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)   | 500、114,451   | A40，`--parallel 2 --envs 20 --chunk 25 --skip-frames 10`      | 約 21 分鐘  |
 
-- 兩者都是整塊墊子、5° 起始偏移、不加擾動與重試。tray07_twos 錄完的 1,002 個回合中失敗 1 個（放牌時牌斜卡在凹槽邊，判成掉落），多出的成功回合由 `--max-episodes` 擋掉；紅中 500 個全部成功。
+- 兩者都是整塊墊子、5° 起始偏移、不加擾動與重試，每回合丟掉開頭 10 個 frame；1,000 與 500 個回合都沒有失敗的。轉換後每支影片的長度都和資料一致。RTX 記憶體不夠時畫面會停在舊的一幀、回合卻照樣成功（[twos DART 的錄製紀錄](../../../experiments/mahjong/v1_reach07_twos_dart_record_zh_hant.md)），所以另外檢查了兩件事：錄製的 log 沒有 `Out of GPU memory`（紅中的 log 中途斷線，缺約 10 分鐘）；抽每回合第一、中間、最後一幀算亮度統計，tray07_twos 沒有回合偏離，紅中有 6 個回合偏離超過 4 個標準差，逐一看過都是牌擺在靠近手臂處的正常畫面。
+- 第一版（2026-10-11）：tray07_twos 沒有丟開頭的 frame；紅中用 streaming 轉換，22 支回合影片少了 1 到 4 個 frame，見下面的轉換。兩個都已覆蓋。
 - **GPU 記憶體**：同一個 Kit session 連錄第二個 40 env 的 chunk 時，A40 的 44 GB 用完，因為前一個 env 關掉後記憶體沒有還回來。所以 `record.py` 讓每個 chunk 在自己的 process 錄。
-- **磁碟**：托盤 task 一個 100 回合的 chunk 有 44 GB。轉換完的檔案原本要等下一個 chunk 錄完才刪，150 GB 的磁碟放不下；現在一轉完就刪。`--parallel` 時每個 process 多一個檔案，所以紅中用 50 回合的 chunk（22 GB）。
-- **`--parallel 2`**：一個 process 規劃時另一個在模擬。兩個 process 同時規劃會搶 CPU，每個 chunk 的規劃從約 270 s 變成約 360 s，但整體仍從約 19 分鐘降到約 15 分鐘；GPU 記憶體用到 42.5 / 46 GB。
-- **轉換**：frame 直接送進影片編碼器，不先寫成 PNG，一個回合從 12.1 s 降到 5.1 s，解出來的影像相同。
+- **磁碟**：托盤 task 50 回合的 chunk 約 22 GB。轉換完的檔案原本要等下一個 chunk 錄完才刪，現在一轉完就刪。`--parallel 2` 時，磁碟上同時有兩個錄製中、一個錄好在等、一個轉換中的檔案；Isaac Lab 與 uv cache 先佔了 57 GB，50 回合的 chunk 會塞滿 150 GB，所以紅中用 25 回合。開機後先 `uv cache clean` 可以再空出約 37 GB。
+- **`--parallel 2`**：一個 process 規劃時另一個在模擬。A40 上兩個 process 各 20 個 env，GPU 記憶體用到 45 / 46 GB，再多會 OOM。改回 PNG 轉換後，轉換變成瓶頸（每 25 回合 4 到 5 分鐘），整體和 RTX 3090 上一個 process 差不多。
+- **轉換**：曾經改成把 frame 直接送進影片編碼器（LeRobot 的 `streaming_encoding`），一個回合快 2.4 倍，比對了 1 個回合的畫面完全相同。但它的佇列滿了就丟 frame（給實機相機用，相機不能等），錄製時 CPU 一忙就掉了，ACT 訓練到 11,000 步讀影片超出檔尾才發現。已改回寫 PNG，轉換結束時也會檢查每台相機每個回合的影片長度，不一致就失敗。
 - **開頭的殘影**：RTX 在 reset 後幾個 frame 還留著上一回合的牌，約 10 個 frame 才淡掉。在 A40 上手臂不動時量過：reset 後重新渲染 10 次和 3 次的畫面完全一樣；DLAA 和預設差不多；FXAA 不留歷史，但每個 frame 都是雜訊，和收斂的畫面差 12.5，預設最多差 1.0。所以改在轉換時用 `--skip-frames 10` 丟掉每回合開頭 10 個 frame（0.33 s）。紅中只有一張牌，殘影會標出上一回合目標的位置，所以先修再錄。
 
 | 項目     | 決定                                                                                                                                                                  |
@@ -832,10 +833,13 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 41   | 托盤的錄製                                    | `tools/record.py --task tray`、`recording.py`、`test_mahjong_tray_recording.py`                                                                                                                         |
 | 42   | 規劃加速、目標預設擺滿整塊墊子                | `scripted/tray_policy.py` 的 `distinct`、`tasks/tray/spec.py`、`sampling.target_radius`                                                                                                                 |
 | 43   | 每個 chunk 一個 process、轉完即刪             | `tools/record.py`                                                                                                                                                                                       |
-| 44   | 轉換直接編碼影片                              | `src/data/isaaclab_to_lerobot.py` 的 `streaming_encoding`                                                                                                                                               |
+| 44   | 轉換直接編碼影片（已撤回，見[錄製](#錄製)）   | `src/data/isaaclab_to_lerobot.py` 的 `streaming_encoding`                                                                                                                                               |
 | 45   | 同時錄多個 chunk                              | `tools/record.py --parallel`                                                                                                                                                                            |
 | 46   | 只擺紅中的托盤 task                           | `tasks/reach/spec.py` 的 `red`、`tasks/tray/config/so101`、`record.py`、`run_tray.py` 的 `--faces`                                                                                                      |
 | 47   | 丟掉開頭的 frame                              | `isaaclab_to_lerobot.py`、`record.py` 的 `--skip-frames`                                                                                                                                                |
+| 48   | ACT 從 Hub 讀資料、推 checkpoint              | `skypilot/train_act.yaml`                                                                                                                                                                               |
+| 49   | 評估托盤 task                                 | `tools/serve.py --task tray` 的 `TrayVectorEnv`、`test_mahjong_tray_serve.py`；結果見 [ACT 紅中實驗](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)                                         |
+| 50   | 轉換改回 PNG，檢查影片長度                    | `isaaclab_to_lerobot.py` 的 `check_videos`                                                                                                                                                              |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
