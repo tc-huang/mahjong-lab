@@ -23,6 +23,10 @@ that face, so with a multiple of F environments a batch holds every face
 alike. --first-batch skips that many batches, to resume. --faces names a
 set in FACE_SETS, whose task lays out one tile of each of its faces.
 
+--start-offset-deg starts each episode's arm off its rest pose by up to
+that much per joint, as record.py's does, drawn from the episode's own
+stream.
+
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
 
@@ -472,6 +476,7 @@ def main() -> None:
         "--stratify", action=argparse.BooleanOptionalAction, default=True
     )
     parser.add_argument("--first-batch", type=int, default=0)
+    parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
@@ -515,6 +520,7 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             faces=args.faces,
+            start_offset_deg=args.start_offset_deg,
         )
         if args.full_length:
             cfg.terminations.success = None
