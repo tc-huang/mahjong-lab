@@ -73,6 +73,11 @@ servos, which stop short of their goals by up to their friction over kp,
 press it onto the floor."""
 LINE_STEP = 0.001
 """As the reach policy's descent: the task's tolerances' resolution."""
+DISTINCT_RAD = 0.01
+"""How far apart two poses' joints have to be [rad] for both lines to be
+tried: SEEDS starts land on a few configurations, each many times over, and
+where one line fails its near copies fail too, each after solving its points
+one by one."""
 
 
 @dataclass
@@ -130,6 +135,16 @@ class TrayPlan:
             step -= len(m.q)
         last = moves[-1].q[-1]
         return last, np.zeros_like(last), np.zeros_like(last)
+
+
+def distinct(q: np.ndarray, index: np.ndarray) -> list[int]:
+    """Of poses q, (n, joints), the index of each that is DISTINCT_RAD or
+    more from every one before it, in order."""
+    kept: list[int] = []
+    for i in range(len(q)):
+        if all(np.abs(q[i] - q[j]).max() >= DISTINCT_RAD for j in kept):
+            kept.append(i)
+    return [int(index[i]) for i in kept]
 
 
 def hold(q: np.ndarray, seconds: float, gripper: float | None = None) -> Moves:
@@ -253,7 +268,7 @@ class TrayPolicy:
         for tilt, across, flip, length in options:
             q, rotations = self.poses(point, bottom, tilt, across, flip, start, rng)
             order = np.argsort(np.linalg.norm(q[:, :-1] - start[:-1], axis=1))
-            for i in order:
+            for i in distinct(q[order, :-1], order):
                 fingers = -Rotation.from_quat(rotations[i]).apply([0.0, 0.0, 1.0])
                 path = self.line(point, q[i], bottom, -length * fingers, rotations[i])
                 if path is not None:
