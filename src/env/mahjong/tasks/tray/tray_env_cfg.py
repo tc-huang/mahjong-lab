@@ -46,6 +46,9 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     faces: str | None = None
     """A name in FACE_SETS to lay out one tile of each of its faces only;
     None lays out all 42 (spec.tray_spec)."""
+    target_radius_m: float | None = None
+    """How far from the pan axis the target may lie, in place of TraySpec's,
+    to try a reach not yet accepted; None keeps the spec's."""
     start_offset_deg: float = 0.0
     """How far each joint may start from SO101_REST_DEG, drawn per episode
     (the reach task's mdp.offset_start); 0 starts every episode at rest."""

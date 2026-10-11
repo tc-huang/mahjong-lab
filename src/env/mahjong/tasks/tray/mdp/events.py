@@ -3,6 +3,7 @@ kept around the target and naming it in the tray task's words."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from env.mahjong.layout import read_grasp, read_reach
@@ -18,7 +19,10 @@ if TYPE_CHECKING:
 
 class lay_out(reach.lay_out):
     def make_spec(self, env: ManagerBasedRLEnv) -> TraySpec:  # type: ignore[override]
-        return tray_spec(env.cfg.num_tiles, env.cfg.faces)
+        spec = tray_spec(env.cfg.num_tiles, env.cfg.faces)
+        if env.cfg.target_radius_m is not None:
+            spec = replace(spec, target_radius_m=env.cfg.target_radius_m)
+        return spec
 
     def make_sampler(self) -> Sampler:
         assert isinstance(self.spec, TraySpec)

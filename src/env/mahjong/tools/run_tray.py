@@ -45,6 +45,8 @@ class Result:
     in_hand: list[np.ndarray] = field(default_factory=list)
     """Each lifted tile's center in the gripper's frame against the planned
     grasp's, (3,) [m]."""
+    tilts: list[float] = field(default_factory=list)
+    """How far each grasp leaned its fingers from straight down [rad]."""
     failures: list[str] = field(default_factory=list)
     """What each failed episode was doing as it ended."""
     solver: SolverUse | None = None
@@ -60,6 +62,7 @@ def run(
     num_tiles: int,
     faces: str | None,
     start_offset_deg: float,
+    target_radius: float | None = None,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -67,17 +70,17 @@ def run(
     from env.mahjong.scripted.tray_bridge import in_hand, make_policy, rollout, targets
 
     layout = read_layout()
-    env = ManagerBasedRLEnv(
-        task_cfg(
-            task_id(num_tiles, faces),
-            num_envs=envs,
-            physics=physics,
-            device=device,
-            seed=seed,
-            cameras=False,
-            start_offset_deg=start_offset_deg,
-        )
+    cfg = task_cfg(
+        task_id(num_tiles, faces),
+        num_envs=envs,
+        physics=physics,
+        device=device,
+        seed=seed,
+        cameras=False,
+        start_offset_deg=start_offset_deg,
     )
+    cfg.target_radius_m = target_radius
+    env = ManagerBasedRLEnv(cfg)
     result = Result()
     start = time.time()
     try:
@@ -90,6 +93,10 @@ def run(
         for step in rollout(env, layout, policy):
             if step.planned:
                 laid[step.planned] = targets(env, layout, step.planned)[0]
+                for e in step.planned:
+                    plan = policy.plans[e]
+                    if left[e] and plan is not None:
+                        result.tilts.append(plan.grasp_tilt)
             solver.update()
             steps += 1
             waiting = [
@@ -183,6 +190,12 @@ def main() -> None:
     parser.add_argument(
         "--pick-only", action="store_true", help="judge the lifts alone"
     )
+    parser.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        help="lay targets out to this far from the pan axis [m], past TraySpec's",
+    )
     args = parser.parse_args()
     ((num_tiles, faces),) = TASKS
     spec = tray_spec(num_tiles, faces)
@@ -197,6 +210,7 @@ def main() -> None:
             num_tiles,
             faces,
             args.start_offset_deg,
+            args.target_radius,
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)
@@ -208,6 +222,11 @@ def report(r: Result, args, spec, num_tiles: int, faces: str | None) -> bool:
     print("ended:", ", ".join(f"{k} {v}" for k, v in sorted(r.ended.items())))
     print(f"success s: {spread(r.seconds, 1)}")
     print(f"lifts: {len(r.rises)}, rose mm: {spread(r.rises, 1000)}")
+    leans = np.degrees(r.tilts).round().astype(int) if r.tilts else np.zeros(0, int)
+    counts = ", ".join(
+        f"{t} deg {n}" for t, n in zip(*np.unique(leans, return_counts=True))
+    )
+    print(f"grasps by lean: {counts or '-'}")
     offsets = np.array(r.in_hand) if r.in_hand else np.zeros((0, 3))
     for axis, name in enumerate("xyz"):
         print(f"in hand {name} vs planned mm: {spread(offsets[:, axis], 1000)}")

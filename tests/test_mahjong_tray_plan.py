@@ -9,6 +9,8 @@ import pytest
 
 pytest.importorskip("newton")
 
+from scipy.spatial.transform import Rotation
+
 from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_grasp, read_layout, read_reach
 from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN
@@ -111,3 +113,22 @@ def test_the_planned_lift_holds_the_tile_where_the_grasp_does(planned):
         points, _ = grasp_points(policy, plan.pick.q[-1:])
         assert abs(points[0, 2] - center[2] - 0.04) < IK_TOLERANCE
         assert np.abs(points[0, :2] - center[:2]).max() < IK_TOLERANCE
+
+
+def test_a_far_tile_is_grasped_with_the_fingers_leaning_out(planned):
+    policy, _ = planned
+    pan = policy.pan
+    center_z = LAYOUT.pad.top_z + LAYOUT.tile_size[2] / 2 - LAYOUT.arm.pos[2]
+    center = np.array([pan[0] + 0.30, pan[1], center_z])
+    plan = policy.reset(0, policy_rng(0, 0, 99), REST, center, math.radians(45))
+    assert plan.grasp_tilt > 0
+    matrix = Rotation.from_quat(plan.grasp_rotation).as_matrix()
+    fingers = matrix @ [0, 0, -1]
+    assert fingers[0] > 0  # leaning outward, away from the pan axis
+    open_steps = straight_steps(plan.pick, GRIPPER_OPEN)
+    points, _ = grasp_points(policy, plan.pick.q[open_steps])
+    near = np.linalg.norm(points - center, axis=1) < 0.04 - IK_TOLERANCE
+    offsets = points[near] - center
+    # On the line back along the fingers: no part across it.
+    across = offsets - np.outer(offsets @ fingers, fingers)
+    assert np.abs(across).max() < IK_TOLERANCE

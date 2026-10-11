@@ -3,18 +3,22 @@ from v0's pick_place (src/env/lightbox/newton/pick_place.py) onto the reach
 policy's tools.
 
 An episode is planned twice. As it starts: from where the arm starts, a
-free move to PICK_HOVER above the target with the jaws opening, straight
-down to grasp it (scripted.grasp), the jaws closing, and straight up again.
-Once lifted, from where the tile actually sits in the hand, as the jaws
-push it against the fixed one: a free move to PLACE_HOVER above the pocket,
-the tile's long side along the pocket's, straight down until it rests on
-the floor, the jaws opening, and straight up again.
+free move to PICK_HOVER back along the fingers from the target with the
+jaws opening, straight in along them to grasp it (scripted.grasp), the
+jaws closing, and straight back out. Near the arm the fingers point
+straight down; farther out, they lean outward by the least of
+scripted.grasp's TILTS that grasps the tile. Once lifted, from where the
+tile actually sits in the hand, as the jaws push it against the fixed one:
+a free move to PLACE_HOVER above the pocket, the tile's long side along the
+pocket's, straight down until it rests on the floor, the jaws opening, and
+straight up again.
 
-Each pose is chosen among the IK's solutions for both ways the jaws can
-face: only those whose straight line holds, then those that keep the wrist
-camera, on the gripper's +y side, facing away from the pan axis (v0's
-policy found it hitting the shoulder's housing over the tray otherwise),
-then the nearest in joint space. Moves switch on time; free moves peak at
+Each pose is chosen among the IK's solutions, the least lean first, and at
+each lean the wrist camera, on the gripper's +y side, up, or facing away
+from the pan axis when straight down (v0's policy found it hitting the
+shoulder's housing over the tray otherwise), before the other way round;
+only those that scripted.grasp.Clear passes and whose straight line holds
+and passes too, the nearest in joint space first. Moves switch on time; free moves peak at
 the reach policy's speed, straight ones near the tiles average
 APPROACH_SPEED. The goals carry the servo feedforward. It runs on the arm's
 own Newton and MuJoCo models. Points are in the arm's frame.
@@ -24,6 +28,7 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from env.mahjong.layout import Layout
 from env.mahjong.scripted.feedforward import ServoFeedforward
@@ -32,10 +37,12 @@ from env.mahjong.scripted.grasp import (
     GRIPPER_OPEN,
     PICK_HOVER,
     PLACE_HOVER,
+    TILTS,
+    Clear,
     Grasp,
     grasp,
 )
-from env.mahjong.scripted.kinematics import SEEDS, ArmKinematics, top_down
+from env.mahjong.scripted.kinematics import SEEDS, ArmKinematics
 from env.mahjong.scripted.reach_policy import JUMP_RAD, SPEED_FRACTION
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
@@ -94,10 +101,12 @@ class Moves:
 @dataclass
 class TrayPlan:
     pick: Moves
-    grasp_yaw: float
-    """The gripper's yaw at the grasp [rad]."""
+    grasp_rotation: np.ndarray
+    """(4,): the gripper's rotation at the grasp, (x, y, z, w)."""
+    grasp_tilt: float
+    """How far the fingers lean from straight down at the grasp [rad]."""
     place: Moves | None = None
-    place_yaw: float | None = None
+    place_rotation: np.ndarray | None = None
     lifted: np.ndarray = field(default_factory=lambda: np.zeros(0))
     """(joints,): where the pick leaves the arm, the tile in its hand."""
 
@@ -149,6 +158,7 @@ class TrayPolicy:
             - np.array(layout.arm.pos)
             + [0.0, 0.0, tray.seated_tile_center_z + RELEASE_GAP]
         )
+        self.clear = Clear(layout, self.kinematics)
         self.plans: list[TrayPlan | None] = [None] * num_envs
         self.rngs: list[np.random.Generator | None] = [None] * num_envs
         """Each environment's episode's stream, the place drawing after the
@@ -160,93 +170,95 @@ class TrayPolicy:
         self,
         point: np.ndarray,
         target: np.ndarray,
-        yaw: float,
+        tilt: float,
+        across: np.ndarray,
+        flip: bool,
         start: np.ndarray,
         rng: np.random.Generator,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Poses, (n, joints), putting point, in the gripper's frame, at
-        target with the fingers down and the gripper at yaw; solved from
-        SEEDS starts, start first."""
-        starts = self.kinematics.random_starts(rng, SEEDS)
+        target, (3,), turned as kinematics.tilted turns it for tilt, across,
+        (3,), and flip, that Clear passes, and their rotations, (n, 4);
+        solved from SEEDS starts, start first."""
+        k = self.kinematics
+        starts = k.random_starts(rng, SEEDS)
         starts[0, :-1] = start[:-1]
-        targets = np.tile(target, (SEEDS, 1))
-        rotations = np.tile(top_down(yaw)[0], (SEEDS, 1))
-        q = self.kinematics.solve_pose(point, targets, rotations, starts)
-        return q[self.kinematics.check_pose(point, targets, rotations, q)]
+        q, rotations, ok = k.solve_tilted(
+            point,
+            np.tile(target, (SEEDS, 1)),
+            np.full(SEEDS, tilt),
+            np.tile(across, (SEEDS, 1)),
+            starts,
+            flip=flip,
+        )
+        ok &= self.clear(q)
+        return q[ok], rotations[ok]
 
     def line(
         self,
         point: np.ndarray,
         q: np.ndarray,
         bottom: np.ndarray,
-        height: float,
-        yaw: float,
+        offset: np.ndarray,
+        rotation: np.ndarray,
     ) -> np.ndarray | None:
-        """Poses, (points, joints), from q, which puts point at bottom, up
-        the straight line height above it every LINE_STEP, the gripper at
-        yaw; None if a point fails. All at once from q, else, if a joint
-        turns more than JUMP_RAD between neighbors, point by point."""
-        n = max(2, math.ceil(height / LINE_STEP) + 1)
-        targets = bottom + np.linspace(0.0, height, n)[:, None] * [0.0, 0.0, 1.0]
-        rotations = np.tile(top_down(yaw)[0], (n, 1))
+        """Poses, (points, joints), from q, which puts point at bottom, along
+        the straight line to bottom + offset, (3,), every LINE_STEP, the
+        gripper turned to rotation, (4,), all of them clear; None if a point
+        fails. All at once from q, else, if a joint turns more than JUMP_RAD
+        between neighbors, point by point."""
+        k = self.kinematics
+        n = max(2, math.ceil(round(np.linalg.norm(offset) / LINE_STEP, 6)) + 1)
+        targets = bottom + np.linspace(0.0, 1.0, n)[:, None] * offset
+        rotations = np.tile(rotation, (n, 1))
         if n <= SEEDS:
-            path = self.kinematics.solve_pose(
+            path = k.solve_pose(
                 point,
                 np.concatenate([targets, np.repeat(targets[-1:], SEEDS - n, 0)]),
-                np.tile(rotations[0], (SEEDS, 1)),
+                np.tile(rotation, (SEEDS, 1)),
                 np.tile(q, (SEEDS, 1)).astype(np.float32),
             )[:n]
             path[0] = q
             if (
-                self.kinematics.check_pose(point, targets, rotations, path).all()
+                k.check_pose(point, targets, rotations, path).all()
                 and np.abs(np.diff(path, axis=0)).max() <= JUMP_RAD
+                and self.clear(path).all()
             ):
                 return path
         path = np.zeros((n, len(q)), dtype=np.float32)
         path[0] = q
-        for k in range(1, n):
-            path[k] = self.kinematics.solve_pose(
-                point, targets[k : k + 1], rotations[k : k + 1], path[k - 1 : k]
+        for i in range(1, n):
+            path[i] = k.solve_pose(
+                point, targets[i : i + 1], rotations[i : i + 1], path[i - 1 : i]
             )[0]
-            if not self.kinematics.check_pose(
-                point, targets[k : k + 1], rotations[k : k + 1], path[k : k + 1]
-            )[0]:
+            ok = k.check_pose(
+                point, targets[i : i + 1], rotations[i : i + 1], path[i : i + 1]
+            )[0] and bool(self.clear(path[i : i + 1])[0])
+            if not ok:
                 return None
         return path
-
-    def facing_in(self, q: np.ndarray, target: np.ndarray) -> bool:
-        """Whether the wrist camera, on the gripper's +y side, faces the pan
-        axis at q."""
-        _, rotation = self.kinematics.gripper_pose(q[None])
-        radial = target[:2] - self.pan
-        return bool(rotation.apply([0.0, 1.0, 0.0])[0, :2] @ radial < 0)
 
     def choose(
         self,
         point: np.ndarray,
         bottom: np.ndarray,
-        height: float,
-        yaws: list[float],
+        options: list[tuple[float, np.ndarray, bool, float]],
         start: np.ndarray,
         rng: np.random.Generator,
-    ) -> tuple[float, np.ndarray]:
-        """The gripper's yaw and the line, (points, joints), from bottom up
-        height, by the module's order of preference."""
-        candidates = [
-            (
-                self.facing_in(q, bottom),
-                float(np.linalg.norm(q[:-1] - start[:-1])),
-                yaw,
-                q,
-            )
-            for yaw in yaws
-            for q in self.poses(point, bottom, yaw, start, rng)
-        ]
-        for _, _, yaw, q in sorted(candidates, key=lambda c: (c[0], c[1])):
-            path = self.line(point, q, bottom, height, yaw)
-            if path is not None:
-                return yaw, path
-        raise RuntimeError(f"no line rises from {np.round(bottom, 4)}")
+    ) -> tuple[float, np.ndarray, np.ndarray]:
+        """The lean, the gripper's rotation and the line, (points, joints),
+        from bottom: the first of options, each a lean, the tile's x, (3,), a
+        flip, and how far the line runs back along the fingers, with a pose
+        whose line holds, the nearest in joint space first."""
+        for tilt, across, flip, length in options:
+            q, rotations = self.poses(point, bottom, tilt, across, flip, start, rng)
+            order = np.argsort(np.linalg.norm(q[:, :-1] - start[:-1], axis=1))
+            for i in order:
+                fingers = -Rotation.from_quat(rotations[i]).apply([0.0, 0.0, 1.0])
+                path = self.line(point, q[i], bottom, -length * fingers, rotations[i])
+                if path is not None:
+                    return tilt, rotations[i], path
+        raise RuntimeError(f"no line backs out from {np.round(bottom, 4)}")
 
     def free(self, start: np.ndarray, goal: np.ndarray, gripper: float) -> Moves:
         """A straight move in joint space, the gripper turning to gripper on
@@ -278,11 +290,11 @@ class TrayPolicy:
     ) -> TrayPlan:
         """Plan the pick of a tile whose center is at center, (3,), turned
         tile_yaw about +z, from the arm's joint positions start."""
-        yaw, up = self.choose(
+        across = np.array([math.cos(tile_yaw), math.sin(tile_yaw), 0.0])
+        tilt, rotation, up = self.choose(
             self.hold.point,
             center,
-            PICK_HOVER,
-            [tile_yaw, tile_yaw + math.pi],
+            [(t, across, flip, PICK_HOVER) for t in TILTS for flip in (False, True)],
             start,
             rng,
         )
@@ -300,7 +312,12 @@ class TrayPolicy:
                 ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
             ]
         )
-        plan = TrayPlan(pick=pick, grasp_yaw=yaw, lifted=pick.q[-1].copy())
+        plan = TrayPlan(
+            pick=pick,
+            grasp_rotation=rotation,
+            grasp_tilt=float(tilt),
+            lifted=pick.q[-1].copy(),
+        )
         self.plans[env_index] = plan
         self.rngs[env_index] = rng
         self.steps[env_index] = 0
@@ -327,8 +344,15 @@ class TrayPolicy:
         # The tile's long side, its y, along the pocket's long axis, the
         # tray's x: the tile's x at a quarter turn, either way. Fingers down,
         # the gripper's z is up, so yaws add.
-        yaws = [math.pi / 2 - in_hand_yaw, -math.pi / 2 - in_hand_yaw]
-        yaw, up = self.choose(in_hand, self.seated, PLACE_HOVER, yaws, plan.lifted, rng)
+        yaw = math.pi / 2 - in_hand_yaw
+        across = np.array([math.cos(yaw), math.sin(yaw), 0.0])
+        _, rotation, up = self.choose(
+            in_hand,
+            self.seated,
+            [(0.0, across, flip, PLACE_HOVER) for flip in (False, True)],
+            plan.lifted,
+            rng,
+        )
         down = up[::-1].copy()
         down[:, -1] = GRIPPER_CLOSED
         opened = down[-1].copy()
@@ -343,7 +367,7 @@ class TrayPolicy:
                 ("retreat", self.straight(up, POCKET_RELEASE)),
             ]
         )
-        plan.place_yaw = yaw
+        plan.place_rotation = rotation
         return plan
 
     def act(self) -> np.ndarray:
