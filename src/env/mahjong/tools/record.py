@@ -12,11 +12,15 @@ Each number of tiles N records in chunks of --chunk successful episodes, each
 chunk from an env of its own seeded with --seed plus the chunk's index, as an
 env's episodes restart their count; every N draws from the same seeds. A
 chunk is an HDF5 file, <out>/reach<NN>/seed<S>.hdf5, laid out as recording.py
-says, its failed episodes beside it in seed<S>_failed.hdf5. Once a chunk is
-recorded, the repository's uv environment appends it to the dataset at
-<root>/reach<NN> with src/data/isaaclab_to_lerobot.py, as LeRobot does not
-install into Isaac Lab's, while the next chunk records; the converted file
-is then deleted. Without --root, the files are kept and nothing converted.
+says, its failed episodes beside it in seed<S>_failed.hdf5. Each chunk
+records in a process of its own, which starts the simulation anew: under
+one Kit session, PhysX did not give a closed env's GPU memory back, and the
+second chunk of 40 tray envs ran out of it. Once a chunk is recorded, the
+repository's uv environment appends it to the dataset at <root>/reach<NN>
+with src/data/isaaclab_to_lerobot.py, as LeRobot does not install into
+Isaac Lab's, while the next chunk records; the converted file is deleted as
+soon as the conversion ends, so the disk holds two chunks' files at most.
+Without --root, the files are kept and nothing converted.
 
 Rerun the same command to resume: each dataset's count of episodes tells
 which chunks are done. A chunk cut short by a crash is not recorded again
@@ -29,9 +33,10 @@ labeling the steps with the goals the demonstration intends
 tray task's targets out only that far from the pan axis, short of where the
 arm grasps (grasp.json). The files' env_args record them.
 
-Prints, per chunk, where its wall time went: building the env, planning,
-stepping (simulating, rendering and exporting), and waiting for the
-previous chunk's conversion. Exits with 1 if a dataset falls short.
+Prints, per chunk, where its wall time went: starting its process,
+building the env, planning, stepping (simulating, rendering and exporting),
+and waiting for the previous chunk's conversion. Exits with 1 if a dataset
+falls short.
 """
 
 import argparse
@@ -41,8 +46,9 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from env.mahjong.layout import read_grasp, read_layout
@@ -201,9 +207,41 @@ def record(
     return result
 
 
+def result_path(path: Path) -> Path:
+    """Where the process recording into path writes what it recorded."""
+    return path.with_name(f"{path.stem}_result.json")
+
+
+def record_apart(
+    argv: list[str], n: int, chunk: Chunk, path: Path
+) -> tuple[Recorded, float]:
+    """Record chunk of the dataset with n tiles into path, in a process of
+    its own run with this one's arguments, argv; what it recorded, and how
+    long the process took [s]."""
+    result = result_path(path)
+    result.unlink(missing_ok=True)
+    start = time.perf_counter()
+    # fmt: off
+    subprocess.run(
+        [
+            sys.executable, "-m", "env.mahjong.tools.record", *argv,
+            "--num-tiles", str(n),
+            "--only", str(chunk.index), str(chunk.seed), str(chunk.episodes),
+        ],
+        check=True,
+    )
+    # fmt: on
+    # Kit's shutdown ends the process with 0 whatever went before it.
+    if not result.exists():
+        raise RuntimeError(f"recording {path} ended without its result")
+    recorded = Recorded(**json.loads(result.read_text()))
+    result.unlink()
+    return recorded, time.perf_counter() - start
+
+
 class Conversion:
     """Appending a file's successful episodes to a dataset, in the
-    repository's uv environment, in the background."""
+    repository's uv environment, in the background, then deleting it."""
 
     def __init__(self, path: Path, root: Path, repo_id: str, max_episodes: int):
         self.path = path
@@ -219,16 +257,21 @@ class Conversion:
             env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         )
         # fmt: on
+        self.deleting = threading.Thread(target=self._delete)
+        self.deleting.start()
+
+    def _delete(self) -> None:
+        if self.process.wait() == 0:
+            self.path.unlink()
 
     def wait(self) -> float:
-        """Wait for it to finish, then delete the file; returns how long it
-        waited [s]."""
+        """Wait for it to finish; returns how long it waited [s]."""
         start = time.perf_counter()
-        if self.process.wait():
+        self.deleting.join()
+        if self.process.returncode:
             raise subprocess.CalledProcessError(
                 self.process.returncode, self.process.args
             )
-        self.path.unlink()
         return time.perf_counter() - start
 
 
@@ -262,6 +305,8 @@ def main() -> None:
         default=None,
         help="tray only: lay targets out to this far from the pan axis [m]",
     )
+    # A chunk's index, seed and episodes, for the process recording it.
+    parser.add_argument("--only", type=int, nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.task == "tray":
         if args.perturb:
@@ -273,46 +318,53 @@ def main() -> None:
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
 
+    if args.only is not None:
+        (n,) = args.num_tiles
+        index, seed, episodes = args.only
+        path = out / dataset_name(n, args.faces, args.task) / f"seed{seed}.hdf5"
+        with session(args.physics, args.device):
+            r = record(
+                n,
+                Chunk(index, seed, episodes),
+                path,
+                args.envs,
+                args.physics,
+                args.device,
+                args.faces,
+                args.start_offset_deg,
+                args.perturb,
+                args.task,
+                args.target_radius,
+            )
+            result_path(path).write_text(json.dumps(asdict(r)))
+        return
+
     conversion: Conversion | None = None
-    with session(args.physics, args.device):
-        for n in args.num_tiles:
-            name = dataset_name(n, args.faces, args.task)
-            root = datasets / name if datasets else None
-            done = dataset_episodes(root) if root else 0
-            for chunk in chunks(done, args.episodes, args.chunk, args.seed):
-                path = out / name / f"seed{chunk.seed}.hdf5"
-                r = record(
-                    n,
-                    chunk,
-                    path,
-                    args.envs,
-                    args.physics,
-                    args.device,
-                    args.faces,
-                    args.start_offset_deg,
-                    args.perturb,
-                    args.task,
-                    args.target_radius,
-                )
-                size = path.stat().st_size / 1e9
-                waiting_s = conversion.wait() if conversion else 0.0
-                if root is not None:
-                    repo_id = f"local/{root.parent.name}_{name}"
-                    conversion = Conversion(path, root, repo_id, args.episodes)
-                print(
-                    f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                    f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
-                    f"build {r.build_s:.0f} s, planning {r.planning_s:.0f} s, "
-                    f"stepping {r.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
-                    flush=True,
-                )
-        if conversion is not None:
-            conversion.wait()
-        if datasets is not None and short_of(datasets, args):
-            # Kit's shutdown ends the process with 0 itself, so a shortfall
-            # has to skip it to reach the exit status.
-            sys.stdout.flush()
-            os._exit(1)
+    for n in args.num_tiles:
+        name = dataset_name(n, args.faces, args.task)
+        root = datasets / name if datasets else None
+        done = dataset_episodes(root) if root else 0
+        for chunk in chunks(done, args.episodes, args.chunk, args.seed):
+            path = out / name / f"seed{chunk.seed}.hdf5"
+            r, wall_s = record_apart(sys.argv[1:], n, chunk, path)
+            size = path.stat().st_size / 1e9
+            waiting_s = conversion.wait() if conversion else 0.0
+            if root is not None:
+                repo_id = f"local/{root.parent.name}_{name}"
+                conversion = Conversion(path, root, repo_id, args.episodes)
+            start_s = wall_s - r.build_s - r.planning_s - r.stepping_s
+            print(
+                f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+                f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
+                f"start {start_s:.0f} s, build {r.build_s:.0f} s, "
+                f"planning {r.planning_s:.0f} s, stepping {r.stepping_s:.0f} s, "
+                f"waiting {waiting_s:.0f} s",
+                flush=True,
+            )
+    if conversion is not None:
+        conversion.wait()
+    if datasets is not None and short_of(datasets, args):
+        sys.exit(1)
 
 
 def short_of(datasets: Path, args: argparse.Namespace) -> bool:
