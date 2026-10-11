@@ -95,6 +95,25 @@ def test_takes_every_step_controlled_at_the_dataset_rate(tmp_path):
     np.testing.assert_allclose(state[:, 0], np.degrees(np.arange(STEPS)), rtol=1e-6)
 
 
+def test_skips_each_episodes_first_frames(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(
+        path,
+        [True],
+        sim_args={"dt": 1 / 210, "decimation": 7, "num_envs": 1},
+        active=False,
+    )
+
+    convert([path], "local/test", tmp_path / "dataset", skip_frames=3)
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    state = np.stack(
+        [dataset[i]["observation.state"].numpy() for i in range(len(dataset))]
+    )
+    np.testing.assert_allclose(state[:, 0], np.degrees(np.arange(3, STEPS)), rtol=1e-6)
+    assert float(dataset[0]["timestamp"]) == 0.0
+
+
 def test_names_each_reach_episode_by_its_target(tmp_path):
     path = tmp_path / "episodes.hdf5"
     write_file(path, [True, True], targets=[1, 0])

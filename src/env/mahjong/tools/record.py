@@ -257,7 +257,9 @@ class Conversion:
     """Appending a file's successful episodes to a dataset, in the
     repository's uv environment, in the background, then deleting it."""
 
-    def __init__(self, path: Path, root: Path, repo_id: str, max_episodes: int):
+    def __init__(
+        self, path: Path, root: Path, repo_id: str, max_episodes: int, skip: int
+    ):
         self.path = path
         # fmt: off
         self.process = subprocess.Popen(
@@ -266,6 +268,7 @@ class Conversion:
                 "-m", "data.isaaclab_to_lerobot", str(path),
                 "--repo-id", repo_id, "--root", str(root),
                 "--max-episodes", str(max_episodes),
+                "--skip-frames", str(skip),
             ],
             cwd=ROOT,
             env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
@@ -318,6 +321,12 @@ def main() -> None:
         type=float,
         default=None,
         help="tray only: lay targets out to this far from the pan axis [m]",
+    )
+    parser.add_argument(
+        "--skip-frames",
+        type=int,
+        default=0,
+        help="frames dropped at each episode's start when converting",
     )
     parser.add_argument(
         "--parallel",
@@ -375,7 +384,9 @@ def main() -> None:
         waiting_s = conversion.wait() if conversion else 0.0
         if root is not None:
             repo_id = f"local/{root.parent.name}_{name}"
-            conversion = Conversion(path, root, repo_id, args.episodes)
+            conversion = Conversion(
+                path, root, repo_id, args.episodes, args.skip_frames
+            )
         start_s = wall_s - r.build_s - r.planning_s - r.stepping_s
         print(
             f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "

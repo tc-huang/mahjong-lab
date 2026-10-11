@@ -9,7 +9,11 @@ episodes of --dataset_dir do. The action is the policy's intended action
 where the file has it (intended_actions), else the one taken. The task is the
 file's, or in a reach file the instruction naming the episode's target. An existing
 dataset at --root is appended to, so batches can be added as they are
-recorded; --max-episodes stops once the dataset holds that many. Run it in
+recorded; --max-episodes stops once the dataset holds that many.
+--skip-frames drops each episode's first frames: under RTX, those after a
+reset still show faint remnants of the last episode's scene, fading over
+about 10 frames, which neither rerendering on reset nor non-temporal
+antialiasing (FXAA, noisy every frame) removed. Run it in
 the repository's uv environment, as LeRobot does not install into Isaac
 Lab's. The dataset is only written to disk; nothing is pushed to the Hub.
 """
@@ -25,14 +29,14 @@ from lerobot.datasets import LeRobotDataset
 from data.sim_to_lerobot import ROBOT_TYPE, ROOT, lerobot_features, to_lerobot_units
 
 
-def frame_steps(demo: h5py.Group, stride: int) -> np.ndarray:
+def frame_steps(demo: h5py.Group, stride: int, skip: int = 0) -> np.ndarray:
     """The control steps the dataset takes: every stride-th, while the
-    policy acted."""
+    policy acted, but the first skip."""
     steps = np.arange(len(demo["actions"]))
     keep = steps % stride == 0
     if "policy_active" in demo:
         keep &= demo["policy_active"][:].reshape(-1).astype(bool)
-    return steps[keep]
+    return steps[keep][skip:]
 
 
 def labels(demo: h5py.Group) -> h5py.Dataset:
@@ -86,6 +90,7 @@ def convert(
     root: Path,
     include_failed: bool = False,
     max_episodes: int | None = None,
+    skip_frames: int = 0,
 ) -> int:
     """Append the files' episodes to the dataset at root, made if need be,
     until it holds max_episodes; returns how many were added."""
@@ -112,7 +117,7 @@ def convert(
                     if not (demo.attrs.get("success", False) or include_failed):
                         print(f"skip {path}:{name}: failed")
                         continue
-                    steps = frame_steps(demo, stride)
+                    steps = frame_steps(demo, stride, skip_frames)
                     state = to_lerobot_units(
                         demo["obs/joint_pos"][:][steps], gripper_range
                     )
@@ -147,11 +152,17 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=None)
     parser.add_argument("--include-failed", action="store_true")
     parser.add_argument("--max-episodes", type=int, default=None)
+    parser.add_argument("--skip-frames", type=int, default=0)
     args = parser.parse_args()
     repo_id = args.repo_id or f"local/{args.hdf5_files[0].stem}"
     root = args.root or ROOT / "dataset" / repo_id.split("/")[-1]
     saved = convert(
-        args.hdf5_files, repo_id, root, args.include_failed, args.max_episodes
+        args.hdf5_files,
+        repo_id,
+        root,
+        args.include_failed,
+        args.max_episodes,
+        args.skip_frames,
     )
     print(f"{saved} episodes added to {root}")
 
