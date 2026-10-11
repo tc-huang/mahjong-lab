@@ -22,6 +22,12 @@ Isaac Lab's, while the next chunk records; the converted file is deleted as
 soon as the conversion ends, so the disk holds two chunks' files at most.
 Without --root, the files are kept and nothing converted.
 
+--parallel records that many chunks at once, each process planning while
+the others step: planning stops a process's simulation, on the CPU, and
+took about as long as stepping on the pod. The disk then holds one more
+chunk's file per process: on the pod's 150 GB, a tray chunk of 50 episodes,
+22 GB, rather than 100.
+
 Rerun the same command to resume: each dataset's count of episodes tells
 which chunks are done. A chunk cut short by a crash is not recorded again
 but skipped, with its seed, so no episode is recorded twice.
@@ -48,6 +54,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import deque
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
@@ -212,31 +219,38 @@ def result_path(path: Path) -> Path:
     return path.with_name(f"{path.stem}_result.json")
 
 
-def record_apart(
-    argv: list[str], n: int, chunk: Chunk, path: Path
-) -> tuple[Recorded, float]:
-    """Record chunk of the dataset with n tiles into path, in a process of
-    its own run with this one's arguments, argv; what it recorded, and how
-    long the process took [s]."""
-    result = result_path(path)
-    result.unlink(missing_ok=True)
-    start = time.perf_counter()
-    # fmt: off
-    subprocess.run(
-        [
-            sys.executable, "-m", "env.mahjong.tools.record", *argv,
-            "--num-tiles", str(n),
-            "--only", str(chunk.index), str(chunk.seed), str(chunk.episodes),
-        ],
-        check=True,
-    )
-    # fmt: on
-    # Kit's shutdown ends the process with 0 whatever went before it.
-    if not result.exists():
-        raise RuntimeError(f"recording {path} ended without its result")
-    recorded = Recorded(**json.loads(result.read_text()))
-    result.unlink()
-    return recorded, time.perf_counter() - start
+class Recording:
+    """Recording a chunk of the dataset with n tiles into path, in a process
+    of its own run with this one's arguments, argv, in the background."""
+
+    def __init__(self, argv: list[str], n: int, chunk: Chunk, path: Path):
+        self.chunk, self.path = chunk, path
+        self.result = result_path(path)
+        self.result.unlink(missing_ok=True)
+        self.start = time.perf_counter()
+        # fmt: off
+        self.process = subprocess.Popen(
+            [
+                sys.executable, "-m", "env.mahjong.tools.record", *argv,
+                "--num-tiles", str(n),
+                "--only", str(chunk.index), str(chunk.seed), str(chunk.episodes),
+            ]
+        )
+        # fmt: on
+
+    def wait(self) -> tuple[Recorded, float]:
+        """Wait for it to finish; what it recorded, and how long the process
+        took [s]."""
+        if self.process.wait():
+            raise subprocess.CalledProcessError(
+                self.process.returncode, self.process.args
+            )
+        # Kit's shutdown ends the process with 0 whatever went before it.
+        if not self.result.exists():
+            raise RuntimeError(f"recording {self.path} ended without its result")
+        recorded = Recorded(**json.loads(self.result.read_text()))
+        self.result.unlink()
+        return recorded, time.perf_counter() - self.start
 
 
 class Conversion:
@@ -305,6 +319,12 @@ def main() -> None:
         default=None,
         help="tray only: lay targets out to this far from the pan axis [m]",
     )
+    parser.add_argument(
+        "--parallel",
+        type=int,
+        default=1,
+        help="chunks recorded at once, each in a process of its own",
+    )
     # A chunk's index, seed and episodes, for the process recording it.
     parser.add_argument("--only", type=int, nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -340,27 +360,43 @@ def main() -> None:
         return
 
     conversion: Conversion | None = None
-    for n in args.num_tiles:
-        name = dataset_name(n, args.faces, args.task)
-        root = datasets / name if datasets else None
-        done = dataset_episodes(root) if root else 0
-        for chunk in chunks(done, args.episodes, args.chunk, args.seed):
-            path = out / name / f"seed{chunk.seed}.hdf5"
-            r, wall_s = record_apart(sys.argv[1:], n, chunk, path)
-            size = path.stat().st_size / 1e9
-            waiting_s = conversion.wait() if conversion else 0.0
-            if root is not None:
-                repo_id = f"local/{root.parent.name}_{name}"
-                conversion = Conversion(path, root, repo_id, args.episodes)
-            start_s = wall_s - r.build_s - r.planning_s - r.stepping_s
-            print(
-                f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
-                f"start {start_s:.0f} s, build {r.build_s:.0f} s, "
-                f"planning {r.planning_s:.0f} s, stepping {r.stepping_s:.0f} s, "
-                f"waiting {waiting_s:.0f} s",
-                flush=True,
-            )
+    running: deque[Recording] = deque()
+
+    def finish(name: str, root: Path | None) -> None:
+        nonlocal conversion
+        recording = running.popleft()
+        r, wall_s = recording.wait()
+        chunk, path = recording.chunk, recording.path
+        size = path.stat().st_size / 1e9
+        waiting_s = conversion.wait() if conversion else 0.0
+        if root is not None:
+            repo_id = f"local/{root.parent.name}_{name}"
+            conversion = Conversion(path, root, repo_id, args.episodes)
+        start_s = wall_s - r.build_s - r.planning_s - r.stepping_s
+        print(
+            f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+            f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
+            f"start {start_s:.0f} s, build {r.build_s:.0f} s, "
+            f"planning {r.planning_s:.0f} s, stepping {r.stepping_s:.0f} s, "
+            f"waiting {waiting_s:.0f} s",
+            flush=True,
+        )
+
+    try:
+        for n in args.num_tiles:
+            name = dataset_name(n, args.faces, args.task)
+            root = datasets / name if datasets else None
+            done = dataset_episodes(root) if root else 0
+            for chunk in chunks(done, args.episodes, args.chunk, args.seed):
+                path = out / name / f"seed{chunk.seed}.hdf5"
+                running.append(Recording(sys.argv[1:], n, chunk, path))
+                if len(running) == args.parallel:
+                    finish(name, root)
+            while running:
+                finish(name, root)
+    finally:
+        for recording in running:
+            recording.process.kill()
     if conversion is not None:
         conversion.wait()
     if datasets is not None and short_of(datasets, args):
