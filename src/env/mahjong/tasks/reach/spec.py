@@ -36,12 +36,15 @@ FACE_SETS: dict[str, tuple[str, ...]] = {
         "dragon_red",
         "dragon_green",
     ),
+    "red": ("dragon_red",),
 }
 """Named sets of faces a task may lay out instead of all 42. v0: the seven
 of v0's ReachRandom (src/env/lightbox), to compare v1 with its results.
 twos: the Two of each numbered suit, East and the three dragons, no flower
 or season; five of them are v0's. shared: those five, to compare policies
-trained on v0 and on twos on faces both have seen."""
+trained on v0 and on twos on faces both have seen. red: the Red Dragon
+alone, a single tile to learn the tray task's motion on, the face never in
+doubt."""
 
 
 @dataclass(frozen=True)

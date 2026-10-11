@@ -196,8 +196,15 @@ def main() -> None:
         default=None,
         help="lay targets out to this far from the pan axis [m], short of grasp.json's",
     )
+    parser.add_argument(
+        "--faces",
+        choices=[f for _, f in TASKS],
+        default=TASKS[0][1],
+        help="the face set, which picks the tray task",
+    )
     args = parser.parse_args()
-    ((num_tiles, faces),) = TASKS
+    faces = args.faces
+    (num_tiles,) = [n for n, f in TASKS if f == faces]
     spec = tray_spec(num_tiles, faces)
     # Inside the session: under PhysX, Kit ends the process as it closes.
     with session(args.physics, args.device, cameras=False):

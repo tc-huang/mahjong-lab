@@ -331,8 +331,12 @@ def main() -> None:
     if args.task == "tray":
         if args.perturb:
             parser.error("--perturb pushes the reach policy only")
-        ((tray_tiles, tray_faces),) = TRAY_TASKS
-        args.num_tiles, args.faces = [tray_tiles], tray_faces
+        # The face set picks the tray task, the first registered's if none.
+        faces = args.faces or TRAY_TASKS[0][1]
+        tray = [n for n, f in TRAY_TASKS if f == faces]
+        if not tray:
+            parser.error(f"no tray task lays out the {faces} set")
+        args.num_tiles, args.faces = tray, faces
     elif args.target_radius is not None:
         parser.error("--target-radius is the tray task's")
     out = args.out.resolve()
