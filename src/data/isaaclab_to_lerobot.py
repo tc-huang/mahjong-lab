@@ -62,10 +62,11 @@ def frames(images: h5py.Dataset, steps: np.ndarray):
 
 def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
     """The dataset at root to append to, or a new one for episodes like the
-    file's whose env_args are `meta`. Its PNG frames are written by threads,
-    as lerobot-record does."""
+    file's whose env_args are `meta`. Frames go straight to the video
+    encoders: writing them as PNG files and reading them back took 2.4 times as
+    long on the pod's CPU, for the same decoded frames."""
     if (root / "meta" / "info.json").exists():
-        return LeRobotDataset.resume(repo_id, root=root, image_writer_threads=8)
+        return LeRobotDataset.resume(repo_id, root=root, streaming_encoding=True)
     cameras = meta["cameras"]
     return LeRobotDataset.create(
         repo_id=repo_id,
@@ -75,7 +76,7 @@ def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
         ),
         root=root,
         robot_type=ROBOT_TYPE,
-        image_writer_threads=8,
+        streaming_encoding=True,
     )
 
 
