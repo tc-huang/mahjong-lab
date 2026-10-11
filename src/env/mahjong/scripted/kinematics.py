@@ -47,6 +47,35 @@ def top_down(yaw: float | np.ndarray) -> np.ndarray:
     return Rotation.from_matrix(np.stack([x, np.cross(z, x), z], axis=-1)).as_quat()
 
 
+def tilted(
+    azimuth: np.ndarray,
+    tilt: np.ndarray,
+    across: np.ndarray,
+    flip: np.ndarray | bool = False,
+) -> np.ndarray:
+    """Gripper rotations, (n, 4) as quaternions (x, y, z, w), leaning the
+    fingers tilt [rad] outward from straight down, in the vertical plane at
+    each azimuth [rad] about +z, (n,) each, with the gripper's x, the way
+    the jaws close, projecting onto +-across, (n, 3) horizontal. Of the two
+    signs, the one turning the gripper's +y, its wrist camera's side, up, or
+    outward when straight down; the other where flip, (n,) or one for all.
+    A five-joint arm leans its fingers only in
+    its own vertical plane, so a tilted gripper's x is horizontal only along
+    that plane's normal; off it, the x leaves the horizontal."""
+    azimuth = np.asarray(azimuth, dtype=float).reshape(-1)
+    tilt = np.asarray(tilt, dtype=float).reshape(-1)
+    out = np.stack([np.cos(azimuth), np.sin(azimuth), np.zeros_like(azimuth)], -1)
+    fingers = np.sin(tilt)[:, None] * out
+    fingers[:, 2] = -np.cos(tilt)
+    z = -fingers
+    x = across - np.einsum("ni,ni->n", across, z)[:, None] * z
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    y = np.cross(z, x)
+    up = np.where(tilt > 1e-9, y[:, 2], np.einsum("ni,ni->n", y, out)) >= 0
+    x = np.where((up != np.asarray(flip, dtype=bool))[:, None], x, -x)
+    return Rotation.from_matrix(np.stack([x, np.cross(z, x), z], axis=-1)).as_quat()
+
+
 def body_index(model: newton.Model, name: str) -> int:
     (index,) = [
         i for i, label in enumerate(model.body_label) if label.endswith(f"/{name}")
@@ -110,6 +139,8 @@ class ArmKinematics:
         self.model = builder.finalize(device=DEVICE)
         self.batch = batch
         self.tip = np.array(layout.fixed_jaw_tip_in_gripper)
+        self.pan = np.array(layout.pan_axis_xy) - np.array(layout.arm.pos[:2])
+        """The shoulder_pan axis, (2,) in the arm's frame."""
         self.gripper = body_index(self.model, GRIPPER)
         self.lower = self.model.joint_limit_lower.numpy()
         self.upper = self.model.joint_limit_upper.numpy()
@@ -118,7 +149,7 @@ class ArmKinematics:
         self.many = many.finalize(device=DEVICE)
         self.state = self.many.state()
         self._solvers: dict[
-            tuple[int, tuple[float, ...], bool],
+            tuple[int, tuple[float, ...], bool, float],
             tuple[ik.IKSolver, ik.IKObjectivePosition, ik.IKObjectiveRotation | None],
         ] = {}
         """An IK solver per number of problems, gripper-frame point and
@@ -161,15 +192,66 @@ class ArmKinematics:
         quaternions (x, y, z, w); the gripper held."""
         return self._solve(point, targets, rotations, starts)
 
+    def solve_tilted(
+        self,
+        point: np.ndarray,
+        targets: np.ndarray,
+        tilt: np.ndarray,
+        across: np.ndarray,
+        starts: np.ndarray,
+        flip: np.ndarray | bool = False,
+        tries: int = 4,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Joint positions putting point, (3,) in the gripper's frame, at each
+        target, (n, 3), n at most batch, the gripper turned as tilted() turns it for each tilt,
+        (n,), across, (n, 3), and flip, in the arm's own plane; the rotations used,
+        (n, 4); and which hold, by check_pose. The plane is not the target's
+        azimuth from the pan axis, as the point sits off wrist_roll's axis: a
+        problem not yet solved takes its plane from a solve that weighs the
+        turn lightly, and tries again; a solved one keeps its plane."""
+        pan = self.pan
+        azimuth = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
+        q = starts.astype(np.float32).copy()
+        flip = np.broadcast_to(np.asarray(flip, dtype=bool), (len(targets),))
+        rotations = tilted(azimuth, tilt, across, flip)
+        ok = np.zeros(len(targets), dtype=bool)
+        for attempt in range(tries):
+            left = np.flatnonzero(~ok)
+            if not len(left):
+                break
+            rotations[left] = tilted(
+                azimuth[left], tilt[left], across[left], flip[left]
+            )
+            solved = self.solve_pose(point, targets[left], rotations[left], q[left])
+            good = self.check_pose(point, targets[left], rotations[left], solved)
+            ok[left[good]] = True
+            q[left[good]] = solved[good]
+            redo = left[~good]
+            if not len(redo) or attempt == tries - 1:
+                break
+            soft = self._solve(point, targets[redo], rotations[redo], q[redo], 0.05)
+            _, rotation = self.gripper_pose(soft)
+            z = rotation.apply([0.0, 0.0, 1.0])
+            leaning = tilt[redo] > 1e-9
+            azimuth[redo[leaning]] = np.arctan2(-z[leaning, 1], -z[leaning, 0])
+            q[redo] = soft
+        return q, rotations, ok
+
     def _solve(
         self,
         point: np.ndarray,
         targets: np.ndarray,
         rotations: np.ndarray | None,
         starts: np.ndarray,
+        weight: float = 1.0,
     ) -> np.ndarray:
         positions = wp.array(targets, dtype=wp.vec3, device=DEVICE)
-        key = (len(targets), tuple(float(v) for v in point), rotations is not None)
+        key = (
+            len(targets),
+            tuple(float(v) for v in point),
+            rotations is not None,
+            weight,
+        )
         if key not in self._solvers:
             mask = np.ones(len(self.lower), dtype=bool)
             mask[-1] = False
@@ -185,6 +267,7 @@ class ArmKinematics:
                     link_index=self.gripper,
                     link_offset_rotation=wp.quat(0.0, 0.0, 0.0, 1.0),
                     target_rotations=wp.array(rotations, dtype=wp.vec4, device=DEVICE),
+                    weight=weight,
                 )
                 objectives.append(rotation)
             objectives.append(
