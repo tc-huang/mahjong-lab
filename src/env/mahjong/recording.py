@@ -1,5 +1,5 @@
-"""What a recorded reach episode holds, in the HDF5 layout of Isaac Lab's
-recorders, and what its file's env_args say: the format
+"""What a recorded reach or tray episode holds, in the HDF5 layout of Isaac
+Lab's recorders, and what its file's env_args say: the format
 src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
 
 Each episode has, per control step, obs/joint_pos (6,), the joint positions
@@ -10,9 +10,10 @@ while the scripted policy pushes the arm off its hover; and states, the
 scene's after the step. Once per episode: initial_state; target (1,), the target's
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
-plan/waypoint_height and plan/hover_height [m], as the policy drew them. Its
-success attribute is the task's success termination. Successful episodes go
-to the file, the others beside it, to <name>_failed.hdf5.
+plan/waypoint_height and plan/hover_height [m], as the reach policy drew
+them, or plan/grasp_tilt [rad], how far the tray policy leaned the fingers.
+Its success attribute is the task's success termination. Successful
+episodes go to the file, the others beside it, to <name>_failed.hdf5.
 """
 
 from __future__ import annotations
@@ -37,11 +38,12 @@ from env.mahjong.tasks.reach.mdp import episode_term
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from isaaclab.envs import ManagerBasedRLEnv
 
     from env.mahjong.scripted.reach_policy import ReachPolicy
+    from env.mahjong.scripted.tray_policy import TrayPolicy
 
 
 class ObservationsRecorder(RecorderTerm):
@@ -87,9 +89,16 @@ def recorder_cfg(path: Path) -> ReachRecorderCfg:
     )
 
 
-def file_args(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> dict:
-    """The env_args of env's files: how to read their episodes, and how they
-    were varied: the arm's start offset and whether the policy pushed it."""
+def file_args(
+    env: ManagerBasedRLEnv,
+    physics: str,
+    perturb: bool,
+    instruct: Callable[[str], str] = instruction,
+    extra: dict | None = None,
+) -> dict:
+    """The env_args of env's files: how to read their episodes, each target's
+    instruction as instruct words it, and how they were varied: the arm's
+    start offset, whether the policy pushed it, and any extra."""
     robot = env.scene["robot"]
     joints = [robot.joint_names.index(j) for j in SO101_JOINTS]
     limits = robot.data.joint_pos_limits.torch[0, joints]
@@ -101,7 +110,7 @@ def file_args(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> dict:
         },
         "fps": CONTROL_HZ,
         "task": None,
-        "instructions": [instruction(f.id) for f in faces()],
+        "instructions": [instruct(f.id) for f in faces()],
         "joint_names": list(SO101_JOINTS),
         "joint_range": limits.tolist(),
         "cameras": list(env.observation_manager.active_terms["images"]),
@@ -110,12 +119,19 @@ def file_args(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> dict:
         "physics": physics,
         "start_offset_deg": env.cfg.start_offset_deg,
         "perturb": perturb,
+        **(extra or {}),
     }
 
 
-def describe_files(env: ManagerBasedRLEnv, physics: str, perturb: bool) -> None:
+def describe_files(
+    env: ManagerBasedRLEnv,
+    physics: str,
+    perturb: bool,
+    instruct: Callable[[str], str] = instruction,
+    extra: dict | None = None,
+) -> None:
     """Have env's recorders write file_args into their files."""
-    args = file_args(env, physics, perturb)
+    args = file_args(env, physics, perturb, instruct, extra)
     env.cfg.get_ep_meta = lambda: args
 
 
@@ -137,3 +153,17 @@ def record_plans(
         {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]},
         env_ids,
     )
+
+
+def record_tray_plans(
+    env: ManagerBasedRLEnv, policy: TrayPolicy, env_ids: list[int]
+) -> None:
+    """Add how far the tray policy leans the fingers to grasp in env_ids'
+    episodes, which have just started, to their episodes."""
+    if not env_ids:
+        return
+    plans = [policy.plans[e] for e in env_ids]
+    if any(plan is None for plan in plans):
+        raise RuntimeError(f"environments {env_ids} are not all planned")
+    tilts = torch.tensor([[p.grasp_tilt] for p in plans if p is not None])
+    env.recorder_manager.add_to_episodes("plan", {"grasp_tilt": tilts}, env_ids)

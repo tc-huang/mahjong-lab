@@ -1,5 +1,6 @@
 """Record the reach tasks' LeRobot datasets with the scripted policy: one
-dataset per number of tiles, of --episodes successful episodes.
+dataset per number of tiles, of --episodes successful episodes; or, with
+--task tray, the tray task's, Tray7TwosFaces, into tray07_twos.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
@@ -24,7 +25,9 @@ but skipped, with its seed, so no episode is recorded twice.
 --start-offset-deg starts each episode's arm off its rest pose by up to
 that much per joint; --perturb pushes the arm off each hover and back,
 labeling the steps with the goals the demonstration intends
-(scripted.perturbation). The files' env_args record both.
+(scripted.perturbation), in the reach tasks only. --target-radius lays the
+tray task's targets out to that far from the pan axis, past TraySpec's.
+The files' env_args record them.
 
 Prints, per chunk, where its wall time went: building the env, planning,
 stepping (simulating, rendering and exporting), and waiting for the
@@ -44,7 +47,10 @@ from pathlib import Path
 
 from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
-from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session
+from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
+from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
+from env.mahjong.tasks.tray.spec import tray_spec
+from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session, task_cfg
 
 ROOT = Path(__file__).resolve().parents[4]
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
@@ -74,9 +80,10 @@ def chunks(done: int, episodes: int, size: int, seed: int) -> list[Chunk]:
     return left
 
 
-def dataset_name(num_tiles: int, faces: str | None) -> str:
-    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS."""
-    return f"reach{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
+def dataset_name(num_tiles: int, faces: str | None, task: str = "reach") -> str:
+    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; tray<NN>_<set>
+    for the tray task."""
+    return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
 
 
 def dataset_episodes(root: Path) -> int:
@@ -103,38 +110,73 @@ def record(
     faces: str | None = None,
     start_offset_deg: float = 0.0,
     perturb: bool = False,
+    task: str = "reach",
+    target_radius: float | None = None,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.recording import describe_files, record_plans, recorder_cfg
-    from env.mahjong.scripted.bridge import make_policy
+    from env.mahjong.recording import (
+        describe_files,
+        record_plans,
+        record_tray_plans,
+        recorder_cfg,
+    )
+    from env.mahjong.scripted import bridge, tray_bridge
     from env.mahjong.scripted.rollout import rollout
+    from env.mahjong.tasks.tray.instruction import instruction as tray_instruction
 
     start = time.perf_counter()
-    cfg = reach_cfg(
-        num_tiles,
-        num_envs=envs,
-        physics=physics,
-        device=device,
-        seed=chunk.seed,
-        faces=faces,
-        start_offset_deg=start_offset_deg,
-    )
+    if task == "tray":
+        cfg = task_cfg(
+            tray_task_id(num_tiles, faces),
+            num_envs=envs,
+            physics=physics,
+            device=device,
+            seed=chunk.seed,
+            start_offset_deg=start_offset_deg,
+        )
+        cfg.target_radius_m = target_radius
+    else:
+        cfg = reach_cfg(
+            num_tiles,
+            num_envs=envs,
+            physics=physics,
+            device=device,
+            seed=chunk.seed,
+            faces=faces,
+            start_offset_deg=start_offset_deg,
+        )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        describe_files(env, physics, perturb)
         layout = read_layout()
-        policy = make_policy(env, layout, perturb)
+        if task == "tray":
+            radius = target_radius or tray_spec(num_tiles, faces).target_radius_m
+            describe_files(
+                env,
+                physics,
+                perturb,
+                tray_instruction,
+                {"target_radius_m": radius},
+            )
+            tray_policy = tray_bridge.make_policy(env, layout)
+            steps = tray_bridge.rollout(env, layout, tray_policy)
+        else:
+            describe_files(env, physics, perturb)
+            reach_policy = bridge.make_policy(env, layout, perturb)
+            steps = rollout(env, layout, reach_policy)
         result = Recorded(build_s=time.perf_counter() - start)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.episodes)
         start = time.perf_counter()
-        for step in rollout(env, layout, policy):
+        for step in steps:
             result.planning_s += step.planning_s
-            record_plans(env, policy, step.planned)
+            if task == "tray":
+                record_tray_plans(env, tray_policy, step.planned)
+            else:
+                record_plans(env, reach_policy, step.planned)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
@@ -209,14 +251,28 @@ def main() -> None:
     )
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--perturb", action="store_true")
+    parser.add_argument("--task", choices=("reach", "tray"), default="reach")
+    parser.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        help="tray only: lay targets out to this far from the pan axis [m]",
+    )
     args = parser.parse_args()
+    if args.task == "tray":
+        if args.perturb:
+            parser.error("--perturb pushes the reach policy only")
+        ((tray_tiles, tray_faces),) = TRAY_TASKS
+        args.num_tiles, args.faces = [tray_tiles], tray_faces
+    elif args.target_radius is not None:
+        parser.error("--target-radius is the tray task's")
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
 
     conversion: Conversion | None = None
     with session(args.physics, args.device):
         for n in args.num_tiles:
-            name = dataset_name(n, args.faces)
+            name = dataset_name(n, args.faces, args.task)
             root = datasets / name if datasets else None
             done = dataset_episodes(root) if root else 0
             for chunk in chunks(done, args.episodes, args.chunk, args.seed):
@@ -231,6 +287,8 @@ def main() -> None:
                     args.faces,
                     args.start_offset_deg,
                     args.perturb,
+                    args.task,
+                    args.target_radius,
                 )
                 size = path.stat().st_size / 1e9
                 waiting_s = conversion.wait() if conversion else 0.0
@@ -257,7 +315,7 @@ def short_of(datasets: Path, args: argparse.Namespace) -> bool:
     """Print each dataset's count of episodes; whether any falls short."""
     short = False
     for n in args.num_tiles:
-        name = dataset_name(n, args.faces)
+        name = dataset_name(n, args.faces, args.task)
         held = dataset_episodes(datasets / name)
         print(f"[record] {datasets / name}: {held}/{args.episodes} episodes")
         short |= held < args.episodes
