@@ -24,6 +24,7 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+import pandas as pd
 from lerobot.datasets import LeRobotDataset
 
 from data.sim_to_lerobot import ROBOT_TYPE, ROOT, lerobot_features, to_lerobot_units
@@ -66,11 +67,14 @@ def frames(images: h5py.Dataset, steps: np.ndarray):
 
 def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
     """The dataset at root to append to, or a new one for episodes like the
-    file's whose env_args are `meta`. Frames go straight to the video
-    encoders: writing them as PNG files and reading them back took 2.4 times as
-    long on the pod's CPU, for the same decoded frames."""
+    file's whose env_args are `meta`. Its PNG frames are written by threads,
+    as lerobot-record does. Not streamed to the encoders, though 2.4 times
+    as fast: LeRobot's streaming encoder drops a frame whenever its queue is
+    full, as a live camera cannot wait, and on a busy pod it dropped 1 to 4
+    frames from about 2 % of the episodes, shifting their later frames
+    against the actions."""
     if (root / "meta" / "info.json").exists():
-        return LeRobotDataset.resume(repo_id, root=root, streaming_encoding=True)
+        return LeRobotDataset.resume(repo_id, root=root, image_writer_threads=8)
     cameras = meta["cameras"]
     return LeRobotDataset.create(
         repo_id=repo_id,
@@ -80,7 +84,7 @@ def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
         ),
         root=root,
         robot_type=ROBOT_TYPE,
-        streaming_encoding=True,
+        image_writer_threads=8,
     )
 
 
@@ -142,7 +146,29 @@ def convert(
     finally:
         if dataset is not None:
             dataset.finalize()
+    if dataset is not None:
+        check_videos(root, dataset.fps)
     return saved
+
+
+def check_videos(root: Path, fps: int) -> None:
+    """Raise if a camera's video of an episode is not as long as its data:
+    its later frames would then be shifted against the actions."""
+    episodes = pd.concat(
+        pd.read_parquet(p)
+        for p in sorted((root / "meta" / "episodes").rglob("*.parquet"))
+    )
+    for key in [c for c in episodes.columns if c.endswith("/from_timestamp")]:
+        video = key.removesuffix("/from_timestamp")
+        span = episodes[f"{video}/to_timestamp"] - episodes[key]
+        short = episodes[
+            np.round(span.to_numpy() * fps) != episodes["length"].to_numpy()
+        ]
+        if len(short):
+            raise RuntimeError(
+                f"{root}: {video} differs from the data in episodes "
+                f"{short['episode_index'].tolist()[:20]}"
+            )
 
 
 def main() -> None:
