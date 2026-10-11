@@ -7,16 +7,16 @@
 
 ## 狀態
 
-| 項目                                  | 狀態                                                                                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                                                       |
-| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                                                    |
-| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                                                    |
-| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果)                         |
-| 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](#錄製)                                                                      |
-| 托盤 task                             | 第 31 到 42 階段：Tray7TwosFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128，其中 54 個斜夾，見[托盤 task](#托盤-task夾取) |
-| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                                                     |
-| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                                   |
+| 項目                                  | 狀態                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](#驗收結果)                                                                                                                                                                                                                                                       |
+| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](#驗收結果)                                                                                                                                                                                                                                    |
+| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                                                                                                                                                                                                                                    |
+| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果)                                                                                                                                                                                                         |
+| 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](#錄製)                                                                                                                                                                                                                                                      |
+| 托盤 task                             | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](#錄製) |
+| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                                                                                                                                                                                                                                     |
+| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                                                                                                                                                                                                                   |
 
 ## 使用方式
 
@@ -488,6 +488,20 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 
 2026-10-11 在 RunPod 的 A40 上端到端驗證：`--episodes 20 --chunk 20 --envs 20 --start-offset-deg 5`，目標擺滿整塊墊子，20 個回合全部成功；建 env 13 s、規劃 115 s、step 131 s，HDF5 8.7 GB（每回合約 240 個 frame，約是 Reach 的 3 倍），轉換約 3.6 分鐘，資料集 115 MB。LeRobot 讀回 20 個回合、4,745 個 frame，7 種指令句都對。規劃每回合約 5.8 s，本機只要 0.1 到 1.2 s（pod 的 CPU 和別人共用），佔一半時間。
 
+托盤 task 用 `--faces` 選：`twos` 是 Tray7TwosFaces（預設），`red` 是只擺一張紅中的 Tray1RedFaces，給 policy 先學夾放的動作、不必認牌。2026-10-11 錄的兩個資料集，都公開在 HF Hub（CC BY-SA 4.0）：
+
+| 資料集                                                                                               | 回合、frame    | 設定                                                         | 每 100 回合 |
+| ---------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------ | ----------- |
+| [`tc-huang/mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos) | 1,000、239,088 | 40 個 env、`--chunk 100`、一次一個 chunk；開頭的殘影沒有去掉 | 約 19 分鐘  |
+| [`tc-huang/mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)   | 500、115,648   | `--parallel 2 --envs 20 --chunk 50 --skip-frames 10`         | 約 15 分鐘  |
+
+- 兩者都是整塊墊子、5° 起始偏移、不加擾動與重試。tray07_twos 錄完的 1,002 個回合中失敗 1 個（放牌時牌斜卡在凹槽邊，判成掉落），多出的成功回合由 `--max-episodes` 擋掉；紅中 500 個全部成功。
+- **GPU 記憶體**：同一個 Kit session 連錄第二個 40 env 的 chunk 時，A40 的 44 GB 用完，因為前一個 env 關掉後記憶體沒有還回來。所以 `record.py` 讓每個 chunk 在自己的 process 錄。
+- **磁碟**：托盤 task 一個 100 回合的 chunk 有 44 GB。轉換完的檔案原本要等下一個 chunk 錄完才刪，150 GB 的磁碟放不下；現在一轉完就刪。`--parallel` 時每個 process 多一個檔案，所以紅中用 50 回合的 chunk（22 GB）。
+- **`--parallel 2`**：一個 process 規劃時另一個在模擬。兩個 process 同時規劃會搶 CPU，每個 chunk 的規劃從約 270 s 變成約 360 s，但整體仍從約 19 分鐘降到約 15 分鐘；GPU 記憶體用到 42.5 / 46 GB。
+- **轉換**：frame 直接送進影片編碼器，不先寫成 PNG，一個回合從 12.1 s 降到 5.1 s，解出來的影像相同。
+- **開頭的殘影**：RTX 在 reset 後幾個 frame 還留著上一回合的牌，約 10 個 frame 才淡掉。在 A40 上手臂不動時量過：reset 後重新渲染 10 次和 3 次的畫面完全一樣；DLAA 和預設差不多；FXAA 不留歷史，但每個 frame 都是雜訊，和收斂的畫面差 12.5，預設最多差 1.0。所以改在轉換時用 `--skip-frames 10` 丟掉每回合開頭 10 個 frame（0.33 s）。紅中只有一張牌，殘影會標出上一回合目標的位置，所以先修再錄。
+
 | 項目     | 決定                                                                                                                                                                  |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 中間格式 | Isaac Lab recorder 的 HDF5：保留每步的完整場景狀態，可以重轉、重現或之後補渲染；v0 實測匯出只佔每批約 6 %，主要時間在渲染                                             |
@@ -817,6 +831,11 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 40   | policy 依位置傾斜                             | `scripted/tray_policy.py`、`tools/run_tray.py` 的 `--target-radius`                                                                                                                                     |
 | 41   | 托盤的錄製                                    | `tools/record.py --task tray`、`recording.py`、`test_mahjong_tray_recording.py`                                                                                                                         |
 | 42   | 規劃加速、目標預設擺滿整塊墊子                | `scripted/tray_policy.py` 的 `distinct`、`tasks/tray/spec.py`、`sampling.target_radius`                                                                                                                 |
+| 43   | 每個 chunk 一個 process、轉完即刪             | `tools/record.py`                                                                                                                                                                                       |
+| 44   | 轉換直接編碼影片                              | `src/data/isaaclab_to_lerobot.py` 的 `streaming_encoding`                                                                                                                                               |
+| 45   | 同時錄多個 chunk                              | `tools/record.py --parallel`                                                                                                                                                                            |
+| 46   | 只擺紅中的托盤 task                           | `tasks/reach/spec.py` 的 `red`、`tasks/tray/config/so101`、`record.py`、`run_tray.py` 的 `--faces`                                                                                                      |
+| 47   | 丟掉開頭的 frame                              | `isaaclab_to_lerobot.py`、`record.py` 的 `--skip-frames`                                                                                                                                                |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
