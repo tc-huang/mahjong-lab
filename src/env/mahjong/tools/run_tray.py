@@ -194,7 +194,7 @@ def main() -> None:
         "--target-radius",
         type=float,
         default=None,
-        help="lay targets out to this far from the pan axis [m], past TraySpec's",
+        help="lay targets out to this far from the pan axis [m], short of grasp.json's",
     )
     args = parser.parse_args()
     ((num_tiles, faces),) = TASKS

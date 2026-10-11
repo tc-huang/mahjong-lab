@@ -104,7 +104,8 @@ def test_the_episode_names_its_target_and_its_lean(recorded):
     assert args["instructions"][index(target)] == instruction(target)
     assert demo["episode"].tolist() == [[SEED, 0, 0]]
     tilt = float(demo["plan"]["grasp_tilt"].ravel()[0])
-    assert any(math.isclose(tilt, t, abs_tol=1e-9) for t in TILTS)
+    # float32 in the file
+    assert any(math.isclose(tilt, t, abs_tol=1e-6) for t in TILTS)
 
 
 def test_the_file_says_how_to_read_it(recorded):

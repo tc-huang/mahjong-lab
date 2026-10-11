@@ -26,8 +26,8 @@ but skipped, with its seed, so no episode is recorded twice.
 that much per joint; --perturb pushes the arm off each hover and back,
 labeling the steps with the goals the demonstration intends
 (scripted.perturbation), in the reach tasks only. --target-radius lays the
-tray task's targets out to that far from the pan axis, past TraySpec's.
-The files' env_args record them.
+tray task's targets out only that far from the pan axis, short of where the
+arm grasps (grasp.json). The files' env_args record them.
 
 Prints, per chunk, where its wall time went: building the env, planning,
 stepping (simulating, rendering and exporting), and waiting for the
@@ -42,13 +42,14 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from env.mahjong.layout import read_layout
+from env.mahjong.layout import read_grasp, read_layout
 from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
+from env.mahjong.tasks.tray.sampling import target_radius as tray_target_radius
 from env.mahjong.tasks.tray.spec import tray_spec
 from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session, task_cfg
 
@@ -153,7 +154,10 @@ def record(
     try:
         layout = read_layout()
         if task == "tray":
-            radius = target_radius or tray_spec(num_tiles, faces).target_radius_m
+            spec = tray_spec(num_tiles, faces)
+            if target_radius is not None:
+                spec = replace(spec, target_radius_m=target_radius)
+            radius = tray_target_radius(spec, read_grasp())
             describe_files(
                 env,
                 physics,

@@ -41,13 +41,20 @@ def rooms(
     )
 
 
+def target_radius(spec: TraySpec, grasp: GraspReach) -> float:
+    """The most the target's corners lie from the pan axis."""
+    if spec.target_radius_m is None:
+        return grasp.radius_from_pan_axis
+    return min(grasp.radius_from_pan_axis, spec.target_radius_m)
+
+
 def sampler(spec: TraySpec, layout: Layout, reach: Reach, grasp: GraspReach) -> Sampler:
     return Sampler(
         spec,
         layout,
         reach,
         clearance=Clearance(
-            radius=min(grasp.radius_from_pan_axis, spec.target_radius_m),
+            radius=target_radius(spec, grasp),
             rooms=rooms(spec, layout, grasp),
             fixed=(tray_outline(layout),),
             every_tile=spec.room_around_every_tile,

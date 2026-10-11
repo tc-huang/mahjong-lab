@@ -13,7 +13,7 @@ from scipy.spatial.transform import Rotation
 
 from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN
+from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN, PICK_HOVER
 from env.mahjong.scripted.kinematics import IK_TOLERANCE, ROTATION_TOLERANCE
 from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.tray_policy import POCKET_RELEASE, TrayPolicy
@@ -61,26 +61,38 @@ def straight_steps(moves, gripper):
     return np.flatnonzero(np.isclose(moves.q[:, -1], gripper))
 
 
-def test_the_grasp_point_comes_straight_down_on_the_tile(planned):
+def fingers(plan) -> np.ndarray:
+    """(3,): which way the fingers point at the grasp."""
+    return Rotation.from_quat(plan.grasp_rotation).apply([0.0, 0.0, -1.0])
+
+
+def test_the_grasp_point_comes_along_the_fingers_onto_the_tile(planned):
     policy, plans = planned
+    assert any(plan.grasp_tilt == 0 for plan, _, _ in plans)
     for plan, center, _ in plans:
         open_steps = straight_steps(plan.pick, GRIPPER_OPEN)
         points, _ = grasp_points(policy, plan.pick.q[open_steps])
-        low = points[:, 2] < center[2] + 0.04 - IK_TOLERANCE
-        assert low.any()
-        assert np.abs(points[low, :2] - center[:2]).max() < IK_TOLERANCE
+        offsets = points - center
+        near = np.linalg.norm(offsets, axis=1) < 0.04 - IK_TOLERANCE
+        assert near.any()
+        along = offsets[near] @ fingers(plan)
+        across = offsets[near] - np.outer(along, fingers(plan))
+        assert np.abs(across).max() < IK_TOLERANCE
+        assert along.max() < IK_TOLERANCE
         assert points[:, 2].min() >= center[2] - IK_TOLERANCE
 
 
-def test_the_fingers_point_down_with_the_jaws_across_the_tile(planned):
+def test_the_fingers_lean_as_planned_with_the_jaws_across_the_tile(planned):
     policy, plans = planned
     for plan, _, yaw in plans:
         closing = straight_steps(plan.pick, GRIPPER_CLOSED)
         _, rotations = grasp_points(policy, plan.pick.q[closing[:1]])
         matrix = rotations[0].as_matrix()[0]
-        np.testing.assert_allclose(matrix @ [0, 0, -1], [0, 0, -1], atol=1e-3)
-        across = abs(math.cos(math.atan2(matrix[1, 0], matrix[0, 0]) - yaw))
-        assert across > math.cos(ROTATION_TOLERANCE * 10)
+        np.testing.assert_allclose(matrix @ [0, 0, -1], fingers(plan), atol=1e-3)
+        lean = math.acos(min(1.0, -fingers(plan)[2]))
+        assert math.isclose(lean, plan.grasp_tilt, abs_tol=1e-3)
+        across = abs(matrix[:, 0] @ [math.cos(yaw), math.sin(yaw), 0.0])
+        assert across > math.cos(plan.grasp_tilt) - 1e-3
 
 
 def test_every_step_keeps_to_the_joint_limits(planned):
@@ -111,8 +123,8 @@ def test_the_planned_lift_holds_the_tile_where_the_grasp_does(planned):
     policy, plans = planned
     for plan, center, _ in plans:
         points, _ = grasp_points(policy, plan.pick.q[-1:])
-        assert abs(points[0, 2] - center[2] - 0.04) < IK_TOLERANCE
-        assert np.abs(points[0, :2] - center[:2]).max() < IK_TOLERANCE
+        lifted = center - PICK_HOVER * fingers(plan)
+        assert np.abs(points[0] - lifted).max() < IK_TOLERANCE
 
 
 def test_a_far_tile_is_grasped_with_the_fingers_leaning_out(planned):

@@ -7,7 +7,7 @@ from shapely.geometry import Polygon
 from env.mahjong.layout import read_grasp, read_layout, read_reach
 from env.mahjong.tasks.reach.sampling import corners, episode_rng, rectangle
 from env.mahjong.tasks.tray.instruction import instruction
-from env.mahjong.tasks.tray.sampling import rooms, sampler, tray_outline
+from env.mahjong.tasks.tray.sampling import rooms, sampler, target_radius, tray_outline
 from env.mahjong.tasks.tray.spec import TraySpec, tray_spec
 
 SEEDS = range(200)
@@ -57,7 +57,7 @@ def test_the_room_never_shrinks_outward():
 
 def test_the_target_lies_where_the_arm_grasps_it(laid):
     spec, eps = laid
-    radius = min(GRASP.radius_from_pan_axis, spec.target_radius_m)
+    radius = target_radius(spec, GRASP)
     for ep in eps:
         points = corners(LAYOUT, np.array(ep.target.xy), ep.target.yaw)
         assert (np.hypot(*(points - PAN).T) <= radius).all()

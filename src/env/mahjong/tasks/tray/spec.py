@@ -17,12 +17,11 @@ class TraySpec:
     """Tiles spawned per face, at most a full set's count of it."""
     min_gap_m: float = 0.0
     """Least distance between two tiles on the pad; they may touch."""
-    target_radius_m: float = 0.2298
+    target_radius_m: float | None = None
     """The most the target's corners lie from the pan axis, short of where
-    the arm grasps (grasp.json): the radius the PhysX acceptance laid targets
-    within, 128 of 128 episodes succeeding, 2026-10-11. grasp.json then held
-    a 20 mm grid's measure; the 5 mm grid's reaches farther, not yet tried
-    on PhysX."""
+    the arm grasps (grasp.json); None is that far, the whole pad, as the
+    real tiles may lie anywhere on it. On PhysX, targets laid over the whole
+    pad succeeded in 128 of 128 episodes, 2026-10-11."""
     keep_out_margin_m: float = 0.005
     """Added on every side to the rectangle the arm's colliders fill around
     a tile as it is grasped, which other tiles and the tray stay out of."""
