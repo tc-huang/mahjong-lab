@@ -1,10 +1,13 @@
-"""Serve a reach task to lerobot-eval over WebSocket, to evaluate a policy.
+"""Serve a reach task, or with --task tray a tray task, to lerobot-eval over
+WebSocket, to evaluate a policy.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
     python -m env.mahjong.tools.serve --num-tiles 7 --num-envs 42 \
         --lerobot-eval <pretrained_model> --n-episodes 126 \
         --physics isaacsim_physx --device cuda:0
+    python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
+        --lerobot-eval <pretrained_model> --n-episodes 100
 
 lerobot-eval runs in the repository's uv environment, as LeRobot does not
 install into Isaac Lab's, and drives the task through
@@ -44,7 +47,10 @@ Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
 over the last second; the longest it held over the target's face and how
-exactly; and which tile it pointed at, step by step.
+exactly; and which tile it pointed at, step by step. A tray episode's says
+how far it got: how near the grasp point came to the target's center, how
+long the target was in the hand and how high it rose, how near the pocket it
+came and whether it sat in it, and where it ended.
 """
 
 import _thread
@@ -66,7 +72,7 @@ import numpy as np
 import torch
 
 from env.mahjong.tasks.reach.spec import FACE_SETS
-from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session
+from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -101,7 +107,6 @@ class ReachVectorEnv:
 
         from env.mahjong.assets import SO101_JOINTS
         from env.mahjong.faces import faces
-        from env.mahjong.layout import read_layout
         from env.mahjong.tasks.reach.mdp.events import episode_term
         from env.mahjong.tasks.reach.mdp.terminations import GRIPPER
         from env.mahjong.tasks.reach.spec import CONTROL_HZ
@@ -126,14 +131,7 @@ class ReachVectorEnv:
             preserve_order=True,
         )
         self.robot.resolve(env.scene)
-        layout = read_layout()
-        self.tip_in_gripper = torch.tensor(
-            layout.fixed_jaw_tip_in_gripper, device=self.device
-        )
-        self.half_thickness = layout.tile_size[2] / 2
-        self.half_face = (layout.tile_size[0] / 2, layout.tile_size[1] / 2)
-        self.band = self.term.spec.height_band_m
-        self.dwell_steps = self.term.spec.dwell_steps
+        self._setup_metrics()
         tiles = env.scene["tiles"]
         self.body_face = [name.rsplit("_", 1)[0] for name in tiles.body_names]
         # Episode indices per environment whose target is its face.
@@ -169,6 +167,19 @@ class ReachVectorEnv:
         self.episode_rows: list[list[int]] = []
         self.diag: dict[str, np.ndarray] = {}
         self.speeds = np.zeros((self.fps, self.num_envs), np.float32)
+
+    def _setup_metrics(self) -> None:
+        """What the episodes' diagnostics need of the scene."""
+        from env.mahjong.layout import read_layout
+
+        layout = read_layout()
+        self.tip_in_gripper = torch.tensor(
+            layout.fixed_jaw_tip_in_gripper, device=self.device
+        )
+        self.half_thickness = layout.tile_size[2] / 2
+        self.half_face = (layout.tile_size[0] / 2, layout.tile_size[1] / 2)
+        self.band = self.term.spec.height_band_m
+        self.dwell_steps = self.term.spec.dwell_steps
 
     def _episode_index(self, env_id: int, batch: int) -> int:
         """The batch-th episode of env_id whose target is its face."""
@@ -421,6 +432,166 @@ class ReachVectorEnv:
         """main() closes the Isaac Lab env."""
 
 
+class TrayVectorEnv(ReachVectorEnv):
+    """A tray env as EnvServer serves it, its episodes logged by how far the
+    policy got with the target."""
+
+    def _setup_metrics(self) -> None:
+        from isaaclab.managers import SceneEntityCfg
+
+        from env.mahjong.layout import read_grasp, read_layout
+        from env.mahjong.tasks.tray.spec import tray_spec
+
+        cfg = self.env.cfg
+        self.spec = tray_spec(cfg.num_tiles, cfg.faces)
+        self.layout = read_layout()
+        self.grasp_point = torch.tensor(
+            read_grasp().grasp_point_in_gripper, device=self.device
+        )
+        self.gripper = SceneEntityCfg("robot", body_names=["gripper"])
+        self.gripper.resolve(self.env.scene)
+        self.gripper_joint = self.joint_names.index("gripper")
+        self.pocket_xy = torch.tensor(self.layout.tray.pose.pos[:2], device=self.device)
+
+    def _metrics(self) -> dict[str, np.ndarray]:
+        from isaaclab.utils.math import matrix_from_quat, quat_apply
+
+        from env.mahjong.tasks.tray.success import in_pocket, seated
+
+        robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
+        origins = self.env.scene.env_origins
+        body = self.gripper.body_ids[0]
+        pos = robot.data.body_link_pos_w.torch[:, body]
+        quat = robot.data.body_link_quat_w.torch[:, body]
+        grasp = pos + quat_apply(quat, self.grasp_point.expand_as(pos)) - origins
+        target = self.term.on_pad[:, 0]
+        rows = torch.arange(self.num_envs, device=self.device)
+        tile_pos = tiles.data.body_link_pos_w.torch[rows, target] - origins
+        tile_rot = matrix_from_quat(tiles.data.body_link_quat_w.torch[rows, target])
+        laid_face = self.term.laid_corners[:, 0].mean(dim=1) - origins
+        laid_z = laid_face[:, 2] - self.layout.tile_size[2] / 2
+        size, tray = self.layout.tile_size, self.layout.tray
+        tilt = torch.rad2deg(torch.arccos(tile_rot[:, 2, 2].clamp(-1.0, 1.0)))
+        joints = robot.data.joint_pos.torch[:, self.robot.joint_ids]
+        grip = joints[:, self.gripper_joint]
+        values = {
+            "grasp_mm": (grasp - tile_pos).norm(dim=1) * 1000,
+            "lift_mm": (tile_pos[:, 2] - laid_z) * 1000,
+            "pocket_mm": (tile_pos[:, :2] - self.pocket_xy).norm(dim=1) * 1000,
+            "tilt_deg": tilt,
+            "gripper_rad": grip,
+            "in_pocket": in_pocket(tile_pos, tile_rot, size, tray),
+            "seated": seated(tile_pos, tile_rot, size, tray),
+        }
+        return {k: v.cpu().numpy() for k, v in values.items()}
+
+    def _start_episodes(self) -> None:
+        m = self._metrics()
+        n = self.num_envs
+        self.last = m
+        self.diag = {
+            "min_grasp_mm": np.full(n, np.inf),
+            "max_lift_mm": np.zeros(n),
+            "in_hand_steps": np.zeros(n, int),
+            "min_pocket_mm_lifted": np.full(n, np.inf),
+            "in_pocket_steps": np.zeros(n, int),
+            "seated_steps": np.zeros(n, int),
+            "first_in_hand_step": np.full(n, -1),
+        }
+
+    def _track(self, going: np.ndarray) -> None:
+        m = self._metrics()
+        d = self.diag
+        for key in m:
+            self.last[key][going] = m[key][going]
+        d["min_grasp_mm"][going] = np.minimum(d["min_grasp_mm"], m["grasp_mm"])[going]
+        d["max_lift_mm"][going] = np.maximum(d["max_lift_mm"], m["lift_mm"])[going]
+        in_hand = m["grasp_mm"] <= self.spec.in_hand_m * 1000
+        d["in_hand_steps"][going & in_hand] += 1
+        first = going & in_hand & (d["first_in_hand_step"] < 0)
+        d["first_in_hand_step"][first] = self.elapsed
+        lifted = m["lift_mm"] >= self.spec.lift_m * 1000
+        d["min_pocket_mm_lifted"][going & lifted] = np.minimum(
+            d["min_pocket_mm_lifted"], m["pocket_mm"]
+        )[going & lifted]
+        d["in_pocket_steps"][going & m["in_pocket"]] += 1
+        d["seated_steps"][going & m["seated"]] += 1
+
+    def reset(self, seed=None, options=None):
+        if self.stratify:
+            for env_id in range(self.num_envs):
+                self.term.episodes[env_id] = self._episode_index(env_id, self.batch)
+        with torch.inference_mode():
+            obs, _ = self.env.reset()
+        self.batch += 1
+        self.instructions = list(self.term.instructions)
+        self.targets = [self.faces[i] for i in self.term.target_face.tolist()]
+        self.episode_rows = self.env.extras["episode"].cpu().tolist()
+        self.active[:] = True
+        self.last_target = None
+        self.elapsed = 0
+        self._start_episodes()
+        return self._observe(obs), {}
+
+    def step(self, action):
+        target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
+        if self.action_ema is not None and self.last_target is not None:
+            target = self.action_ema * target + (1 - self.action_ema) * self.last_target
+        self.last_target = target
+        with torch.inference_mode():
+            obs, _, terminated, truncated, _ = self.env.step(target)
+        terminated = terminated.cpu().numpy().astype(bool)
+        truncated = truncated.cpu().numpy().astype(bool)
+        done = terminated | truncated
+        self.elapsed += 1
+        # As the reach env's: the ended environments are already reset.
+        self._track(self.active & ~done)
+        manager = self.env.termination_manager
+        success = manager.get_term("success").cpu().numpy().astype(bool)
+        for env_id in np.flatnonzero(self.active & done):
+            self._write(int(env_id), outcome(self.env, int(env_id)))
+        self.active &= ~done
+        return (
+            self._observe(obs),
+            np.zeros(self.num_envs, np.float32),
+            terminated,
+            truncated,
+            {"is_success": success},
+        )
+
+    def _write(self, env_id: int, how: str) -> None:
+        d, last = self.diag, self.last
+
+        def mm(value) -> float | None:
+            return None if not np.isfinite(value) else round(float(value), 1)
+
+        row = {
+            "batch": self.batch - 1,
+            "episode": self.episode_rows[env_id],
+            "target": self.targets[env_id],
+            "instruction": self.instructions[env_id],
+            "outcome": how,
+            "steps": self.elapsed,
+            "min_grasp_mm": mm(d["min_grasp_mm"][env_id]),
+            "in_hand_steps": int(d["in_hand_steps"][env_id]),
+            "first_in_hand_step": int(d["first_in_hand_step"][env_id]),
+            "max_lift_mm": mm(d["max_lift_mm"][env_id]),
+            "min_pocket_mm_lifted": mm(d["min_pocket_mm_lifted"][env_id]),
+            "in_pocket_steps": int(d["in_pocket_steps"][env_id]),
+            "seated_steps": int(d["seated_steps"][env_id]),
+            "final_grasp_mm": mm(last["grasp_mm"][env_id]),
+            "final_lift_mm": mm(last["lift_mm"][env_id]),
+            "final_pocket_mm": mm(last["pocket_mm"][env_id]),
+            "final_tilt_deg": mm(last["tilt_deg"][env_id]),
+            "final_gripper_rad": round(float(last["gripper_rad"][env_id]), 3),
+            "final_in_pocket": bool(last["in_pocket"][env_id]),
+        }
+        print(f"[serve] {json.dumps(row)}")
+        if self.log is not None:
+            with self.log.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+
 def start_lerobot_eval(args, task: str) -> subprocess.Popen:
     """lerobot-eval of args.lerobot_eval against this server, in the
     repository's uv environment."""
@@ -468,7 +639,10 @@ def stop_serving_when_done(
 def main() -> None:
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--num-tiles", type=int, required=True)
+    parser.add_argument("--task", choices=("reach", "tray"), default="reach")
+    parser.add_argument(
+        "--num-tiles", type=int, default=None, help="reach only; tray: by --faces"
+    )
     parser.add_argument("--num-envs", type=int, default=42)
     parser.add_argument("--faces", choices=FACE_SETS, default=None)
     parser.add_argument("--seed", type=int, default=EVAL_SEED)
@@ -495,8 +669,22 @@ def main() -> None:
     args = parser.parse_args()
 
     from env.mahjong.tasks.reach.config.so101 import task_id
+    from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
+    from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
 
-    task = task_id(args.num_tiles, args.faces)
+    if args.task == "tray":
+        if args.full_length:
+            parser.error("--full-length is the reach task's")
+        args.faces = args.faces or TRAY_TASKS[0][1]
+        tray = [n for n, f in TRAY_TASKS if f == args.faces]
+        if not tray:
+            parser.error(f"no tray task lays out the {args.faces} set")
+        args.num_tiles = tray[0]
+        task = tray_task_id(args.num_tiles, args.faces)
+    elif args.num_tiles is None:
+        parser.error("--num-tiles is required for the reach task")
+    else:
+        task = task_id(args.num_tiles, args.faces)
     if args.eval_output_dir is None:
         stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
         args.eval_output_dir = REPO / "outputs/eval" / f"{task}_{stamp}"
@@ -513,19 +701,30 @@ def main() -> None:
     with session(args.physics, args.device):
         from isaaclab.envs import ManagerBasedRLEnv
 
-        cfg = reach_cfg(
-            args.num_tiles,
-            num_envs=args.num_envs,
-            physics=args.physics,
-            device=args.device,
-            seed=args.seed,
-            faces=args.faces,
-            start_offset_deg=args.start_offset_deg,
-        )
+        if args.task == "tray":
+            cfg = task_cfg(
+                task,
+                num_envs=args.num_envs,
+                physics=args.physics,
+                device=args.device,
+                seed=args.seed,
+                start_offset_deg=args.start_offset_deg,
+            )
+        else:
+            cfg = reach_cfg(
+                args.num_tiles,
+                num_envs=args.num_envs,
+                physics=args.physics,
+                device=args.device,
+                seed=args.seed,
+                faces=args.faces,
+                start_offset_deg=args.start_offset_deg,
+            )
         if args.full_length:
             cfg.terminations.success = None
+        vector = TrayVectorEnv if args.task == "tray" else ReachVectorEnv
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
-            served = ReachVectorEnv(
+            served = vector(
                 env,
                 stratify=args.stratify,
                 first_batch=args.first_batch,
