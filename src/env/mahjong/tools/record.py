@@ -24,9 +24,11 @@ Without --root, the files are kept and nothing converted.
 
 --parallel records that many chunks at once, each process planning while
 the others step: planning stops a process's simulation, on the CPU, and
-took about as long as stepping on the pod. The disk then holds one more
-chunk's file per process: on the pod's 150 GB, a tray chunk of 50 episodes,
-22 GB, rather than 100.
+took about as long as stepping on the pod. The disk then holds up to
+--parallel chunks' files being recorded, one recorded and waiting, and one
+being converted: on the pod's 150 GB, with Isaac Lab and the uv cache
+taking 57 GB, two tray processes filled it with chunks of 50 episodes,
+22 GB each; chunks of 25 fit.
 
 Rerun the same command to resume: each dataset's count of episodes tells
 which chunks are done. A chunk cut short by a crash is not recorded again
