@@ -231,7 +231,11 @@ class GraspReach:
     is grasped [m]."""
     keep_out_half_size: Vec2
     """Half the size, along the tile's x and y, of the rectangle around a
-    grasped tile's center that the arm's colliders below its top fill [m]."""
+    grasped tile's center that the arm's colliders below its top fill [m],
+    at the farthest grasp."""
+    keep_out_by_distance: tuple[tuple[float, float, float], ...]
+    """The same, by band of distance from the pan axis: each band's far end
+    and half size [m], nearest first."""
     grasp_point_in_gripper: Vec3
     """Where a grasped tile's center is held, in the gripper body's frame."""
     tile_slide: float
@@ -245,6 +249,9 @@ def read_grasp(assets_dir: Path = MAHJONG_ASSETS_DIR) -> GraspReach:
     return GraspReach(
         radius_from_pan_axis=data["radius_from_pan_axis_m"],
         keep_out_half_size=tuple(data["keep_out_half_size_in_tile_m"]),
+        keep_out_by_distance=tuple(
+            (far, hx, hy) for far, hx, hy in data["keep_out_by_distance_m"]
+        ),
         grasp_point_in_gripper=tuple(data["grasp_point_in_gripper_m"]),
         tile_slide=data["tile_slide_m"],
     )
