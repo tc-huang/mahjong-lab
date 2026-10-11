@@ -10,8 +10,11 @@ four corners on the pad and within the radius the jaw's tip reaches; a
 decoy also stays min_gap_m clear of the tiles already laid.
 
 A task may keep room around the target (Clearance): the target then lies
-within a radius of its own, the rectangle around it stays clear of fixed
-outlines such as the tray's, and the decoys stay out of the rectangle too.
+within a radius of its own, the rectangle around it, sized by its distance
+from the pan axis, stays clear of fixed outlines such as the tray's, and
+the decoys stay out of the rectangle too; and, kept around every tile, each
+decoy's rectangle also stays clear of the fixed outlines and the tiles
+already laid, so that no tile stands out by the room around it.
 """
 
 from dataclasses import dataclass
@@ -46,15 +49,24 @@ class LayoutSpec(Protocol):
 
 @dataclass(frozen=True)
 class Clearance:
-    """Room a task keeps around the target."""
+    """Room a task keeps around the target, or every tile."""
 
     radius: float
     """The target's corners lie within this distance of the pan axis [m]."""
-    half_size: tuple[float, float]
-    """Of the rectangle, centered on the target and along its own x and y,
-    that the decoys and fixed outlines stay out of [m]."""
+    rooms: tuple[tuple[float, float, float], ...]
+    """The rectangle kept around a tile, centered on it and along its own x
+    and y, by its center's distance from the pan axis: each band's far end
+    and the half size [m], nearest first; past the last band, the last."""
     fixed: tuple[Polygon, ...] = ()
-    """Outlines, in the scene's frame, the rectangle stays clear of."""
+    """Outlines, in the scene's frame, every rectangle stays clear of."""
+    every_tile: bool = False
+    """Whether every tile keeps its rectangle, not the target alone."""
+
+    def half_size(self, distance: float) -> np.ndarray:
+        for far, half_x, half_y in self.rooms:
+            if distance < far:
+                return np.array([half_x, half_y])
+        return np.array(self.rooms[-1][1:])
 
 
 @dataclass(frozen=True)
@@ -124,9 +136,8 @@ class Sampler:
 
     def sample(self, rng: np.random.Generator) -> Episode:
         target_face = self.faces[rng.integers(len(self.faces))]
-        target = self._pose(rng, [], self.clearance)
+        target = self._pose(rng, [], [], self.clearance, target=True)
         assert target is not None, "no pose on the pad within reach"
-        kept = [] if self.clearance is None else [self._kept(target)]
         pool = [
             f for f in self.faces if f != target_face for _ in range(self.copies[f])
         ]
@@ -134,7 +145,12 @@ class Sampler:
         for _ in range(self.max_restarts + 1):
             laid = [target]
             for _ in decoy_faces:
-                pose = self._pose(rng, [polygon for _, _, polygon in laid] + kept)
+                pose = self._pose(
+                    rng,
+                    [polygon for _, _, polygon, _ in laid],
+                    [room for _, _, _, room in laid if room is not None],
+                    self.clearance,
+                )
                 if pose is None:
                     break
                 laid.append(pose)
@@ -142,27 +158,28 @@ class Sampler:
                 return Episode(
                     tuple(
                         Tile(face, (float(xy[0]), float(xy[1])), float(yaw))
-                        for face, (xy, yaw, _) in zip([target_face, *decoy_faces], laid)
+                        for face, (xy, yaw, _, _) in zip(
+                            [target_face, *decoy_faces], laid
+                        )
                     )
                 )
         raise RuntimeError(f"could not lay {self.spec.num_tiles} tiles out")
 
-    def _kept(self, pose) -> Polygon:
-        """The rectangle kept clear around the target at pose."""
-        assert self.clearance is not None
-        xy, yaw, _ = pose
-        return Polygon(rectangle(np.array(self.clearance.half_size), xy, yaw))
-
     def _pose(
         self,
         rng: np.random.Generator,
-        laid: list[Polygon],
+        tiles: list[Polygon],
+        rooms: list[Polygon],
         clearance: Clearance | None = None,
+        target: bool = False,
     ):
-        """A pose on the pad within reach and clear of laid, or None after
-        max_draws tries; given a clearance, within its radius and with its
-        rectangle clear of its fixed outlines."""
-        radius = self.radius if clearance is None else clearance.radius
+        """A pose on the pad within reach and clear of tiles and rooms, its
+        tile's outline and room, or None after max_draws tries. The target,
+        given a clearance, lies within its radius, and keeps its room clear
+        of the fixed outlines; a decoy does so too where every tile keeps
+        room, its room clear of tiles as well."""
+        radius = clearance.radius if clearance is not None and target else self.radius
+        keeps = clearance is not None and (target or clearance.every_tile)
         for _ in range(self.max_draws):
             xy = rng.uniform(*self.pad)
             yaw = rng.uniform(-np.pi, np.pi)
@@ -171,15 +188,19 @@ class Sampler:
                 continue
             if (np.hypot(*(points - self.pan).T) > radius).any():
                 continue
-            if clearance is not None:
-                kept = Polygon(rectangle(np.array(clearance.half_size), xy, yaw))
+            room = None
+            if keeps:
+                assert clearance is not None
+                half = clearance.half_size(float(np.hypot(*(xy - self.pan))))
+                room = Polygon(rectangle(half, xy, yaw))
                 if any(
-                    kept.relate_pattern(other, "2********") for other in clearance.fixed
+                    room.relate_pattern(other, "2********")
+                    for other in [*clearance.fixed, *tiles]
                 ):
                     continue
             polygon = Polygon(points)
             grown = polygon.buffer(self.spec.min_gap_m, join_style="mitre")
-            if any(grown.relate_pattern(other, "2********") for other in laid):
+            if any(grown.relate_pattern(other, "2********") for other in tiles + rooms):
                 continue
-            return xy, yaw, polygon
+            return xy, yaw, polygon, room
         return None

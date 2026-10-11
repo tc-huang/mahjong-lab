@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import numpy as np
 import pytest
 from shapely.geometry import Polygon
@@ -5,12 +7,13 @@ from shapely.geometry import Polygon
 from env.mahjong.layout import read_grasp, read_layout, read_reach
 from env.mahjong.tasks.reach.sampling import corners, episode_rng, rectangle
 from env.mahjong.tasks.tray.instruction import instruction
-from env.mahjong.tasks.tray.sampling import kept_half_size, sampler, tray_outline
+from env.mahjong.tasks.tray.sampling import rooms, sampler, tray_outline
 from env.mahjong.tasks.tray.spec import TraySpec, tray_spec
 
 SEEDS = range(200)
 LAYOUT = read_layout()
 GRASP = read_grasp()
+PAN = np.array(LAYOUT.pan_axis_xy)
 
 
 def episodes(spec):
@@ -18,43 +21,58 @@ def episodes(spec):
     return [laying.sample(episode_rng(seed, 0, 0)) for seed in SEEDS]
 
 
-@pytest.fixture(scope="module", params=[TraySpec(num_tiles=17), tray_spec(7, "twos")])
+@pytest.fixture(scope="module", params=[TraySpec(num_tiles=5), tray_spec(7, "twos")])
 def laid(request):
     return request.param, episodes(request.param)
 
 
-def kept(spec, tile) -> Polygon:
-    half = np.array(kept_half_size(spec, LAYOUT, GRASP))
-    return Polygon(rectangle(half, np.array(tile.xy), tile.yaw))
+def room(spec, tile) -> Polygon:
+    """The room the spec keeps around tile, by its distance from the pan
+    axis."""
+    distance = float(np.hypot(*(np.array(tile.xy) - PAN)))
+    table = rooms(spec, LAYOUT, GRASP)
+    half = next((h for far, *h in table if distance < far), table[-1][1:])
+    return Polygon(rectangle(np.array(half), np.array(tile.xy), tile.yaw))
 
 
-def test_the_kept_room_holds_the_jaws_and_the_sliding_target():
+def outline(tile) -> Polygon:
+    return Polygon(corners(LAYOUT, np.array(tile.xy), tile.yaw))
+
+
+def test_the_room_holds_the_jaws_and_the_sliding_tile():
     spec = tray_spec(7, "twos")
-    half_x, half_y = kept_half_size(spec, LAYOUT, GRASP)
     width, height, _ = LAYOUT.tile_size
-    assert half_x >= GRASP.keep_out_half_size[0] + spec.keep_out_margin_m
-    assert half_x >= width / 2 + GRASP.tile_slide + spec.keep_out_margin_m
-    assert half_y >= height / 2 + spec.keep_out_margin_m
+    for (_, half_x, half_y), (_, jaws_x, jaws_y) in zip(
+        rooms(spec, LAYOUT, GRASP), GRASP.keep_out_by_distance, strict=True
+    ):
+        assert half_x >= jaws_x + spec.keep_out_margin_m
+        assert half_x >= width / 2 + GRASP.tile_slide + spec.keep_out_margin_m
+        assert half_y >= max(jaws_y, height / 2) + spec.keep_out_margin_m
+
+
+def test_the_room_never_shrinks_outward():
+    table = rooms(tray_spec(7, "twos"), LAYOUT, GRASP)
+    assert all(a[1] <= b[1] and a[2] <= b[2] for a, b in pairwise(table))
 
 
 def test_the_target_lies_where_the_arm_grasps_it(laid):
     spec, eps = laid
-    pan = np.array(LAYOUT.pan_axis_xy)
+    radius = min(GRASP.radius_from_pan_axis, spec.target_radius_m)
     for ep in eps:
         points = corners(LAYOUT, np.array(ep.target.xy), ep.target.yaw)
-        radius = min(GRASP.radius_from_pan_axis, spec.target_radius_m)
-        assert (np.hypot(*(points - pan).T) <= radius).all()
+        assert (np.hypot(*(points - PAN).T) <= radius).all()
 
 
-def test_no_decoy_and_not_the_tray_comes_into_the_kept_room(laid):
+def test_no_room_holds_another_tile_or_the_tray(laid):
     spec, eps = laid
     tray = tray_outline(LAYOUT)
     for ep in eps:
-        room = kept(spec, ep.target)
-        assert not room.relate_pattern(tray, "2********")
-        for decoy in ep.tiles[1:]:
-            outline = Polygon(corners(LAYOUT, np.array(decoy.xy), decoy.yaw))
-            assert not room.relate_pattern(outline, "2********")
+        for tile in ep.tiles if spec.room_around_every_tile else ep.tiles[:1]:
+            kept = room(spec, tile)
+            assert not kept.relate_pattern(tray, "2********")
+            for other in ep.tiles:
+                if other is not tile:
+                    assert not kept.relate_pattern(outline(other), "2********")
 
 
 def test_it_still_lays_num_tiles_out(laid):

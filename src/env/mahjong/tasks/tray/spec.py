@@ -25,7 +25,10 @@ class TraySpec:
     on PhysX."""
     keep_out_margin_m: float = 0.005
     """Added on every side to the rectangle the arm's colliders fill around
-    the target as it is grasped, which other tiles and the tray stay out of."""
+    a tile as it is grasped, which other tiles and the tray stay out of."""
+    room_around_every_tile: bool = True
+    """Whether every tile keeps that room, as the owner chose: kept around
+    the target alone, the empty room around it would tell it apart."""
     max_corner_shift_m: float = 0.001
     """How far a corner of another tile's face may move from where it was
     laid; the target moves as it is picked."""
