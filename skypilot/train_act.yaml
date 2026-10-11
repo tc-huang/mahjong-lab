@@ -1,9 +1,16 @@
-# Train LeRobot ACT on a local LeRobot dataset with scripts/train_lerobot.sh.
-#   sky launch --secret-file .env -r skypilot/train_act.yaml
-# DATASET is a directory under dataset/ (default: the SO-101 dataset):
-#   sky launch --secret-file .env --env DATASET=mahjong_isaac/tray_round ...
+# Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
+# scripts/train_lerobot.sh:
+#   sky launch --secret-file .env -r skypilot/train_act.yaml \
+#     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
+# does; a dataset only on this machine goes to the Hub first
+# (src/data/push_to_hub.py): uploading it from a home connection took over
+# 45 minutes per GB, and dataset/ is gitignored, so the workdir sync skips it.
 # Extra lerobot-train flags go through TRAIN_ARGS:
 #   sky launch --secret-file .env --env TRAIN_ARGS="--steps=50000" -r ...
+# With HUB_REPO, each checkpoint's pretrained_model is pushed after training
+# to its branch step-<step> of that private model repo, for an Isaac Lab pod
+# to evaluate without passing through this machine.
 resources:
   cpus: 16+
   memory: 24+
@@ -26,18 +33,18 @@ resources:
 envs:
   POLICY: act
   DATASET: so101_pick_place_sim
+  DATASET_REPO: ""
   TRAIN_ARGS: ""
+  HUB_REPO: ""
 
 workdir: .
 
-# /dataset/ is gitignored, so the workdir sync skips it.
-file_mounts:
-  ~/datasets/${DATASET}: ./dataset/${DATASET}
-
 # From .env, or from the shell with --secret WANDB_API_KEY in place of
-# --secret-file .env (see the README).
+# --secret-file .env (see the README). HF_TOKEN reads a private
+# DATASET_REPO and writes HUB_REPO.
 secrets:
   WANDB_API_KEY: null
+  HF_TOKEN: null
 
 setup: |
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -45,6 +52,12 @@ setup: |
   sudo apt-get update -qq
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
+  [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
+  # A download that fails or stalls past 15 minutes fails the setup, and the
+  # idle cluster then tears itself down.
+  timeout 900 uv run --no-dev python -c "from huggingface_hub import \
+  snapshot_download; snapshot_download('$DATASET_REPO', repo_type='dataset', \
+  local_dir='$HOME/datasets/$DATASET')" || { echo "Downloading $DATASET_REPO failed" >&2; exit 1; }
 
 run: |
   export PATH="$HOME/.local/bin:$PATH"
@@ -69,5 +82,24 @@ run: |
       --name "lerobot/$JOB_NAME" \
       --type model \
       "$ckpt"
+  fi
+  if [ -n "$HUB_REPO" ]; then
+    uv run --no-dev python - "$HUB_REPO" "outputs/lerobot/$JOB_NAME/checkpoints" "$JOB_NAME" <<'PY'
+  import sys
+  from pathlib import Path
+
+  from huggingface_hub import HfApi
+
+  repo, ckpts, job = sys.argv[1:]
+  api = HfApi()
+  api.create_repo(repo, private=True, exist_ok=True)
+  for step in sorted(p for p in Path(ckpts).iterdir() if p.name.isdigit()):
+      api.create_branch(repo, branch=f"step-{step.name}", exist_ok=True)
+      api.upload_folder(
+          repo_id=repo, folder_path=step / "pretrained_model",
+          revision=f"step-{step.name}", commit_message=f"{job} step {step.name}",
+      )
+      print(f"pushed {step} to {repo}@step-{step.name}", flush=True)
+  PY
   fi
   exit $train_rc
