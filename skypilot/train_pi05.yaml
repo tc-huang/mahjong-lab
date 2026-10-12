@@ -32,6 +32,12 @@
 # place of LeRobot 0.6.1's average of each episode's, which pi0.5's
 # normalization and state bins clip; the Hub copy is left as it is.
 #
+# DROP_HOVER_DWELL=1 leaves out of training the frames where a perturbed
+# tray demonstration waits at a hover for its descent
+# (src/data/hover_dwell.py): how long it waits shows nowhere, and pi0.5
+# learned from them to hold over the tile for good. AMP=bf16 only, through
+# scripts/lerobot_train_amp.py.
+#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
@@ -67,6 +73,7 @@ envs:
   HUB_CARD: "1"
   CROP_SIDE_CAM: "1"
   GLOBAL_QUANTILES: "0"
+  DROP_HOVER_DWELL: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
 
@@ -95,6 +102,10 @@ setup: |
   fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
+      "$HOME/datasets/$DATASET" || exit 1
+  fi
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    PYTHONPATH=src uv run --no-dev python src/data/hover_dwell.py \
       "$HOME/datasets/$DATASET" || exit 1
   fi
   uv run --no-dev python - <<'EOF'
@@ -129,6 +140,9 @@ run: |
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   export PI05_PATH="$HOME/pi05_base"
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    export DROP_ANCHORS="$DATASET_ROOT/meta/dropped_anchors.json"
+  fi
   ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
   mkdir -p outputs/gpu
   nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
@@ -143,6 +157,9 @@ run: |
   fi
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
+  fi
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
   fi
   cat > "$card" <<EOF
   ---
