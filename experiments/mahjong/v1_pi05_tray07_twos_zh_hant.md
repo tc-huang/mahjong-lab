@@ -130,7 +130,7 @@ ACT 評估時每步都重新預測，並把重疊的 chunk 平均（temporal ens
 後來發現 30K 的正規化有問題：LeRobot 0.6.1 存的 q01、q99 是各回合分位數的平均，state 有 12 到 29 % 落在範圍外、被 pi0.5 的 state 切格截在兩端，見 [LeRobot 的分位數統計值](v1_lerobot_quantile_stats_zh_hant.md)。接著訓練的那一輪同時改正了它。
 
 1. **不建議直接再訓練：** 訓練資料已經學得很準，再訓練 10K 步（約 2 小時、$5）大概只會讓它更貼合示範。
-2. **資料加上修正動作：** 錄夾取前推開手臂再帶回、或夾空後重試的示範，和 reach 的 [DART 資料](v1_reach07_twos_dart_record_zh_hant.md)同樣的做法，讓 policy 看過偏離之後怎麼回到牌上。
+2. **資料加上修正動作：** 錄夾取前推開手臂再帶回、或夾空後重試的示範，和 reach 的 [DART 資料](v1_reach07_twos_dart_record_zh_hant.md)同樣的做法，讓 policy 看過偏離之後怎麼回到牌上。推開再帶回的示範已經錄好，見 [tray07_twos 的 DART 錄製](v1_tray07_twos_dart_record_zh_hant.md)。
 3. **找出 ACT 與 pi0.5 的差別：** 同樣沒有修正動作的資料，ACT 練得起來。可能的差別有 temporal ensembling、影像解析度（pi0.5 把畫面縮到 224 × 224，ACT 用 640 × 480）、state 寫進 prompt 的方式。先在 ACT 上關掉 temporal ensembling 評估一次，便宜（約 $0.2）。
 4. **改判定：** 和 ACT 一樣，「掉落」的判定會把夾偏、牌還在空中的回合提早結束，見 [ACT 紀錄的判定的問題](v1_act_tray01_red_zh_hant.md#判定的問題夾偏也算掉落)。pi0.5 這類回合不多（30K 1 回合），影響比 ACT 小。
 5. **撞牌：** 一半的推牌發生在一開始往下移動時。如果之後成功率上升、推牌仍多，再比對 policy 和資料裡這一段的軌跡高度。

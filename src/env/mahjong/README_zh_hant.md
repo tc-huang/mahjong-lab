@@ -662,6 +662,7 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 | [`tc-huang/mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)   | 500、114,451   | A40，`--parallel 2 --envs 20 --chunk 25 --skip-frames 10`      | 約 21 分鐘  |
 
 - 兩者都是整塊墊子、5° 起始偏移、不加擾動與重試，每回合丟掉開頭 10 個 frame；1,000 與 500 個回合都沒有失敗的。轉換後每支影片的長度都和資料一致。RTX 記憶體不夠時畫面會停在舊的一幀、回合卻照樣成功（[twos DART 的錄製紀錄](../../../experiments/mahjong/v1_reach07_twos_dart_record_zh_hant.md)），所以另外檢查了兩件事：錄製的 log 沒有 `Out of GPU memory`（紅中的 log 中途斷線，缺約 10 分鐘）；抽每回合第一、中間、最後一幀算亮度統計，tray07_twos 沒有回合偏離，紅中有 6 個回合偏離超過 4 個標準差，逐一看過都是牌擺在靠近手臂處的正常畫面。
+- 加[懸停擾動](#托盤的懸停擾動)的 [`tc-huang/mahjong_v1_tray07_twos_dart`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_dart)：1,000 回合、318,191 個 frame，2026-10-12 兩台 RTX PRO 4500 各錄 500 回合（`--perturb --parallel 1 --envs 16 --chunk 25 --skip-frames 10`）後合併，兩半也各自公開；seed、驗收、合併檢查見[錄製紀錄](../../../experiments/mahjong/v1_tray07_twos_dart_record_zh_hant.md)。
 - 第一版（2026-10-11）：tray07_twos 沒有丟開頭的 frame；紅中用 streaming 轉換，22 支回合影片少了 1 到 4 個 frame，見下面的轉換。兩個都已覆蓋。
 - **GPU 記憶體**：同一個 Kit session 連錄第二個 40 env 的 chunk 時，A40 的 44 GB 用完，因為前一個 env 關掉後記憶體沒有還回來。所以 `record.py` 讓每個 chunk 在自己的 process 錄。
 - **磁碟**：托盤 task 50 回合的 chunk 約 22 GB。轉換完的檔案原本要等下一個 chunk 錄完才刪，現在一轉完就刪。`--parallel 2` 時，磁碟上同時有兩個錄製中、一個錄好在等、一個轉換中的檔案；Isaac Lab 與 uv cache 先佔了 57 GB，50 回合的 chunk 會塞滿 150 GB，所以紅中用 25 回合。開機後先 `uv cache clean` 可以再空出約 37 GB。
