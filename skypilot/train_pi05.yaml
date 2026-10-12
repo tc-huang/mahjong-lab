@@ -36,7 +36,8 @@
 # tray demonstration waits at a hover for its descent
 # (src/data/hover_dwell.py): how long it waits shows nowhere, and pi0.5
 # learned from them to hold over the tile for good. AMP=bf16 only, through
-# scripts/lerobot_train_amp.py.
+# scripts/lerobot_train_amp.py. HOVER_DWELL_ARGS goes to hover_dwell.py,
+# e.g. "--whole-hover --keep 15".
 #
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
@@ -74,6 +75,7 @@ envs:
   CROP_SIDE_CAM: "1"
   GLOBAL_QUANTILES: "0"
   DROP_HOVER_DWELL: "0"
+  HOVER_DWELL_ARGS: ""
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
 
@@ -105,8 +107,9 @@ setup: |
       "$HOME/datasets/$DATASET" || exit 1
   fi
   if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    # HOVER_DWELL_ARGS is left unquoted on purpose so it splits into flags.
     PYTHONPATH=src uv run --no-dev python src/data/hover_dwell.py \
-      "$HOME/datasets/$DATASET" || exit 1
+      "$HOME/datasets/$DATASET" $HOVER_DWELL_ARGS || exit 1
   fi
   uv run --no-dev python - <<'EOF'
   import json

@@ -74,6 +74,15 @@ def test_leaves_out_the_wait_at_each_hover_only():
     assert not dropped & set(range(pick + 11, place_hover - 3))
 
 
+def test_whole_hover_leaves_out_the_pushed_off_wait_too():
+    states, actions, marks = episode()
+    dropped = set(dwell_anchors(states, actions, keep=15, whole_hover=True).tolist())
+    hover, pick = marks["hover"], marks["pick"]
+    # The push, 16 to 25 frames before the descent, waits too long.
+    assert set(range(hover, pick - 15)) <= dropped
+    assert not dropped & set(range(pick - 15, pick + 11))
+
+
 def test_an_episode_that_never_closes_keeps_everything():
     states, actions, _ = episode()
     actions[:, 5] = OPEN

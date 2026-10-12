@@ -12,7 +12,11 @@ over the tile in all 84 evaluation episodes (experiments/mahjong).
 An anchor is left out when the arm's state lies within TOLERANCE_DEG of the
 state the descent starts from, every arm joint, and the descent starts more
 than KEEP_FRAMES later. The pushed-off frames, the way back, stay: there
-the state shows the arm off the hover. The descents are found from the
+the state shows the arm off the hover. --whole-hover leaves them out too,
+every frame of the held hover that waits more than --keep frames: trained
+without the waits at the hover's state alone, pi0.5 went down from the
+recorded hover offline but still held over the tile in closed loop, where
+its frames may show it off the hover as a push does. The descents are found from the
 actions: the pick's ends where the gripper closes, the place's where it
 opens again, each the moving run of arm actions before the arm holds for
 the gripper. A place hover without a push has no held run, and the
@@ -78,11 +82,21 @@ def descents(actions: np.ndarray) -> list[int]:
     return [s for s in starts if s > 0]
 
 
+def held_from(actions: np.ndarray, start: int) -> int:
+    """The first frame of the run of held arm actions ending at start."""
+    arm = actions[:, :-1]
+    t = start
+    while t > 0 and np.abs(arm[t] - arm[t - 1]).max() < STILL_DEG:
+        t -= 1
+    return t
+
+
 def dwell_anchors(
     states: np.ndarray,
     actions: np.ndarray,
     keep: int = KEEP_FRAMES,
     tolerance: float = TOLERANCE_DEG,
+    whole_hover: bool = False,
 ) -> np.ndarray:
     """An episode's frames, (frames,) indices, to leave out as anchors."""
     out = []
@@ -90,13 +104,19 @@ def dwell_anchors(
     for start in descents(actions):
         near = np.abs(states[previous:start, :-1] - states[start, :-1]).max(axis=1)
         frames = previous + np.flatnonzero(near < tolerance)
+        if whole_hover:
+            held = np.arange(max(previous, held_from(actions, start)), start)
+            frames = np.union1d(frames, held)
         out.append(frames[start - frames > keep])
         previous = start
     return np.concatenate(out) if out else np.zeros(0, dtype=int)
 
 
 def write(
-    root: Path, keep: int = KEEP_FRAMES, tolerance: float = TOLERANCE_DEG
+    root: Path,
+    keep: int = KEEP_FRAMES,
+    tolerance: float = TOLERANCE_DEG,
+    whole_hover: bool = False,
 ) -> dict:
     """Write root's meta/dropped_anchors.json; returns counts."""
     data = pd.concat(
@@ -120,7 +140,7 @@ def write(
         descended += len(descents(actions))
         dropped += (
             episode["index"]
-            .to_numpy()[dwell_anchors(states, actions, keep, tolerance)]
+            .to_numpy()[dwell_anchors(states, actions, keep, tolerance, whole_hover)]
             .tolist()
         )
     (root / "meta" / OUTPUT).write_text(json.dumps(sorted(int(i) for i in dropped)))
@@ -139,8 +159,9 @@ def main() -> None:
     parser.add_argument("root", type=Path, help="the dataset's directory")
     parser.add_argument("--keep", type=int, default=KEEP_FRAMES)
     parser.add_argument("--tolerance", type=float, default=TOLERANCE_DEG)
+    parser.add_argument("--whole-hover", action="store_true")
     args = parser.parse_args()
-    counts = write(args.root, args.keep, args.tolerance)
+    counts = write(args.root, args.keep, args.tolerance, args.whole_hover)
     print(
         f"{counts['dropped']} of {counts['frames']} anchors left out, "
         f"{counts['descents']} descents in {counts['episodes']} episodes"
