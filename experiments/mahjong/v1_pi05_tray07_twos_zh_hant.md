@@ -86,7 +86,7 @@ python -m env.mahjong.tools.serve --task tray --faces twos --num-envs 28 \
 
 ## 離線檢查
 
-不跑模擬，直接拿訓練資料的畫面、state 與指令給 policy，看它預測的 chunk 和資料裡的 action 差多少。取 tray07_twos 前 20 回合，每 5 幀取一次（897 個取樣點），每個取樣點用固定的 noise seed 預測一次 chunk，比較前 10 步（評估時實際執行的長度）。「預測的夾取姿勢」是夾爪開始閉合前 1 到 44 幀的取樣點，chunk 在閉合那一刻的手臂姿勢和資料的差。對照基準是「手臂停在目前 state 不動」的誤差。在 RunPod A40 上用 bf16 跑，腳本是 scratchpad 的 `offline_core.py`；每個取樣點在 `outputs/offline/pi05_30k/rows.jsonl`。ACT 用同一支腳本，資料是 tray01_red，見 [ACT 的離線檢查](v1_act_tray01_red_zh_hant.md#離線檢查)。
+不跑模擬，直接拿訓練資料的畫面、state 與指令給 policy，看它預測的 chunk 和資料裡的 action 差多少。取 tray07_twos 前 20 回合，每 5 幀取一次（897 個取樣點），每個取樣點用固定的 noise seed 預測一次 chunk，比較前 10 步（評估時實際執行的長度）。「預測的夾取姿勢」是夾爪開始閉合前 1 到 44 幀的取樣點，chunk 在閉合那一刻的手臂姿勢和資料的差。對照基準是「手臂停在目前 state 不動」的誤差。在 RunPod A40 上用 bf16 跑（模型 16.6 GB，在本機下載要近 4 小時），現在的工具是 `src/grasp_probe.py ... --dataset tc-huang/mahjong_v1_tray07_twos --dtype bfloat16`；每個取樣點在 `outputs/offline/pi05_30k/rows.jsonl`。ACT 用同一支腳本，資料是 tray01_red，見 [ACT 的離線檢查](v1_act_tray01_red_zh_hant.md#離線檢查)。
 
 | 指標（手臂 5 軸的平均絕對誤差）      | pi0.5 30K | ACT 50K | ACT 200K | 手臂不動（pi0.5 的資料） |
 | ------------------------------------ | --------- | ------- | -------- | ------------------------ |
@@ -101,7 +101,7 @@ python -m env.mahjong.tools.serve --task tray --faces twos --num-envs 28 \
 
 ## 每 5 步重新預測
 
-ACT 評估時每步都重新預測，並把重疊的 chunk 平均（temporal ensembling）；pi0.5 一次執行 10 步（0.33 s）才看下一張畫面。為了看閉環修正的頻率是不是原因，`n_action_steps` 改成 5，在單張紅中的同一組擺法上評估（`eval_pi05_red_n.py 25 50 5 step-030000`）。第一批 25 回合跑完、結論已經清楚，就停掉了。
+ACT 評估時每步都重新預測，並把重疊的 chunk 平均（temporal ensembling）；pi0.5 一次執行 10 步（0.33 s）才看下一張畫面。為了看閉環修正的頻率是不是原因，`n_action_steps` 改成 5，在單張紅中的同一組擺法上評估（`serve.py --task tray --faces red --num-envs 25 --n-episodes 50` 加 `--eval-arg=--policy.n_action_steps=5`）。第一批 25 回合跑完、結論已經清楚，就停掉了。
 
 | 結果（同一批 25 個擺法）         | `n_action_steps=10` | `n_action_steps=5` |
 | -------------------------------- | ------------------- | ------------------ |

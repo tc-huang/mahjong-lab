@@ -54,7 +54,7 @@ python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
 
 ### 失敗在哪一步
 
-每回合的紀錄（`serve.py` 的 `TrayVectorEnv`）有：夾取點離牌中心最近多少、牌在手中幾步、抬多高、抬起時離凹槽中心最近多少，以及結束時牌的位置。依此分類：
+每回合的紀錄（`serve.py` 的 `TrayVectorEnv`）有：夾取點離牌中心最近多少、牌在手中幾步、抬多高、抬起時離凹槽中心最近多少，以及結束時牌的位置。依此分類（`uv run python -m env.mahjong.tools.analyze_tray <episodes.jsonl> --faces red`，`--faces` 也依目標距離分組）：
 
 | 結果                                        | 20K | 50K | 200K |
 | ------------------------------------------- | --- | --- | ---- |
@@ -82,7 +82,7 @@ python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
 
 ### 訓練用過的擺法
 
-為了分開「學得不夠」和「推廣不到新擺法」，50K 也在錄資料時用過的擺法上評估：seed 0 與 5、各 20 回合、不分層（`eval_act2.py ... 20 20 <seed> 0`），每回合的擺法與起始姿勢和資料集相同。先用回放確認評估環境能重現資料：把資料集的 action 照錄下的頻率送回評估環境，起始姿勢差 0.000°，4 回合都在和錄製時相同的步數成功。
+為了分開「學得不夠」和「推廣不到新擺法」，50K 也在錄資料時用過的擺法上評估：seed 0 與 5、各 20 回合、不分層（`serve.py` 加 `--seed <seed> --no-stratify --num-envs 20 --n-episodes 20`），每回合的擺法與起始姿勢和資料集相同。先用回放確認評估環境能重現資料：把錄下的 action 送回評估環境（當時是 scratchpad 的腳本，經過 LeRobot 單位換算再換回；現在整理成 `python -m env.mahjong.tools.replay_tray <hdf5> --faces red`，直接送原本的 action），起始姿勢差 0.000°，4 回合都在和錄製時相同的步數成功。
 
 | 擺法                     | 回合 | 成功      | 始終離牌超過 15 mm | 靠近沒夾起 | 卡凹槽邊 | 夾偏被判掉落 |
 | ------------------------ | ---- | --------- | ------------------ | ---------- | -------- | ------------ |
@@ -97,7 +97,12 @@ python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
 
 ## 離線檢查
 
-不跑模擬，直接拿訓練資料的畫面與 state 給 policy，看它預測的 chunk 和資料裡的 action 差多少。取訓練資料前 20 回合，每 5 幀取一次（942 個取樣點），每個取樣點預測一次 chunk，比較前 10 步（約 0.33 s）。另外看「預測的夾取姿勢」：取夾爪開始閉合（action 的夾爪值降到開合中點）前 1 到 44 幀的取樣點，比較 chunk 在閉合那一刻的手臂姿勢和資料的差。對照基準是「手臂停在目前 state 不動」的誤差。腳本是 scratchpad 的 `offline_core.py`，在本機 MPS 上跑。
+不跑模擬，直接拿訓練資料的畫面與 state 給 policy，看它預測的 chunk 和資料裡的 action 差多少。取訓練資料前 20 回合，每 5 幀取一次（942 個取樣點），每個取樣點預測一次 chunk，比較前 10 步（約 0.33 s）。另外看「預測的夾取姿勢」：取夾爪開始閉合（action 的夾爪值降到開合中點）前 1 到 44 幀的取樣點，比較 chunk 在閉合那一刻的手臂姿勢和資料的差。對照基準是「手臂停在目前 state 不動」的誤差。在本機 MPS 上跑，現在的工具是 `src/grasp_probe.py`（當時是同樣做法的暫存腳本，`grasp_probe.py` 重算 200K 得到相同的數字）：
+
+```bash
+uv run python src/grasp_probe.py tc-huang/act_mahjong_v1_tray01_red_200k \
+  --revision step-200000 --dataset tc-huang/mahjong_v1_tray01_red --out outputs/offline/act200k
+```
 
 | 指標（手臂 5 軸的平均絕對誤差）      | 50K   | 200K  | 手臂不動 |
 | ------------------------------------ | ----- | ----- | -------- |

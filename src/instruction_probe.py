@@ -72,9 +72,18 @@ def device_name(requested: str | None) -> str:
 class Probe:
     """One checkpoint's predictions on a dataset's frames."""
 
-    def __init__(self, checkpoint: Path, rename_map: dict[str, str], device: str):
+    def __init__(
+        self,
+        checkpoint: Path,
+        rename_map: dict[str, str],
+        device: str,
+        dtype: str | None = None,
+    ):
         config = PreTrainedConfig.from_pretrained(checkpoint)
         config.device = device
+        # e.g. bfloat16 for pi0.5, whose weights then load in bf16.
+        if dtype:
+            config.dtype = dtype
         # A run trained with torch.compile saves compile_model; probing
         # needs no compiling.
         if hasattr(config, "compile_model"):

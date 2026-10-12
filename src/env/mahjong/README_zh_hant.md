@@ -1003,6 +1003,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 48   | ACT 從 Hub 讀資料、推 checkpoint              | `skypilot/train_act.yaml`                                                                                                                                                                                                                              |
 | 49   | 評估托盤 task                                 | `tools/serve.py --task tray` 的 `TrayVectorEnv`、`test_mahjong_tray_serve.py`；結果見 [ACT 紅中實驗](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)、[pi0.5 tray07_twos 實驗](../../../experiments/mahjong/v1_pi05_tray07_twos_zh_hant.md) |
 | 50   | 轉換改回 PNG，檢查影片長度                    | `isaaclab_to_lerobot.py` 的 `check_videos`                                                                                                                                                                                                             |
+| 51   | 分析托盤的評估                                | `tools/analyze_tray.py`（依進度與目標距離分類回合）、`tools/replay_tray.py`（在評估環境重播錄下的回合）、`src/grasp_probe.py`（policy 在訓練資料上的離線誤差）；`test_mahjong_tray_analyze.py`、`test_grasp_probe.py`                                  | uv pytest；`grasp_probe.py` 重算 ACT 200K 與先前相同                                                                                                                                                                            |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
