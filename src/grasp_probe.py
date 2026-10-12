@@ -17,9 +17,10 @@ is the control.
 
 --ablate asks what the predictions rest on, at the approach's frames, where
 only the cameras show where the tile lies: the chunk is predicted again with
-the camera frames of another episode's same frame, which lays its tile
-elsewhere, the state and instruction left as they are, and again with
-noise of STATE_NOISE_DEG on the arm's state. Each chunk's last step that both
+the camera frames and instruction of another episode's same frame, which
+lays its tiles elsewhere, the state left as it is, and again with noise of
+STATE_NOISE_DEG on the arm's state. The instruction goes with the frames as,
+among several tiles, it is what picks the other episode's target out. Each chunk's last step that both
 episodes reach is compared. A policy that finds the tile by sight moves its
 chunk about as far for the other frames as the two episodes' recorded
 actions lie apart (image_share near 1), toward the other episode's; one that
@@ -150,7 +151,7 @@ def ablate(
     noise = rng.normal(0.0, STATE_NOISE_DEG, len(state) - 1)
     state[:-1] += torch.as_tensor(noise, dtype=state.dtype)
     noisy["observation.state"] = state
-    on_swapped = probe_.predict(swapped, frame["task"])
+    on_swapped = probe_.predict(swapped, other["task"])
     on_noisy = probe_.predict(noisy, frame["task"])
     h = min(len(chunk), len(own.actions) - t, len(donor.actions) - t_donor) - 1
     mine, theirs = own.actions[t + h], donor.actions[t_donor + h]
