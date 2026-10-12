@@ -28,7 +28,9 @@
 # while the large image pulls, or a smoke test slower than UP_MAX_SMOKE_MS
 # (default 150) per step: hosts with the same GPU can differ by 7 times or
 # more. Other failures keep the cluster for debugging.
-# UP_GPUS (e.g. RTX5090:1) launches on that GPU instead of lab.yaml's choice.
+# UP_GPUS (e.g. RTX5090:1) launches on that GPU instead of lab.yaml's choice;
+# run and gui need the same UP_GPUS for a GPU outside lab.yaml's list, as
+# sky exec otherwise asks the cluster for lab.yaml's and is refused.
 
 set -euo pipefail
 
@@ -127,7 +129,8 @@ up() {
 run() {
   [[ $# -gt 0 ]] || usage
   # shellcheck disable=SC2046
-  sky exec "${CLUSTER}" $(sky_args) --workdir . "${TASK_YAML}" \
+  sky exec "${CLUSTER}" $(sky_args) ${UP_GPUS:+--gpus "${UP_GPUS}"} \
+    --workdir . "${TASK_YAML}" \
     --env "CMD=$*"
 }
 
@@ -147,7 +150,8 @@ gui() {
   # A job rather than an SSH-started process, so it keeps the cluster from
   # autostopping and leaves its log with SkyPilot.
   # shellcheck disable=SC2046
-  sky exec "${CLUSTER}" $(sky_args) --workdir . "${TASK_YAML}" \
+  sky exec "${CLUSTER}" $(sky_args) ${UP_GPUS:+--gpus "${UP_GPUS}"} \
+    --workdir . "${TASK_YAML}" \
     --env DISPLAY=:1 --env "CMD=$*"
 }
 
