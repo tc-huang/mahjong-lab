@@ -27,7 +27,7 @@ class Verdict:
     out of the hand; the next step's input."""
     loose_steps: torch.Tensor
     """(envs,) int: control steps in a row the target, picked up, has been
-    out of the hand off the pocket; the next step's input."""
+    neither held nor in the pocket; the next step's input."""
     lifted: torch.Tensor
     """(envs,) bool: whether the target has been picked up; the next step's
     input."""
@@ -37,8 +37,8 @@ class Verdict:
     """(envs,) bool: a corner of another tile's face moved farther than
     max_corner_shift_m from where it was laid."""
     dropped: torch.Tensor
-    """(envs,) bool: picked up, then out of the hand off the pocket for
-    dwell_steps."""
+    """(envs,) bool: picked up, then for dwell_steps neither held (within
+    held_m of the grasp point) nor in the pocket."""
 
     @property
     def failure(self) -> torch.Tensor:
@@ -104,7 +104,8 @@ def judge(
     lifted = lifted | (target_pos[:, 2] - laid_pos[:, 2] >= spec.lift_m)
     sits = seated(target_pos, target_rot, tile_size, tray) & ~in_hand
     seated_steps = torch.where(sits, seated_steps + 1, 0)
-    loose = lifted & ~in_hand & ~in_pocket(target_pos, target_rot, tile_size, tray)
+    held = (target_pos - grasp_point).norm(dim=-1) <= spec.held_m
+    loose = lifted & ~held & ~in_pocket(target_pos, target_rot, tile_size, tray)
     loose_steps = torch.where(loose, loose_steps + 1, 0)
     shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
     pushed = (shift[:, 1:] > spec.max_corner_shift_m).flatten(1).any(dim=1)

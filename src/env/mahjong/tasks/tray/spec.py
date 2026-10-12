@@ -39,6 +39,12 @@ class TraySpec:
     """How near the grasp point the target's center has to be for it to be
     in the hand: half the tile's width, beyond which the jaws no longer
     hold it across."""
+    held_m: float = 0.020
+    """How far from the grasp point the target's center may lie and still
+    be held, for judging a drop: half the tile's length and the 4 mm it
+    slides as the jaws close. A learned policy may grasp a tile near one
+    end; in_hand_m judged such tiles dropped while they hung in the air,
+    11 to 17 mm off, 8 of ACT's 50 evaluation episodes at 50,000 steps."""
     dwell_s: float = 1.0
     """How long the target has to sit in the pocket, out of the hand, to
     succeed, and to be out of the hand off the pocket to have dropped."""

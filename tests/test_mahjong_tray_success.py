@@ -131,9 +131,20 @@ def test_a_tile_held_in_the_air_is_not_dropped():
     assert not any(v.failure.item() for v in run(path))
 
 
-def test_the_grasped_tile_counts_as_in_hand_only_near_the_grasp_point():
+def test_a_tile_held_near_one_end_in_the_air_is_not_dropped():
     up = (LAID[0], LAID[1], LAID[2] + 0.03)
-    slipped = (up[0], up[1], up[2] - SPEC.in_hand_m * 1.1)
+    by_its_end = (up[0], up[1] + H / 2, up[2])
+    path = lifted_up() + [(by_its_end, None, up)] * (2 * SPEC.dwell_steps)
+    assert not any(v.failure.item() for v in run(path))
+
+
+def test_a_tile_past_the_held_radius_is_dropped():
+    up = (LAID[0], LAID[1], LAID[2] + 0.03)
+    slipped = (up[0], up[1], up[2] - SPEC.held_m * 1.1)
     path = lifted_up() + [(slipped, None, up)] * SPEC.dwell_steps
     assert run(path)[-1].dropped.item()
+
+
+def test_the_hand_radii_come_from_the_tile():
     assert math.isclose(SPEC.in_hand_m, W / 2)
+    assert SPEC.held_m > H / 2
