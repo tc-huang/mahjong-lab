@@ -255,3 +255,31 @@ def read_grasp(assets_dir: Path = MAHJONG_ASSETS_DIR) -> GraspReach:
         grasp_point_in_gripper=tuple(data["grasp_point_in_gripper_m"]),
         tile_slide=data["tile_slide_m"],
     )
+
+
+@dataclass(frozen=True)
+class StandSpot:
+    """Where the stand task stands a tile up, and the room its motions there
+    keep, as src/env/mahjong/tools/check_stand_tile.py measures it into
+    stand.json."""
+
+    spot_xy: Vec2
+    """The standing tile's center, in the scene's frame [m]."""
+    keep_out: tuple[Vec2, ...]
+    """The outline, in the scene's frame, of what standing a tile up fills
+    below the pad's tiles' tops: the tile lying flat and standing, and the
+    arm's colliders as it lays it down, tips it up, lets go and leaves,
+    grown by a margin [m]."""
+    held_center_in_gripper: Vec3
+    """Where the stand grasp holds a tile's center, in the gripper body's
+    frame [m]."""
+
+
+@cache
+def read_stand(assets_dir: Path = MAHJONG_ASSETS_DIR) -> StandSpot:
+    data = json.loads((assets_dir / "stand.json").read_text())
+    return StandSpot(
+        spot_xy=tuple(data["spot_xy_m"]),
+        keep_out=tuple(tuple(p) for p in data["keep_out_m"]),
+        held_center_in_gripper=tuple(data["held_center_in_gripper_m"]),
+    )

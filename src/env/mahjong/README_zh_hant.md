@@ -15,6 +15,7 @@
 | Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](#驗收結果)                                                                                                                                                                                                         |
 | 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](#錄製)                                                                                                                                                                                                                                                      |
 | 托盤 task                             | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](#錄製) |
+| 立牌 task                             | 2026-10-12：Stand7TwosFaces 的 task 與 scripted policy；本機 Newton 上 64/64 成功；PhysX 與錄製還沒做，見[立牌 task](#立牌-task)                                                                                                                                                                                                  |
 | `top_cam`、評估、domain randomization | 還沒開始，見[待討論](#待討論)                                                                                                                                                                                                                                                                                                     |
 | v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                                                                                                                                                                                                                   |
 
@@ -62,6 +63,8 @@ obs, extras = env.reset()
 | 錄製資料集           | `python -m env.mahjong.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](#錄製)                                                                                     | Isaac Lab     |
 | 驗證夾取搆得到的範圍 | `python -m env.mahjong.tools.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                        | Isaac Lab     |
 | 托盤 task 驗收       | `python -m env.mahjong.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                           | Isaac Lab     |
+| 驗證立牌點           | `python -m env.mahjong.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                                | Isaac Lab     |
+| 立牌 task 驗收       | `python -m env.mahjong.tools.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                     | Isaac Lab     |
 
 ### 測試
 
@@ -81,7 +84,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 | 項目                 | 決定                                                                                                           |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Task                 | Reach，以及放進托盤的[托盤 task](#托盤-task夾取)；立牌、牌架之後再照同一套架構搬過來                           |
+| Task                 | Reach、放進托盤的[托盤 task](#托盤-task夾取)、[立牌 task](#立牌-task)；牌架之後再照同一套架構搬過來            |
 | 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`） |
 | Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                           |
 | Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                        |
@@ -508,6 +511,93 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 **Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。和 v0 notes（[2026-10-01-sts3215-and-mjwarp.md](../lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) 第 2 節）記錄、尚未解決的 MuJoCo-Warp 問題相同：直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。
 
+## 立牌 task
+
+依指令從墊子上夾起指定的牌，立在墊子 +y 側（手臂的左邊、`front_cam` 畫面的右邊）外的立牌點上，以短邊著地，字面正立、朝向手臂。動作照 v0 的 `stand_tile`：先平放、再以靠手臂的底邊為支點翻起到傾斜 20° 放手，牌自己搖回直立。先只做 7 張牌、twos 牌面，和托盤 task 對齊；場景是 Reach 的，沒有托盤，也沒有牌架。實作在 `tasks/stand/`，擺牌、觀測、起始姿勢沿用 Reach 與托盤 task。這一版只擺 scripted policy 已經處理得了的目標，見[立牌的限制](#立牌的限制)。
+
+### 立牌的定義
+
+| 項目    | 決定                                                                                                                                                |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task ID | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                  |
+| 指令    | `Stand the {name} tile up.`，句型同托盤 task，只換牌名                                                                                              |
+| 時限    | 30 s，沿用 v0 Stand；scripted demo 實際 10 到 12 s，之後可以縮短                                                                                    |
+| 抓法    | v0 的：夾住牌的 22 mm 寬邊，只用夾爪沿牌 +x 閉合的方向，夾爪相機座那側沿著字面頂端；從正上方，夾在離牌中心往字面頂端 7 mm 處，指尖在牌底上方 2.4 mm |
+| 場景    | Reach 的場景，不放托盤和牌架                                                                                                                        |
+| 觀測    | 和 Reach 相同：六個關節、`front_cam`、`gripper_cam`、目標牌面編號                                                                                   |
+
+### 立牌的成功與失敗
+
+| 條件     | 內容                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 牌在手中 | 目標牌中心離夾取時牌中心在夾爪上的位置不到 11 mm（半個牌寬，同托盤 task）；那個位置由 `check_stand_tile.py` 寫進 `stand.json`                        |
+| 立好     | 照 v0 的 `tile_standing`：字面的上方向和垂直方向相差 10° 以內、牌面朝向 `shoulder_pan` 軸的偏差 20° 以內、中心離立牌點 2 cm 以內、高度誤差 2 mm 以內 |
+| 成功     | 立好而且不在手中，連續 1 s                                                                                                                           |
+| 推動     | 干擾牌的四角位移超過 1 mm；目標牌本來就會被夾走，不算                                                                                                |
+| 掉落     | 目標牌抬起過之後，不在手中、也沒有立好，連續 1 s：搬運中掉了，或放手後倒了。放手後牌搖回直立約 0.5 s，在 1 s 內                                      |
+| 逾時     | 30 s 內沒有成功或失敗                                                                                                                                |
+
+### 立牌點
+
+| 項目           | 決定                                                                                                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 位置           | 立起的牌中心離 `shoulder_pan` 軸 (0.135, 0.170) m，r = 0.2171 m；在燈箱底板上、墊子 +y 側外。擁有者選了這一側                                                                                                                        |
+| 為什麼是這一圈 | 用 v1 的手臂模型逐點解 v0 的路徑（平放上方 4 cm、平放、每 1° 翻到 20°、上升）：只有離 pan 軸 0.214 到 0.222 m 的窄環整條解得出。近了翻不到 20°（托盤保留區只到 34° 到 68°，放手會倒平）；遠了平放時牌往外多伸約 3 cm，從正上方夾不到 |
+| 為什麼在墊子外 | 墊子中央那段會佔掉墊子的面積，而墊子外的底板不必和墊子上的牌搶位置：`stand.json` 量到的淨空區完全不在墊子上                                                                                                                          |
+| 離墊子邊       | 牌角離墊子側面至少 5.4 mm（立起後往手臂偏 0 到 3 mm、朝向偏 ±5° 時的最壞情況）。原本的 (0.145, 0.165) m 只差約 1 mm，Newton 上立起的牌碰到墊子側面時，會一直搖、慢慢轉，最多轉了 43°                                                 |
+| 畫面           | 立著的牌在 `front_cam` 畫面右緣內 4.6 px；字面朝手臂，`front_cam` 拍到的是牌背，字面只有 `gripper_cam` 拍得到                                                                                                                        |
+| 淨空區         | `tools/check_stand_tile.py` 用 policy 規劃 32 個代表性回合，把平放、翻起、放手與離開時手臂低於墊上牌頂的部分、牌平放與立起的輪廓聯集起來，每邊加 5 mm，寫進 `stand.json`：22.3 cm²，不壓到墊子                                       |
+
+為什麼字面朝手臂：翻起時夾爪在牌靠手臂那側，反方向翻不到。之後的牌架 task 從上面夾住立著的牌（固定爪貼牌面），轉向放進牌架；2026-10-12 先量過從上面夾在這個立牌點的情況：位置偏 ±5 mm、朝向偏 ±10° 內，運動學上 45/45、Newton 物理上 8/8 夾得起並抬起 4 cm；量測腳本沒有進 repo，牌架 task 會再正式驗證。
+
+### 立牌的擺牌
+
+沿用托盤 task 的擺牌，`stand.json` 的淨空區取代托盤的輪廓，加上兩個暫時的限制：
+
+| 項目       | 決定                                                                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 淨空區     | 每張牌都有，同托盤 task（`sampling.rooms`）。立牌的抓法比托盤深 5 mm、沿牌的 y 偏 7 mm，夾爪的投影仍在矩形的半高（牌的半長加 5 mm）內                                         |
+| 目標的範圍 | 四角都在離 pan 軸 0.235 m 內（`StandSpec.target_radius_m`），從正上方夾得到的範圍。更遠的牌要斜夾，夾起後在手中是斜的，得先放下再從正上方重夾，policy 還沒有                  |
+| 目標的朝向 | 牌的 +x 朝回手臂時轉半圈：手腕轉不到那個方向，v0 是先夾起轉 90° 放回再夾，policy 還沒有。牌是長方形，轉半圈後外框和淨空區不變，也不多抽亂數；牌面的朝向在離開手臂的半圈內均勻 |
+
+### 立牌的 scripted policy
+
+`scripted/stand_policy.py`，沿用托盤 policy 的 IK、前饋、min-jerk 與直線移動，流程與數值照 v0 的 `stand_tile`；`scripted/stand_bridge.py` 讀 env 的狀態，每一段開始時依當下的狀態規劃。
+
+| 段落 | 內容                                                                                                                                                            |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 夾取 | 張開夾爪在關節空間移到牌上方 4 cm → 垂直下降 → 閉合 → 抬起 4 cm，時間同托盤 policy                                                                              |
+| 平放 | 依牌在手中的實際位置，搬到立牌點上方（離墊子 9、7、5 cm 中搆得到的最高處）→ 垂直放下，牌平放、最低的邊離底板 1 mm、靠手臂的底邊在立起後牌面的位置、字面頂端朝外 |
+| 翻起 | 以那條底邊為支點，2.5 s 翻到往外傾斜 20°；手指在手臂自己的平面裡往外傾，平面跟著 pan 轉（`solve_tilted`），每 1° 一個姿勢                                       |
+| 放手 | 0.6 s 把夾爪張到 0.10 rad（v0：再快、再開，活動爪會拖動牌），等 0.5 s 讓牌搖回直立                                                                              |
+| 離開 | 直接轉到零點姿勢（手指往外、往上越過牌），再回休息姿勢                                                                                                          |
+
+和 v0 不同的地方：
+
+- **放手後不側移。** v0 放手後先讓夾爪往側邊離開固定爪 5 mm 再上升；這裡夾爪只張到 0.10 rad，側移時活動爪刮到牌：Newton 上 16 個起點，側移 5 mm 有 1 個倒下、其他朝向偏 6° 到 18°，側移 1.5 mm 有 1 個轉了 31°；直接轉到零點姿勢全部立起、朝向偏 1° 到 4°。
+- **每段從上一段送出的目標接下去**，不從量到的關節角度：伺服在重力下停在目標前，從量到的角度開始會讓目標在段落交界跳一下。
+- **規劃失敗就停住並記下原因**（`StandPolicy.failures`）：v0 的重夾、補翻還沒有，見[立牌的限制](#立牌的限制)。
+
+### 立牌的驗收結果
+
+**Newton**：2026-10-12 本機 Docker（CPU），干擾牌照常擺在墊子上：
+
+| 指令                                                                | 結果                                                                                                                                                 |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_stand.py --envs 8 --episodes 2`                                | 16/16 成功，10.2 到 11.7 s；傾斜 0.0° 到 0.4°，牌面朝向偏 -1.7° 到 -1.6°，離立牌點 1.3 到 1.9 mm，高度 -0.56 到 -0.04 mm；約束列數峰值 870           |
+| `run_stand.py --envs 8 --episodes 8 --seed 1`                       | 64/64 成功，10.2 到 12.1 s；傾斜 0.0° 到 0.8°，牌面朝向偏 -1.7° 到 -1.4°，離立牌點 1.4 到 2.0 mm，高度 -0.93 到 -0.04 mm；約束列數峰值 886；沒有推動 |
+| `check_stand_tile.py`                                               | 32 個代表性回合都規劃得出來，淨空區 22.3 cm²、不壓到墊子，和 `stand.json` 相同                                                                       |
+| `pytest`：`test_mahjong_stand_*.py`、`test_mahjong_registration.py` | Isaac Lab 環境 70 個通過；uv 環境的純邏輯測試也通過                                                                                                  |
+
+牌面朝向一律偏約 -1.6°，應該是因為手臂的平面不經過 pan 軸、翻起時牌跟著平面轉，沒有另外驗證。立起後中心比立牌點往手臂偏約 2 mm，和 v0 記錄的「搖回直立時往手臂靠約 5 mm」同方向。
+
+### 立牌的限制
+
+- **目標的範圍和朝向是暫時的。** 斜夾後重夾、v0 的轉向重夾、滑掉時重夾、翻起後傾斜太多再補翻都還沒有，所以目標只擺在 0.235 m 內、+x 不朝回手臂。
+- **PhysX 還沒跑過。** Newton 上立著的牌要靠[牌的接觸參數](#牌的接觸參數)才停得住；PhysX 的接觸行為不同（v0 在 PhysX 上看到搖回時轉約 6°），錄資料前要在雲端 PhysX 上驗收。
+- **還沒接上錄製。** `tools/record.py` 目前只錄 Reach 與托盤 task。
+- **立牌點貼著畫面右緣**（4.6 px），實機相機擺偏一點就會切到。
+
 ## 錄製
 
 用 scripted policy 錄示範資料，每個 N 一個 LeRobot 資料集。LeRobot 0.6.1 要求 `torch<2.12.0`、`numpy<2.3.0`，Isaac Lab 的環境是 torch 2.12.0、numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
@@ -613,6 +703,7 @@ assets/scenes/mahjong/                 # generated, do not edit by hand
   layout.json                          # arm pose and servo, jaw tip, pan axis, pad, tray zone, parking slots, cameras
   reach.json                           # the radius the jaw tip reaches, measured by check_reach.py
   grasp.json                           # where a top-down grasp lifts a tile, and the room it needs, by check_grasp.py
+  stand.json                           # the stand spot, the room its motions keep, the stand grasp's held center, by check_stand_tile.py
   tray.usda                            # v0's rect pocket tray, no friction of its own, spawned by the tray task only
 scripts/mahjong/
   build_scene.py                       # PEP 723, usd-core: writes assets/scenes/mahjong
@@ -638,6 +729,8 @@ src/env/mahjong/
     rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
     tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
     tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans, its rollout
+    stand_policy.py                    # the stand plan: pick, lay down, tip up, let go and leave, each from the env's state
+    stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment, its rollout
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     reach/
@@ -666,11 +759,21 @@ src/env/mahjong/
       tray_env_cfg.py                  # Isaac Lab: the reach task's scene with the tray, its terminations
       mdp/                             # lay_out with the tray's sampler, tray_outcome
       config/so101/                    # gym.register Mahjong-Tray7TwosFaces-SO101-v1
+    stand/
+      spec.py                          # pure: StandSpec, the stand spot
+      sampling.py                      # pure: the tray sampler with the stand spot's room, the target turned off the arm
+      success.py                       # pure torch: standing at the spot out of the hand, pushed, dropped
+      instruction.py                   # pure: "Stand the {name} tile up."
+      stand_env_cfg.py                 # Isaac Lab: the reach task's scene, no tray, its terminations
+      mdp/                             # lay_out with the stand sampler, stand_outcome
+      config/so101/                    # gym.register Mahjong-Stand7TwosFaces-SO101-v1
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
     check_grasp.py                     # Isaac Lab env: measures and checks grasp.json
     run_tray.py                        # acceptance: the tray policy's episodes, its lifts and failures
+    check_stand_tile.py                # Isaac Lab env: measures and checks stand.json with the stand policy
+    run_stand.py                       # acceptance: the stand policy's episodes, how each tile stood
     runtime.py                         # pick the engine, start Kit when PhysX needs it
     smoke.py                           # acceptance: every task holds still for an episode
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
@@ -695,6 +798,9 @@ tests/
   test_mahjong_grasp_kinematics.py     # Newton only: the turned gripper's IK
   test_mahjong_tray_plan.py            # Newton only: straight descents, the place over the pocket
   test_mahjong_tray_env.py             # Isaac Lab only: reset, success, drop, push
+  test_mahjong_stand_sampling.py  test_mahjong_stand_success.py  # uv: the stand task's layout and verdicts
+  test_mahjong_stand_plan.py           # Newton only: every segment planned, laid flat at the spot, tipped to 20 degrees
+  test_mahjong_stand_env.py            # Isaac Lab only: reset, success, drop, push
   test_isaaclab_to_lerobot.py          # uv: the converter, a 30 Hz file without policy_active among them
 ```
 
