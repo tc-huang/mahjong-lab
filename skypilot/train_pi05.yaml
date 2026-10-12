@@ -27,6 +27,11 @@
 # the v1 tasks (src/env/mahjong) have no side_cam, and their front_cam is
 # already framed on the pad.
 #
+# GLOBAL_QUANTILES=1 rewrites the downloaded dataset's q01 to q99 as those of
+# all its frames (src/data/global_quantiles.py), as openpi computes them, in
+# place of LeRobot 0.6.1's average of each episode's, which pi0.5's
+# normalization and state bins clip; the Hub copy is left as it is.
+#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
@@ -61,6 +66,7 @@ envs:
   HUB_UPLOAD_CKPTS: "1"
   HUB_CARD: "1"
   CROP_SIDE_CAM: "1"
+  GLOBAL_QUANTILES: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
 
@@ -87,6 +93,10 @@ setup: |
   }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
   fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+  if [ "$GLOBAL_QUANTILES" = 1 ]; then
+    PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
+      "$HOME/datasets/$DATASET" || exit 1
+  fi
   uv run --no-dev python - <<'EOF'
   import json
   import os
@@ -130,6 +140,9 @@ run: |
   crop_note="Its preprocessor does not crop the cameras."
   if [ "$CROP_SIDE_CAM" = 1 ]; then
     crop_note='Its preprocessor crops `observation.images.side_cam` to the pad before pi0.5 resizes it.'
+  fi
+  if [ "$GLOBAL_QUANTILES" = 1 ]; then
+    crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
   fi
   cat > "$card" <<EOF
   ---
