@@ -98,5 +98,5 @@ def test_the_stand_task_spawns_no_tray_and_ends_as_the_stand_task():
 
     assert cfg.num_tiles == 7 and cfg.faces == "twos"
     assert cfg.scene.tray is None
-    assert cfg.episode_length_s == 30.0
+    assert cfg.episode_length_s == 45.0
     assert {"success", "pushed", "dropped", "time_out"} <= set(vars(cfg.terminations))

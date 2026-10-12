@@ -40,9 +40,9 @@ from env.mahjong.layout import read_grasp, read_layout, read_stand
 from env.mahjong.tasks.stand.sampling import target_radius
 from env.mahjong.tasks.stand.spec import StandSpec
 
-EPISODES = 32
-"""Episodes planned: each lays the tile down from its own lifted pose, so
-the carry's pose over the spot, and the moves after it, may differ."""
+EPISODES = 64
+"""Episodes planned: each takes the tile from its own pose on the pad, so
+the grasps, set-downs and the moves after them may differ."""
 SAMPLES_PER_SEGMENT = 60
 """Steps of each planned segment the arm's colliders are taken at, evenly
 spread."""
@@ -131,8 +131,8 @@ def footprints(policy) -> list[Polygon]:
 
 def targets(spec: StandSpec, layout, rng: np.random.Generator):
     """EPISODES targets' centers, in the arm's frame, and rotations: face up
-    on the pad, within the target radius, the tile's +x not toward the pan
-    axis, as the stand task lays them out."""
+    on the pad, within the target radius, at any yaw, as the stand task
+    lays them out."""
     arm = np.array(layout.arm.pos)
     pan = np.array(layout.pan_axis_xy)
     center = np.array(layout.pad.center_xy)
@@ -142,8 +142,7 @@ def targets(spec: StandSpec, layout, rng: np.random.Generator):
     out: list[tuple[np.ndarray, np.ndarray]] = []
     while len(out) < EPISODES:
         xy = rng.uniform(center - half, center + half)
-        az = math.atan2(*(xy - pan)[::-1])
-        yaw = az + rng.uniform(-math.pi / 2, math.pi / 2)
+        yaw = rng.uniform(-math.pi, math.pi)
         c, s = math.cos(yaw), math.sin(yaw)
         corners = xy + np.array(
             [
@@ -164,9 +163,58 @@ def targets(spec: StandSpec, layout, rng: np.random.Generator):
     return out
 
 
+def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]:
+    """Plan an episode as the env would run it, the tile following the
+    gripper from the end of each grasp's close until it is let go, then
+    lying flat on the board where it was let go: every segment planned, and
+    why the episode stopped short, None if it did not."""
+    from env.mahjong.scripted.stand_policy import State
+
+    k = policy.kinematics
+    floor = policy.floor
+    thickness = policy.layout.tile_size[2]
+    tile_pos, tile_rot = start.tile_pos.copy(), start.tile_rot.copy()
+    held = None
+
+    def gripper(q):
+        origin, rotation = k.gripper_pose(q[None].astype(np.float32))
+        return origin[0], rotation[0].as_matrix()
+
+    policy.goal[0] = start.q
+    episode = policy.episode(0, rng, start)
+    planned = []
+    moves = next(episode, None)
+    while moves is not None:
+        for name, end in moves.phases:
+            q = moves.q[end - 1]
+            if name == "grip":
+                origin, rot = gripper(q)
+                held = (rot.T @ (tile_pos - origin), rot.T @ tile_rot)
+            elif name in ("let go", "release") and held is not None:
+                origin, rot = gripper(q)
+                tile_pos, tile_rot = origin + rot @ held[0], rot @ held[1]
+                held = None
+                if name == "let go":
+                    yaw = math.atan2(tile_rot[1, 0], tile_rot[0, 0])
+                    tile_rot = Rotation.from_euler("z", yaw).as_matrix()
+                    tile_pos = np.array([*tile_pos[:2], floor + thickness / 2])
+        if held is not None:
+            origin, rot = gripper(moves.q[-1])
+            tile_pos, tile_rot = origin + rot @ held[0], rot @ held[1]
+        policy.goal[0] = moves.q[-1]
+        planned.append(moves)
+        try:
+            moves = episode.send(
+                State(q=moves.q[-1], tile_pos=tile_pos, tile_rot=tile_rot)
+            )
+        except StopIteration:
+            moves = None
+    return planned, policy.failures[0]
+
+
 def measure(spec: StandSpec):
-    """The room in the scene's frame, the held center and how many episodes
-    could not be planned, with why."""
+    """The room in the scene's frame, the held center, how many episodes
+    could not be planned, with why, and how many segments each took."""
     from env.mahjong.scripted.stand_policy import REST, StandPolicy, State
 
     layout = read_layout()
@@ -178,14 +226,7 @@ def measure(spec: StandSpec):
     rng = np.random.default_rng(0)
     parts = list(footprints(policy))
     failures = []
-
-    def held_state(q: np.ndarray) -> State:
-        origin, rotation = k.gripper_pose(q[None].astype(np.float32))
-        return State(
-            q=q,
-            tile_pos=origin[0] + rotation[0].apply(policy.held),
-            tile_rot=rotation[0].as_matrix(),
-        )
+    segments = []
 
     def taken(moves) -> np.ndarray:
         index = np.linspace(0, len(moves.q) - 1, min(len(moves.q), SAMPLES_PER_SEGMENT))
@@ -193,29 +234,24 @@ def measure(spec: StandSpec):
 
     for e, (center, rot) in enumerate(targets(spec, layout, rng)):
         start = State(q=REST.copy(), tile_pos=center, tile_rot=rot)
-        pick = policy.pick(rng, start)
-        if pick is None:
-            failures.append(f"episode {e}: no pick")
+        planned, why = simulate(policy, rng, start)
+        r = float(np.hypot(*(center[:2] - k.pan)))
+        if why is not None:
+            failures.append(f"episode {e} at {r:.3f} m: {why}")
             continue
-        lifted = pick.q[-1]
-        lay = policy.lay_down(rng, held_state(lifted), lifted)
-        if lay is None:
-            failures.append(f"episode {e}: no carry")
-            continue
-        laid = lay.q[-1]
-        tip = policy.tip_up(held_state(laid), laid)
-        if tip is None:
-            failures.append(f"episode {e}: no tip-up")
-            continue
-        leave = policy.leave(tip.q[-1])
-        for moves in (lay, tip, leave):
+        segments.append(len(planned))
+        # The first segment's pick is the room around every tile's.
+        for moves in planned[1:]:
             parts += below(k, shapes, taken(moves), height)
-        print(f"episode {e + 1} of {EPISODES} planned", flush=True)
+        print(
+            f"episode {e + 1} of {EPISODES} at {r:.3f} m: {len(planned)} segments",
+            flush=True,
+        )
     room = unary_union(parts).buffer(spec.keep_out_margin_m)
     if room.geom_type != "Polygon":
         room = room.convex_hull
     scene = Polygon(np.array(room.exterior.coords) + arm[:2])
-    return scene, policy.held, failures
+    return scene, policy.held, failures, segments
 
 
 def main() -> None:
@@ -227,7 +263,11 @@ def main() -> None:
     spec = StandSpec(num_tiles=1)
     pan = np.array(layout.pan_axis_xy)
     spot = pan + np.array(spec.spot_from_pan_m)
-    room, held, failures = measure(spec)
+    room, held, failures, segments = measure(spec)
+    print(
+        "segments per episode:",
+        dict(zip(*np.unique(segments, return_counts=True), strict=True)),
+    )
     for failure in failures:
         print(f"failed: {failure}")
     pad = box(

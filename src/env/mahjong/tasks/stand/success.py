@@ -27,6 +27,10 @@ class Spot:
     """The shoulder_pan axis, which the face turns toward [m]."""
     floor_z: float
     """The top of what the tile stands on [m]."""
+    room: tuple[Vec2, ...] = ()
+    """The stand spot's room (stand.json), where a tile set down out of the
+    hand is not dropped: the scripted policy sets a tile down there to take
+    it again."""
 
 
 @dataclass(frozen=True)
@@ -36,7 +40,7 @@ class Verdict:
     out of the hand; the next step's input."""
     loose_steps: torch.Tensor
     """(envs,) int: control steps in a row the target, picked up, has been
-    out of the hand, not standing at the spot; the next step's input."""
+    out of the hand off the spot's room; the next step's input."""
     lifted: torch.Tensor
     """(envs,) bool: whether the target has been picked up; the next step's
     input."""
@@ -46,12 +50,27 @@ class Verdict:
     """(envs,) bool: a corner of another tile's face moved farther than
     max_corner_shift_m from where it was laid."""
     dropped: torch.Tensor
-    """(envs,) bool: picked up, then out of the hand, not standing at the
-    spot, for dwell_steps: dropped on the way, or let go and fallen over."""
+    """(envs,) bool: picked up, then out of the hand off the spot's room
+    for dwell_steps, as the tray task's off its pocket. A tile fallen over
+    at the spot lies in the room: its episode times out."""
 
     @property
     def failure(self) -> torch.Tensor:
         return self.pushed | self.dropped
+
+
+def inside(points: torch.Tensor, outline: tuple[Vec2, ...]) -> torch.Tensor:
+    """Whether each of points, (n, 2), lies inside outline, a polygon's
+    vertices in order; (n,). Crossings of a ray along +x, even-odd."""
+    if not outline:
+        return torch.zeros(len(points), dtype=torch.bool, device=points.device)
+    a = points.new_tensor(outline)
+    b = torch.roll(a, -1, dims=0)
+    x, y = points[:, None, 0], points[:, None, 1]
+    straddles = (a[:, 1] > y) != (b[:, 1] > y)
+    dy = torch.where(b[:, 1] == a[:, 1], torch.ones_like(a[:, 1]), b[:, 1] - a[:, 1])
+    cross_x = a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / dy
+    return ((straddles & (x < cross_x)).sum(dim=1) % 2) == 1
 
 
 def standing(
@@ -100,7 +119,8 @@ def judge(
     Args:
         standing_steps, loose_steps, lifted: (envs,), the previous verdict's,
             zeros and False at reset.
-        held_center: (envs, 3), where the stand grasp holds a tile's center.
+        held_center: (envs, k, 3), where each of the policy's k grasps
+            holds a tile's center; a tile near any is in the hand.
         tile_pos: (envs, tiles, 3), the tiles' centers.
         tile_rot: (envs, tiles, 3, 3), the tiles' rotations.
         laid_pos: (envs, 3), the target's center once laid and settled.
@@ -108,11 +128,12 @@ def judge(
             settled.
     """
     target_pos, target_rot = tile_pos[:, 0], tile_rot[:, 0]
-    in_hand = (target_pos - held_center).norm(dim=-1) <= spec.in_hand_m
+    near = (target_pos[:, None] - held_center).norm(dim=-1)
+    in_hand = near.amin(dim=-1) <= spec.in_hand_m
     lifted = lifted | (target_pos[:, 2] - laid_pos[:, 2] >= spec.lift_m)
     stands = standing(spec, tile_size, spot, target_pos, target_rot)
     standing_steps = torch.where(stands & ~in_hand, standing_steps + 1, 0)
-    loose = lifted & ~in_hand & ~stands
+    loose = lifted & ~in_hand & ~stands & ~inside(target_pos[:, :2], spot.room)
     loose_steps = torch.where(loose, loose_steps + 1, 0)
     shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
     pushed = (shift[:, 1:] > spec.max_corner_shift_m).flatten(1).any(dim=1)

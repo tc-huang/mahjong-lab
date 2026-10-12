@@ -19,11 +19,10 @@ class StandSpec:
     """Tiles spawned per face, at most a full set's count of it."""
     min_gap_m: float = 0.0
     """Least distance between two tiles on the pad; they may touch."""
-    target_radius_m: float = 0.235
-    """The most the target's corners lie from the pan axis: as far as the
-    scripted policy picks a tile straight down, as tried on Newton,
-    2026-10-12. Tiles farther out need a leaning grasp and a regrasp, which
-    the policy does not have yet."""
+    target_radius_m: float | None = None
+    """The most the target's corners lie from the pan axis, short of where
+    the arm grasps (grasp.json); None is that far, the whole pad, as the
+    tray task's."""
     keep_out_margin_m: float = 0.005
     """Added on every side to the rectangle the arm's colliders fill around
     a tile as it is grasped, which other tiles and the stand spot's room
@@ -44,8 +43,10 @@ class StandSpec:
     """How long the target has to stand at the spot, out of the hand, to
     succeed, and to be out of the hand, not standing there, to have
     dropped."""
-    episode_length_s: float = 30.0
-    """v0's Stand's; the scripted demonstrations take about 14 s."""
+    episode_length_s: float = 45.0
+    """v0's Stand's 30 s, raised: on Newton the scripted demonstrations
+    take 10 to 12 s where the stand grasp takes the tile off the pad, and
+    up to about 30 s where they set it down and take it again."""
     spot_from_pan_m: Vec2 = (0.135, 0.170)
     """Where the standing tile's center is to be, from the pan axis [m]: on
     the box's base board off the pad's +y side, the arm's left, front_cam's

@@ -1,10 +1,8 @@
-import math
-
 import numpy as np
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 
 from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.reach.sampling import Sampler, corners, episode_rng, rectangle
+from env.mahjong.tasks.reach.sampling import corners, episode_rng, rectangle
 from env.mahjong.tasks.stand.instruction import instruction
 from env.mahjong.tasks.stand.sampling import rooms, sampler, target_radius
 from env.mahjong.tasks.stand.spec import stand_spec
@@ -33,14 +31,6 @@ def test_stand_json_was_measured_at_the_specs_spot():
     assert np.allclose(STAND.spot_xy, PAN + np.array(SPEC.spot_from_pan_m), atol=1e-9)
 
 
-def test_the_spots_room_keeps_off_the_pad():
-    center = np.array(LAYOUT.pad.center_xy)
-    half = np.array(LAYOUT.pad.size_xy) / 2
-    pad = box(*(center - half), *(center + half))
-
-    assert ROOM.intersection(pad).area < 1e-6
-
-
 def test_the_target_lies_within_the_radius_the_policy_picks_from():
     radius = target_radius(SPEC, GRASP)
     for episode in EPISODES:
@@ -49,26 +39,10 @@ def test_the_target_lies_within_the_radius_the_policy_picks_from():
         assert reach.max() <= radius + 1e-9
 
 
-def test_the_targets_x_never_points_back_at_the_arm():
-    for episode in EPISODES:
-        target = episode.target
-        out = math.atan2(target.xy[1] - PAN[1], target.xy[0] - PAN[0])
-        assert math.cos(target.yaw - out) >= 0.0
-
-
-def test_turning_the_target_leaves_every_tile_where_the_tray_layout_put_it():
-    plain = Sampler(
-        SPEC,
-        LAYOUT,
-        read_reach(),
-        clearance=sampler(SPEC, LAYOUT, read_reach(), GRASP, STAND).clearance,
-    )
-    for s, episode in zip(SEEDS, EPISODES, strict=True):
-        before = plain.sample(episode_rng(s, 0, 0))
-        assert [t.xy for t in before.tiles] == [t.xy for t in episode.tiles]
-        assert [t.yaw for t in before.tiles[1:]] == [t.yaw for t in episode.tiles[1:]]
-        turn = (episode.target.yaw - before.target.yaw) % (2 * math.pi)
-        assert min(turn, abs(turn - math.pi), 2 * math.pi - turn) < 1e-9
+def test_the_target_lies_anywhere_the_arm_grasps_it():
+    assert target_radius(SPEC, GRASP) == GRASP.radius_from_pan_axis
+    reach = [np.hypot(*(np.array(e.target.xy) - PAN)) for e in EPISODES]
+    assert max(reach) > 0.30
 
 
 def test_no_tile_or_room_reaches_into_the_spots_room():

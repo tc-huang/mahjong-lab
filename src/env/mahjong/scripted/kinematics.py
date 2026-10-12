@@ -9,6 +9,8 @@ the scripted policies plan their poses with it.
 Every pose and point is in the arm's frame, whose axes are the scene's.
 """
 
+from collections.abc import Callable
+
 import newton
 import numpy as np
 import warp as wp
@@ -234,6 +236,44 @@ class ArmKinematics:
             z = rotation.apply([0.0, 0.0, 1.0])
             leaning = tilt[redo] > 1e-9
             azimuth[redo[leaning]] = np.arctan2(-z[leaning, 1], -z[leaning, 0])
+            q[redo] = soft
+        return q, rotations, ok
+
+    def solve_turned(
+        self,
+        point: np.ndarray,
+        targets: np.ndarray,
+        turned: Callable[[np.ndarray], np.ndarray],
+        starts: np.ndarray,
+        tries: int = 4,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """As solve_tilted, the gripper's rotation, (n, 4), given by
+        turned(azimuth), azimuth (n,) [rad] the arm's own plane: point, (3,)
+        in the gripper's frame, at each target, (n, 3), n at most batch.
+        Returns the joint positions, the rotations used and which hold, by
+        check_pose. A problem not yet solved takes its plane from a solve
+        that weighs the turn lightly, and tries again."""
+        pan = self.pan
+        azimuth = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
+        q = starts.astype(np.float32).copy()
+        rotations = turned(azimuth)
+        ok = np.zeros(len(targets), dtype=bool)
+        for attempt in range(tries):
+            left = np.flatnonzero(~ok)
+            if not len(left):
+                break
+            rotations[left] = turned(azimuth)[left]
+            solved = self.solve_pose(point, targets[left], rotations[left], q[left])
+            good = self.check_pose(point, targets[left], rotations[left], solved)
+            ok[left[good]] = True
+            q[left[good]] = solved[good]
+            redo = left[~good]
+            if not len(redo) or attempt == tries - 1:
+                break
+            soft = self._solve(point, targets[redo], rotations[redo], q[redo], 0.05)
+            _, rotation = self.gripper_pose(soft)
+            z = rotation.apply([0.0, 0.0, 1.0])
+            azimuth[redo] = np.arctan2(-z[:, 1], -z[:, 0])
             q[redo] = soft
         return q, rotations, ok
 

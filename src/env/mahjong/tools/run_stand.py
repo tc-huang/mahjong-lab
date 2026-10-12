@@ -120,9 +120,13 @@ def run(
                         result.stood.append(before[e])
                     else:
                         why = policy.failures[e]
+                        tilt, turn, off, height = before[e]
                         result.failures.append(
                             f"env {e} episode {episodes - left[e]}: {ended} at step "
-                            f"{steps[e]}, {phases[e]}" + (f" ({why})" if why else "")
+                            f"{steps[e]}, {phases[e]}"
+                            + (f" ({why})" if why else "")
+                            + f"; tile tilt {tilt:.1f} deg, face turn {turn:+.1f} deg, "
+                            f"{off * 1000:.1f} mm off, height {height * 1000:+.1f} mm"
                         )
                     left[e] -= 1
                 steps[e] = 0

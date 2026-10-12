@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_layout
+from env.mahjong.layout import read_layout, read_stand
 from env.mahjong.tasks.reach.success import face_corners
 from env.mahjong.tasks.stand.spec import StandSpec
 from env.mahjong.tasks.stand.success import Spot, judge, standing
@@ -15,10 +15,12 @@ SIZE = LAYOUT.tile_size
 W, H, T = SIZE
 PAN = np.array(LAYOUT.pan_axis_xy)
 SPOT_XY = PAN + np.array(SPEC.spot_from_pan_m)
+ROOM = read_stand().keep_out
 SPOT = Spot(
     xy=(float(SPOT_XY[0]), float(SPOT_XY[1])),
     pan_xy=LAYOUT.pan_axis_xy,
     floor_z=LAYOUT.table_top_z,
+    room=ROOM,
 )
 STANDS = (SPOT_XY[0], SPOT_XY[1], LAYOUT.table_top_z + H / 2)
 PAD_Z = LAYOUT.pad.top_z + T / 2
@@ -75,7 +77,7 @@ def run(path, decoy=DECOY):
             standing_steps=standing_steps,
             loose_steps=loose_steps,
             lifted=lifted,
-            held_center=torch.tensor([held], dtype=torch.float32),
+            held_center=torch.tensor([[held, AWAY]], dtype=torch.float32),
             tile_pos=torch.tensor([[center, decoy]], dtype=torch.float32),
             tile_rot=torch.stack([rot, torch.eye(3)])[None],
             laid_pos=laid_pos[:, 0],
@@ -137,13 +139,41 @@ def test_standing_still_in_the_hand_does_not_succeed():
     assert not any(v.success.item() for v in run(path))
 
 
-def test_let_go_lying_flat_drops_after_the_dwell():
-    x, y, _ = STANDS
-    flat = (x, y, LAYOUT.table_top_z + T / 2)
-    verdicts = run(lifted_up() + [(flat, None, AWAY)] * SPEC.dwell_steps)
+def test_let_go_lying_flat_off_the_spots_room_drops_after_the_dwell():
+    verdicts = run(lifted_up() + [(LAID, None, AWAY)] * SPEC.dwell_steps)
 
     assert not any(v.dropped.item() for v in verdicts[:-1])
     assert verdicts[-1].dropped.item()
+
+
+def test_set_down_flat_in_the_spots_room_is_not_dropped():
+    x, y, _ = STANDS
+    flat = (x, y, LAYOUT.table_top_z + T / 2)
+    verdicts = run(lifted_up() + [(flat, None, AWAY)] * (3 * SPEC.dwell_steps))
+
+    assert not any(v.dropped.item() or v.success.item() for v in verdicts)
+
+
+def test_held_by_either_grasp_is_in_the_hand():
+    up = (LAID[0], LAID[1], LAID[2] + 0.03)
+    second = (up[0] + 0.005, up[1], up[2])
+    laid_pos = torch.tensor([[LAID, DECOY]], dtype=torch.float32)
+    corners = face_corners(laid_pos, torch.eye(3).expand(1, 2, 3, 3), SIZE)
+    verdict = judge(
+        SPEC,
+        SIZE,
+        SPOT,
+        standing_steps=torch.zeros(1, dtype=torch.long),
+        loose_steps=torch.full((1,), SPEC.dwell_steps - 1),
+        lifted=torch.ones(1, dtype=torch.bool),
+        held_center=torch.tensor([[AWAY, second]], dtype=torch.float32),
+        tile_pos=torch.tensor([[up, DECOY]], dtype=torch.float32),
+        tile_rot=torch.eye(3).expand(1, 2, 3, 3),
+        laid_pos=laid_pos[:, 0],
+        laid_corners=corners,
+    )
+
+    assert verdict.loose_steps.item() == 0 and not verdict.dropped.item()
 
 
 def test_rocking_back_onto_its_end_within_the_dwell_is_not_dropped():
