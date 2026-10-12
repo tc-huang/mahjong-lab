@@ -501,7 +501,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 - **路線**：每 1 mm 解一次 IK，維持懸停時手指的傾斜角與夾爪橫跨牌的方向，不維持整個姿態：五軸手臂只能在自己的垂直面內傾斜，夾取點橫移時那個面會跟著轉，斜夾時固定姿態的路線大多解不出來（8 個回合裡，傾斜 6° 和 15° 的 3 個回合 30 次抽樣只成功 0 到 6 次；改後 9 到 25 次）。每個點都要通過 `grasp.Clear`、在關節限制內、相鄰兩點的關節差不超過 2°，且最低的碰撞體不比懸停時低。解不出來就重抽，16 次都不行就省略這一次。
 - **標籤**：推動期間，`intended_actions` 是懸停姿勢，`actions` 是推動的目標，轉換器用前者。
 - **亂數**：推動從回合的 policy 亂數流 spawn 出的子流抽，同一個 seed 的其他規劃和不推時完全相同（`test_mahjong_tray_plan.py` 逐步比對）。
-- **驗證**：2026-10-12 本機 Docker（Newton，CPU），`run_tray.py --envs 4 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--perturb` 都通過，牌在手中的位置相同（x −6.3 到 −5.2 mm）；放進凹槽要在 PhysX 上驗收（Newton 上牌會穿過凹槽）。
+- **驗證**：2026-10-12 本機 Docker（Newton，CPU），`run_tray.py --envs 4 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--perturb` 都通過，牌在手中的位置相同（x −6.3 到 −5.2 mm）；放進凹槽要在 PhysX 上驗收（Newton 上牌會穿過凹槽）。PhysX：2026-10-12 RunPod RTX PRO 4500，`run_tray.py --envs 16 --episodes 8 --start-offset-deg 5 --perturb`，目標擺滿整塊墊子，128/128 成功、沒有推動別張牌；成功花 8.1 到 14.3 s（不推時 6.9 到 9.6 s，最快的回合也多了 1.2 s，每回合都推過），抬升 35.5 到 39.6 mm，牌在手中對規劃的夾取點 x −3.9 到 −2.9 mm，和不推時相同。
 
 ### 托盤的驗收結果
 
@@ -1024,7 +1024,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 49   | 評估托盤 task                                 | `tools/serve.py --task tray` 的 `TrayVectorEnv`、`test_mahjong_tray_serve.py`；結果見 [ACT 紅中實驗](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)、[pi0.5 tray07_twos 實驗](../../../experiments/mahjong/v1_pi05_tray07_twos_zh_hant.md) |
 | 50   | 轉換改回 PNG，檢查影片長度                    | `isaaclab_to_lerobot.py` 的 `check_videos`                                                                                                                                                                                                             |
 | 51   | 分析托盤的評估                                | `tools/analyze_tray.py`（依進度與目標距離分類回合）、`tools/replay_tray.py`（在評估環境重播錄下的回合）、`src/grasp_probe.py`（policy 在訓練資料上的離線誤差）；`test_mahjong_tray_analyze.py`、`test_grasp_probe.py`                                  | uv pytest；`grasp_probe.py` 重算 ACT 200K 與先前相同                                                                                                                                                                            |
-| 52   | 托盤的懸停擾動                                | `scripted/perturbation.py` 的 `PushRanges`、`tray_policy.py` 的 `perturb`、`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--perturb`；`test_mahjong_tray_plan.py`、`test_mahjong_perturbation.py`                                                    | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--perturb` 都通過；PhysX 驗收待做                                                                                                                                 |
+| 52   | 托盤的懸停擾動                                | `scripted/perturbation.py` 的 `PushRanges`、`tray_policy.py` 的 `perturb`、`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--perturb`；`test_mahjong_tray_plan.py`、`test_mahjong_perturbation.py`                                                    | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--perturb` 都通過；PhysX：128/128                                                                                                                                 |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
