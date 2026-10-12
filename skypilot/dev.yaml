@@ -10,11 +10,8 @@ resources:
     idle_minutes: 30
     down: true
   any_of:
-    - {infra: vast, accelerators: RTX3090:1}
-    - {infra: vast, accelerators: RTX4090:1}
-    - {infra: vast, accelerators: RTX5090:1}
-    - {infra: vast, accelerators: L40S:1}
-    - {infra: vast, accelerators: RTX5880-Ada:1}
+    # RunPod only: with vastai-sdk 1.x, SkyPilot 0.13 rents whatever Vast
+    # returns, not what it asked for (skypilot/isaac/README.md).
     - {infra: runpod, accelerators: RTXPRO4500:1}
 
 workdir: .

@@ -18,8 +18,8 @@ resources:
     idle_minutes: 5
     down: true
   any_of:
-    - {infra: vast, accelerators: L40S:1}
-    - {infra: vast, accelerators: RTXPRO6000WS:1}
+    # RunPod only: with vastai-sdk 1.x, SkyPilot 0.13 rents whatever Vast
+    # returns, not what it asked for (skypilot/isaac/README.md).
     - {infra: runpod, accelerators: RTXA6000:1}
     - {infra: runpod, accelerators: RTX6000-Ada:1}
     - {infra: runpod, accelerators: L40S:1}
