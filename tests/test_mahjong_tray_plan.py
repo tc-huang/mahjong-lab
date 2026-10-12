@@ -144,3 +144,78 @@ def test_a_far_tile_is_grasped_with_the_fingers_leaning_out(planned):
     # On the line back along the fingers: no part across it.
     across = offsets - np.outer(offsets @ fingers, fingers)
     assert np.abs(across).max() < IK_TOLERANCE
+
+
+@pytest.fixture(scope="module")
+def pushed():
+    """The same episodes as planned's, planned by a policy that perturbs."""
+    policy = TrayPolicy(LAYOUT, 1, coulomb=True, perturb=True)
+    plans = []
+    for e, (center, yaw) in enumerate(targets()):
+        plan = policy.reset(0, policy_rng(0, 0, e), REST, center, yaw)
+        policy.steps[0] = len(plan.pick.q)
+        policy.place(0, policy.hold.point, 0.0)
+        plans.append(plan)
+    return policy, plans
+
+
+def without(moves, phase):
+    """moves' q without the steps of phase, if it has one."""
+    ends = dict(moves.phases)
+    if phase not in ends:
+        return moves.q
+    names = [name for name, _ in moves.phases]
+    start = dict(moves.phases)[names[names.index(phase) - 1]]
+    return np.concatenate([moves.q[:start], moves.q[ends[phase] :]])
+
+
+def test_pushes_leave_the_moves_as_planned_without_them(planned, pushed):
+    _, plans = planned
+    _, pushed_plans = pushed
+    for (plan, _, _), with_pushes in zip(plans, pushed_plans, strict=True):
+        np.testing.assert_array_equal(without(with_pushes.pick, "hover"), plan.pick.q)
+        np.testing.assert_array_equal(
+            without(with_pushes.place, "place_hover"), plan.place.q
+        )
+
+
+def test_every_episode_is_pushed_off_its_pick_hover_and_held_there(pushed):
+    _, plans = pushed
+    for plan in plans:
+        ends = dict(plan.pick.phases)
+        assert "hover" in ends
+        start, end = ends["approach"], ends["hover"]
+        held = plan.pick.q[start:end]
+        np.testing.assert_allclose(held, np.repeat(held[:1], len(held), 0), atol=1e-9)
+        p = plan.perturbations[0]
+        assert (p.start, p.end) == (start, end)
+
+
+def test_pushes_stay_within_their_ranges_and_never_go_lower(pushed):
+    from env.mahjong.scripted.tray_policy import PICK_PUSHES, PLACE_PUSHES
+
+    policy, plans = pushed
+    for plan in plans:
+        for p in plan.perturbations:
+            ranges = PICK_PUSHES if p.start < len(plan.pick.q) else PLACE_PUSHES
+            hover = plan.at(p.start)[0]
+            batch = policy.kinematics.batch
+            q = np.concatenate([hover[None], p.q])
+            # The place's in-hand point is the grasp's: the fixture holds the
+            # tile square, as grasped.
+            points, _ = grasp_points(policy, q)
+            lowest = np.concatenate(
+                [
+                    policy.kinematics.forward(q[i : i + batch])[1]
+                    for i in range(0, len(q), batch)
+                ]
+            )
+            offset = points[1:] - points[0]
+            assert (
+                np.linalg.norm(offset[:, :2], axis=1).max()
+                <= ranges.across_max_m + 0.002
+            )
+            assert offset[:, 2].max() <= ranges.lift_m[1] + 0.002
+            assert lowest[1:].min() >= lowest[0] - 1e-6
+            np.testing.assert_allclose(p.q[-1], hover, atol=1e-6)
+            assert np.allclose(p.q[:, -1], hover[-1])

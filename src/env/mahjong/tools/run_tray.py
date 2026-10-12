@@ -17,6 +17,9 @@ Under MuJoCo-Warp a tile the jaws touch while it rests in the pocket sinks
 through it (scripts/mahjong/scene/tray.py), so there the place fails
 whatever the policy does; --pick-only then judges the lifts alone: every
 tile picked up, risen and held where the grasp holds it.
+
+--perturb pushes the arm off its hovers and back, as record.py --perturb
+does, to check that the pushed demonstrations still succeed.
 """
 
 import argparse
@@ -63,6 +66,7 @@ def run(
     faces: str | None,
     start_offset_deg: float,
     target_radius: float | None = None,
+    perturb: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -84,7 +88,7 @@ def run(
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout)
+        policy = make_policy(env, layout, perturb)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -191,6 +195,9 @@ def main() -> None:
         "--pick-only", action="store_true", help="judge the lifts alone"
     )
     parser.add_argument(
+        "--perturb", action="store_true", help="push the arm off its hovers and back"
+    )
+    parser.add_argument(
         "--target-radius",
         type=float,
         default=None,
@@ -218,6 +225,7 @@ def main() -> None:
             faces,
             args.start_offset_deg,
             args.target_radius,
+            args.perturb,
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)

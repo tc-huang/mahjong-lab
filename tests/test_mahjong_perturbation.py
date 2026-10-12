@@ -9,6 +9,8 @@ from env.mahjong.scripted.perturbation import (
     CLEARANCE_M,
     LIFT_M,
     ROLL_MAX_RAD,
+    PushRanges,
+    draw_level_push,
     draw_push,
     held,
     tangents,
@@ -96,3 +98,14 @@ def test_no_pushes_lay_out_nothing():
 
     assert q.shape == qd.shape == qdd.shape == (0, len(HOVER))
     np.testing.assert_array_equal(held(HOVER, 0)[0], q)
+
+
+def test_level_pushes_stay_within_their_ranges():
+    R = PushRanges((1, 2), 0.008, 0.025, (0.0, 0.010), np.radians(3), np.radians(10))
+    rng = np.random.default_rng(0)
+    for _ in range(2000):
+        push = draw_level_push(rng, R)
+        across = np.linalg.norm(push.offset[:2])
+        assert across <= R.across_max_m + 1e-12
+        assert R.lift_m[0] <= push.offset[2] <= R.lift_m[1]
+        assert abs(push.roll) <= R.roll_max_rad + 1e-12

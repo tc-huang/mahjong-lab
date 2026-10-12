@@ -40,7 +40,7 @@ def served(physics, device, tmp_path_factory):
         replan(env, layout, policy, [0, 1])
         for _ in range(STEPS):
             place(env, layout, policy)
-            obs, _, _, _, info = vector.step(policy.act())
+            obs, _, _, _, info = vector.step(policy.act().taken)
         diag = {k: v.copy() for k, v in vector.diag.items()}
         for env_id in range(vector.num_envs):
             vector._write(env_id, "time_out")

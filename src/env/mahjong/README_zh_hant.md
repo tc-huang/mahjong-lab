@@ -483,6 +483,26 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 | 亂數     | 夾取與放牌依序用同一條 policy 亂數流（和 Reach 相同的 spawn key），同一個 seed 可以重現                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 驗收工具 | `tools/run_tray.py`：回合怎麼結束、抬升高度、牌在手中的位置、各傾斜角的夾取數、失敗回合當時在哪一段與被推動的牌；Newton 上加 `--pick-only` 只判定夾起，`--target-radius` 把目標放到更遠                                                                                                                                                                                                                                                                                                                    |
 
+### 托盤的懸停擾動
+
+`TrayPolicy(perturb=True)`，`record.py --task tray --perturb`、`run_tray.py --perturb`，預設關閉。照 Reach 的[懸停擾動](#懸停擾動)（DART），只推兩個懸停點：它們是固定的姿勢，手臂被推到哪裡，標籤都指回原位；中間的移動照時間切換，不推。
+
+學習的 policy 在閉環時的失敗是依據（[ACT 紀錄](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)、[pi0.5 紀錄](../../../experiments/mahjong/v1_pi05_tray07_twos_zh_hant.md)）：pi0.5 的夾取點離牌的中位數 15 到 20 mm，ACT 200K 沒夾起的回合差 10 到 14 mm；pi0.5 出發後主要照 state 把記住的軌跡接下去（離線檢查：接近途中換畫面，預測只跟著動 36 %，ACT 60 %）。推開手臂讓 state 不再對得上記住的軌跡，只有看畫面才知道牌在哪。
+
+| 項目       | 夾取前的懸停點（`PICK_PUSHES`）                                              | 放牌前的懸停點（`PLACE_PUSHES`）               |
+| ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------- |
+| 位置       | 沿手指方向離牌 4 cm（`PICK_HOVER`），夾爪張開                                | 凹槽上方 2.5 cm（`PLACE_HOVER`），夾著牌       |
+| 次數       | 1 到 2 次                                                                    | 0 到 1 次                                      |
+| 水平       | 半常態分布 σ 8 mm、上限 25 mm，方向均勻                                      | σ 4 mm、上限 10 mm：凹槽每邊只比牌寬 3 到 5 mm |
+| 往上       | 0 到 10 mm，不往下                                                           | 0 到 5 mm                                      |
+| wrist_roll | 常態分布 σ 3°、上限 10°                                                      | σ 3°、上限 8°                                  |
+| 時間       | 同 Reach：停 0 到 0.5 s、推出 0.4 到 1.0 s、停 0 到 0.3 s、回來 0.3 到 0.6 s | 同左                                           |
+
+- **路線**：每 1 mm 解一次 IK，維持懸停時手指的傾斜角與夾爪橫跨牌的方向，不維持整個姿態：五軸手臂只能在自己的垂直面內傾斜，夾取點橫移時那個面會跟著轉，斜夾時固定姿態的路線大多解不出來（8 個回合裡，傾斜 6° 和 15° 的 3 個回合 30 次抽樣只成功 0 到 6 次；改後 9 到 25 次）。每個點都要通過 `grasp.Clear`、在關節限制內、相鄰兩點的關節差不超過 2°，且最低的碰撞體不比懸停時低。解不出來就重抽，16 次都不行就省略這一次。
+- **標籤**：推動期間，`intended_actions` 是懸停姿勢，`actions` 是推動的目標，轉換器用前者。
+- **亂數**：推動從回合的 policy 亂數流 spawn 出的子流抽，同一個 seed 的其他規劃和不推時完全相同（`test_mahjong_tray_plan.py` 逐步比對）。
+- **驗證**：2026-10-12 本機 Docker（Newton，CPU），`run_tray.py --envs 4 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--perturb` 都通過，牌在手中的位置相同（x −6.3 到 −5.2 mm）；放進凹槽要在 PhysX 上驗收（Newton 上牌會穿過凹槽）。
+
 ### 托盤的驗收結果
 
 **PhysX**：2026-10-11 在 RunPod 的 A40 上（`CLUSTER=isaaclab-tray skypilot/isaaclab/lab.sh`），`run_tray.py --envs 16 --episodes 4`。前四列是第一版：手指只朝下、目標在 0.2298 m 內、淨空區只給目標、IK 自動微分；後兩列是現在的版本，目標擺滿整塊墊子（`--target-radius 0.3413`）：
@@ -1004,6 +1024,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 49   | 評估托盤 task                                 | `tools/serve.py --task tray` 的 `TrayVectorEnv`、`test_mahjong_tray_serve.py`；結果見 [ACT 紅中實驗](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)、[pi0.5 tray07_twos 實驗](../../../experiments/mahjong/v1_pi05_tray07_twos_zh_hant.md) |
 | 50   | 轉換改回 PNG，檢查影片長度                    | `isaaclab_to_lerobot.py` 的 `check_videos`                                                                                                                                                                                                             |
 | 51   | 分析托盤的評估                                | `tools/analyze_tray.py`（依進度與目標距離分類回合）、`tools/replay_tray.py`（在評估環境重播錄下的回合）、`src/grasp_probe.py`（policy 在訓練資料上的離線誤差）；`test_mahjong_tray_analyze.py`、`test_grasp_probe.py`                                  | uv pytest；`grasp_probe.py` 重算 ACT 200K 與先前相同                                                                                                                                                                            |
+| 52   | 托盤的懸停擾動                                | `scripted/perturbation.py` 的 `PushRanges`、`tray_policy.py` 的 `perturb`、`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--perturb`；`test_mahjong_tray_plan.py`、`test_mahjong_perturbation.py`                                                    | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--perturb` 都通過；PhysX 驗收待做                                                                                                                                 |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 

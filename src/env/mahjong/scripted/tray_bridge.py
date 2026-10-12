@@ -24,8 +24,10 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
-def make_policy(env: ManagerBasedRLEnv, layout: Layout) -> TrayPolicy:
-    return TrayPolicy(layout, env.num_envs, coulomb(env))
+def make_policy(
+    env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
+) -> TrayPolicy:
+    return TrayPolicy(layout, env.num_envs, coulomb(env), perturb)
 
 
 def targets(
@@ -103,7 +105,9 @@ def rollout(
 ) -> Iterator[Step]:
     """Reset env, then step it with policy for as long as the caller
     iterates; each step is yielded before the episodes it ended are
-    replanned."""
+    replanned. Each step adds the goals the policy intended to the env's
+    recorded episodes as intended_actions, apart from the pushed ones it
+    took."""
     env.reset()
     planned = list(range(env.num_envs))
     while True:
@@ -111,9 +115,11 @@ def rollout(
         replan(env, layout, policy, planned)
         place(env, layout, policy)
         planning_s = time.perf_counter() - start
-        goals = torch.tensor(policy.act(), dtype=torch.float32, device=env.device)
-        env.recorder_manager.add_to_episodes("intended_actions", goals)
-        _, _, terminated, truncated, _ = env.step(goals)
+        goals = policy.act()
+        intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
+        taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
+        env.recorder_manager.add_to_episodes("intended_actions", intended)
+        _, _, terminated, truncated, _ = env.step(taken)
         ended = (terminated | truncated).cpu().nonzero().flatten().tolist()
         yield Step(planned, ended, planning_s)
         planned = ended

@@ -22,6 +22,16 @@ and passes too, the nearest in joint space first. Moves switch on time; free mov
 the reach policy's speed, straight ones near the tiles average
 APPROACH_SPEED. The goals carry the servo feedforward. It runs on the arm's
 own Newton and MuJoCo models. Points are in the arm's frame.
+
+A policy made to perturb pushes the arm off its two hovers and back, as the
+reach policy pushes its one (scripted.perturbation): over the tile before
+the grasp, PICK_PUSHES, and over the pocket before the place,
+PLACE_PUSHES. Each step is labeled with the goals the plan would have sent
+unpushed: the hover, held for as long as the pushes take. A hover is a still
+pose, so its label leads back from wherever a push takes the arm; the moves
+between switch on time, and pushed off them, their next goal need not lead
+back, so they are not pushed. The pushes draw from a stream of their own,
+spawned from the episode's, so a seed plans the same moves either way.
 """
 
 import math
@@ -42,8 +52,20 @@ from env.mahjong.scripted.grasp import (
     Grasp,
     grasp,
 )
-from env.mahjong.scripted.kinematics import SEEDS, ArmKinematics
-from env.mahjong.scripted.reach_policy import JUMP_RAD, SPEED_FRACTION
+from env.mahjong.scripted.kinematics import FLOAT_TOLERANCE, SEEDS, ArmKinematics
+from env.mahjong.scripted.perturbation import (
+    Perturbation,
+    PushRanges,
+    draw_level_push,
+    timeline,
+)
+from env.mahjong.scripted.reach_policy import (
+    JUMP_RAD,
+    PUSH_DRAWS,
+    ROLL,
+    SPEED_FRACTION,
+    Goals,
+)
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 
@@ -78,6 +100,29 @@ DISTINCT_RAD = 0.01
 tried: SEEDS starts land on a few configurations, each many times over, and
 where one line fails its near copies fail too, each after solving its points
 one by one."""
+PICK_PUSHES = PushRanges(
+    pushes=(1, 2),
+    across_sigma_m=0.008,
+    across_max_m=0.025,
+    lift_m=(0.0, 0.010),
+    roll_sigma_rad=math.radians(3),
+    roll_max_rad=math.radians(10),
+)
+"""Pushes off the hover before the grasp, by how far learned policies
+missed in closed loop: pi0.5 brought the grasp point within 15 to 20 mm of
+the tile at the median, ACT's failed grasps 10 to 14 mm
+(experiments/mahjong/v1_act_tray01_red_zh_hant.md); wrist_roll as the reach
+policy's, the joint ACT erred on most."""
+PLACE_PUSHES = PushRanges(
+    pushes=(0, 1),
+    across_sigma_m=0.004,
+    across_max_m=0.010,
+    lift_m=(0.0, 0.005),
+    roll_sigma_rad=math.radians(3),
+    roll_max_rad=math.radians(8),
+)
+"""Pushes off the hover over the pocket, which is 3 to 5 mm wider than the
+tile on each side."""
 
 
 @dataclass
@@ -114,6 +159,8 @@ class TrayPlan:
     place_rotation: np.ndarray | None = None
     lifted: np.ndarray = field(default_factory=lambda: np.zeros(0))
     """(joints,): where the pick leaves the arm, the tile in its hand."""
+    perturbations: list[Perturbation] = field(default_factory=list)
+    """The pushes off the hovers, their starts counted from the pick's."""
 
     def phase(self, step: int) -> str:
         """The name of the part of the plan step falls in."""
@@ -135,6 +182,14 @@ class TrayPlan:
             step -= len(m.q)
         last = moves[-1].q[-1]
         return last, np.zeros_like(last), np.zeros_like(last)
+
+    def pushed_at(self, step: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """As at, but where a push takes the arm while one is under way."""
+        for p in self.perturbations:
+            if p.start <= step < p.end:
+                i = step - p.start
+                return p.q[i], p.qd[i], p.qdd[i]
+        return self.at(step)
 
 
 def distinct(q: np.ndarray, index: np.ndarray) -> list[int]:
@@ -158,9 +213,13 @@ def hold(q: np.ndarray, seconds: float, gripper: float | None = None) -> Moves:
 
 
 class TrayPolicy:
-    def __init__(self, layout: Layout, num_envs: int, coulomb: bool):
+    def __init__(
+        self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
+    ):
         """coulomb: whether the engine running the scene has the servo's
-        Coulomb friction, as Newton has and PhysX has not."""
+        Coulomb friction, as Newton has and PhysX has not. perturb: whether
+        to push the arm off its hovers and back."""
+        self.perturb = perturb
         self.layout = layout
         self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.hold: Grasp = grasp(layout, self.kinematics)
@@ -178,8 +237,10 @@ class TrayPolicy:
         self.rngs: list[np.random.Generator | None] = [None] * num_envs
         """Each environment's episode's stream, the place drawing after the
         pick."""
+        self.push_rngs: list[np.random.Generator | None] = [None] * num_envs
         self.steps = np.zeros(num_envs, dtype=int)
         self.direction = np.zeros((num_envs, len(self.kinematics.lower)))
+        self.pushed_direction = np.zeros_like(self.direction)
 
     def poses(
         self,
@@ -295,6 +356,79 @@ class TrayPolicy:
         )
         return Moves(*min_jerk(path, steps, CONTROL_HZ))
 
+    def push_path(
+        self,
+        point: np.ndarray,
+        q: np.ndarray,
+        at: np.ndarray,
+        tilt: float,
+        across: np.ndarray,
+        offset: np.ndarray,
+        roll: float,
+    ) -> np.ndarray | None:
+        """Poses, (points, joints), from q, which puts point at at, (3,),
+        moving it straight by offset, (3,), every LINE_STEP, the fingers
+        leaning tilt as at the hover, the jaws across across, (3,), and
+        wrist_roll turning by roll on the way, the jaws as in q; None if a
+        pose fails, leaves the limits, turns a joint more than JUMP_RAD from
+        its neighbor, is not clear or puts any collider below the tip lower
+        than q does. The lean, not the hover's whole rotation, is kept: a
+        five-joint arm leans only in its own vertical plane, which turns as
+        the point moves sideways."""
+        k = self.kinematics
+        n = max(2, math.ceil(round(np.linalg.norm(offset) / LINE_STEP, 6)) + 1)
+        targets = at + np.linspace(0.0, 1.0, n)[:, None] * offset
+        starts = np.tile(q, (n, 1)).astype(np.float32)
+        path = None
+        for flip in (False, True):
+            solved, _, ok = k.solve_tilted(
+                point, targets, np.full(n, tilt), np.tile(across, (n, 1)), starts, flip
+            )
+            solved = solved.astype(np.float64)
+            steps = np.abs(np.diff(np.concatenate([q[None], solved]), axis=0))
+            if ok.all() and steps[:, :-1].max() <= JUMP_RAD:
+                path = solved
+                break
+        if path is None:
+            return None
+        path[0] = q
+        path[:, -1] = q[-1]
+        path[:, ROLL] += roll * np.linspace(0.0, 1.0, len(path))
+        _, lowest = k.forward(np.concatenate([q[None], path]))
+        within = np.all(
+            (path >= k.lower - FLOAT_TOLERANCE) & (path <= k.upper + FLOAT_TOLERANCE)
+        )
+        if within and lowest[1:].min() >= lowest[0] - FLOAT_TOLERANCE:
+            return path if self.clear(path).all() else None
+        return None
+
+    def pushes(
+        self,
+        rng: np.random.Generator,
+        ranges: PushRanges,
+        point: np.ndarray,
+        q: np.ndarray,
+        at: np.ndarray,
+        tilt: float,
+        across: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The goals, (steps, joints) each, of pushes drawn by ranges off
+        the hover q, which puts point at at, (3,), the fingers leaning tilt
+        with the jaws across across; each push is drawn until its line
+        holds, or left out after PUSH_DRAWS draws."""
+        drawn, paths = [], []
+        for _ in range(rng.integers(ranges.pushes[0], ranges.pushes[1] + 1)):
+            for _ in range(PUSH_DRAWS):
+                push = draw_level_push(rng, ranges)
+                path = self.push_path(
+                    point, q, at, tilt, across, push.offset, push.roll
+                )
+                if path is not None:
+                    drawn.append(push)
+                    paths.append(path)
+                    break
+        return timeline(drawn, paths, q, self.peak_speed, CONTROL_HZ)
+
     def reset(
         self,
         env_index: int,
@@ -317,9 +451,29 @@ class TrayPolicy:
         down[:, -1] = GRIPPER_OPEN
         closed = down[-1].copy()
         closed[-1] = GRIPPER_CLOSED
+        approach = self.free(start, down[0], GRIPPER_OPEN)
+        hovering: list[tuple[str, Moves]] = []
+        perturbations = []
+        if self.perturb:
+            push_rng = rng.spawn(1)[0]
+            self.push_rngs[env_index] = push_rng
+            fingers = -Rotation.from_quat(rotation).apply([0.0, 0.0, 1.0])
+            pushed = self.pushes(
+                push_rng,
+                PICK_PUSHES,
+                self.hold.point,
+                down[0],
+                center - PICK_HOVER * fingers,
+                tilt,
+                across,
+            )
+            if len(pushed[0]):
+                hovering = [("hover", hold(down[0], len(pushed[0]) / CONTROL_HZ))]
+                perturbations.append(Perturbation(len(approach.q), *pushed))
         pick = Moves.join(
             [
-                ("approach", self.free(start, down[0], GRIPPER_OPEN)),
+                ("approach", approach),
+                *hovering,
                 ("descend", self.straight(down, GRIPPER_OPEN)),
                 ("close", hold(down[-1], CLOSE_S, GRIPPER_CLOSED)),
                 ("grip", hold(closed, GRIP_S)),
@@ -332,11 +486,13 @@ class TrayPolicy:
             grasp_rotation=rotation,
             grasp_tilt=float(tilt),
             lifted=pick.q[-1].copy(),
+            perturbations=perturbations,
         )
         self.plans[env_index] = plan
         self.rngs[env_index] = rng
         self.steps[env_index] = 0
         self.direction[env_index] = 0
+        self.pushed_direction[env_index] = 0
         return plan
 
     def lifted(self, env_index: int) -> bool:
@@ -372,9 +528,27 @@ class TrayPolicy:
         down[:, -1] = GRIPPER_CLOSED
         opened = down[-1].copy()
         opened[-1] = POCKET_RELEASE
+        transfer = self.free(plan.lifted, down[0], GRIPPER_CLOSED)
+        hovering: list[tuple[str, Moves]] = []
+        push_rng = self.push_rngs[env_index]
+        if self.perturb and push_rng is not None:
+            pushed = self.pushes(
+                push_rng,
+                PLACE_PUSHES,
+                in_hand,
+                down[0],
+                self.seated + PLACE_HOVER * np.array([0.0, 0.0, 1.0]),
+                0.0,
+                across,
+            )
+            if len(pushed[0]):
+                hovering = [("place_hover", hold(down[0], len(pushed[0]) / CONTROL_HZ))]
+                start = len(plan.pick.q) + len(transfer.q)
+                plan.perturbations.append(Perturbation(start, *pushed))
         plan.place = Moves.join(
             [
-                ("transfer", self.free(plan.lifted, down[0], GRIPPER_CLOSED)),
+                ("transfer", transfer),
+                *hovering,
                 ("lower", self.straight(down, GRIPPER_CLOSED)),
                 ("settle", hold(down[-1], SETTLE_S)),
                 ("release", hold(down[-1], RELEASE_S, POCKET_RELEASE)),
@@ -385,16 +559,25 @@ class TrayPolicy:
         plan.place_rotation = rotation
         return plan
 
-    def act(self) -> np.ndarray:
-        """Every environment's servo goals for this control step, (envs,
-        joints); an environment waiting for its place holds its lift."""
+    def act(self) -> Goals:
+        """Every environment's servo goals for this control step; an
+        environment waiting for its place holds its lift, and one being
+        pushed is sent the push's."""
         n, joints = self.direction.shape
         planned = np.zeros((3, n, joints))
+        taken = np.zeros((3, n, joints))
         for env, plan in enumerate(self.plans):
             if plan is None:
                 raise RuntimeError(f"environment {env} has no plan")
             planned[:, env] = plan.at(self.steps[env])
+            taken[:, env] = plan.pushed_at(self.steps[env])
         self.direction = held_direction(planned[1], self.direction)
+        self.pushed_direction = held_direction(taken[1], self.pushed_direction)
         self.steps += 1
         q, qd, qdd = planned
-        return self.feedforward(q, qd, qdd, direction=self.direction)
+        goals = self.feedforward(q, qd, qdd, direction=self.direction)
+        if not self.perturb:
+            return Goals(intended=goals, taken=goals)
+        q, qd, qdd = taken
+        pushed = self.feedforward(q, qd, qdd, direction=self.pushed_direction)
+        return Goals(intended=goals, taken=pushed)

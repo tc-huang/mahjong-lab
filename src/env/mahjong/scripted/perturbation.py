@@ -14,7 +14,10 @@ ranges follow how far the real arm drifted before it left a tile
 smaller, as a policy that recovers is caught early.
 
 This module draws the pushes and lays their goals out in time; ReachPolicy
-solves their poses.
+and TrayPolicy solve their poses. The tray policy pushes its two hovers,
+over the tile before the grasp and over the pocket before the place, each a
+still pose its label leads back to, by the ranges of a PushRanges, level
+pushes as the pad and the pocket are level.
 """
 
 import math
@@ -57,6 +60,43 @@ class Push:
     out_s: float
     hold_s: float
     back_s: float
+
+
+@dataclass(frozen=True)
+class PushRanges:
+    """How many pushes a hover takes and how far each goes, for a level
+    hover: across in any horizontal direction, half-normal and clipped,
+    lifted uniformly, never lowered; wrist_roll turned, normal and clipped.
+    The timings are SETTLE_S, OUT_S, HOLD_S and BACK_S."""
+
+    pushes: tuple[int, int]
+    across_sigma_m: float
+    across_max_m: float
+    lift_m: tuple[float, float]
+    roll_sigma_rad: float
+    roll_max_rad: float
+
+
+def draw_level_push(rng: np.random.Generator, ranges: PushRanges) -> Push:
+    """A push off a level hover, by ranges."""
+    across = min(abs(rng.normal(0.0, ranges.across_sigma_m)), ranges.across_max_m)
+    angle = rng.uniform(0.0, 2 * math.pi)
+    lift = rng.uniform(*ranges.lift_m)
+    roll = float(
+        np.clip(
+            rng.normal(0.0, ranges.roll_sigma_rad),
+            -ranges.roll_max_rad,
+            ranges.roll_max_rad,
+        )
+    )
+    return Push(
+        offset=np.array([across * math.cos(angle), across * math.sin(angle), lift]),
+        roll=roll,
+        settle_s=rng.uniform(*SETTLE_S),
+        out_s=rng.uniform(*OUT_S),
+        hold_s=rng.uniform(*HOLD_S),
+        back_s=rng.uniform(*BACK_S),
+    )
 
 
 @dataclass(frozen=True)

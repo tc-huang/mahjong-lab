@@ -37,7 +37,8 @@ but skipped, with its seed, so no episode is recorded twice.
 --start-offset-deg starts each episode's arm off its rest pose by up to
 that much per joint; --perturb pushes the arm off each hover and back,
 labeling the steps with the goals the demonstration intends
-(scripted.perturbation), in the reach tasks only. --target-radius lays the
+(scripted.perturbation): the reach policy's one hover, the tray policy's
+over the tile and over the pocket. --target-radius lays the
 tray task's targets out only that far from the pan axis, short of where the
 arm grasps (grasp.json). The files' env_args record them.
 
@@ -180,7 +181,7 @@ def record(
                 tray_instruction,
                 {"target_radius_m": radius},
             )
-            tray_policy = tray_bridge.make_policy(env, layout)
+            tray_policy = tray_bridge.make_policy(env, layout, perturb)
             steps = tray_bridge.rollout(env, layout, tray_policy)
         else:
             describe_files(env, physics, perturb)
@@ -340,8 +341,6 @@ def main() -> None:
     parser.add_argument("--only", type=int, nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.task == "tray":
-        if args.perturb:
-            parser.error("--perturb pushes the reach policy only")
         # The face set picks the tray task, the first registered's if none.
         faces = args.faces or TRAY_TASKS[0][1]
         tray = [n for n, f in TRAY_TASKS if f == faces]
