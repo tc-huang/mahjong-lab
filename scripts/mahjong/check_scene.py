@@ -12,7 +12,7 @@ import json
 import sys
 
 from pxr import Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
-from scene import arm, light_box, pad, parking
+from scene import arm, light_box, pad, parking, tiles
 from scene.usd import OUT_DIR, ROOT
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -87,6 +87,12 @@ def check_tiles() -> None:
             f"{face.id}: {approximation}"
         )
         assert physics_material(collision) is None, f"{face.id} has a physics material"
+        solref = collision.GetAttribute("mjc:solref").Get()
+        assert solref is not None and tuple(solref) == tiles.CONTACT_SOLREF, (
+            f"{face.id}: solref {solref}"
+        )
+        condim = collision.GetAttribute("mjc:condim").Get()
+        assert condim == tiles.CONTACT_CONDIM, f"{face.id}: condim {condim}"
 
 
 def check_tray() -> None:

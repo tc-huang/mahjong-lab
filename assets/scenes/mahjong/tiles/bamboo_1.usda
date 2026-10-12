@@ -13,6 +13,8 @@ def Xform "Mahjong" (
     over "Collision"
     {
         rel material:binding:physics = None
+        custom int mjc:condim = 4
+        custom double[] mjc:solref = [0.01, 1]
         uniform token physics:approximation = "boundingCube"
     }
 }

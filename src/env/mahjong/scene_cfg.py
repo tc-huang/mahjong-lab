@@ -41,13 +41,16 @@ class PhysicsCfg(PresetCfg):
     isaacsim_physx = PhysxCfg()
     newton_mjwarp = NewtonCfg(
         # cone, impratio and integrator: the arm's upstream model's own.
-        # njmax and nconmax: the peaks of a settling MAX_TILES episode, 1122
-        # constraint rows and about 402 contacts per environment, rounded up.
+        # njmax and nconmax: the peaks of a MAX_TILES episode, about 402
+        # contacts per environment and, since the tiles' torsional friction
+        # (scripts/mahjong/scene/tiles.py CONTACT_CONDIM) added a row to each
+        # of their contacts, 1,495 constraint rows, up from 1,122; rows with
+        # about a fifth to spare, contacts rounded up.
         solver_cfg=MJWarpSolverCfg(
             cone="elliptic",
             impratio=10.0,
             integrator="implicitfast",
-            njmax=1200,
+            njmax=1800,
             nconmax=500,
         ),
     )
