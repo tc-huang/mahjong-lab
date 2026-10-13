@@ -16,7 +16,7 @@ for hosts run by individuals, which see what the instance holds: leave
 secrets out of it with --no-secret. A task whose resources name an
 image_id, as skypilot/isaaclab/lab.yaml does, runs on that image, pulled
 with its SKYPILOT_DOCKER_* registry secrets, which stay off the instance's
-files. --run replaces the task's run with a script of one's own, and
+files; --image names a public one in its place, pulled with no login. --run replaces the task's run with a script of one's own, and
 --hold uploads everything but starts nothing, for what has to reach the
 instance first; `launch --resume` starts it. Each instance gets SSH_KEY
 attached as soon as it is created: the account's key alone was refused. A watchdog started with the
@@ -391,7 +391,7 @@ def launch(args) -> None:
                 (OUT / f"preview_{name}").write_text(text)
         print(f"dry run: scripts in {OUT}/preview_*; pass --yes to rent it")
         return
-    name, login = image(args.task)
+    name, login = (args.image, None) if args.image else image(args.task)
     body = {
         "client_id": "me",
         "image": name,
@@ -471,6 +471,7 @@ def main() -> None:
     p.add_argument("--no-secret", action="append", default=[], metavar="NAME")
     p.add_argument("--run", type=Path, help="a script to run in place of the task's")
     p.add_argument("--hold", action="store_true", help="upload, start nothing")
+    p.add_argument("--image", help="a public image in place of the task's")
     p.add_argument("--commit", required=True)
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
