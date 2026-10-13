@@ -19,7 +19,9 @@ whatever the policy does; --pick-only then judges the lifts alone: every
 tile picked up, risen and held where the grasp holds it.
 
 --perturb pushes the arm off its hovers and back, as record.py --perturb
-does, to check that the pushed demonstrations still succeed.
+does, to check that the pushed demonstrations still succeed; --detour
+approaches the hovers off them at times and comes back through them, as
+record.py --detour does.
 """
 
 import argparse
@@ -67,6 +69,7 @@ def run(
     start_offset_deg: float,
     target_radius: float | None = None,
     perturb: bool = False,
+    detour: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -88,7 +91,7 @@ def run(
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout, perturb)
+        policy = make_policy(env, layout, perturb, detour)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -198,6 +201,11 @@ def main() -> None:
         "--perturb", action="store_true", help="push the arm off its hovers and back"
     )
     parser.add_argument(
+        "--detour",
+        action="store_true",
+        help="approach the hovers off them at times and come back through them",
+    )
+    parser.add_argument(
         "--target-radius",
         type=float,
         default=None,
@@ -210,6 +218,8 @@ def main() -> None:
         help="the face set, which picks the tray task",
     )
     args = parser.parse_args()
+    if args.perturb and args.detour:
+        parser.error("--perturb and --detour are either-or")
     faces = args.faces
     (num_tiles,) = [n for n, f in TASKS if f == faces]
     spec = tray_spec(num_tiles, faces)
@@ -226,6 +236,7 @@ def main() -> None:
             args.start_offset_deg,
             args.target_radius,
             args.perturb,
+            args.detour,
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)

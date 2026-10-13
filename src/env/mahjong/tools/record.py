@@ -38,7 +38,10 @@ but skipped, with its seed, so no episode is recorded twice.
 that much per joint; --perturb pushes the arm off each hover and back,
 labeling the steps with the goals the demonstration intends
 (scripted.perturbation): the reach policy's one hover, the tray policy's
-over the tile and over the pocket. --target-radius lays the
+over the tile and over the pocket. --detour, the tray task's, approaches
+the hovers off them at times and comes back through them without a stop,
+every step labeled with the goal the servos were sent
+(scripted.tray_policy). --target-radius lays the
 tray task's targets out only that far from the pan axis, short of where the
 arm grasps (grasp.json). The files' env_args record them.
 
@@ -129,6 +132,7 @@ def record(
     perturb: bool = False,
     task: str = "reach",
     target_radius: float | None = None,
+    detour: bool = False,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -179,9 +183,9 @@ def record(
                 physics,
                 perturb,
                 tray_instruction,
-                {"target_radius_m": radius},
+                {"target_radius_m": radius, "detour": detour},
             )
-            tray_policy = tray_bridge.make_policy(env, layout, perturb)
+            tray_policy = tray_bridge.make_policy(env, layout, perturb, detour)
             steps = tray_bridge.rollout(env, layout, tray_policy)
         else:
             describe_files(env, physics, perturb)
@@ -318,6 +322,11 @@ def main() -> None:
     )
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--perturb", action="store_true")
+    parser.add_argument(
+        "--detour",
+        action="store_true",
+        help="tray only: approach the hovers off them at times, back through them",
+    )
     parser.add_argument("--task", choices=("reach", "tray"), default="reach")
     parser.add_argument(
         "--target-radius",
@@ -349,6 +358,10 @@ def main() -> None:
         args.num_tiles, args.faces = tray, faces
     elif args.target_radius is not None:
         parser.error("--target-radius is the tray task's")
+    elif args.detour:
+        parser.error("--detour is the tray task's")
+    if args.perturb and args.detour:
+        parser.error("--perturb and --detour are either-or")
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
 
@@ -369,6 +382,7 @@ def main() -> None:
                 args.perturb,
                 args.task,
                 args.target_radius,
+                args.detour,
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return

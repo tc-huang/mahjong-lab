@@ -219,3 +219,129 @@ def test_pushes_stay_within_their_ranges_and_never_go_lower(pushed):
             assert lowest[1:].min() >= lowest[0] - 1e-6
             np.testing.assert_allclose(p.q[-1], hover, atol=1e-6)
             assert np.allclose(p.q[:, -1], hover[-1])
+
+
+@pytest.fixture(scope="module")
+def detoured():
+    """The same episodes as planned's, planned by a policy that detours."""
+    policy = TrayPolicy(LAYOUT, 1, coulomb=True, detour=True)
+    plans = []
+    for e, (center, yaw) in enumerate(targets()):
+        plan = policy.reset(0, policy_rng(0, 0, e), REST, center, yaw)
+        policy.steps[0] = len(plan.pick.q)
+        policy.place(0, policy.hold.point, 0.0)
+        plans.append(plan)
+    return policy, plans
+
+
+def ends(moves) -> dict[str, tuple[int, int]]:
+    """Each phase's first step and the step it ends before."""
+    out, start = {}, 0
+    for name, end in moves.phases:
+        out[name] = (start, end)
+        start = end
+    return out
+
+
+def longest_still(moves) -> int:
+    """The most steps in a row over which no goal changes, the gripper's
+    included."""
+    still = np.all(np.abs(np.diff(moves.q, axis=0)) < 1e-9, axis=1)
+    longest = run = 0
+    for s in still:
+        run = run + 1 if s else 0
+        longest = max(longest, run)
+    return longest
+
+
+def test_detours_change_only_the_way_to_each_descent(planned, detoured):
+    _, plans = planned
+    _, detoured_plans = detoured
+    for (plan, _, _), d in zip(plans, detoured_plans, strict=True):
+        for moves, plain, last in (
+            (d.pick, plan.pick, "descend"),
+            (d.place, plan.place, "lower"),
+        ):
+            assert [n for n, _ in moves.phases] == [n for n, _ in plain.phases]
+            # From the grasp, or the tile on the pocket's floor, on: the same.
+            after, plain_after = ends(moves)[last][1], ends(plain)[last][1]
+            np.testing.assert_array_equal(moves.q[after:], plain.q[plain_after:])
+            np.testing.assert_allclose(
+                moves.q[after - 1], plain.q[plain_after - 1], atol=1e-9
+            )
+        if "pick" not in d.detours:
+            np.testing.assert_array_equal(d.pick.q, plan.pick.q)
+        if "place" not in d.detours:
+            np.testing.assert_array_equal(d.place.q, plan.place.q)
+    picks = sum("pick" in d.detours for d in detoured_plans)
+    assert 0 < picks < len(detoured_plans)
+    assert any("place" in d.detours for d in detoured_plans)
+
+
+def test_a_detour_goes_off_the_hover_within_a_pushs_ranges(planned, detoured):
+    from env.mahjong.scripted.tray_policy import PICK_PUSHES
+
+    policy, plans = planned
+    _, detoured_plans = detoured
+    for (plan, _, _), d in zip(plans, detoured_plans, strict=True):
+        if "pick" not in d.detours:
+            continue
+        hover = plan.pick.q[ends(plan.pick)["approach"][1] - 1]
+        off = d.pick.q[ends(d.pick)["approach"][1] - 1]
+        points, _ = grasp_points(policy, np.stack([hover, off]))
+        offset = points[1] - points[0]
+        assert np.linalg.norm(offset[:2]) <= PICK_PUSHES.across_max_m + 0.002
+        assert -0.002 <= offset[2] <= PICK_PUSHES.lift_m[1] + 0.002
+        np.testing.assert_allclose(offset, d.detours["pick"][:3], atol=0.002)
+
+
+def test_a_detour_comes_back_through_the_hover_without_stopping(planned, detoured):
+    policy, plans = planned
+    _, detoured_plans = detoured
+    for (plan, _, _), d in zip(plans, detoured_plans, strict=True):
+        if "pick" not in d.detours:
+            continue
+        hover = plan.pick.q[ends(plan.pick)["approach"][1] - 1]
+        start, end = ends(d.pick)["descend"]
+        gaps = np.abs(d.pick.q[start:end, :-1] - hover[:-1]).max(axis=1)
+        through = int(np.argmin(gaps))
+        # Passing it between two control steps: within a step's move of it.
+        step = np.abs(np.diff(d.pick.q[start:end, :-1], axis=0)).max(axis=1)
+        assert gaps[through] <= step[max(through - 1, 0) : through + 1].max() + 1e-6
+        assert np.abs(d.pick.qd[start + through, :-1]).max() > 0.01
+        # On the way back the arm keeps clear, nothing below the hover's.
+        back = d.pick.q[start : start + through]
+        batch = policy.kinematics.batch
+        lowest = np.concatenate(
+            [
+                policy.kinematics.forward(back[i : i + batch])[1]
+                for i in range(0, len(back), batch)
+            ]
+        )
+        hover_lowest = policy.kinematics.forward(hover[None])[1][0]
+        assert lowest.min() >= hover_lowest - 1e-4
+        assert all(
+            policy.clear(back[i : i + batch]).all() for i in range(0, len(back), batch)
+        )
+
+
+def test_no_pose_is_held_longer_than_a_policy_replans(planned, detoured):
+    _, plans = planned
+    _, detoured_plans = detoured
+    for (plan, _, _), d in zip(plans, detoured_plans, strict=True):
+        for moves in (plan.pick, plan.place, d.pick, d.place):
+            # Ten actions run between two predictions in evaluation.
+            assert longest_still(moves) <= 10
+
+
+def test_a_detouring_policy_labels_each_step_with_the_goals_it_sends(detoured):
+    policy, _ = detoured
+    policy.steps[0] = 0
+    for _ in range(len(policy.plans[0].pick.q)):
+        goals = policy.act()
+        np.testing.assert_array_equal(goals.intended, goals.taken)
+
+
+def test_a_policy_cannot_both_push_and_detour():
+    with pytest.raises(ValueError):
+        TrayPolicy(LAYOUT, 1, coulomb=True, perturb=True, detour=True)

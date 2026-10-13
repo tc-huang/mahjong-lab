@@ -32,6 +32,21 @@ pose, so its label leads back from wherever a push takes the arm; the moves
 between switch on time, and pushed off them, their next goal need not lead
 back, so they are not pushed. The pushes draw from a stream of their own,
 spawned from the episode's, so a seed plans the same moves either way.
+
+pi0.5 trained on pushed demonstrations held over the tile in closed loop
+(experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md): the hover, held
+1 to 4 s for the pushes, taught it that the descent comes later, which it
+cannot see; the labels froze at the hover while the arm moved out and back;
+and every descent began from one exact pose, which it found by its joint
+state. A policy made to detour instead goes, on PICK_DETOUR_P of its picks
+and PLACE_DETOUR_P of its places, to a pose off the hover, drawn as a push
+takes the arm there, and from it in one move back through the hover, never
+stopping, and on down; the rest go to the hover as unperturbed. Nothing is
+pushed: every step's label is the goal the servos were sent, no pose is
+held for longer than the moves need, and from wherever a detour leaves the
+arm around the hover, the way down depends on where the tile lies, which
+only the cameras show. The detours draw from a stream of their own, as the
+pushes do.
 """
 
 import math
@@ -123,6 +138,13 @@ PLACE_PUSHES = PushRanges(
 )
 """Pushes off the hover over the pocket, which is 3 to 5 mm wider than the
 tile on each side."""
+PICK_DETOUR_P = 0.7
+"""Of the picks, how many a detouring policy approaches off the hover, by
+PICK_PUSHES; the rest go to the hover itself, so the direct way stays the
+most common."""
+PLACE_DETOUR_P = 0.5
+"""Of the places, how many a detouring policy approaches off the hover over
+the pocket, by PLACE_PUSHES."""
 
 
 @dataclass
@@ -161,6 +183,10 @@ class TrayPlan:
     """(joints,): where the pick leaves the arm, the tile in its hand."""
     perturbations: list[Perturbation] = field(default_factory=list)
     """The pushes off the hovers, their starts counted from the pick's."""
+    detours: dict[str, np.ndarray] = field(default_factory=dict)
+    """Of the hovers detoured, "pick" and "place": (4,), how far off the
+    hover the approach went, (3,) [m], and how far wrist_roll turned
+    [rad]."""
 
     def phase(self, step: int) -> str:
         """The name of the part of the plan step falls in."""
@@ -214,12 +240,21 @@ def hold(q: np.ndarray, seconds: float, gripper: float | None = None) -> Moves:
 
 class TrayPolicy:
     def __init__(
-        self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
+        self,
+        layout: Layout,
+        num_envs: int,
+        coulomb: bool,
+        perturb: bool = False,
+        detour: bool = False,
     ):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction, as Newton has and PhysX has not. perturb: whether
-        to push the arm off its hovers and back."""
+        to push the arm off its hovers and back. detour: whether to approach
+        the hovers off them at times and come back through them."""
+        if perturb and detour:
+            raise ValueError("a policy either pushes or detours")
         self.perturb = perturb
+        self.detours = detour
         self.layout = layout
         self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.hold: Grasp = grasp(layout, self.kinematics)
@@ -429,6 +464,31 @@ class TrayPolicy:
                     break
         return timeline(drawn, paths, q, self.peak_speed, CONTROL_HZ)
 
+    def detour(
+        self,
+        rng: np.random.Generator,
+        chance: float,
+        ranges: PushRanges,
+        point: np.ndarray,
+        q: np.ndarray,
+        at: np.ndarray,
+        tilt: float,
+        across: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        """With probability chance, the poses, (points, joints), from the
+        hover q, which puts point at at, (3,), out to where a push drawn by
+        ranges takes it, the fingers leaning tilt with the jaws across
+        across, and the push's offset and roll, (4,); None if not, or if no
+        draw's line holds after PUSH_DRAWS."""
+        if rng.random() >= chance:
+            return None
+        for _ in range(PUSH_DRAWS):
+            push = draw_level_push(rng, ranges)
+            path = self.push_path(point, q, at, tilt, across, push.offset, push.roll)
+            if path is not None:
+                return path, np.r_[push.offset, push.roll]
+        return None
+
     def reset(
         self,
         env_index: int,
@@ -451,7 +511,28 @@ class TrayPolicy:
         down[:, -1] = GRIPPER_OPEN
         closed = down[-1].copy()
         closed[-1] = GRIPPER_CLOSED
-        approach = self.free(start, down[0], GRIPPER_OPEN)
+        goal, descent = down[0], down
+        detours: dict[str, np.ndarray] = {}
+        if self.detours:
+            detour_rng = rng.spawn(1)[0]
+            self.push_rngs[env_index] = detour_rng
+            fingers = -Rotation.from_quat(rotation).apply([0.0, 0.0, 1.0])
+            out = self.detour(
+                detour_rng,
+                PICK_DETOUR_P,
+                PICK_PUSHES,
+                self.hold.point,
+                down[0],
+                center - PICK_HOVER * fingers,
+                tilt,
+                across,
+            )
+            if out is not None:
+                path, detours["pick"] = out
+                # Back through the hover and on down in one move: the way
+                # out reversed, then the descent.
+                goal, descent = path[-1], np.concatenate([path[::-1], down[1:]])
+        approach = self.free(start, goal, GRIPPER_OPEN)
         hovering: list[tuple[str, Moves]] = []
         perturbations = []
         if self.perturb:
@@ -474,7 +555,7 @@ class TrayPolicy:
             [
                 ("approach", approach),
                 *hovering,
-                ("descend", self.straight(down, GRIPPER_OPEN)),
+                ("descend", self.straight(descent, GRIPPER_OPEN)),
                 ("close", hold(down[-1], CLOSE_S, GRIPPER_CLOSED)),
                 ("grip", hold(closed, GRIP_S)),
                 ("lift", self.straight(up, GRIPPER_CLOSED)),
@@ -487,6 +568,7 @@ class TrayPolicy:
             grasp_tilt=float(tilt),
             lifted=pick.q[-1].copy(),
             perturbations=perturbations,
+            detours=detours,
         )
         self.plans[env_index] = plan
         self.rngs[env_index] = rng
@@ -528,9 +610,24 @@ class TrayPolicy:
         down[:, -1] = GRIPPER_CLOSED
         opened = down[-1].copy()
         opened[-1] = POCKET_RELEASE
-        transfer = self.free(plan.lifted, down[0], GRIPPER_CLOSED)
-        hovering: list[tuple[str, Moves]] = []
+        goal, lowering = down[0], down
         push_rng = self.push_rngs[env_index]
+        if self.detours and push_rng is not None:
+            out = self.detour(
+                push_rng,
+                PLACE_DETOUR_P,
+                PLACE_PUSHES,
+                in_hand,
+                down[0],
+                self.seated + PLACE_HOVER * np.array([0.0, 0.0, 1.0]),
+                0.0,
+                across,
+            )
+            if out is not None:
+                path, plan.detours["place"] = out
+                goal, lowering = path[-1], np.concatenate([path[::-1], down[1:]])
+        transfer = self.free(plan.lifted, goal, GRIPPER_CLOSED)
+        hovering: list[tuple[str, Moves]] = []
         if self.perturb and push_rng is not None:
             pushed = self.pushes(
                 push_rng,
@@ -549,7 +646,7 @@ class TrayPolicy:
             [
                 ("transfer", transfer),
                 *hovering,
-                ("lower", self.straight(down, GRIPPER_CLOSED)),
+                ("lower", self.straight(lowering, GRIPPER_CLOSED)),
                 ("settle", hold(down[-1], SETTLE_S)),
                 ("release", hold(down[-1], RELEASE_S, POCKET_RELEASE)),
                 ("released", hold(opened, RELEASED_S)),

@@ -21,6 +21,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 import torch
 from isaaclab.envs.mdp.recorders.recorders_cfg import (
     InitialStateRecorderCfg,
@@ -159,11 +160,18 @@ def record_tray_plans(
     env: ManagerBasedRLEnv, policy: TrayPolicy, env_ids: list[int]
 ) -> None:
     """Add how far the tray policy leans the fingers to grasp in env_ids'
-    episodes, which have just started, to their episodes."""
+    episodes, which have just started, and how far off the hover their
+    approaches go, zeros for none, to their episodes."""
     if not env_ids:
         return
     plans = [policy.plans[e] for e in env_ids]
     if any(plan is None for plan in plans):
         raise RuntimeError(f"environments {env_ids} are not all planned")
     tilts = torch.tensor([[p.grasp_tilt] for p in plans if p is not None])
-    env.recorder_manager.add_to_episodes("plan", {"grasp_tilt": tilts}, env_ids)
+    detours = torch.tensor(
+        np.array([p.detours.get("pick", np.zeros(4)) for p in plans if p is not None]),
+        dtype=torch.float32,
+    )
+    env.recorder_manager.add_to_episodes(
+        "plan", {"grasp_tilt": tilts, "pick_detour": detours}, env_ids
+    )

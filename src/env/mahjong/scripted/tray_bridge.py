@@ -25,9 +25,12 @@ if TYPE_CHECKING:
 
 
 def make_policy(
-    env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
+    env: ManagerBasedRLEnv,
+    layout: Layout,
+    perturb: bool = False,
+    detour: bool = False,
 ) -> TrayPolicy:
-    return TrayPolicy(layout, env.num_envs, coulomb(env), perturb)
+    return TrayPolicy(layout, env.num_envs, coulomb(env), perturb, detour)
 
 
 def targets(
