@@ -37,7 +37,7 @@
 
 ### 錄製機的速度
 
-- **開機：** 14:27 建立，14:35 可以 SSH（拉 NVIDIA 公開的 `nvcr.io/nvidia/isaac-lab:3.0.0-rc1`，約 8 分鐘）。setup 只花 3 分 38 秒（裝 Isaac Sim、Isaac Lab、專案環境），RunPod 上約 20 分鐘。
+- **開機：** 14:27 建立，14:35 可以 SSH（拉 NVIDIA 公開的 `nvcr.io/nvidia/isaac-lab:3.0.0-rc1`，約 8 分鐘）。setup 只花 3 分 38 秒（裝 Isaac Sim、Isaac Lab、專案環境）。比較：DART 錄製時 RunPod 的機器 A 從拿到機器到 setup 和 smoke test 跑完約 24 分鐘。
 - **驗收：** 629 s。
 - **錄製：** `--envs 16 --parallel 1 --chunk 25`。每段 25 回合：
 
