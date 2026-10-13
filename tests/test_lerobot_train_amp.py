@@ -1,84 +1,84 @@
-import importlib.util
+import pickle
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
+STATE = np.arange(6, dtype=np.float32)
+
 
 @pytest.fixture(scope="module")
 def train_amp():
-    path = Path(__file__).parents[1] / "scripts" / "lerobot_train_amp.py"
-    spec = importlib.util.spec_from_file_location("lerobot_train_amp", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    # Imported by name, as the DataLoader's spawned workers find the
+    # dataset's class: scripts/ is on the path they inherit.
+    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+    import lerobot_train_amp
+
+    return lerobot_train_amp
 
 
-class Frames:
-    """A dataset of one fixed item, as LeRobotDataset gives them."""
-
-    meta = "kept"
-
-    def __init__(self):
-        self.state = torch.arange(6, dtype=torch.float32)
-
-    def __getitem__(self, idx):
-        return {"observation.state": self.state, "action": torch.ones(6), "index": idx}
-
-    def __len__(self):
-        return 1
-
-
-def test_state_noise_moves_the_arm_only(train_amp):
-    dataset = train_amp.with_state_noise(Frames(), 4.0)
-    items = [dataset[0] for _ in range(4000)]
-    states = torch.stack([i["observation.state"] for i in items])
-    moved = states - torch.arange(6, dtype=torch.float32)
-    assert moved[:, :5].std(0) == pytest.approx(torch.full((5,), 4.0), rel=0.1)
-    assert (moved[:, 5] == 0).all()
-    assert all((i["action"] == 1).all() for i in items)
-    # The dataset's own state is not changed in place.
-    assert (dataset.state == torch.arange(6)).all()
-    assert isinstance(dataset, Frames)
-    assert dataset.meta == "kept"
-
-
-def test_noisy_train_split_leaves_the_eval_split(train_amp):
-    def make(cfg):
-        return Frames(), Frames()
-
-    train_set, eval_set = train_amp.noisy_train_split(make, 2.0)(None)
-    assert (train_set[0]["observation.state"] != torch.arange(6)).any()
-    assert (eval_set[0]["observation.state"] == torch.arange(6)).all()
-
-
-def test_state_noise_on_a_lerobot_dataset(train_amp, tmp_path):
+@pytest.fixture(scope="module")
+def make_dataset(tmp_path_factory):
+    """A function that loads a new three-frame LeRobotDataset, its state
+    0 to 5, its actions 0."""
     from lerobot.datasets import LeRobotDataset
 
+    root = tmp_path_factory.mktemp("noise") / "ds"
     features = {
         "observation.state": {"dtype": "float32", "shape": (6,), "names": None},
         "action": {"dtype": "float32", "shape": (6,), "names": None},
     }
-    root = tmp_path / "ds"
     dataset = LeRobotDataset.create(
         "local/noise", 30, features=features, root=root, use_videos=False
     )
     for _ in range(3):
         dataset.add_frame(
             {
-                "observation.state": np.zeros(6, np.float32),
+                "observation.state": STATE,
                 "action": np.zeros(6, np.float32),
                 "task": "pick",
             }
         )
     dataset.save_episode()
     dataset.finalize()
-    dataset = LeRobotDataset("local/noise", root=root)
-    noisy = train_amp.with_state_noise(dataset, 3.0)
-    item = noisy[1]
-    assert isinstance(noisy, LeRobotDataset)
-    assert len(noisy) == 3 and noisy.meta.total_episodes == 1
-    assert (item["observation.state"][:5] != 0).all()
-    assert item["observation.state"][5] == 0
-    assert (item["action"] == 0).all()
+    return lambda: LeRobotDataset("local/noise", root=root)
+
+
+def test_state_noise_moves_the_arm_only(train_amp, make_dataset):
+    dataset = train_amp.with_state_noise(make_dataset(), 4.0)
+    states = torch.stack([dataset[i % 3]["observation.state"] for i in range(3000)])
+    moved = states - torch.from_numpy(STATE)
+    assert moved[:, :5].std(0) == pytest.approx(torch.full((5,), 4.0), rel=0.1)
+    assert (moved[:, 5] == 0).all()
+    assert (dataset[1]["action"] == 0).all()
+    assert len(dataset) == 3 and dataset.meta.total_episodes == 1
+
+
+def test_noisy_train_split_leaves_the_eval_split(train_amp, make_dataset):
+    train_set, eval_set = train_amp.noisy_train_split(
+        lambda cfg: (make_dataset(), make_dataset()), 2.0
+    )(None)
+    assert (train_set[0]["observation.state"] != torch.from_numpy(STATE)).any()
+    assert (eval_set[0]["observation.state"] == torch.from_numpy(STATE)).all()
+
+
+def test_state_noise_survives_spawned_workers(train_amp, make_dataset):
+    dataset = train_amp.with_state_noise(make_dataset(), 3.0)
+    # Round-trips the test's own dataset, as the DataLoader hands it to a
+    # worker; nothing from outside is unpickled.
+    copy = pickle.loads(pickle.dumps(dataset))
+    assert type(copy).__name__ == "NoisyStateDataset"
+    assert copy.state_noise_deg == 3.0
+    loader = torch.utils.data.DataLoader(
+        dataset, batch_size=3, num_workers=2, multiprocessing_context="spawn"
+    )
+    batch = next(iter(loader))
+    assert (batch["observation.state"][:, :5] != torch.from_numpy(STATE[:5])).all()
+    assert (batch["observation.state"][:, 5] == 5).all()
+
+
+def test_state_noise_takes_a_lerobot_dataset_only(train_amp):
+    with pytest.raises(TypeError):
+        train_amp.with_state_noise([{"observation.state": torch.zeros(6)}], 1.0)

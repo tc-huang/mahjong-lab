@@ -26,8 +26,7 @@ are. pi0.5 trained on the pushed tray07_twos data went down only from the
 exact hover pose its state matched, held over the tile a few degrees off
 it, and changed nothing with either camera blacked out
 (experiments/mahjong): with the state blurred, where the tile lies has to
-come from the cameras. The noise is drawn in the DataLoader's workers,
-which fork on Linux; a spawned worker could not pickle the dataset's class.
+come from the cameras.
 """
 
 import json
@@ -38,7 +37,7 @@ import numpy as np
 import torch
 from accelerate import Accelerator
 from accelerate.utils import DistributedDataParallelKwargs
-from lerobot.datasets import EpisodeAwareSampler
+from lerobot.datasets import EpisodeAwareSampler, LeRobotDataset
 from lerobot.optim.optimizers import AdamWConfig
 from lerobot.scripts import lerobot_train
 from lerobot.scripts.lerobot_train import train
@@ -81,20 +80,33 @@ ARM_JOINTS = 5
 """The state's joints but the last, the gripper."""
 
 
-def with_state_noise(dataset, sigma: float, joints: int = ARM_JOINTS):
-    """dataset, its items' observation.state the first joints moved by
-    normal noise of standard deviation sigma each time they are read."""
-    base = type(dataset)
+class NoisyStateDataset(LeRobotDataset):
+    """A LeRobotDataset whose items' arm joint states move by normal noise
+    of state_noise_deg each time an item is read. A class of this module's
+    own, so that the DataLoader's workers, which LeRobot spawns, can
+    unpickle the dataset."""
 
-    def getitem(self, idx):
-        item = base.__getitem__(self, idx)
+    state_noise_deg = 0.0
+
+    def __getitem__(self, idx):
+        item = super().__getitem__(idx)
         if isinstance(item, dict) and "observation.state" in item:
             state = item["observation.state"].clone()
-            state[..., :joints] += sigma * torch.randn_like(state[..., :joints])
+            state[..., :ARM_JOINTS] += self.state_noise_deg * torch.randn_like(
+                state[..., :ARM_JOINTS]
+            )
             item["observation.state"] = state
         return item
 
-    dataset.__class__ = type(base.__name__, (base,), {"__getitem__": getitem})
+
+def with_state_noise(dataset: LeRobotDataset, sigma: float) -> NoisyStateDataset:
+    """dataset as a NoisyStateDataset of sigma degrees."""
+    if type(dataset) is not LeRobotDataset:
+        raise TypeError(
+            f"state noise takes a LeRobotDataset, not {type(dataset).__name__}"
+        )
+    dataset.__class__ = NoisyStateDataset
+    dataset.state_noise_deg = sigma
     return dataset
 
 
