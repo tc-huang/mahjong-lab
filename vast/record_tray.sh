@@ -9,7 +9,8 @@
 # before anything is recorded (128 episodes, at least ACCEPT_MIN of them
 # successes and none pushing a tile), 4 or 5 if a check fails and 6 if the
 # push does; nothing is pushed unless the checks pass. A rerun skips a
-# passed acceptance and resumes the recording, as record.py does.
+# passed acceptance and resumes the recording, as record.py does; on a new
+# instance, from HUB_DATASET's copy, exiting 7 if it cannot be fetched.
 #
 #   vast_train.py --state rec launch --task skypilot/isaaclab/lab.yaml \
 #     --run vast/record_tray.sh --env ACCEPT_EULA=Y \
@@ -48,6 +49,22 @@ if [[ ! -e ~/ACCEPTED ]]; then
   touch ~/ACCEPTED
 fi
 
+root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
+episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
+# A recording begun elsewhere and pushed resumes from the Hub's copy.
+if [[ -n "${HUB_DATASET:-}" && ! -f "${root}/meta/info.json" ]]; then
+  ~/.local/bin/uv run --frozen --no-dev python - "${HUB_DATASET}" "${root}" <<'EOF' || exit 7
+import sys
+
+from huggingface_hub import HfApi, snapshot_download
+
+repo, root = sys.argv[1:3]
+if "meta/info.json" in HfApi().list_repo_files(repo, repo_type="dataset"):
+    snapshot_download(repo, repo_type="dataset", local_dir=root)
+    print(f"[rec] resuming from {repo}", flush=True)
+EOF
+fi
+
 echo "[rec] record $(date -u +%T)"
 # CMD is left unquoted on purpose so it splits into flags.
 # shellcheck disable=SC2086
@@ -57,8 +74,6 @@ rc="${PIPESTATUS[0]}"
 echo "[rec] record exited ${rc} $(date -u +%T)"
 ((rc == 0)) || exit "${rc}"
 
-root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
-episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
 echo "[rec] check ${root}"
 ~/.local/bin/uv run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
   --check || exit 4

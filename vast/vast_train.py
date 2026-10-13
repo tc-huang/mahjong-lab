@@ -318,11 +318,18 @@ def attach(state: dict, key: Path) -> None:
 
 
 def bring_up(
-    state: dict, files: dict[str, str], archive: bytes, hold: bool = False
+    state: dict,
+    files: dict[str, str],
+    archive: bytes,
+    hold: bool = False,
+    resume: bool = False,
 ) -> None:
     """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
-    hold, start main.sh in the background."""
-    deadline = state["created"] + BOOT_MINUTES * 60
+    hold, start main.sh in the background. A new instance gets BOOT_MINUTES
+    from its creation and is destroyed if ssh never answers: it holds
+    nothing. One resumed gets BOOT_MINUTES from now and is never destroyed
+    here, as it may hold what a run made."""
+    deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
@@ -340,6 +347,8 @@ def bring_up(
         )
         time.sleep(20)
     else:
+        if resume:
+            sys.exit(f"no ssh after {BOOT_MINUTES} minutes; instance left as it is")
         destroy(state)
         sys.exit(f"no ssh after {BOOT_MINUTES} minutes; destroyed")
     print(
@@ -374,7 +383,7 @@ def launch(args) -> None:
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")
-        bring_up(state, files, archive, args.hold)
+        bring_up(state, files, archive, args.hold, resume=True)
         return
     found = offers(
         args.gpus or GPUS,

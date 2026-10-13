@@ -123,3 +123,44 @@ def test_extra_secret_and_run_envs(vast, task, monkeypatch, tmp_path):
     assert "export HUB_DATASET=u/d\n" in files["env.sh"]
     with pytest.raises(SystemExit):
         vast.scripts(task, {"HUB_DATASET": "u/d"}, left_out=("HF_TOKEN",))
+
+
+def test_resume_never_destroys(vast, monkeypatch, tmp_path):
+    """A resumed instance, created long ago, is waited on from now and,
+    if ssh never answers, left alone rather than destroyed."""
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    monkeypatch.setattr(vast, "BOOT_MINUTES", 0.001)
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+    monkeypatch.setattr(vast, "instance", lambda i: {"actual_status": "loading"})
+    destroyed = []
+    monkeypatch.setattr(vast, "destroy", lambda state: destroyed.append(state["id"]))
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    with pytest.raises(SystemExit, match="left as it is"):
+        vast.bring_up(state, {}, b"", resume=True)
+    assert destroyed == []
+    with pytest.raises(SystemExit, match="destroyed"):
+        vast.bring_up(state, {}, b"")
+    assert destroyed == [7]
+
+
+def test_resume_waits_from_now(vast, monkeypatch, tmp_path):
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+    monkeypatch.setattr(
+        vast,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    calls = []
+
+    def fake_ssh(state, command, data=None, check=True):
+        calls.append(command)
+        return subprocess.CompletedProcess([], 0, b"", b"")
+
+    monkeypatch.setattr(vast, "ssh", fake_ssh)
+    monkeypatch.setattr(vast, "destroy", lambda state: pytest.fail("destroyed"))
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    vast.bring_up(state, {"run.sh": "x"}, b"", resume=True)
+    assert calls[0] == "true" and "main.sh" in calls[-1]
