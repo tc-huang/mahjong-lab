@@ -43,6 +43,12 @@ render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
 
+--trace-every N, with --task tray, keeps, per batch, every step's joint
+positions and actions in radians and which environments still run, and every
+N-th step's camera frames, in <eval output>/trace/batch<batch>.npz: what the
+policy saw and did where an episode stalls, to set beside the training
+frames.
+
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
@@ -102,6 +108,7 @@ class ReachVectorEnv:
         first_batch: int,
         log: Path | None,
         action_ema: float | None = None,
+        trace_every: int = 0,
     ):
         from isaaclab.managers import SceneEntityCfg
 
@@ -120,6 +127,9 @@ class ReachVectorEnv:
         self.batch = first_batch
         self.log = log
         self.action_ema = action_ema
+        self.trace_every = trace_every
+        self.trace: dict | None = None
+        self.trace_dir = Path()
         self.last_target: torch.Tensor | None = None
         self.fps = CONTROL_HZ
         self.max_steps = int(env.max_episode_length)
@@ -430,6 +440,59 @@ class ReachVectorEnv:
 
     def close(self):
         """main() closes the Isaac Lab env."""
+        self._flush_trace()
+
+    def _start_trace(self, obs) -> None:
+        if not self.trace_every or self.log is None:
+            return
+        self._flush_trace()
+        self.trace_dir = self.log.parent / "trace"
+        self.trace = {
+            "batch": self.batch - 1,
+            "episodes": np.asarray(self.episode_rows),
+            "instructions": np.asarray(self.instructions),
+            "joint_range": self.joint_range,
+            "states": [obs["policy"].cpu().numpy()],
+            "actions": [],
+            "active": [self.active.copy()],
+            "frame_steps": [],
+            "frames": {name: [] for name in CAMERAS},
+        }
+        self._trace_frames(self.trace, 0)
+
+    def _trace_frames(self, trace: dict, step: int) -> None:
+        trace["frame_steps"].append(step)
+        for name in CAMERAS:
+            trace["frames"][name].append(self.frames[name].copy())
+
+    def _trace_step(self, action: torch.Tensor, obs) -> None:
+        if self.trace is None:
+            return
+        self.trace["actions"].append(action.cpu().numpy())
+        self.trace["states"].append(obs["policy"].cpu().numpy())
+        self.trace["active"].append(self.active.copy())
+        if self.elapsed % self.trace_every == 0:
+            self._trace_frames(self.trace, self.elapsed)
+        if not self.active.any():
+            self._flush_trace()
+
+    def _flush_trace(self) -> None:
+        if self.trace is None:
+            return
+        trace, self.trace = self.trace, None
+        arrays = {
+            "episodes": trace["episodes"],
+            "instructions": trace["instructions"],
+            "joint_range": trace["joint_range"],
+            "states": np.stack(trace["states"]),
+            "actions": np.stack(trace["actions"]),
+            "active": np.stack(trace["active"]),
+            "frame_steps": np.asarray(trace["frame_steps"]),
+        }
+        for name, frames in trace["frames"].items():
+            arrays[name] = np.stack(frames)
+        self.trace_dir.mkdir(exist_ok=True)
+        np.savez_compressed(self.trace_dir / f"batch{trace['batch']:03d}.npz", **arrays)
 
 
 class TrayVectorEnv(ReachVectorEnv):
@@ -531,7 +594,9 @@ class TrayVectorEnv(ReachVectorEnv):
         self.last_target = None
         self.elapsed = 0
         self._start_episodes()
-        return self._observe(obs), {}
+        observed = self._observe(obs)
+        self._start_trace(obs)
+        return observed, {}
 
     def step(self, action):
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
@@ -551,8 +616,10 @@ class TrayVectorEnv(ReachVectorEnv):
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
         self.active &= ~done
+        observed = self._observe(obs)
+        self._trace_step(target, obs)
         return (
-            self._observe(obs),
+            observed,
             np.zeros(self.num_envs, np.float32),
             terminated,
             truncated,
@@ -653,6 +720,7 @@ def main() -> None:
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
+    parser.add_argument("--trace-every", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -730,6 +798,7 @@ def main() -> None:
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",
                 action_ema=args.action_ema,
+                trace_every=args.trace_every,
             )
             print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(
