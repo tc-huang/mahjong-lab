@@ -11,8 +11,15 @@ takes them.
 
 Offers are filtered to one GPU in a verified data center (vast.ai's secure
 cloud), reliability 0.98 or more, a driver of 580.65 or later, and no more
-than MAX_DPH an hour. Each instance gets SSH_KEY attached as soon as it is
-created: the account's key alone was refused. A watchdog started with the
+than MAX_DPH an hour; --community drops the data center and verification,
+for hosts run by individuals, which see what the instance holds: leave
+secrets out of it with --no-secret. A task whose resources name an
+image_id, as skypilot/isaaclab/lab.yaml does, runs on that image, pulled
+with its SKYPILOT_DOCKER_* registry secrets, which stay off the instance's
+files. --run replaces the task's run with a script of one's own, and
+--hold uploads everything but starts nothing, for what has to reach the
+instance first; `launch --resume` starts it. Each instance gets SSH_KEY
+attached as soon as it is created: the account's key alone was refused. A watchdog started with the
 instance destroys it after --max-hours whatever else happens. `finish`
 destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
@@ -22,6 +29,11 @@ bounding it. State and logs go to outputs/vast/.
     uv run python vast/vast_train.py launch --commit <sha> --env KEY=VALUE ... [--yes]
     uv run python vast/vast_train.py finish --repo <hub model repo>
     uv run python vast/vast_train.py status | logs [N] | destroy
+    uv run python vast/vast_train.py exec '<command>' < input
+    uv run python vast/vast_train.py attach-key <public key file>
+
+--state NAME keeps an instance's state in outputs/vast/NAME.json, so
+several can run at once; instance.json by default.
 
 launch without --yes only prints the offer it would rent and writes the
 scripts it would run to outputs/vast/preview_*, secrets left out.
@@ -45,6 +57,7 @@ REPO = Path(__file__).resolve().parents[1]
 TASK = REPO / "skypilot/train_pi05.yaml"
 OUT = REPO / "outputs/vast"
 STATE = OUT / "instance.json"
+"""Reset by --state."""
 API_KEY = Path.home() / ".config/vastai/vast_api_key"
 SSH_KEY = Path(os.environ.get("VAST_SSH_KEY", Path.home() / ".ssh/id_ed25519"))
 IMAGE = "vastai/base-image:cuda-12.8.1-auto"
@@ -56,6 +69,12 @@ GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
+REGISTRY = (
+    "SKYPILOT_DOCKER_SERVER",
+    "SKYPILOT_DOCKER_USERNAME",
+    "SKYPILOT_DOCKER_PASSWORD",
+)
+"""The secrets SkyPilot pulls a task's image with."""
 
 
 def api(method: str, path: str, body: dict | None = None, query: dict | None = None):
@@ -77,37 +96,48 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
         return json.loads(r.read() or b"{}")
 
 
-def driver_ok(version: str | None) -> bool:
+def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
     try:
         major, minor = (int(x) for x in (version or "0.0").split(".")[:2])
     except ValueError:
         return False
-    return (major, minor) >= MIN_DRIVER
+    return (major, minor) >= floor
 
 
-def offers() -> list[dict]:
+def offers(
+    gpus: list[str] = GPUS,
+    community: bool = False,
+    max_dph: float = MAX_DPH,
+    disk: int = DISK_GB,
+    ram_gb: int = 64,
+    cpus: int = 8,
+    driver: tuple[int, int] = MIN_DRIVER,
+) -> list[dict]:
     q = {
-        "gpu_name": {"in": GPUS},
+        "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
-        "datacenter": {"eq": True},
-        "verified": {"eq": True},
         "rentable": {"eq": True},
         "rented": {"eq": False},
         "reliability2": {"gte": 0.98},
-        "disk_space": {"gte": DISK_GB},
-        "cpu_ram": {"gte": 64 * 1024},
-        "inet_down": {"gte": 1000},
-        "dph_total": {"lte": MAX_DPH},
+        "disk_space": {"gte": disk},
+        "cpu_ram": {"gte": ram_gb * 1024},
+        "cpu_cores_effective": {"gte": cpus},
+        # Community hosts rarely have a gigabit; 400 Mb/s pulls pi0.5's
+        # 17 GB in about 6 minutes.
+        "inet_down": {"gte": 400 if community else 1000},
+        "dph_total": {"lte": max_dph},
         "order": [["dph_total", "asc"]],
         "type": "on-demand",
-        "limit": 20,
+        "limit": 40,
     }
+    if not community:
+        q.update(datacenter={"eq": True}, verified={"eq": True})
     found = api("GET", "/bundles/", query={"q": q}).get("offers", [])
-    return [o for o in found if driver_ok(o.get("driver_version"))]
+    return [o for o in found if driver_ok(o.get("driver_version"), driver)]
 
 
-def describe(o: dict) -> str:
-    storage_h = DISK_GB * o.get("storage_cost", 0) / 730
+def describe(o: dict, disk: int = DISK_GB) -> str:
+    storage_h = disk * o.get("storage_cost", 0) / 730
     return (
         f"{o['id']} {o['gpu_name']} ${o['dph_total']:.3f}/h + disk ${storage_h:.3f}/h, "
         f"driver {o.get('driver_version')}, rel {o.get('reliability2', 0):.3f}, "
@@ -131,9 +161,9 @@ def from_netrc(machine: str) -> str | None:
     return None
 
 
-def secrets(names: list[str]) -> dict[str, str]:
+def secrets(names: dict[str, str | None]) -> dict[str, str]:
     """Each of names from the shell, else the repository's .env, else, for
-    WANDB_API_KEY, ~/.netrc."""
+    WANDB_API_KEY, ~/.netrc, else the value the task gives it."""
     dotenv = {}
     env_file = REPO / ".env"
     if env_file.exists():
@@ -142,10 +172,11 @@ def secrets(names: list[str]) -> dict[str, str]:
                 k, v = line.split("=", 1)
                 dotenv[k.strip()] = v.strip().strip("'\"")
     out = {}
-    for name in names:
+    for name, given in names.items():
         value = os.environ.get(name) or dotenv.get(name)
         if not value and name == "WANDB_API_KEY":
             value = from_netrc("api.wandb.ai")
+        value = value or given
         if not value:
             sys.exit(f"the task needs {name}: export it or add it to .env")
         out[name] = value
@@ -173,25 +204,55 @@ echo "$rc" > ~/DONE
 """
 
 
-def scripts(task_path: Path, overrides: dict[str, str]) -> dict[str, str]:
+def scripts(
+    task_path: Path,
+    overrides: dict[str, str],
+    left_out: tuple[str, ...] = (),
+    run: Path | None = None,
+) -> dict[str, str]:
     """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
-    main.sh; overrides set the task's envs, as sky launch --env does."""
+    main.sh; overrides set the task's envs, as sky launch --env does. The
+    secrets in left_out, and the registry's, are not written; run replaces
+    the task's run."""
     task = yaml.safe_load(task_path.read_text())
-    envs = {k: str(v) for k, v in (task.get("envs") or {}).items()}
+    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
     unknown = set(overrides) - set(envs)
     if unknown:
         sys.exit(f"not envs of {task_path.name}: {sorted(unknown)}")
     envs.update(overrides)
-    found = secrets(list((task.get("secrets") or {}).keys()))
+    declared = task.get("secrets") or {}
+    unknown = set(left_out) - set(declared)
+    if unknown:
+        sys.exit(f"not secrets of {task_path.name}: {sorted(unknown)}")
+    wanted = {
+        k: v for k, v in declared.items() if k not in left_out and k not in REGISTRY
+    }
+    found = secrets(wanted)
     return {
         "env.sh": "".join(f"export {k}={shlex.quote(v)}\n" for k, v in envs.items()),
         "secrets.sh": "".join(
             f"export {k}={shlex.quote(v)}\n" for k, v in found.items()
         ),
         "setup.sh": task["setup"],
-        "run.sh": task["run"],
+        "run.sh": run.read_text() if run else task["run"],
         "main.sh": MAIN_SH,
     }
+
+
+def image(task_path: Path) -> tuple[str, str | None]:
+    """The image the task runs on, and the docker login options vast.ai
+    pulls it with, if its registry needs them."""
+    task = yaml.safe_load(task_path.read_text())
+    name = (task.get("resources") or {}).get("image_id") or ""
+    if not name:
+        return IMAGE, None
+    if not name.startswith("docker:"):
+        sys.exit(f"{task_path.name}: image_id {name} is not docker:")
+    declared = task.get("secrets") or {}
+    if not set(REGISTRY) <= set(declared):
+        return name.removeprefix("docker:"), None
+    server, user, password = secrets({k: declared[k] for k in REGISTRY}).values()
+    return name.removeprefix("docker:"), f"-u {user} -p {password} {server}"
 
 
 def save(state: dict) -> None:
@@ -236,17 +297,24 @@ def hub_has_weights(repo: str, revision: str) -> bool:
         return False
 
 
-def bring_up(state: dict, files: dict[str, str], archive: bytes) -> None:
-    """Attach SSH_KEY, wait for ssh, upload the code and scripts and start
-    main.sh in the background."""
+def attach(state: dict, key: Path) -> None:
+    reply = api(
+        "POST", f"/instances/{state['id']}/ssh/", {"ssh_key": key.read_text().strip()}
+    )
+    print(reply.get("msg"))
+
+
+def bring_up(
+    state: dict, files: dict[str, str], archive: bytes, hold: bool = False
+) -> None:
+    """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
+    hold, start main.sh in the background."""
     deadline = state["created"] + BOOT_MINUTES * 60
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
         if info and not state.get("key_attached"):
-            pub = SSH_KEY.with_suffix(".pub").read_text().strip()
-            reply = api("POST", f"/instances/{state['id']}/ssh/", {"ssh_key": pub})
-            print(reply.get("msg"))
+            attach(state, SSH_KEY.with_suffix(".pub"))
             state["key_attached"] = True
             save(state)
         if status == "running" and info.get("ssh_host"):
@@ -267,6 +335,9 @@ def bring_up(state: dict, files: dict[str, str], archive: bytes) -> None:
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
+    if hold:
+        print(f"{time.strftime('%H:%M:%S')} uploaded; held: launch --resume starts it")
+        return
     ssh(
         state,
         "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &",
@@ -275,7 +346,12 @@ def bring_up(state: dict, files: dict[str, str], archive: bytes) -> None:
 
 
 def launch(args) -> None:
-    files = scripts(args.task, dict(e.split("=", 1) for e in args.env))
+    files = scripts(
+        args.task,
+        dict(e.split("=", 1) for e in args.env),
+        tuple(args.no_secret),
+        args.run,
+    )
     archive = subprocess.run(
         ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],
         check=True,
@@ -284,9 +360,17 @@ def launch(args) -> None:
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")
-        bring_up(state, files, archive)
+        bring_up(state, files, archive, args.hold)
         return
-    found = offers()
+    found = offers(
+        args.gpus or GPUS,
+        args.community,
+        args.max_dph,
+        args.disk,
+        args.ram,
+        args.cpus,
+        tuple(int(x) for x in args.min_driver.split(".")[:2]),
+    )
     if not found:
         sys.exit("no offer passes the filters")
     chosen = (
@@ -297,9 +381,9 @@ def launch(args) -> None:
     if chosen is None:
         sys.exit(
             f"offer {args.offer} is gone; offers now:\n"
-            + "\n".join(map(describe, found))
+            + "\n".join(describe(o, args.disk) for o in found)
         )
-    print("offer:", describe(chosen))
+    print("offer:", describe(chosen, args.disk))
     if not args.yes:
         OUT.mkdir(parents=True, exist_ok=True)
         for name, text in files.items():
@@ -307,7 +391,17 @@ def launch(args) -> None:
                 (OUT / f"preview_{name}").write_text(text)
         print(f"dry run: scripts in {OUT}/preview_*; pass --yes to rent it")
         return
-    body = {"client_id": "me", "image": IMAGE, "disk": DISK_GB, "runtype": "ssh"}
+    name, login = image(args.task)
+    body = {
+        "client_id": "me",
+        "image": name,
+        "disk": args.disk,
+        "runtype": "ssh",
+        # Graphics and display libraries as well as CUDA, for RTX rendering.
+        "env": {"NVIDIA_DRIVER_CAPABILITIES": "all"},
+    }
+    if login:
+        body["image_login"] = login
     made = api("PUT", f"/asks/{chosen['id']}/", {**body, "label": args.label})
     if not made.get("success"):
         sys.exit(f"create failed: {made}")
@@ -329,7 +423,7 @@ def launch(args) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    bring_up(state, files, archive)
+    bring_up(state, files, archive, args.hold)
 
 
 def finish(repo: str) -> None:
@@ -363,9 +457,20 @@ def finish(repo: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a training task on vast.ai.")
+    parser.add_argument("--state", default="instance", help="outputs/vast/STATE.json")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("offers")
     p = sub.add_parser("launch")
+    p.add_argument("--gpus", nargs="+", help=f"default: {GPUS}")
+    p.add_argument("--community", action="store_true")
+    p.add_argument("--max-dph", type=float, default=MAX_DPH)
+    p.add_argument("--disk", type=int, default=DISK_GB)
+    p.add_argument("--ram", type=int, default=64, help="GB")
+    p.add_argument("--cpus", type=int, default=8)
+    p.add_argument("--min-driver", default="580.65")
+    p.add_argument("--no-secret", action="append", default=[], metavar="NAME")
+    p.add_argument("--run", type=Path, help="a script to run in place of the task's")
+    p.add_argument("--hold", action="store_true", help="upload, start nothing")
     p.add_argument("--commit", required=True)
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
@@ -382,7 +487,11 @@ def main() -> None:
     p = sub.add_parser("destroy")
     p.add_argument("--after", type=float, default=0, metavar="SECONDS")
     p.add_argument("--id", type=int, help="the instance; the last launched by default")
+    sub.add_parser("exec").add_argument("command")
+    sub.add_parser("attach-key").add_argument("key", type=Path)
     args = parser.parse_args()
+    global STATE
+    STATE = OUT / f"{args.state}.json"
     if args.cmd == "offers":
         for o in offers():
             print(describe(o))
@@ -410,6 +519,13 @@ def main() -> None:
             print(f"{state['id']} already gone")
             return
         destroy(state)
+    elif args.cmd == "exec":
+        r = ssh(load(), args.command, data=sys.stdin.buffer.read(), check=False)
+        sys.stdout.buffer.write(r.stdout)
+        sys.stderr.buffer.write(r.stderr)
+        sys.exit(r.returncode)
+    elif args.cmd == "attach-key":
+        attach(load(), args.key)
 
 
 if __name__ == "__main__":

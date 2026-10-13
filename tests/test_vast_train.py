@@ -80,3 +80,27 @@ def test_driver_floor(vast):
     assert vast.driver_ok("610.43.02")
     assert not vast.driver_ok("570.172.08")
     assert not vast.driver_ok(None)
+
+
+def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr(vast, "REPO", tmp_path)
+    run = tmp_path / "run.sh"
+    run.write_text("echo mine\n")
+    files = vast.scripts(task, {}, left_out=("HF_TOKEN",), run=run)
+    assert files["secrets.sh"] == ""
+    assert files["run.sh"] == "echo mine\n"
+    with pytest.raises(SystemExit):
+        vast.scripts(task, {}, left_out=("WANDB_API_KEY",))
+
+
+def test_lab_task_image_and_registry(vast, monkeypatch):
+    monkeypatch.setenv("SKYPILOT_DOCKER_PASSWORD", "ghp_x")
+    lab = ROOT / "skypilot/isaaclab/lab.yaml"
+    name, login = vast.image(lab)
+    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0-rc1"
+    assert login == "-u tc-huang -p ghp_x ghcr.io"
+    files = vast.scripts(lab, {"ACCEPT_EULA": "Y"})
+    assert "SKYPILOT_DOCKER" not in files["secrets.sh"] + files["env.sh"]
+    assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
+    assert vast.image(vast.TASK) == (vast.IMAGE, None)

@@ -7,6 +7,8 @@
 # 1,000 episodes), to ~/datasets/$DATASET. A dataset only on this machine goes
 # to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
+# One already at ~/datasets/$DATASET, copied there from the machine that
+# recorded it (vast/README.md), is used as it is.
 # skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
 # account that has accepted the google/paligemma-3b-pt-224 license (the
 # tokenizer) and, with HUB_REPO, that can write that repo.
@@ -106,7 +108,8 @@ setup: |
   local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
   }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
-  fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+  [ -f "$HOME/datasets/$DATASET/meta/info.json" ] ||
+    fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
       "$HOME/datasets/$DATASET" || exit 1
