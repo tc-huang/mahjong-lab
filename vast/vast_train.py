@@ -31,6 +31,7 @@ bounding it. State and logs go to outputs/vast/.
     uv run python vast/vast_train.py status | logs [N] | destroy
     uv run python vast/vast_train.py exec '<command>' < input
     uv run python vast/vast_train.py attach-key <public key file>
+    uv run python vast/vast_train.py --state A copy <dir> --to B <dest dir>
 
 --state NAME keeps an instance's state in outputs/vast/NAME.json, so
 several can run at once; instance.json by default.
@@ -45,7 +46,9 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -92,8 +95,13 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read() or b"{}")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(
+            f"{method} {path}: {e.code} {e.read().decode(errors='replace')[:500]}"
+        ) from e
 
 
 def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
@@ -369,7 +377,7 @@ def launch(args) -> None:
         args.disk,
         args.ram,
         args.cpus,
-        tuple(int(x) for x in args.min_driver.split(".")[:2]),
+        (int(args.min_driver.split(".")[0]), int(args.min_driver.split(".")[1])),
     )
     if not found:
         sys.exit("no offer passes the filters")
@@ -424,6 +432,62 @@ def launch(args) -> None:
             start_new_session=True,
         )
     bring_up(state, files, archive, args.hold)
+
+
+LISTING = "find . -type f -printf '%P %s\\n' | LC_ALL=C sort | md5sum"
+"""A directory's files and sizes, hashed, run in it."""
+
+
+def copy(src: dict, path: str, dst: dict, dest: str) -> None:
+    """Copy the directory path on the instance src to dest on dst, from one
+    to the other: the data crosses neither the Hub nor this machine, and
+    src reaches dst with a key made for the copy, deleted after it. Exits
+    unless both sides then list the same files and sizes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        key = Path(tmp) / "relay"
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "vast-relay", "-f", str(key)],
+            check=True,
+        )  # fmt: skip
+        attach(dst, key.with_suffix(".pub"))
+        ssh(
+            src,
+            "umask 077 && mkdir -p ~/.ssh && cat > ~/.ssh/relay",
+            data=key.read_bytes(),
+        )
+    to = (
+        f"ssh -i ~/.ssh/relay -p {dst['ssh_port']} -o StrictHostKeyChecking=no "
+        f"-o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20 "
+        f"root@{dst['ssh_host']}"
+    )
+    try:
+        # The key takes a moment to reach the instance.
+        for _ in range(12):
+            if ssh(src, f"{to} true", check=False).returncode == 0:
+                break
+            time.sleep(10)
+        else:
+            sys.exit("the source cannot reach the destination with the key")
+        start = time.time()
+        q, d = shlex.quote(path), shlex.quote(dest)
+        r = ssh(
+            src,
+            f"tar -C {q} -cf - . | {to} 'mkdir -p {d} && tar -xf - -C {d}'",
+            check=False,
+        )
+        print(
+            f"copied in {time.time() - start:.0f} s, exit {r.returncode}",
+            r.stderr.decode()[-500:],
+        )
+    finally:
+        ssh(src, "rm -f ~/.ssh/relay", check=False)
+    here = ssh(src, f"cd {q} && {LISTING}", check=False).stdout.decode().strip()
+    there = ssh(dst, f"cd {d} && {LISTING}", check=False).stdout.decode().strip()
+    files = ssh(dst, f"cd {d} && find . -type f | wc -l && du -sh .", check=False)
+    print("files, size there:", " ".join(files.stdout.decode().split()))
+    if r.returncode or not here or here != there:
+        sys.exit(f"the copy differs: {here} here, {there} there")
+    print("listings match")
 
 
 def finish(repo: str) -> None:
@@ -490,6 +554,10 @@ def main() -> None:
     p.add_argument("--id", type=int, help="the instance; the last launched by default")
     sub.add_parser("exec").add_argument("command")
     sub.add_parser("attach-key").add_argument("key", type=Path)
+    p = sub.add_parser("copy", help="a directory from this instance to another's")
+    p.add_argument("path")
+    p.add_argument("--to", required=True, metavar="STATE")
+    p.add_argument("dest")
     args = parser.parse_args()
     global STATE
     STATE = OUT / f"{args.state}.json"
@@ -527,6 +595,13 @@ def main() -> None:
         sys.exit(r.returncode)
     elif args.cmd == "attach-key":
         attach(load(), args.key)
+    elif args.cmd == "copy":
+        copy(
+            load(),
+            args.path,
+            json.loads((OUT / f"{args.to}.json").read_text()),
+            args.dest,
+        )
 
 
 if __name__ == "__main__":
