@@ -10,8 +10,8 @@ training is the same as on SkyPilot; SkyPilot's files are left alone.
 
 ## Setup
 
-- vast.ai's API key in `~/.config/vastai/vast_api_key` (where `vastai set
-api-key` writes it).
+- vast.ai's API key in `~/.config/vastai/vast_api_key`, where the vastai
+  CLI's `set api-key` writes it.
 - The SSH key is `~/.ssh/id_ed25519`, or `VAST_SSH_KEY`. Its public key is
   attached to each instance once it is created: the key registered on the
   account alone (SkyPilot's RSA key) was refused.

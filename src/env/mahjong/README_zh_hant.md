@@ -485,7 +485,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ### 托盤的懸停擾動
 
-`TrayPolicy(perturb=True)`，`record.py --task tray --perturb`、`run_tray.py --perturb`，預設關閉。照 Reach 的[懸停擾動](#懸停擾動)（DART），只推兩個懸停點：它們是固定的姿勢，手臂被推到哪裡，標籤都指回原位；中間的移動照時間切換，不推。
+`TrayPolicy(perturb=True)`，`record.py --task tray --perturb`、`run_tray.py --perturb`，預設關閉。用這種資料訓練的 pi0.5 在閉環時停在牌上方不往下夾（[pi0.5 DART 接著訓練](../../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)），新的資料改用下一節的[修正示範](#托盤的修正示範detour)；這裡保留，用來重現 `tc-huang/mahjong_v1_tray07_twos_dart`。照 Reach 的[懸停擾動](#懸停擾動)（DART），只推兩個懸停點：它們是固定的姿勢，手臂被推到哪裡，標籤都指回原位；中間的移動照時間切換，不推。
 
 學習的 policy 在閉環時的失敗是依據（[ACT 紀錄](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)、[pi0.5 紀錄](../../../experiments/mahjong/v1_pi05_tray07_twos_zh_hant.md)）：pi0.5 的夾取點離牌的中位數 15 到 20 mm，ACT 200K 沒夾起的回合差 10 到 14 mm；pi0.5 出發後主要照 state 把記住的軌跡接下去（離線檢查：接近途中換畫面，預測只跟著動 36 %，ACT 60 %）。推開手臂讓 state 不再對得上記住的軌跡，只有看畫面才知道牌在哪。
 
@@ -502,6 +502,32 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 - **標籤**：推動期間，`intended_actions` 是懸停姿勢，`actions` 是推動的目標，轉換器用前者。
 - **亂數**：推動從回合的 policy 亂數流 spawn 出的子流抽，同一個 seed 的其他規劃和不推時完全相同（`test_mahjong_tray_plan.py` 逐步比對）。
 - **驗證**：2026-10-12 本機 Docker（Newton，CPU），`run_tray.py --envs 4 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--perturb` 都通過，牌在手中的位置相同（x −6.3 到 −5.2 mm）；放進凹槽要在 PhysX 上驗收（Newton 上牌會穿過凹槽）。PhysX：2026-10-12 RunPod RTX PRO 4500，`run_tray.py --envs 16 --episodes 8 --start-offset-deg 5 --perturb`，目標擺滿整塊墊子，128/128 成功、沒有推動別張牌；成功花 8.1 到 14.3 s（不推時 6.9 到 9.6 s，最快的回合也多了 1.2 s，每回合都推過），抬升 35.5 到 39.6 mm，牌在手中對規劃的夾取點 x −3.9 到 −2.9 mm，和不推時相同。
+
+### 托盤的修正示範（detour）
+
+`TrayPolicy(detour=True)`，`record.py --task tray --detour`、`run_tray.py --detour`，預設關閉，不能和 `--perturb` 同時用。取代上一節的懸停擾動：那份資料訓練的 pi0.5 找得到牌，卻停在牌上方不往下夾，檢討見 [pi0.5 DART 接著訓練的推動資料的檢討](../../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md#推動資料的檢討)。由那次的失敗訂出四個要求：
+
+| 要求                                                                          | 懸停擾動違反的地方                 | 修正示範的做法                                                               |
+| ----------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
+| R1：任何姿勢停住的時間都不超過 policy 重新預測的間隔（10 步），除非夾爪正在動 | 懸停點停 1 到 4 s，長短看不出來    | 不停：繞路後一個動作回到懸停點、繼續往下；整個計畫裡沒有一段超過 10 步的停止 |
+| R2：每一步的標籤就是送給伺服機的目標                                          | 推動時標籤停在懸停姿勢，手臂卻在動 | 沒有外力推動，`intended` 等於 `taken`                                        |
+| R3：往下夾要能從懸停點附近的姿勢開始，不是只有一個精確姿勢                    | 每次下降都從同一個懸停姿勢開始     | 從偏離懸停點的姿勢出發，經過懸停點時仍在移動                                 |
+| R4：精確的部分要靠畫面，不能只靠關節狀態                                      | 沿固定軌跡，關節狀態就能決定下一步 | 偏離的方向和大小每回合隨機，要回到哪裡只有看牌在哪才知道                     |
+
+做法：
+
+| 項目       | 夾取前（`PICK_DETOUR_P`）                                                                        | 放牌前（`PLACE_DETOUR_P`）                                                |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 繞路的回合 | 70 %                                                                                             | 50 %                                                                      |
+| 偏離       | 照 `PICK_PUSHES`：水平半常態 σ 8 mm、最多 25 mm，往上 0 到 10 mm，wrist_roll σ 3°、最多 10°      | 照 `PLACE_PUSHES`：σ 4 mm、最多 10 mm，往上 0 到 5 mm，wrist_roll 最多 8° |
+| 動作       | 自由移動到偏離的姿勢，再以一個直線動作沿推動路線退回懸停點、接著沿手指方向下降到夾取點，中間不停 | 同左，接著放進凹槽                                                        |
+
+- **路線**：偏離的姿勢和路線就是推動的路線（`push_path`）：每 1 mm 解一次 IK，維持手指的傾斜角與夾爪橫跨牌的方向，都通過 `grasp.Clear`、在關節限制內、相鄰兩點不超過 2°，而且最低的碰撞體不比懸停時低，所以不會碰到任何牌。PhysX 上這些推動 128/128 成功、沒有推動別張牌。
+- **沒繞路的回合**和不加任何擾動時完全相同，最常見的仍是直接走到懸停點。
+- **亂數**：繞路從回合的 policy 亂數流 spawn 出的子流抽，同一個 seed 的其他規劃和不繞路時完全相同（`test_mahjong_tray_plan.py` 比對）。
+- **紀錄**：每個回合的 `plan/pick_detour` 記夾取前的偏離（x、y、z [m] 與 wrist_roll [rad]，沒繞路是 0），HDF5 的 `env_args` 記 `detour`。
+- **驗證**：本機 Docker（Newton，CPU）`test_mahjong_tray_plan.py` 15 個測試全過，包括 R1 到 R3 的檢查。`run_tray.py --envs 8 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--detour` 都通過：16/16 夾起、抬升 35.2 到 42.3 mm、牌在手中對規劃的夾取點 x −6.3 到 −5.2 mm，兩者相同；同一個回合（env 2 第 2 回合）兩者都在 transfer 時出事，是那個擺法在 Newton 上的問題（`outputs/v1_tray07/detour_check/`）。放進凹槽要在 PhysX 上驗收，待做。
+- **資料檢查**：錄好的資料用 `src/data/hover_dwell.py --check` 檢查每回合最長的停留（不算結尾），超過 10 幀就不合格。
 
 ### 托盤的驗收結果
 
@@ -1026,6 +1052,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 50   | 轉換改回 PNG，檢查影片長度                    | `isaaclab_to_lerobot.py` 的 `check_videos`                                                                                                                                                                                                             |
 | 51   | 分析托盤的評估                                | `tools/analyze_tray.py`（依進度與目標距離分類回合）、`tools/replay_tray.py`（在評估環境重播錄下的回合）、`src/grasp_probe.py`（policy 在訓練資料上的離線誤差）；`test_mahjong_tray_analyze.py`、`test_grasp_probe.py`                                  | uv pytest；`grasp_probe.py` 重算 ACT 200K 與先前相同                                                                                                                                                                            |
 | 52   | 托盤的懸停擾動                                | `scripted/perturbation.py` 的 `PushRanges`、`tray_policy.py` 的 `perturb`、`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--perturb`；`test_mahjong_tray_plan.py`、`test_mahjong_perturbation.py`                                                    | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--perturb` 都通過；PhysX：128/128                                                                                                                                 |
+| 53   | 托盤的修正示範                                | `tray_policy.py` 的 `detour`、`PICK_DETOUR_P`、`PLACE_DETOUR_P`，`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--detour`，`recording.py` 的 `pick_detour`；`test_mahjong_tray_plan.py`                                                              | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--detour` 都通過；PhysX 驗收待做                                                                                                                                  |
 
 `top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
 
