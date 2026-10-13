@@ -1,0 +1,82 @@
+import importlib.util
+import shlex
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture(scope="module")
+def vast():
+    spec = importlib.util.spec_from_file_location(
+        "vast_train", ROOT / "vast/vast_train.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def task(tmp_path):
+    path = tmp_path / "task.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "envs": {"POLICY": "pi05", "TRAIN_ARGS": "", "AMP": ""},
+                "secrets": {"HF_TOKEN": None},
+                "setup": "echo setup\n",
+                "run": 'echo "$POLICY $TRAIN_ARGS"\n',
+            }
+        )
+    )
+    return path
+
+
+def test_scripts_take_the_task_as_it_is(vast, task, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_x y")
+    files = vast.scripts(task, {"TRAIN_ARGS": "--steps=5 --a='b c'"})
+    assert files["setup.sh"] == "echo setup\n"
+    assert files["run.sh"] == 'echo "$POLICY $TRAIN_ARGS"\n'
+    script = files["env.sh"] + files["secrets.sh"] + files["run.sh"]
+    out = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=True
+    )
+    assert out.stdout == "pi05 --steps=5 --a='b c'\n"
+    assert files["secrets.sh"] == f"export HF_TOKEN={shlex.quote('hf_x y')}\n"
+    for name in ("env.sh", "secrets.sh", "setup.sh", "run.sh", "main.sh"):
+        subprocess.run(["bash", "-n"], input=files[name], text=True, check=True)
+
+
+def test_scripts_refuse_an_env_the_task_lacks(vast, task, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "x")
+    with pytest.raises(SystemExit):
+        vast.scripts(task, {"STATE_NOISE": "4"})
+
+
+def test_the_training_task_scripts(vast, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv("WANDB_API_KEY", "y")
+    files = vast.scripts(vast.TASK, {"STATE_NOISE_DEG": "4"})
+    task = yaml.safe_load(vast.TASK.read_text())
+    assert files["run.sh"] == task["run"]
+    assert "export STATE_NOISE_DEG=4\n" in files["env.sh"]
+
+
+def test_wandb_key_from_netrc(vast, monkeypatch, tmp_path):
+    (tmp_path / ".netrc").write_text(
+        "machine example.com login a password b\n"
+        "machine api.wandb.ai\n  login user\n  password key123\n"
+    )
+    monkeypatch.setattr(vast.Path, "home", lambda: tmp_path)
+    assert vast.from_netrc("api.wandb.ai") == "key123"
+    assert vast.from_netrc("absent.example") is None
+
+
+def test_driver_floor(vast):
+    assert vast.driver_ok("580.95.05")
+    assert vast.driver_ok("610.43.02")
+    assert not vast.driver_ok("570.172.08")
+    assert not vast.driver_ok(None)

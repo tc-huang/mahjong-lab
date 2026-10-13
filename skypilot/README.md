@@ -21,7 +21,8 @@ task tears its cluster down after it goes idle.
 
 Only RunPod works today. Some tasks also list vast.ai GPUs, but Vast does not
 work with SkyPilot 0.13, so those candidates fail and the launch fails over to
-RunPod; see [isaac](isaac/README.md#limits).
+RunPod; see [isaac](isaac/README.md#limits). A training task can run on vast.ai
+as it is without SkyPilot; see [vast](../vast/README.md).
 
 ## Training and dev boxes (root uv project)
 

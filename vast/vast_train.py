@@ -1,0 +1,416 @@
+"""Run a SkyPilot training task's setup and run on a vast.ai secure-cloud GPU
+through vast.ai's REST API, without SkyPilot.
+
+SkyPilot 0.13 cannot rent from vast.ai (README). This reads the task's
+envs, setup and run from its yaml as they are, by default
+skypilot/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
+as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
+change goes along. The yaml's secrets come from the shell, the
+repository's .env or, for WANDB_API_KEY, ~/.netrc, as skypilot/launch.sh
+takes them.
+
+Offers are filtered to one GPU in a verified data center (vast.ai's secure
+cloud), reliability 0.98 or more, a driver of 580.65 or later, and no more
+than MAX_DPH an hour. Each instance gets SSH_KEY attached as soon as it is
+created: the account's key alone was refused. A watchdog started with the
+instance destroys it after --max-hours whatever else happens. `finish`
+destroys it once the run has ended and its last checkpoint is on the Hub,
+and leaves a failed run's instance up for a look, the watchdog still
+bounding it. State and logs go to outputs/vast/.
+
+    uv run python vast/vast_train.py offers
+    uv run python vast/vast_train.py launch --commit <sha> --env KEY=VALUE ... [--yes]
+    uv run python vast/vast_train.py finish --repo <hub model repo>
+    uv run python vast/vast_train.py status | logs [N] | destroy
+
+launch without --yes only prints the offer it would rent and writes the
+scripts it would run to outputs/vast/preview_*, secrets left out.
+"""
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import yaml
+
+API = "https://console.vast.ai/api/v0"
+REPO = Path(__file__).resolve().parents[1]
+TASK = REPO / "skypilot/train_pi05.yaml"
+OUT = REPO / "outputs/vast"
+STATE = OUT / "instance.json"
+API_KEY = Path.home() / ".config/vastai/vast_api_key"
+SSH_KEY = Path(os.environ.get("VAST_SSH_KEY", Path.home() / ".ssh/id_ed25519"))
+IMAGE = "vastai/base-image:cuda-12.8.1-auto"
+DISK_GB = 220
+"""pi0.5's base checkpoint, the dataset, the environment and two
+checkpoints of 42 GB each."""
+GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
+"""96 GB: pi0.5 in float32 with fused AdamW peaks at 81 GB."""
+MAX_DPH = 2.1
+MIN_DRIVER = (580, 65)
+BOOT_MINUTES = 30
+
+
+def api(method: str, path: str, body: dict | None = None, query: dict | None = None):
+    url = f"{API}{path}"
+    if query:
+        url += "?" + urllib.parse.urlencode(
+            {k: json.dumps(v) for k, v in query.items()}
+        )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode() if body is not None else None,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {API_KEY.read_text().strip()}",
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def driver_ok(version: str | None) -> bool:
+    try:
+        major, minor = (int(x) for x in (version or "0.0").split(".")[:2])
+    except ValueError:
+        return False
+    return (major, minor) >= MIN_DRIVER
+
+
+def offers() -> list[dict]:
+    q = {
+        "gpu_name": {"in": GPUS},
+        "num_gpus": {"eq": 1},
+        "datacenter": {"eq": True},
+        "verified": {"eq": True},
+        "rentable": {"eq": True},
+        "rented": {"eq": False},
+        "reliability2": {"gte": 0.98},
+        "disk_space": {"gte": DISK_GB},
+        "cpu_ram": {"gte": 64 * 1024},
+        "inet_down": {"gte": 1000},
+        "dph_total": {"lte": MAX_DPH},
+        "order": [["dph_total", "asc"]],
+        "type": "on-demand",
+        "limit": 20,
+    }
+    found = api("GET", "/bundles/", query={"q": q}).get("offers", [])
+    return [o for o in found if driver_ok(o.get("driver_version"))]
+
+
+def describe(o: dict) -> str:
+    storage_h = DISK_GB * o.get("storage_cost", 0) / 730
+    return (
+        f"{o['id']} {o['gpu_name']} ${o['dph_total']:.3f}/h + disk ${storage_h:.3f}/h, "
+        f"driver {o.get('driver_version')}, rel {o.get('reliability2', 0):.3f}, "
+        f"up ${o.get('inet_up_cost', 0):.4f}/GB down ${o.get('inet_down_cost', 0):.4f}/GB, "
+        f"{o.get('cpu_cores_effective')} cpu, {o.get('cpu_ram', 0) / 1024:.0f} GB, "
+        f"{o.get('geolocation')}"
+    )
+
+
+def from_netrc(machine: str) -> str | None:
+    netrc = Path.home() / ".netrc"
+    if not netrc.exists():
+        return None
+    words = netrc.read_text().split()
+    for i, word in enumerate(words[:-1]):
+        if word == "machine" and words[i + 1] == machine:
+            rest = words[i + 2 :]
+            if "password" in rest[:-1]:
+                return rest[rest.index("password") + 1]
+            return None
+    return None
+
+
+def secrets(names: list[str]) -> dict[str, str]:
+    """Each of names from the shell, else the repository's .env, else, for
+    WANDB_API_KEY, ~/.netrc."""
+    dotenv = {}
+    env_file = REPO / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                dotenv[k.strip()] = v.strip().strip("'\"")
+    out = {}
+    for name in names:
+        value = os.environ.get(name) or dotenv.get(name)
+        if not value and name == "WANDB_API_KEY":
+            value = from_netrc("api.wandb.ai")
+        if not value:
+            sys.exit(f"the task needs {name}: export it or add it to .env")
+        out[name] = value
+    return out
+
+
+MAIN_SH = """#!/bin/bash
+# setup, then run, as SkyPilot runs them: each in its own bash, from
+# ~/sky_workdir, with the task's envs and secrets.
+source ~/env.sh
+source ~/secrets.sh
+command -v sudo >/dev/null || { printf '#!/bin/sh\\nexec "$@"\\n' > /usr/local/bin/sudo; chmod +x /usr/local/bin/sudo; }
+command -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl; }
+cd ~/sky_workdir
+echo "[vast] setup $(date -u +%H:%M:%S)"
+bash ~/setup.sh
+rc=$?
+if [ "$rc" = 0 ]; then
+  echo "[vast] run $(date -u +%H:%M:%S)"
+  bash ~/run.sh
+  rc=$?
+fi
+echo "[vast] done with $rc $(date -u +%H:%M:%S)"
+echo "$rc" > ~/DONE
+"""
+
+
+def scripts(task_path: Path, overrides: dict[str, str]) -> dict[str, str]:
+    """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
+    main.sh; overrides set the task's envs, as sky launch --env does."""
+    task = yaml.safe_load(task_path.read_text())
+    envs = {k: str(v) for k, v in (task.get("envs") or {}).items()}
+    unknown = set(overrides) - set(envs)
+    if unknown:
+        sys.exit(f"not envs of {task_path.name}: {sorted(unknown)}")
+    envs.update(overrides)
+    found = secrets(list((task.get("secrets") or {}).keys()))
+    return {
+        "env.sh": "".join(f"export {k}={shlex.quote(v)}\n" for k, v in envs.items()),
+        "secrets.sh": "".join(
+            f"export {k}={shlex.quote(v)}\n" for k, v in found.items()
+        ),
+        "setup.sh": task["setup"],
+        "run.sh": task["run"],
+        "main.sh": MAIN_SH,
+    }
+
+
+def save(state: dict) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(state, indent=2))
+
+
+def load() -> dict:
+    return json.loads(STATE.read_text())
+
+
+def instance(iid: int) -> dict:
+    """The instance's fields from the account's list, empty once it is gone."""
+    for item in api("GET", "/instances/").get("instances", []):
+        if item.get("id") == iid:
+            return item
+    return {}
+
+
+def ssh(state: dict, command: str, data: bytes | None = None, check: bool = True):
+    args = [
+        "ssh", "-i", str(SSH_KEY), "-o", "IdentitiesOnly=yes",
+        "-p", str(state["ssh_port"]),
+        "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+        "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=20",
+        f"root@{state['ssh_host']}", command,
+    ]  # fmt: skip
+    return subprocess.run(args, input=data, check=check, capture_output=True)
+
+
+def destroy(state: dict) -> None:
+    print(time.strftime("%H:%M:%S"), api("DELETE", f"/instances/{state['id']}/"))
+
+
+def hub_has_weights(repo: str, revision: str) -> bool:
+    from huggingface_hub import HfApi
+    from huggingface_hub.errors import HfHubHTTPError
+
+    try:
+        return "model.safetensors" in HfApi().list_repo_files(repo, revision=revision)
+    except HfHubHTTPError:
+        return False
+
+
+def bring_up(state: dict, files: dict[str, str], archive: bytes) -> None:
+    """Attach SSH_KEY, wait for ssh, upload the code and scripts and start
+    main.sh in the background."""
+    deadline = state["created"] + BOOT_MINUTES * 60
+    while time.time() < deadline:
+        info = instance(state["id"])
+        status = info.get("actual_status")
+        if info and not state.get("key_attached"):
+            pub = SSH_KEY.with_suffix(".pub").read_text().strip()
+            reply = api("POST", f"/instances/{state['id']}/ssh/", {"ssh_key": pub})
+            print(reply.get("msg"))
+            state["key_attached"] = True
+            save(state)
+        if status == "running" and info.get("ssh_host"):
+            state.update(ssh_host=info["ssh_host"], ssh_port=info["ssh_port"])
+            save(state)
+            if ssh(state, "true", check=False).returncode == 0:
+                break
+        print(
+            f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:80]}"
+        )
+        time.sleep(20)
+    else:
+        destroy(state)
+        sys.exit(f"no ssh after {BOOT_MINUTES} minutes; destroyed")
+    print(
+        f"{time.strftime('%H:%M:%S')} ssh up: {state['ssh_host']}:{state['ssh_port']}"
+    )
+    ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
+    for name, text in files.items():
+        ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
+    ssh(
+        state,
+        "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &",
+    )
+    print(f"{time.strftime('%H:%M:%S')} started; logs: vast_train.py logs")
+
+
+def launch(args) -> None:
+    files = scripts(args.task, dict(e.split("=", 1) for e in args.env))
+    archive = subprocess.run(
+        ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],
+        check=True,
+        capture_output=True,
+    ).stdout
+    if args.resume:
+        state = load()
+        print(f"resuming instance {state['id']} with {args.commit}")
+        bring_up(state, files, archive)
+        return
+    found = offers()
+    if not found:
+        sys.exit("no offer passes the filters")
+    chosen = (
+        next((o for o in found if o["id"] == args.offer), None)
+        if args.offer
+        else found[0]
+    )
+    if chosen is None:
+        sys.exit(
+            f"offer {args.offer} is gone; offers now:\n"
+            + "\n".join(map(describe, found))
+        )
+    print("offer:", describe(chosen))
+    if not args.yes:
+        OUT.mkdir(parents=True, exist_ok=True)
+        for name, text in files.items():
+            if name != "secrets.sh":
+                (OUT / f"preview_{name}").write_text(text)
+        print(f"dry run: scripts in {OUT}/preview_*; pass --yes to rent it")
+        return
+    body = {"client_id": "me", "image": IMAGE, "disk": DISK_GB, "runtype": "ssh"}
+    made = api("PUT", f"/asks/{chosen['id']}/", {**body, "label": args.label})
+    if not made.get("success"):
+        sys.exit(f"create failed: {made}")
+    state = {"id": made["new_contract"], "created": time.time(), "label": args.label}
+    save(state)
+    print(f"instance {state['id']} created")
+    with open(OUT / "watchdog.log", "a") as log:
+        subprocess.Popen(
+            [
+                sys.executable,
+                __file__,
+                "destroy",
+                "--id",
+                str(state["id"]),
+                "--after",
+                str(args.max_hours * 3600),
+            ],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    bring_up(state, files, archive)
+
+
+def finish(repo: str) -> None:
+    """Wait for main.sh to end; destroy the instance once repo's main holds
+    the weights, and leave a failed run's instance up for a look."""
+    state = load()
+    while True:
+        r = ssh(state, "cat ~/DONE 2>/dev/null", check=False)
+        rc = r.stdout.decode().strip()
+        if r.returncode == 0 and rc:
+            break
+        if not instance(state["id"]):
+            print(time.strftime("%H:%M:%S"), "instance gone")
+            return
+        time.sleep(60)
+    print(time.strftime("%H:%M:%S"), f"run ended with {rc}")
+    (OUT / "train_tail.log").write_bytes(
+        ssh(state, "tail -c 5000 ~/train.log", check=False).stdout
+    )
+    if rc != "0":
+        print("left up for a look; the watchdog still destroys it")
+        return
+    for _ in range(10):
+        if hub_has_weights(repo, "main"):
+            print(time.strftime("%H:%M:%S"), f"{repo} main has the weights")
+            destroy(state)
+            return
+        time.sleep(30)
+    print(f"{repo} main has no weights after 5 minutes; left up for a look")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run a training task on vast.ai.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("offers")
+    p = sub.add_parser("launch")
+    p.add_argument("--commit", required=True)
+    p.add_argument("--task", type=Path, default=TASK)
+    p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
+    p.add_argument("--offer", type=int)
+    p.add_argument("--label", default="pi05-train")
+    p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--resume", action="store_true", help="the instance already rented")
+    p = sub.add_parser("finish")
+    p.add_argument("--repo", required=True)
+    sub.add_parser("status")
+    p = sub.add_parser("logs")
+    p.add_argument("lines", nargs="?", type=int, default=30)
+    p = sub.add_parser("destroy")
+    p.add_argument("--after", type=float, default=0, metavar="SECONDS")
+    p.add_argument("--id", type=int, help="the instance; the last launched by default")
+    args = parser.parse_args()
+    if args.cmd == "offers":
+        for o in offers():
+            print(describe(o))
+    elif args.cmd == "launch":
+        launch(args)
+    elif args.cmd == "finish":
+        finish(args.repo)
+    elif args.cmd == "status":
+        state = load()
+        info = instance(state["id"])
+        hours = (time.time() - state["created"]) / 3600
+        print(state["id"], info.get("actual_status"), f"up {hours:.2f} h")
+        if state.get("ssh_host"):
+            tail = "cat ~/DONE 2>/dev/null; tail -c 400 ~/train.log | tr '\\r' '\\n' | tail -3"
+            print(ssh(state, tail, check=False).stdout.decode(errors="replace"))
+    elif args.cmd == "logs":
+        tail = f"tail -c 200000 ~/train.log | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n {args.lines}"
+        print(ssh(load(), tail, check=False).stdout.decode(errors="replace"))
+    elif args.cmd == "destroy":
+        if args.after:
+            time.sleep(args.after)
+            print(time.strftime("%H:%M:%S"), "watchdog: time is up")
+        state = {"id": args.id} if args.id else load()
+        if args.after and not instance(state["id"]):
+            print(f"{state['id']} already gone")
+            return
+        destroy(state)
+
+
+if __name__ == "__main__":
+    main()
