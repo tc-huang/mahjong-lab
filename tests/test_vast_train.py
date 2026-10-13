@@ -104,3 +104,22 @@ def test_lab_task_image_and_registry(vast, monkeypatch):
     assert "SKYPILOT_DOCKER" not in files["secrets.sh"] + files["env.sh"]
     assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
     assert vast.image(vast.TASK) == (vast.IMAGE, None)
+
+
+def test_extra_secret_and_run_envs(vast, task, monkeypatch, tmp_path):
+    monkeypatch.setattr(vast, "REPO", tmp_path)
+    monkeypatch.setenv("HF_TOKEN_ONE_REPO", "hf_scoped")
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    run = tmp_path / "run.sh"
+    run.write_text("echo $HUB_DATASET\n")
+    files = vast.scripts(
+        task,
+        {"HUB_DATASET": "u/d"},
+        left_out=("HF_TOKEN",),
+        run=run,
+        extra={"HF_TOKEN": "HF_TOKEN_ONE_REPO"},
+    )
+    assert files["secrets.sh"] == "export HF_TOKEN=hf_scoped\n"
+    assert "export HUB_DATASET=u/d\n" in files["env.sh"]
+    with pytest.raises(SystemExit):
+        vast.scripts(task, {"HUB_DATASET": "u/d"}, left_out=("HF_TOKEN",))

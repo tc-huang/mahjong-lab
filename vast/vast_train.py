@@ -217,15 +217,18 @@ def scripts(
     overrides: dict[str, str],
     left_out: tuple[str, ...] = (),
     run: Path | None = None,
+    extra: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
-    main.sh; overrides set the task's envs, as sky launch --env does. The
-    secrets in left_out, and the registry's, are not written; run replaces
-    the task's run."""
+    main.sh; overrides set the task's envs, as sky launch --env does, and,
+    with run, which replaces the task's run, envs of run's own too. The
+    secrets in left_out, and the registry's, are not written. extra maps a
+    secret to export to the shell or .env name its value is read from, e.g.
+    a token that can write only one repository."""
     task = yaml.safe_load(task_path.read_text())
     envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
     unknown = set(overrides) - set(envs)
-    if unknown:
+    if unknown and run is None:
         sys.exit(f"not envs of {task_path.name}: {sorted(unknown)}")
     envs.update(overrides)
     declared = task.get("secrets") or {}
@@ -236,6 +239,8 @@ def scripts(
         k: v for k, v in declared.items() if k not in left_out and k not in REGISTRY
     }
     found = secrets(wanted)
+    for name, source in (extra or {}).items():
+        found[name] = secrets({source: None})[source]
     return {
         "env.sh": "".join(f"export {k}={shlex.quote(v)}\n" for k, v in envs.items()),
         "secrets.sh": "".join(
@@ -359,6 +364,7 @@ def launch(args) -> None:
         dict(e.split("=", 1) for e in args.env),
         tuple(args.no_secret),
         args.run,
+        dict(e.split("=", 1) for e in args.secret),
     )
     archive = subprocess.run(
         ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],
@@ -533,6 +539,13 @@ def main() -> None:
     p.add_argument("--cpus", type=int, default=8)
     p.add_argument("--min-driver", default="580.65")
     p.add_argument("--no-secret", action="append", default=[], metavar="NAME")
+    p.add_argument(
+        "--secret",
+        action="append",
+        default=[],
+        metavar="NAME=SOURCE",
+        help="export NAME with the value of SOURCE from the shell or .env",
+    )
     p.add_argument("--run", type=Path, help="a script to run in place of the task's")
     p.add_argument("--hold", action="store_true", help="upload, start nothing")
     p.add_argument("--image", help="a public image in place of the task's")

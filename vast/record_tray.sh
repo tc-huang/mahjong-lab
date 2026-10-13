@@ -2,14 +2,19 @@
 #
 # A run for skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
 # tray policy's PhysX acceptance, then src/env/mahjong/tools/record.py with
-# the arguments in CMD, then hover_dwell.py's check of the dataset. Exits 3
-# if the acceptance fails, before anything is recorded: 128 episodes, at
-# least ACCEPT_MIN of them successes and none pushing a tile. A rerun
-# skips a passed acceptance and resumes the recording, as record.py does.
+# the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
+# and vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
+# the push there, with ~/card.md as its card if present, so the recording
+# does not live only on the instance. Exits 3 if the acceptance fails,
+# before anything is recorded (128 episodes, at least ACCEPT_MIN of them
+# successes and none pushing a tile), 4 or 5 if a check fails and 6 if the
+# push does; nothing is pushed unless the checks pass. A rerun skips a
+# passed acceptance and resumes the recording, as record.py does.
 #
 #   vast_train.py --state rec launch --task skypilot/isaaclab/lab.yaml \
 #     --run vast/record_tray.sh --env ACCEPT_EULA=Y \
-#     --env CMD="--task tray --faces twos --detour ... --root dataset/<name>"
+#     --env CMD="--task tray --faces twos --detour ... --root dataset/<name>" \
+#     --env HUB_DATASET=<user>/<repo> --secret HF_TOKEN=<scoped token's name>
 
 set -uo pipefail
 export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
@@ -52,7 +57,21 @@ rc="${PIPESTATUS[0]}"
 echo "[rec] record exited ${rc} $(date -u +%T)"
 ((rc == 0)) || exit "${rc}"
 
-root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")"
+root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
+episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
 echo "[rec] check ${root}"
-~/.local/bin/uv run --frozen --no-dev python src/data/hover_dwell.py \
-  "${root}/tray07_twos" --check
+~/.local/bin/uv run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
+  --check || exit 4
+~/.local/bin/uv run --frozen --no-dev python vast/check_dataset.py "${root}" \
+  "${episodes}" >~/check_dataset.log 2>&1
+rc=$?
+grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
+((rc == 0)) || exit 5
+if [[ -n "${HUB_DATASET:-}" ]]; then
+  echo "[rec] push ${root} to ${HUB_DATASET} $(date -u +%T)"
+  card=()
+  [[ -f ~/card.md ]] && card=(--description_file ~/card.md)
+  ~/.local/bin/uv run --frozen --no-dev python src/data/push_to_hub.py "${root}" \
+    "${HUB_DATASET}" "${card[@]}" || exit 6
+  echo "[rec] pushed $(date -u +%T)"
+fi
