@@ -27,7 +27,12 @@ uv run python vast/vast_train.py launch --commit <sha> \
 uv run python vast/vast_train.py launch --commit <sha> --env ... --yes   # rents it and starts
 uv run python vast/vast_train.py finish --repo <Hub model repo>          # waits, checks the push, destroys
 uv run python vast/vast_train.py status | logs [N] | destroy
+uv run python vast/vast_train.py exec '<command>' < input
+uv run python vast/vast_train.py --state rec copy <dir> --to train <dest dir>
 ```
+
+`--state NAME` keeps an instance's state in `outputs/vast/NAME.json`, so a
+recording and a training instance can run at once.
 
 - `--env` sets the task's `envs` as `sky launch --env` does, and refuses a
   key the task lacks.
@@ -44,3 +49,30 @@ uv run python vast/vast_train.py status | logs [N] | destroy
   setup then takes seconds.
 - State, the watchdog's log and the end of the training log go to
   `outputs/vast/`.
+
+## Community hosts
+
+`--community` drops the data center and verification filters: hosts run by
+individuals cost about half as much, but whoever runs one can read what the
+instance holds. Nothing secret goes to them:
+
+- `--no-secret NAME` leaves a task's secret out; the training task then
+  needs `HUB_REPO=` (no pushes), `--wandb.enable=false` in `TRAIN_ARGS` and a
+  public base checkpoint. PaliGemma's tokenizer, gated, loads from the Hub
+  cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
+  over (5 MB).
+- `--image nvcr.io/nvidia/isaac-lab:3.0.0-rc1` runs
+  `skypilot/isaaclab/lab.yaml` on NVIDIA's public image instead of the
+  private copy, which needs the registry token. vast.ai's SSH mode replaces
+  the image's entrypoint and logs in as root, and with
+  `NVIDIA_DRIVER_CAPABILITIES=all` the host exposes the NVIDIA graphics and
+  Vulkan libraries Isaac Sim renders with.
+- `--run vast/record_tray.sh` records instead of the task's run: the tray
+  policy's PhysX acceptance first, the recording only if it passes, then
+  `hover_dwell.py --check`.
+- `copy` moves the dataset from the recording instance to the training one,
+  held with `--hold` until it arrives, over SSH with a key made for the
+  copy, and compares both sides' files and sizes. The training task uses a
+  dataset already in `~/datasets/$DATASET` instead of downloading it.
+- Rank offers by what the whole run costs: some hosts charge $0.016 per GB
+  downloaded, and Isaac Lab's image and Isaac Sim come to about 50 GB.
