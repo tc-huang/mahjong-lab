@@ -6,7 +6,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from data.hover_dwell import KEEP_FRAMES, OUTPUT, descents, dwell_anchors, write
+from data.hover_dwell import (
+    KEEP_FRAMES,
+    OUTPUT,
+    check,
+    descents,
+    dwell_anchors,
+    longest_hold,
+    write,
+)
 
 OPEN, SHUT, RELEASE = 50.0, 0.0, 20.0
 
@@ -142,3 +150,30 @@ def test_sampler_maps_kept_frames_to_the_selected_episodes(train_amp):
         [0, 4], [4, 8], episode_indices_to_use=[1], absolute_to_relative_idx=relative
     )
     assert list(sampler) == [0, 2, 3]
+
+
+def test_longest_hold_leaves_out_the_rest_at_the_end():
+    _, actions, _ = episode()
+    # The approach ends on the hover, held 30 frames more; the release's
+    # last pose rests to the end.
+    assert longest_hold(actions) == 30
+    moving = np.column_stack([np.arange(50.0), np.zeros((50, 5))])
+    resting = np.concatenate([moving, np.repeat(moving[-1:], 40, axis=0)])
+    assert longest_hold(resting) == 0
+
+
+def test_check_reports_the_episodes_that_hold_too_long(tmp_path):
+    _, actions, _ = episode()
+    moving = np.column_stack([np.arange(60.0), np.zeros((60, 5))]).astype(np.float32)
+    data = tmp_path / "data" / "chunk-000"
+    data.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "episode_index": np.repeat([0, 1], [len(actions), len(moving)]),
+            "frame_index": np.r_[np.arange(len(actions)), np.arange(len(moving))],
+            "action": list(np.concatenate([actions, moving])),
+        }
+    ).to_parquet(data / "file-000.parquet")
+    found = check(tmp_path, limit=10)
+    assert found["episodes"] == 2 and found["max"] == 30
+    assert found["over"] == [0]
