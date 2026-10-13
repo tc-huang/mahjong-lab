@@ -18,6 +18,16 @@ AdamWConfig has no such option, so its build is replaced here.
 DROP_ANCHORS, a JSON list of frame indices (src/data/hover_dwell.py),
 leaves those frames out of the frames lerobot-train samples a chunk from;
 they still fill the chunks of the frames before them.
+
+STATE_NOISE_DEG adds, to each training sample's observation.state, normal
+noise of that standard deviation on the arm's joints, in the dataset's
+degrees; the gripper, the actions and the evaluation split stay as they
+are. pi0.5 trained on the pushed tray07_twos data went down only from the
+exact hover pose its state matched, held over the tile a few degrees off
+it, and changed nothing with either camera blacked out
+(experiments/mahjong): with the state blurred, where the tile lies has to
+come from the cameras. The noise is drawn in the DataLoader's workers,
+which fork on Linux; a spawned worker could not pickle the dataset's class.
 """
 
 import json
@@ -67,6 +77,38 @@ def dropping_sampler(dropped: set[int]) -> type[EpisodeAwareSampler]:
     return Sampler
 
 
+ARM_JOINTS = 5
+"""The state's joints but the last, the gripper."""
+
+
+def with_state_noise(dataset, sigma: float, joints: int = ARM_JOINTS):
+    """dataset, its items' observation.state the first joints moved by
+    normal noise of standard deviation sigma each time they are read."""
+    base = type(dataset)
+
+    def getitem(self, idx):
+        item = base.__getitem__(self, idx)
+        if isinstance(item, dict) and "observation.state" in item:
+            state = item["observation.state"].clone()
+            state[..., :joints] += sigma * torch.randn_like(state[..., :joints])
+            item["observation.state"] = state
+        return item
+
+    dataset.__class__ = type(base.__name__, (base,), {"__getitem__": getitem})
+    return dataset
+
+
+def noisy_train_split(make, sigma: float):
+    """make_train_eval_datasets, the train split's state noisy."""
+
+    def wrapped(cfg):
+        train_set, eval_set = make(cfg)
+        print(f"State noise {sigma} deg on the arm's joints", flush=True)
+        return with_state_noise(train_set, sigma), eval_set
+
+    return wrapped
+
+
 def build_adamw(self: AdamWConfig, params) -> torch.optim.Optimizer:
     """AdamWConfig.build, fused on CUDA."""
     kwargs = asdict(self)
@@ -83,6 +125,11 @@ def main() -> None:
         with open(os.environ["DROP_ANCHORS"]) as f:
             dropped = set(json.load(f))
         lerobot_train.EpisodeAwareSampler = dropping_sampler(dropped)  # type: ignore[misc]
+    if os.environ.get("STATE_NOISE_DEG"):
+        lerobot_train.make_train_eval_datasets = noisy_train_split(
+            lerobot_train.make_train_eval_datasets,
+            float(os.environ["STATE_NOISE_DEG"]),
+        )
     accelerator = Accelerator(
         step_scheduler_with_optimizer=False,
         mixed_precision="bf16",

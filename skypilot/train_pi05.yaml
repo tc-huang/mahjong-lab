@@ -39,6 +39,10 @@
 # scripts/lerobot_train_amp.py. HOVER_DWELL_ARGS goes to hover_dwell.py,
 # e.g. "--whole-hover --keep 15".
 #
+# STATE_NOISE_DEG, e.g. 4, adds normal noise of that standard deviation in
+# degrees to each training sample's arm joint states, so the policy cannot
+# go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
+#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
@@ -76,6 +80,7 @@ envs:
   GLOBAL_QUANTILES: "0"
   DROP_HOVER_DWELL: "0"
   HOVER_DWELL_ARGS: ""
+  STATE_NOISE_DEG: ""
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
 
@@ -163,6 +168,9 @@ run: |
   fi
   if [ "$DROP_HOVER_DWELL" = 1 ]; then
     crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
+  fi
+  if [ -n "$STATE_NOISE_DEG" ]; then
+    crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."
   fi
   cat > "$card" <<EOF
   ---
