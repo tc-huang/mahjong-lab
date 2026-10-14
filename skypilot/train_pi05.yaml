@@ -43,7 +43,8 @@
 #
 # SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as its two overlapping halves,
 # each its own 224 x 224 image shrunk with antialiasing, so a tile spans
-# about 1.6 times the pixels (src/env/lightbox/split_camera.py): setup puts
+# about 1.6 times the pixels, and gripper_cam shrunk with antialiasing too
+# (src/env/lightbox/split_camera.py): setup puts
 # the step into the base checkpoint's preprocessor and the new image into
 # its config; the checkpoints carry both, so lerobot-eval splits alike. A
 # base checkpoint that already splits is left as it is.
@@ -184,7 +185,7 @@ run: |
     crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
   fi
   if [ "$SPLIT_FRONT_CAM" = 1 ]; then
-    crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224 (src/env/lightbox/split_camera.py).'
+    crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224, and shrinks `observation.images.gripper_cam` with antialiasing (src/env/lightbox/split_camera.py).'
   fi
   if [ -n "$STATE_NOISE_DEG" ]; then
     crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."

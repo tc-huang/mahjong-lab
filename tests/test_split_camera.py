@@ -12,6 +12,7 @@ from torchvision.transforms.v2 import functional as F
 from env.lightbox.split_camera import (
     FRONT,
     NAME,
+    PADDED,
     SIZE,
     SPLITS,
     SplitCameraProcessorStep,
@@ -47,6 +48,33 @@ def test_each_half_is_its_crop_shrunk_with_antialiasing():
     assert out[GRIPPER] is obs[GRIPPER]
 
 
+def test_a_padded_image_fits_as_pi05_resizes_it_but_antialiased():
+    from lerobot.policies.common.vla_utils import resize_with_pad_torch
+
+    obs = frames()
+    out = SplitCameraProcessorStep(padded=[GRIPPER]).observation(obs)
+    assert out[GRIPPER].shape == (2, 3, *SIZE)
+    # pi0.5's own resize: 640 x 480 to 224 x 168, 28 rows of black above
+    # and below; the same rows here, the picture between them antialiased.
+    theirs = resize_with_pad_torch(obs[GRIPPER], *SIZE)
+    assert torch.equal(theirs[..., :28, :] == 0, out[GRIPPER][..., :28, :] == 0)
+    assert out[GRIPPER][..., :28, :].abs().max() == 0
+    assert out[GRIPPER][..., 196:, :].abs().max() == 0
+    torch.testing.assert_close(
+        out[GRIPPER][..., 28:196, :],
+        F.resize(obs[GRIPPER], [168, 224], antialias=True).clamp(0.0, 1.0),
+    )
+    # A 224 x 224 image skips pi0.5's resize.
+    assert out[GRIPPER].shape[-2:] == tuple(SIZE)
+
+
+def test_a_step_without_padded_leaves_the_gripper_camera():
+    config = SplitCameraProcessorStep().get_config()
+    config.pop("padded")
+    obs = frames()
+    assert SplitCameraProcessorStep(**config).observation(obs)[GRIPPER] is obs[GRIPPER]
+
+
 def test_an_observation_without_the_camera_passes_untouched():
     obs = {GRIPPER: torch.rand(1, 3, 480, 640)}
     assert SplitCameraProcessorStep().observation(obs) is obs
@@ -68,6 +96,10 @@ def test_the_features_gain_the_new_image():
     observed = out[PipelineFeatureType.OBSERVATION]
     assert observed[RIGHT].shape == (3, *SIZE) and observed[FRONT].shape == (3, *SIZE)
     assert observed[GRIPPER].shape == (3, 480, 640)
+    padded = SplitCameraProcessorStep(padded=[GRIPPER]).transform_features(
+        {PipelineFeatureType.OBSERVATION: {FRONT: visual, GRIPPER: visual}}
+    )
+    assert padded[PipelineFeatureType.OBSERVATION][GRIPPER].shape == (3, *SIZE)
 
 
 def checkpoint(tmp_path):
@@ -118,3 +150,4 @@ def test_editing_a_checkpoint_adds_the_step_and_the_image_once(tmp_path):
         "to_batch_processor",
     ]
     assert json.loads(second[0])["input_features"][RIGHT]["shape"] == [3, *SIZE]
+    assert steps[1]["config"]["padded"] == PADDED == [GRIPPER]
