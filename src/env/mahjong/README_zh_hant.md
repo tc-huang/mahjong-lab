@@ -529,6 +529,22 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 - **驗證**：本機 Docker（Newton，CPU）`test_mahjong_tray_plan.py` 15 個測試全過，包括 R1 到 R3 的檢查。`run_tray.py --envs 8 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--detour` 都通過：16/16 夾起、抬升 35.2 到 42.3 mm、牌在手中對規劃的夾取點 x −6.3 到 −5.2 mm，兩者相同；同一個回合（env 2 第 2 回合）兩者都在 transfer 時出事，是那個擺法在 Newton 上的問題（`outputs/v1_tray07/detour_check/`）。放進凹槽要在 PhysX 上驗收，待做。
 - **資料檢查**：錄好的資料用 `src/data/hover_dwell.py --check` 檢查每回合最長的停留（不算結尾），超過 10 幀就不合格。
 
+### 托盤的 DAgger（模擬）
+
+`python -m env.mahjong.tools.dagger`：像 `serve.py` 一樣把托盤 task 交給 lerobot-eval 跑學習的 policy，遇到下面三種情況時改由 scripted policy 接手做完；回合成功的話，只錄接手之後的段落（HG-DAgger 的做法：只收專家介入的部分，不替 learner 走過的每一步都標專家動作，那樣每一步都要重新規劃）。依據是 [pi0.5 續練到 30K](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md) 的失敗分析：碰牌幾乎都是夾錯牌，夾起後的逾時大多是牌斜卡在槽緣；scripted 示範從來沒示範過「走錯了怎麼改」。
+
+| 規則（`dagger.py`） | 條件                                                                                                                                 | 依據                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `wrong_tile`        | 還沒夾起；夾取點最近的牌不是目標，橫向離它中心 15 mm 內（半個牌長）、高度在它中心上方 30 mm 內                                       | 手指尖約在中心上方 9 mm 碰到牌面；夾取從沿手指 40 mm 的懸停點下來，30 mm 時還沒碰到 |
+| `stall`             | 第 270 步（9 s）還沒夾起                                                                                                             | scripted 夾取加放牌在 PhysX 上花 6.9 到 9.6 s，再加 1 s 停留，回合上限 20 s         |
+| `misplace`          | 牌夾起、在手中，牌中心橫向離槽中心 30 mm 內，牌最低的角已低於托盤頂面上方 5 mm，而且牌的投影不在槽的輪廓內（照這樣放下會架在槽緣上） | 30K 夾起後逾時的 12 回合有 11 回合斜卡在槽緣                                        |
+
+- **接手的規劃**（`scripted/takeover.py`，`TrayPolicy` 的子類別）：先往上抬，夾取點（放牌時是手中牌的中心）升到懸停點的高度；維持當下手指的傾斜角與夾爪的方向直直往上（`push_path`），做不到時（例如手指往內傾，`push_path` 的傾斜只往外）改解正上方最近的 IK 姿勢，以關節空間的短距離移動上去。抬起之後就是 `TrayPolicy.reset`（夾取）或 `TrayPolicy.place`（放牌）從那個姿勢的規劃，逐步和原本的規劃相同（`test_mahjong_tray_takeover.py` 比對）。抬升的 IK 用自己固定的亂數流，回合的亂數流照原樣交給 `reset`。
+- **舊行為不變**：`TrayPolicy`、`serve.py`、`record.py` 都沒有改；DAgger 是新的子類別和新的工具。同樣 seed 的 plain 與 detour 規劃，改動前後的指紋相同（`outputs/plan_fingerprint.py`，未進版控）。
+- **錄下的內容**：每回合從接手那步到結束，每步的觀測（關節角度、兩台相機）和送出的伺服機目標，格式和 `recording.py` 相同，`env_args` 另記 `dagger`（policy、評估參數、seed）；每個 demo 記 `takeover_rule`、`takeover_step`、`episode`。每 25 回合一個 HDF5 檔，有 `--root` 時邊錄邊用 `data.isaaclab_to_lerobot` 轉成 LeRobot 資料集，`--skip-frames 0`（從回合中間開始，沒有 reset 的殘影）。每個接手的回合在 `dagger.jsonl` 記規則、接手的步數和結果，結束時 `dagger_summary.json` 統計各規則接手、規劃失敗與成功的次數和規劃時間。
+- **seed**：`--seed` 要和錄製（200 起）、評估（1,000,000）分開，例如 2,000,000。
+- **驗證**：本機 Docker（Newton，CPU），`test_mahjong_dagger.py`（uv 環境，規則、寫檔與轉檔）、`test_mahjong_tray_takeover.py`、`test_mahjong_tray_dagger.py` 全過。整合測試裡讓 scripted 夾取去夾一張錯的牌代替 learner：第 67 步、夾取點在錯牌上方約 30 mm 時接手，抬到 40 mm 後改夾目標，夾取點離牌中心 0.1 mm、抬起 47 mm，規劃 2 s。放進凹槽和成功判定要在 PhysX 上驗收，待做。
+
 ### 托盤的驗收結果
 
 **PhysX**：2026-10-11 在 RunPod 的 A40 上（`CLUSTER=isaaclab-tray skypilot/isaaclab/lab.sh`），`run_tray.py --envs 16 --episodes 4`。前四列是第一版：手指只朝下、目標在 0.2298 m 內、淨空區只給目標、IK 自動微分；後兩列是現在的版本，目標擺滿整塊墊子（`--target-radius 0.3413`）：
@@ -773,6 +789,7 @@ src/env/mahjong/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
+  dagger.py                            # when the scripted policy takes a tray episode over; writing what it did
   scene_cfg.py                         # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
@@ -786,6 +803,7 @@ src/env/mahjong/
     rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
     tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
     tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans, its rollout
+    takeover.py                        # the tray policy taking over from wherever a learned one left the arm
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment, its rollout
   tasks/
@@ -835,6 +853,7 @@ src/env/mahjong/
     smoke.py                           # acceptance: every task holds still for an episode
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
+    dagger.py                          # serve.py with the scripted policy taking over; records what it did
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
@@ -850,6 +869,9 @@ tests/
   test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
   test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
   test_mahjong_recording.py            # Isaac Lab only: a recorded episode's file
+  test_mahjong_dagger.py               # pure: the takeover rules, the written files, their conversion
+  test_mahjong_tray_takeover.py        # Newton only: the rise, then the tray policy's own plans
+  test_mahjong_tray_dagger.py          # Isaac Lab only: a wrong pick taken over, the target picked, the file
   test_mahjong_record.py               # Isaac Lab only: which chunks a dataset still needs
   test_mahjong_tray_sampling.py  test_mahjong_tray_success.py  # uv: the tray task's layout and verdicts
   test_mahjong_grasp_kinematics.py     # Newton only: the turned gripper's IK
