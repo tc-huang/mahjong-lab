@@ -1,0 +1,115 @@
+"""Show pi0.5 a camera as several crops, each its own 224 x 224 image, so a
+tile spans more of the encoder's input: a policy preprocessor step, and the
+edit that puts it into a checkpoint.
+
+pi0.5 shrinks each image to 224 x 224 with bilinear interpolation and no
+antialiasing (resize_with_pad_torch, openpi's), so the whole 640 x 480
+front_cam gives a mahjong tile about 18 x 19 pixels, about one of SigLIP's
+14-pixel patches. Offline, with a fine-tuned pi0.5's own vision encoder,
+the token at each tile's face picked the target among the pad's seven
+tiles in 63 % of 84 scenes, as the policy itself did, with the same
+look-alike faces confused; front_cam as its two overlapping halves, each
+shrunk with antialiasing, 90 %
+(experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md).
+
+The step crops the source image to each region and resizes it to `size`
+with antialiasing, writing it under the region's key: the source's own key
+may be one, so the source is replaced. An image already `size` passes
+pi0.5's own resize untouched. Other images are left as they are.
+
+    python -m env.lightbox.split_camera <pretrained_model dir>
+
+edits a checkpoint in place: its policy preprocessor gains the step
+(SPLITS, front_cam's two halves) right after its first, and its config the
+new image key, after the source's, so pi0.5 reads it. Rerunning it changes
+nothing more. lerobot-eval and the training wrapper import this module, so
+LeRobot finds the step by its registry name when it loads a checkpoint.
+"""
+
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from lerobot.configs.types import FeatureType, PipelineFeatureType, PolicyFeature
+from lerobot.processor.pipeline import ObservationProcessorStep, ProcessorStepRegistry
+from torchvision.transforms.v2 import functional as F
+
+NAME = "split_camera_processor"
+FRONT = "observation.images.front_cam"
+SPLITS = {
+    # (top, left, height, width) of the 640 x 480 frame: rows 0 to 470
+    # keep the tray and the arm; the halves overlap by 80 px, so a tile on
+    # the seam is whole in at least one.
+    FRONT: [0, 0, 470, 360],
+    f"{FRONT}_right": [0, 280, 470, 360],
+}
+SIZE = [224, 224]
+
+
+@ProcessorStepRegistry.register(NAME)
+@dataclass
+class SplitCameraProcessorStep(ObservationProcessorStep):
+    source: str = FRONT
+    regions: dict[str, list[int]] = field(default_factory=lambda: dict(SPLITS))
+    """Each output image's key and its (top, left, height, width) in the
+    source."""
+    size: list[int] = field(default_factory=lambda: list(SIZE))
+
+    def observation(self, observation: dict) -> dict:
+        if self.source not in observation:
+            return observation
+        image = observation[self.source]
+        out = dict(observation)
+        for key, (top, left, height, width) in self.regions.items():
+            part = image[..., top : top + height, left : left + width]
+            out[key] = F.resize(part, self.size, antialias=True).clamp(0.0, 1.0)
+        return out
+
+    def get_config(self) -> dict[str, Any]:
+        return {"source": self.source, "regions": self.regions, "size": self.size}
+
+    def transform_features(
+        self, features: dict[PipelineFeatureType, dict[str, PolicyFeature]]
+    ) -> dict[PipelineFeatureType, dict[str, PolicyFeature]]:
+        observed = features[PipelineFeatureType.OBSERVATION]
+        if self.source in observed:
+            channels = observed[self.source].shape[0]
+            for key in self.regions:
+                observed[key] = PolicyFeature(
+                    type=FeatureType.VISUAL, shape=(channels, *self.size)
+                )
+        return features
+
+
+def edit_checkpoint(path: Path) -> list[str]:
+    """Put the step into the checkpoint at path, as the module's docstring
+    says; returns its image keys, in the order pi0.5 reads them."""
+    pre = path / "policy_preprocessor.json"
+    pipeline = json.loads(pre.read_text())
+    steps = [s for s in pipeline["steps"] if s["registry_name"] != NAME]
+    config = {"source": FRONT, "regions": SPLITS, "size": SIZE}
+    steps.insert(1, {"registry_name": NAME, "config": config})
+    pipeline["steps"] = steps
+    pre.write_text(json.dumps(pipeline, indent=2))
+
+    cfg_path = path / "config.json"
+    cfg = json.loads(cfg_path.read_text())
+    features: dict = {}
+    for key, value in cfg["input_features"].items():
+        if key in SPLITS and key != FRONT:
+            continue
+        features[key] = value
+        if key == FRONT:
+            for new in SPLITS:
+                if new != FRONT:
+                    features[new] = {"type": "VISUAL", "shape": [3, *SIZE]}
+    cfg["input_features"] = features
+    cfg_path.write_text(json.dumps(cfg, indent=4))
+    return [k for k, v in features.items() if v["type"] == "VISUAL"]
+
+
+if __name__ == "__main__":
+    print(edit_checkpoint(Path(sys.argv[1])))
+    sys.exit(0)

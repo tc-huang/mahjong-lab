@@ -43,6 +43,9 @@ from lerobot.scripts import lerobot_train
 from lerobot.scripts.lerobot_train import train
 from lerobot.utils.import_utils import register_third_party_plugins
 
+# Registers the preprocessor step a checkpoint may name (split_camera_processor).
+from env.lightbox import split_camera  # noqa: F401
+
 
 def dropping_sampler(dropped: set[int]) -> type[EpisodeAwareSampler]:
     """EpisodeAwareSampler without the frames of dropped, their index in the

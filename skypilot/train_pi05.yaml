@@ -41,6 +41,13 @@
 # scripts/lerobot_train_amp.py. HOVER_DWELL_ARGS goes to hover_dwell.py,
 # e.g. "--whole-hover --keep 15".
 #
+# SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as its two overlapping halves,
+# each its own 224 x 224 image shrunk with antialiasing, so a tile spans
+# about 1.6 times the pixels (src/env/lightbox/split_camera.py): setup puts
+# the step into the base checkpoint's preprocessor and the new image into
+# its config; the checkpoints carry both, so lerobot-eval splits alike. A
+# base checkpoint that already splits is left as it is.
+#
 # STATE_NOISE_DEG, e.g. 4, adds normal noise of that standard deviation in
 # degrees to each training sample's arm joint states, so the policy cannot
 # go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
@@ -83,6 +90,7 @@ envs:
   DROP_HOVER_DWELL: "0"
   HOVER_DWELL_ARGS: ""
   STATE_NOISE_DEG: ""
+  SPLIT_FRONT_CAM: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
 
@@ -145,6 +153,9 @@ setup: |
   path.write_text(json.dumps(pipeline, indent=2))
   print([s["registry_name"] for s in steps])
   EOF
+  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
+    uv run --no-dev python -m env.lightbox.split_camera "$HOME/pi05_base" || exit 1
+  fi
 
 run: |
   export PATH="$HOME/.local/bin:$PATH"
@@ -171,6 +182,9 @@ run: |
   fi
   if [ "$DROP_HOVER_DWELL" = 1 ]; then
     crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
+  fi
+  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
+    crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224 (src/env/lightbox/split_camera.py).'
   fi
   if [ -n "$STATE_NOISE_DEG" ]; then
     crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."
