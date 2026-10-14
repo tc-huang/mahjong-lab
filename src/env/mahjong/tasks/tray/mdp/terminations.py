@@ -31,6 +31,8 @@ class tray_outcome(ManagerTermBase):
         self.layout = read_layout()
         self.robot = SceneEntityCfg("robot", body_names=[GRIPPER])
         self.robot.resolve(env.scene)
+        self.jaw = SceneEntityCfg("robot", joint_names=[GRIPPER])
+        self.jaw.resolve(env.scene)
         self.grasp = torch.tensor(
             read_grasp().grasp_point_in_gripper, device=env.device
         )
@@ -73,6 +75,7 @@ class tray_outcome(ManagerTermBase):
             loose_steps=self.loose,
             lifted=self.lifted,
             grasp_point=grasp_point,
+            gripper=robot.data.joint_pos.torch[:, self.jaw.joint_ids[0]],
             tile_pos=tile_pos - origins[:, None],
             tile_rot=matrix_from_quat(tile_quat),
             laid_pos=laid_pos - origins,

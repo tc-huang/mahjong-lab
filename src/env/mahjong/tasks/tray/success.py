@@ -24,7 +24,7 @@ outline, for the contact's give."""
 class Verdict:
     seated_steps: torch.Tensor
     """(envs,) int: control steps in a row the target has sat in the pocket
-    out of the hand; the next step's input."""
+    let go, out of the hand or between open jaws; the next step's input."""
     loose_steps: torch.Tensor
     """(envs,) int: control steps in a row the target, picked up, has been
     neither held nor in the pocket; the next step's input."""
@@ -82,6 +82,7 @@ def judge(
     loose_steps: torch.Tensor,
     lifted: torch.Tensor,
     grasp_point: torch.Tensor,
+    gripper: torch.Tensor,
     tile_pos: torch.Tensor,
     tile_rot: torch.Tensor,
     laid_pos: torch.Tensor,
@@ -93,6 +94,7 @@ def judge(
         seated_steps, loose_steps, lifted: (envs,), the previous verdict's,
             zeros and False at reset.
         grasp_point: (envs, 3), where the gripper holds a tile's center.
+        gripper: (envs,), the gripper joint's position [rad].
         tile_pos: (envs, tiles, 3), the tiles' centers.
         tile_rot: (envs, tiles, 3, 3), the tiles' rotations.
         laid_pos: (envs, 3), the target's center once laid and settled.
@@ -102,7 +104,8 @@ def judge(
     target_pos, target_rot = tile_pos[:, 0], tile_rot[:, 0]
     in_hand = (target_pos - grasp_point).norm(dim=-1) <= spec.in_hand_m
     lifted = lifted | (target_pos[:, 2] - laid_pos[:, 2] >= spec.lift_m)
-    sits = seated(target_pos, target_rot, tile_size, tray) & ~in_hand
+    let_go = ~in_hand | (gripper >= spec.released_rad)
+    sits = seated(target_pos, target_rot, tile_size, tray) & let_go
     seated_steps = torch.where(sits, seated_steps + 1, 0)
     held = (target_pos - grasp_point).norm(dim=-1) <= spec.held_m
     loose = lifted & ~held & ~in_pocket(target_pos, target_rot, tile_size, tray)

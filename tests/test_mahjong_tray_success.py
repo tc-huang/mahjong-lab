@@ -22,6 +22,10 @@ ALONG = Rotation.from_euler("z", 90, degrees=True).as_matrix()
 """The tile's long side, its y, along the pocket's long axis, the tray's x."""
 AWAY = (0.0, 0.0, 0.3)
 """A grasp point far from every tile: the hand is empty."""
+HELD = 0.098
+"""The gripper joint's position on a held tile [rad]."""
+OPEN = 0.13
+"""As the jaws open in the pocket [rad]."""
 
 
 def rot(matrix=None) -> torch.Tensor:
@@ -34,7 +38,8 @@ def one(pos, matrix=None):
 
 def run(path, decoy=DECOY):
     """The verdicts over path, a list of (target center, target rotation,
-    grasp point) per step, the decoy at decoy throughout."""
+    grasp point[, gripper position]) per step, the gripper at HELD unless
+    given, the decoy at decoy throughout."""
     laid_pos = torch.tensor([[LAID, DECOY]], dtype=torch.float32)
     laid_rot = torch.eye(3).expand(1, 2, 3, 3)
     laid_corners = face_corners(laid_pos, laid_rot, SIZE)
@@ -42,7 +47,7 @@ def run(path, decoy=DECOY):
     loose_steps = torch.zeros(1, dtype=torch.long)
     lifted = torch.zeros(1, dtype=torch.bool)
     verdicts = []
-    for center, matrix, grasp in path:
+    for center, matrix, grasp, *jaw in path:
         pos = torch.tensor([[center, decoy]], dtype=torch.float32)
         rots = torch.stack([rot(matrix), torch.eye(3)])[None]
         verdict = judge(
@@ -53,6 +58,7 @@ def run(path, decoy=DECOY):
             loose_steps=loose_steps,
             lifted=lifted,
             grasp_point=torch.tensor([grasp], dtype=torch.float32),
+            gripper=torch.tensor([jaw[0] if jaw else HELD]),
             tile_pos=pos,
             tile_rot=rots,
             laid_pos=laid_pos[:, 0],
@@ -103,6 +109,20 @@ def test_placing_and_letting_go_succeeds_after_the_dwell():
 
 def test_holding_the_tile_in_the_pocket_is_not_success():
     path = lifted_up() + [(SEATED, ALONG, SEATED)] * (2 * SPEC.dwell_steps)
+    assert not any(v.success.item() for v in run(path))
+
+
+def test_opening_the_jaws_on_a_seated_tile_succeeds_after_the_dwell():
+    path = lifted_up() + [(SEATED, ALONG, SEATED)] * 5
+    path += [(SEATED, ALONG, SEATED, OPEN)] * SPEC.dwell_steps
+    verdicts = run(path)
+    assert verdicts[-1].success.item()
+    assert not verdicts[-2].success.item()
+
+
+def test_jaws_short_of_released_on_a_seated_tile_are_not_success():
+    ajar = SPEC.released_rad - 0.01
+    path = lifted_up() + [(SEATED, ALONG, SEATED, ajar)] * (2 * SPEC.dwell_steps)
     assert not any(v.success.item() for v in run(path))
 
 

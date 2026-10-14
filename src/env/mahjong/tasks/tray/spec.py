@@ -45,6 +45,12 @@ class TraySpec:
     slides as the jaws close. A learned policy may grasp a tile near one
     end; in_hand_m judged such tiles dropped while they hung in the air,
     11 to 17 mm off, 8 of ACT's 50 evaluation episodes at 50,000 steps."""
+    released_rad: float = 0.12
+    """How far the jaws have to be open for a seated tile still between
+    them to count as let go [rad]: v0's, 0.12 let the tile go and 0.10 left
+    it wedged between the fingertips; the jaws stop at 0.098 on a held tile.
+    pi0.5 left seated tiles between open jaws until the time ran out, 2 of
+    84 episodes at 25K steps, 2026-10-14."""
     dwell_s: float = 1.0
     """How long the target has to sit in the pocket, out of the hand, to
     succeed, and to be out of the hand off the pocket to have dropped."""
