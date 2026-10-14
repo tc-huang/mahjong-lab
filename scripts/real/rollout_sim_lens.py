@@ -92,9 +92,12 @@ RETURN_TIMEOUT_S = 6.0
 SETTLE_GAIN = 0.1
 SETTLE_MAX_OFFSET = 5.0
 SETTLE_TIMEOUT_S = 8.0
-# An open-ended window's target sits this far inside its finite edge.
-OPEN_WINDOW_MARGIN = 0.8
 GRIPPER_RANGE_DEG = (-10.0, 100.0)
+GRIPPER = "gripper.pos"
+RELEASE_GRIPPER = 27.0
+"""How far the jaws open to let a tile go: as far as the tray policy opens
+them before a grasp, about 27 on the gripper's 0 to 100."""
+RELEASE_WAIT_S = 0.3
 logger = logging.getLogger(__name__)
 
 
@@ -111,12 +114,26 @@ def ramp(robot, target: dict, fps: int) -> None:
         time.sleep(1 / fps)
 
 
+def let_go(robot, fps: int) -> None:
+    """Open the jaws, the arm held where it is, and wait for whatever they
+    held to drop, before the arm moves back. Ramping the jaws to the start's
+    goal with a tile still between them squeezed it until the gripper's
+    servo cut out with an overload error (2026-10-14)."""
+    observation = robot.get_observation()
+    if observation[GRIPPER] >= RELEASE_GRIPPER:
+        return
+    held = {k: v for k, v in observation.items() if k.endswith(".pos")}
+    ramp(robot, {**held, GRIPPER: RELEASE_GRIPPER}, fps)
+    time.sleep(RELEASE_WAIT_S)
+
+
 def return_to_initial_position(hw, duration_s: float = 3.0, fps: int = 50) -> None:
     """In place of RolloutStrategy._return_to_initial_position: ramp to the
     start at RETURN_DEG_PER_S, whatever duration_s it is called with, then
     send the start until every joint is within RETURN_TOLERANCE of it."""
     robot, target = hw.robot_wrapper, hw.initial_position
     try:
+        let_go(robot, fps)
         ramp(robot, target, fps)
         off, deadline = math.inf, time.monotonic() + RETURN_TIMEOUT_S
         while time.monotonic() < deadline:
@@ -159,13 +176,20 @@ class StartPose:
             normalized = (value - q01[i]) / scale - 1
             b = int(np.digitize(normalized, edges[:-1]) - 1)
             if b < 0:
-                raise SystemExit(f"{key} {value} is below its training range")
+                # Every value below q01 falls in the same bin, -1: a policy
+                # whose training data dropped each episode's first frames,
+                # where the arm stands at the start pose, has its start
+                # below the range, as the tray detour checkpoints have
+                # shoulder_lift; the window is all of it, the goal the pose.
+                self.windows[key] = (-math.inf, float(q01[i]))
+                self.targets[key] = value
+                continue
             low = q01[i] + (edges[b] + 1) * scale
             high = q01[i] + (edges[b + 1] + 1) * scale if b < 255 else math.inf
             self.windows[key] = (float(low), float(high))
-            self.targets[key] = (
-                (low + high) / 2 if b < 255 else float(low) + OPEN_WINDOW_MARGIN
-            )
+            # In the open top bin the pose itself, which lies in it: the
+            # same token, and the arm where the simulated one starts.
+            self.targets[key] = (low + high) / 2 if b < 255 else value
         for key, (low, high) in self.windows.items():
             print(f"start {key}: {self.pose[key]:.2f}, window {low:.3f} to {high:.3f}")
 
@@ -182,6 +206,7 @@ class StartPose:
         of RolloutStrategy._return_to_initial_position, whatever duration_s."""
         robot = hw.robot_wrapper
         try:
+            let_go(robot, fps)
             ramp(robot, self.targets, fps)
             goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
             while time.monotonic() < deadline:
