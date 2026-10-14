@@ -82,3 +82,21 @@ def test_state_noise_survives_spawned_workers(train_amp, make_dataset):
 def test_state_noise_takes_a_lerobot_dataset_only(train_amp):
     with pytest.raises(TypeError):
         train_amp.with_state_noise([{"observation.state": torch.zeros(6)}], 1.0)
+
+
+def test_compile_layers_wraps_the_layer_functions(train_amp, monkeypatch):
+    import torch._dynamo
+    from lerobot.policies.pi05 import modeling_pi05
+    from transformers.models.siglip import modeling_siglip
+
+    layer = modeling_siglip.SiglipEncoderLayer
+    gemma, siglip = modeling_pi05.compute_layer_complete, layer.forward
+    monkeypatch.setattr(modeling_pi05, "compute_layer_complete", gemma)
+    monkeypatch.setattr(layer, "forward", siglip)
+    monkeypatch.setattr(torch._dynamo.config, "recompile_limit", 8)
+    monkeypatch.setattr(torch._dynamo.config, "cache_size_limit", 8)
+    train_amp.compile_layers()
+    compiled = modeling_pi05.compute_layer_complete
+    assert compiled is not gemma and compiled._torchdynamo_orig_callable is gemma
+    assert layer.forward._torchdynamo_orig_callable is siglip
+    assert torch._dynamo.config.recompile_limit == 64
