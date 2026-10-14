@@ -53,3 +53,66 @@ def test_ssh_address_and_watchdog(runpod):
     assert runpod.ssh_address(info) == ("1.2.3.4", 4022)
     assert runpod.ssh_address({}) is None
     assert runpod.watchdog("p1", 2.0)[2:] == ["stop", "--id", "p1", "--after", "7200.0"]
+
+
+def run_self_stop(runpod, tmp_path, *args, done=False):
+    """Run SELF_STOP with a fake pod environment and a curl that records
+    its arguments and answers as RunPod does."""
+    environ = tmp_path / "environ"
+    environ.write_bytes(b"PATH=/bin\0RUNPOD_API_KEY=pod-key\0RUNPOD_POD_ID=p1\0")
+    (tmp_path / "sky_workdir").mkdir()
+    if done:
+        (tmp_path / "sky_workdir/DONE").write_text("0\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text(
+        '#!/bin/bash\nprintf "%s\\n" "$@" > "$CURL_ARGS"\n'
+        'echo \'{"data":{"podStop":{"id":"p1","desiredStatus":"EXITED"}}}\'\n'
+    )
+    curl.chmod(0o755)
+    script = tmp_path / "self_stop.sh"
+    script.write_text(runpod.SELF_STOP)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+        "ENVIRON": str(environ),
+        "CURL_ARGS": str(tmp_path / "curl_args"),
+    }
+    out = subprocess.run(
+        ["bash", str(script), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    sent = tmp_path / "curl_args"
+    return out, sent.read_text() if sent.exists() else None
+
+
+def test_self_stop_dry_run_names_the_pod(runpod, tmp_path):
+    out, sent = run_self_stop(runpod, tmp_path, "60", "0", "dry")
+    assert 'podStop(input: {podId: \\"p1\\"})' in out.stdout
+    assert sent is None
+
+
+def test_self_stop_stops_the_pod_after_done(runpod, tmp_path):
+    out, sent = run_self_stop(runpod, tmp_path, "0", "9999999999", done=True)
+    assert out.returncode == 0, out.stderr
+    assert "Authorization: Bearer pod-key" in sent
+    assert 'podStop(input: {podId: \\"p1\\"})' in sent
+    assert (tmp_path / "sky_workdir/self_stop.pid").exists()
+
+
+def test_self_stop_stops_the_pod_at_the_cap(runpod, tmp_path):
+    out, _ = run_self_stop(runpod, tmp_path, "2700", "1")
+    assert out.returncode == 0, out.stderr
+    assert "DONE seen" not in out.stdout and "stopping" in out.stdout
+
+
+def test_self_stop_command_replaces_a_running_one(runpod):
+    cmd = runpod.self_stop_command(2700.0, 1791963900.4)
+    assert cmd.startswith("kill $(cat ~/sky_workdir/self_stop.pid")
+    assert "self_stop.sh 2700 1791963900 >" in cmd and cmd.endswith("&")

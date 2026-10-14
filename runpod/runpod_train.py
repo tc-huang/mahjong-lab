@@ -13,7 +13,10 @@ so the work goes on the volume: ~/sky_workdir, ~/datasets, ~/pi05_base and
 ~/.cache are links into /workspace before setup runs, and a stopped pod
 keeps its checkpoints. A watchdog started with the pod stops it after
 --max-hours, never terminates it; `terminate` does, by hand, once its
-results are safe elsewhere. State goes to outputs/runpod/NAME.json.
+results are safe elsewhere. The watchdog runs here, so the pod also stops
+itself (self_stop.sh, with the key RunPod gives the pod): 45 minutes after
+the run writes ~/sky_workdir/DONE, or at --max-hours, should this machine
+lose its connection. State goes to outputs/runpod/NAME.json.
 
     uv run python runpod/runpod_train.py offers
     uv run python runpod/runpod_train.py --state NAME launch --commit <sha> \\
@@ -61,6 +64,49 @@ for d in sky_workdir datasets pi05_base .cache; do
 done
 ls -la ~ | grep -- '->'
 """
+
+SELF_STOP = r"""#!/bin/bash
+# Stop this pod from inside, keeping its volume, whatever becomes of the
+# machine that launched it: GRACE seconds after DONE, or at CAP (epoch
+# seconds). RunPod gives each pod a key of its own in PID 1's environment.
+# Usage: self_stop.sh GRACE CAP [dry]
+GRACE=$1 CAP=$2 DRY=${3:-}
+ENVIRON=${ENVIRON:-/proc/1/environ}
+DONE=${DONE:-$HOME/sky_workdir/DONE}
+key() { tr "\0" "\n" < "$ENVIRON" | sed -n "s/^$1=//p"; }
+K=$(key RUNPOD_API_KEY)
+ID=$(key RUNPOD_POD_ID)
+Q="{\"query\":\"mutation { podStop(input: {podId: \\\"$ID\\\"}) { id desiredStatus } }\"}"
+say() { echo "$(date -u +%H:%M:%S) $*"; }
+say "watching $ID: stop ${GRACE}s after DONE or at $CAP"
+if [ -n "$DRY" ]; then echo "$Q"; exit 0; fi
+echo $$ > "$(dirname "$DONE")/self_stop.pid"
+done_at=""
+while true; do
+  now=$(date +%s)
+  [ -z "$done_at" ] && [ -f "$DONE" ] && done_at=$now && say "DONE seen"
+  if { [ -n "$done_at" ] && [ $((now - done_at)) -ge "$GRACE" ]; } || [ "$now" -ge "$CAP" ]; then
+    say "stopping"
+    reply=$(curl -s -m 30 https://api.runpod.io/graphql -H "Authorization: Bearer $K" \
+      -H "Content-Type: application/json" -d "$Q")
+    echo "$reply"
+    case "$reply" in *desiredStatus*) exit 0 ;; esac
+  fi
+  sleep 60
+done
+"""
+SELF_STOP_GRACE_MINUTES = 45
+"""How long after DONE the pod stops itself: time to check its checkpoints
+on the Hub from the launching machine and terminate it."""
+
+
+def self_stop_command(grace_s: float, cap: float) -> str:
+    """Replace any self-stop already watching, then start one."""
+    return (
+        "kill $(cat ~/sky_workdir/self_stop.pid 2>/dev/null) 2>/dev/null; "
+        f"setsid nohup bash ~/sky_workdir/self_stop.sh {int(grace_s)} {int(cap)} "
+        "> ~/sky_workdir/self_stop.log 2>&1 < /dev/null &"
+    )
 
 
 def api_key() -> str:
@@ -149,11 +195,17 @@ def watchdog(pid: str, hours: float) -> list[str]:
 
 
 def bring_up(
-    state: dict, files: dict[str, str], archive: bytes, hold: bool, resume: bool
+    state: dict,
+    files: dict[str, str],
+    archive: bytes,
+    hold: bool,
+    resume: bool,
+    max_hours: float,
 ) -> None:
     """Wait for ssh, put the work on the volume, upload the code and
-    scripts and, unless hold, start main.sh. Never stops or terminates the
-    pod: one that never answers is left for `terminate`."""
+    scripts, start the pod's self-stop and, unless hold, main.sh. Never
+    stops or terminates the pod from here: one that never answers is left
+    for `terminate`."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
     while time.time() < deadline:
         info = pod(state["id"])
@@ -174,12 +226,26 @@ def bring_up(
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
+    # A DONE left by an earlier run would stop this one.
+    ssh(
+        state,
+        "rm -f ~/sky_workdir/DONE && cat > ~/sky_workdir/self_stop.sh",
+        data=SELF_STOP.encode(),
+    )
+    # A resumed run is a new one: its cap counts from now.
+    cap = (time.time() if resume else state["created"]) + max_hours * 3600
+    ssh(state, self_stop_command(SELF_STOP_GRACE_MINUTES * 60, cap))
+    print(
+        time.strftime("%H:%M:%S"),
+        f"self-stop: {SELF_STOP_GRACE_MINUTES} min after DONE or at "
+        + time.strftime("%H:%M", time.localtime(cap)),
+    )
     if hold:
         print(time.strftime("%H:%M:%S"), "uploaded; held: launch --resume starts it")
         return
     ssh(
         state,
-        "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/sky_workdir/train.log 2>&1 < /dev/null &",
+        "rm -f ~/sky_workdir/DONE; setsid nohup bash ~/main.sh > ~/sky_workdir/train.log 2>&1 < /dev/null &",
     )
     print(time.strftime("%H:%M:%S"), "started; log: ~/sky_workdir/train.log")
 
@@ -200,7 +266,7 @@ def launch(args) -> None:
         capture_output=True,
     ).stdout
     if args.resume:
-        bring_up(load(), files, archive, args.hold, resume=True)
+        bring_up(load(), files, archive, args.hold, True, args.max_hours)
         return
     public_key = vast.SSH_KEY.with_suffix(".pub").read_text().strip()
     query = deploy_query(args, public_key)
@@ -230,7 +296,7 @@ def launch(args) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    bring_up(state, files, archive, args.hold, resume=False)
+    bring_up(state, files, archive, args.hold, False, args.max_hours)
 
 
 def main() -> None:
