@@ -40,8 +40,12 @@ recording and a training instance can run at once.
 - Offers: one RTX PRO 6000 (96 GB), a data center, verified, reliability 0.98
   or more, driver 580.65 or later, at most $2.1 an hour, the cheapest first.
   Image `vastai/base-image:cuda-12.8.1-auto`, 220 GB of disk.
-- A watchdog started with the instance destroys it after `--max-hours`
-  (2.5 by default) whatever else happens.
+- A watchdog started with the instance stops it after `--max-hours`
+  (2.5 by default) whatever else happens: the GPU is released and only
+  the disk is billed, so a checkpoint or recording not yet pushed is kept.
+  `--watchdog destroy` destroys it instead; on 2026-10-14 that default
+  destroyed a training instance the credit guard had stopped, with its
+  last checkpoint not yet pushed.
 - `finish` destroys the instance once the run has succeeded and the Hub's
   `main` holds the weights, and leaves a failed run's instance up for a
   look, the watchdog still bounding it. After a fix is committed,

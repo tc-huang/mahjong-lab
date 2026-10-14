@@ -28,8 +28,8 @@ uv run python vast/vast_train.py --state rec copy <目錄> --to train <目的目
 - `--env` 和 `sky launch --env` 一樣覆蓋 task 的 `envs`，task 沒有的 key 會被拒絕。
 - 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。
 - 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 580.65 以上、每小時 $2.1 以內，選最便宜的。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。
-- 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都刪除機器。
-- `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時刪除。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
+- 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
+- `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時暫停它。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
 - 狀態、看門狗的 log、訓練 log 的結尾存在 `outputs/vast/`。
 
 ## community 主機

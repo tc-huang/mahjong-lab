@@ -16,11 +16,14 @@ for hosts run by individuals, which see what the instance holds: leave
 secrets out of it with --no-secret. A task whose resources name an
 image_id, as skypilot/isaaclab/lab.yaml does, runs on that image, pulled
 with its SKYPILOT_DOCKER_* registry secrets, which stay off the instance's
-files; --image names a public one in its place, pulled with no login. --run replaces the task's run with a script of one's own, and
---hold uploads everything but starts nothing, for what has to reach the
-instance first; `launch --resume` starts it. Each instance gets SSH_KEY
-attached as soon as it is created: the account's key alone was refused. A watchdog started with the
-instance destroys it after --max-hours whatever else happens. `finish`
+files; --image names a public one in its place, pulled with no login. --run
+replaces the task's run with a script of one's own, and --hold uploads
+everything but starts nothing, for what has to reach the instance first;
+`launch --resume` starts it. Each instance gets SSH_KEY attached as soon as
+it is created: the account's key alone was refused. A watchdog started with
+the instance stops it after --max-hours whatever else happens, keeping its
+disk (--watchdog destroy destroys it instead: a stopped instance it
+destroyed once held a checkpoint not yet pushed). `finish`
 destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
@@ -300,6 +303,29 @@ def destroy(state: dict) -> None:
     print(time.strftime("%H:%M:%S"), api("DELETE", f"/instances/{state['id']}/"))
 
 
+def stop(state: dict) -> None:
+    """Stop the instance: the GPU is released and billing drops to its disk,
+    which keeps whatever the run left there."""
+    print(
+        time.strftime("%H:%M:%S"),
+        api("PUT", f"/instances/{state['id']}/", {"state": "stopped"}),
+    )
+
+
+def watchdog(iid: int, hours: float, action: str) -> list[str]:
+    """The command of the watchdog started with an instance: action, stop
+    or destroy, once hours have passed."""
+    return [
+        sys.executable,
+        __file__,
+        action,
+        "--id",
+        str(iid),
+        "--after",
+        str(hours * 3600),
+    ]
+
+
 def hub_has_weights(repo: str, revision: str) -> bool:
     from huggingface_hub import HfApi
     from huggingface_hub.errors import HfHubHTTPError
@@ -433,15 +459,7 @@ def launch(args) -> None:
     print(f"instance {state['id']} created")
     with open(OUT / "watchdog.log", "a") as log:
         subprocess.Popen(
-            [
-                sys.executable,
-                __file__,
-                "destroy",
-                "--id",
-                str(state["id"]),
-                "--after",
-                str(args.max_hours * 3600),
-            ],
+            watchdog(state["id"], args.max_hours, args.watchdog),
             stdout=log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
@@ -564,6 +582,12 @@ def main() -> None:
     p.add_argument("--offer", type=int)
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument(
+        "--watchdog",
+        choices=("stop", "destroy"),
+        default="stop",
+        help="what the watchdog does after --max-hours: stop keeps the disk",
+    )
     p.add_argument("--yes", action="store_true")
     p.add_argument("--resume", action="store_true", help="the instance already rented")
     p = sub.add_parser("finish")
@@ -571,9 +595,12 @@ def main() -> None:
     sub.add_parser("status")
     p = sub.add_parser("logs")
     p.add_argument("lines", nargs="?", type=int, default=30)
-    p = sub.add_parser("destroy")
-    p.add_argument("--after", type=float, default=0, metavar="SECONDS")
-    p.add_argument("--id", type=int, help="the instance; the last launched by default")
+    for name in ("destroy", "stop"):
+        p = sub.add_parser(name)
+        p.add_argument("--after", type=float, default=0, metavar="SECONDS")
+        p.add_argument(
+            "--id", type=int, help="the instance; the last launched by default"
+        )
     sub.add_parser("exec").add_argument("command")
     sub.add_parser("attach-key").add_argument("key", type=Path)
     p = sub.add_parser("copy", help="a directory from this instance to another's")
@@ -601,15 +628,15 @@ def main() -> None:
     elif args.cmd == "logs":
         tail = f"tail -c 200000 ~/train.log | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n {args.lines}"
         print(ssh(load(), tail, check=False).stdout.decode(errors="replace"))
-    elif args.cmd == "destroy":
+    elif args.cmd in ("destroy", "stop"):
         if args.after:
             time.sleep(args.after)
-            print(time.strftime("%H:%M:%S"), "watchdog: time is up")
+            print(time.strftime("%H:%M:%S"), f"watchdog: time is up; {args.cmd}")
         state = {"id": args.id} if args.id else load()
         if args.after and not instance(state["id"]):
             print(f"{state['id']} already gone")
             return
-        destroy(state)
+        (destroy if args.cmd == "destroy" else stop)(state)
     elif args.cmd == "exec":
         r = ssh(load(), args.command, data=sys.stdin.buffer.read(), check=False)
         sys.stdout.buffer.write(r.stdout)
