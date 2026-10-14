@@ -100,3 +100,36 @@ def test_compile_layers_wraps_the_layer_functions(train_amp, monkeypatch):
     assert compiled is not gemma and compiled._torchdynamo_orig_callable is gemma
     assert layer.forward._torchdynamo_orig_callable is siglip
     assert torch._dynamo.config.recompile_limit == 64
+
+
+def test_clip_by_dot_matches_clip_grad_norm(train_amp):
+    torch.manual_seed(0)
+    shapes = [(64, 32), (32,), (8, 4, 3)]
+    ours = [torch.nn.Parameter(torch.zeros(s)) for s in shapes]
+    theirs = [torch.nn.Parameter(torch.zeros(s)) for s in shapes]
+    for a, b in zip(ours, theirs, strict=True):
+        a.grad = torch.randn(a.shape) * 0.3
+        b.grad = a.grad.clone()
+    ours.append(torch.nn.Parameter(torch.zeros(3)))  # no gradient: skipped
+    norm = train_amp.clip_grad_norm_by_dot(ours, 1.0)
+    expected = torch.nn.utils.clip_grad_norm_(theirs, 1.0)
+    torch.testing.assert_close(norm, expected)
+    for a, b in zip(ours, theirs, strict=False):
+        torch.testing.assert_close(a.grad, b.grad)
+
+
+def test_clip_by_dot_leaves_a_small_gradient(train_amp):
+    p = torch.nn.Parameter(torch.zeros(4))
+    p.grad = torch.full((4,), 0.1)
+    norm = train_amp.clip_grad_norm_by_dot([p], 1.0)
+    torch.testing.assert_close(norm, torch.tensor(0.2))
+    torch.testing.assert_close(p.grad, torch.full((4,), 0.1))
+
+
+def test_saving_empties_the_mps_cache_first(train_amp, monkeypatch):
+    calls = []
+    monkeypatch.setattr(torch.mps, "synchronize", lambda: calls.append("sync"))
+    monkeypatch.setattr(torch.mps, "empty_cache", lambda: calls.append("empty"))
+    save = train_amp.emptying_mps_cache(lambda **kw: calls.append(("save", kw)))
+    save(step=3)
+    assert calls == ["sync", "empty", ("save", {"step": 3})]

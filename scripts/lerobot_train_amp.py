@@ -143,6 +143,47 @@ def build_adamw(self: AdamWConfig, params) -> torch.optim.Optimizer:
     return optimizer
 
 
+def clip_grad_norm_by_dot(parameters, max_norm: float) -> torch.Tensor:
+    """torch.nn.utils.clip_grad_norm_ at norm 2, each gradient's squared
+    norm taken as its dot product with itself. On MPS, where PyTorch has no
+    foreach kernels, clip_grad_norm_ takes vector_norm of each of pi0.5's 813
+    gradients one by one, 4.3 s a step on an M5 Max; the dot products take
+    0.035 s."""
+    grads = [p.grad for p in parameters if p.grad is not None]
+    squares = torch.stack([torch.dot(g.reshape(-1), g.reshape(-1)) for g in grads])
+    total = squares.sum().sqrt()
+    coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)
+    for g in grads:
+        g.mul_(coef)
+    return total
+
+
+def clip_on_mps(self: Accelerator, parameters, max_norm, norm_type=2):
+    """Accelerator.clip_grad_norm_, by clip_grad_norm_by_dot on MPS at norm
+    2; elsewhere as it was."""
+    if self.device.type != "mps" or norm_type != 2:
+        return ACCELERATOR_CLIP(self, parameters, max_norm, norm_type)
+    self.unscale_gradients()
+    return clip_grad_norm_by_dot(parameters, max_norm)
+
+
+ACCELERATOR_CLIP = Accelerator.clip_grad_norm_
+
+
+def emptying_mps_cache(save):
+    """save, MPS's cached free blocks returned to macOS first. Saving copies
+    the float32 weights and AdamW's moments, about 50 GB for pi0.5, to the
+    CPU; with MPS holding twice what it had allocated in its cache, a Mac of
+    128 GB swapped gigabytes at each save."""
+
+    def wrapped(*args, **kwargs):
+        torch.mps.synchronize()
+        torch.mps.empty_cache()
+        return save(*args, **kwargs)
+
+    return wrapped
+
+
 def compile_layers() -> None:
     """Compile pi0.5's layer functions in place of its whole forward."""
     import torch._dynamo
@@ -164,6 +205,11 @@ def compile_layers() -> None:
 def main() -> None:
     register_third_party_plugins()
     AdamWConfig.build = build_adamw  # type: ignore[method-assign]
+    Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
+    if torch.backends.mps.is_available():
+        lerobot_train.save_checkpoint = emptying_mps_cache(
+            lerobot_train.save_checkpoint
+        )
     if os.environ.get("LAYER_COMPILE") == "1":
         compile_layers()
     if os.environ.get("DROP_ANCHORS"):
