@@ -4,7 +4,7 @@ English | [繁體中文](README_zh_hant.md)
 
 SkyPilot tasks for cloud GPUs, launched from the repository root with the
 SkyPilot CLI of the root uv project. Set it up once as in
-[Test on cloud GPUs](../README.md#test-on-cloud-gpus-with-skypilot). Launch the
+[One-time setup](#one-time-setup). Launch the
 training tasks with `skypilot/launch.sh`: it passes, by name with `--secret`,
 only the keys a task lists under `secrets:` with the value `null`, each taken
 from the shell, else from `.env` at the repository root, else, for
@@ -24,24 +24,110 @@ work with SkyPilot 0.13, so those candidates fail and the launch fails over to
 RunPod; see [isaac](isaac/README.md#limits). A training task can run on vast.ai
 as it is without SkyPilot; see [vast](../vast/README.md).
 
+## One-time setup
+
+```sh
+uv sync
+source .venv/bin/activate
+sky check runpod
+brew install --cask tigervnc-viewer   # only for the Isaac Lab GUI
+uv run pytest                         # run the unit tests before launching
+```
+
+The Isaac Lab tasks pull a private image: put a read-only GHCR token in
+`.env` (gitignored). `isaaclab/lab.sh` uses `--secret-file`, which sends
+every key in `.env` to the pod, so keep only what is needed there:
+
+```sh
+SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
+```
+
+- `ACCEPT_EULA=Y` accepts the NVIDIA Isaac Sim license; without it the Isaac
+  Lab setup fails.
+- Clusters are deleted once idle, with their files; an open SSH session,
+  the VNC tunnel included, counts as use.
+- SkyPilot writes secrets in plain text into the setup script on the pod
+  (`/tmp/sky_setup_*`); do not print or share that file.
+
 ## Training and dev boxes (root uv project)
 
 These sync the repository as the workdir and run `uv sync` on a stock VM.
 Their Vast candidates (RTX 3090/4090/5090, L40S and more) fail over as above.
 
-| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                                           |
-| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `train.yaml`      | `src/train.py +experiment=$EXP`                                          | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](../README.md#train-an-experiment)                         |
-| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](../README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                                                      |
-| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](../README.md#run-your-own-code-on-a-dev-cluster)                  |
+| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                               |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------- |
+| `train.yaml`      | `src/train.py +experiment=$EXP`                                          | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](#train-an-experiment)                         |
+| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                                          |
+| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                                         |
 
-`EXP` picks `conf/experiment/<EXP>.yaml`. It has no default, so a launch
-without it fails before any VM is provisioned:
+### Train an experiment
+
+`EXP` picks `conf/experiment/<EXP>.yaml` (see
+[conf/experiment](../conf/experiment/README.md)). It has no default, so a
+launch without it fails before any VM is provisioned. It needs
+`WANDB_API_KEY`.
 
 ```
 skypilot/launch.sh --env EXP=E001-R001 -r skypilot/train.yaml
+```
+
+### Train LeRobot ACT or PI0 on the SO-101 dataset
+
+`scripts/train_lerobot.sh` runs `lerobot-train` on the local LeRobot dataset in
+`dataset/so101_pick_place_sim` (written by `src/data/sim_to_lerobot.py`).
+Flags after the policy name override the presets in the script. Checkpoints go
+to `outputs/lerobot/<job name>/checkpoints/`.
+
+```sh
+scripts/train_lerobot.sh act
+scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
+scripts/train_lerobot.sh pi0 --wandb.enable=true
+```
+
+Local runs log to wandb only with `--wandb.enable=true`, which needs a one-time
+`uv run wandb login`.
+
+PI0 fine-tunes `lerobot/pi0_base` (14 GB download, Gemma license) and loads
+its tokenizer from the gated `google/paligemma-3b-pt-224`: accept that license
+on Hugging Face and set `HF_TOKEN`. The preset needs a 48 GB GPU; on 24 GB, add
+`--policy.train_expert_only=true` or lower `--batch_size`.
+
+> [!NOTE]
+> The PI0 preset passes `lerobot-train` argument parsing but has not trained
+> yet, and batch 32 fitting in 48 GB is an estimate. Start with a short run
+> such as `--steps=500` before a full one.
+
+Resume a run from its last checkpoint:
+
+```sh
+uv run lerobot-train --resume=true \
+  --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
+```
+
+On cloud GPUs, the dataset is uploaded through `file_mounts`, and the last
+checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. The
+tasks need `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
+`TRAIN_ARGS`, and `DATASET` picks another directory under `dataset/`. The
+mahjong runs are recorded in
+[experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act).
+
+```sh
+skypilot/launch.sh -r skypilot/train_act.yaml
+skypilot/launch.sh --env DATASET=mahjong_isaac/tray_round -r skypilot/train_act.yaml
+skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+```
+
+Clusters tear down after they go idle, so the wandb artifact is the only copy
+of a cloud checkpoint. It holds the whole last checkpoint, `pretrained_model`
+and `training_state`, so a download can be run or resumed like a local one.
+Download it with the job name printed in the run log (also the wandb run
+name):
+
+```sh
+uv run wandb artifact get --root outputs/lerobot/<job name>/checkpoints/last \
+  <wandb entity>/lerobot/<job name>:latest
 ```
 
 ### Train pi0.5
@@ -63,6 +149,26 @@ pushes nothing. The run and its evaluation are recorded in
 ```sh
 skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+```
+
+### Dev cluster
+
+`skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs
+`uv sync`, but runs nothing else. It tears down after 30 idle minutes; an open
+SSH session counts as activity.
+
+```sh
+sky launch -c dev skypilot/dev.yaml
+sky exec dev -- uv run python path/to/your_script.py
+```
+
+Each `sky exec` re-syncs the working tree first. The sync never deletes remote
+files, so remove stale outputs by hand. Other useful commands:
+
+```sh
+ssh dev           # interactive shell; the code is in ~/sky_workdir
+sky status        # list clusters
+sky down dev      # tear down now
 ```
 
 ## VLABench evaluation (authors' pipeline)
@@ -128,3 +234,90 @@ box tasks run the same on a CPU and here.
 `isaac/gui.sh` starts a localhost-only VNC display on the cluster and runs an
 app on it. `isaac/README.md` and `courses/isaac-sim-basics/` use it;
 `isaaclab/lab.sh gui` runs a SkyPilot job on the display `lab.yaml` starts.
+
+### The Isaac Lab cluster
+
+Start it, installing Isaac Lab and Isaac Sim at `c9f9e22`. `CMD=-V` makes
+the launch only print the Python version instead of running `lab.yaml`'s
+default `CMD`:
+
+```sh
+sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V skypilot/isaaclab/lab.yaml
+```
+
+Run Python in Isaac Lab's uv project on the pod. Quote the whole command, and
+give python's absolute path, as `~` would expand locally:
+
+```sh
+sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
+```
+
+That does not sync the working tree. To run code from the repository, go
+through the yaml: `sky exec` syncs first, then runs `python $CMD` from the
+repository root with `PYTHONPATH=src`; replace the path with your script:
+
+```sh
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
+  --env "CMD=path/to/your_script.py"
+```
+
+Log in; the repository is in `~/sky_workdir` and Isaac Lab in `~/IsaacLab`:
+
+```sh
+ssh isaaclab
+```
+
+Stop. Ctrl+C on `sky launch` or `sky exec` only stops following the log, and
+the job keeps running on the pod:
+
+```sh
+sky queue isaaclab      # list jobs
+sky cancel isaaclab -a  # cancel all jobs, keep the pod
+sky down isaaclab       # delete the pod and stop billing
+sky status              # confirm nothing is left running
+```
+
+With no job and no SSH session for 20 minutes, the pod deletes itself.
+`lab.sh` wraps the usual steps as subcommands (`up`, `run`, `viser`, `gui`, `vnc`, `eval`,
+`pull`, `push`, `convert`, `down`); see [src/env/lightbox](../src/env/lightbox/README.md).
+
+### VNC display
+
+RunPod does not support UDP, so Isaac Sim's WebRTC streaming cannot work;
+instead a localhost-only VNC server is reached through an SSH tunnel, with no
+port opened to the outside.
+
+`lab.yaml`'s setup has already started display `:1` on the pod with a random
+VNC password. Everything below runs on the Mac, with no login to the pod and
+no password to type.
+
+Run with `DISPLAY=:1`, and the Isaac Sim window opens on the VNC display:
+
+```sh
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 skypilot/isaaclab/lab.yaml \
+  --env "CMD=path/to/your_script.py --viz kit"
+```
+
+`skypilot/isaaclab/lab.sh gui <python arguments>` is shorthand for the same.
+The Kit window starts at the display's size. The first Kit start on a pod
+compiles shaders, so the window takes 3 to 4 minutes to appear, and about 20
+seconds after that. Ctrl+C only stops following the log, and the job keeps
+running on the pod.
+
+Open a background tunnel, fetch the password file and hand it to TigerVNC.
+Tight with JPEG uses much less bandwidth than macOS's built-in Screen
+Sharing; if it still stutters, lower `-QualityLevel` to 3:
+
+```sh
+ssh -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:5901:localhost:5901 isaaclab
+passwd_file=$(mktemp) && ssh isaaclab cat .vnc/passwd >"$passwd_file"
+/Applications/TigerVNC.app/Contents/MacOS/vncviewer -AutoSelect=0 -PreferredEncoding=Tight \
+  -QualityLevel=5 -CompressLevel=6 -RemoteResize=0 -passwd "$passwd_file" localhost:5901
+rm -f "$passwd_file"
+```
+
+Close the tunnel when done; while it is open the pod does not delete itself:
+
+```sh
+pkill -f 'ssh -fN .*5901:localhost:5901'
+```

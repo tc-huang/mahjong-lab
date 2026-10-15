@@ -2,9 +2,29 @@
 
 [English](README.md) | 繁體中文
 
-雲端 GPU 用的 SkyPilot task，在 repository 根目錄用 repository 的 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[雲端：SkyPilot](../README_zh_hant.md#雲端skypilot)。訓練 task 用 `skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。叢集閒置後會自動關閉。
+雲端 GPU 用的 SkyPilot task，在 repository 根目錄用 repository 的 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。叢集閒置後會自動關閉。
 
 目前只有 RunPod 能用。有些 task 也列了 vast.ai 的 GPU，但 Vast 無法搭配 SkyPilot 0.13 使用，這些候選會失敗，接著 failover 到 RunPod；見 [isaac](isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。
+
+## 一次性設定
+
+```sh
+uv sync
+source .venv/bin/activate
+sky check runpod
+brew install --cask tigervnc-viewer   # only for the Isaac Lab GUI
+uv run pytest                         # run the unit tests before launching
+```
+
+Isaac Lab 的 task 要拉私有 image：在 `.env`（已被 git 忽略）放 GHCR 唯讀 token。`isaaclab/lab.sh` 用 `--secret-file`，會把 `.env` 的每個 key 都送到 pod，所以只放需要的：
+
+```sh
+SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
+```
+
+- `ACCEPT_EULA=Y` 表示接受 NVIDIA Isaac Sim 授權，沒設定時 Isaac Lab 的 setup 會直接失敗。
+- 叢集閒置後自動刪除，上面的檔案也一起消失；開著的 SSH 連線（包含 VNC tunnel）算是使用中。
+- SkyPilot 會把 secret 以明文寫進 pod 上的 setup script（`/tmp/sky_setup_*`），不要把這個檔案印出來或分享出去。
 
 ## 訓練與開發機（repository 的 uv 專案）
 
@@ -123,3 +143,72 @@ sky down vlabench
 `isaac/` 和 `isaaclab/` 的差別在 Isaac Lab 從哪裡來。`isaac/` 直接用 image 內附、位於 `/workspace/isaaclab` 的 Isaac Lab 2.3.2。`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。
 
 `isaac/gui.sh` 會在叢集上開一個只聽 localhost 的 VNC 畫面，並在上面執行 app。`isaac/README_zh_hant.md` 和 `courses/isaac-sim-basics/` 用到它；`isaaclab/lab.sh gui` 則是在 `lab.yaml` 開好的畫面上跑 SkyPilot job。
+
+### Isaac Lab 叢集
+
+開機，安裝 `c9f9e22` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
+
+```sh
+sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V skypilot/isaaclab/lab.yaml
+```
+
+在 pod 上用 Isaac Lab 的 uv 專案執行 Python。整段指令要加引號；python 要寫絕對路徑，`~` 會在本機就被展開：
+
+```sh
+sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
+```
+
+這種寫法不會同步 working tree。要跑 repository 裡的程式，改用 yaml，`sky exec` 會先同步，再在 repository 根目錄以 `PYTHONPATH=src` 執行 `python $CMD`；把路徑換成你的 script：
+
+```sh
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
+  --env "CMD=path/to/your_script.py"
+```
+
+連線進去；repository 在 `~/sky_workdir`，Isaac Lab 在 `~/IsaacLab`：
+
+```sh
+ssh isaaclab
+```
+
+停止。`sky launch` 和 `sky exec` 按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行：
+
+```sh
+sky queue isaaclab      # list jobs
+sky cancel isaaclab -a  # cancel all jobs, keep the pod
+sky down isaaclab       # delete the pod and stop billing
+sky status              # confirm nothing is left running
+```
+
+沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。`lab.sh` 把常用的操作包成子指令（`up`、`run`、`viser`、`gui`、`vnc`、`eval`、`pull`、`push`、`convert`、`down`），用法見 [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)。
+
+### VNC 畫面
+
+RunPod 不支援 UDP，Isaac Sim 的 WebRTC 串流不能用，所以改用只聽 localhost 的 VNC，透過 SSH tunnel 連線，不對外開 port。
+
+`lab.yaml` 的 setup 已在 pod 上開好顯示器 `:1`，並產生隨機的 VNC 密碼。以下都在 Mac 上執行，不用登入 pod，也不用輸入密碼。
+
+帶 `DISPLAY=:1` 執行，Isaac Sim 視窗就會開在 VNC 顯示器上：
+
+```sh
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 skypilot/isaaclab/lab.yaml \
+  --env "CMD=path/to/your_script.py --viz kit"
+```
+
+`skypilot/isaaclab/lab.sh gui <python 參數>` 是同一件事的簡寫。Kit 視窗會以顯示器的大小啟動。pod 上第一次啟動 Kit 要先編譯 shader，約 3 到 4 分鐘後畫面才會出現，之後約 20 秒。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行。
+
+開背景 tunnel，取回密碼檔交給 TigerVNC。Tight 加 JPEG 編碼比 macOS 內建的螢幕共享省頻寬許多；仍然卡頓時把 `-QualityLevel` 降到 3：
+
+```sh
+ssh -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:5901:localhost:5901 isaaclab
+passwd_file=$(mktemp) && ssh isaaclab cat .vnc/passwd >"$passwd_file"
+/Applications/TigerVNC.app/Contents/MacOS/vncviewer -AutoSelect=0 -PreferredEncoding=Tight \
+  -QualityLevel=5 -CompressLevel=6 -RemoteResize=0 -passwd "$passwd_file" localhost:5901
+rm -f "$passwd_file"
+```
+
+用完關掉 tunnel；tunnel 開著時 pod 不會自動刪除：
+
+```sh
+pkill -f 'ssh -fN .*5901:localhost:5901'
+```

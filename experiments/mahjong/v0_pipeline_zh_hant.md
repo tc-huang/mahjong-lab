@@ -326,7 +326,7 @@ skypilot/isaaclab/lab.sh down
 
 **指令**
 
-先開好 `isaaclab` 叢集（見[雲端：SkyPilot](../../README_zh_hant.md#雲端skypilot)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
+先開好 `isaaclab` 叢集（見 [skypilot 的 Isaac Lab 叢集](../../skypilot/README_zh_hant.md#isaac-lab-叢集)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
 
 ```sh
 skypilot/isaaclab/lab.sh eval \
