@@ -41,11 +41,13 @@ come from the cameras.
 import json
 import os
 from dataclasses import asdict
+from pathlib import Path
 
 import numpy as np
 import torch
 from accelerate import Accelerator
 from accelerate.utils import DistributedDataParallelKwargs
+from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.datasets import EpisodeAwareSampler, LeRobotDataset
 from lerobot.optim.optimizers import AdamWConfig
 from lerobot.scripts import lerobot_train
@@ -184,6 +186,33 @@ def emptying_mps_cache(save):
     return wrapped
 
 
+def with_pretrained_features(make):
+    """make_policy, the policy's input_features taken from its pretrained
+    checkpoint's config.json when the command line gave it none.
+
+    With --policy.type and --policy.pretrained_path, as
+    scripts/train_lerobot.sh starts pi0.5, make_policy fills empty
+    input_features from the dataset's, and pi0.5 reads only the images
+    those list: a checkpoint whose preprocessor makes an image of its own,
+    as split_camera's front_cam_right, trained without it."""
+
+    def wrapped(*args, **kwargs):
+        cfg = kwargs["cfg"] if "cfg" in kwargs else args[0]
+        path = (
+            Path(cfg.pretrained_path) / "config.json" if cfg.pretrained_path else None
+        )
+        if not cfg.input_features and path is not None and path.exists():
+            listed = json.loads(path.read_text()).get("input_features") or {}
+            cfg.input_features = {
+                key: PolicyFeature(type=FeatureType(f["type"]), shape=tuple(f["shape"]))
+                for key, f in listed.items()
+            }
+            print(f"Input features from {path}: {list(cfg.input_features)}", flush=True)
+        return make(*args, **kwargs)
+
+    return wrapped
+
+
 def compile_layers() -> None:
     """Compile pi0.5's layer functions in place of its whole forward."""
     import torch._dynamo
@@ -206,6 +235,7 @@ def main() -> None:
     register_third_party_plugins()
     AdamWConfig.build = build_adamw  # type: ignore[method-assign]
     Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
+    lerobot_train.make_policy = with_pretrained_features(lerobot_train.make_policy)
     if torch.backends.mps.is_available():
         lerobot_train.save_checkpoint = emptying_mps_cache(
             lerobot_train.save_checkpoint

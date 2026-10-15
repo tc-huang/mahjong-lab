@@ -1,3 +1,4 @@
+import json
 import pickle
 import sys
 from pathlib import Path
@@ -133,3 +134,59 @@ def test_saving_empties_the_mps_cache_first(train_amp, monkeypatch):
     save = train_amp.emptying_mps_cache(lambda **kw: calls.append(("save", kw)))
     save(step=3)
     assert calls == ["sync", "empty", ("save", {"step": 3})]
+
+
+def test_a_pretrained_checkpoints_images_reach_the_policy(train_amp, tmp_path):
+    from lerobot.configs.types import FeatureType
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+
+    (tmp_path / "config.json").write_text(
+        json.dumps(
+            {
+                "type": "pi05",
+                "input_features": {
+                    "observation.state": {"type": "STATE", "shape": [6]},
+                    "observation.images.front_cam": {
+                        "type": "VISUAL",
+                        "shape": [3, 224, 224],
+                    },
+                    "observation.images.front_cam_right": {
+                        "type": "VISUAL",
+                        "shape": [3, 224, 224],
+                    },
+                    "observation.images.gripper_cam": {
+                        "type": "VISUAL",
+                        "shape": [3, 480, 640],
+                    },
+                },
+            }
+        )
+    )
+    seen = []
+    make = train_amp.with_pretrained_features(
+        lambda cfg, **kw: seen.append(dict(cfg.input_features))
+    )
+    cfg = PI05Config(pretrained_path=str(tmp_path))
+    make(cfg=cfg)
+    assert list(seen[0]) == [
+        "observation.state",
+        "observation.images.front_cam",
+        "observation.images.front_cam_right",
+        "observation.images.gripper_cam",
+    ]
+    assert seen[0]["observation.images.front_cam_right"].type is FeatureType.VISUAL
+    assert seen[0]["observation.images.front_cam_right"].shape == (3, 224, 224)
+
+
+def test_features_given_or_no_checkpoint_are_left_alone(train_amp, tmp_path):
+    from lerobot.configs.types import FeatureType, PolicyFeature
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+
+    seen = []
+    make = train_amp.with_pretrained_features(
+        lambda cfg, **kw: seen.append(dict(cfg.input_features))
+    )
+    make(cfg=PI05Config())
+    given = {"observation.state": PolicyFeature(type=FeatureType.STATE, shape=(6,))}
+    make(cfg=PI05Config(pretrained_path=str(tmp_path), input_features=dict(given)))
+    assert seen == [{}, given]
