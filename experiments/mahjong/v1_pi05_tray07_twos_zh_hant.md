@@ -1,6 +1,6 @@
 # v1 Tray7TwosFaces：pi0.5 在七張牌的夾放資料上訓練（2026-10-12）
 
-托盤 task（[env README](../../src/env/mahjong/README_zh_hant.md#托盤-task夾取)）的 pi0.5。墊子上擺七張不同牌面的牌，指令指定其中一張，policy 要認出那張牌、夾起來放進托盤。同時期在只擺一張紅中的資料上訓練的 ACT 見 [v1_act_tray01_red_zh_hant.md](v1_act_tray01_red_zh_hant.md)。
+托盤 task（[env README](../../src/env/mahjong/docs/tray_zh_hant.md)）的 pi0.5。墊子上擺七張不同牌面的牌，指令指定其中一張，policy 要認出那張牌、夾起來放進托盤。同時期在只擺一張紅中的資料上訓練的 ACT 見 [v1_act_tray01_red_zh_hant.md](v1_act_tray01_red_zh_hant.md)。
 
 ## 結論
 

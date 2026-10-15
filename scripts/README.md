@@ -64,7 +64,7 @@ other scripts are its steps.
 
 ## Mahjong environment v1: `mahjong/`
 
-Guide: [src/env/mahjong](../src/env/mahjong/README_zh_hant.md) (Traditional Chinese only).
+Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 
 | Script           | Runs on  | Does                                                                                                  |
 | ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |

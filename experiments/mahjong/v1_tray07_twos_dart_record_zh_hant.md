@@ -1,6 +1,6 @@
 # v1 Tray07 twos 牌面：懸停擾動的資料集錄製（2026-10-12）
 
-接續 [pi0.5 tray07_twos 實驗](v1_pi05_tray07_twos_zh_hant.md)：pi0.5 30K 在 tray07_twos 只成功 4/84，離線檢查發現它出發後主要照 state 把記住的軌跡接下去（接近途中換成別的回合的畫面和指令，預測只有 25 % 轉向新的目標，ACT 200K 是 58 %）。這次照 reach 的 [DART 資料](v1_reach07_twos_dart_record_zh_hant.md)的做法，錄一份在懸停點把手臂推開、再帶回的示範，讓 state 對不上記住的軌跡，只有看畫面才知道牌在哪。擾動的設計見 [env README 的托盤的懸停擾動](../../src/env/mahjong/README_zh_hant.md#托盤的懸停擾動)。
+接續 [pi0.5 tray07_twos 實驗](v1_pi05_tray07_twos_zh_hant.md)：pi0.5 30K 在 tray07_twos 只成功 4/84，離線檢查發現它出發後主要照 state 把記住的軌跡接下去（接近途中換成別的回合的畫面和指令，預測只有 25 % 轉向新的目標，ACT 200K 是 58 %）。這次照 reach 的 [DART 資料](v1_reach07_twos_dart_record_zh_hant.md)的做法，錄一份在懸停點把手臂推開、再帶回的示範，讓 state 對不上記住的軌跡，只有看畫面才知道牌在哪。擾動的設計見 [env README 的托盤的懸停擾動](../../src/env/mahjong/docs/tray_zh_hant.md#托盤的懸停擾動)。
 
 ## 結論
 

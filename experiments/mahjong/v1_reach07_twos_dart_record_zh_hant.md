@@ -1,6 +1,6 @@
 # v1 Reach07 twos 牌面：起始偏移加懸停擾動的資料集錄製（2026-10-11）
 
-接續 [第一次實機測試](v1_pi05_real_first_test_zh_hant.md) 的問題 4、問題 5：實機上的 pi0.5 只在精確的起始姿勢讀指令，停在牌上之後又會漂走、換牌。這次照問題 5 的解法 C，錄一份每回合起始姿勢隨機偏移、懸停時推開再帶回的示範資料集。錄製的設計見 [env README 的懸停擾動](../../src/env/mahjong/README_zh_hant.md#懸停擾動)。
+接續 [第一次實機測試](v1_pi05_real_first_test_zh_hant.md) 的問題 4、問題 5：實機上的 pi0.5 只在精確的起始姿勢讀指令，停在牌上之後又會漂走、換牌。這次照問題 5 的解法 C，錄一份每回合起始姿勢隨機偏移、懸停時推開再帶回的示範資料集。錄製的設計見 [env README 的懸停擾動](../../src/env/mahjong/docs/scripted_policy_zh_hant.md#懸停擾動)。
 
 ## 結論
 
