@@ -401,6 +401,8 @@ class ReachVectorEnv:
                 else None
             ),
             "longest_point_target_steps": int(self.point_target_best[env_id]),
+            # The pad's faces, the target first, for chance.
+            "faces": self.slot_faces[env_id],
             # Runs of the tile pointed at, None for none, step by step.
             "point_sequence": [
                 [self.slot_faces[env_id][slot] if slot >= 0 else None, steps]
