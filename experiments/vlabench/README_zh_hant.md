@@ -1,5 +1,7 @@
 # VLABench 麻將任務：復現官方 pi0.5 的成功率（2026-10-09）
 
+[English](README.md) | 繁體中文
+
 目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
 
 另外，官方 LeRobot 資料集裡的麻將示範可以逐回合瀏覽，見[瀏覽官方資料集的麻將回合](#瀏覽官方資料集的麻將回合)。
@@ -210,11 +212,11 @@ LeRobot 的 `--env.type=vlabench` 有列出 `play_mahjong`，可以用隨機擺�
 
 ## 新增與修改的檔案
 
-| 檔案                                       | 內容                                         |
-| ------------------------------------------ | -------------------------------------------- |
-| `skypilot/vlabench_eval.yaml`              | 評測 task                                    |
-| `skypilot/README.md`、`README_zh_hant.md`  | 新增「VLABench 評測」一節                    |
-| `scripts/vlabench/mahjong_episodes.py`     | 列出官方資料集的麻將回合，下載指定回合的影片 |
-| `experiments/vlabench/README_zh_hant.md`   | 這份紀錄                                     |
-| `experiments/vlabench/mahjong_episodes.md` | 腳本產生的麻將回合清單                       |
-| `experiments/vlabench/results/...`         | 這次評測的小型結果檔                         |
+| 檔案                                                  | 內容                                         |
+| ----------------------------------------------------- | -------------------------------------------- |
+| `skypilot/vlabench_eval.yaml`                         | 評測 task                                    |
+| `skypilot/README.md`、`README_zh_hant.md`             | 新增「VLABench 評測」一節                    |
+| `scripts/vlabench/mahjong_episodes.py`                | 列出官方資料集的麻將回合，下載指定回合的影片 |
+| `experiments/vlabench/README.md`、`README_zh_hant.md` | 這份紀錄                                     |
+| `experiments/vlabench/mahjong_episodes.md`            | 腳本產生的麻將回合清單                       |
+| `experiments/vlabench/results/...`                    | 這次評測的小型結果檔                         |
