@@ -121,3 +121,11 @@ Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#reco
 | `record_newton_view.sh` | host, Playwright container | records a Newton viewer from one of its camera presets         |
 | `to_gif.sh`             | host, ffmpeg               | turns a clip into a GIF under the 1 MB limit, sped up if asked |
 | `to_webp.py`            | uv, ffmpeg                 | turns a clip into an animated WebP, a fraction of a GIF's size |
+
+## VLABench: `vlabench/`
+
+Guide: [experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合).
+
+| Script                | Runs on | Does                                                                                                          |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos |

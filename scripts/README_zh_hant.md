@@ -114,3 +114,11 @@
 | `record_newton_view.sh` | host、Playwright container | 用 Newton viewer 的其中一個視角錄影                   |
 | `to_gif.sh`             | host、ffmpeg               | 把影片片段轉成 1 MB 以內的 GIF，可加速                |
 | `to_webp.py`            | uv、ffmpeg                 | 把影片片段轉成 animated WebP，檔案只有 GIF 的幾分之一 |
+
+## VLABench：`vlabench/`
+
+說明文件：[experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合)。
+
+| 腳本                  | 執行環境 | 用途                                                                     |
+| --------------------- | -------- | ------------------------------------------------------------------------ |
+| `mahjong_episodes.py` | uv       | 列出 VLABench LeRobot 資料集的麻將回合與 viewer 連結，下載指定回合的影片 |
