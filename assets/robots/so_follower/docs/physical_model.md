@@ -13,7 +13,7 @@ the inertia below:
 
 - each printed part at 50 % of 1240 kg/m³: the owner prints the arm at
   50 % infill in Bambu Lab PLA Basic, whose density is cited in the light
-  box's [placement trays](../../../scenes/lightbox/README.md#placement-trays);
+  box's [placement trays](../../../scenes/lightbox/docs/trays_and_rack.md#placement-trays);
 - each STS3215 as 55 g, the owner's figure, spread evenly through its mesh;
 - the webcam as its weighed 18 g, a uniform box (see [Webcam](../docs/wrist_camera.md#webcam)).
 

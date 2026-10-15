@@ -6,7 +6,7 @@
 
 `assets/robots/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值。`so101.usda` 另外以 `newton:inertia` 給每個 link 完整的慣量張量，Newton 的 importer 會優先讀它，而不是 `physics:diagonalInertia`；build 會把它 block 掉，讓 Newton 和 PhysX 都使用下面的慣量：
 
-- 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../../scenes/lightbox/README_zh_hant.md#放置托盤)；
+- 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../../scenes/lightbox/docs/trays_and_rack_zh_hant.md#放置托盤)；
 - 每顆 STS3215 以 55 g 計算，這是擁有者給的數值，均勻分布在它的網格裡；
 - webcam 以秤得的 18 g 計算，視為均勻長方體（見 [Webcam](../docs/wrist_camera_zh_hant.md#webcam)）。
 
