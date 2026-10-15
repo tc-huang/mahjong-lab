@@ -6,11 +6,34 @@
 
 受 Andrej Karpathy 的 [Neural Networks: Zero to Hero](https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ) 系列啟發，我想建立一個能自己動手嘗試、摸索各種技術和有趣想法的 playground，而不只是照著文件執行現成的指令。
 
-## 運算資源
+目前大部分的工作是同一個專案：讓 SO-101 手臂在燈箱裡操作麻將牌。我在 Isaac Lab 裡建了模擬環境，用 scripted policy 錄示範資料，拿來訓練 ACT、SmolVLA 和 pi0.5，再把最好的 checkpoint 放到實體的 SO-100 上跑。
 
-**本機**：日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上，包括寫程式、建立 3D 資產、處理資料，以及操作 SO-100 手臂；只要 policy 沒有限定 CUDA，推論也能直接在本機執行。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑；速度不快，但足以先驗證想法。
+|                     ReachRandom：停在指定的牌上方                     |                    TrayRound：把紅中放進托盤                    |                    RackTwo：把兩張三元牌立進牌架                    |
+| :-------------------------------------------------------------------: | :-------------------------------------------------------------: | :-----------------------------------------------------------------: |
+| ![七張牌中停在二萬上方](assets/media/mahjong_reach_random_isaac.webp) | ![紅中放進圓形托盤](assets/media/mahjong_tray_round_isaac.webp) | ![紅中、青發依序立進牌架](assets/media/mahjong_rack_two_isaac.webp) |
 
-**雲端**：需要 NVIDIA GPU 的工作，例如高畫質渲染和模型訓練，才租用雲端 GPU。租用交給 SkyPilot 管理：只要寫好需要的 GPU、價格上限和閒置多久自動關機，它就會挑有貨又便宜的機器，用完自動刪除，不會因為忘了關機而一直計費，也不綁定單一雲端供應商。
+<sub>第一版燈箱環境的 scripted 示範，Isaac Lab（PhysX、RTX 渲染）；TrayRound 以模擬時間的 1.75 倍、RackTwo 以 10 倍播放。學習的 policy 做到什麼程度，見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。</sub>
+
+## 目前的結果
+
+- **Reach**：pi0.5 在沒看過的擺法裡，從七張牌中停到指定的牌上方 60/84（71 %）；起始姿勢偏 5° 時仍然有效，兩份資料共同的牌面 69/90，沒加起始偏移前訓練的模型只有 19/90。
+- **托盤**：只有一張牌時，ACT 把牌放進每邊只剩約 3 mm 的凹槽 31/50（62 %）。要從七張相似的牌裡選一張時，pi0.5 加上修正示範後 22/84（26 %），最常見的失敗是夾錯牌（62 回合失敗中的 30 回合）。
+- **實機**：第一次在 SO-100 上測試，找出失敗的原因在關節狀態而不在畫面：模型只有在完全等於模擬起始姿勢時才讀指令。從那個姿勢出發後，3 回合都去了對的牌。
+- **別人的 benchmark**：在 VLABench 的麻將任務上重跑官方 pi0.5，結果和 model card 的差異在抽樣誤差內。
+
+這些數字和公開結果怎麼比、為什麼牌面是最難的部分，見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#和公開結果的對照)。
+
+## 內容
+
+| 部分          | 內容                                                                                                               | 位置                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 麻將模擬環境  | Isaac Lab 的 task：指出、夾放、立起指定的牌；補償伺服下垂的 scripted policy；公開的 LeRobot 資料集                 | [src/env/mahjong](src/env/mahjong/README_zh_hant.md)                                                                                                               |
+| 麻將實驗      | 用這些示範訓練 ACT、SmolVLA、pi0.5 和 robomimic，在模擬與實機上評估，附上費用                                      | [experiments/mahjong](experiments/mahjong/README_zh_hant.md)                                                                                                       |
+| VLABench 復現 | 用作者的流程評測官方 pi0.5 在 VLABench 麻將任務上的成功率                                                          | [experiments/vlabench](experiments/vlabench/README_zh_hant.md)                                                                                                     |
+| 課程          | 用 SO-100、Mac 和雲端 GPU 從頭做完 NVIDIA 的 Sim-to-Real SO-101 課程；Isaac Sim 基礎；在 CPU 上跑 Isaac Lab how-to | [courses](courses/sim-to-real-so-101/README_zh_hant.md)                                                                                                            |
+| 雲端工具      | SkyPilot task；在社群主機上不帶帳號金鑰執行的 vast.ai 與 RunPod 啟動器；只用 CPU 的 Isaac Lab image                | [skypilot](skypilot/README_zh_hant.md)、[vast](vast/README_zh_hant.md)、[runpod](runpod/README_zh_hant.md)、[docker](docker/isaaclab-newton-cpu/README_zh_hant.md) |
+
+課程：[sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md)、[isaac-lab-howto](courses/isaac-lab-howto/README_zh_hant.md)。
 
 ## 機器人與設備
 
@@ -22,140 +45,45 @@
 | 工作區   | A4 黑色泡棉墊，以及自己設計的托盤和牌架                                                                              |
 | 3D 列印  | Bambu Lab A1，標準 PLA，印托盤、牌架和相機支架                                                                       |
 
-## 開發
+## 運算資源
 
-| 方式                  | 模擬與渲染                          | 硬體       | 適合                               |
-| --------------------- | ----------------------------------- | ---------- | ---------------------------------- |
-| Docker（CPU、Newton） | Newton，不含 Isaac Sim              | 本機 Mac   | 寫任務、除錯、先驗證想法           |
-| SkyPilot + Isaac Lab  | PhysX 或 Newton，Isaac Sim RTX 渲染 | RunPod GPU | 跑同一份任務的 GPU 版、錄 RTX 相機 |
+**本機**：日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上，包括寫程式、建立 3D 資產、處理資料，以及操作 SO-100 手臂；只要 policy 沒有限定 CUDA，推論也能直接在本機執行。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑；速度不快，但足以先驗證想法。
 
-本機與雲端的 Isaac Lab 都釘在 `develop` 的 `c9f9e22`，`src/env/` 的任務不用改就能在兩邊執行。除非另外註明，指令都在 repository 根目錄執行。
+**雲端**：需要 NVIDIA GPU 的工作，例如高畫質渲染和模型訓練，才租用雲端 GPU。租用交給 SkyPilot 管理：只要寫好需要的 GPU、價格上限和閒置多久自動關機，它就會挑有貨又便宜的機器，用完自動刪除，不會因為忘了關機而一直計費，也不綁定單一雲端供應商。
 
-### 本機：Docker（CPU、Newton）
+## 目錄
 
-建置 image 並跑 smoke test：
+| 路徑                                                    | 內容                                                                                                     |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/env/mahjong/`                                      | v1 麻將 task、scripted policy 與錄製，給 Isaac Lab 用                                                    |
+| `src/env/lightbox/`                                     | v0，第一版的燈箱環境（Newton 與 Isaac Lab），之後會移除                                                  |
+| `src/env/remote/`、`src/data/`、`src/train.py`、`conf/` | LeRobot 這一側：經 WebSocket 評估、轉換資料集、訓練                                                      |
+| `src/*_probe.py`、`src/reach_eval_summary.py`           | 訓練好的 policy 的離線檢查，以及評估結果的統計                                                           |
+| `experiments/`                                          | 實驗紀錄：設定、結果、費用和遇到的問題                                                                   |
+| `assets/`                                               | 手臂、牌、托盤、牌架與場景的 USD 和 STL；上游的手臂模型由腳本下載，不放進 repo                           |
+| `scripts/`                                              | 資產建置、實機校正與 rollout、訓練的包裝腳本，見 [scripts](scripts/README_zh_hant.md)                    |
+| `courses/`                                              | 課程，各自有自己的環境                                                                                   |
+| `skypilot/`、`vast/`、`runpod/`、`docker/`              | 雲端 GPU 與 container image                                                                              |
+| `tests/`                                                | pytest；需要 Isaac Lab 的測試在沒有 Isaac Lab 的環境會自動跳過                                           |
+| `third_party/`                                          | LeRobot 外掛 [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic)，submodule |
+
+## 開始使用
+
+```sh
+git clone --recurse-submodules https://github.com/tc-huang/hands-on-robot-learning.git
+cd hands-on-robot-learning
+uv sync
+uv run pytest
+```
+
+模擬在 Isaac Lab 自己的環境裡執行。沒有 NVIDIA GPU 時，建置只用 CPU 的 image 並跑 smoke test，見 [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/README_zh_hant.md)：
 
 ```sh
 docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu
 docker run --rm isaaclab3-newton-cpu:c9f9e22
 ```
 
-在 image 裡執行 Python；把最後一行換成要跑的程式：
-
-```sh
-docker run --rm -it --cpus 2 --memory 4g -p 127.0.0.1:8080:8080 \
-  -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
-  -e PYTHONPATH=/workspace/src -w /workspace isaaclab3-newton-cpu:c9f9e22 \
-  /opt/IsaacLab/.venv/bin/python -c 'print("hello world")'
-```
-
-- `--cpus 2 --memory 4g`：資源上限。Newton 在 CPU 上的模擬大致只用一個核心，4 個環境的麻將任務實測峰值約 0.6 GB；大量環境的 RL 訓練再調高。
-- `-p 127.0.0.1:8080:8080`：viser viewer 的 port，只開給本機，用 <http://localhost:8080> 觀看。
-- `-v "$PWD:/workspace:ro"`、`-e PYTHONPATH=/workspace/src`：repository 唯讀掛載，`src/` 下的 `env.*` 模組可以直接 import。
-- `-v isaaclab-cpu-cache:/root/.cache`：保留編譯好的 Warp kernel。第一次執行最多花兩分鐘編譯，之後就快了。
-
-在前景執行時按 Ctrl+C 停止，`--rm` 會在停止後刪除 container。在背景還開著的 container，或 port 8080 已被佔用時，先找出 container 再停掉：
-
-```sh
-docker ps --filter publish=8080
-docker stop <container name>
-```
-
-細節見 [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/README_zh_hant.md)。
-
-### 雲端：SkyPilot
-
-一次性設定：
-
-```sh
-uv sync
-source .venv/bin/activate
-sky check runpod
-brew install --cask tigervnc-viewer
-```
-
-在 `.env`（已被 git 忽略）放拉取 private image 用的 GHCR 唯讀 token。`--secret-file` 會把 `.env` 的每個 key 都送到 pod，只放需要的：
-
-```sh
-SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
-```
-
-注意事項：
-
-- 只用 RunPod：Vast 無法搭配 SkyPilot 0.13 使用，見 [skypilot/isaac](skypilot/isaac/README_zh_hant.md#限制)。
-- `ACCEPT_EULA=Y` 表示接受 NVIDIA Isaac Sim 授權，沒設定時 setup 會直接失敗。
-- 叢集閒置後自動刪除，上面的檔案也一起消失；開著的 SSH 連線（包含 VNC tunnel）算是使用中。
-- SkyPilot 會把 secret 以明文寫進 pod 上的 setup script（`/tmp/sky_setup_*`），不要把這個檔案印出來或分享出去。
-
-#### Isaac Lab
-
-開機，安裝 `c9f9e22` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
-
-```sh
-sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V skypilot/isaaclab/lab.yaml
-```
-
-在 pod 上用 Isaac Lab 的 uv 專案執行 Python。整段指令要加引號；python 要寫絕對路徑，`~` 會在本機就被展開：
-
-```sh
-sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
-```
-
-這種寫法不會同步 working tree。要跑 repository 裡的程式，改用 yaml，`sky exec` 會先同步，再在 repository 根目錄以 `PYTHONPATH=src` 執行 `python $CMD`；把路徑換成你的 script：
-
-``sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
- --env "CMD=path/to/your_script.py"
-
-````
-
-連線進去；repository 在 `~/sky_workdir`，Isaac Lab 在 `~/IsaacLab`：
-
-```sh
-ssh isaaclab
-````
-
-停止。`sky launch` 和 `sky exec` 按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行：
-
-```sh
-sky queue isaaclab      # list jobs
-sky cancel isaaclab -a  # cancel all jobs, keep the pod
-sky down isaaclab       # delete the pod and stop billing
-sky status              # confirm nothing is left running
-```
-
-沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。viser、Isaac Sim GUI 和錄資料見 [src/env/lightbox](src/env/lightbox/README_zh_hant.md) 與 [VNC 畫面](#vnc-畫面)。
-
-#### VNC 畫面
-
-RunPod 不支援 UDP，Isaac Sim 的 WebRTC 串流不能用，所以改用只聽 localhost 的 VNC，透過 SSH tunnel 連線，不對外開 port。
-
-`lab.yaml` 的 setup 已在 pod 上開好顯示器 `:1`，並產生隨機的 VNC 密碼。以下都在 Mac 上執行，不用登入 pod，也不用輸入密碼。
-
-帶 `DISPLAY=:1` 執行，Isaac Sim 視窗就會開在 VNC 顯示器上：
-
-```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 skypilot/isaaclab/lab.yaml \
-  --env "CMD=path/to/your_script.py --viz kit"
-```
-
-`skypilot/isaaclab/lab.sh gui <python 參數>` 是同一件事的簡寫。Kit 視窗會以顯示器的大小啟動。pod 上第一次啟動 Kit 要先編譯 shader，約 3 到 4 分鐘後畫面才會出現，之後約 20 秒。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行。
-
-開背景 tunnel，取回密碼檔交給 TigerVNC。Tight 加 JPEG 編碼比 macOS 內建的螢幕共享省頻寬許多；仍然卡頓時把 `-QualityLevel` 降到 3：
-
-```sh
-ssh -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:5901:localhost:5901 isaaclab
-passwd_file=$(mktemp) && ssh isaaclab cat .vnc/passwd >"$passwd_file"
-/Applications/TigerVNC.app/Contents/MacOS/vncviewer -AutoSelect=0 -PreferredEncoding=Tight \
-  -QualityLevel=5 -CompressLevel=6 -RemoteResize=0 -passwd "$passwd_file" localhost:5901
-rm -f "$passwd_file"
-```
-
-用完關掉 tunnel；tunnel 開著時 pod 不會自動刪除：
-
-```sh
-pkill -f 'ssh -fN .*5901:localhost:5901'
-```
+雲端 GPU 的設定見 [skypilot](skypilot/README_zh_hant.md#一次性設定)。除非另外註明，repository 裡的指令都在根目錄執行。
 
 ## LeRobot 與 Isaac Lab 的依賴衝突
 
@@ -166,33 +94,11 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 
 | `torch` | `>=2.7,<2.12.0`      | 2.12.0                            |
 | `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                             |
 
-要求取自 LeRobot 0.6.1 的套件 metadata，安裝的版本取自 CPU image `isaaclab3-newton-cpu:c9f9e22`。雲端 pod 安裝同一個 commit 的 Isaac Lab，但版本還沒在 pod 上確認。用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好，很難察覺。
+用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以 repository 維持兩個 uv 環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，根目錄的專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，根目錄專案的 `lerobot-eval` 透過 `src/env/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
-所以 repository 維持兩個環境，彼此不互相 import。兩個都是 uv 專案，各有自己的 `pyproject.toml` 和 lock：Isaac Lab 的由 Isaac Lab 的原始碼定義，在 Docker image 和 pod 上用 `uv sync` 建立；repository 的就是根目錄這個。
+## 授權
 
-| 環境                                                              | 內容                         | 執行                                                         |
-| ----------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------ |
-| Isaac Lab 的 uv 專案（`/opt/IsaacLab/.venv`、`~/IsaacLab/.venv`） | Isaac Sim、Isaac Lab、Newton | `src/env/lightbox/`：任務、scripted policy、錄製             |
-| repository 的 uv 專案（`.venv`）                                  | LeRobot 和它的 PyTorch       | `src/data/`、`src/train.py`：把錄製轉成 LeRobot 資料集、訓練 |
-
-兩邊透過檔案交換資料：Isaac Lab 輸出回合（`.npz` 或 HDF5），repository 的 uv 專案負責轉換；這也是 `skypilot/isaaclab/lab.sh convert` 在 pod 上用 repository 的 uv 專案、而不是 Isaac Lab 的 uv 專案執行的原因。在 Isaac Lab 裡評估訓練好的 policy 需要兩邊同時執行：`env.lightbox.isaaclab.serve` 在 Isaac Lab 的 uv 專案把任務跑成 server，repository 的 uv 專案裡的 `lerobot-eval` 透過 `src/env/remote/` 驅動它；tensor 以 safetensors 格式經 WebSocket 傳輸，不用 pickle，兩邊都不必依賴對方的套件。見[評估 LeRobot policy](src/env/lightbox/README_zh_hant.md#評估-lerobot-policy)。
-
-## 麻將
-
-讓 SO-101 在燈箱裡操作麻將牌：把牌放進托盤、立起來、排進牌架。托盤、立牌、牌架這 5 個 task 的 scripted policy 在自寫的 Newton 模擬和 Isaac Lab PhysX 上成功率都在 99% 以上，其中 TrayRound、TrayRect、Stand、RackOne 已錄成 LeRobot 資料集，TrayRound 訓練了 ACT，在 Isaac Lab 評估 50 回合成功 5 回合（10 %）。
-
-![RackTwo：紅中、青發依序立進牌架（Isaac Lab PhysX，RTX）](assets/media/mahjong_rack_two_isaac.webp)
-
-資料蒐集、訓練、模擬評估與實機的流程見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
-
-## Isaac Lab 3.0 How-to
-
-依 Isaac Lab how-to 指南的分類，列出每一篇在本機 Docker（CPU、Newton）的執行指令，不能執行的寫明原因。見 [courses/isaac-lab-howto](courses/isaac-lab-howto/README_zh_hant.md)。
-
-## Sim to Real SO-101
-
-把 NVIDIA 的 Sim-to-Real SO-101 課程改寫成用 SO-100、Mac 和雲端 GPU 從頭做到尾的版本。見 [courses/sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)。
-
-## Isaac Sim
-
-Isaac Sim 6.1 的官方教學，以及 SO-100 的模擬資產與系統識別（SysID）。見 [courses/isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md)。
+- 程式碼採用 [Apache License 2.0](LICENSE)。
+- 麻將牌面圖案改作自 Cangjie6 以 CC BY-SA 4.0 授權的 [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)，改作的圖案與由它衍生的檔案同樣採用 CC BY-SA 4.0，見 [ARTWORK_NOTICE.md](assets/objects/mahjong/ARTWORK_NOTICE.md)。Hugging Face Hub 上的資料集含有渲染出的牌面，也採用 CC BY-SA 4.0。
+- SO-100 與 SO-101 的模型來自 TheRobotStudio 的 SO-ARM100 與 newton-assets（Apache-2.0），由 `assets/robots/so_follower/fetch_so_arm.py` 下載，這個 repository 不重新散布。
+- 執行 Isaac Sim 需要接受 NVIDIA 的授權（`ACCEPT_EULA=Y`）。
