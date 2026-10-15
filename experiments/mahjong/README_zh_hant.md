@@ -65,6 +65,7 @@
 
 | 紀錄                                                                        | 內容                                                                                    |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [v0 燈箱的英文摘要](v0_lightbox.md)                                         | 2026-10-05 時的 task、兩種模擬上的 scripted 成功率、資料集錄製、ACT 訓練與評估（英文）  |
 | [場景、任務與流程](v0_setup_zh_hant.md)                                     | 8 個 task、牌面在 policy 輸入裡看不看得清楚、從資料蒐集到實機的流程圖                   |
 | [資料蒐集、訓練與評估的做法](v0_pipeline_zh_hant.md)                        | scripted policy 在三種模擬上的成功率、domain randomization、錄製、ACT 訓練、評估 server |
 | [評估：ACT 與 SmolVLA（10-02 到 10-04）](v0_eval_act_smolvla_zh_hant.md)    | TrayRound、ReachSingle、ReachFixed 的 ACT；SmolVLA 為什麼不讀指令                       |

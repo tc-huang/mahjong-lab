@@ -126,13 +126,14 @@ In date order; the Chinese titles are translated here.
 
 **v0 (light box, `src/env/lightbox`)**
 
-| Record                                                                          | Contents                                                                                                      |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Scenes, tasks and pipeline](v0_setup_zh_hant.md)                               | the 8 tasks, whether faces stay readable in a policy's input, a diagram from data collection to the real arm  |
-| [Data collection, training and evaluation](v0_pipeline_zh_hant.md)              | the scripted policy on three simulators, domain randomization, recording, ACT training, the evaluation server |
-| [Eval: ACT and SmolVLA (10-02 to 10-04)](v0_eval_act_smolvla_zh_hant.md)        | ACT on TrayRound, ReachSingle and ReachFixed; why SmolVLA ignores the instruction                             |
-| [Eval: ReachRandom, 1,000 episodes (10-05)](v0_eval_reach_random_1k_zh_hant.md) | pi0.5 at 52 %, unfreezing the vision encoder, a SmolVLA comparison                                            |
-| [Runbook: ReachSingle](v0_reachsingle_runbook_zh_hant.md)                       | step-by-step commands from the physical setup, calibration and overlay alignment to real-arm evaluation       |
+| Record                                                                          | Contents                                                                                                                   |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [v0 light box, in English](v0_lightbox.md)                                      | the tasks, scripted results on two simulators, dataset recording, ACT training and evaluation, as summarized on 2026-10-05 |
+| [Scenes, tasks and pipeline](v0_setup_zh_hant.md)                               | the 8 tasks, whether faces stay readable in a policy's input, a diagram from data collection to the real arm               |
+| [Data collection, training and evaluation](v0_pipeline_zh_hant.md)              | the scripted policy on three simulators, domain randomization, recording, ACT training, the evaluation server              |
+| [Eval: ACT and SmolVLA (10-02 to 10-04)](v0_eval_act_smolvla_zh_hant.md)        | ACT on TrayRound, ReachSingle and ReachFixed; why SmolVLA ignores the instruction                                          |
+| [Eval: ReachRandom, 1,000 episodes (10-05)](v0_eval_reach_random_1k_zh_hant.md) | pi0.5 at 52 %, unfreezing the vision encoder, a SmolVLA comparison                                                         |
+| [Runbook: ReachSingle](v0_reachsingle_runbook_zh_hant.md)                       | step-by-step commands from the physical setup, calibration and overlay alignment to real-arm evaluation                    |
 
 **v1 Reach (`src/env/mahjong`)**
 
