@@ -15,6 +15,10 @@
 #
 # Usage:
 #   skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
+#   skypilot/launch.sh exec [sky exec args...] <task.yaml> [sky exec args...]
+#
+# exec runs the task with sky exec on a cluster that is already up, with the
+# same secrets.
 #
 # e.g.
 #   skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
@@ -30,7 +34,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 # The megabytes of this machine's files that the task's file_mounts upload,
@@ -99,6 +103,11 @@ from_netrc() {
 }
 
 main() {
+  local verb=launch
+  if [[ "${1:-}" == exec ]]; then
+    verb="exec"
+    shift
+  fi
   local task=""
   local arg
   for arg in "$@"; do
@@ -139,7 +148,7 @@ main() {
   done < <(null_secrets "${task}")
 
   echo "secrets: ${secret_args[*]:-none}" >&2
-  exec sky launch "$@" ${secret_args[@]+"${secret_args[@]}"}
+  exec sky "${verb}" "$@" ${secret_args[@]+"${secret_args[@]}"}
 }
 
 main "$@"
