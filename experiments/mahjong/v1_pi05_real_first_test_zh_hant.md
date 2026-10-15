@@ -1,6 +1,6 @@
 # v1 Reach07 七種牌面：pi0.5 第一次實機測試（2026-10-10）
 
-接續 [v1 Reach07 七種牌面](v1_pi05_reach07_v0faces_zh_hant.md)與 [MacBook Pro 上的推論速度](v1_pi05_mac_inference_zh_hant.md)。目標：把模擬裡成功率 68 % 的 checkpoint 放到實體 SO-100 上跑，目標牌先是二筒，看它做不做得起來、做不起來時找出原因；修好之後加測三種萬子。實機的校正與相機對照見 [README 的 4.1、4.2](README_zh_hant.md#4-實機)。
+接續 [v1 Reach07 七種牌面](v1_pi05_reach07_v0faces_zh_hant.md)與 [MacBook Pro 上的推論速度](v1_pi05_mac_inference_zh_hant.md)。目標：把模擬裡成功率 68 % 的 checkpoint 放到實體 SO-100 上跑，目標牌先是二筒，看它做不做得起來、做不起來時找出原因；修好之後加測三種萬子。實機的校正與相機對照見 [README 的 4.1、4.2](real_robot_zh_hant.md)。
 
 ## 結論
 
@@ -13,15 +13,15 @@
 
 ## 設定
 
-| 項目                     | 值                                                                                                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| checkpoint               | [tc-huang/pi05_mahjong_v1_reach07_v0faces_vision](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_v0faces_vision) `main`（解凍 SigLIP 練 10,000 步，模擬 68 %） |
-| 手臂                     | 實體 SO-100 follower，`so100_sim` 校正（[4.1](README_zh_hant.md#校正結果2026-10-10)）                                                                                   |
-| 相機                     | `front_cam`：C920，OpenCV index 0，用棋盤對準到約 1 px（[4.2](README_zh_hant.md#front_cam-擺放結果2026-10-10)）；`gripper_cam`：腕部 webcam，index 1，`rotation: 180`   |
-| 推論                     | MacBook Pro（M5 Max）MPS，bf16，`scripts/real/rollout_sim_lens.py`（照原樣執行 `lerobot-rollout`，兩台相機的畫面先換算到模擬的鏡頭）                                    |
-| 場景                     | 7 張牌（v0 的七種牌面各一張）擺在 A4 泡棉墊上；沒有燈箱，墊子直接放在桌上                                                                                               |
-| 已知的擺放誤差（沒有修） | 手臂繞 `shoulder_pan` 轉軸轉了 2.45°、往右 3.5 mm（[碰點](README_zh_hant.md#手臂與墊子的位置碰點2026-10-10)）；牌面相對於手臂偏高                                       |
-| 錄影                     | `lerobot-rollout --strategy.type=episodic`，資料集在 `outputs/real_eval/reach07_v0/`（不進版控）                                                                        |
+| 項目                     | 值                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| checkpoint               | [tc-huang/pi05_mahjong_v1_reach07_v0faces_vision](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_v0faces_vision) `main`（解凍 SigLIP 練 10,000 步，模擬 68 %）   |
+| 手臂                     | 實體 SO-100 follower，`so100_sim` 校正（[4.1](real_robot_zh_hant.md#校正結果2026-10-10)）                                                                                 |
+| 相機                     | `front_cam`：C920，OpenCV index 0，用棋盤對準到約 1 px（[4.2](real_robot_zh_hant.md#front_cam-擺放結果2026-10-10)）；`gripper_cam`：腕部 webcam，index 1，`rotation: 180` |
+| 推論                     | MacBook Pro（M5 Max）MPS，bf16，`scripts/real/rollout_sim_lens.py`（照原樣執行 `lerobot-rollout`，兩台相機的畫面先換算到模擬的鏡頭）                                      |
+| 場景                     | 7 張牌（v0 的七種牌面各一張）擺在 A4 泡棉墊上；沒有燈箱，墊子直接放在桌上                                                                                                 |
+| 已知的擺放誤差（沒有修） | 手臂繞 `shoulder_pan` 轉軸轉了 2.45°、往右 3.5 mm（[碰點](real_robot_zh_hant.md#手臂與墊子的位置碰點2026-10-10)）；牌面相對於手臂偏高                                     |
+| 錄影                     | `lerobot-rollout --strategy.type=episodic`，資料集在 `outputs/real_eval/reach07_v0/`（不進版控）                                                                          |
 
 ## 經過
 

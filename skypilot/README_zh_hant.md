@@ -50,7 +50,7 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#21-訓練-act)。
+在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act)。
 
 ```sh
 skypilot/launch.sh -r skypilot/train_act.yaml
@@ -66,7 +66,7 @@ uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
 
 ### 訓練 pi0.5
 
-`skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著在 `policy_preprocessor.json` 加上把 `side_cam` 裁到墊子的步驟，所以訓練、評估與 probe 都看到同一個裁切。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../experiments/mahjong/README_zh_hant.md#23-pi05-的完整流程)。
+`skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著在 `policy_preprocessor.json` 加上把 `side_cam` 裁到墊子的步驟，所以訓練、評估與 probe 都看到同一個裁切。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
 
 ```sh
 skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \

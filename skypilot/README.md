@@ -58,7 +58,7 @@ evaluation and the instruction probe all see the same crop. Each checkpoint's
 `pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
 the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`
 pushes nothing. The run and its evaluation are recorded in
-[experiments/mahjong](../experiments/mahjong/README_zh_hant.md#23-pi05-的完整流程).
+[experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
 
 ```sh
 skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \

@@ -152,7 +152,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 | 質量                | 18 g                   | 實際秤重，不含夾式底座                                         |
 | 鏡頭在 gripper 座標 | (-5.2, 68.3, -26.0) mm | 計算值                                                         |
 
-script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/README_zh_hant.md#相機內參校正)出的視角；鏡頭的畸變和主點 (373, 214) 沒有模擬。
+script 裡的 `WEBCAM_CAMERA` 是[校正](../../../experiments/mahjong/v0_reachsingle_runbook_zh_hant.md#相機內參校正)出的視角；鏡頭的畸變和主點 (373, 214) 沒有模擬。
 
 ## 質量
 

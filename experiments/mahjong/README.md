@@ -1,0 +1,179 @@
+# Mahjong experiments
+
+English | [繁體中文](README_zh_hant.md)
+
+An SO-101 arm (an SO-100 on the real bench) handles mahjong tiles in a light
+box as an instruction says: it stops over the named tile (Reach), or picks
+it up and seats it in a tray (Tray). These records ask two questions: can
+off-the-shelf policies (ACT, SmolVLA, pi0.5, robomimic BC-RNN) learn the
+tasks from demonstrations recorded in simulation, and where it fails, why?
+
+- **v0** (2026-10-01 to 10-05): the light box scene in
+  [`src/env/lightbox`](../../src/env/lightbox/README.md), 8 tasks using 7
+  tile faces.
+- **v1** (from 2026-10-07): the rewritten environment in
+  [`src/env/mahjong`](../../src/env/mahjong/README.md), where the target can
+  be any of the 42 faces, with a `front_cam` facing the arm and the tray and
+  stand tasks added.
+
+Unless noted, evaluation is closed loop in Isaac Lab (PhysX, RTX rendering)
+on seeds training never saw, and results read as successful episodes over
+episodes run. A seed fixes the layout, so models can be compared episode by
+episode. Training and evaluation run on machines rented through SkyPilot,
+vast.ai or RunPod; every record lists its cost, mostly between $1 and $20
+per experiment.
+
+The detailed records are in Traditional Chinese, and each starts with its
+conclusions; this page summarizes them in English.
+
+## Results
+
+| Task                                                         | Policy, data                                                        | Result                                                                                            | Record                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| v0 ReachSingle: the 2 of dots alone on the pad               | ACT, 100 demonstrations                                             | 49/50 (98 %) at 10K steps                                                                         | [v0 eval: ACT and SmolVLA](v0_eval_act_smolvla_zh_hant.md)                                                         |
+| v0 ReachRandom: one of 7 tiles, by instruction               | SmolVLA, 100 demonstrations                                         | 2/50 (4 %); 4/50 (8 %) with two targets per layout; the model ignores the instruction             | [v0 eval: ACT and SmolVLA](v0_eval_act_smolvla_zh_hant.md)                                                         |
+| v0 ReachRandom                                               | pi0.5, 1,000 demonstrations                                         | 26/50 (52 %); the characters suit is worst                                                        | [v0 eval: ReachRandom, 1,000 episodes](v0_eval_reach_random_1k_zh_hant.md)                                         |
+| v1 Reach7: target drawn from 42 faces                        | pi0.5, 1,000 demonstrations, 8K steps                               | 0/42                                                                                              | [v1_pi05_reach07](v1_pi05_reach07_zh_hant.md)                                                                      |
+| v1 Reach7V0Faces: target among v0's 7 faces                  | robomimic BC-RNN, 40K steps                                         | 0/42, diverges in closed loop                                                                     | [v1_robomimic_reach07_v0](v1_robomimic_reach07_v0_zh_hant.md)                                                      |
+| v1 Reach7V0Faces                                             | pi0.5, then 10K more steps with SigLIP unfrozen                     | 29/42 (68 %)                                                                                      | [v1_pi05_reach07_v0faces](v1_pi05_reach07_v0faces_zh_hant.md)                                                      |
+| Real SO-100, Reach the 2 of dots                             | the same checkpoint, bf16 on a Mac                                  | with `--sim-start`, 3/3 headed for the 2 of dots; the characters' numerals right only 2/9         | [v1_pi05_real_first_test](v1_pi05_real_first_test_zh_hant.md)                                                      |
+| v1 Reach7TwosFaces: data with start offsets and hover pushes | pi0.5, 1,000 demonstrations, 30K steps                              | 60/84 (71 %); with a 5° start offset, 69/90 on the shared faces against 19/90 for the older model | [v1_pi05_reach07_twos_dart](v1_pi05_reach07_twos_dart_zh_hant.md)                                                  |
+| v1 Tray1RedFaces: a lone red dragon                          | ACT, 500 demonstrations, 200K steps                                 | 31/50 (62 %)                                                                                      | [v1_act_tray01_red](v1_act_tray01_red_zh_hant.md)                                                                  |
+| v1 Tray7TwosFaces: pick the named one of 7 tiles             | pi0.5, 1,000 demonstrations, 30K steps                              | 4/84 (5 %)                                                                                        | [v1_pi05_tray07_twos](v1_pi05_tray07_twos_zh_hant.md)                                                              |
+| v1 Tray7TwosFaces                                            | pi0.5, data with hover pushes (DART)                                | 0 for all four models: they stop over the tile and never go down                                  | [v1_pi05_tray07_twos_dart](v1_pi05_tray07_twos_dart_zh_hant.md)                                                    |
+| v1 Tray7TwosFaces                                            | pi0.5, corrective demonstrations without pauses (detour), from base | 10/84 (12 %) at 15K, 22/84 (26 %) at 30K                                                          | [detour_base](v1_pi05_tray07_twos_detour_base_zh_hant.md), [detour_30k](v1_pi05_tray07_twos_detour_30k_zh_hant.md) |
+| v1 Tray7TwosFaces                                            | pi0.5, `front_cam` split in two halves, 15K more steps on a Mac     | 18/84 (21 %); wrong-tile grasps down from 30 to 5, but the right half is placed poorly            | [v1_pi05_tray07_twos_split_mac](v1_pi05_tray07_twos_split_mac_zh_hant.md)                                          |
+| VLABench `select_mahjong` (someone else's benchmark)         | the official pi0.5 checkpoint, not retrained                        | 38/221 (17.2 %) over five cells against the model card's 21.6 %, not significant (p = 0.25)       | [experiments/vlabench](../vlabench/README.md)                                                                      |
+
+The scripted policies that produce the demonstrations, on v1: Reach 136/136
+over 17 tile counts (Newton and PhysX); Tray 128/128 (PhysX, targets over
+the whole pad); Stand 78/80 (Newton). See
+[`src/env/mahjong`](../../src/env/mahjong/README.md).
+
+## What was learned
+
+1. **Reading the tiles is the main bottleneck, down to the strokes.** In
+   pi0.5's 224 × 224 input a tile is about 18 pixels wide. The characters'
+   numerals are hardest: the first tile settled on is right only 29 % to 42 %
+   of the time in simulation and 2/9 on the real arm, about chance among
+   three; VLABench's official model is also worst on characters. A linear
+   probe on frozen SigLIP tells the characters apart 57 % to 78 % of the
+   time, and 87 % to 95 % unfrozen. Splitting `front_cam` into two 224
+   images lifts the offline ceiling on picking the target from 81 % to 93 %
+   to 98 %, and cuts wrong-tile grasps in closed loop from 30 episodes to 5.
+2. **A slightly different start pose makes the model ignore the
+   instruction.** pi0.5 writes the joint state into its prompt in 256 bins,
+   and every simulated episode started from the same pose, so the real arm,
+   2 to 4° off, made all 7 instructions predict the same endpoint. With a 5°
+   start offset and hover pushes in the recordings, the shared faces with a
+   5° start offset went from 19/90 to 69/90.
+3. **Corrective demonstrations must not pause.** DART-style pushes worked
+   for Reach, but for grasping they taught the model to wait above the tile:
+   closed-loop traces show that whether to go down depends almost only on
+   the joint state, unchanged even with the camera images blacked out.
+   Detours that keep moving gave the first successes, 22/84 at 30K.
+4. **Bugs in the environment and tools look like a bad policy.** These
+   experiments ran into RTX showing the previous episode in the first frame,
+   LeRobot 0.6.1 averaging per-episode quantiles (fixed upstream, not in
+   0.6.1), streaming video encoding dropping frames when the CPU was busy,
+   and the evaluation server's second batch resetting badly. Each record
+   shows how it was tracked down.
+5. **Conclusions rest on paired comparisons, not averages alone.** Models
+   are compared on the same layouts episode by episode (sign tests, Fisher
+   tests), success rates carry Wilson 95 % intervals, and where no
+   difference can be told, the record says so.
+
+## Against published results
+
+The success rates here look lower than in papers mainly because the tasks
+are hard in a different way: most public benchmarks use large, visually
+distinct objects and evaluate from the training conditions, while here the
+policy has to pick the right one of 7 tiles that differ by a stroke or two,
+and the tray pocket leaves only about 3 mm on each side of the tile. The
+table lists the closest public numbers; the setups differ a lot, so read
+them as orders of magnitude.
+
+| Reference                      | Setup                                                              | Published result                                                                                                                                                         | How it relates                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ACT paper (ALOHA)              | bimanual, 50 human demonstrations per task (100 for Thread Velcro) | 6 real tasks: 4 at 84 % to 96 %, Prep Tape 64 %, Thread Velcro 20 %                                                                                                      | one object, no recognition; ACT here reaches 62 % on the single red dragon tray task (500 demonstrations)                                                                                  |
+| SmolVLA paper, SO-100 real arm | 50 demonstrations per dataset, 10 trials per task                  | Pick-Place: ACT 70 %, pi0 100 %, SmolVLA 75 %; Sorting: ACT 25 %, pi0 45 %, SmolVLA 70 %                                                                                 | the same arm; large objects and only 10 trials. Tray7TwosFaces adds choosing one of 7 similar tiles                                                                                        |
+| openpi, LIBERO                 | pi0.5 fine-tuned 30K steps on LIBERO                               | 96.85 % averaged over four suites                                                                                                                                        | a simulated benchmark with very distinct objects; v1 Reach is 71 % at 30K here                                                                                                             |
+| VLABench `select_mahjong`      | pi0.5 fine-tuned by the benchmark's authors                        | 38 % on track 1 (model card), 28.9 % reproduced here; characters worst                                                                                                   | the closest public mahjong recognition task, stuck on the same suit                                                                                                                        |
+| LIBERO-Plus, LIBERO-PRO        | perturbations added to LIBERO                                      | modest changes of camera viewpoint or robot initial state drop 95 % to below 30 %; models often ignore the instruction; above 90 % falls to 0 % in a generalized setting | matches two findings here: a start pose slightly off makes the model ignore the instruction (finding 2), and SmolVLA memorized positions on few layouts instead of reading the instruction |
+
+- Source: [Zhao et al., ACT, RSS 2023 (arXiv 2304.13705)](https://arxiv.org/abs/2304.13705),
+  reliability tier 1, a peer-reviewed paper; caveat: bimanual with human
+  demonstrations, tasks unlike these.
+- Source: Table 3 of [Shukor et al., SmolVLA (arXiv 2506.01844)](https://arxiv.org/abs/2506.01844),
+  reliability tier 2, published by the Hugging Face team; caveat: only 10
+  trials per task, with community datasets mixed into training.
+- Source: [openpi's LIBERO README](https://github.com/Physical-Intelligence/openpi/blob/main/examples/libero/README.md),
+  reliability tier 2, published by Physical Intelligence; caveat: a
+  simulated benchmark, without confidence intervals.
+- Source: [the VLABench/pi05-primitive-10task model card](https://huggingface.co/VLABench/pi05-primitive-10task),
+  reliability tier 2, published by the benchmark's authors; caveat: it does
+  not say how many episodes each cell counted; see
+  [experiments/vlabench](../vlabench/README.md) for the reproduction.
+- Source: [LIBERO-Plus (arXiv 2510.13626)](https://arxiv.org/abs/2510.13626)
+  and [LIBERO-PRO (arXiv 2510.03827)](https://arxiv.org/abs/2510.03827),
+  reliability tier 3, preprints without peer review; caveat: the findings
+  come from models on LIBERO and may not carry over to pi0.5 in this setup.
+- Checked on 2026-10-16.
+
+## Records
+
+In date order; the Chinese titles are translated here.
+
+**v0 (light box, `src/env/lightbox`)**
+
+| Record                                                                          | Contents                                                                                                      |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [Scenes, tasks and pipeline](v0_setup_zh_hant.md)                               | the 8 tasks, whether faces stay readable in a policy's input, a diagram from data collection to the real arm  |
+| [Data collection, training and evaluation](v0_pipeline_zh_hant.md)              | the scripted policy on three simulators, domain randomization, recording, ACT training, the evaluation server |
+| [Eval: ACT and SmolVLA (10-02 to 10-04)](v0_eval_act_smolvla_zh_hant.md)        | ACT on TrayRound, ReachSingle and ReachFixed; why SmolVLA ignores the instruction                             |
+| [Eval: ReachRandom, 1,000 episodes (10-05)](v0_eval_reach_random_1k_zh_hant.md) | pi0.5 at 52 %, unfreezing the vision encoder, a SmolVLA comparison                                            |
+| [Runbook: ReachSingle](v0_reachsingle_runbook_zh_hant.md)                       | step-by-step commands from the physical setup, calibration and overlay alignment to real-arm evaluation       |
+
+**v1 Reach (`src/env/mahjong`)**
+
+| Record                                                                                    | Contents                                                                     |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Can pi0.5 do it? (10-08)](v1_pi05_reach07_zh_hant.md)                                    | 42 faces, 0/42, the reading rules and next steps                             |
+| [robomimic BC-RNN (10-08)](v1_robomimic_reach07_v0_zh_hant.md)                            | small open-loop error, divergence in closed loop                             |
+| [Seven faces, and unfreezing SigLIP (10-08 to 10-09)](v1_pi05_reach07_v0faces_zh_hant.md) | a rule change, characters as the bottleneck, 68 % unfrozen                   |
+| [Inference speed on a Mac (10-09)](v1_pi05_mac_inference_zh_hant.md)                      | about 189 ms a chunk in bf16 on MPS, matching CUDA's output                  |
+| [First real-robot test (10-10)](v1_pi05_real_first_test_zh_hant.md)                       | failures from state tokens, `--sim-start`, knocked tiles and drift           |
+| [Recording the twos dataset (10-11)](v1_reach07_twos_dart_record_zh_hant.md)              | start offsets and hover pushes; frozen images when RTX runs out of memory    |
+| [pi0.5 on the twos data (10-11)](v1_pi05_reach07_twos_dart_zh_hant.md)                    | bf16 training 1.93 times faster, learning curve, robustness to start offsets |
+
+**v1 Tray**
+
+| Record                                                                                    | Contents                                                                          |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [ACT, a lone red dragon (10-12)](v1_act_tray01_red_zh_hant.md)                            | 50K to 200K, the tile turning in the gripper                                      |
+| [pi0.5, seven tiles (10-12)](v1_pi05_tray07_twos_zh_hant.md)                              | accurate offline, not in closed loop; no recovery once off course                 |
+| [Recording the hover push data (10-12)](v1_tray07_twos_dart_record_zh_hant.md)            | 1,000 episodes merged from two machines                                           |
+| [LeRobot 0.6.1's quantile statistics (10-13)](v1_lerobot_quantile_stats_zh_hant.md)       | 20 to 30 % of states clipped at the edges; the upstream bug and the fix           |
+| [pi0.5 on the hover push data (10-13)](v1_pi05_tray07_twos_dart_zh_hant.md)               | stopping above the tile; closed-loop traces and a review of the data              |
+| [Corrective demonstrations, first round (10-13)](v1_pi05_tray07_twos_detour_zh_hant.md)   | how the model and data were lost in a handoff                                     |
+| [Corrective demonstrations from base (10-14)](v1_pi05_tray07_twos_detour_base_zh_hant.md) | the first successes, 10/84                                                        |
+| [Corrective demonstrations to 30K (10-14)](v1_pi05_tray07_twos_detour_30k_zh_hant.md)     | 22/84; knocked tiles are almost all wrong-tile grasps; offline recognition checks |
+| [front_cam split, trained on a Mac (10-15)](v1_pi05_tray07_twos_split_mac_zh_hant.md)     | recognition largely fixed, the right half placed poorly                           |
+
+**Other**
+
+| Record                                     | Contents                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [Real arm (SO-100)](real_robot_zh_hant.md) | joint calibration, camera comparison, AR preview, real-arm evaluation, jaw friction |
+| [VLABench](../vlabench/README.md)          | reproducing the official pi0.5's mahjong success rate on someone else's benchmark   |
+| [Friction](../friction/README.md)          | how to measure the jaw-tile friction on an incline (not measured yet)               |
+
+## Reproducing
+
+- Environment, tasks and scripted policies:
+  [`src/env/mahjong`](../../src/env/mahjong/README.md).
+- Cloud training and evaluation: [`skypilot`](../../skypilot/README.md),
+  [`vast`](../../vast/README.md), [`runpod`](../../runpod/README.md).
+- Datasets and models: the `tc-huang/mahjong_v1_*` datasets in the records
+  are public on the Hugging Face Hub (CC BY-SA 4.0; for the tile artwork's
+  license see [ARTWORK_NOTICE.md](../../assets/objects/mahjong/ARTWORK_NOTICE.md)).

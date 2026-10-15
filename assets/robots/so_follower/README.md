@@ -324,7 +324,7 @@ light box scenes sits at its origin.
 | Mass            | 18 g                   | weighed, without the clip stand                                   |
 | Lens in gripper | (-5.2, 68.3, -26.0) mm | computed                                                          |
 
-`WEBCAM_CAMERA` in the script holds the [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) field of
+`WEBCAM_CAMERA` in the script holds the [calibrated](../../../experiments/mahjong/v0_reachsingle_runbook_zh_hant.md#相機內參校正) field of
 view; the lens's distortion and its principal point, (373, 214), are not
 modelled.
 

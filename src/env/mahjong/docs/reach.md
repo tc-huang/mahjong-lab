@@ -122,7 +122,7 @@ The target is drawn uniformly from 42 faces, so the policy has to tell the 1
 to 9 of characters, the flowers and the seasons apart from a third-person
 camera. pi0 and pi0.5 shrink 640 × 480 to 224 × 168 and pad it to 224 × 224,
 and the pixels left on a face decide whether it can be read. v0's record
-([checking the faces by eye in experiments/mahjong](../../../../experiments/mahjong/README.md#checking-the-faces-by-eye))
+([checking the faces by eye, in v0's record](../../../../experiments/mahjong/v0_setup_zh_hant.md#牌面辨識的肉眼檢查))
 showed that at 224, `side_cam` could not be relied on for the strokes of the
 characters, and cropping to the pad made most of them readable.
 

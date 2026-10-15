@@ -78,11 +78,11 @@
 
 ## 回放：`replay/`
 
-| 腳本                         | 執行環境  | 用途                                    | 說明文件                                                                         |
-| ---------------------------- | --------- | --------------------------------------- | -------------------------------------------------------------------------------- |
-| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                        |
-| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面               | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                    |
-| `replay_to_usdz.py`          | uv        | 把上述打包轉成 AR Quick Look 用的 USDZ  | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#43-ar-預覽實驗中) |
+| 腳本                         | 執行環境  | 用途                                    | 說明文件                                                                             |
+| ---------------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                            |
+| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面               | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                        |
+| `replay_to_usdz.py`          | uv        | 把上述打包轉成 AR Quick Look 用的 USDZ  | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#43-ar-預覽實驗中) |
 
 ## 訓練
 
@@ -92,17 +92,17 @@
 
 ## 實機手臂與相機：`real/`
 
-| 腳本                       | 執行環境 | 用途                                                                                     | 說明文件                                                                            |
-| -------------------------- | -------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `so_follower_zero_pose.py` | uv       | 印出模擬手臂的零點姿勢與各關節的正方向                                                   | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正)         |
-| `so_follower_home.py`      | uv       | 校正實體 SO 手臂（follower 或 leader），讓讀到的角度和模擬一致；取代 `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正)         |
-| `so_follower_read.py`      | uv       | 關閉扭力，印出實體 SO follower 的關節角度，用來檢查校正                                  | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#41-關節校正)         |
-| `calibrate_camera.py`      | uv       | 在 640 × 480 下校正 webcam 的內參                                                        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)              |
-| `compare_camera.py`        | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上                                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)              |
-| `locate_front_cam.py`      | uv       | 用墊子上的 A4 棋盤算出實機 v1 `front_cam` 的位置與朝向，和模擬比較                       | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#42-相機對照)         |
-| `rollout_sim_lens.py`      | uv       | 執行 lerobot-rollout，並把每台相機的畫面換算到模擬的鏡頭                                 | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#44-實機評估尚未實作) |
-| `touch_pad.py`             | uv       | 用手把固定側夾爪的尖點碰到棋盤角點，算出實機手臂相對於墊子的位置                         | [experiments/mahjong](../experiments/mahjong/README_zh_hant.md#42-相機對照)         |
-| `hold_pose.py`             | uv       | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位             | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)              |
+| 腳本                       | 執行環境 | 用途                                                                                     | 說明文件                                                                                |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `so_follower_zero_pose.py` | uv       | 印出模擬手臂的零點姿勢與各關節的正方向                                                   | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正)         |
+| `so_follower_home.py`      | uv       | 校正實體 SO 手臂（follower 或 leader），讓讀到的角度和模擬一致；取代 `lerobot-calibrate` | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正)         |
+| `so_follower_read.py`      | uv       | 關閉扭力，印出實體 SO follower 的關節角度，用來檢查校正                                  | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正)         |
+| `calibrate_camera.py`      | uv       | 在 640 × 480 下校正 webcam 的內參                                                        | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)                  |
+| `compare_camera.py`        | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上                                 | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)                  |
+| `locate_front_cam.py`      | uv       | 用墊子上的 A4 棋盤算出實機 v1 `front_cam` 的位置與朝向，和模擬比較                       | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照)         |
+| `rollout_sim_lens.py`      | uv       | 執行 lerobot-rollout，並把每台相機的畫面換算到模擬的鏡頭                                 | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#44-實機評估尚未實作) |
+| `touch_pad.py`             | uv       | 用手把固定側夾爪的尖點碰到棋盤角點，算出實機手臂相對於墊子的位置                         | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照)         |
+| `hold_pose.py`             | uv       | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位             | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md#對照實機相機)                  |
 
 ## README 中的 GIF：`media/`
 

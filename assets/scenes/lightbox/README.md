@@ -382,14 +382,14 @@ are in `customData["camera"]`.
   show at the bottom of the image; the real one's frames are turned 180
   degrees in software to match. The focal length, 3.6 mm, is the
   listing's; the aperture gives the field of view the real webcam was
-  [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) to at 640 × 480 on 2026-10-03, a focal length of
+  [calibrated](../../../experiments/mahjong/v0_reachsingle_runbook_zh_hant.md#相機內參校正) to at 640 × 480 on 2026-10-03, a focal length of
   850 px. Its distortion and its principal point, (373, 214), are not
   modelled. See [`assets/robots/so_follower`](../../robots/so_follower/README.md).
 - **Side camera.** A Logitech C920. Logitech gives a 3.67 mm focal length
   and, at 1080p, a 70.42 by 43.3 degree field of view (source: [C920
   Technical Specifications](https://support.logi.com/hc/en-us/articles/360023307294-C920-Technical-Specifications),
   tier 2, vendor-published; caveat: stated for 1080p only). At 640 × 480
-  the real camera, [calibrated](../../../experiments/mahjong/README_zh_hant.md#相機內參校正) on 2026-10-03, has a focal length of
+  the real camera, [calibrated](../../../experiments/mahjong/v0_reachsingle_runbook_zh_hant.md#相機內參校正) on 2026-10-03, has a focal length of
   620 px: 42.36 degrees high and 54.6 across, narrower than the 43.3 degree
   height first assumed from the 1080p figure. `C920_VERTICAL_FOV_DEG` in
   `scripts/lightbox/build_lightbox.py` holds it. Its distortion, up to about
@@ -452,7 +452,7 @@ are in `customData["camera"]`.
   `rotation_jitter_rad`. `env.lightbox.isaaclab.scripted --randomize camera`
   applies them to the reach tasks; the C920 body does not move with the
   camera, so a shift back into it goes forward instead (see
-  [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#domain-randomization選用reach-task)).
+  [experiments/mahjong](../../../experiments/mahjong/v0_pipeline_zh_hant.md#domain-randomization選用reach-task)).
 
 `Cameras` in `src/env/lightbox/newton/scene.py` renders color, depth and shape
 index with Newton's ray-traced `SensorTiledCamera`, with a downward light

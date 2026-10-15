@@ -1,6 +1,6 @@
 # v1 Reach07 七種牌面：pi0.5 在 MacBook Pro 上的推論速度（2026-10-09）
 
-接續 [v1 Reach07 七種牌面](v1_pi05_reach07_v0faces_zh_hant.md)。目標：判斷 pi0.5 在本機 MacBook Pro（MPS）上，用兩個視角的影像推論，速度夠不夠驅動實體 SO-101。實機評估的規劃見 [README 的 4.4](README_zh_hant.md#44-實機評估尚未實作)。
+接續 [v1 Reach07 七種牌面](v1_pi05_reach07_v0faces_zh_hant.md)。目標：判斷 pi0.5 在本機 MacBook Pro（MPS）上，用兩個視角的影像推論，速度夠不夠驅動實體 SO-101。實機評估的規劃見 [README 的 4.4](real_robot_zh_hant.md#44-實機評估尚未實作)。
 
 ## 結論
 
