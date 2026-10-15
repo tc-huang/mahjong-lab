@@ -16,24 +16,22 @@
 
 ## 目前的結果
 
-- **Reach**：pi0.5 在沒看過的擺法裡，從七張牌中停到指定的牌上方 60/84（71 %）；起始姿勢偏 5° 時仍然有效，兩份資料共同的牌面 69/90，沒加起始偏移前訓練的模型只有 19/90。
-- **托盤**：只有一張牌時，ACT 把牌放進每邊只剩約 3 mm 的凹槽 31/50（62 %）。要從七張相似的牌裡選一張時，pi0.5 加上修正示範後 22/84（26 %），最常見的失敗是夾錯牌（62 回合失敗中的 30 回合）。
-- **實機**：第一次在 SO-100 上測試，找出失敗的原因在關節狀態而不在畫面：模型只有在完全等於模擬起始姿勢時才讀指令。從那個姿勢出發後，3 回合都去了對的牌。
+- **Reach**：在模擬裡，pi0.5 在沒看過的擺法裡，從七張牌中停到指定的牌上方 60/84（71 %）；起始姿勢偏 5° 時仍然有效，兩份資料共同的牌面 69/90，沒加起始偏移前訓練的模型只有 19/90。
+- **托盤**：在模擬裡，只有一張牌時，ACT 把牌放進每邊只剩約 3 mm 的凹槽 31/50（62 %）。要從七張相似的牌裡選一張時，pi0.5 加上修正示範後 22/84（26 %），最常見的失敗是夾錯牌（62 回合失敗中的 30 回合）。
+- **實機**：第一次在 SO-100 上測試，找出失敗的原因在關節狀態而不在畫面：模型只有在完全等於模擬起始姿勢時才讀指令。從那個姿勢出發後，3 回合都去了對的牌；剩下的失敗是尖點撞到牌，因為實機的牌面相對於手臂比模擬高約 4 到 6 mm。
 - **別人的 benchmark**：在 VLABench 的麻將任務上重跑官方 pi0.5，結果和 model card 的差異在抽樣誤差內。
 
 這些數字和公開結果怎麼比、為什麼牌面是最難的部分，見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#和公開結果的對照)。
 
 ## 內容
 
-| 部分          | 內容                                                                                                               | 位置                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 麻將模擬環境  | Isaac Lab 的 task：指出、夾放、立起指定的牌；補償伺服下垂的 scripted policy；公開的 LeRobot 資料集                 | [src/env/mahjong](src/env/mahjong/README_zh_hant.md)                                                                                                               |
-| 麻將實驗      | 用這些示範訓練 ACT、SmolVLA、pi0.5 和 robomimic，在模擬與實機上評估，附上費用                                      | [experiments/mahjong](experiments/mahjong/README_zh_hant.md)                                                                                                       |
-| VLABench 復現 | 用作者的流程評測官方 pi0.5 在 VLABench 麻將任務上的成功率                                                          | [experiments/vlabench](experiments/vlabench/README_zh_hant.md)                                                                                                     |
-| 課程          | 用 SO-100、Mac 和雲端 GPU 從頭做完 NVIDIA 的 Sim-to-Real SO-101 課程；Isaac Sim 基礎；在 CPU 上跑 Isaac Lab how-to | [courses](courses/sim-to-real-so-101/README_zh_hant.md)                                                                                                            |
-| 雲端工具      | SkyPilot task；在社群主機上不帶帳號金鑰執行的 vast.ai 與 RunPod 啟動器；只用 CPU 的 Isaac Lab image                | [skypilot](skypilot/README_zh_hant.md)、[vast](vast/README_zh_hant.md)、[runpod](runpod/README_zh_hant.md)、[docker](docker/isaaclab-newton-cpu/README_zh_hant.md) |
-
-課程：[sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md)、[isaac-lab-howto](courses/isaac-lab-howto/README_zh_hant.md)。
+| 部分          | 內容                                                                                                               | 位置                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 麻將模擬環境  | Isaac Lab 的 task：指出、夾放、立起指定的牌；補償伺服下垂的 scripted policy；公開的 LeRobot 資料集                 | [src/env/mahjong](src/env/mahjong/README_zh_hant.md)                                                                                                                                             |
+| 麻將實驗      | 用這些示範訓練 ACT、SmolVLA、pi0.5 和 robomimic，在模擬與實機上評估，附上費用                                      | [experiments/mahjong](experiments/mahjong/README_zh_hant.md)                                                                                                                                     |
+| VLABench 復現 | 用作者的流程評測官方 pi0.5 在 VLABench 麻將任務上的成功率                                                          | [experiments/vlabench](experiments/vlabench/README_zh_hant.md)                                                                                                                                   |
+| 課程          | 用 SO-100、Mac 和雲端 GPU 從頭做完 NVIDIA 的 Sim-to-Real SO-101 課程；Isaac Sim 基礎；在 CPU 上跑 Isaac Lab how-to | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md)、[isaac-lab-howto](courses/isaac-lab-howto/README_zh_hant.md) |
+| 雲端工具      | SkyPilot task；在社群主機上不帶帳號金鑰執行的 vast.ai 與 RunPod 啟動器；只用 CPU 的 Isaac Lab image                | [skypilot](skypilot/README_zh_hant.md)、[vast](vast/README_zh_hant.md)、[runpod](runpod/README_zh_hant.md)、[docker](docker/isaaclab-newton-cpu/README_zh_hant.md)                               |
 
 ## 機器人與設備
 

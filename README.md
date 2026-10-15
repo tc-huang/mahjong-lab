@@ -25,18 +25,19 @@ faster than simulated time. What the learned policies manage is in
 
 ## Results so far
 
-- **Reach**: pi0.5 stops over the named tile of seven in 60/84 (71 %)
-  unseen layouts, and keeps working with the start pose 5° off: 69/90 on
+- **Reach**: in simulation, pi0.5 stops over the named tile of seven in
+  60/84 (71 %) unseen layouts, and keeps working with the start pose 5° off: 69/90 on
   the faces both datasets share, against 19/90 for the model trained before
   start offsets were added.
-- **Tray**: ACT seats a lone tile in a pocket with about 3 mm to spare on
-  each side in 31/50 (62 %) episodes. With seven similar tiles to choose
+- **Tray**: in simulation, ACT seats a lone tile in a pocket with about 3 mm
+  to spare on each side in 31/50 (62 %) episodes. With seven similar tiles to choose
   from, pi0.5 reaches 22/84 (26 %) after corrective demonstrations; its most
   common failure is grasping the wrong tile (30 of 62).
 - **Real arm**: the first test on the SO-100 traced the failures to the
   joint state, not the images: the model read the instruction only from the
   exact simulated start pose. Starting from that pose, it went for the right
-  tile in 3 of 3 episodes.
+  tile in 3 of 3 episodes; what still failed was the tip knocking tiles, as
+  the real faces sit 4 to 6 mm higher relative to the arm than in simulation.
 - **Someone else's benchmark**: rerunning the official pi0.5 on VLABench's
   mahjong tasks reproduces the model card within sampling error.
 
@@ -46,17 +47,13 @@ hard part, is in
 
 ## What is here
 
-| Part                  | What                                                                                                                                              | Where                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Mahjong environment   | Isaac Lab tasks to point at, pick and place, or stand up a named tile; scripted policies that compensate the servos' sag; public LeRobot datasets | [src/env/mahjong](src/env/mahjong/README.md)                                                                                       |
-| Mahjong experiments   | ACT, SmolVLA, pi0.5 and robomimic trained on those demonstrations, evaluated in simulation and on the real arm, with costs                        | [experiments/mahjong](experiments/mahjong/README.md)                                                                               |
-| VLABench reproduction | the official pi0.5 on VLABench's mahjong tasks, with the authors' pipeline                                                                        | [experiments/vlabench](experiments/vlabench/README.md)                                                                             |
-| Courses               | NVIDIA's Sim-to-Real SO-101 workshop redone with an SO-100, a Mac and cloud GPUs; Isaac Sim basics; Isaac Lab how-to guides on a CPU              | [courses](courses/sim-to-real-so-101/README.md)                                                                                    |
-| Cloud tooling         | SkyPilot tasks; vast.ai and RunPod launchers for community hosts, run without the account's secrets; a CPU-only Isaac Lab image                   | [skypilot](skypilot/README.md), [vast](vast/README.md), [runpod](runpod/README.md), [docker](docker/isaaclab-newton-cpu/README.md) |
-
-The courses: [sim-to-real-so-101](courses/sim-to-real-so-101/README.md),
-[isaac-sim-basics](courses/isaac-sim-basics/README.md) and
-[isaac-lab-howto](courses/isaac-lab-howto/README.md).
+| Part                  | What                                                                                                                                              | Where                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mahjong environment   | Isaac Lab tasks to point at, pick and place, or stand up a named tile; scripted policies that compensate the servos' sag; public LeRobot datasets | [src/env/mahjong](src/env/mahjong/README.md)                                                                                                                             |
+| Mahjong experiments   | ACT, SmolVLA, pi0.5 and robomimic trained on those demonstrations, evaluated in simulation and on the real arm, with costs                        | [experiments/mahjong](experiments/mahjong/README.md)                                                                                                                     |
+| VLABench reproduction | the official pi0.5 on VLABench's mahjong tasks, with the authors' pipeline                                                                        | [experiments/vlabench](experiments/vlabench/README.md)                                                                                                                   |
+| Courses               | NVIDIA's Sim-to-Real SO-101 workshop redone with an SO-100, a Mac and cloud GPUs; Isaac Sim basics; Isaac Lab how-to guides on a CPU              | [sim-to-real-so-101](courses/sim-to-real-so-101/README.md), [isaac-sim-basics](courses/isaac-sim-basics/README.md), [isaac-lab-howto](courses/isaac-lab-howto/README.md) |
+| Cloud tooling         | SkyPilot tasks; vast.ai and RunPod launchers for community hosts, run without the account's secrets; a CPU-only Isaac Lab image                   | [skypilot](skypilot/README.md), [vast](vast/README.md), [runpod](runpod/README.md), [docker](docker/isaaclab-newton-cpu/README.md)                                       |
 
 ## Robot and equipment
 
