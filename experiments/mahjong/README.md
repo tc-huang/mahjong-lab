@@ -88,10 +88,11 @@ the whole pad); Stand 78/80 (Newton). See
 The success rates here look lower than in papers mainly because the tasks
 are hard in a different way: most public benchmarks use large, visually
 distinct objects and evaluate from the training conditions, while here the
-policy has to pick the right one of 7 tiles that differ by a stroke or two,
-and the tray pocket leaves only about 3 mm on each side of the tile. The
-table lists the closest public numbers; the setups differ a lot, so read
-them as orders of magnitude.
+policy has to pick the right one of 7 similar tiles, each about 18 pixels
+wide in its input (the red dragon and the 2 of characters are often
+confused), and the tray pocket leaves only about 3 mm on each side of the
+tile. The table lists the closest public numbers; the setups differ a lot,
+so read them as orders of magnitude.
 
 | Reference                      | Setup                                                              | Published result                                                                                                                                                         | How it relates                                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
