@@ -19,9 +19,9 @@ minutes from a home connection while the cluster billed. Put the data on the
 Hugging Face Hub for the task to download, or set `ALLOW_UPLOAD=1`. Every
 task tears its cluster down after it goes idle.
 
-Only RunPod works today. Some tasks also list vast.ai GPUs, but Vast does not
-work with SkyPilot 0.13, so those candidates fail and the launch fails over to
-RunPod; see [isaac](isaac/README.md#limits). A training task can run on vast.ai
+Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
+2026-10-12 it rented a far larger machine than the task asked for, so no task
+lists Vast any more; see [isaac](isaac/README.md#limits). A training task can run on vast.ai
 as it is without SkyPilot; see [vast](../vast/README.md).
 
 ## One-time setup
@@ -52,7 +52,6 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 ## Training and dev boxes (root uv project)
 
 These sync the repository as the workdir and run `uv sync` on a stock VM.
-Their Vast candidates (RTX 3090/4090/5090, L40S and more) fail over as above.
 
 | Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                               |
 | ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------- |
