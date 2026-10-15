@@ -22,7 +22,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    uv run scripts/real/so_follower_zero_pose.py
    ```
 
-3. 印出[零點治具](../../assets/robots/so_follower/README_zh_hant.md#零點治具)：兩件支架在扭力關閉時把手臂撐在模擬的零點姿勢，只要把各節輕壓到 pad 上，不用量角度。治具只碰伺服馬達外殼和底座凸耳的前緣，同一組適用 SO-100 和 SO-101。兩件都用 PLA 直立列印，不需要支撐材，也不需要組裝。底座和兩件支架要放在同一個平面上，先拿掉泡棉墊；前支架底下差 0.5 mm，前臂就會傾斜 0.2°。
+3. 印出[零點治具](../../assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md)：兩件支架在扭力關閉時把手臂撐在模擬的零點姿勢，只要把各節輕壓到 pad 上，不用量角度。治具只碰伺服馬達外殼和底座凸耳的前緣，同一組適用 SO-100 和 SO-101。兩件都用 PLA 直立列印，不需要支撐材，也不需要組裝。底座和兩件支架要放在同一個平面上，先拿掉泡棉墊；前支架底下差 0.5 mm，前臂就會傾斜 0.2°。
 
    ```sh
    uv run assets/robots/so_follower/fetch_so_arm.py
@@ -31,7 +31,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    ```
 
 4. 執行 `so_follower_home.py`，取新的 `id` `so100_sim`；它不會覆蓋已存在的校正檔。腳本依序提示三件事：
-   1. 照[使用方式](../../assets/robots/so_follower/README_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter。這一步設定 homing offset，讓零點姿勢讀成 2047。
+   1. 照[使用方式](../../assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md#使用方式)把手臂放上兩件支架，確認每個 pad 都貼平、夾爪閉合後按 Enter。這一步設定 homing offset，讓零點姿勢讀成 2047。
    2. 抬起手臂、拿走支架並扶著手臂，按 Enter。接著它逐一印出每個關節的正方向，照著轉 10° 以上，讀到了就換下一個；夾爪是把它張開。
    3. 把每個關節慢慢推到兩端的機構限位，按 Enter。推的時候看著接線，線先拉緊就停在那裡；`wrist_roll` 往兩邊轉到線拉緊，或超過 150°。
 
@@ -39,7 +39,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
    uv run scripts/real/so_follower_home.py --port <port> --id so100_sim
    ```
 
-5. 看步驟 4 的輸出。它逐關節印出推到的限位和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/README_zh_hant.md#關節範圍)的 ±100°、±100°、±90°、±95°、±150°，校正已經寫進馬達，也存在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json`。
+5. 看步驟 4 的輸出。它逐關節印出推到的限位和寫入的範圍，寫入的是[關節範圍](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#關節範圍)的 ±100°、±100°、±90°、±95°、±150°，校正已經寫進馬達，也存在 `~/.cache/huggingface/lerobot/calibration/robots/so_follower/so100_sim.json`。
    - 出現 `note:`：實機的限位比表列範圍窄，要把 `assets/robots/so_follower/build_so_follower.py` 的 `JOINT_LIMITS_DEG` 改成同樣的值並重建，讓模擬一致。
    - 出現 "the encoder wrapped"：有關節從歸零的姿勢轉過了半圈，多半是 `wrist_roll` 轉太多，或步驟 4 按 Enter 時手臂沒放好。這時不會寫入，重做步驟 4。
    - 最後出現 `reversed:`：那些關節的轉向和模擬相反，degree 模式不能在校正檔裡反轉方向，要先停下來，在程式裡換算。
@@ -148,7 +148,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
       --dataset dataset/mahjong_newton/reach_single_pilot --episode 0 --frame 0
     ```
 
-15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題；支架的位置可以先用第 0 幀和 `fit_wrist_camera.py` 擬合，見[依實機畫面擬合支架](../../assets/robots/so_follower/README_zh_hant.md#依實機畫面擬合支架)。實拍畫面和模擬的方向相反，所以疊圖時加 `--rotate-180` 把它轉正。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/README_zh_hant.md#影響)），差很多就表示伺服模型不準。
+15. 驗證手臂的運動鏈和腕部相機：用 `hold_pose` 讓實體手臂停在 pilot 回合的最後一幀，此時夾爪正往下看二筒，再用 `compare_camera.py` 比對 `gripper_cam`。畫面疊不上時，可能是關節校正、SO-100 和 SO-101 的幾何差異，或腕部支架的位置有問題；支架的位置可以先用第 0 幀和 `fit_wrist_camera.py` 擬合，見[依實機畫面擬合支架](../../assets/robots/so_follower/docs/wrist_camera_zh_hant.md#依實機畫面擬合支架)。實拍畫面和模擬的方向相反，所以疊圖時加 `--rotate-180` 把它轉正。`hold_pose` 結束時會印出用上的修正量，也就是重力造成的下垂；模擬在零點姿勢的下垂是 `shoulder_lift` 1.93°、`elbow_flex` 1.59°（見[伺服馬達的影響](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#影響)），差很多就表示伺服模型不準。
 
 ```sh
  uv run scripts/real/hold_pose.py \

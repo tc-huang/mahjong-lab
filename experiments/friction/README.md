@@ -20,7 +20,7 @@ to 0.23 kinetic (against steel), several times lower than 1.0.
 Since 2026-10-03 the jaws use the middle of those ranges for now: 0.25 static
 and 0.2 kinetic (`JAW_FRICTION` in
 `assets/robots/so_follower/build_so_follower.py`; the reasons are in
-[so_follower's jaw friction](../../assets/robots/so_follower/README.md#jaw-friction)).
+[so_follower's jaw friction](../../assets/robots/so_follower/docs/physical_model.md#jaw-friction)).
 They are plausible in magnitude and deliberately on the low side, not
 measured: PLA on steel is not PLA on a mahjong tile. **Once the real arm lets
 a tile slide or turn between the jaws where the simulation holds it through

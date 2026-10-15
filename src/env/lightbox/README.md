@@ -27,7 +27,7 @@ Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 > [!NOTE]
 > On 2026-10-03, with the 12 V servo parameters and `ServoFeedforward`
 > making up for the arm's sag (see
-> [Effect](../../../assets/robots/so_follower/README.md#effect) in
+> [Effect](../../../assets/robots/so_follower/docs/physical_model.md#effect) in
 > `assets/robots/so_follower`), `env.lightbox.newton.scene --headless` and
 > `env.lightbox.isaaclab.smoke` (`physics=newton_mjwarp`) pass, and every
 > Newton scripted policy, the shelved ones included, succeeded in 20 of 20

@@ -125,7 +125,7 @@ integral term under load, not a bug; in chapter 11 of
 gravity makes the error equation inhomogeneous, so the error does not
 converge to 0.
 
-**How big.** Measured under [Effect in the arm's README](../../../../assets/robots/so_follower/README.md#effect):
+**How big.** Measured under [Effect in the arm's README](../../../../assets/robots/so_follower/docs/physical_model.md#effect):
 with the zero pose as the target, `shoulder_lift` sags 1.77°, `elbow_flex`
 1.45° and `wrist_flex` 0.32°, with links moving up to 14.5 mm. That puts the
 gravity torque on the shoulder at about 0.0309 rad × 18.2 ≈ 0.56 N·m. Angle

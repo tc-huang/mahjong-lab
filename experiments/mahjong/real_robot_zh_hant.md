@@ -32,7 +32,7 @@ LeRobot 0.6.1 開啟 `use_degrees` 時，0 度是校正範圍的中點。模擬�
    uv run scripts/real/so_follower_zero_pose.py
    ```
 
-   零點姿勢是上臂往前傾約 14°、前臂和手腕朝正前方水平，夾爪轉軸接近水平、活動夾爪在上。沒有[零點治具](../../assets/robots/so_follower/README_zh_hant.md#零點治具)時，用伺服馬達 horn 的中心當關節軸的位置，拿尺量兩個軸心的前後與高度差：
+   零點姿勢是上臂往前傾約 14°、前臂和手腕朝正前方水平，夾爪轉軸接近水平、活動夾爪在上。沒有[零點治具](../../assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md)時，用伺服馬達 horn 的中心當關節軸的位置，拿尺量兩個軸心的前後與高度差：
 
    | 關節            | 零點姿勢                                                            |
    | --------------- | ------------------------------------------------------------------- |
@@ -292,4 +292,4 @@ uv run scripts/real/rollout_sim_lens.py \
 
 ## 4.5 夾爪摩擦
 
-夾爪對牌的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie，沒有出處，比期刊量到的 PLA 摩擦高好幾倍。2026-10-03 起暫用 PLA 文獻值的中段：靜摩擦 0.25、動摩擦 0.2，刻意偏低，讓模擬不會比實機更夾得住；理由見 [so_follower 的夾爪摩擦](../../assets/robots/so_follower/README_zh_hant.md#夾爪摩擦)。還沒實測。實機上若牌在夾爪間滑動或轉動，而模擬裡同樣的動作夾得住，就用斜面法量測，步驟、道具和分析腳本見 [experiments/friction](../friction/README_zh_hant.md)。
+夾爪對牌的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie，沒有出處，比期刊量到的 PLA 摩擦高好幾倍。2026-10-03 起暫用 PLA 文獻值的中段：靜摩擦 0.25、動摩擦 0.2，刻意偏低，讓模擬不會比實機更夾得住；理由見 [so_follower 的夾爪摩擦](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)。還沒實測。實機上若牌在夾爪間滑動或轉動，而模擬裡同樣的動作夾得住，就用斜面法量測，步驟、道具和分析腳本見 [experiments/friction](../friction/README_zh_hant.md)。

@@ -78,7 +78,7 @@ kp · (q_goal − q) = g(q)   →   q_goal − q = g(q) / kp
 
 手臂一定要比目標低一點，伺服才有力氣撐住它。這是沒有積分項的控制器在有負載時的穩態誤差，不是 bug；[Modern Robotics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-4-motion-control-with-torque-or-force-inputs-part-1-of-3/) 第 11 章的說法是，重力讓誤差方程式變成非齊次，誤差不會收斂到 0。
 
-**有多大。** [手臂 README 的「影響」](../../../../assets/robots/so_follower/README_zh_hant.md#影響)實測：以零點為目標，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，各連桿最多移動 14.5 mm。反推肩部撐的重力力矩約 0.0309 rad × 18.2 ≈ 0.56 N·m。角度誤差沿著手臂放大，尖點離肩部約 0.3 m，0.03 rad 就是 1 cm 左右；第 9 階段量到的也是 1.3 cm。高度容差只有 -1 到 10 mm，不補償就會失敗，甚至壓到牌。
+**有多大。** [手臂 README 的「影響」](../../../../assets/robots/so_follower/docs/physical_model_zh_hant.md#影響)實測：以零點為目標，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，各連桿最多移動 14.5 mm。反推肩部撐的重力力矩約 0.0309 rad × 18.2 ≈ 0.56 N·m。角度誤差沿著手臂放大，尖點離肩部約 0.3 m，0.03 rad 就是 1 cm 左右；第 9 階段量到的也是 1.3 cm。高度容差只有 -1 到 10 mm，不補償就會失敗，甚至壓到牌。
 
 **為什麼不調高 kp。** kp 是照實機擬合的，實機的 P 由 LeRobot 固定為 16。模擬改用更大的 kp，就和實機不一樣，學到的動作搬到實機會不準。對照：Menagerie 的 kp 998 能把零點維持在 0.33 mm 內，但 P 16 的 STS3215 做不到。
 
