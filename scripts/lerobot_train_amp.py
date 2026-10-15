@@ -52,10 +52,11 @@ from lerobot.datasets import EpisodeAwareSampler, LeRobotDataset
 from lerobot.optim.optimizers import AdamWConfig
 from lerobot.scripts import lerobot_train
 from lerobot.scripts.lerobot_train import train
+from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.import_utils import register_third_party_plugins
 
-# Registers the preprocessor step a checkpoint may name (split_camera_processor).
-from env.lightbox import split_camera  # noqa: F401
+# Also registers the preprocessor step a checkpoint may name.
+from env.lightbox import split_camera
 
 
 def dropping_sampler(dropped: set[int]) -> type[EpisodeAwareSampler]:
@@ -186,28 +187,48 @@ def emptying_mps_cache(save):
     return wrapped
 
 
-def with_pretrained_features(make):
-    """make_policy, the policy's input_features taken from its pretrained
-    checkpoint's config.json when the command line gave it none.
+def with_split_images(make):
+    """make_policy, given the images the pretrained checkpoint's split_camera
+    step makes, when the command line gave no input_features.
 
     With --policy.type and --policy.pretrained_path, as
     scripts/train_lerobot.sh starts pi0.5, make_policy fills empty
     input_features from the dataset's, and pi0.5 reads only the images
-    those list: a checkpoint whose preprocessor makes an image of its own,
-    as split_camera's front_cam_right, trained without it."""
+    those list: front_cam_right, which only the preprocessor makes, went
+    unread. This lists the dataset's inputs with each region the step cuts
+    from its source after the source, the source and padded images at the
+    step's size. The checkpoint's own config.json is no guide: pi05_base's
+    names openpi's cameras and a 32-wide state."""
 
     def wrapped(*args, **kwargs):
         cfg = kwargs["cfg"] if "cfg" in kwargs else args[0]
-        path = (
-            Path(cfg.pretrained_path) / "config.json" if cfg.pretrained_path else None
+        ds_meta = kwargs.get("ds_meta")
+        pre = (
+            Path(cfg.pretrained_path) / "policy_preprocessor.json"
+            if cfg.pretrained_path
+            else None
         )
-        if not cfg.input_features and path is not None and path.exists():
-            listed = json.loads(path.read_text()).get("input_features") or {}
-            cfg.input_features = {
-                key: PolicyFeature(type=FeatureType(f["type"]), shape=tuple(f["shape"]))
-                for key, f in listed.items()
-            }
-            print(f"Input features from {path}: {list(cfg.input_features)}", flush=True)
+        if not cfg.input_features and ds_meta is not None and pre and pre.exists():
+            steps = json.loads(pre.read_text())["steps"]
+            split = [s for s in steps if s["registry_name"] == split_camera.NAME]
+            if split:
+                step = split_camera.SplitCameraProcessorStep(**split[0]["config"])
+                image = (3, *step.size)
+                features = {}
+                for key, f in dataset_to_policy_features(ds_meta.features).items():
+                    if f.type is FeatureType.ACTION:
+                        continue
+                    if key == step.source or key in step.padded:
+                        f = PolicyFeature(type=f.type, shape=image)
+                    features[key] = f
+                    if key == step.source:
+                        for region in step.regions:
+                            features[region] = PolicyFeature(FeatureType.VISUAL, image)
+                cfg.input_features = features
+                print(
+                    f"Input features with the split images: {list(features)}",
+                    flush=True,
+                )
         return make(*args, **kwargs)
 
     return wrapped
@@ -235,7 +256,7 @@ def main() -> None:
     register_third_party_plugins()
     AdamWConfig.build = build_adamw  # type: ignore[method-assign]
     Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
-    lerobot_train.make_policy = with_pretrained_features(lerobot_train.make_policy)
+    lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
     if torch.backends.mps.is_available():
         lerobot_train.save_checkpoint = emptying_mps_cache(
             lerobot_train.save_checkpoint

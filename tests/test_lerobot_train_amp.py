@@ -2,6 +2,7 @@ import json
 import pickle
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -136,57 +137,93 @@ def test_saving_empties_the_mps_cache_first(train_amp, monkeypatch):
     assert calls == ["sync", "empty", ("save", {"step": 3})]
 
 
-def test_a_pretrained_checkpoints_images_reach_the_policy(train_amp, tmp_path):
-    from lerobot.configs.types import FeatureType
-    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+def fake_meta() -> SimpleNamespace:
+    """The dataset metadata make_policy reads its features from."""
+    video = {
+        "dtype": "video",
+        "shape": (480, 640, 3),
+        "names": ["height", "width", "channels"],
+    }
+    return SimpleNamespace(
+        features={
+            "observation.state": {"dtype": "float32", "shape": (6,), "names": None},
+            "observation.images.front_cam": dict(video),
+            "observation.images.gripper_cam": dict(video),
+            "action": {"dtype": "float32", "shape": (6,), "names": None},
+        }
+    )
 
+
+def checkpoint(tmp_path, steps):
+    """A pi05_base-like checkpoint: openpi's cameras in its config.json, the
+    given preprocessor steps."""
     (tmp_path / "config.json").write_text(
         json.dumps(
             {
                 "type": "pi05",
                 "input_features": {
-                    "observation.state": {"type": "STATE", "shape": [6]},
-                    "observation.images.front_cam": {
+                    "observation.images.base_0_rgb": {
                         "type": "VISUAL",
                         "shape": [3, 224, 224],
                     },
-                    "observation.images.front_cam_right": {
-                        "type": "VISUAL",
-                        "shape": [3, 224, 224],
-                    },
-                    "observation.images.gripper_cam": {
-                        "type": "VISUAL",
-                        "shape": [3, 480, 640],
-                    },
+                    "observation.state": {"type": "STATE", "shape": [32]},
                 },
             }
         )
     )
-    seen = []
-    make = train_amp.with_pretrained_features(
-        lambda cfg, **kw: seen.append(dict(cfg.input_features))
+    (tmp_path / "policy_preprocessor.json").write_text(json.dumps({"steps": steps}))
+    return str(tmp_path)
+
+
+def test_the_split_images_join_the_datasets_inputs(train_amp, tmp_path):
+    from lerobot.configs.types import FeatureType
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+
+    from env.lightbox.split_camera import NAME, SplitCameraProcessorStep
+
+    step = SplitCameraProcessorStep(padded=["observation.images.gripper_cam"])
+    path = checkpoint(
+        tmp_path,
+        [
+            {"registry_name": "rename_observations_processor", "config": {}},
+            {"registry_name": NAME, "config": step.get_config()},
+        ],
     )
-    cfg = PI05Config(pretrained_path=str(tmp_path))
-    make(cfg=cfg)
+    seen = []
+    make = train_amp.with_split_images(
+        lambda cfg, ds_meta=None: seen.append(dict(cfg.input_features))
+    )
+    make(cfg=PI05Config(pretrained_path=path), ds_meta=fake_meta())
     assert list(seen[0]) == [
         "observation.state",
         "observation.images.front_cam",
         "observation.images.front_cam_right",
         "observation.images.gripper_cam",
     ]
+    assert seen[0]["observation.state"].shape == (6,)
     assert seen[0]["observation.images.front_cam_right"].type is FeatureType.VISUAL
-    assert seen[0]["observation.images.front_cam_right"].shape == (3, 224, 224)
+    for key in ("front_cam", "front_cam_right", "gripper_cam"):
+        assert seen[0][f"observation.images.{key}"].shape == (3, 224, 224)
 
 
-def test_features_given_or_no_checkpoint_are_left_alone(train_amp, tmp_path):
+def test_without_a_split_step_or_with_features_given_nothing_changes(
+    train_amp, tmp_path
+):
     from lerobot.configs.types import FeatureType, PolicyFeature
     from lerobot.policies.pi05.configuration_pi05 import PI05Config
 
-    seen = []
-    make = train_amp.with_pretrained_features(
-        lambda cfg, **kw: seen.append(dict(cfg.input_features))
+    plain = checkpoint(
+        tmp_path, [{"registry_name": "rename_observations_processor", "config": {}}]
     )
-    make(cfg=PI05Config())
+    seen = []
+    make = train_amp.with_split_images(
+        lambda cfg, ds_meta=None: seen.append(dict(cfg.input_features))
+    )
+    make(cfg=PI05Config(pretrained_path=plain), ds_meta=fake_meta())
+    make(cfg=PI05Config(), ds_meta=fake_meta())
     given = {"observation.state": PolicyFeature(type=FeatureType.STATE, shape=(6,))}
-    make(cfg=PI05Config(pretrained_path=str(tmp_path), input_features=dict(given)))
-    assert seen == [{}, given]
+    make(
+        cfg=PI05Config(pretrained_path=plain, input_features=dict(given)),
+        ds_meta=fake_meta(),
+    )
+    assert seen == [{}, {}, given]
