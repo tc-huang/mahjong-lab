@@ -1,0 +1,160 @@
+#!/bin/bash
+# Evaluate a pi0.5 tray model from a public Hub repo on a vast.ai community
+# host with no secret on it, and bring the results home.
+#
+# The task is skypilot/isaaclab/lab.yaml made fit for such a host, written
+# to outputs/vast/lab_community.yaml: on vast_train.py's public base image
+# in place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
+# token, its setup first installing the system libraries Kit loads that the
+# Isaac Sim image carries and the NVIDIA Vulkan and EGL loader files. The
+# gated PaliGemma tokenizer goes from this machine's Hub cache into the
+# host's. The host runs vast/eval_tray.py in the background and writes
+# ~/DONE at the end, so a dropped connection here loses nothing: this polls
+# over ssh, and once ~/DONE is there copies outputs/eval/NAME home,
+# retrying, checks the file count, then destroys the instance.
+# vast_train.py's watchdog destroys it after MAX_HOURS whatever happens.
+#
+# Required: REPO, REV, NAME (the output directory's name under outputs/eval),
+# and OFFER (an offer id) or MACHINE (a machine id, whose offer id is read
+# just before renting: some hosts renumber their offers every minute).
+# Optional: GPUS ("A40"), MAX_DPH (1.2), FACES (twos), ENVS (14), EPISODES
+# (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --regrasp), MAX_HOURS (3),
+# STATE (evaltray, outputs/vast/STATE.json), EARLY_STOP ("MIN MOST": stop
+# once at least MIN episodes ended with at most MOST successes), ATTACH=1
+# (watch the run already started on STATE's instance, rent nothing).
+# Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
+set -uo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+REPO=${REPO:?a Hub model repo} REV=${REV:?a revision} NAME=${NAME:?an output name}
+GPUS=${GPUS:-A40}
+MAX_DPH=${MAX_DPH:-1.2}
+FACES=${FACES:-twos} ENVS=${ENVS:-14} EPISODES=${EPISODES:-84}
+N_ACTION_STEPS=${N_ACTION_STEPS:-10}
+SERVE_ARGS=${SERVE_ARGS:-}
+MAX_HOURS=${MAX_HOURS:-3}
+STATE=${STATE:-evaltray}
+EARLY_STOP=${EARLY_STOP:-}
+ATTACH=${ATTACH:-}
+OUT=$R/outputs/vast
+TASK=$OUT/lab_community.yaml
+LOG=$OUT/$STATE.eval.log
+CMD="vast/eval_tray.py $REPO $REV $FACES $ENVS $EPISODES $N_ACTION_STEPS $NAME $SERVE_ARGS"
+say() { echo "$(date +%H:%M:%S) $*"; }
+vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python vast/vast_train.py --state "$STATE" "$@"); }
+mkdir -p "$OUT"
+
+python3 - "$R/skypilot/isaaclab/lab.yaml" "$TASK" <<'EOF' || exit 1
+import re, sys
+src = open(sys.argv[1]).read()
+src = re.sub(r"  image_id: docker:\S+\n", "", src)
+src = re.sub(r"\nsecrets:\n(?:  #.*\n)*(?:  SKYPILOT_DOCKER_\w+: .*\n)+", "\n", src)
+libs = """setup: |
+  set -euo pipefail
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \\
+    libgl1 libglu1-mesa libegl1 libgles2 libvulkan1 libxt6 libsm6 libice6 \\
+    libxrandr2 libxinerama1 libxcursor1 libxi6 libxkbcommon0 libxkbcommon-x11-0 \\
+    libxext6 libx11-6 libxrender1 libxfixes3 libnss3 libatomic1 libgomp1 git >/dev/null
+  if [ ! -e /usr/share/vulkan/icd.d/nvidia_icd.json ] && [ ! -e /etc/vulkan/icd.d/nvidia_icd.json ]; then
+    mkdir -p /usr/share/vulkan/icd.d
+    printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libGLX_nvidia.so.0","api_version":"1.3"}}\\n' \\
+      >/usr/share/vulkan/icd.d/nvidia_icd.json
+  fi
+  if [ ! -e /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]; then
+    mkdir -p /usr/share/glvnd/egl_vendor.d
+    printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}\\n' \\
+      >/usr/share/glvnd/egl_vendor.d/10_nvidia.json
+  fi
+"""
+assert src.count("setup: |\n  set -euo pipefail\n") == 1, "lab.yaml's setup changed"
+src = src.replace("setup: |\n  set -euo pipefail\n", libs, 1)
+head = "# Written by vast/eval_tray.sh from skypilot/isaaclab/lab.yaml; do not edit.\n"
+open(sys.argv[2], "w").write(head + src)
+EOF
+args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=Y --env "CMD=$CMD")
+
+if [ -z "$ATTACH" ]; then
+  if [ -n "${MACHINE:-}" ]; then
+    OFFER=$(cd "$R" && uv run -q python -c "
+import importlib.util
+s = importlib.util.spec_from_file_location('v', 'vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
+print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=150, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
+    [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
+  fi
+  OFFER=${OFFER:?an offer id or a machine id}
+  say "renting offer $OFFER ($GPUS) for $REPO@$REV"
+  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk 150 \
+    --min-driver 580.95 --offer "$OFFER" --label tray-eval --max-hours "$MAX_HOURS" \
+    --watchdog destroy --hold --yes || { say "launch failed"; exit 1; }
+  # PaliGemma's tokenizer is gated and the host has no token: its files go
+  # into the host's Hub cache, which transformers falls back on.
+  COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
+    vt exec 'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub' ||
+    { say "tokenizer upload failed; instance left for the watchdog"; exit 1; }
+  vt launch "${args[@]}" --resume || { say "resume failed; instance left for the watchdog"; exit 1; }
+fi
+read -r host port < <(python3 -c "import json;s=json.load(open('$OUT/$STATE.json'));print(s['ssh_host'],s['ssh_port'])")
+say "running on $host:$port"
+rsh() {
+  ssh -i "${VAST_SSH_KEY:-$HOME/.ssh/id_ed25519}" -o IdentitiesOnly=yes -p "$port" \
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    -o ConnectTimeout=20 -o ServerAliveInterval=15 "root@$host" "$@" </dev/null
+}
+gone() { vt status 2>&1 | grep -qE "^[0-9]+ None|not found|Traceback"; }
+
+last=""
+while true; do
+  if rsh 'grep -a "\[serve\] {\|\[vast\]\|\[eval\]\|\[regrasp\]" ~/train.log' >"$LOG.tmp" 2>/dev/null; then
+    mv "$LOG.tmp" "$LOG"
+    tally=$(python3 - "$LOG" <<'EOF'
+import json, re, sys
+rows = [json.loads(m) for m in re.findall(r"\[serve\] (\{.*\})", open(sys.argv[1], errors="replace").read())]
+print(len(rows), sum(r.get("outcome") == "success" for r in rows))
+EOF
+)
+    read -r ended wins <<<"$tally"
+    [ "$tally" != "$last" ] && { say "$ended ended, $wins successes"; last=$tally; }
+    rc=$(rsh 'cat ~/DONE 2>/dev/null')
+    [ -n "$rc" ] && { say "run ended with $rc"; break; }
+    if [ -n "$EARLY_STOP" ]; then
+      read -r least most <<<"$EARLY_STOP"
+      if [ "$ended" -ge "$least" ] && [ "$wins" -le "$most" ]; then
+        say "at most $most successes after $ended episodes: stopping the evaluation"
+        rsh 'pkill -f env.mahjong.tools.serve'
+        EARLY_STOP=""
+      fi
+    fi
+  elif gone; then
+    say "instance gone before the run ended"
+    exit 1
+  else
+    say "no answer over ssh; the run goes on there"
+  fi
+  sleep 60
+done
+
+rsh 'tail -c 300000 ~/train.log' >"$OUT/$STATE.train_tail.log" 2>/dev/null
+mkdir -p "$R/outputs/eval"
+fetched=""
+for try in 1 2 3 4 5 6; do
+  there=$(rsh "cd ~/sky_workdir/outputs/eval/$NAME 2>/dev/null && find . -type f | wc -l" | tr -d ' ')
+  if [ -n "$there" ] && rsh "tar -C ~/sky_workdir/outputs/eval -cf - $NAME" | tar -xf - -C "$R/outputs/eval" &&
+    [ "$(cd "$R/outputs/eval/$NAME" && find . -type f | wc -l | tr -d ' ')" = "$there" ]; then
+    fetched=1
+    break
+  fi
+  say "copy failed (try $try); again in 60 s"
+  sleep 60
+done
+if [ -z "$fetched" ]; then
+  say "STOPPED: results not all home; instance left for the watchdog ($MAX_HOURS h from launch)"
+  exit 1
+fi
+if [ -f "$R/outputs/eval/$NAME/eval_info.json" ]; then
+  python3 -c "import json;o=json.load(open('$R/outputs/eval/$NAME/eval_info.json'))['overall'];print('$(date +%H:%M:%S) [result] success', o['pc_success'], '% of', o['n_episodes'])"
+else
+  say "[result] stopped early or failed; what there was is home"
+fi
+vt destroy
+sleep 20
+if gone; then say "instance destroyed"; else say "instance still listed: vast_train.py --state $STATE status"; fi
