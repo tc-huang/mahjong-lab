@@ -7,12 +7,15 @@ import pytest
 from data.isaaclab_to_lerobot import convert, frame_steps, labels, task_of
 from env.mahjong.dagger import (
     STALL_STEPS,
+    TURNED_ABOVE_M,
+    TURNED_ACROSS_M,
     WRONG_ABOVE_M,
     WRONG_ACROSS_M,
     DemoWriter,
     Episode,
     Scene,
     rule,
+    turned,
     wrong_tile,
 )
 
@@ -58,6 +61,40 @@ def test_no_pick_by_the_stall_step_is_a_stall():
     up = [0.0, 0.0, 0.2]
     assert rule(scene(up), STALL_STEPS - 1, TRAY_TOP) is None
     assert rule(scene(up), STALL_STEPS, TRAY_TOP) == "stall"
+
+
+def test_coming_down_on_the_target_a_quarter_turn_off_is_turned():
+    over = TILES[0] + [0.0, 0.0, TURNED_ABOVE_M * 0.6]
+    for off in (np.radians(80), np.radians(-80), np.radians(100)):
+        assert turned(scene(over, jaws_yaw=0.3 + off, target_yaw=0.3))
+        assert (
+            rule(scene(over, jaws_yaw=0.3 + off, target_yaw=0.3), 0, TRAY_TOP)
+            == "turned"
+        )
+
+
+def test_square_either_way_round_is_not_turned():
+    over = TILES[0] + [0.0, 0.0, TURNED_ABOVE_M * 0.6]
+    for off in (0.0, np.radians(10), np.radians(-30), np.pi, np.pi + np.radians(20)):
+        assert not turned(scene(over, jaws_yaw=0.3 + off, target_yaw=0.3))
+
+
+def test_turned_is_judged_only_coming_down_on_the_target():
+    quarter = {"jaws_yaw": np.pi / 2, "target_yaw": 0.0}
+    high = TILES[0] + [0.0, 0.0, TURNED_ABOVE_M * 1.2]
+    assert not turned(scene(high, **quarter))
+    off = TILES[0] + [TURNED_ACROSS_M * 1.2, 0.0, 0.01]
+    assert not turned(scene(off, **quarter))
+    over = TILES[0] + [0.0, 0.0, 0.01]
+    assert rule(scene(over, lifted=True, **quarter), 0, TRAY_TOP) is None
+
+
+def test_a_wrong_tile_is_judged_before_the_turn():
+    near = TILES[1] + [0.0, 0.0, 0.01]
+    assert (
+        rule(scene(near, jaws_yaw=np.pi / 2, target_yaw=0.0), 0, TRAY_TOP)
+        == "wrong_tile"
+    )
 
 
 def test_a_held_tile_coming_down_off_the_pocket_is_misplaced():

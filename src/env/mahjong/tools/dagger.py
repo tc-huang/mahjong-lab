@@ -129,6 +129,11 @@ class DaggerVectorEnv(TrayVectorEnv):
         )[:, 0]
         rot = matrix_from_quat(target_quat)
         target = tile_pos[:, 0]
+        jaws = quat_apply(
+            quat, torch.tensor([1.0, 0.0, 0.0], device=quat.device).expand_as(pos)
+        )
+        jaws_yaw = torch.atan2(jaws[:, 1], jaws[:, 0]).cpu().numpy()
+        target_yaw = torch.atan2(rot[:, 1, 0], rot[:, 0, 0]).cpu().numpy()
         size, tray = self.layout.tile_size, self.layout.tray
         signs = torch.tensor(
             [[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)],
@@ -155,6 +160,8 @@ class DaggerVectorEnv(TrayVectorEnv):
                 bottom_z=float(bottom_np[e]),
                 to_pocket=float(pocket_np[e]),
                 fits=bool(fits_np[e]),
+                jaws_yaw=float(jaws_yaw[e]),
+                target_yaw=float(target_yaw[e]),
             )
             for e in range(self.num_envs)
         ]
