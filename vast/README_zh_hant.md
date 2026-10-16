@@ -4,6 +4,8 @@
 
 在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast_train.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以訓練流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
 
+在 community 主機上（不放金鑰）也能錄製、訓練（用只能寫一個 repo 的 token 推送）和評估托盤模型（`eval_tray.sh`），見 [community 主機](#community-主機)。
+
 ## 設定
 
 - vast.ai 的 API key 放在 `~/.config/vastai/vast_api_key`（`vastai set api-key` 會寫在這裡）。
@@ -42,6 +44,53 @@ uv run python vast/vast_train.py --state rec copy <目錄> --to train <目的目
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 
+### 推送 checkpoint：只能寫一個 repo 的 token
+
+訓練要把 checkpoint 推上 Hub，但帳號層級的 `HF_TOKEN` 不能放到 community 主機上。在 Hugging Face 建一個 fine-grained token，只給「寫入這一個 model repo」的權限，放進 `.env`（例如 `HF_TOKEN_SPLIT_MODEL`），再用 `--secret` 換掉 task 的 `HF_TOKEN`：
+
+```bash
+uv run python vast/vast_train.py --state split launch --commit <sha> --community \
+  --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
+  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
+  --max-hours 8 --env HUB_REPO=<那個 repo> --env BASE_REPO=lerobot/pi05_base \
+  --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
+COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
+  uv run python vast/vast_train.py --state split exec \
+    'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
+uv run python vast/vast_train.py --state split launch --commit <sha> <同樣的參數> --resume
+uv run python vast/vast_train.py --state split finish --repo <那個 repo>
+```
+
+- 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
+- pi0.5 帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
+- `--max-hours` 要涵蓋訓練加上傳；餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
+- community 主機不放 W&B 的金鑰，所以沒有 loss 曲線；機器刪掉後，機器上的訓練 log 也跟著消失，要留就在 `finish` 前先抓回來。
+
+## 在 community 主機上評估托盤模型
+
+`vast/eval_tray.sh` 在 community 主機上評估 Hub 上公開的 pi0.5 托盤模型，主機上不放任何金鑰：
+
+```bash
+REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
+  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 vast/eval_tray.sh
+```
+
+- **task**：由 `skypilot/isaaclab/lab.yaml` 產生 `outputs/vast/lab_community.yaml`：拿掉私有 image 和 registry 的 secrets，改用 `vast_train.py` 的公開基本 image，setup 先裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。Isaac Lab 和 Isaac Sim 本身照 lab.yaml 的 setup 安裝。
+- **tokenizer**：PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
+- **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
+- **收尾**：結束後把 `outputs/eval/NAME` 傳回本機，失敗會重試，比對檔案數相同才刪機器；看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
+- **其他選項**：`SERVE_ARGS` 會傳給 `serve.py`（例如 `--regrasp`）；`EARLY_STOP="28 2"` 表示至少 28 回合結束時成功不超過 2 次就停；`ATTACH=1` 只接上已經在跑的機器。
+- **時間與費用**：開機到開始評估約 15 到 25 分鐘（拉基本 image、裝 Isaac Lab）。84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘。結果主要是 trace，約 320 MB，傳回本機的速度看本機網路，這段時間機器還在計費。一次完整評估約 $0.6 到 $0.9。
+
+## 挑主機
+
+- **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上（lab.yaml 的 setup 會檢查）。
+- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 找當下的 offer（`eval_tray.sh` 的 `MACHINE=`），找到馬上租。
+- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。
+- **網路**：要上傳程式碼、下載模型與 Isaac Sim，主機下載太慢（例如約 5 MB/s）就換一台；本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
+
 ## 紀錄
+
+2026-10-16：pi0.5 帶 front_cam 分切從 `pi05_base` 訓練 3 萬步，community RTX PRO 6000（南韓），$1.399/小時，batch 12，每秒 1.47 步，5 小時 57 分約 $8.9，checkpoint 用只能寫該 repo 的 token 推上 Hub；之前三台開不成或太慢的機器約 $1.4。同一天在 community 主機上評估三次：RTX PRO 5000（加拿大）約 $0.83（含兩次修正重跑）、A40（英國）約 $0.93（含一次中途停掉）。見 [front_cam 分切，在 vast 上從 base 訓練 30K](../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md)。
 
 2026-10-13：pi0.5 加 state 雜訊的訓練，RTX PRO 6000 Server（德州），$1.736/小時加硬碟 $0.08/小時，5,000 步 55 分鐘，連開機和兩次問題約 $2.7。見 [pi0.5 DART 接著訓練](../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)。

@@ -7,6 +7,9 @@ centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
 [skypilot](../skypilot/README.md)). `vast_train.py` talks to vast.ai's REST
 API and runs the task yaml's `envs`, `setup` and `run` as they are, so the
 training is the same as on SkyPilot; SkyPilot's files are left alone.
+On community hosts, with no secret on them, it also records, trains
+pushing with a token for one repo, and evaluates tray models
+(`eval_tray.sh`); see [Community hosts](#community-hosts).
 
 ## Setup
 
@@ -80,3 +83,100 @@ instance holds. Nothing secret goes to them:
   dataset already in `~/datasets/$DATASET` instead of downloading it.
 - Rank offers by what the whole run costs: some hosts charge $0.016 per GB
   downloaded, and Isaac Lab's image and Isaac Sim come to about 50 GB.
+
+### Pushing checkpoints: a token for one repo
+
+Training pushes checkpoints to the Hub, but the account-wide `HF_TOKEN` must
+not reach a community host. Make a fine-grained token on Hugging Face that
+can write only that one model repo, put it in `.env` (e.g.
+`HF_TOKEN_SPLIT_MODEL`) and swap it in for the task's `HF_TOKEN` with
+`--secret`:
+
+```bash
+uv run python vast/vast_train.py --state split launch --commit <sha> --community \
+  --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
+  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
+  --max-hours 8 --env HUB_REPO=<that repo> --env BASE_REPO=lerobot/pi05_base \
+  --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
+COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
+  uv run python vast/vast_train.py --state split exec \
+    'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
+uv run python vast/vast_train.py --state split launch --commit <sha> <the same arguments> --resume
+uv run python vast/vast_train.py --state split finish --repo <that repo>
+```
+
+- Check once the first checkpoint is on the Hub: if the token cannot push,
+  none of the later checkpoints will reach it either.
+- pi0.5 with three 224 images (front_cam split) runs out of memory at batch
+  16 on 96 GB; batch 12 takes 91.7 GB.
+- `--max-hours` has to cover the training and the uploads. With little
+  credit, a loop here that reads it every 2 minutes stops (not destroys)
+  the instance under a threshold, keeping its disk and checkpoints.
+- No W&B key goes to a community host, so there is no loss curve, and the
+  training log on the instance goes with it: fetch it before `finish`.
+
+## Evaluating a tray model on a community host
+
+`vast/eval_tray.sh` evaluates a pi0.5 tray model from a public Hub repo on a
+community host that holds no secret:
+
+```bash
+REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
+  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 vast/eval_tray.sh
+```
+
+- **Task**: `outputs/vast/lab_community.yaml`, written from
+  `skypilot/isaaclab/lab.yaml` without the private image and its registry
+  secrets, on `vast_train.py`'s public base image; its setup first installs
+  the system libraries Kit loads that the Isaac Sim image carries, and
+  NVIDIA's Vulkan and EGL loader files. Isaac Lab and Isaac Sim install as
+  lab.yaml's setup has them.
+- **Tokenizer**: PaliGemma's goes from this machine's Hub cache into the
+  host's.
+- **Dropped connections**: the evaluation runs on the host in the
+  background and writes `~/DONE` at its end; this polls over ssh every
+  minute, so a dropped connection only pauses the polling. On 2026-10-16 a
+  RunPod evaluation was taken down when such a drop was taken for its end.
+- **Ending**: `outputs/eval/NAME` is copied home with retries, and the
+  instance destroyed only once the file counts match; the watchdog destroys
+  it after `MAX_HOURS` (3 by default) whatever happens.
+- **Options**: `SERVE_ARGS` go to `serve.py` (e.g. `--regrasp`);
+  `EARLY_STOP="28 2"` stops once 28 episodes have ended with at most 2
+  successes; `ATTACH=1` watches a run already going.
+- **Time and cost**: 15 to 25 minutes from renting to the first episode
+  (the base image and Isaac Lab's install); 84 episodes in 20 minutes on an
+  RTX PRO 5000, about 40 on an A40. The results, mostly traces, come to
+  about 320 MB, and copying them home bills the instance meanwhile. A whole
+  evaluation costs about $0.6 to $0.9.
+
+## Choosing hosts
+
+- **GPU**: Isaac Sim renders on RT cores (A40, L40, RTX 4090, RTX 5090, the
+  RTX PRO line; not A100 or H100), with a driver of 580.95 or later, which
+  lab.yaml's setup checks.
+- **Offer ids change**: some hosts renumber their offer every minute, and
+  `launch --offer` answers "is gone". Look the offer up by machine id just
+  before renting (`eval_tray.sh`'s `MACHINE=`).
+- **Hosts that never start**: the GPU not attached to the container
+  (`failed to inject CDI devices`, the instance stuck at created), or ssh
+  refusing the key. Read `status_msg`, and destroy such an instance at once
+  rather than waiting out `BOOT_MINUTES`.
+- **Network**: the code goes up, and the model and Isaac Sim come down; a
+  host downloading at about 5 MB/s is not worth keeping, and an upload here
+  of about 1 MB/s makes the code's upload take minutes.
+
+## Log
+
+2026-10-13: pi0.5 with state noise, on an RTX PRO 6000 Server (Texas),
+$1.736 an hour plus $0.08 of disk, 5,000 steps in 55 minutes, about $2.7
+with the boot and two problems. See
+[the experiment](../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md).
+
+2026-10-16: pi0.5 with front_cam split from `pi05_base`, 30,000 steps on a
+community RTX PRO 6000 (South Korea), $1.399 an hour, batch 12, 1.47 steps
+a second, 5 h 57 min for about $8.9, the checkpoints pushed with a token
+that can write only their repo; about $1.4 more on three hosts that did not
+start or were too slow. The same day, evaluations on community hosts: an
+RTX PRO 5000 (Canada) about $0.83 with two fixes rerun, an A40 (UK) about
+$0.93 with one run stopped midway. See
+[the experiment](../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md).
