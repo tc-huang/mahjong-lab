@@ -23,7 +23,9 @@
 # script the host runs; vast/dagger_tray.py collects DAgger episodes
 # instead, SERVE_ARGS then going to env.mahjong.tools.dagger), EARLY_STOP
 # ("MIN MOST": stop once at least MIN episodes ended with at most MOST
-# successes), ATTACH=1
+# successes), KEEP=1 (keep the instance at the end, its watchdog stopping
+# rather than destroying it, and bring home only the logs, not lerobot/ or
+# videos/, for what is to run there next), DISK (150 GB), ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
 # Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
 set -uo pipefail
@@ -39,6 +41,8 @@ STATE=${STATE:-evaltray}
 HOST=${HOST:-vast/eval_tray.py}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
+KEEP=${KEEP:-}
+DISK=${DISK:-150}
 OUT=$R/outputs/vast
 TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
@@ -82,14 +86,15 @@ if [ -z "$ATTACH" ]; then
     OFFER=$(cd "$R" && uv run -q python -c "
 import importlib.util
 s = importlib.util.spec_from_file_location('v', 'vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
-print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=150, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
+print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
     [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
   fi
   OFFER=${OFFER:?an offer id or a machine id}
   say "renting offer $OFFER ($GPUS) for $REPO@$REV"
-  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk 150 \
+  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" \
     --min-driver 580.95 --offer "$OFFER" --label tray-eval --max-hours "$MAX_HOURS" \
-    --watchdog destroy --hold --yes || { say "launch failed"; exit 1; }
+    --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" --hold --yes ||
+    { say "launch failed"; exit 1; }
   # PaliGemma's tokenizer is gated and the host has no token: its files go
   # into the host's Hub cache, which transformers falls back on.
   COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
@@ -141,9 +146,15 @@ rsh 'tail -c 300000 ~/train.log' >"$OUT/$STATE.train_tail.log" 2>/dev/null
 mkdir -p "$R/outputs/eval"
 fetched=""
 for try in 1 2 3 4 5 6; do
-  there=$(rsh "cd ~/sky_workdir/outputs/eval/$NAME 2>/dev/null && find . -type f | wc -l" | tr -d ' ')
-  if [ -n "$there" ] && rsh "tar -C ~/sky_workdir/outputs/eval -cf - $NAME" | tar -xf - -C "$R/outputs/eval" &&
-    [ "$(cd "$R/outputs/eval/$NAME" && find . -type f | wc -l | tr -d ' ')" = "$there" ]; then
+  here_skip="" there_skip=""
+  if [ -n "$KEEP" ]; then
+    here_skip="-not -path './lerobot/*' -not -path './videos/*'"
+    there_skip="-not -path '$NAME/lerobot/*' -not -path '$NAME/videos/*'"
+  fi
+  there=$(rsh "cd ~/sky_workdir/outputs/eval/$NAME 2>/dev/null && find . -type f $here_skip | wc -l" | tr -d ' ')
+  if [ -n "$there" ] && rsh "cd ~/sky_workdir/outputs/eval && find $NAME -type f $there_skip | tar -cf - -T -" |
+    tar -xf - -C "$R/outputs/eval" &&
+    [ "$(cd "$R/outputs/eval/$NAME" && eval "find . -type f $here_skip" | wc -l | tr -d ' ')" = "$there" ]; then
     fetched=1
     break
   fi
@@ -158,6 +169,10 @@ if [ -f "$R/outputs/eval/$NAME/eval_info.json" ]; then
   python3 -c "import json;o=json.load(open('$R/outputs/eval/$NAME/eval_info.json'))['overall'];print('$(date +%H:%M:%S) [result] success', o['pc_success'], '% of', o['n_episodes'])"
 else
   say "[result] stopped early or failed; what there was is home"
+fi
+if [ -n "$KEEP" ]; then
+  say "instance kept (KEEP=1): vast_train.py --state $STATE status | destroy"
+  exit 0
 fi
 vt destroy
 # vast.ai's list can show the instance for a while after it is destroyed.
