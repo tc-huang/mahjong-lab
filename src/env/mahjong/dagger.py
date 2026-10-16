@@ -192,8 +192,11 @@ class DemoWriter:
     def path(self) -> Path:
         return self.out_dir / f"{self.stem}_{self.files:04d}.hdf5"
 
-    def write(self, episode: Episode) -> Path | None:
-        """Write episode; returns the file just filled and closed, if any."""
+    def write(
+        self, episode: Episode, success: bool = True, outcome: str | None = None
+    ) -> Path | None:
+        """Write episode, judged success, with the task's outcome if given;
+        returns the file just filled and closed, if any."""
         if self.file is None:
             self.file = h5py.File(self.path, "w")
             started = self.file.create_group("data")
@@ -202,7 +205,9 @@ class DemoWriter:
         file = self.file
         data = file["data"]
         demo = data.create_group(f"demo_{self.in_file}")
-        demo.attrs["success"] = True
+        demo.attrs["success"] = success
+        if outcome is not None:
+            demo.attrs["outcome"] = outcome
         demo.attrs["takeover_rule"] = episode.rule
         demo.attrs["takeover_step"] = episode.step
         demo.attrs["num_samples"] = len(episode.actions)

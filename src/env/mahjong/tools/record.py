@@ -265,7 +265,13 @@ class Conversion:
     repository's uv environment, in the background, then deleting it."""
 
     def __init__(
-        self, path: Path, root: Path, repo_id: str, max_episodes: int, skip: int
+        self,
+        path: Path,
+        root: Path,
+        repo_id: str,
+        max_episodes: int,
+        skip: int,
+        include_failed: bool = False,
     ):
         self.path = path
         # fmt: off
@@ -276,6 +282,7 @@ class Conversion:
                 "--repo-id", repo_id, "--root", str(root),
                 "--max-episodes", str(max_episodes),
                 "--skip-frames", str(skip),
+                *(["--include-failed"] if include_failed else []),
             ],
             cwd=ROOT,
             env={**os.environ, "PYTHONPATH": str(ROOT / "src")},

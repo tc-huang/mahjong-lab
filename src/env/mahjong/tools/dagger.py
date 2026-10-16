@@ -23,6 +23,13 @@ lerobot-eval's own output, videos and eval_info.json, goes to
 to its episodes.jsonl; each taken over is logged as a [dagger] line in
 dagger.jsonl beside it.
 
+--record-policy records the learned policy instead, nothing taken over:
+every episode whole, its own observations and actions from the reset, failed
+ones too, each HDF5 demo's success and outcome attributes saying how it
+ended, the first RECORD_SKIP frames dropped as record.py drops them; each
+episode's row in dagger.jsonl names its index in the dataset. An
+evaluation's episodes as a dataset, to watch or to learn from.
+
 The takeover writes nothing serve.py's evaluations read, and serve.py is
 left as it is: an evaluation is as before.
 """
@@ -57,6 +64,10 @@ from env.mahjong.tools.serve import (
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
+RECORD_SKIP = 10
+"""Frames dropped at the start of a recorded episode: RTX's temporal
+antialiasing still shows the last episode's tiles for about that long
+(record.py)."""
 FILE_EPISODES = 25
 """Episodes per HDF5 file, as record.py's chunks of 25: each episode's
 frames, uncompressed, take about 0.5 GB."""
@@ -74,6 +85,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         on_file,
         detour: bool,
         log: Path,
+        record_policy: bool = False,
         **kwargs,
     ):
         from env.mahjong.scripted.bridge import coulomb
@@ -83,6 +95,8 @@ class DaggerVectorEnv(TrayVectorEnv):
         self.expert = TakeoverPolicy(self.layout, self.num_envs, coulomb(env), detour)
         self.writer = writer
         self.on_file = on_file
+        self.record_policy = record_policy
+        self.written = 0
         self.dagger_log = log.with_name("dagger.jsonl")
         tray = self.layout.tray
         self.tray_top_z = tray.pose.pos[2] + tray.size[2]
@@ -103,7 +117,17 @@ class DaggerVectorEnv(TrayVectorEnv):
         self.taken = [None] * self.num_envs
         self.tried[:] = False
         self.how = [None] * self.num_envs
-        return super().reset(seed, options)
+        result = super().reset(seed, options)
+        if self.record_policy:
+            for e in range(self.num_envs):
+                seed_, env_id, episode = self.episode_rows[e]
+                self.taken[e] = Episode(
+                    rule="policy",
+                    step=0,
+                    target=int(self.term.target_face[e]),
+                    episode=(seed_, env_id, episode),
+                )
+        return result
 
     def _scenes(self) -> list[Scene]:
         """What the rules read of every environment, before this step."""
@@ -199,6 +223,17 @@ class DaggerVectorEnv(TrayVectorEnv):
         from env.mahjong.scripted import tray_bridge
 
         action = np.array(action, dtype=np.float32)
+        if self.record_policy:
+            for e in np.flatnonzero(self.active):
+                taken = self.taken[e]
+                assert taken is not None
+                images = {name: self.frames[name][e] for name in self.frames}
+                taken.add(self.joint_pos[e], images, action[e])
+            was = self.active.copy()
+            result = super().step(action)
+            for e in np.flatnonzero(was & ~self.active):
+                self._end(int(e))
+            return result
         scenes = self._scenes()
         for e in np.flatnonzero(self.active & ~self.tried):
             how = rule(scenes[e], self.elapsed, self.tray_top_z)
@@ -241,12 +276,15 @@ class DaggerVectorEnv(TrayVectorEnv):
             "steps_taken": len(taken.actions),
             "outcome": how,
         }
+        if self.record_policy:
+            row["dataset_episode"] = self.written
+            self.written += 1
         print(f"[dagger] {json.dumps(row)}")
         with self.dagger_log.open("a") as f:
             f.write(json.dumps(row) + "\n")
-        if how != "success":
+        if how != "success" and not self.record_policy:
             return
-        filled = self.writer.write(taken)
+        filled = self.writer.write(taken, success=how == "success", outcome=how)
         if filled is not None:
             self.on_file(filled)
 
@@ -273,6 +311,7 @@ def main() -> None:
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--record-policy", action="store_true")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -320,9 +359,19 @@ def main() -> None:
         if conversions:
             conversions[-1].wait()
         root = args.root.resolve()
-        # No frames dropped: an episode written here starts mid-episode, with
-        # nothing of a reset's left on screen.
-        conversions.append(Conversion(path, root, f"local/{root.name}", 0, 0))
+        # A takeover starts mid-episode, with nothing of a reset's left on
+        # screen; a recorded episode starts at the reset.
+        skip = RECORD_SKIP if args.record_policy else 0
+        conversions.append(
+            Conversion(
+                path,
+                root,
+                f"local/{root.name}",
+                0,
+                skip,
+                include_failed=args.record_policy,
+            )
+        )
 
     with session(args.physics, args.device):
         from isaaclab.envs import ManagerBasedRLEnv
@@ -358,6 +407,7 @@ def main() -> None:
                 stratify=args.stratify,
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",
+                record_policy=args.record_policy,
             )
             print(f"[dagger] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(
