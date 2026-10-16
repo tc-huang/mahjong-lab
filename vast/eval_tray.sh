@@ -19,8 +19,11 @@
 # just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), FACES (twos), ENVS (14), EPISODES
 # (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --regrasp), MAX_HOURS (3),
-# STATE (evaltray, outputs/vast/STATE.json), EARLY_STOP ("MIN MOST": stop
-# once at least MIN episodes ended with at most MOST successes), ATTACH=1
+# STATE (evaltray, outputs/vast/STATE.json), HOST (vast/eval_tray.py, the
+# script the host runs; vast/dagger_tray.py collects DAgger episodes
+# instead, SERVE_ARGS then going to env.mahjong.tools.dagger), EARLY_STOP
+# ("MIN MOST": stop once at least MIN episodes ended with at most MOST
+# successes), ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
 # Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
 set -uo pipefail
@@ -33,12 +36,13 @@ N_ACTION_STEPS=${N_ACTION_STEPS:-10}
 SERVE_ARGS=${SERVE_ARGS:-}
 MAX_HOURS=${MAX_HOURS:-3}
 STATE=${STATE:-evaltray}
+HOST=${HOST:-vast/eval_tray.py}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
 OUT=$R/outputs/vast
 TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
-CMD="vast/eval_tray.py $REPO $REV $FACES $ENVS $EPISODES $N_ACTION_STEPS $NAME $SERVE_ARGS"
+CMD="$HOST $REPO $REV $FACES $ENVS $EPISODES $N_ACTION_STEPS $NAME $SERVE_ARGS"
 say() { echo "$(date +%H:%M:%S) $*"; }
 vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python vast/vast_train.py --state "$STATE" "$@"); }
 mkdir -p "$OUT"
@@ -104,7 +108,7 @@ gone() { vt status 2>&1 | grep -qE "^[0-9]+ None|not found|Traceback"; }
 
 last=""
 while true; do
-  if rsh 'grep -a "\[serve\] {\|\[vast\]\|\[eval\]\|\[regrasp\]" ~/train.log' >"$LOG.tmp" 2>/dev/null; then
+  if rsh 'grep -a "\[serve\] {\|\[vast\]\|\[eval\]\|\[regrasp\]\|\[dagger\]" ~/train.log' >"$LOG.tmp" 2>/dev/null; then
     mv "$LOG.tmp" "$LOG"
     tally=$(python3 - "$LOG" <<'EOF'
 import json, re, sys
