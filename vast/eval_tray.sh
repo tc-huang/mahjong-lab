@@ -160,5 +160,9 @@ else
   say "[result] stopped early or failed; what there was is home"
 fi
 vt destroy
-sleep 20
-if gone; then say "instance destroyed"; else say "instance still listed: vast_train.py --state $STATE status"; fi
+# vast.ai's list can show the instance for a while after it is destroyed.
+for _ in 1 2 3 4 5 6; do
+  sleep 20
+  gone && { say "instance destroyed"; exit 0; }
+done
+say "instance still listed: vast_train.py --state $STATE status"
