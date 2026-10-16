@@ -161,6 +161,24 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   (`failed to inject CDI devices`, the instance stuck at created), or ssh
   refusing the key. Read `status_msg`, and destroy such an instance at once
   rather than waiting out `BOOT_MINUTES`.
+- **Environments**: `ENVS` sets how many run at once, for an evaluation
+  and for DAgger's collection alike: a multiple of 7, as many per face,
+  with the episodes a multiple of it. Measured:
+
+  | GPU (memory)                            | Environments | GPU memory | Steps a second | Episodes a minute |
+  | --------------------------------------- | ------------ | ---------- | -------------- | ----------------- |
+  | RTX PRO 6000 WS (96 GB)                 | 14           | 30.3 GB    | 3.7            | about 3.5         |
+  | RTX PRO 6000 WS (96 GB)                 | 28           | 37.8 GB    | 2.5            | about 5.1         |
+  | A40, RTX 6000 Ada, RTX PRO 5000 (48 GB) | 14           | not read   | 1.5 to 3.2     | about 1.6 to 3.5  |
+
+  The RTX PRO 6000 host had a 24-core Core Ultra 9 285K. 28 environments
+  take about 7.5 GB more than 14 (about 0.54 GB each, the rest, about 22
+  GB, pi0.5 and Isaac Sim), so 96 GB would hold over 100 by memory, untried.
+  The GPU's utilization swings from 1 to 100% at either count: simulation,
+  rendering and inference take turns, so the CPU and that sequence bound it,
+  and twice the environments run about 1.45 times as fast. Read on
+  2026-10-17 during DAgger's collection.
+
 - **Network**: the code goes up, and the model and Isaac Sim come down; a
   host downloading at about 5 MB/s is not worth keeping, and an upload here
   of about 1 MB/s makes the code's upload take minutes.
