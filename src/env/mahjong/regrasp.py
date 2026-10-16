@@ -10,14 +10,16 @@ apart once it settles on the tile: about 0.095 rad across the width, about
 
 Regrasp watches each environment's gripper while the policy commands it
 closed. Settled at a reading of TURNED for SETTLED_STEPS, it takes over: the
-jaws open, the grasp point rises RISE_M, the gripper turns a quarter about
-its fingers, the grasp point comes back down to where it was and the jaws
+jaws open, the grasp point rises RISE_M, the jaws turn a quarter as seen
+from above, the grasp point comes back down to where it was and the jaws
 close again; then it hands back. Everything it plans comes from the arm's
 own joint positions and model, as on the real arm: the grasp point where
-the policy left it, the turn either way that the IK reaches within
-DOWN_TOLERANCE_M and TURN_TOLERANCE_RAD (the arm's five joints cannot turn
-the gripper about its fingers at a lean without moving the point a little),
-preferring the one that keeps the wrist roll farther from its limits. Its goals carry the
+the policy left it, the fingers leaning as they do, and the jaws turned a
+quarter as seen from above, which is all the tile needs. The arm's five
+joints lean the fingers only in its own plane, so the turn is solved as the
+scripted grasp's are (ArmKinematics.solve_tilted), either way round, and
+taken within DOWN_TOLERANCE_M and HEADING_TOLERANCE_RAD, preferring the one
+that keeps the wrist roll farther from its limits. Its goals carry the
 servo feedforward, as the scripted policies' do. It takes over at most
 TRIES times an episode.
 
@@ -27,7 +29,6 @@ Points are in the arm's frame; joints in SO101_JOINTS' order, radians.
 import math
 
 import numpy as np
-from scipy.spatial.transform import Rotation
 
 from env.mahjong.layout import Layout, read_grasp
 from env.mahjong.scripted.feedforward import ServoFeedforward
@@ -54,7 +55,8 @@ DOWN_TOLERANCE_M = 0.003
 """How far from where it was the grasp point may come back down: about the
 5-joint arm's miss when turned at a lean, against the 3 mm the tile has on
 each side of the pocket."""
-TURN_TOLERANCE_RAD = math.radians(3)
+HEADING_TOLERANCE_RAD = math.radians(8)
+"""How far from a quarter turn, seen from above, the jaws may end."""
 OPEN_S = 0.3
 CLOSE_S = 0.4
 HOLD_S = 0.2
@@ -77,7 +79,7 @@ class Regrasp:
     def __init__(self, layout: Layout, num_envs: int, coulomb: bool):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction."""
-        self.kinematics = ArmKinematics(layout, 2)
+        self.kinematics = ArmKinematics(layout, 4)
         self.feedforward = ServoFeedforward(self.kinematics, coulomb)
         self.point = np.array(read_grasp().grasp_point_in_gripper)
         self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
@@ -146,41 +148,54 @@ class Regrasp:
         return goals
 
     def near(
-        self, q: np.ndarray, targets: np.ndarray, rotations: Rotation, tolerance: float
+        self, q: np.ndarray, targets: np.ndarray, across: np.ndarray, tolerance: float
     ) -> np.ndarray:
         """Whether each pose of q, (n, 6), puts the grasp point within
-        tolerance [m] of its target, (n, 3), the gripper within
-        TURN_TOLERANCE_RAD of its rotation, within the joint limits."""
+        tolerance [m] of its target, (n, 3), the jaws closing within
+        HEADING_TOLERANCE_RAD of +-across, (n, 3) horizontal, as seen from
+        above, within the joint limits."""
         kin = self.kinematics
         origin, rotation = kin.gripper_pose(q.astype(np.float32))
         miss = np.linalg.norm(origin + rotation.apply(self.point) - targets, axis=-1)
-        turn = (rotation.inv() * rotations).magnitude()
+        x = rotation.apply([1.0, 0.0, 0.0])[:, :2]
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+        heading = np.arccos(
+            np.clip(np.abs(np.einsum("ni,ni->n", x, across[:, :2])), 0, 1)
+        )
         within = np.all((q >= kin.lower) & (q <= kin.upper), axis=-1)
-        return (miss < tolerance) & (turn < TURN_TOLERANCE_RAD) & within
+        return (miss < tolerance) & (heading < HEADING_TOLERANCE_RAD) & within
 
     def plan(self, q0: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """Open, rise, turn a quarter about the fingers, come back down,
-        close and hold, from q0; None where the IK reaches neither turn."""
+        """Open, rise, turn the jaws a quarter as seen from above, come back
+        down, close and hold, from q0; None where the IK reaches no turn."""
         kin, point = self.kinematics, self.point
         q0 = q0.astype(np.float32)
         origin, rotation = kin.gripper_pose(q0[None])
         here = origin[0] + rotation[0].apply(point)
-        up = here + [0.0, 0.0, RISE_M]
-        down = here + [0.0, 0.0, DOWN_M]
-        q_up = kin.solve_pose(point, up[None], rotation.as_quat()[:1], q0[None])
-        if not self.near(q_up, up[None], rotation[:1], UP_TOLERANCE_M)[0]:
+        fingers = rotation[0].apply([0.0, 0.0, -1.0])
+        tilt = math.acos(float(np.clip(-fingers[2], -1.0, 1.0)))
+        x = rotation[0].apply([1.0, 0.0, 0.0])
+        now = np.array([x[0], x[1], 0.0]) / math.hypot(x[0], x[1])
+        turned = np.array([-now[1], now[0], 0.0])
+        flips = np.array([False, True, False, True])
+        tilts = np.full(4, tilt)
+        up = np.tile(here + [0.0, 0.0, RISE_M], (4, 1))
+        down = np.tile(here + [0.0, 0.0, DOWN_M], (4, 1))
+        q_up, _, _ = kin.solve_tilted(
+            point, up, tilts, np.tile(now, (4, 1)), np.tile(q0, (4, 1)), flips
+        )
+        rose = self.near(q_up, up, np.tile(now, (4, 1)), UP_TOLERANCE_M)
+        if not rose.any():
             return None
-        turns = [
-            rotation[0] * Rotation.from_euler("z", s * math.pi / 2) for s in (1, -1)
-        ]
-        quats = np.stack([t.as_quat() for t in turns])
-        starts = np.repeat(q_up, 2, axis=0)
-        starts[:, -2] += np.array([1, -1]) * math.pi / 2
-        q_turn = kin.solve_pose(point, np.stack([up, up]), quats, starts)
-        q_down = kin.solve_pose(point, np.stack([down, down]), quats, q_turn)
-        both = Rotation.from_quat(quats)
-        ok = self.near(q_turn, np.stack([up, up]), both, UP_TOLERANCE_M) & self.near(
-            q_down, np.stack([down, down]), both, DOWN_TOLERANCE_M
+        moved = np.abs(q_up[:, :-1] - q0[:-1]).max(axis=1)
+        risen = q_up[int(np.argmin(np.where(rose, moved, np.inf)))]
+        starts = np.tile(risen, (4, 1))
+        starts[:, -2] += np.array([1, 1, -1, -1]) * math.pi / 2
+        across = np.tile(turned, (4, 1))
+        q_turn, _, _ = kin.solve_tilted(point, up, tilts, across, starts, flips)
+        q_down, _, _ = kin.solve_tilted(point, down, tilts, across, q_turn, flips)
+        ok = self.near(q_turn, up, across, UP_TOLERANCE_M) & self.near(
+            q_down, down, across, DOWN_TOLERANCE_M
         )
         if not ok.any():
             return None
@@ -192,12 +207,12 @@ class Regrasp:
         open_q = q0.copy()
         open_q[GRIPPER] = GRIPPER_OPEN
         parts = [hold(q0, math.ceil(OPEN_S * CONTROL_HZ), GRIPPER_OPEN)]
-        for start, goal in (
-            (open_q, q_up[0]),
-            (q_up[0], q_turn[best]),
+        for begin, goal in (
+            (open_q, risen),
+            (risen, q_turn[best]),
             (q_turn[best], q_down[best]),
         ):
-            path = np.stack([start, goal]).astype(float)
+            path = np.stack([begin, goal]).astype(float)
             path[:, GRIPPER] = GRIPPER_OPEN
             parts.append(
                 min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
