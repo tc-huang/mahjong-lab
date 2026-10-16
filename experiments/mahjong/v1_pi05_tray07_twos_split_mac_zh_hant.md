@@ -140,3 +140,5 @@ RunPod 合計約 $1.19（$2.70 到 $1.51）。模型上傳到 Hub 從 18:38 到�
 2. **雲端的分切設定可能沒吃到右半張**：`skypilot/train_pi05.yaml` 經 `scripts/train_lerobot.sh` 用 `--policy.type=pi05` 加 `--policy.pretrained_path`，LeRobot 會從資料集重建 `input_features`，資料集裡沒有 `front_cam_right`，pi0.5 只讀 config 列出的影像，右半張可能被忽略（讀程式碼的推論，沒實測）。在雲端用分切之前要改成 `--policy.path`，或在設定後把 `front_cam_right` 補進 `input_features`；Mac 這輪用 `--policy.path`，存下的 checkpoint 確認有三張影像。
 3. **其他設計**：讓左右兩半都用新的影像位置，或在影像 token 外加上「這是哪一半」的提示；比較前要先確認是不是單純練不夠。
 4. **DAgger 和放牌**：照上一輪的下一步，和分切可以疊加。分切後夾錯牌已經很少，DAgger 的 `wrong_tile` 規則觸發會變少，`stall` 規則（停住不動）反而會對到這一輪的主要失敗。
+
+從 `pi05_base` 帶著分切在雲端練 3 萬步的結果見 [front_cam 分切，在 vast 上從 base 訓練 30K](v1_pi05_tray07_twos_split_vast_zh_hant.md)：第 2 點已修好；前 42 個擺法成功 10（30K 12），手停在牌旁不下去的問題消失，失敗移到放牌。
