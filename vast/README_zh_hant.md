@@ -95,7 +95,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   | RTX PRO 6000 WS（96 GB）                 | 28     | 37.8 GB    | 2.5        | 約 5.1           |
   | A40、RTX 6000 Ada、RTX PRO 5000（48 GB） | 14     | 未量       | 1.5 到 3.2 | 約 1.6 到 3.5    |
 
-  RTX PRO 6000 那台的 CPU 是 24 核心的 Core Ultra 9 285K。28 個環境比 14 個多用約 7.5 GB（每個環境約 0.54 GB，其餘約 22 GB 是 pi0.5 和 Isaac Sim），96 GB 以記憶體算可以放到 100 個以上，但沒試過。GPU 利用率在兩種環境數下都在 1% 到 100% 間跳動：模擬、渲染、推論一步接一步，瓶頸在 CPU 和這個流程，環境數加倍只快約 1.45 倍。2026-10-17 DAgger 收集時量的。
+  RTX PRO 6000 那台的 CPU 是 24 核心的 Core Ultra 9 285K。28 個環境比 14 個多用約 7.5 GB（每個環境約 0.54 GB，其餘約 22 GB 是 pi0.5 和 Isaac Sim），96 GB 以記憶體算可以放到 100 個以上，但沒試過。GPU 利用率在兩種環境數下都在 1% 到 100% 間跳動：模擬、渲染、推論一步接一步，瓶頸在 CPU 和這個流程，環境數加倍只快約 1.45 倍。**但 28 個環境不穩**：跑到第 6 輪（約 140 回合、25 分鐘）Isaac Sim 的 Kit 當掉（crash reporter 寫下 CUDA dump），lerobot-eval 隨之結束；14 個環境在 A40、RTX 6000 Ada、RTX PRO 5000、RTX PRO 6000 上都跑完過。長時間收集用 14 個。2026-10-17 DAgger 收集時量的。
 
 - **網路**：要上傳程式碼、下載模型與 Isaac Sim，主機下載太慢（例如約 5 MB/s）就換一台；本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
 

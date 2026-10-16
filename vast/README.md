@@ -176,8 +176,12 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   GB, pi0.5 and Isaac Sim), so 96 GB would hold over 100 by memory, untried.
   The GPU's utilization swings from 1 to 100% at either count: simulation,
   rendering and inference take turns, so the CPU and that sequence bound it,
-  and twice the environments run about 1.45 times as fast. Read on
-  2026-10-17 during DAgger's collection.
+  and twice the environments run about 1.45 times as fast. **But 28 did
+  not hold**: in the sixth batch, about 140 episodes and 25 minutes in,
+  Isaac Sim's Kit crashed (its crash reporter wrote a CUDA dump) and
+  lerobot-eval ended with it; 14 have run to the end on an A40, an RTX 6000
+  Ada, an RTX PRO 5000 and an RTX PRO 6000. Collect for long with 14. Read
+  on 2026-10-17 during DAgger's collection.
 
 - **Network**: the code goes up, and the model and Isaac Sim come down; a
   host downloading at about 5 MB/s is not worth keeping, and an upload here
