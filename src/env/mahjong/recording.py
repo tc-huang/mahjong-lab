@@ -11,7 +11,11 @@ scene's after the step. Once per episode: initial_state; target (1,), the target
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
 plan/waypoint_height and plan/hover_height [m], as the reach policy drew
-them, or plan/grasp_tilt [rad], how far the tray policy leaned the fingers.
+them, or plan/grasp_tilt [rad], how far the tray policy leaned the fingers,
+plan/pick_detour (4,), plan/grasp_x [m], the tile's center along the
+gripper's x as the pick planned it, plan/hover [m], plan/approach_speed
+[m/s], and plan/arm_shift (3,) [m] and plan/arm_yaw [rad], where the arm's
+base stood off where layout.json puts it.
 Its success attribute is the task's success termination. Successful
 episodes go to the file, the others beside it, to <name>_failed.hdf5.
 """
@@ -160,8 +164,9 @@ def record_tray_plans(
     env: ManagerBasedRLEnv, policy: TrayPolicy, env_ids: list[int]
 ) -> None:
     """Add how far the tray policy leans the fingers to grasp in env_ids'
-    episodes, which have just started, and how far off the hover their
-    approaches go, zeros for none, to their episodes."""
+    episodes, which have just started, how far off the hover their
+    approaches go, zeros for none, the grasp, hover and speed it drew, and
+    where each arm's base stands, to their episodes."""
     if not env_ids:
         return
     plans = [policy.plans[e] for e in env_ids]
@@ -172,6 +177,25 @@ def record_tray_plans(
         np.array([p.detours.get("pick", np.zeros(4)) for p in plans if p is not None]),
         dtype=torch.float32,
     )
+    drawn = torch.tensor(
+        [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans if p is not None],
+        dtype=torch.float32,
+    )
+    frames = [policy.frames[e] for e in env_ids]
+    shifts = torch.tensor(np.array([s for _, s in frames]), dtype=torch.float32)
+    yaws = torch.tensor(
+        [[np.arctan2(t[1, 0], t[0, 0])] for t, _ in frames], dtype=torch.float32
+    )
     env.recorder_manager.add_to_episodes(
-        "plan", {"grasp_tilt": tilts, "pick_detour": detours}, env_ids
+        "plan",
+        {
+            "grasp_tilt": tilts,
+            "pick_detour": detours,
+            "grasp_x": drawn[:, :1],
+            "hover": drawn[:, 1:2],
+            "approach_speed": drawn[:, 2:],
+            "arm_shift": shifts,
+            "arm_yaw": yaws,
+        },
+        env_ids,
     )

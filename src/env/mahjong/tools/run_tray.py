@@ -59,6 +59,10 @@ class Result:
     """Each grasp's planned tile center along the gripper's x [m]."""
     hovers: list[float] = field(default_factory=list)
     """Each pick's hover, back along the fingers from the grasp [m]."""
+    arm_shifts: list[np.ndarray] = field(default_factory=list)
+    """Where each episode's arm base stood off layout.json's, (3,) [m]."""
+    arm_yaws: list[float] = field(default_factory=list)
+    """How far each episode's arm base was turned about the vertical [rad]."""
     failures: list[str] = field(default_factory=list)
     """What each failed episode was doing as it ended."""
     solver: SolverUse | None = None
@@ -119,6 +123,9 @@ def run(
                         result.tilts.append(plan.grasp_tilt)
                         result.grasp_x.append(float(plan.grasp_point[0]))
                         result.hovers.append(plan.hover)
+                        turn, shift = policy.frames[e]
+                        result.arm_shifts.append(shift)
+                        result.arm_yaws.append(math.atan2(turn[1, 0], turn[0, 0]))
             solver.update()
             steps += 1
             waiting = [
@@ -294,6 +301,11 @@ def report(r: Result, args, spec, num_tiles: int, faces: str | None) -> bool:
     if r.grasp_x:
         print(f"planned grasp x mm: {spread(r.grasp_x, 1000)}")
         print(f"hover mm: {spread(r.hovers, 1000)}")
+    if r.arm_shifts:
+        shifts = np.array(r.arm_shifts)
+        for axis, name in enumerate("xyz"):
+            print(f"arm base {name} mm: {spread(shifts[:, axis], 1000)}")
+        print(f"arm base yaw deg: {spread(np.degrees(r.arm_yaws), 1)}")
     offsets = np.array(r.in_hand) if r.in_hand else np.zeros((0, 3))
     for axis, name in enumerate("xyz"):
         print(f"in hand {name} vs planned mm: {spread(offsets[:, axis], 1000)}")
