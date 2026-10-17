@@ -21,10 +21,13 @@ tile picked up, risen and held where the grasp holds it.
 --perturb pushes the arm off its hovers and back, as record.py --perturb
 does, to check that the pushed demonstrations still succeed; --detour
 approaches the hovers off them at times and comes back through them, as
-record.py --detour does.
+record.py --detour does; --vary, --arm-shift-mm and --arm-turn-deg as
+record.py's. With --vary, each grasp's drawn distance of the tile from the
+fixed jaw and hover are printed too.
 """
 
 import argparse
+import math
 import sys
 import time
 from collections import Counter
@@ -52,6 +55,10 @@ class Result:
     grasp's, (3,) [m]."""
     tilts: list[float] = field(default_factory=list)
     """How far each grasp leaned its fingers from straight down [rad]."""
+    grasp_x: list[float] = field(default_factory=list)
+    """Each grasp's planned tile center along the gripper's x [m]."""
+    hovers: list[float] = field(default_factory=list)
+    """Each pick's hover, back along the fingers from the grasp [m]."""
     failures: list[str] = field(default_factory=list)
     """What each failed episode was doing as it ended."""
     solver: SolverUse | None = None
@@ -70,6 +77,9 @@ def run(
     target_radius: float | None = None,
     perturb: bool = False,
     detour: bool = False,
+    vary: bool = False,
+    arm_shift_m: float = 0.0,
+    arm_turn_rad: float = 0.0,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -85,13 +95,16 @@ def run(
         seed=seed,
         cameras=False,
         start_offset_deg=start_offset_deg,
+        arm_shift_m=arm_shift_m,
+        arm_turn_rad=arm_turn_rad,
+        vary=vary,
     )
     cfg.target_radius_m = target_radius
     env = ManagerBasedRLEnv(cfg)
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout, perturb, detour)
+        policy = make_policy(env, layout, perturb, detour, vary)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -104,6 +117,8 @@ def run(
                     plan = policy.plans[e]
                     if left[e] and plan is not None:
                         result.tilts.append(plan.grasp_tilt)
+                        result.grasp_x.append(float(plan.grasp_point[0]))
+                        result.hovers.append(plan.hover)
             solver.update()
             steps += 1
             waiting = [
@@ -118,7 +133,8 @@ def run(
                 centers = targets(env, layout, waiting)[0]
                 for row, e in enumerate(waiting):
                     result.rises.append(float(centers[row, 2] - laid[e, 2]))
-                    result.in_hand.append(local[row] - policy.hold.point)
+                    planned = policy.plans[e].grasp_point  # type: ignore[union-attr]
+                    result.in_hand.append(local[row] - planned)
             for e in step.ended:
                 if left[e]:
                     ended = outcome(env, e)
@@ -217,9 +233,28 @@ def main() -> None:
         default=TASKS[0][1],
         help="the face set, which picks the tray task",
     )
+    parser.add_argument(
+        "--vary",
+        action="store_true",
+        help="draw each pick's grasp, hover and speed; never stop between moves",
+    )
+    parser.add_argument(
+        "--arm-shift-mm",
+        type=float,
+        default=0.0,
+        help="move the arm's base up to this far along each axis, per episode",
+    )
+    parser.add_argument(
+        "--arm-turn-deg",
+        type=float,
+        default=0.0,
+        help="turn the arm's base up to this far about the vertical, per episode",
+    )
     args = parser.parse_args()
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
+    if args.perturb and args.vary:
+        parser.error("--perturb and --vary are either-or")
     faces = args.faces
     (num_tiles,) = [n for n, f in TASKS if f == faces]
     spec = tray_spec(num_tiles, faces)
@@ -237,6 +272,9 @@ def main() -> None:
             args.target_radius,
             args.perturb,
             args.detour,
+            args.vary,
+            args.arm_shift_mm / 1000,
+            math.radians(args.arm_turn_deg),
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)
@@ -253,6 +291,9 @@ def report(r: Result, args, spec, num_tiles: int, faces: str | None) -> bool:
         f"{t} deg {n}" for t, n in zip(*np.unique(leans, return_counts=True))
     )
     print(f"grasps by lean: {counts or '-'}")
+    if r.grasp_x:
+        print(f"planned grasp x mm: {spread(r.grasp_x, 1000)}")
+        print(f"hover mm: {spread(r.hovers, 1000)}")
     offsets = np.array(r.in_hand) if r.in_hand else np.zeros((0, 3))
     for axis, name in enumerate("xyz"):
         print(f"in hand {name} vs planned mm: {spread(offsets[:, axis], 1000)}")

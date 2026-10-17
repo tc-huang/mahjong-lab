@@ -17,7 +17,8 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
 --seed draws the layouts: keep it apart from the recordings' (record.py's
 --seed and up) and the evaluations' (serve.py's 1,000,000). --detour has
-the scripted policy approach its hovers as the detour recording's does.
+the scripted policy approach its hovers as the detour recording's does;
+--vary, --arm-shift-mm and --arm-turn-deg as record.py's.
 lerobot-eval's own output, videos and eval_info.json, goes to
 --eval-output-dir, and the learned policy's episodes, as serve.py logs them,
 to its episodes.jsonl; each taken over is logged as a [dagger] line in
@@ -38,6 +39,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 import os
 import sys
 import threading
@@ -85,6 +87,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         on_file,
         detour: bool,
         log: Path,
+        vary: bool = False,
         record_policy: bool = False,
         **kwargs,
     ):
@@ -92,7 +95,9 @@ class DaggerVectorEnv(TrayVectorEnv):
         from env.mahjong.scripted.takeover import TakeoverPolicy
 
         super().__init__(env, log=log, **kwargs)
-        self.expert = TakeoverPolicy(self.layout, self.num_envs, coulomb(env), detour)
+        self.expert = TakeoverPolicy(
+            self.layout, self.num_envs, coulomb(env), detour, vary
+        )
         self.writer = writer
         self.on_file = on_file
         self.record_policy = record_policy
@@ -199,6 +204,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         seed, env_id, episode = self.episode_rows[e]
         rng = np.random.default_rng([seed, env_id, episode, self.elapsed])
         start = joint_positions(self.env, [e])[0]
+        tray_bridge.sync_frames(self.env, self.layout, self.expert, [e])
         began = time.perf_counter()
         if how == "misplace":
             local, turn = tray_bridge.in_hand(self.env, self.layout, [e])
@@ -311,6 +317,9 @@ def main() -> None:
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--vary", action="store_true")
+    parser.add_argument("--arm-shift-mm", type=float, default=0.0)
+    parser.add_argument("--arm-turn-deg", type=float, default=0.0)
     parser.add_argument("--record-policy", action="store_true")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
@@ -383,10 +392,15 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             start_offset_deg=args.start_offset_deg,
+            arm_shift_m=args.arm_shift_mm / 1000,
+            arm_turn_rad=math.radians(args.arm_turn_deg),
+            vary=args.vary,
         )
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             extra = {
                 "detour": args.detour,
+                "vary": args.vary,
+                "arm_pose_range": cfg.arm_pose_range,
                 "dagger": {
                     "policy": str(args.lerobot_eval),
                     "eval_args": args.eval_arg,
@@ -404,6 +418,7 @@ def main() -> None:
                 writer=writer,
                 on_file=convert,
                 detour=args.detour,
+                vary=args.vary,
                 stratify=args.stratify,
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",

@@ -75,14 +75,32 @@ def task_cfg(
     seed: int | None = None,
     cameras: bool = True,
     start_offset_deg: float = 0.0,
+    arm_shift_m: float = 0.0,
+    arm_turn_rad: float = 0.0,
+    vary: bool = False,
 ):
-    """The registered task's config on physics, as reach_cfg's."""
+    """The registered task's config on physics, as reach_cfg's; a tray
+    task's arm base moves per episode by up to arm_shift_m along each axis
+    and arm_turn_rad about the vertical (TrayEnvCfg.arm_pose_range), and
+    with vary its tiles keep room for a varying policy's grasps."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
     cfg.sim.device = device
     cfg.seed = seed
     cfg.start_offset_deg = start_offset_deg
+    if vary:
+        from env.mahjong.scripted.grasp import (
+            TILE_OFF_FIXED_JAW,
+            TILE_OFF_FIXED_JAW_RANGE,
+        )
+
+        cfg.grasp_spread_m = TILE_OFF_FIXED_JAW_RANGE[1] - TILE_OFF_FIXED_JAW
+    if arm_shift_m or arm_turn_rad:
+        cfg.arm_pose_range = {
+            **{axis: (-arm_shift_m, arm_shift_m) for axis in ("x", "y", "z")},
+            "yaw": (-arm_turn_rad, arm_turn_rad),
+        }
     if not cameras:
         cfg.scene.front_cam = None
         cfg.scene.gripper_cam = None

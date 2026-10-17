@@ -26,6 +26,7 @@ from env.mahjong.tasks.tray.spec import tray_spec
 class EventCfg:
     # The arm to its default pose; the tiles, a collection, are lay_out's.
     reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
+    move_arm = EventTerm(func=mdp.move_arm, mode="reset")
     lay_out = EventTerm(func=mdp.lay_out, mode="reset")
     offset_start = EventTerm(func=mdp.offset_start, mode="reset")
     step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
@@ -52,6 +53,14 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     start_offset_deg: float = 0.0
     """How far each joint may start from SO101_REST_DEG, drawn per episode
     (the reach task's mdp.offset_start); 0 starts every episode at rest."""
+    grasp_spread_m: float = 0.0
+    """TraySpec's, for a varying policy's grasps (tools.runtime.task_cfg's
+    vary)."""
+    arm_pose_range: dict[str, tuple[float, float]] | None = None
+    """How far the arm's base may stand off where layout.json puts it, drawn
+    per episode by Isaac Lab's reset_root_state_uniform (mdp.move_arm), as
+    its pose_range: "x", "y", "z" [m], "roll", "pitch", "yaw" [rad]; None
+    keeps it there."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()

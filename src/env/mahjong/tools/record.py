@@ -41,7 +41,11 @@ labeling the steps with the goals the demonstration intends
 over the tile and over the pocket. --detour, the tray task's, approaches
 the hovers off them at times and comes back through them without a stop,
 every step labeled with the goal the servos were sent
-(scripted.tray_policy). --target-radius lays the
+(scripted.tray_policy). --vary, the tray task's, draws each pick's grasp,
+hover and descent speed and never stops between moves; --arm-shift-mm and
+--arm-turn-deg move the arm's base off where layout.json puts it, per
+episode, by Isaac Lab's domain randomization (the tray env's
+arm_pose_range). --target-radius lays the
 tray task's targets out only that far from the pan axis, short of where the
 arm grasps (grasp.json). The files' env_args record them.
 
@@ -133,6 +137,9 @@ def record(
     task: str = "reach",
     target_radius: float | None = None,
     detour: bool = False,
+    vary: bool = False,
+    arm_shift_m: float = 0.0,
+    arm_turn_rad: float = 0.0,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -157,6 +164,9 @@ def record(
             device=device,
             seed=chunk.seed,
             start_offset_deg=start_offset_deg,
+            arm_shift_m=arm_shift_m,
+            arm_turn_rad=arm_turn_rad,
+            vary=vary,
         )
         cfg.target_radius_m = target_radius
     else:
@@ -183,9 +193,14 @@ def record(
                 physics,
                 perturb,
                 tray_instruction,
-                {"target_radius_m": radius, "detour": detour},
+                {
+                    "target_radius_m": radius,
+                    "detour": detour,
+                    "vary": vary,
+                    "arm_pose_range": cfg.arm_pose_range,
+                },
             )
-            tray_policy = tray_bridge.make_policy(env, layout, perturb, detour)
+            tray_policy = tray_bridge.make_policy(env, layout, perturb, detour, vary)
             steps = tray_bridge.rollout(env, layout, tray_policy)
         else:
             describe_files(env, physics, perturb)
@@ -334,6 +349,23 @@ def main() -> None:
         action="store_true",
         help="tray only: approach the hovers off them at times, back through them",
     )
+    parser.add_argument(
+        "--vary",
+        action="store_true",
+        help="tray only: draw each pick's grasp, hover and speed; never stop",
+    )
+    parser.add_argument(
+        "--arm-shift-mm",
+        type=float,
+        default=0.0,
+        help="tray only: move the arm's base up to this far along each axis",
+    )
+    parser.add_argument(
+        "--arm-turn-deg",
+        type=float,
+        default=0.0,
+        help="tray only: turn the arm's base up to this far about the vertical",
+    )
     parser.add_argument("--task", choices=("reach", "tray"), default="reach")
     parser.add_argument(
         "--target-radius",
@@ -365,10 +397,12 @@ def main() -> None:
         args.num_tiles, args.faces = tray, faces
     elif args.target_radius is not None:
         parser.error("--target-radius is the tray task's")
-    elif args.detour:
-        parser.error("--detour is the tray task's")
+    elif args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg:
+        parser.error("--detour, --vary and the arm's moves are the tray task's")
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
+    if args.perturb and args.vary:
+        parser.error("--perturb and --vary are either-or")
     out = args.out.resolve()
     datasets = args.root.resolve() if args.root else None
 
@@ -390,6 +424,9 @@ def main() -> None:
                 args.task,
                 args.target_radius,
                 args.detour,
+                args.vary,
+                args.arm_shift_mm / 1000,
+                math.radians(args.arm_turn_deg),
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return
