@@ -41,11 +41,17 @@ pose's own (StartPose); and each episode's first frame then reports the pose
 itself when the arm reads within --snap-within (0.5) of it.
 
 Use --inference.type=sync with the policy's evaluation n_action_steps (10 for
-the mahjong pi0.5 checkpoints). RTC skips as many actions at a chunk's start
-as the inference took steps, assuming the arm ran the previous chunk
-meanwhile; at an episode's first chunk it stood still, and the first
-inference on MPS takes about 16 steps, so the arm leapt to the chunk's 16th
-action.
+the mahjong pi0.5 checkpoints), or --inference.type=rtc. As LeRobot ships
+it, RTC skips as many actions at a chunk's start as the inference took
+steps, assuming the arm ran the previous chunk meanwhile; at an episode's
+first chunk it stood still, and the first inference on MPS takes about 16
+steps, so the arm leapt to the chunk's 16th action. With rtc this patches
+that and the rest of patch_rtc's list. RTC's prefix guidance pulls each new
+chunk toward what is left of the last one, so a step the last chunk planned
+some way ahead, such as the descent onto a tile that a sync replan every 10
+steps keeps putting off, is not planned anew each time: set
+--inference.rtc.execution_horizon past it (e.g. 30) and
+--inference.queue_threshold to replan about every 10 steps (e.g. 40).
 
 Usage:
     uv run scripts/real/rollout_sim_lens.py \
@@ -263,13 +269,17 @@ class SimLensProcessorStep(ObservationProcessorStep):
     engine resets) reports the start pose itself when every joint reads
     inside its token window or within snap_within of the pose, the reading's
     last fraction of a degree being what no settling can remove; the dataset
-    records it so too."""
+    records it so too. With hold_snap, under RTC, whose background thread
+    may plan the first chunk from any frame before the arm moves, every
+    frame snaps until the first chunk arrives (patch_rtc clears snap_next)."""
 
     maps: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     start: dict[str, float] | None = None
     windows: dict[str, tuple[float, float]] = field(default_factory=dict)
     snap_within: float = 0.5
     snap_next: bool = False
+    hold_snap: bool = False
+    snap_logged: bool = False
 
     def observation(self, observation):
         frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
@@ -283,7 +293,8 @@ class SimLensProcessorStep(ObservationProcessorStep):
                 raise ValueError(f"{name} gives {frame.shape[1]} x {frame.shape[0]}")
             observation[name] = cv2.remap(frame, map1, map2, cv2.INTER_LINEAR)
         if self.snap_next and self.start:
-            self.snap_next = False
+            if not self.hold_snap:
+                self.snap_next = False
             off = {k: observation[k] - v for k, v in self.start.items()}
             near = {
                 k: abs(d) <= self.snap_within
@@ -294,15 +305,18 @@ class SimLensProcessorStep(ObservationProcessorStep):
             }
             if all(near.values()):
                 observation.update(self.start)
-                logger.info(
-                    "first frame reported at the start pose (was off by %s)",
-                    {k: round(d, 2) for k, d in off.items()},
-                )
-            else:
-                logger.warning(
-                    "first frame left as read, off the start pose by %s",
-                    {k: round(d, 2) for k, d in off.items()},
-                )
+            if not self.snap_logged:
+                self.snap_logged = True
+                if all(near.values()):
+                    logger.info(
+                        "first frame reported at the start pose (was off by %s)",
+                        {k: round(d, 2) for k, d in off.items()},
+                    )
+                else:
+                    logger.warning(
+                        "first frame left as read, off the start pose by %s",
+                        {k: round(d, 2) for k, d in off.items()},
+                    )
         return observation
 
     def transform_features(self, features):
@@ -374,8 +388,68 @@ def snapping_reset(reset, step: SimLensProcessorStep):
     def wrapped(self, *args, **kwargs):
         reset(self, *args, **kwargs)
         step.snap_next = True
+        step.snap_logged = False
 
     return wrapped
+
+
+def patch_rtc(step: SimLensProcessorStep) -> None:
+    """Fit LeRobot 0.6.1's RTC engine to episodes that start from rest.
+
+    - A chunk that lands on an empty queue (an episode's first) drops none
+      of its actions: the arm stood still while it was planned. Any other
+      drops as many as the arm actually ran meanwhile, not as many as the
+      inference's duration in control steps, which counts the queue's
+      stalls too.
+    - The engine is never paused between episodes, so its thread may still
+      be planning from the previous episode's last frame when the next one
+      resets the queue; a chunk planned before a reset is dropped, and the
+      reset forgets that frame.
+    - The prefix guidance's frozen steps come from the 90th percentile of
+      the inferences' durations, not their maximum, which the first, slow
+      inference on MPS would hold high for the rest of the run.
+    - Frames snap to the start pose until the first chunk arrives
+      (SimLensProcessorStep.hold_snap)."""
+    from lerobot.policies.rtc import ActionQueue, LatencyTracker
+    from lerobot.rollout.inference.rtc import RTCInferenceEngine
+
+    step.hold_snap = True
+    clear, left_over = ActionQueue.clear, ActionQueue.get_left_over
+
+    def cleared(self):
+        clear(self)
+        self.generation = getattr(self, "generation", 0) + 1
+
+    def planned_from(self):
+        self.planned_generation = getattr(self, "generation", 0)
+        return left_over(self)
+
+    def merge(self, original, processed, real_delay, index_before=None):
+        with self.lock:
+            if getattr(self, "planned_generation", 0) != getattr(self, "generation", 0):
+                logger.info("dropped a chunk planned before the episode reset")
+                return
+            first = self.queue is None
+            if first or index_before is None:
+                ran = 0
+            else:
+                ran = max(0, self.last_index - index_before)
+            self._replace_actions_queue(original, processed, ran)
+        if first:
+            step.snap_next = False
+
+    reset = RTCInferenceEngine.reset
+
+    def forget_frame(self):
+        reset(self)
+        with self._obs_lock:
+            self._obs_holder["obs"] = None
+
+    ActionQueue.clear = cleared
+    ActionQueue.get_left_over = planned_from
+    ActionQueue.merge = merge
+    RTCInferenceEngine.reset = forget_frame
+    LatencyTracker.max = lambda self: self.percentile(0.9) if len(self) else None
 
 
 def main():
@@ -390,6 +464,8 @@ def main():
     from lerobot.scripts import lerobot_rollout
 
     start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
+    if "--inference.type=rtc" in rest:
+        patch_rtc(step)
     if start:
         step.start, step.windows = start.pose, start.windows
         step.snap_within = options.snap_within
