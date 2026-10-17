@@ -107,6 +107,15 @@ setup: |
   sudo apt-get update -qq
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
+  # gym-pusht's opencv-python and lerobot's opencv-python-headless both
+  # install into cv2/, and how the two land can leave it unimportable
+  # ("partially initialized module 'cv2'"): keep the headless one alone.
+  if ! uv run --no-dev python -c "import cv2" 2>/dev/null; then
+    rm -rf .venv/lib/python3*/site-packages/cv2
+    uv pip install -q --reinstall --no-deps \
+      "$(uv export --frozen --no-dev --no-hashes | grep -o '^opencv-python-headless==[^ ;]*')"
+    uv run --no-dev python -c "import cv2" || exit 1
+  fi
   # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
   # the Python API downloads and uploads instead. A download that fails or
   # stalls past 15 minutes fails the setup, and the idle cluster then tears
