@@ -29,10 +29,16 @@ quiet() {
   grep --line-buffered -v 'Failed to find rigid body at'
 }
 
-# The acceptance takes the policy's flags from CMD: --detour or --perturb.
+# The acceptance takes the policy's flags from CMD: --detour or --perturb,
+# --vary, and the arm's moves.
 mode=()
 [[ " ${CMD} " == *" --detour "* ]] && mode=(--detour)
 [[ " ${CMD} " == *" --perturb "* ]] && mode=(--perturb)
+[[ " ${CMD} " == *" --vary "* ]] && mode+=(--vary)
+for flag in --arm-shift-mm --arm-turn-deg; do
+  value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
+  [[ -n "${value}" ]] && mode+=("${flag}" "${value}")
+done
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
   "${PY}" -m env.mahjong.tools.run_tray --faces twos --envs 16 --episodes 8 \
