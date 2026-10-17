@@ -47,9 +47,26 @@ held for longer than the moves need, and from wherever a detour leaves the
 arm around the hover, the way down depends on where the tile lies, which
 only the cameras show. The detours draw from a stream of their own, as the
 pushes do.
+
+A varying policy draws, per pick, how far from the fixed jaw the tile lies
+as the jaws open around it (scripted.grasp's TILE_OFF_FIXED_JAW_RANGE), how
+high over the tile the descent starts (PICK_HOVER_RANGE) and how fast it
+goes (APPROACH_SPEED_RANGE), and never stops between moves: each move
+starts while the one before it ends (blend), and the closed jaws lift at
+once. Pi0.5 replanning every 10 steps on the arm hovered and held still
+where the demonstrations had stopped, the next move's start lying further
+off than the steps it ran, every replan alike
+(experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md).
+The lift keeps PICK_HOVER, and the place its moves; the draws come from a
+stream of their own, as the detours' do.
+
+With the arm's base moved, as the tray env's domain randomization moves it,
+set_frame gives each environment's base pose, and the pocket and the
+scene's colliders are taken from there.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -62,6 +79,7 @@ from env.mahjong.scripted.grasp import (
     GRIPPER_OPEN,
     PICK_HOVER,
     PLACE_HOVER,
+    TILE_OFF_FIXED_JAW_RANGE,
     TILTS,
     Clear,
     Grasp,
@@ -145,6 +163,15 @@ most common."""
 PLACE_DETOUR_P = 0.5
 """Of the places, how many a detouring policy approaches off the hover over
 the pocket, by PLACE_PUSHES."""
+PICK_HOVER_RANGE = (0.025, 0.055)
+"""Of a varying policy: how far back along the fingers from the grasp the
+descent starts, drawn per pick, around PICK_HOVER."""
+APPROACH_SPEED_RANGE = (0.035, 0.07)
+"""Of a varying policy: the descent's mean speed [m/s], drawn per pick,
+around APPROACH_SPEED."""
+BLEND_FRACTION = 0.3
+"""Of a varying policy: how much of the shorter of two moves the next one
+starts before the first ends."""
 
 
 @dataclass
@@ -158,15 +185,45 @@ class Moves:
     """Each named part's name and the step it ends before."""
 
     @staticmethod
-    def join(parts: list[tuple[str, "Moves"]]) -> "Moves":
+    def blend(
+        first: "Moves", then: "Moves", fraction: float = BLEND_FRACTION
+    ) -> "Moves":
+        """first, then then started fraction of the shorter of the two
+        before first ends: then's moves, from where it starts, which is
+        where first ends, are added onto first's, so the arm does not stop
+        between them (minimum-jerk moves superposed). first's last part
+        ends where then starts; then's parts keep their lengths."""
+        overlap = int(fraction * min(len(first.q), len(then.q)))
+        start = len(first.q) - overlap
+        n = start + len(then.q)
+        q = np.concatenate([first.q, np.repeat(first.q[-1:], n - len(first.q), 0)])
+        qd = np.concatenate([first.qd, np.zeros((n - len(first.q), first.q.shape[1]))])
+        qdd = np.concatenate(
+            [first.qdd, np.zeros((n - len(first.q), first.q.shape[1]))]
+        )
+        q[start:] += then.q - first.q[-1]
+        qd[start:] += then.qd
+        qdd[start:] += then.qdd
+        phases = tuple((name, min(end, start)) for name, end in first.phases)
+        phases += tuple((name, end + start) for name, end in then.phases)
+        return Moves(q, qd, qdd, phases)
+
+    @staticmethod
+    def join(parts: Sequence[tuple[str | None, "Moves"]]) -> "Moves":
+        """parts one after another, each named; a part named None keeps
+        its own parts' names."""
         ends = np.cumsum([len(m.q) for _, m in parts])
+        phases: list[tuple[str, int]] = []
+        for (name, m), end in zip(parts, ends, strict=True):
+            if name is None:
+                phases += [(p, int(end - len(m.q) + e)) for p, e in m.phases]
+            else:
+                phases.append((name, int(end)))
         return Moves(
             q=np.concatenate([m.q for _, m in parts]),
             qd=np.concatenate([m.qd for _, m in parts]),
             qdd=np.concatenate([m.qdd for _, m in parts]),
-            phases=tuple(
-                (name, int(end)) for (name, _), end in zip(parts, ends, strict=True)
-            ),
+            phases=tuple(phases),
         )
 
 
@@ -187,6 +244,12 @@ class TrayPlan:
     """Of the hovers detoured, "pick" and "place": (4,), how far off the
     hover the approach went, (3,) [m], and how far wrist_roll turned
     [rad]."""
+    grasp_point: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    """(3,): the tile's center in the gripper's frame, as the pick plans it."""
+    hover: float = PICK_HOVER
+    """How far back along the fingers from the grasp the descent starts."""
+    approach_speed: float = APPROACH_SPEED
+    """The descent's mean speed [m/s]."""
 
     def phase(self, step: int) -> str:
         """The name of the part of the plan step falls in."""
@@ -246,15 +309,21 @@ class TrayPolicy:
         coulomb: bool,
         perturb: bool = False,
         detour: bool = False,
+        vary: bool = False,
     ):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction, as Newton has and PhysX has not. perturb: whether
         to push the arm off its hovers and back. detour: whether to approach
-        the hovers off them at times and come back through them."""
+        the hovers off them at times and come back through them. vary:
+        whether to draw each pick's grasp, hover and speed and blend the
+        moves."""
         if perturb and detour:
             raise ValueError("a policy either pushes or detours")
+        if perturb and vary:
+            raise ValueError("a pushing policy holds its hovers; it cannot vary")
         self.perturb = perturb
         self.detours = detour
+        self.vary = vary
         self.layout = layout
         self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.hold: Grasp = grasp(layout, self.kinematics)
@@ -262,12 +331,18 @@ class TrayPolicy:
         self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
         self.pan = np.array(layout.pan_axis_xy) - np.array(layout.arm.pos[:2])
         tray = layout.tray
-        self.seated = (
+        self.seated_nominal = (
             np.array(tray.pose.pos)
             - np.array(layout.arm.pos)
             + [0.0, 0.0, tray.seated_tile_center_z + RELEASE_GAP]
         )
+        self.seated = self.seated_nominal.copy()
         self.clear = Clear(layout, self.kinematics)
+        self.frames: list[tuple[np.ndarray, np.ndarray]] = [
+            (np.eye(3), np.zeros(3)) for _ in range(num_envs)
+        ]
+        """Each environment's arm base, turned about +z and shifted from
+        where layout.json puts it (set_frame)."""
         self.plans: list[TrayPlan | None] = [None] * num_envs
         self.rngs: list[np.random.Generator | None] = [None] * num_envs
         """Each environment's episode's stream, the place drawing after the
@@ -276,6 +351,19 @@ class TrayPolicy:
         self.steps = np.zeros(num_envs, dtype=int)
         self.direction = np.zeros((num_envs, len(self.kinematics.lower)))
         self.pushed_direction = np.zeros_like(self.direction)
+
+    def set_frame(self, env_index: int, turn: np.ndarray, shift: np.ndarray) -> None:
+        """env_index's arm base turned by turn, (3, 3) about +z, and shifted
+        by shift, (3,), from where layout.json puts it; plans made for it
+        after this take the scene from there."""
+        self.frames[env_index] = (turn, shift)
+
+    def use_frame(self, env_index: int) -> None:
+        """Take the pocket and the scene's colliders as env_index's arm base
+        sees them."""
+        turn, shift = self.frames[env_index]
+        self.clear.set_frame(turn, shift)
+        self.seated = turn.T @ (self.seated_nominal - shift)
 
     def poses(
         self,
@@ -380,14 +468,16 @@ class TrayPolicy:
             *min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
         )
 
-    def straight(self, path: np.ndarray, gripper: float) -> Moves:
+    def straight(
+        self, path: np.ndarray, gripper: float, speed: float = APPROACH_SPEED
+    ) -> Moves:
         """Along path, a straight line, its gripper held at gripper, no
-        joint faster than the free moves and APPROACH_SPEED on average."""
+        joint faster than the free moves and speed on average."""
         path = path.copy()
         path[:, -1] = gripper
         steps = max(
             steps_for(path, self.peak_speed, CONTROL_HZ),
-            math.ceil(LINE_STEP * (len(path) - 1) / APPROACH_SPEED * CONTROL_HZ),
+            math.ceil(LINE_STEP * (len(path) - 1) / speed * CONTROL_HZ),
         )
         return Moves(*min_jerk(path, steps, CONTROL_HZ))
 
@@ -499,15 +589,31 @@ class TrayPolicy:
     ) -> TrayPlan:
         """Plan the pick of a tile whose center is at center, (3,), turned
         tile_yaw about +z, from the arm's joint positions start."""
+        self.use_frame(env_index)
         across = np.array([math.cos(tile_yaw), math.sin(tile_yaw), 0.0])
+        point, hover, speed = self.hold.point, PICK_HOVER, APPROACH_SPEED
+        if self.vary:
+            draws = rng.spawn(1)[0]
+            off = draws.uniform(*TILE_OFF_FIXED_JAW_RANGE)
+            point = grasp(self.layout, self.kinematics, off).point
+            hover = draws.uniform(*PICK_HOVER_RANGE)
+            speed = draws.uniform(*APPROACH_SPEED_RANGE)
+        # The line runs back far enough for the lift, a whole number of
+        # LINE_STEPs so the lift ends at PICK_HOVER; the descent takes the
+        # part of it below the hover, which falls on a step.
+        length = math.ceil(round(max(hover, PICK_HOVER) / LINE_STEP, 6)) * LINE_STEP
         tilt, rotation, up = self.choose(
-            self.hold.point,
+            point,
             center,
-            [(t, across, flip, PICK_HOVER) for t in TILTS for flip in (False, True)],
+            [(t, across, flip, length) for t in TILTS for flip in (False, True)],
             start,
             rng,
         )
-        down = up[::-1].copy()
+        spacing = length / (len(up) - 1)
+        up_to_hover = up[: round(hover / spacing) + 1]
+        hover = (len(up_to_hover) - 1) * spacing
+        up = up[: round(PICK_HOVER / spacing) + 1]
+        down = up_to_hover[::-1].copy()
         down[:, -1] = GRIPPER_OPEN
         closed = down[-1].copy()
         closed[-1] = GRIPPER_CLOSED
@@ -521,9 +627,9 @@ class TrayPolicy:
                 detour_rng,
                 PICK_DETOUR_P,
                 PICK_PUSHES,
-                self.hold.point,
+                point,
                 down[0],
-                center - PICK_HOVER * fingers,
+                center - hover * fingers,
                 tilt,
                 across,
             )
@@ -551,17 +657,34 @@ class TrayPolicy:
             if len(pushed[0]):
                 hovering = [("hover", hold(down[0], len(pushed[0]) / CONTROL_HZ))]
                 perturbations.append(Perturbation(len(approach.q), *pushed))
-        pick = Moves.join(
-            [
-                ("approach", approach),
-                *hovering,
-                ("descend", self.straight(descent, GRIPPER_OPEN)),
-                ("close", hold(down[-1], CLOSE_S, GRIPPER_CLOSED)),
-                ("grip", hold(closed, GRIP_S)),
-                ("lift", self.straight(up, GRIPPER_CLOSED)),
-                ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
-            ]
-        )
+        descend = self.straight(descent, GRIPPER_OPEN, speed)
+        if self.vary:
+            pick = Moves.join(
+                [
+                    (
+                        None,
+                        Moves.blend(
+                            Moves.join([("approach", approach)]),
+                            Moves.join([("descend", descend)]),
+                        ),
+                    ),
+                    ("close", hold(down[-1], CLOSE_S, GRIPPER_CLOSED)),
+                    ("lift", self.straight(up, GRIPPER_CLOSED)),
+                    ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
+                ]
+            )
+        else:
+            pick = Moves.join(
+                [
+                    ("approach", approach),
+                    *hovering,
+                    ("descend", descend),
+                    ("close", hold(down[-1], CLOSE_S, GRIPPER_CLOSED)),
+                    ("grip", hold(closed, GRIP_S)),
+                    ("lift", self.straight(up, GRIPPER_CLOSED)),
+                    ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
+                ]
+            )
         plan = TrayPlan(
             pick=pick,
             grasp_rotation=rotation,
@@ -569,6 +692,9 @@ class TrayPolicy:
             lifted=pick.q[-1].copy(),
             perturbations=perturbations,
             detours=detours,
+            grasp_point=point,
+            hover=hover,
+            approach_speed=speed,
         )
         self.plans[env_index] = plan
         self.rngs[env_index] = rng
@@ -594,6 +720,7 @@ class TrayPolicy:
         gripper's x about the gripper's z."""
         plan, rng = self.plans[env_index], self.rngs[env_index]
         assert plan is not None and rng is not None
+        self.use_frame(env_index)
         # The tile's long side, its y, along the pocket's long axis, the
         # tray's x: the tile's x at a quarter turn, either way. Fingers down,
         # the gripper's z is up, so yaws add.
@@ -627,7 +754,7 @@ class TrayPolicy:
                 path, plan.detours["place"] = out
                 goal, lowering = path[-1], np.concatenate([path[::-1], down[1:]])
         transfer = self.free(plan.lifted, goal, GRIPPER_CLOSED)
-        hovering: list[tuple[str, Moves]] = []
+        hovering: list[tuple[str | None, Moves]] = []
         if self.perturb and push_rng is not None:
             pushed = self.pushes(
                 push_rng,
@@ -642,11 +769,17 @@ class TrayPolicy:
                 hovering = [("place_hover", hold(down[0], len(pushed[0]) / CONTROL_HZ))]
                 start = len(plan.pick.q) + len(transfer.q)
                 plan.perturbations.append(Perturbation(start, *pushed))
+        lower = self.straight(lowering, GRIPPER_CLOSED)
+        if self.vary:
+            transfer = Moves.blend(
+                Moves.join([("transfer", transfer)]), Moves.join([("lower", lower)])
+            )
+            moving: list[tuple[str | None, Moves]] = [(None, transfer)]
+        else:
+            moving = [("transfer", transfer), *hovering, ("lower", lower)]
         plan.place = Moves.join(
             [
-                ("transfer", transfer),
-                *hovering,
-                ("lower", self.straight(lowering, GRIPPER_CLOSED)),
+                *moving,
                 ("settle", hold(down[-1], SETTLE_S)),
                 ("release", hold(down[-1], RELEASE_S, POCKET_RELEASE)),
                 ("released", hold(opened, RELEASED_S)),

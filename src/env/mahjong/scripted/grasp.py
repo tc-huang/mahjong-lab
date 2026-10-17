@@ -32,6 +32,13 @@ from env.mahjong.scripted.kinematics import (
 TILE_OFF_FIXED_JAW = 0.004
 """v0's: the tile's near side from the fixed jaw's inner face, as the jaws
 open around it."""
+TILE_OFF_FIXED_JAW_RANGE = (0.005, 0.010)
+"""Of a varying policy, the same drawn per pick. At 4 mm every grasp held
+the tile alike and left the fixed jaw a margin the real arm's placement
+missed by: turned 2.45 degrees on the pan axis, about 13 mm at the pad's
+middle, and 3.5 mm off, its fixed jaw came down on the tiles' tops
+(experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md).
+The open jaws, about 41 mm apart, leave the moving one 9 to 14 mm."""
 FINGERTIPS_ABOVE_BOTTOM = 0.0074
 """v0's: 2.4 mm, raised 5 mm (POCKET_GRASP_RAISE) because the tray's finger
 reliefs stop at a ledge 4 mm above the pocket floor; grasped lower, the jaws
@@ -69,10 +76,12 @@ class Grasp:
     """The fixed jaw's inner face, along the gripper's x."""
 
 
-def grasp(layout: Layout, kinematics: ArmKinematics) -> Grasp:
-    """The grasp of a face-up tile on the arm's own colliders: the fixed
-    jaw's inner face is the largest x of the gripper body's colliders
-    within JAW_BAND above the tip."""
+def grasp(
+    layout: Layout, kinematics: ArmKinematics, off_fixed_jaw: float = TILE_OFF_FIXED_JAW
+) -> Grasp:
+    """The grasp of a face-up tile on the arm's own colliders, its near side
+    off_fixed_jaw from the fixed jaw's inner face, which is the largest x of
+    the gripper body's colliders within JAW_BAND above the tip."""
     points, _ = collider_points(kinematics.model, kinematics.gripper)
     tip = kinematics.tip
     finger = points[points[:, 2] <= tip[2] + JAW_BAND]
@@ -81,7 +90,7 @@ def grasp(layout: Layout, kinematics: ArmKinematics) -> Grasp:
     return Grasp(
         point=np.array(
             [
-                inner_x + TILE_OFF_FIXED_JAW + width / 2,
+                inner_x + off_fixed_jaw + width / 2,
                 0.0,
                 tip[2] + thickness / 2 - FINGERTIPS_ABOVE_BOTTOM,
             ]
@@ -93,10 +102,17 @@ def grasp(layout: Layout, kinematics: ArmKinematics) -> Grasp:
 class Clear:
     """Whether arm poses keep clear of the scene: no collider of the
     gripper below the pad, the wrist camera's mount above the tiles' tops,
-    no collider of the arm near the front_cam stand."""
+    no collider of the arm near the front_cam stand.
+
+    The scene is where layout.json puts it around the arm; with the arm's
+    base moved, set_frame gives its pose, as a turn about +z and a shift
+    from where layout.json puts it, and the poses' points are taken there
+    before they are checked."""
 
     def __init__(self, layout: Layout, kinematics: ArmKinematics):
         self.kinematics = kinematics
+        self.turn = np.eye(3)
+        self.shift = np.zeros(3)
         arm = np.array(layout.arm.pos)
         self.pad_top = layout.pad.top_z - arm[2]
         self.tiles_top = self.pad_top + layout.tile_size[2]
@@ -111,19 +127,27 @@ class Clear:
             for lo, hi in layout.cameras.front_cam_stand.boxes.values()
         ]
 
+    def set_frame(self, turn: np.ndarray, shift: np.ndarray) -> None:
+        """The arm's base turned by turn, (3, 3) about +z, and shifted by
+        shift, (3,), from where layout.json puts it."""
+        self.turn, self.shift = turn, shift
+
     def __call__(self, q: np.ndarray) -> np.ndarray:
         """(n,) for poses q, (n, joints), n at most the kinematics' batch."""
         _, lowest = self.kinematics.forward(q)
+        lowest = lowest + self.shift[2]
         body_q = self.kinematics.body_poses(q)
         points, radii = self.camera_points
-        camera = (in_world(body_q, self.camera, points)[..., 2] - radii).min(-1)
+        camera = (
+            in_world(body_q, self.camera, points)[..., 2] + self.shift[2] - radii
+        ).min(-1)
         ok = (lowest >= self.pad_top - 1e-4) & (
             camera >= self.tiles_top + CAMERA_ABOVE_TILES
         )
         for body, points, _ in self.bodies:
             if not len(points):
                 continue
-            world = in_world(body_q, body, points)
+            world = in_world(body_q, body, points) @ self.turn.T + self.shift
             for lo, hi in self.stand:
                 ok &= ~np.all((world >= lo) & (world <= hi), axis=-1).any(-1)
         return ok

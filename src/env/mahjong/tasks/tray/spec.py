@@ -25,6 +25,11 @@ class TraySpec:
     keep_out_margin_m: float = 0.005
     """Added on every side to the rectangle the arm's colliders fill around
     a tile as it is grasped, which other tiles and the tray stay out of."""
+    grasp_spread_m: float = 0.0
+    """How much farther from the fixed jaw a varying policy's grasp may leave
+    the tile than grasp.json's (scripted.grasp's TILE_OFF_FIXED_JAW_RANGE):
+    the jaws then reach that much further along the tile's x, and the closing
+    jaws slide it that much more, so the room grows by it."""
     room_around_every_tile: bool = True
     """Whether every tile keeps that room, as the owner chose: kept around
     the target alone, the empty room around it would tell it apart."""

@@ -10,6 +10,10 @@ near: a free move in joint space from low over the pad could sweep through
 them. It holds the jaws as they are; the pick's approach opens them, the
 place's transfer keeps them closed.
 
+A varying policy's rise does not stop before the pick: the pick's approach
+starts as the rise ends (Moves.blend). The place's rise still stops, and
+the tile is lifted there.
+
 Points are in the arm's frame, as the tray policy's.
 """
 
@@ -37,11 +41,18 @@ def prepend(name: str, first: Moves, rest: Moves) -> Moves:
 
 class TakeoverPolicy(TrayPolicy):
     def __init__(
-        self, layout: Layout, num_envs: int, coulomb: bool, detour: bool = False
+        self,
+        layout: Layout,
+        num_envs: int,
+        coulomb: bool,
+        detour: bool = False,
+        vary: bool = False,
     ):
         """As TrayPolicy's, never pushing: a pushed step's label is not the
         goal sent."""
-        super().__init__(layout, num_envs, coulomb, perturb=False, detour=detour)
+        super().__init__(
+            layout, num_envs, coulomb, perturb=False, detour=detour, vary=vary
+        )
         arm_z = layout.arm.pos[2]
         center_z = layout.pad.top_z + layout.tile_size[2] / 2 - arm_z
         self.pick_rise_z = center_z + PICK_HOVER
@@ -114,7 +125,10 @@ class TakeoverPolicy(TrayPolicy):
         except RuntimeError:
             self.plans[env_index] = None
             return None
-        plan.pick = prepend("rise", up, plan.pick)
+        if self.vary:
+            plan.pick = Moves.blend(Moves.join([("rise", up)]), plan.pick)
+        else:
+            plan.pick = prepend("rise", up, plan.pick)
         plan.lifted = plan.pick.q[-1].copy()
         return plan
 

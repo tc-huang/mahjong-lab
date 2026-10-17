@@ -34,7 +34,11 @@ def rooms(
     return tuple(
         (
             far,
-            max(jaws_x, width / 2 + grasp.tile_slide) + spec.keep_out_margin_m,
+            max(
+                jaws_x + spec.grasp_spread_m,
+                width / 2 + grasp.tile_slide + spec.grasp_spread_m,
+            )
+            + spec.keep_out_margin_m,
             max(jaws_y, height / 2) + spec.keep_out_margin_m,
         )
         for far, jaws_x, jaws_y in grasp.keep_out_by_distance
