@@ -97,10 +97,22 @@ def task_cfg(
 
         cfg.grasp_spread_m = TILE_OFF_FIXED_JAW_RANGE[1] - TILE_OFF_FIXED_JAW
     if arm_shift_m or arm_turn_rad:
+        from isaaclab.envs.mdp import reset_root_state_uniform
+        from isaaclab.managers import EventTermCfg, SceneEntityCfg
+
         cfg.arm_pose_range = {
             **{axis: (-arm_shift_m, arm_shift_m) for axis in ("x", "y", "z")},
             "yaw": (-arm_turn_rad, arm_turn_rad),
         }
+        cfg.events.move_arm = EventTermCfg(
+            func=reset_root_state_uniform,
+            mode="reset",
+            params={
+                "pose_range": cfg.arm_pose_range,
+                "velocity_range": {},
+                "asset_cfg": SceneEntityCfg("robot"),
+            },
+        )
     if not cameras:
         cfg.scene.front_cam = None
         cfg.scene.gripper_cam = None

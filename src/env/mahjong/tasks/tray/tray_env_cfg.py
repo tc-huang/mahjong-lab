@@ -26,7 +26,9 @@ from env.mahjong.tasks.tray.spec import tray_spec
 class EventCfg:
     # The arm to its default pose; the tiles, a collection, are lay_out's.
     reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
-    move_arm = EventTerm(func=mdp.move_arm, mode="reset")
+    # Isaac Lab's reset_root_state_uniform on the arm's base, set with the
+    # env's arm_pose_range (tools.runtime.task_cfg); none keeps it put.
+    move_arm: EventTerm | None = None
     lay_out = EventTerm(func=mdp.lay_out, mode="reset")
     offset_start = EventTerm(func=mdp.offset_start, mode="reset")
     step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
@@ -58,9 +60,9 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     vary)."""
     arm_pose_range: dict[str, tuple[float, float]] | None = None
     """How far the arm's base may stand off where layout.json puts it, drawn
-    per episode by Isaac Lab's reset_root_state_uniform (mdp.move_arm), as
-    its pose_range: "x", "y", "z" [m], "roll", "pitch", "yaw" [rad]; None
-    keeps it there."""
+    per episode by Isaac Lab's reset_root_state_uniform (EventCfg.move_arm),
+    as its pose_range: "x", "y", "z" [m], "roll", "pitch", "yaw" [rad]; None
+    keeps it there. The pad, its tiles, the tray and front_cam stay."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()

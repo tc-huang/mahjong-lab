@@ -4,8 +4,10 @@ of CONFIGS runs env.mahjong.tools.run_tray on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS, which
 eval_tray.sh passes for a model, are not used: the scripted policy reads
 the env's state. EPISODES is split evenly over ENVS environments.
+A first extra argument --only=CONFIG[,CONFIG] runs only those.
 Usage: accept_tray.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
-[RUN_TRAY_ARG ...], the last added to every config's."""
+[--only=CONFIG[,CONFIG]] [RUN_TRAY_ARG ...], the last added to every
+config's."""
 
 import subprocess
 import sys
@@ -24,6 +26,9 @@ arm's base moved as the real arm was found off."""
 
 _, _, faces, envs, episodes, _, name = sys.argv[1:8]
 extra = sys.argv[8:]
+if extra and extra[0].startswith("--only="):
+    only = extra.pop(0).removeprefix("--only=").split(",")
+    CONFIGS = {k: v for k, v in CONFIGS.items() if k in only}
 out = W / "outputs/eval" / name
 out.mkdir(parents=True, exist_ok=True)
 per_env = str(int(episodes) // int(envs))
