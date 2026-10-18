@@ -20,7 +20,10 @@ files; --image names a public one in its place, pulled with no login. --run
 replaces the task's run with a script of one's own, and --hold uploads
 everything but starts nothing, for what has to reach the instance first;
 `launch --resume` starts it. Each instance gets SSH_KEY attached as soon as
-it is created: the account's key alone was refused. A watchdog started with
+it is created: the account's key alone was refused. Once ssh answers, a new
+instance's downloads are timed (download_mbps) and it is destroyed under
+--min-down-mbps: an offer's listed bandwidth was no guide, one host fetching
+setup's packages at 1 MB/s. A watchdog started with
 the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed). `finish`
@@ -75,6 +78,14 @@ GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
+MIN_DOWN_MBPS = 20.0
+"""[MB/s] Setup fetches about 15 GB, Isaac Sim's and PyTorch's wheels and
+pi0.5's checkpoint: some 13 minutes at this, where good hosts did 80 to 90."""
+SPEED_URLS = (
+    "https://huggingface.co/lerobot/pi05_base/resolve/main/model.safetensors",
+    "https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl",
+)
+"""Large files where setup's downloads come from, the Hub and PyTorch's."""
 REGISTRY = (
     "SKYPILOT_DOCKER_SERVER",
     "SKYPILOT_DOCKER_USERNAME",
@@ -343,18 +354,35 @@ def attach(state: dict, key: Path) -> None:
     print(reply.get("msg"))
 
 
+def download_mbps(state: dict, seconds: int = 8) -> float | None:
+    """The slowest of the instance's downloads of SPEED_URLS, each for up
+    to seconds [MB/s]; None without curl there."""
+    script = (
+        "command -v curl >/dev/null || exit 3; for u in "
+        + " ".join(shlex.quote(u) for u in SPEED_URLS)
+        + f'; do curl -sL -o /dev/null --max-time {seconds} -w "%{{speed_download}}\\n" "$u"; done'
+    )
+    r = ssh(state, script, check=False)
+    speeds = [float(x) for x in r.stdout.decode().split()]
+    if r.returncode == 3 or not speeds:
+        return None
+    return min(speeds) / 1e6
+
+
 def bring_up(
     state: dict,
     files: dict[str, str],
     archive: bytes,
     hold: bool = False,
     resume: bool = False,
+    min_down_mbps: float = MIN_DOWN_MBPS,
 ) -> None:
     """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
     hold, start main.sh in the background. A new instance gets BOOT_MINUTES
-    from its creation and is destroyed if ssh never answers: it holds
-    nothing. One resumed gets BOOT_MINUTES from now and is never destroyed
-    here, as it may hold what a run made."""
+    from its creation and is destroyed if ssh never answers, or if its
+    downloads are slower than min_down_mbps: it holds nothing. One resumed
+    gets BOOT_MINUTES from now and is never destroyed here, as it may hold
+    what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
     while time.time() < deadline:
         info = instance(state["id"])
@@ -380,6 +408,15 @@ def bring_up(
     print(
         f"{time.strftime('%H:%M:%S')} ssh up: {state['ssh_host']}:{state['ssh_port']}"
     )
+    if not resume and min_down_mbps > 0:
+        mbps = download_mbps(state)
+        if mbps is None:
+            print("no curl on the instance; downloads not timed")
+        elif mbps < min_down_mbps:
+            destroy(state)
+            sys.exit(f"downloads at {mbps:.1f} MB/s, under {min_down_mbps}; destroyed")
+        else:
+            print(f"{time.strftime('%H:%M:%S')} downloads at {mbps:.1f} MB/s")
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
@@ -464,7 +501,7 @@ def launch(args) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    bring_up(state, files, archive, args.hold)
+    bring_up(state, files, archive, args.hold, min_down_mbps=args.min_down_mbps)
 
 
 LISTING = "find . -type f -printf '%P %s\\n' | LC_ALL=C sort | md5sum"
@@ -582,6 +619,12 @@ def main() -> None:
     p.add_argument("--offer", type=int)
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument(
+        "--min-down-mbps",
+        type=float,
+        default=MIN_DOWN_MBPS,
+        help="destroy a new instance whose downloads are slower [MB/s]; 0: no test",
+    )
     p.add_argument(
         "--watchdog",
         choices=("stop", "destroy"),
