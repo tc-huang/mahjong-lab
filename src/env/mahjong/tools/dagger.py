@@ -27,8 +27,9 @@ dagger.jsonl beside it.
 --record-policy records the learned policy instead, nothing taken over:
 every episode whole, its own observations and actions from the reset, failed
 ones too, each HDF5 demo's success and outcome attributes saying how it
-ended, the first RECORD_SKIP frames dropped as record.py drops them; each
-episode's row in dagger.jsonl names its index in the dataset. An
+ended, the first RECORD_SKIP frames dropped as record.py drops them, none
+with --settle-steps, serve.py's, which lets them settle before the policy's
+first; each episode's row in dagger.jsonl names its index in the dataset. An
 evaluation's episodes as a dataset, to watch or to learn from.
 
 The takeover writes nothing serve.py's evaluations read, and serve.py is
@@ -321,6 +322,7 @@ def main() -> None:
     parser.add_argument("--arm-shift-mm", type=float, default=0.0)
     parser.add_argument("--arm-turn-deg", type=float, default=0.0)
     parser.add_argument("--record-policy", action="store_true")
+    parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -370,7 +372,7 @@ def main() -> None:
         root = args.root.resolve()
         # A takeover starts mid-episode, with nothing of a reset's left on
         # screen; a recorded episode starts at the reset.
-        skip = RECORD_SKIP if args.record_policy else 0
+        skip = RECORD_SKIP if args.record_policy and not args.settle_steps else 0
         conversions.append(
             Conversion(
                 path,
@@ -396,11 +398,16 @@ def main() -> None:
             arm_turn_rad=math.radians(args.arm_turn_deg),
             vary=args.vary,
         )
+        if args.settle_steps:
+            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+
+            cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             extra = {
                 "detour": args.detour,
                 "vary": args.vary,
                 "arm_pose_range": cfg.arm_pose_range,
+                "settle_steps": args.settle_steps,
                 "dagger": {
                     "policy": str(args.lerobot_eval),
                     "eval_args": args.eval_arg,
@@ -423,6 +430,7 @@ def main() -> None:
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",
                 record_policy=args.record_policy,
+                settle_steps=args.settle_steps,
             )
             print(f"[dagger] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(

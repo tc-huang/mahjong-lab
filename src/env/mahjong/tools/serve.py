@@ -48,6 +48,14 @@ render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
 
+--settle-steps N holds each batch's arms where the reset starts them for N
+control steps before the policy's first observation, so RTX's temporal
+antialiasing lets go of the last episode's tiles: a reset's first frames
+still show them, for about 10 steps, however often they are rendered again
+(src/env/mahjong/README_zh_hant.md). record.py --start-still records the
+datasets' first frame likewise. The episode's time limit grows by them, so
+the policy has as many steps as without.
+
 --trace-every N, with --task tray, keeps, per batch, every step's joint
 positions and actions in radians and which environments still run, and every
 N-th step's camera frames, in <eval output>/trace/batch<batch>.npz: what the
@@ -116,6 +124,7 @@ class ReachVectorEnv:
         log: Path | None,
         action_ema: float | None = None,
         trace_every: int = 0,
+        settle_steps: int = 0,
     ):
         from isaaclab.managers import SceneEntityCfg
 
@@ -135,11 +144,14 @@ class ReachVectorEnv:
         self.log = log
         self.action_ema = action_ema
         self.trace_every = trace_every
+        self.settle_steps = settle_steps
         self.trace: dict | None = None
         self.trace_dir = Path()
         self.last_target: torch.Tensor | None = None
         self.fps = CONTROL_HZ
-        self.max_steps = int(env.max_episode_length)
+        # Rounded: Isaac Lab's step count rounds up, and a limit grown by the
+        # settle's steps may not fall on one.
+        self.max_steps = round(env.max_episode_length_s * CONTROL_HZ) - settle_steps
         self.joint_names = list(SO101_JOINTS)
         self.robot = SceneEntityCfg(
             "robot",
@@ -221,6 +233,16 @@ class ReachVectorEnv:
             )
         return {"agent_pos": q, "pixels": dict(self.frames)}
 
+    def _settle(self, obs):
+        """obs after settle_steps steps holding every arm where it is."""
+        robot = self.env.scene["robot"]
+        hold = robot.data.joint_pos.torch[:, self.robot.joint_ids].clone()
+        for _ in range(self.settle_steps):
+            obs, _, terminated, truncated, _ = self.env.step(hold)
+            if (terminated | truncated).any():
+                raise RuntimeError("an episode ended while its arm settled")
+        return obs
+
     def _tip_metrics(self) -> dict[str, np.ndarray]:
         """Where the tip is over each tile on the pad, the target first."""
         from isaaclab.utils.math import matrix_from_quat, quat_apply
@@ -276,6 +298,7 @@ class ReachVectorEnv:
         # As step() is: the terms' buffers it makes may not change outside.
         with torch.inference_mode():
             obs, _ = self.env.reset()
+            obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
         # Isaac Lab resets an environment within the step that ends it, so
@@ -595,6 +618,7 @@ class TrayVectorEnv(ReachVectorEnv):
                 self.term.episodes[env_id] = self._episode_index(env_id, self.batch)
         with torch.inference_mode():
             obs, _ = self.env.reset()
+            obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
         self.targets = [self.faces[i] for i in self.term.target_face.tolist()]
@@ -744,6 +768,7 @@ def main() -> None:
     parser.add_argument("--full-length", action="store_true")
     parser.add_argument("--regrasp", action="store_true", help="tray only")
     parser.add_argument("--trace-every", type=int, default=0, metavar="N")
+    parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -815,6 +840,10 @@ def main() -> None:
             )
         if args.full_length:
             cfg.terminations.success = None
+        if args.settle_steps:
+            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+
+            cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         vector = TrayVectorEnv if args.task == "tray" else ReachVectorEnv
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             served = vector(
@@ -824,6 +853,7 @@ def main() -> None:
                 log=args.eval_output_dir / "episodes.jsonl",
                 action_ema=args.action_ema,
                 trace_every=args.trace_every,
+                settle_steps=args.settle_steps,
             )
             if args.regrasp:
                 from env.mahjong.layout import read_layout
