@@ -30,8 +30,11 @@ def make_policy(
     perturb: bool = False,
     detour: bool = False,
     vary: bool = False,
+    start_still_steps: int = 0,
 ) -> TrayPolicy:
-    return TrayPolicy(layout, env.num_envs, coulomb(env), perturb, detour, vary)
+    return TrayPolicy(
+        layout, env.num_envs, coulomb(env), perturb, detour, vary, start_still_steps
+    )
 
 
 def arm_frames(

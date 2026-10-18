@@ -23,7 +23,8 @@ does, to check that the pushed demonstrations still succeed; --detour
 approaches the hovers off them at times and comes back through them, as
 record.py --detour does; --vary, --arm-shift-mm and --arm-turn-deg as
 record.py's. With --vary, each grasp's drawn distance of the tile from the
-fixed jaw and hover are printed too.
+fixed jaw and hover are printed too. --start-still-steps holds the arm still
+that long before the first move, as record.py --start-still does.
 """
 
 import argparse
@@ -84,6 +85,7 @@ def run(
     vary: bool = False,
     arm_shift_m: float = 0.0,
     arm_turn_rad: float = 0.0,
+    start_still_steps: int = 0,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -108,7 +110,7 @@ def run(
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout, perturb, detour, vary)
+        policy = make_policy(env, layout, perturb, detour, vary, start_still_steps)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -257,6 +259,12 @@ def main() -> None:
         default=0.0,
         help="turn the arm's base up to this far about the vertical, per episode",
     )
+    parser.add_argument(
+        "--start-still-steps",
+        type=int,
+        default=0,
+        help="hold the arm still this many steps before the first move",
+    )
     args = parser.parse_args()
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
@@ -282,6 +290,7 @@ def main() -> None:
             args.vary,
             args.arm_shift_mm / 1000,
             math.radians(args.arm_turn_deg),
+            args.start_still_steps,
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)

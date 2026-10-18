@@ -45,7 +45,11 @@ every step labeled with the goal the servos were sent
 hover and descent speed and never stops between moves; --arm-shift-mm and
 --arm-turn-deg move the arm's base off where layout.json puts it, per
 episode, by Isaac Lab's domain randomization (the tray env's
-arm_pose_range). --target-radius lays the
+arm_pose_range). --start-still, the tray task's, holds the arm still where
+each episode starts it for --skip-frames steps before the first move, so
+the dataset's first frame is the arm at its start with the last episode's
+tiles gone from RTX's antialiasing, and the move starts on the next
+(scripted.tray_policy). --target-radius lays the
 tray task's targets out only that far from the pan axis, short of where the
 arm grasps (grasp.json). The files' env_args record them.
 
@@ -140,6 +144,7 @@ def record(
     vary: bool = False,
     arm_shift_m: float = 0.0,
     arm_turn_rad: float = 0.0,
+    start_still_steps: int = 0,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -198,9 +203,12 @@ def record(
                     "detour": detour,
                     "vary": vary,
                     "arm_pose_range": cfg.arm_pose_range,
+                    "start_still_steps": start_still_steps,
                 },
             )
-            tray_policy = tray_bridge.make_policy(env, layout, perturb, detour, vary)
+            tray_policy = tray_bridge.make_policy(
+                env, layout, perturb, detour, vary, start_still_steps
+            )
             steps = tray_bridge.rollout(env, layout, tray_policy)
         else:
             describe_files(env, physics, perturb)
@@ -366,6 +374,11 @@ def main() -> None:
         default=0.0,
         help="tray only: turn the arm's base up to this far about the vertical",
     )
+    parser.add_argument(
+        "--start-still",
+        action="store_true",
+        help="tray only: hold the arm still for --skip-frames steps first",
+    )
     parser.add_argument("--task", choices=("reach", "tray"), default="reach")
     parser.add_argument(
         "--target-radius",
@@ -397,8 +410,15 @@ def main() -> None:
         args.num_tiles, args.faces = tray, faces
     elif args.target_radius is not None:
         parser.error("--target-radius is the tray task's")
-    elif args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg:
-        parser.error("--detour, --vary and the arm's moves are the tray task's")
+    elif (
+        args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg
+        or args.start_still
+    ):  # fmt: skip
+        parser.error(
+            "--detour, --vary, --start-still and the arm's moves are the tray task's"
+        )
+    if args.start_still and not args.skip_frames:
+        parser.error("--start-still holds the arm for --skip-frames steps: give some")
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
     if args.perturb and args.vary:
@@ -427,6 +447,7 @@ def main() -> None:
                 args.vary,
                 args.arm_shift_mm / 1000,
                 math.radians(args.arm_turn_deg),
+                args.skip_frames if args.start_still else 0,
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return

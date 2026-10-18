@@ -63,6 +63,14 @@ stream of their own, as the detours' do.
 With the arm's base moved, as the tray env's domain randomization moves it,
 set_frame gives each environment's base pose, and the pocket and the
 scene's colliders are taken from there.
+
+A policy made to start still holds the arm where the episode starts it for
+start_still_steps before the first move: as many as the recording drops at
+each episode's start (record.py's --skip-frames), for RTX's antialiasing to
+let go of the last episode's tiles, so the dataset's first frame is the arm
+at its start, clean, as an evaluation that lets the frames settle
+(serve.py's --settle-steps) and the real arm show it, and the move starts
+on the next.
 """
 
 import math
@@ -310,13 +318,15 @@ class TrayPolicy:
         perturb: bool = False,
         detour: bool = False,
         vary: bool = False,
+        start_still_steps: int = 0,
     ):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction, as Newton has and PhysX has not. perturb: whether
         to push the arm off its hovers and back. detour: whether to approach
         the hovers off them at times and come back through them. vary:
         whether to draw each pick's grasp, hover and speed and blend the
-        moves."""
+        moves. start_still_steps: how long to hold the arm still where it
+        starts before the first move."""
         if perturb and detour:
             raise ValueError("a policy either pushes or detours")
         if perturb and vary:
@@ -324,6 +334,7 @@ class TrayPolicy:
         self.perturb = perturb
         self.detours = detour
         self.vary = vary
+        self.start_still_steps = start_still_steps
         self.layout = layout
         self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.hold: Grasp = grasp(layout, self.kinematics)
@@ -639,6 +650,9 @@ class TrayPolicy:
                 # out reversed, then the descent.
                 goal, descent = path[-1], np.concatenate([path[::-1], down[1:]])
         approach = self.free(start, goal, GRIPPER_OPEN)
+        still: list[tuple[str, Moves]] = []
+        if self.start_still_steps:
+            still = [("start", hold(start, self.start_still_steps / CONTROL_HZ))]
         hovering: list[tuple[str, Moves]] = []
         perturbations = []
         if self.perturb:
@@ -656,11 +670,14 @@ class TrayPolicy:
             )
             if len(pushed[0]):
                 hovering = [("hover", hold(down[0], len(pushed[0]) / CONTROL_HZ))]
-                perturbations.append(Perturbation(len(approach.q), *pushed))
+                perturbations.append(
+                    Perturbation(self.start_still_steps + len(approach.q), *pushed)
+                )
         descend = self.straight(descent, GRIPPER_OPEN, speed)
         if self.vary:
             pick = Moves.join(
                 [
+                    *still,
                     (
                         None,
                         Moves.blend(
@@ -676,6 +693,7 @@ class TrayPolicy:
         else:
             pick = Moves.join(
                 [
+                    *still,
                     ("approach", approach),
                     *hovering,
                     ("descend", descend),
