@@ -59,7 +59,7 @@ class move_front_cam(ManagerTermBase):
     def __call__(
         self,
         env: ManagerBasedRLEnv,
-        env_ids: torch.Tensor | None,
+        env_ids: torch.Tensor | slice | None,
         shift_m: float,
         turn_rad: float,
     ) -> None:
@@ -72,7 +72,8 @@ class move_front_cam(ManagerTermBase):
                 data.pos_w.torch.clone(),
                 data.quat_w_opengl.torch.clone(),
             )
-        if env_ids is None:
+        if env_ids is None or isinstance(env_ids, slice):
+            # A reset of every environment passes slice(None).
             env_ids = torch.arange(env.num_envs, device=env.device)
         pos, quat = self.nominal
         n = len(env_ids)
