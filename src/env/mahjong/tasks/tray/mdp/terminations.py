@@ -10,6 +10,7 @@ from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from env.mahjong.layout import read_grasp, read_layout
 from env.mahjong.tasks.reach.mdp.events import episode_term
+from env.mahjong.tasks.tray.pose import moving_tray_poses
 from env.mahjong.tasks.tray.spec import tray_spec
 from env.mahjong.tasks.tray.success import judge
 
@@ -67,6 +68,7 @@ class tray_outcome(ManagerTermBase):
         laid_pos = laid_face - laid_face.new_tensor(
             [0.0, 0.0, self.layout.tile_size[2] / 2]
         )
+        tray_pos, tray_rot = moving_tray_poses(env)
         verdict = judge(
             self.spec,
             self.layout.tile_size,
@@ -80,6 +82,8 @@ class tray_outcome(ManagerTermBase):
             tile_rot=matrix_from_quat(tile_quat),
             laid_pos=laid_pos - origins,
             laid_corners=episode.laid_corners - origins[:, None, None],
+            tray_pos=tray_pos,
+            tray_rot=tray_rot,
         )
         self.seated, self.loose, self.lifted = (
             verdict.seated_steps,

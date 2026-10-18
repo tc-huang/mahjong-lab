@@ -84,3 +84,11 @@ def test_the_instruction_names_the_target():
     assert (
         instruction("dots_2") == "Pick up the Two Dots tile and place it in the tray."
     )
+
+
+def test_a_moving_trays_footprint_grows_by_its_spread():
+    layout = read_layout()
+    still, grown = tray_outline(layout), tray_outline(layout, 0.006)
+    x0, y0, x1, y1 = still.bounds
+    gx0, gy0, gx1, gy1 = grown.bounds
+    assert np.allclose([x0 - gx0, y0 - gy0, gx1 - x1, gy1 - y1], 0.006)

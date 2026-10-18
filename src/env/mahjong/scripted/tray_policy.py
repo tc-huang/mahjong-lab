@@ -62,7 +62,9 @@ stream of their own, as the detours' do.
 
 With the arm's base moved, as the tray env's domain randomization moves it,
 set_frame gives each environment's base pose, and the pocket and the
-scene's colliders are taken from there.
+scene's colliders are taken from there; with the tray moved, set_tray gives
+its pose, and the place lowers the tile into the pocket where it stands,
+its long side along the pocket's as the tray is turned from the base.
 
 A policy made to start still holds the arm where the episode starts it for
 start_still_steps before the first move: as many as the recording drops at
@@ -354,6 +356,13 @@ class TrayPolicy:
         ]
         """Each environment's arm base, turned about +z and shifted from
         where layout.json puts it (set_frame)."""
+        self.trays: list[tuple[float, np.ndarray]] = [
+            (0.0, np.zeros(3)) for _ in range(num_envs)
+        ]
+        """Each environment's tray, turned about +z [rad] and shifted from
+        where layout.json puts it (set_tray)."""
+        self.pocket_yaw = 0.0
+        """The pocket's long axis, the tray's x, from the arm frame's x."""
         self.plans: list[TrayPlan | None] = [None] * num_envs
         self.rngs: list[np.random.Generator | None] = [None] * num_envs
         """Each environment's episode's stream, the place drawing after the
@@ -369,12 +378,22 @@ class TrayPolicy:
         after this take the scene from there."""
         self.frames[env_index] = (turn, shift)
 
+    def set_tray(self, env_index: int, yaw: float, shift: np.ndarray) -> None:
+        """env_index's tray turned yaw [rad] about +z and shifted by shift,
+        (3,), from where layout.json puts it; places planned for it after
+        this lower the tile there."""
+        self.trays[env_index] = (yaw, shift)
+
     def use_frame(self, env_index: int) -> None:
         """Take the pocket and the scene's colliders as env_index's arm base
         sees them."""
         turn, shift = self.frames[env_index]
+        tray_yaw, tray_shift = self.trays[env_index]
         self.clear.set_frame(turn, shift)
-        self.seated = turn.T @ (self.seated_nominal - shift)
+        # The seated tile's center lies straight above the tray's underside
+        # center, so the tray's turn leaves it where the shift puts it.
+        self.seated = turn.T @ (self.seated_nominal + tray_shift - shift)
+        self.pocket_yaw = tray_yaw - math.atan2(turn[1, 0], turn[0, 0])
 
     def poses(
         self,
@@ -742,7 +761,7 @@ class TrayPolicy:
         # The tile's long side, its y, along the pocket's long axis, the
         # tray's x: the tile's x at a quarter turn, either way. Fingers down,
         # the gripper's z is up, so yaws add.
-        yaw = math.pi / 2 - in_hand_yaw
+        yaw = self.pocket_yaw + math.pi / 2 - in_hand_yaw
         across = np.array([math.cos(yaw), math.sin(yaw), 0.0])
         _, rotation, up = self.choose(
             in_hand,

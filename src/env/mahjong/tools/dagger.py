@@ -18,7 +18,9 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 --seed draws the layouts: keep it apart from the recordings' (record.py's
 --seed and up) and the evaluations' (serve.py's 1,000,000). --detour has
 the scripted policy approach its hovers as the detour recording's does;
---vary, --arm-shift-mm and --arm-turn-deg as record.py's.
+--vary and the arm's, front_cam's and tray's moves (--arm-shift-mm,
+--arm-turn-deg, --cam-shift-mm, --cam-turn-deg, --tray-shift-mm,
+--tray-turn-deg) as record.py's.
 lerobot-eval's own output, videos and eval_info.json, goes to
 --eval-output-dir, and the learned policy's episodes, as serve.py logs them,
 to its episodes.jsonl; each taken over is logged as a [dagger] line in
@@ -139,6 +141,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         """What the rules read of every environment, before this step."""
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
+        from env.mahjong.tasks.tray.pose import moving_tray_poses
         from env.mahjong.tasks.tray.success import in_pocket
 
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
@@ -174,9 +177,11 @@ class DaggerVectorEnv(TrayVectorEnv):
         bottom = (target[:, None] + torch.einsum("eij,kj->eki", rot, corners))[
             ..., 2
         ].amin(dim=1)
-        fits = in_pocket(target, rot, size, tray)
+        tray_pos, tray_rot = moving_tray_poses(self.env)
+        pocket_xy = self.pocket_xy if tray_pos is None else tray_pos[:, :2]
+        fits = in_pocket(target, rot, size, tray, tray_pos, tray_rot)
         held = (target - grasp).norm(dim=1) <= self.spec.held_m
-        to_pocket = (target[:, :2] - self.pocket_xy).norm(dim=1)
+        to_pocket = (target[:, :2] - pocket_xy).norm(dim=1)
         lifted = self.diag["max_lift_mm"] >= self.spec.lift_m * 1000
         grasp_np, tiles_np = grasp.cpu().numpy(), tile_pos.cpu().numpy()
         bottom_np, fits_np = bottom.cpu().numpy(), fits.cpu().numpy()
@@ -321,6 +326,10 @@ def main() -> None:
     parser.add_argument("--vary", action="store_true")
     parser.add_argument("--arm-shift-mm", type=float, default=0.0)
     parser.add_argument("--arm-turn-deg", type=float, default=0.0)
+    parser.add_argument("--cam-shift-mm", type=float, default=0.0)
+    parser.add_argument("--cam-turn-deg", type=float, default=0.0)
+    parser.add_argument("--tray-shift-mm", type=float, default=0.0)
+    parser.add_argument("--tray-turn-deg", type=float, default=0.0)
     parser.add_argument("--record-policy", action="store_true")
     parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
@@ -397,6 +406,10 @@ def main() -> None:
             arm_shift_m=args.arm_shift_mm / 1000,
             arm_turn_rad=math.radians(args.arm_turn_deg),
             vary=args.vary,
+            cam_shift_m=args.cam_shift_mm / 1000,
+            cam_turn_rad=math.radians(args.cam_turn_deg),
+            tray_shift_m=args.tray_shift_mm / 1000,
+            tray_turn_rad=math.radians(args.tray_turn_deg),
         )
         if args.settle_steps:
             from env.mahjong.tasks.reach.spec import CONTROL_HZ
@@ -407,6 +420,8 @@ def main() -> None:
                 "detour": args.detour,
                 "vary": args.vary,
                 "arm_pose_range": cfg.arm_pose_range,
+                "front_cam_jitter": cfg.front_cam_jitter,
+                "tray_pose_range": cfg.tray_pose_range,
                 "settle_steps": args.settle_steps,
                 "dagger": {
                     "policy": str(args.lerobot_eval),

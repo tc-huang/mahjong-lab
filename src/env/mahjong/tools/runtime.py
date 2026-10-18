@@ -12,6 +12,7 @@ anything imports pxr, which Kit's USD extensions cannot load after:
         env = make_env(5, num_envs=2, physics="isaacsim_physx", device="cuda:0")
 """
 
+import math
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -78,11 +79,19 @@ def task_cfg(
     arm_shift_m: float = 0.0,
     arm_turn_rad: float = 0.0,
     vary: bool = False,
+    cam_shift_m: float = 0.0,
+    cam_turn_rad: float = 0.0,
+    tray_shift_m: float = 0.0,
+    tray_turn_rad: float = 0.0,
 ):
     """The registered task's config on physics, as reach_cfg's; a tray
     task's arm base moves per episode by up to arm_shift_m along each axis
-    and arm_turn_rad about the vertical (TrayEnvCfg.arm_pose_range), and
-    with vary its tiles keep room for a varying policy's grasps."""
+    and arm_turn_rad about the vertical (TrayEnvCfg.arm_pose_range), its
+    front_cam by up to cam_shift_m along each axis and cam_turn_rad about
+    each (TrayEnvCfg.front_cam_jitter), its tray by up to tray_shift_m
+    along x and y and tray_turn_rad about the vertical
+    (TrayEnvCfg.tray_pose_range), and with vary its tiles keep room for a
+    varying policy's grasps."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
@@ -112,6 +121,49 @@ def task_cfg(
                 "velocity_range": {},
                 "asset_cfg": SceneEntityCfg("robot"),
             },
+        )
+    if tray_shift_m or tray_turn_rad:
+        from isaaclab.envs.mdp import reset_root_state_uniform
+        from isaaclab.managers import EventTermCfg, SceneEntityCfg
+
+        from env.mahjong.layout import read_layout
+        from env.mahjong.scene_cfg import tray_cfg
+
+        cfg.scene.tray = tray_cfg(movable=True)
+        cfg.tray_pose_range = {
+            "x": (-tray_shift_m, tray_shift_m),
+            "y": (-tray_shift_m, tray_shift_m),
+            "yaw": (-tray_turn_rad, tray_turn_rad),
+        }
+        # Turned by t, the footprint's half size along x grows by at most
+        # sy / 2 sin t, along y sx / 2 sin t.
+        sx, sy, _ = read_layout().tray.size
+        cfg.tray_spread_m = tray_shift_m + max(sx, sy) / 2 * math.sin(tray_turn_rad)
+        cfg.events.move_tray = EventTermCfg(
+            func=reset_root_state_uniform,
+            mode="reset",
+            params={
+                "pose_range": cfg.tray_pose_range,
+                "velocity_range": {},
+                "asset_cfg": SceneEntityCfg("tray"),
+            },
+        )
+    if (cam_shift_m or cam_turn_rad) and not cameras:
+        raise ValueError("front_cam cannot move without the cameras")
+    if cam_shift_m or cam_turn_rad:
+        from isaaclab.managers import EventTermCfg
+
+        from env.mahjong.tasks.tray.mdp import move_front_cam
+
+        cfg.front_cam_jitter = (cam_shift_m, cam_turn_rad)
+        cfg.events.move_front_cam = EventTermCfg(
+            func=move_front_cam,
+            mode="reset",
+            params={"shift_m": cam_shift_m, "turn_rad": cam_turn_rad},
+        )
+        # Newton's renderer otherwise keeps rendering from where it started.
+        cfg.scene.front_cam = cfg.scene.front_cam.replace(
+            update_latest_camera_pose=True
         )
     if not cameras:
         cfg.scene.front_cam = None

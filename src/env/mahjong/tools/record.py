@@ -45,7 +45,9 @@ every step labeled with the goal the servos were sent
 hover and descent speed and never stops between moves; --arm-shift-mm and
 --arm-turn-deg move the arm's base off where layout.json puts it, per
 episode, by Isaac Lab's domain randomization (the tray env's
-arm_pose_range). --start-still, the tray task's, holds the arm still where
+arm_pose_range), --cam-shift-mm and --cam-turn-deg front_cam off the
+scene's pose (front_cam_jitter), and --tray-shift-mm and --tray-turn-deg
+the tray off layout.json's (tray_pose_range). --start-still, the tray task's, holds the arm still where
 each episode starts it for --skip-frames steps before the first move, so
 the dataset's first frame is the arm at its start with the last episode's
 tiles gone from RTX's antialiasing, and the move starts on the next
@@ -145,6 +147,10 @@ def record(
     arm_shift_m: float = 0.0,
     arm_turn_rad: float = 0.0,
     start_still_steps: int = 0,
+    cam_shift_m: float = 0.0,
+    cam_turn_rad: float = 0.0,
+    tray_shift_m: float = 0.0,
+    tray_turn_rad: float = 0.0,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -172,6 +178,10 @@ def record(
             arm_shift_m=arm_shift_m,
             arm_turn_rad=arm_turn_rad,
             vary=vary,
+            cam_shift_m=cam_shift_m,
+            cam_turn_rad=cam_turn_rad,
+            tray_shift_m=tray_shift_m,
+            tray_turn_rad=tray_turn_rad,
         )
         cfg.target_radius_m = target_radius
     else:
@@ -203,6 +213,8 @@ def record(
                     "detour": detour,
                     "vary": vary,
                     "arm_pose_range": cfg.arm_pose_range,
+                    "front_cam_jitter": cfg.front_cam_jitter,
+                    "tray_pose_range": cfg.tray_pose_range,
                     "start_still_steps": start_still_steps,
                 },
             )
@@ -375,6 +387,30 @@ def main() -> None:
         help="tray only: turn the arm's base up to this far about the vertical",
     )
     parser.add_argument(
+        "--cam-shift-mm",
+        type=float,
+        default=0.0,
+        help="tray only: move front_cam up to this far along each axis",
+    )
+    parser.add_argument(
+        "--cam-turn-deg",
+        type=float,
+        default=0.0,
+        help="tray only: turn front_cam up to this far about each of its axes",
+    )
+    parser.add_argument(
+        "--tray-shift-mm",
+        type=float,
+        default=0.0,
+        help="tray only: move the tray up to this far along x and y",
+    )
+    parser.add_argument(
+        "--tray-turn-deg",
+        type=float,
+        default=0.0,
+        help="tray only: turn the tray up to this far about the vertical",
+    )
+    parser.add_argument(
         "--start-still",
         action="store_true",
         help="tray only: hold the arm still for --skip-frames steps first",
@@ -412,10 +448,12 @@ def main() -> None:
         parser.error("--target-radius is the tray task's")
     elif (
         args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg
-        or args.start_still
+        or args.start_still or args.cam_shift_mm or args.cam_turn_deg
+        or args.tray_shift_mm or args.tray_turn_deg
     ):  # fmt: skip
         parser.error(
-            "--detour, --vary, --start-still and the arm's moves are the tray task's"
+            "--detour, --vary, --start-still and the arm's, front_cam's and"
+            " tray's moves are the tray task's"
         )
     if args.start_still and not args.skip_frames:
         parser.error("--start-still holds the arm for --skip-frames steps: give some")
@@ -448,6 +486,10 @@ def main() -> None:
                 args.arm_shift_mm / 1000,
                 math.radians(args.arm_turn_deg),
                 args.skip_frames if args.start_still else 0,
+                args.cam_shift_mm / 1000,
+                math.radians(args.cam_turn_deg),
+                args.tray_shift_mm / 1000,
+                math.radians(args.tray_turn_deg),
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return

@@ -86,9 +86,20 @@ def tiles_cfg(copies_per_face: int) -> RigidObjectCollectionCfg:
     )
 
 
-def tray_cfg() -> AssetBaseCfg:
-    """The tray, fixed where layout.json puts it; a static collider."""
+def tray_cfg(movable: bool = False) -> AssetBaseCfg:
+    """The tray where layout.json puts it: a static collider, or if movable
+    a kinematic rigid body (tray_kinematic.usda) that events can move."""
     tray = read_layout().tray
+    if movable:
+        return RigidObjectCfg(
+            prim_path="{ENV_REGEX_NS}/Tray",
+            spawn=sim_utils.UsdFileCfg(
+                usd_path=str(tray.usd.with_name("tray_kinematic.usda"))
+            ),
+            init_state=RigidObjectCfg.InitialStateCfg(
+                pos=tray.pose.pos, rot=tray.pose.rot
+            ),
+        )
     return AssetBaseCfg(
         prim_path="{ENV_REGEX_NS}/Tray",
         spawn=sim_utils.UsdFileCfg(usd_path=str(tray.usd)),

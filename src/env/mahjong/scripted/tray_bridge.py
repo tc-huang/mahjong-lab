@@ -19,6 +19,7 @@ from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.rollout import Step
 from env.mahjong.scripted.tray_policy import TrayPolicy
 from env.mahjong.tasks.reach.mdp import episode_term
+from env.mahjong.tasks.tray.pose import tray_poses
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -111,13 +112,28 @@ def in_hand(
     return local, np.arctan2(x[:, 1], x[:, 0])
 
 
+def tray_frames(
+    env: ManagerBasedRLEnv, layout: Layout, env_ids: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Where each environment's tray stands, as the env's domain
+    randomization may move it: its turn about +z, (n,) [rad], and its shift
+    from where layout.json puts it, (n, 3), in the scene's frame."""
+    pos, rot = tray_poses(env)
+    ids = torch.tensor(env_ids, device=env.device)
+    shift = pos[ids] - torch.tensor(layout.tray.pose.pos, device=env.device)
+    yaw = torch.atan2(rot[ids, 1, 0], rot[ids, 0, 0])
+    return yaw.cpu().numpy(), shift.cpu().numpy()
+
+
 def sync_frames(
     env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
 ) -> None:
-    """Give policy where the arm bases of env_ids stand."""
+    """Give policy where the arm bases and trays of env_ids stand."""
     turn, shift = arm_frames(env, layout, env_ids)
+    tray_yaw, tray_shift = tray_frames(env, layout, env_ids)
     for row, env_id in enumerate(env_ids):
         policy.set_frame(env_id, turn[row], shift[row])
+        policy.set_tray(env_id, float(tray_yaw[row]), tray_shift[row])
 
 
 def replan(

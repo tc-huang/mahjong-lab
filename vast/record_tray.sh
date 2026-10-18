@@ -34,15 +34,24 @@ quiet() {
 }
 
 # The acceptance takes the policy's flags from CMD: --detour or --perturb,
-# --vary, and the arm's moves.
+# --vary, the arm's, front_cam's and tray's moves, and --start-still, as many steps
+# as --skip-frames; front_cam moving, it keeps a frame per environment in
+# ~/acceptance_frames.npz to look at.
 mode=()
 [[ " ${CMD} " == *" --detour "* ]] && mode=(--detour)
 [[ " ${CMD} " == *" --perturb "* ]] && mode=(--perturb)
 [[ " ${CMD} " == *" --vary "* ]] && mode+=(--vary)
-for flag in --arm-shift-mm --arm-turn-deg; do
+for flag in --arm-shift-mm --arm-turn-deg --cam-shift-mm --cam-turn-deg \
+  --tray-shift-mm --tray-turn-deg; do
   value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
   [[ -n "${value}" ]] && mode+=("${flag}" "${value}")
 done
+if [[ " ${CMD} " == *" --start-still "* ]]; then
+  mode+=(--start-still-steps "$(sed -nE 's/.*--skip-frames ([^ ]+).*/\1/p' <<<"${CMD}")")
+fi
+if [[ " ${CMD} " == *" --cam-"* ]]; then
+  mode+=(--frames-out ~/acceptance_frames.npz)
+fi
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
   "${PY}" -m env.mahjong.tools.run_tray --faces twos --envs 16 --episodes 8 \

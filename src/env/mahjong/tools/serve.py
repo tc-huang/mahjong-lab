@@ -28,7 +28,10 @@ set in FACE_SETS, whose task lays out one tile of each of its faces.
 
 --start-offset-deg starts each episode's arm off its rest pose by up to
 that much per joint, as record.py's does, drawn from the episode's own
-stream.
+stream. With --task tray, --arm-shift-mm, --arm-turn-deg, --cam-shift-mm,
+--cam-turn-deg, --tray-shift-mm and --tray-turn-deg move the arm's base,
+front_cam and the tray per episode, as record.py's do, to evaluate a policy
+against them.
 
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
@@ -77,6 +80,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -551,6 +555,7 @@ class TrayVectorEnv(ReachVectorEnv):
     def _metrics(self) -> dict[str, np.ndarray]:
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
+        from env.mahjong.tasks.tray.pose import moving_tray_poses
         from env.mahjong.tasks.tray.success import in_pocket, seated
 
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
@@ -569,14 +574,16 @@ class TrayVectorEnv(ReachVectorEnv):
         tilt = torch.rad2deg(torch.arccos(tile_rot[:, 2, 2].clamp(-1.0, 1.0)))
         joints = robot.data.joint_pos.torch[:, self.robot.joint_ids]
         grip = joints[:, self.gripper_joint]
+        tray_pos, tray_rot = moving_tray_poses(self.env)
+        pocket_xy = self.pocket_xy if tray_pos is None else tray_pos[:, :2]
         values = {
             "grasp_mm": (grasp - tile_pos).norm(dim=1) * 1000,
             "lift_mm": (tile_pos[:, 2] - laid_z) * 1000,
-            "pocket_mm": (tile_pos[:, :2] - self.pocket_xy).norm(dim=1) * 1000,
+            "pocket_mm": (tile_pos[:, :2] - pocket_xy).norm(dim=1) * 1000,
             "tilt_deg": tilt,
             "gripper_rad": grip,
-            "in_pocket": in_pocket(tile_pos, tile_rot, size, tray),
-            "seated": seated(tile_pos, tile_rot, size, tray),
+            "in_pocket": in_pocket(tile_pos, tile_rot, size, tray, tray_pos, tray_rot),
+            "seated": seated(tile_pos, tile_rot, size, tray, tray_pos, tray_rot),
         }
         return {k: v.cpu().numpy() for k, v in values.items()}
 
@@ -764,6 +771,12 @@ def main() -> None:
     )
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument("--arm-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--arm-turn-deg", type=float, default=0.0, help="tray only")
+    parser.add_argument("--cam-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--cam-turn-deg", type=float, default=0.0, help="tray only")
+    parser.add_argument("--tray-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--tray-turn-deg", type=float, default=0.0, help="tray only")
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
     parser.add_argument("--regrasp", action="store_true", help="tray only")
@@ -790,6 +803,12 @@ def main() -> None:
 
     if args.regrasp and args.task != "tray":
         parser.error("--regrasp is the tray task's")
+    moves = (
+        args.arm_shift_mm, args.arm_turn_deg, args.cam_shift_mm, args.cam_turn_deg,
+        args.tray_shift_mm, args.tray_turn_deg,
+    )  # fmt: skip
+    if any(moves) and args.task != "tray":
+        parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.task == "tray":
         if args.full_length:
             parser.error("--full-length is the reach task's")
@@ -827,6 +846,12 @@ def main() -> None:
                 device=args.device,
                 seed=args.seed,
                 start_offset_deg=args.start_offset_deg,
+                arm_shift_m=args.arm_shift_mm / 1000,
+                arm_turn_rad=math.radians(args.arm_turn_deg),
+                cam_shift_m=args.cam_shift_mm / 1000,
+                cam_turn_rad=math.radians(args.cam_turn_deg),
+                tray_shift_m=args.tray_shift_mm / 1000,
+                tray_turn_rad=math.radians(args.tray_turn_deg),
             )
         else:
             cfg = reach_cfg(

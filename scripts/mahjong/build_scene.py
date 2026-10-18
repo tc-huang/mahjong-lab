@@ -124,12 +124,13 @@ def main() -> None:
     for f in faces():
         tiles.write_tile(OUT_DIR / "tiles" / f"{f.id}.usda", f.id)
     tray_unbound = tray.write_tray(OUT_DIR / "tray.usda")
+    tray.write_kinematic_tray(OUT_DIR / "tray_kinematic.usda", OUT_DIR / "tray.usda")
     path = OUT_DIR / "layout.json"
     path.write_text(json.dumps(layout(so101, placements), indent=2) + "\n")
     print(
         f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound, "
         f"{len(markers)} frame markers deactivated), {len(faces())} tiles, tray.usda "
-        f"({tray_unbound} colliders unbound), layout.json"
+        f"({tray_unbound} colliders unbound), tray_kinematic.usda, layout.json"
     )
 
 

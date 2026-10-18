@@ -234,3 +234,29 @@ def test_clear_takes_the_pad_from_where_the_arm_stands():
     policy.clear.set_frame(np.eye(3), np.array([0.0, 0.0, -above - 0.002]))
     assert not policy.clear(bottom.astype(np.float32))[0]
     policy.clear.set_frame(np.eye(3), np.zeros(3))
+
+
+def test_a_moved_tray_takes_the_tile_into_its_pocket_along_it():
+    arm_turn = Rotation.from_euler("z", math.radians(3)).as_matrix()
+    arm_shift = np.array([0.004, -0.003, 0.002])
+    tray_yaw, tray_shift = math.radians(-4), np.array([-0.005, 0.004, 0.0])
+    policy = TrayPolicy(LAYOUT, 1, coulomb=True, vary=True)
+    policy.set_frame(0, arm_turn, arm_shift)
+    policy.set_tray(0, tray_yaw, tray_shift)
+    center, yaw = next(targets(0.006))
+    here = arm_turn.T @ (center - arm_shift)
+    plan = policy.reset(0, policy_rng(0, 0, 0), REST, here, yaw - math.radians(3))
+    policy.steps[0] = len(plan.pick.q)
+    policy.place(0, plan.grasp_point, 0.0)
+    assert plan.place is not None
+    # Into the pocket where the tray stands, as this arm sees it.
+    seated = arm_turn.T @ (policy.seated_nominal + tray_shift - arm_shift)
+    np.testing.assert_allclose(policy.seated, seated)
+    settle = ends(plan.place)["settle"][0]
+    down = grasp_points(policy, plan.place.q[settle - 1 : settle], plan.grasp_point)
+    np.testing.assert_allclose(down[0], seated, atol=IK_TOLERANCE)
+    # The jaws close across the pocket's long axis, the tray's x, so the
+    # tile's long side lies along it: in the scene, at the tray's yaw.
+    jaws = arm_turn @ Rotation.from_quat(plan.place_rotation).apply([1.0, 0.0, 0.0])
+    across = math.atan2(jaws[1], jaws[0]) - (tray_yaw + math.pi / 2)
+    assert abs(math.remainder(across, math.pi)) < math.radians(0.5)

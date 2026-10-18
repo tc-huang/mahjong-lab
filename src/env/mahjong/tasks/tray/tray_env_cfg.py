@@ -29,6 +29,11 @@ class EventCfg:
     # Isaac Lab's reset_root_state_uniform on the arm's base, set with the
     # env's arm_pose_range (tools.runtime.task_cfg); none keeps it put.
     move_arm: EventTerm | None = None
+    # mdp.move_front_cam, set with the env's front_cam_jitter.
+    move_front_cam: EventTerm | None = None
+    # Isaac Lab's reset_root_state_uniform on the tray, set with the env's
+    # tray_pose_range; it moves only a kinematic tray (scene_cfg.tray_cfg).
+    move_tray: EventTerm | None = None
     lay_out = EventTerm(func=mdp.lay_out, mode="reset")
     offset_start = EventTerm(func=mdp.offset_start, mode="reset")
     step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
@@ -63,6 +68,18 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     per episode by Isaac Lab's reset_root_state_uniform (EventCfg.move_arm),
     as its pose_range: "x", "y", "z" [m], "roll", "pitch", "yaw" [rad]; None
     keeps it there. The pad, its tiles, the tray and front_cam stay."""
+    tray_pose_range: dict[str, tuple[float, float]] | None = None
+    """How far the tray may stand off where layout.json puts it, drawn per
+    episode by Isaac Lab's reset_root_state_uniform (EventCfg.move_tray), as
+    its pose_range: "x", "y" [m] and "yaw" [rad], on the box's base board;
+    None keeps it there, a static collider."""
+    tray_spread_m: float = 0.0
+    """TraySpec's, for a moving tray."""
+    front_cam_jitter: tuple[float, float] | None = None
+    """How far front_cam may stand off where the scene puts it, drawn per
+    episode by mdp.move_front_cam (EventCfg.move_front_cam): along each of
+    the scene's axes [m] and about each of its own [rad]; None keeps it
+    there."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()

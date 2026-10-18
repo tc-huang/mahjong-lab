@@ -9,6 +9,11 @@ floor, the backing and the box's base board alike: a known, unresolved
 MuJoCo-Warp problem (src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md,
 section 2) that the backing does not stop. Placing tiles in the tray is
 judged under PhysX.
+
+tray_kinematic.usda references the wrapper and makes it one kinematic rigid
+body, for an env that moves the tray per episode (domain randomization):
+Isaac Lab moves only rigid bodies, and a kinematic one stays where it is
+put. The fixed tray stays a static collider.
 """
 
 from pathlib import Path
@@ -97,3 +102,13 @@ def layout(position: Gf.Vec3d) -> dict:
         "seated_height_tolerance_m": data["seated_height_tolerance_m"],
         "max_tilt_deg": data["max_tilt_deg"],
     }
+
+
+def write_kinematic_tray(path: Path, tray: Path) -> None:
+    """Writes tray_kinematic.usda at path, referencing the wrapper at tray."""
+    stage = new_stage(path, "Tray")
+    root = stage.GetDefaultPrim()
+    root.GetReferences().AddReference(reference_path(tray, path))
+    body = UsdPhysics.RigidBodyAPI.Apply(root)
+    body.CreateKinematicEnabledAttr(True)
+    save(stage)

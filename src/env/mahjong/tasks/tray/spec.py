@@ -30,6 +30,10 @@ class TraySpec:
     the tile than grasp.json's (scripted.grasp's TILE_OFF_FIXED_JAW_RANGE):
     the jaws then reach that much further along the tile's x, and the closing
     jaws slide it that much more, so the room grows by it."""
+    tray_spread_m: float = 0.0
+    """How far the tray's footprint may reach past layout.json's, the tray
+    moved per episode (TrayEnvCfg.tray_pose_range): the tiles keep their
+    room from the footprint grown by it."""
     room_around_every_tile: bool = True
     """Whether every tile keeps that room, as the owner chose: kept around
     the target alone, the empty room around it would tell it apart."""
