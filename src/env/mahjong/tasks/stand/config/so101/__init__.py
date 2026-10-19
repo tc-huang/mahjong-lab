@@ -1,9 +1,11 @@
 """Registers Mahjong-Stand7TwosFaces-SO101-v1: the twos set's seven faces,
-one tile of each, as the tray task's Mahjong-Tray7TwosFaces-SO101-v1."""
+one tile of each, as the tray task's Mahjong-Tray7TwosFaces-SO101-v1; and
+Mahjong-Stand1RedFaces-SO101-v1, the Red Dragon alone, as
+Mahjong-Tray1RedFaces-SO101-v1."""
 
 import gymnasium as gym
 
-TASKS = ((7, "twos"),)
+TASKS = ((7, "twos"), (1, "red"))
 """(tiles, face set) of each registered task."""
 
 
