@@ -28,7 +28,10 @@ the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed); an offer whose host's
 listing ends before then, and an hour more, is passed over, as vast.ai
-takes the instance back when the listing ends. `finish`
+takes the instance back when the listing ends. The arm's meshes that
+fetch_so_arm.py fetched here go along with the code, so lab.yaml's setup
+finds them up to date: hosts sharing an IP had used up GitHub's
+anonymous API limit. `finish`
 destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
@@ -49,11 +52,13 @@ scripts it would run to outputs/vast/preview_*, secrets left out.
 """
 
 import argparse
+import io
 import json
 import os
 import shlex
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -94,6 +99,9 @@ REGISTRY = (
     "SKYPILOT_DOCKER_PASSWORD",
 )
 """The secrets SkyPilot pulls a task's image with."""
+UPSTREAM = REPO / "assets/robots/so_follower/upstream"
+"""fetch_so_arm.py's destinations, not in git; each it filled holds
+.source.json."""
 LISTED_MARGIN_HOURS = 1.0
 
 
@@ -180,6 +188,33 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
         f"{o.get('geolocation')}, listed "
         f"{((o.get('end_date') or 0) - time.time()) / 3600:.0f} h more"
     )
+
+
+def with_upstream(archive: bytes) -> bytes:
+    """archive, a tar of the code, with the directories fetch_so_arm.py
+    filled under UPSTREAM added at their paths in the repository."""
+    dirs = sorted(stamp.parent for stamp in UPSTREAM.glob("*/.source.json"))
+    if not dirs:
+        return archive
+
+    def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        if Path(info.name).name.startswith("._") or info.name.endswith(".DS_Store"):
+            return None
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        return info
+
+    out = io.BytesIO()
+    with (
+        tarfile.open(fileobj=io.BytesIO(archive)) as src,
+        tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as dst,
+    ):
+        for member in src:
+            dst.addfile(member, src.extractfile(member) if member.isfile() else None)
+        for d in dirs:
+            dst.add(d, arcname=str(d.relative_to(REPO)), filter=keep)
+    print("with the arm's fetched meshes:", " ".join(d.name for d in dirs))
+    return out.getvalue()
 
 
 def from_netrc(machine: str) -> str | None:
@@ -456,6 +491,7 @@ def launch(args) -> None:
         check=True,
         capture_output=True,
     ).stdout
+    archive = with_upstream(archive)
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")

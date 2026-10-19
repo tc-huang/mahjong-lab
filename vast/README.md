@@ -40,6 +40,9 @@ recording and a training instance can run at once.
 - `--env` sets the task's `envs` as `sky launch --env` does, and refuses a
   key the task lacks.
 - The code is `git archive` of the commit: nothing uncommitted goes along.
+  The arm's meshes that `fetch_so_arm.py` fetched here, which git does not
+  hold, go with it, so lab.yaml's setup finds them up to date and makes no
+  GitHub API calls: hosts sharing an IP had used up the anonymous limit.
 - Offers: one RTX PRO 6000 (96 GB), a data center, verified, reliability 0.98
   or more, driver 580.65 or later, at most $2.1 an hour, the cheapest first,
   and a host's listing lasting at least `--max-hours` and an hour more:
