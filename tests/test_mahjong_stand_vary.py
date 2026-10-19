@@ -27,6 +27,7 @@ from env.mahjong.scripted.stand_policy import (
     REST,
     STAND_TILT,
     TIP_S,
+    VARY_SETTLE_S,
     StandPolicy,
     State,
 )
@@ -172,16 +173,14 @@ def test_the_closed_jaws_grip_before_they_lift(varied):
         assert first[first.index("close") + 1 :][:2] == ["grip", "lift"]
 
 
-def test_the_arm_turns_clear_of_the_tile_as_soon_as_the_jaws_part(varied):
+def test_the_parted_jaws_wait_no_longer_than_a_policy_replans(varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
         leave = moves_list[-1]
-        assert names(leave) == ["release", "to zero", "home"]
-        release_end = ends(leave)["release"][1]
-        np.testing.assert_allclose(leave.q[release_end - 1, -1], GRIPPER_RELEASE)
-        assert (
-            np.abs(leave.q[release_end, :-1] - leave.q[release_end - 1, :-1]).max() > 0
-        )
+        assert names(leave) == ["release", "settle", "to zero", "home"]
+        start, end = ends(leave)["settle"]
+        assert end - start == round(VARY_SETTLE_S * 30) <= 9
+        np.testing.assert_allclose(leave.q[start:end, -1], GRIPPER_RELEASE)
         np.testing.assert_allclose(leave.q[-1], REST, atol=1e-9)
 
 
@@ -276,10 +275,7 @@ def test_a_policy_chained_onto_the_stand_goes_on_from_the_zero_pose(vary):
     assert why is None
     leave, there = moves_list[-2:]
     assert names(there) == ["there"]
-    expected = ["release", "to zero", "onward"]
-    assert names(leave) == (
-        expected if vary else expected[:1] + ["settle"] + expected[1:]
-    )
+    assert names(leave) == ["release", "settle", "to zero", "onward"]
     np.testing.assert_allclose(leave.q[-1], Chained.onward, atol=1e-9)
     if not vary:
         to_zero = ends(leave)["to zero"][1]
