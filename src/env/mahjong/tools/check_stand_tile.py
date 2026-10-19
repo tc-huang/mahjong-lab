@@ -187,7 +187,7 @@ def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]
     while moves is not None:
         for name, end in moves.phases:
             q = moves.q[end - 1]
-            if name == "grip":
+            if name == "close":
                 origin, rot = gripper(q)
                 held = (rot.T @ (tile_pos - origin), rot.T @ tile_rot)
             elif name in ("let go", "release") and held is not None:

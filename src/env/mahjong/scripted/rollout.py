@@ -10,6 +10,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from env.mahjong.layout import Layout
 from env.mahjong.scripted.bridge import actions, replan
 from env.mahjong.scripted.reach_policy import ReachPolicy
@@ -30,6 +32,9 @@ class Step:
     them, and their next episodes are planned before the next step."""
     planning_s: float
     """Wall time spent planning before this step [s]."""
+    goals: np.ndarray | None = None
+    """The servo goals sent this step, (envs, joints), where the rollout
+    passes them on."""
 
 
 def rollout(

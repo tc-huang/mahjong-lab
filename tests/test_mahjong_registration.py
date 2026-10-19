@@ -100,3 +100,14 @@ def test_the_stand_task_spawns_no_tray_and_ends_as_the_stand_task():
     assert cfg.scene.tray is None
     assert cfg.episode_length_s == 45.0
     assert {"success", "pushed", "dropped", "time_out"} <= set(vars(cfg.terminations))
+
+
+def test_the_stand_task_of_the_red_dragon_alone_is_registered():
+    from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
+
+    spec = gym.spec(stand_task_id(1, "red"))
+    module, name = spec.kwargs["env_cfg_entry_point"].split(":")
+
+    assert spec.id == "Mahjong-Stand1RedFaces-SO101-v1"
+    assert importlib.util.find_spec(module) is not None
+    assert name == "Stand1RedFacesSO101EnvCfg"

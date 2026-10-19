@@ -24,9 +24,23 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
-def make_policy(env: ManagerBasedRLEnv, layout: Layout) -> StandPolicy:
+def make_policy(
+    env: ManagerBasedRLEnv,
+    layout: Layout,
+    detour: bool = False,
+    vary: bool = False,
+    start_still_steps: int = 0,
+) -> StandPolicy:
     spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
-    return StandPolicy(layout, spec.spot_from_pan_m, env.num_envs, coulomb(env))
+    return StandPolicy(
+        layout,
+        spec.spot_from_pan_m,
+        env.num_envs,
+        coulomb(env),
+        detour,
+        vary,
+        start_still_steps,
+    )
 
 
 def state(env: ManagerBasedRLEnv, layout: Layout, env_index: int) -> State:
@@ -70,5 +84,5 @@ def rollout(
         env.recorder_manager.add_to_episodes("intended_actions", goals_t)
         _, _, terminated, truncated, _ = env.step(goals_t)
         ended = (terminated | truncated).cpu().nonzero().flatten().tolist()
-        yield Step(planned, ended, planning_s)
+        yield Step(planned, ended, planning_s, goals)
         planned = ended

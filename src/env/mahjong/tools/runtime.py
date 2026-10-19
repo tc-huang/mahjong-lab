@@ -90,8 +90,8 @@ def task_cfg(
     front_cam by up to cam_shift_m along each axis and cam_turn_rad about
     each (TrayEnvCfg.front_cam_jitter), its tray by up to tray_shift_m
     along x and y and tray_turn_rad about the vertical
-    (TrayEnvCfg.tray_pose_range), and with vary its tiles keep room for a
-    varying policy's grasps."""
+    (TrayEnvCfg.tray_pose_range), and with vary a tray or stand task's
+    tiles keep room for a varying policy's grasps."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs

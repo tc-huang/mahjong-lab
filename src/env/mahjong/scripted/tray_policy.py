@@ -311,6 +311,83 @@ def hold(q: np.ndarray, seconds: float, gripper: float | None = None) -> Moves:
     return Moves(*min_jerk(path, steps, CONTROL_HZ))
 
 
+def push_path(
+    kinematics: ArmKinematics,
+    clear: Clear,
+    point: np.ndarray,
+    q: np.ndarray,
+    at: np.ndarray,
+    tilt: float,
+    across: np.ndarray,
+    offset: np.ndarray,
+    roll: float,
+) -> np.ndarray | None:
+    """Poses, (points, joints), from q, which puts point at at, (3,), moving
+    it straight by offset, (3,), every LINE_STEP, the fingers leaning tilt as
+    at the hover, the jaws across across, (3,), and wrist_roll turning by
+    roll on the way, the jaws as in q; None if a pose fails, leaves the
+    limits, turns a joint more than JUMP_RAD from its neighbor, is not clear
+    or puts any collider below the tip lower than q does. The lean, not the
+    hover's whole rotation, is kept: a five-joint arm leans only in its own
+    vertical plane, which turns as the point moves sideways. Shared with the
+    stand policy, whose first pick detours as the tray policy's does."""
+    k = kinematics
+    n = max(2, math.ceil(round(np.linalg.norm(offset) / LINE_STEP, 6)) + 1)
+    targets = at + np.linspace(0.0, 1.0, n)[:, None] * offset
+    starts = np.tile(q, (n, 1)).astype(np.float32)
+    path = None
+    for flip in (False, True):
+        solved, _, ok = k.solve_tilted(
+            point, targets, np.full(n, tilt), np.tile(across, (n, 1)), starts, flip
+        )
+        solved = solved.astype(np.float64)
+        steps = np.abs(np.diff(np.concatenate([q[None], solved]), axis=0))
+        if ok.all() and steps[:, :-1].max() <= JUMP_RAD:
+            path = solved
+            break
+    if path is None:
+        return None
+    path[0] = q
+    path[:, -1] = q[-1]
+    path[:, ROLL] += roll * np.linspace(0.0, 1.0, len(path))
+    _, lowest = k.forward(np.concatenate([q[None], path]))
+    within = np.all(
+        (path >= k.lower - FLOAT_TOLERANCE) & (path <= k.upper + FLOAT_TOLERANCE)
+    )
+    if within and lowest[1:].min() >= lowest[0] - FLOAT_TOLERANCE:
+        return path if clear(path).all() else None
+    return None
+
+
+def detour(
+    kinematics: ArmKinematics,
+    clear: Clear,
+    rng: np.random.Generator,
+    chance: float,
+    ranges: PushRanges,
+    point: np.ndarray,
+    q: np.ndarray,
+    at: np.ndarray,
+    tilt: float,
+    across: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """With probability chance, the poses, (points, joints), from the hover
+    q, which puts point at at, (3,), out to where a push drawn by ranges
+    takes it, the fingers leaning tilt with the jaws across across, and the
+    push's offset and roll, (4,); None if not, or if no draw's line holds
+    after PUSH_DRAWS."""
+    if rng.random() >= chance:
+        return None
+    for _ in range(PUSH_DRAWS):
+        push = draw_level_push(rng, ranges)
+        path = push_path(
+            kinematics, clear, point, q, at, tilt, across, push.offset, push.roll
+        )
+        if path is not None:
+            return path, np.r_[push.offset, push.roll]
+    return None
+
+
 class TrayPolicy:
     def __init__(
         self,
@@ -521,41 +598,10 @@ class TrayPolicy:
         offset: np.ndarray,
         roll: float,
     ) -> np.ndarray | None:
-        """Poses, (points, joints), from q, which puts point at at, (3,),
-        moving it straight by offset, (3,), every LINE_STEP, the fingers
-        leaning tilt as at the hover, the jaws across across, (3,), and
-        wrist_roll turning by roll on the way, the jaws as in q; None if a
-        pose fails, leaves the limits, turns a joint more than JUMP_RAD from
-        its neighbor, is not clear or puts any collider below the tip lower
-        than q does. The lean, not the hover's whole rotation, is kept: a
-        five-joint arm leans only in its own vertical plane, which turns as
-        the point moves sideways."""
-        k = self.kinematics
-        n = max(2, math.ceil(round(np.linalg.norm(offset) / LINE_STEP, 6)) + 1)
-        targets = at + np.linspace(0.0, 1.0, n)[:, None] * offset
-        starts = np.tile(q, (n, 1)).astype(np.float32)
-        path = None
-        for flip in (False, True):
-            solved, _, ok = k.solve_tilted(
-                point, targets, np.full(n, tilt), np.tile(across, (n, 1)), starts, flip
-            )
-            solved = solved.astype(np.float64)
-            steps = np.abs(np.diff(np.concatenate([q[None], solved]), axis=0))
-            if ok.all() and steps[:, :-1].max() <= JUMP_RAD:
-                path = solved
-                break
-        if path is None:
-            return None
-        path[0] = q
-        path[:, -1] = q[-1]
-        path[:, ROLL] += roll * np.linspace(0.0, 1.0, len(path))
-        _, lowest = k.forward(np.concatenate([q[None], path]))
-        within = np.all(
-            (path >= k.lower - FLOAT_TOLERANCE) & (path <= k.upper + FLOAT_TOLERANCE)
+        """The module's push_path on this policy's arm and colliders."""
+        return push_path(
+            self.kinematics, self.clear, point, q, at, tilt, across, offset, roll
         )
-        if within and lowest[1:].min() >= lowest[0] - FLOAT_TOLERANCE:
-            return path if self.clear(path).all() else None
-        return None
 
     def pushes(
         self,
@@ -595,19 +641,10 @@ class TrayPolicy:
         tilt: float,
         across: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray] | None:
-        """With probability chance, the poses, (points, joints), from the
-        hover q, which puts point at at, (3,), out to where a push drawn by
-        ranges takes it, the fingers leaning tilt with the jaws across
-        across, and the push's offset and roll, (4,); None if not, or if no
-        draw's line holds after PUSH_DRAWS."""
-        if rng.random() >= chance:
-            return None
-        for _ in range(PUSH_DRAWS):
-            push = draw_level_push(rng, ranges)
-            path = self.push_path(point, q, at, tilt, across, push.offset, push.roll)
-            if path is not None:
-                return path, np.r_[push.offset, push.roll]
-        return None
+        """The module's detour on this policy's arm and colliders."""
+        return detour(
+            self.kinematics, self.clear, rng, chance, ranges, point, q, at, tilt, across
+        )
 
     def reset(
         self,

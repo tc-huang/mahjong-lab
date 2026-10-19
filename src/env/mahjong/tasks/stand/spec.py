@@ -27,6 +27,10 @@ class StandSpec:
     """Added on every side to the rectangle the arm's colliders fill around
     a tile as it is grasped, which other tiles and the stand spot's room
     stay out of; the tray task's."""
+    grasp_spread_m: float = 0.0
+    """How much farther from the fixed jaw a varying policy's first grasp
+    may leave the tile than grasp.json's, as TraySpec's: the jaws reach that
+    much further along the tile's x, so the room grows by it."""
     room_around_every_tile: bool = True
     """Whether every tile keeps that room, as the tray task's: kept around
     the target alone, the empty room around it would tell it apart."""
