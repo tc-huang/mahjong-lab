@@ -1,7 +1,9 @@
 #!/bin/bash
 #
 # A run for skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
-# tray policy's PhysX acceptance, then src/env/mahjong/tools/record.py with
+# PhysX acceptance of the scripted policy of CMD's --task (tray by default;
+# rack and stand_rack through run_rack, stand through run_stand, on CMD's
+# --faces), then src/env/mahjong/tools/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
 # and vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
@@ -36,25 +38,44 @@ quiet() {
 # The acceptance takes the policy's flags from CMD: --detour or --perturb,
 # --vary, the arm's, front_cam's and tray's moves, and --start-still, as many steps
 # as --skip-frames; front_cam moving, it keeps a frame per environment in
-# ~/acceptance_frames.npz to look at.
+# ~/acceptance_frames.npz to look at. The rack tasks' run_rack takes
+# --start-still as a switch and none of the moves.
+task="$(sed -nE 's/.*--task ([^ ]+).*/\1/p' <<<"${CMD}")"
+task="${task:-tray}"
+faces="$(sed -nE 's/.*--faces ([^ ]+).*/\1/p' <<<"${CMD}")"
+faces="${faces:-twos}"
+case "${faces}" in
+  twos) tiles=07 ;;
+  red) tiles=01 ;;
+  *) echo "[rec] no tile count for --faces ${faces}"; exit 1 ;;
+esac
 mode=()
 [[ " ${CMD} " == *" --detour "* ]] && mode=(--detour)
 [[ " ${CMD} " == *" --perturb "* ]] && mode=(--perturb)
 [[ " ${CMD} " == *" --vary "* ]] && mode+=(--vary)
-for flag in --arm-shift-mm --arm-turn-deg --cam-shift-mm --cam-turn-deg \
-  --tray-shift-mm --tray-turn-deg; do
-  value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
-  [[ -n "${value}" ]] && mode+=("${flag}" "${value}")
-done
-if [[ " ${CMD} " == *" --start-still "* ]]; then
-  mode+=(--start-still-steps "$(sed -nE 's/.*--skip-frames ([^ ]+).*/\1/p' <<<"${CMD}")")
-fi
-if [[ " ${CMD} " == *" --cam-"* ]]; then
-  mode+=(--frames-out ~/acceptance_frames.npz)
-fi
+case "${task}" in
+  rack | stand_rack)
+    accept=(-m env.mahjong.tools.run_rack --task "${task}")
+    [[ " ${CMD} " == *" --start-still "* ]] && mode+=(--start-still)
+    ;;
+  *)
+    accept=(-m "env.mahjong.tools.run_${task}")
+    for flag in --arm-shift-mm --arm-turn-deg --cam-shift-mm --cam-turn-deg \
+      --tray-shift-mm --tray-turn-deg; do
+      value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
+      [[ -n "${value}" ]] && mode+=("${flag}" "${value}")
+    done
+    if [[ " ${CMD} " == *" --start-still "* ]]; then
+      mode+=(--start-still-steps "$(sed -nE 's/.*--skip-frames ([^ ]+).*/\1/p' <<<"${CMD}")")
+    fi
+    if [[ " ${CMD} " == *" --cam-"* ]]; then
+      mode+=(--frames-out ~/acceptance_frames.npz)
+    fi
+    ;;
+esac
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
-  "${PY}" -m env.mahjong.tools.run_tray --faces twos --envs 16 --episodes 8 \
+  "${PY}" "${accept[@]}" --faces "${faces}" --envs 16 --episodes 8 \
     --start-offset-deg 5 "${mode[@]}" --physics isaacsim_physx --device cuda:0 \
     2>&1 | quiet | tee ~/acceptance.log
   ended="$(grep -a '^ended:' ~/acceptance.log | tail -1)"
@@ -68,7 +89,7 @@ if [[ ! -e ~/ACCEPTED ]]; then
   touch ~/ACCEPTED
 fi
 
-root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
+root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/${task}${tiles}_${faces}"
 episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
 # A recording begun elsewhere and pushed resumes from the Hub's copy.
 if [[ -n "${HUB_DATASET:-}" && ! -f "${root}/meta/info.json" ]]; then
