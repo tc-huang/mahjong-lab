@@ -19,9 +19,10 @@ holds it. It measures:
 - held_center_in_gripper_m: where the rack grasp holds a tile's center,
   for the env to tell the tile in the hand.
 - released_rad: how far the jaws open for a tile held across its
-  thickness to count as let go. The tray task's 0.12 rad leaves its
-  22 mm-wide tile RELEASE_SPARE on the jaws' gap, by the arm's own
-  colliders; the same spare on the 17 mm thickness.
+  thickness to count as let go: the tray task's spare, 0.12 rad over the
+  0.098 its jaws stop at on a held tile, over where these jaws stop,
+  RACK_HELD_RAD. The arm's own colliders put a 17 mm gap at 0.015 rad,
+  short of what the engine holds, so the reading is measured instead.
 - keep_out_m: where a tile let go in or near the rack is not dropped:
   the rack's footprint grown by a tile's length and the stand task's
   margin, so a tile that topples out of the groove onto the rack's edge
@@ -55,6 +56,11 @@ START_DEG = 5.0
 """How far each joint starts off rest, as the recordings start it."""
 TRAY_RELEASED_RAD = 0.12
 """The tray task's released_rad (tasks.tray.spec), for a tile 22 mm wide."""
+TRAY_HELD_RAD = 0.098
+"""Where the tray task's jaws stop on a held tile (tasks.tray.spec)."""
+RACK_HELD_RAD = -0.016
+"""Where the rack grasp's jaws stop on a tile held across its thickness:
+tools/run_rack on Newton, 2026-10-20, -0.018 to -0.016 over 16 episodes."""
 STILL_STEPS = 9
 """The most steps a plan may hold still outside gripper motion: the tray
 policy's best demonstrations hold no longer, under the 10 steps a learned
@@ -63,38 +69,10 @@ TOLERANCE = 1e-6
 MODES = {"plain": (False, False), "detour": (True, False), "vary": (False, True)}
 
 
-def jaw_gap(kinematics, gripper_rad: np.ndarray) -> np.ndarray:
-    """The jaws' gap at each gripper angle, (n,) [m]: the moving jaw's
-    innermost collider point within the fingers' straight part, from the
-    fixed jaw's inner face, in the gripper's frame."""
-    from env.mahjong.scripted.grasp import JAW_BAND, grasp
-    from env.mahjong.scripted.kinematics import body_index, collider_points, in_world
-
-    inner = grasp(read_layout(), kinematics).fixed_jaw_inner_x
-    jaw = body_index(kinematics.model, "moving_jaw_so101_v1")
-    points, _ = collider_points(kinematics.model, jaw)
-    q = np.zeros((len(gripper_rad), len(kinematics.lower)), dtype=np.float32)
-    q[:, -1] = gripper_rad
-    body_q = kinematics.body_poses(q)
-    world = in_world(body_q, jaw, points)
-    origin = body_q[:, kinematics.gripper, :3]
-    turn = Rotation.from_quat(body_q[:, kinematics.gripper, 3:7])
-    gaps = []
-    for i in range(len(q)):
-        local = turn[i].inv().apply(world[i] - origin[i])
-        band = local[local[:, 2] <= kinematics.tip[2] + JAW_BAND]
-        gaps.append(band[:, 0].min() - inner)
-    return np.array(gaps)
-
-
-def released_rad(kinematics, layout) -> float:
-    """The gripper angle whose gap leaves the tile's thickness the spare the
-    tray task's released_rad leaves its width."""
-    width, _, thickness = layout.tile_size
-    spare = jaw_gap(kinematics, np.array([TRAY_RELEASED_RAD]))[0] - width
-    angles = np.linspace(-0.17, 0.35, 105)
-    gaps = jaw_gap(kinematics, angles)
-    return float(np.interp(thickness + spare, gaps, angles))
+def released_rad() -> float:
+    """The gripper's reading on a held tile and the tray task's spare over
+    its own: the jaws held open that much further let a tile go."""
+    return RACK_HELD_RAD + TRAY_RELEASED_RAD - TRAY_HELD_RAD
 
 
 def footprint(layout) -> Polygon:
@@ -196,7 +174,7 @@ def measure() -> dict:
         "held_center_in_gripper_m": held_center(
             layout, kinematics, FIXED_JAW_GAP
         ).tolist(),
-        "released_rad": released_rad(kinematics, layout),
+        "released_rad": released_rad(),
         "keep_out_m": [list(p) for p in room.exterior.coords[:-1]],
         "keep_out_margin_m": margin,
     }
