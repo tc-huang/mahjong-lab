@@ -1,6 +1,8 @@
 """Record the reach tasks' LeRobot datasets with the scripted policy: one
 dataset per number of tiles, of --episodes successful episodes; or, with
---task tray, the tray task's, Tray7TwosFaces, into tray07_twos.
+--task tray, the tray task's, Tray7TwosFaces, into tray07_twos, and with
+--task stand the stand task's, Stand7TwosFaces, into stand07_twos; --faces
+red picks Tray1RedFaces or Stand1RedFaces instead.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
@@ -53,7 +55,14 @@ the dataset's first frame is the arm at its start with the last episode's
 tiles gone from RTX's antialiasing, and the move starts on the next
 (scripted.tray_policy). --target-radius lays the
 tray task's targets out only that far from the pan axis, short of where the
-arm grasps (grasp.json). The files' env_args record them.
+arm grasps (grasp.json). The stand task takes --detour, --vary,
+--start-still and --target-radius, which its policy applies to the first
+pick off the pad (scripted.stand_policy), and records that pick's plan/
+fields as the tray task's. The files' env_args record them.
+
+Each task is a Task in TASKS: its registered tasks, the options it takes,
+its env's config and how its policy runs and records its plans; a new task
+is one more entry there and in --task's choices.
 
 Prints, per chunk, where its wall time went: starting its process,
 building the env, planning, stepping (simulating, rendering and exporting),
@@ -71,15 +80,17 @@ import sys
 import threading
 import time
 from collections import deque
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from env.mahjong.layout import read_grasp, read_layout
 from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
+from env.mahjong.tasks.stand.config.so101 import TASKS as STAND_TASKS
+from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
 from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
-from env.mahjong.tasks.tray.sampling import target_radius as tray_target_radius
-from env.mahjong.tasks.tray.spec import tray_spec
 from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session, task_cfg
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -111,8 +122,8 @@ def chunks(done: int, episodes: int, size: int, seed: int) -> list[Chunk]:
 
 
 def dataset_name(num_tiles: int, faces: str | None, task: str = "reach") -> str:
-    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; tray<NN>_<set>
-    for the tray task."""
+    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; <task><NN>_<set>
+    for another task: tray07_twos, stand01_red."""
     return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
 
 
@@ -130,6 +141,180 @@ class Recorded:
     stepping_s: float = 0.0
 
 
+@dataclass(frozen=True)
+class Options:
+    """How the demonstrations are made and varied: record.py's flags, each
+    but the start offset taken only by the tasks whose Task names it."""
+
+    start_offset_deg: float = 0.0
+    perturb: bool = False
+    target_radius: float | None = None
+    detour: bool = False
+    vary: bool = False
+    arm_shift_m: float = 0.0
+    arm_turn_rad: float = 0.0
+    start_still_steps: int = 0
+    cam_shift_m: float = 0.0
+    cam_turn_rad: float = 0.0
+    tray_shift_m: float = 0.0
+    tray_turn_rad: float = 0.0
+
+
+FLAGS = {
+    "perturb": "--perturb",
+    "target_radius": "--target-radius",
+    "detour": "--detour",
+    "vary": "--vary",
+    "arm_shift_m": "--arm-shift-mm",
+    "arm_turn_rad": "--arm-turn-deg",
+    "start_still_steps": "--start-still",
+    "cam_shift_m": "--cam-shift-mm",
+    "cam_turn_rad": "--cam-turn-deg",
+    "tray_shift_m": "--tray-shift-mm",
+    "tray_turn_rad": "--tray-turn-deg",
+}
+"""The flag setting each of Options' fields but the start offset, which
+every task takes."""
+
+
+@dataclass(frozen=True)
+class Task:
+    """A task record.py records."""
+
+    registered: tuple[tuple[int, str | None], ...] | None
+    """(tiles, face set) of each of its registered tasks, which --faces
+    picks among, the first's set if none; None for the reach tasks, which
+    take any number of tiles."""
+    takes: frozenset[str]
+    """The fields of Options it takes, but the start offset."""
+    cfg: Callable[..., Any]
+    """(num_tiles, faces, options, num_envs=, physics=, device=, seed=):
+    its env's config."""
+    run: Callable[..., tuple[Iterator[Any], Callable[[list[int]], None]]]
+    """(env, layout, physics, options): describes the env's files; then
+    its policy's rollout, scripted.rollout.Step after Step, and what adds
+    to their episodes the plans of the environments a step began."""
+
+
+def reach_task_cfg(num_tiles: int, faces: str | None, o: Options, **kwargs):
+    return reach_cfg(
+        num_tiles, faces=faces, start_offset_deg=o.start_offset_deg, **kwargs
+    )
+
+
+def run_reach(env, layout, physics: str, o: Options):
+    from env.mahjong.recording import describe_files, record_plans
+    from env.mahjong.scripted import bridge
+    from env.mahjong.scripted.rollout import rollout
+
+    describe_files(env, physics, o.perturb)
+    policy = bridge.make_policy(env, layout, o.perturb)
+    return rollout(env, layout, policy), lambda ids: record_plans(env, policy, ids)
+
+
+def tray_task_cfg(num_tiles: int, faces: str | None, o: Options, **kwargs):
+    cfg = task_cfg(
+        tray_task_id(num_tiles, faces),
+        start_offset_deg=o.start_offset_deg,
+        arm_shift_m=o.arm_shift_m,
+        arm_turn_rad=o.arm_turn_rad,
+        vary=o.vary,
+        cam_shift_m=o.cam_shift_m,
+        cam_turn_rad=o.cam_turn_rad,
+        tray_shift_m=o.tray_shift_m,
+        tray_turn_rad=o.tray_turn_rad,
+        **kwargs,
+    )
+    cfg.target_radius_m = o.target_radius
+    return cfg
+
+
+def run_tray(env, layout, physics: str, o: Options):
+    from env.mahjong.recording import describe_files, record_tray_plans
+    from env.mahjong.scripted import tray_bridge
+    from env.mahjong.tasks.tray.instruction import instruction
+    from env.mahjong.tasks.tray.sampling import target_radius
+    from env.mahjong.tasks.tray.spec import tray_spec
+
+    cfg = env.cfg
+    spec = tray_spec(cfg.num_tiles, cfg.faces)
+    if o.target_radius is not None:
+        spec = replace(spec, target_radius_m=o.target_radius)
+    describe_files(
+        env,
+        physics,
+        o.perturb,
+        instruction,
+        {
+            "target_radius_m": target_radius(spec, read_grasp()),
+            "detour": o.detour,
+            "vary": o.vary,
+            "arm_pose_range": cfg.arm_pose_range,
+            "front_cam_jitter": cfg.front_cam_jitter,
+            "tray_pose_range": cfg.tray_pose_range,
+            "start_still_steps": o.start_still_steps,
+        },
+    )
+    policy = tray_bridge.make_policy(
+        env, layout, o.perturb, o.detour, o.vary, o.start_still_steps
+    )
+    steps = tray_bridge.rollout(env, layout, policy)
+    return steps, lambda ids: record_tray_plans(env, policy, ids)
+
+
+def stand_task_cfg(num_tiles: int, faces: str | None, o: Options, **kwargs):
+    cfg = task_cfg(
+        stand_task_id(num_tiles, faces),
+        start_offset_deg=o.start_offset_deg,
+        vary=o.vary,
+        **kwargs,
+    )
+    cfg.target_radius_m = o.target_radius
+    return cfg
+
+
+def run_stand(env, layout, physics: str, o: Options):
+    from env.mahjong.recording import describe_files, record_stand_plans
+    from env.mahjong.scripted import stand_bridge
+    from env.mahjong.tasks.stand.instruction import instruction
+    from env.mahjong.tasks.stand.sampling import target_radius
+    from env.mahjong.tasks.stand.spec import stand_spec
+
+    spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
+    if o.target_radius is not None:
+        spec = replace(spec, target_radius_m=o.target_radius)
+    describe_files(
+        env,
+        physics,
+        False,
+        instruction,
+        {
+            "target_radius_m": target_radius(spec, read_grasp()),
+            "detour": o.detour,
+            "vary": o.vary,
+            "start_still_steps": o.start_still_steps,
+        },
+    )
+    policy = stand_bridge.make_policy(
+        env, layout, o.detour, o.vary, o.start_still_steps
+    )
+    steps = stand_bridge.rollout(env, layout, policy)
+    return steps, lambda ids: record_stand_plans(env, policy, ids)
+
+
+TASKS = {
+    "reach": Task(None, frozenset({"perturb"}), reach_task_cfg, run_reach),
+    "tray": Task(TRAY_TASKS, frozenset(FLAGS), tray_task_cfg, run_tray),
+    "stand": Task(
+        STAND_TASKS,
+        frozenset({"target_radius", "detour", "vary", "start_still_steps"}),
+        stand_task_cfg,
+        run_stand,
+    ),
+}
+"""The tasks --task names."""
+
+
 def record(
     num_tiles: int,
     chunk: Chunk,
@@ -138,104 +323,38 @@ def record(
     physics: str,
     device: str,
     faces: str | None = None,
-    start_offset_deg: float = 0.0,
-    perturb: bool = False,
     task: str = "reach",
-    target_radius: float | None = None,
-    detour: bool = False,
-    vary: bool = False,
-    arm_shift_m: float = 0.0,
-    arm_turn_rad: float = 0.0,
-    start_still_steps: int = 0,
-    cam_shift_m: float = 0.0,
-    cam_turn_rad: float = 0.0,
-    tray_shift_m: float = 0.0,
-    tray_turn_rad: float = 0.0,
+    options: Options | None = None,
 ) -> Recorded:
-    """Record chunk's episodes into path."""
+    """Record chunk's episodes into path, made as options say, none
+    varied if None."""
+    options = options or Options()
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.recording import (
-        describe_files,
-        record_plans,
-        record_tray_plans,
-        recorder_cfg,
-    )
-    from env.mahjong.scripted import bridge, tray_bridge
-    from env.mahjong.scripted.rollout import rollout
-    from env.mahjong.tasks.tray.instruction import instruction as tray_instruction
+    from env.mahjong.recording import recorder_cfg
 
     start = time.perf_counter()
-    if task == "tray":
-        cfg = task_cfg(
-            tray_task_id(num_tiles, faces),
-            num_envs=envs,
-            physics=physics,
-            device=device,
-            seed=chunk.seed,
-            start_offset_deg=start_offset_deg,
-            arm_shift_m=arm_shift_m,
-            arm_turn_rad=arm_turn_rad,
-            vary=vary,
-            cam_shift_m=cam_shift_m,
-            cam_turn_rad=cam_turn_rad,
-            tray_shift_m=tray_shift_m,
-            tray_turn_rad=tray_turn_rad,
-        )
-        cfg.target_radius_m = target_radius
-    else:
-        cfg = reach_cfg(
-            num_tiles,
-            num_envs=envs,
-            physics=physics,
-            device=device,
-            seed=chunk.seed,
-            faces=faces,
-            start_offset_deg=start_offset_deg,
-        )
+    cfg = TASKS[task].cfg(
+        num_tiles,
+        faces,
+        options,
+        num_envs=envs,
+        physics=physics,
+        device=device,
+        seed=chunk.seed,
+    )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        layout = read_layout()
-        if task == "tray":
-            spec = tray_spec(num_tiles, faces)
-            if target_radius is not None:
-                spec = replace(spec, target_radius_m=target_radius)
-            radius = tray_target_radius(spec, read_grasp())
-            describe_files(
-                env,
-                physics,
-                perturb,
-                tray_instruction,
-                {
-                    "target_radius_m": radius,
-                    "detour": detour,
-                    "vary": vary,
-                    "arm_pose_range": cfg.arm_pose_range,
-                    "front_cam_jitter": cfg.front_cam_jitter,
-                    "tray_pose_range": cfg.tray_pose_range,
-                    "start_still_steps": start_still_steps,
-                },
-            )
-            tray_policy = tray_bridge.make_policy(
-                env, layout, perturb, detour, vary, start_still_steps
-            )
-            steps = tray_bridge.rollout(env, layout, tray_policy)
-        else:
-            describe_files(env, physics, perturb)
-            reach_policy = bridge.make_policy(env, layout, perturb)
-            steps = rollout(env, layout, reach_policy)
+        steps, record_plans = TASKS[task].run(env, read_layout(), physics, options)
         result = Recorded(build_s=time.perf_counter() - start)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.episodes)
         start = time.perf_counter()
         for step in steps:
             result.planning_s += step.planning_s
-            if task == "tray":
-                record_tray_plans(env, tray_policy, step.planned)
-            else:
-                record_plans(env, reach_policy, step.planned)
+            record_plans(step.planned)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
@@ -367,12 +486,12 @@ def main() -> None:
     parser.add_argument(
         "--detour",
         action="store_true",
-        help="tray only: approach the hovers off them at times, back through them",
+        help="tray, stand: approach the hovers off them at times, back through them",
     )
     parser.add_argument(
         "--vary",
         action="store_true",
-        help="tray only: draw each pick's grasp, hover and speed; never stop",
+        help="tray, stand: draw each pick's grasp, hover and speed; never stop",
     )
     parser.add_argument(
         "--arm-shift-mm",
@@ -413,14 +532,14 @@ def main() -> None:
     parser.add_argument(
         "--start-still",
         action="store_true",
-        help="tray only: hold the arm still for --skip-frames steps first",
+        help="tray, stand: hold the arm still for --skip-frames steps first",
     )
-    parser.add_argument("--task", choices=("reach", "tray"), default="reach")
+    parser.add_argument("--task", choices=TASKS, default="reach")
     parser.add_argument(
         "--target-radius",
         type=float,
         default=None,
-        help="tray only: lay targets out to this far from the pan axis [m]",
+        help="tray, stand: lay targets out to this far from the pan axis [m]",
     )
     parser.add_argument(
         "--skip-frames",
@@ -437,24 +556,40 @@ def main() -> None:
     # A chunk's index, seed and episodes, for the process recording it.
     parser.add_argument("--only", type=int, nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.task == "tray":
-        # The face set picks the tray task, the first registered's if none.
-        faces = args.faces or TRAY_TASKS[0][1]
-        tray = [n for n, f in TRAY_TASKS if f == faces]
-        if not tray:
-            parser.error(f"no tray task lays out the {faces} set")
-        args.num_tiles, args.faces = tray, faces
-    elif args.target_radius is not None:
-        parser.error("--target-radius is the tray task's")
-    elif (
-        args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg
-        or args.start_still or args.cam_shift_mm or args.cam_turn_deg
-        or args.tray_shift_mm or args.tray_turn_deg
-    ):  # fmt: skip
-        parser.error(
-            "--detour, --vary, --start-still and the arm's, front_cam's and"
-            " tray's moves are the tray task's"
+    task = TASKS[args.task]
+    if task.registered is not None:
+        # The face set picks the task, the first registered's if none.
+        faces = args.faces or task.registered[0][1]
+        tiles = [n for n, f in task.registered if f == faces]
+        if not tiles:
+            parser.error(f"no {args.task} task lays out the {faces} set")
+        args.num_tiles, args.faces = tiles, faces
+    options = Options(
+        start_offset_deg=args.start_offset_deg,
+        perturb=args.perturb,
+        target_radius=args.target_radius,
+        detour=args.detour,
+        vary=args.vary,
+        arm_shift_m=args.arm_shift_mm / 1000,
+        arm_turn_rad=math.radians(args.arm_turn_deg),
+        start_still_steps=args.skip_frames if args.start_still else 0,
+        cam_shift_m=args.cam_shift_mm / 1000,
+        cam_turn_rad=math.radians(args.cam_turn_deg),
+        tray_shift_m=args.tray_shift_mm / 1000,
+        tray_turn_rad=math.radians(args.tray_turn_deg),
+    )
+    given = [
+        flag
+        for name, flag in FLAGS.items()
+        if name not in task.takes
+        and (
+            args.start_still
+            if name == "start_still_steps"
+            else getattr(options, name) != getattr(Options(), name)
         )
+    ]
+    if given:
+        parser.error(f"the {args.task} task does not take {', '.join(given)}")
     if args.start_still and not args.skip_frames:
         parser.error("--start-still holds the arm for --skip-frames steps: give some")
     if args.perturb and args.detour:
@@ -477,19 +612,8 @@ def main() -> None:
                 args.physics,
                 args.device,
                 args.faces,
-                args.start_offset_deg,
-                args.perturb,
                 args.task,
-                args.target_radius,
-                args.detour,
-                args.vary,
-                args.arm_shift_mm / 1000,
-                math.radians(args.arm_turn_deg),
-                args.skip_frames if args.start_still else 0,
-                args.cam_shift_mm / 1000,
-                math.radians(args.cam_turn_deg),
-                args.tray_shift_mm / 1000,
-                math.radians(args.tray_turn_deg),
+                options,
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return
