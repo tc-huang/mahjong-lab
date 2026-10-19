@@ -10,24 +10,26 @@ English | [繁體中文](README_zh_hant.md)
 
 The SO-101 handles mahjong tiles in the light box as an instruction says:
 it stops over the named tile (Reach), picks it up and seats it in a tray
-(Tray), or stands it up (Stand). Layouts, observations and success checks
+(Tray), stands it up (Stand), or stands it up and then puts it in a rack
+(Rack). Layouts, observations and success checks
 live in Isaac Lab tasks, with PhysX or Newton MuJoCo-Warp as the physics
 engine, and a scripted policy produces the demonstrations.
 
 ## Tasks at a glance
 
-The three tasks share one light box scene, one layout sampler and the same
+The four tasks share one light box scene, one layout sampler and the same
 observations (six joint angles, `front_cam`, `gripper_cam`), at a 30 Hz
 control rate.
 
-| Task  | Task ID                                                                                                                       | Instruction                                         | Time limit | Success                                                                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
-| Reach | `Mahjong-Reach{N}-SO101-v1` (N = 1 to 17), plus the face-set versions `Reach7V0Faces`, `Reach7TwosFaces`, `Reach5SharedFaces` | `Point at the {name} tile.`                         | 10 s       | the fixed jaw's tip held -1 to 10 mm above the target's face, 1 s            |
-| Tray  | `Mahjong-Tray7TwosFaces-SO101-v1`, `Mahjong-Tray1RedFaces-SO101-v1`                                                           | `Pick up the {name} tile and place it in the tray.` | 20 s       | the tile flat in the pocket and released, 1 s                                |
-| Stand | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                            | `Stand the {name} tile up.`                         | 45 s       | the tile standing at the stand point, glyph toward the arm, out of hand, 1 s |
+| Task  | Task ID                                                                                                                                                                                                        | Instruction                                         | Time limit                      | Success                                                                               |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |
+| Reach | `Mahjong-Reach{N}-SO101-v1` (N = 1 to 17), plus the face-set versions `Reach7V0Faces`, `Reach7TwosFaces`, `Reach5SharedFaces`                                                                                  | `Point at the {name} tile.`                         | 10 s                            | the fixed jaw's tip held -1 to 10 mm above the target's face, 1 s                     |
+| Tray  | `Mahjong-Tray7TwosFaces-SO101-v1`, `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                                                            | `Pick up the {name} tile and place it in the tray.` | 20 s                            | the tile flat in the pocket and released, 1 s                                         |
+| Stand | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                                                                             | `Stand the {name} tile up.`                         | 45 s                            | the tile standing at the stand point, glyph toward the arm, out of hand, 1 s          |
+| Rack  | `Mahjong-StandRack7TwosFaces-SO101-v1`, `Mahjong-StandRack1RedFaces-SO101-v1`; starting with the tile already standing at the stand point, `Mahjong-Rack7TwosFaces-SO101-v1`, `Mahjong-Rack1RedFaces-SO101-v1` | `Put the {name} tile in the rack.`                  | 70 s; 25 s from the stand point | the tile in the rack's slot against the stop, glyph toward `front_cam`, released, 1 s |
 
 An episode fails if it moves another tile more than 1 mm, settles on the
-wrong tile (Reach), drops the tile on the way (Tray, Stand), or runs out of
+wrong tile (Reach), drops the tile on the way (Tray, Stand, Rack), or runs out of
 time. Each task's full definition is in the [documents](#documents).
 
 ## Status
@@ -121,16 +123,16 @@ process.
 
 ## Scope
 
-| Item                 | Decision                                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, and the [stand task](docs/stand.md); the rack later, on the same structure |
-| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`) or Newton MuJoCo-Warp (`physics=newton_mjwarp`) as the physics engine                  |
-| Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                 |
-| Isaac Lab            | stays at develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                                                  |
-| Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N, see [Recording](docs/recording.md)                                                 |
-| Evaluation           | not yet, see [Open questions](docs/implementation.md#open-questions)                                                                         |
-| Domain randomization | not yet                                                                                                                                      |
-| Reward               | none                                                                                                                                         |
+| Item                 | Decision                                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, the [stand task](docs/stand.md), and the [rack task](docs/rack.md) that stands a tile up and puts it in the rack |
+| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`) or Newton MuJoCo-Warp (`physics=newton_mjwarp`) as the physics engine                                                        |
+| Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                                                       |
+| Isaac Lab            | stays at develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                                                                                        |
+| Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N, see [Recording](docs/recording.md)                                                                                       |
+| Evaluation           | not yet, see [Open questions](docs/implementation.md#open-questions)                                                                                                               |
+| Domain randomization | not yet                                                                                                                                                                            |
+| Reward               | none                                                                                                                                                                               |
 
 ## Documents
 
@@ -140,6 +142,7 @@ process.
 | [Scripted policy](docs/scripted_policy.md)                    | how demonstrations are planned, hover perturbations (DART), and the servos' sag under gravity with its feedforward compensation |
 | [Tray task](docs/tray.md)                                     | the pick and place, tilted grasps, corrective demonstrations (detour), DAgger in simulation, acceptance and limitations         |
 | [Stand task](docs/stand.md)                                   | the stand point, laying flat and regrasping, tipping up and letting go, acceptance and limitations                              |
+| [Rack task](docs/rack.md)                                     | the 7-slot rack and where it stands, the seated check, the sub-task starting at the stand point, the scripted policy's design   |
 | [Recording](docs/recording.md)                                | recording from HDF5 to LeRobot, the public datasets, GPU memory and disk measurements                                           |
 | [Code structure and parameter sources](docs/design.md)        | design principles, file layout, where every parameter comes from, Isaac Lab conventions, Python environments                    |
 | [Implementation order and acceptance](docs/implementation.md) | the 53 stages and their checks, acceptance results on Newton and PhysX, open questions                                          |

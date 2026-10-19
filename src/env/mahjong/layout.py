@@ -345,3 +345,32 @@ def read_stand(assets_dir: Path = MAHJONG_ASSETS_DIR) -> StandSpot:
         keep_out=tuple(tuple(p) for p in data["keep_out_m"]),
         held_center_in_gripper=tuple(data["held_center_in_gripper_m"]),
     )
+
+
+@dataclass(frozen=True)
+class RackSpot:
+    """How the arm takes a tile standing at the stand spot from above and
+    puts it in the rack, and the room its motions there keep, as
+    src/env/mahjong/tools/check_rack.py measures it into rack.json."""
+
+    held_center_in_gripper: Vec3
+    """Where the rack's top grasp holds a tile's center, in the gripper
+    body's frame [m]."""
+    keep_out: tuple[Vec2, ...]
+    """The outline, in the scene's frame, of where a tile let go on its way
+    into the rack, or seated in it, is not dropped: the rack's footprint
+    grown by a tile's height and a margin, short of the pad [m]."""
+    released_rad: float
+    """How far the jaws have to be open for a seated tile still between
+    them to be let go [rad]: across the tile's 17 mm thickness, as far
+    past closed on it as the tray task's 0.12 is across its 22 mm width."""
+
+
+@cache
+def read_rack(assets_dir: Path = MAHJONG_ASSETS_DIR) -> RackSpot:
+    data = json.loads((assets_dir / "rack.json").read_text())
+    return RackSpot(
+        held_center_in_gripper=tuple(data["held_center_in_gripper_m"]),
+        keep_out=tuple(tuple(p) for p in data["keep_out_m"]),
+        released_rad=data["released_rad"],
+    )
