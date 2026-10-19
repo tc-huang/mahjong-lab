@@ -139,6 +139,64 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 - **剩下的問題是找牌：** 3 次失敗都沒走向二筒。第一次的 3 回合裡失敗 2 次，第二次 10 回合只失敗 1 次，回合數太少，看不出是不是和二筒的位置有關。
 - 沒有逐回合確認牌在槽裡是否完全放平；結束畫面上牌都在槽內。
 
+## 重現
+
+程式碼用 tag `mahjong-tray07-nodr-2026-10-19`（或之後的 main）；從錄製到實機，用到的程式都和錄這份資料的 `3628025` 相同。資料集和模型都公開在 Hub，只想重現評估或實機，可以從第 3、4 步開始。指令都在 repository 根目錄執行；vast.ai 的用法、金鑰與主機檢查見 [`vast`](../../vast/README_zh_hant.md)。
+
+1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `vast/eval_tray.sh` 開頭從 `skypilot/isaaclab/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
+
+   ```bash
+   uv run python vast/vast_train.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \
+     --task outputs/vast/lab_community.yaml --run vast/record_tray.sh \
+     --community --gpus "RTX 6000Ada" --max-dph 0.8 --disk 200 --min-driver 580.95 \
+     --max-hours 6 --label tray-rec --secret HF_TOKEN=HF_TOKEN_REC \
+     --env ACCEPT_EULA=Y --env HUB_DATASET=<user>/mahjong_v1_tray07_twos_vary_nodr \
+     --env "CMD=--task tray --faces twos --detour --vary --start-still --episodes 1000 --chunk 25 --seed 400 --envs 16 --parallel 2 --start-offset-deg 5 --skip-frames 10 --root dataset/mahjong_v1_vary_nodr" \
+     --yes
+   ```
+
+2. **訓練**（約 6 小時，約 $9）：community 的 RTX PRO 6000（96 GB）。主機上沒有能讀 gated 模型的 token，先用 `--hold` 租好，把本機 Hub 快取裡的 PaliGemma tokenizer（`models--google--paligemma-3b-pt-224`）放進主機的 `~/.cache/huggingface/hub`，再 `--resume` 開始；也先看 `nvidia-smi` 的功率上限，300 W 的主機一步要 1.1 s（這兩步在本機的 `outputs/vast/vary_nodr_train/auto_launch.sh`，不在版控）：
+
+   ```bash
+   uv run python vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 \
+     --community --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.6 --disk 300 --ram 64 --cpus 8 \
+     --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_MODEL \
+     --label vary-nodr-train --max-hours 8 \
+     --env DATASET=mahjong_v1_tray07_twos_vary_nodr --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos_vary_nodr \
+     --env BASE_REPO=lerobot/pi05_base --env BASE_REVISION=main \
+     --env CROP_SIDE_CAM=0 --env AMP=bf16 --env GLOBAL_QUANTILES=1 --env SPLIT_FRONT_CAM=1 \
+     --env HUB_REPO=<user>/pi05_mahjong_v1_tray07_twos_vary_nodr \
+     --env TRAIN_ARGS="--steps=30000 --batch_size=12 --policy.scheduler_decay_steps=30000 --save_freq=5000 --log_freq=200 --policy.freeze_vision_encoder=false --policy.gradient_checkpointing=false --wandb.enable=false" \
+     --hold --yes
+   # tokenizer into the host's Hub cache, then:
+   uv run python vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 <the same arguments> --resume
+   uv run python vast/vast_train.py --state train finish --repo <user>/pi05_mahjong_v1_tray07_twos_vary_nodr
+   ```
+
+3. **模擬評估**（約 40 分鐘，約 $0.5）：同樣的 84 個擺法，結果應在 57/84 附近；pi0.5 的取樣是隨機的，同一個模型兩次評估可以差 3 到 4 回合。
+
+   ```bash
+   REPO=tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr REV=step-030000 NAME=pi05_vary_nodr_30k \
+     GPUS="RTX PRO 5000" MAX_DPH=0.9 MAX_HOURS=2 MACHINE=<machine id> \
+     SERVE_ARGS="--settle-steps 10" vast/eval_tray.sh
+   ```
+
+4. **實機**：SO-100 follower，相機與手臂的校正見 [實機](real_robot_zh_hant.md)。模型先下載到本機（`HF_HUB_DISABLE_XET=1` 時斷線可以續傳），再以同步推論、每 10 步重新規劃執行：
+
+   ```bash
+   HF_HUB_OFFLINE=1 OPENCV_OPENCL_RUNTIME=disabled uv run scripts/real/rollout_sim_lens.py \
+     --lens front_cam=<side_cam intrinsics.json> --lens gripper_cam=<gripper_cam intrinsics.json>,rotate180 \
+     --inference.type=sync --policy.n_action_steps=10 --sim-start \
+     --policy.path=outputs/hub/pi05_mahjong_v1_tray07_twos_vary_nodr/step-030000 \
+     --policy.compile_model=false --policy.dtype=bfloat16 \
+     --robot.type=so100_follower --robot.port=<port> --robot.id=so100_sim \
+     --robot.use_degrees=true --robot.max_relative_target=15 \
+     --robot.cameras='{front_cam: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30}, gripper_cam: {type: opencv, index_or_path: 1, width: 640, height: 480, fps: 30, rotation: 180}}' \
+     --strategy.type=episodic --task="Pick up the Two Dots tile and place it in the tray." \
+     --dataset.repo_id=local/rollout_tray07_vary_nodr --dataset.root=<output dir> --dataset.push_to_hub=false \
+     --dataset.num_episodes=10 --dataset.episode_time_s=45 --dataset.reset_time_s=25
+   ```
+
 ## vast 的修改
 
 這一輪遇到的主機問題，都改成租機器時自動處理：
