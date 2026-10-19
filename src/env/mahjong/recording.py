@@ -1,4 +1,4 @@
-"""What a recorded reach or tray episode holds, in the HDF5 layout of Isaac
+"""What a recorded reach, tray or stand episode holds, in the HDF5 layout of Isaac
 Lab's recorders, and what its file's env_args say: the format
 src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
 
@@ -18,8 +18,9 @@ gripper's x as the pick planned it, plan/hover [m], plan/approach_speed
 base stood off where layout.json puts it, and plan/cam_shift (3,) [m] and
 plan/cam_turn (3,) [rad], how far front_cam stood off the scene's pose
 (tasks.tray.mdp.move_front_cam), zeros where it stays, and plan/tray_shift
-(3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's.
-Its success attribute is the task's success termination. Successful
+(3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's;
+a stand episode's plan/ has the first pick's of these, grasp_tilt,
+pick_detour, grasp_x, hover and approach_speed. Its success attribute is the task's success termination. Successful
 episodes go to the file, the others beside it, to <name>_failed.hdf5.
 """
 
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
     from env.mahjong.scripted.reach_policy import ReachPolicy
+    from env.mahjong.scripted.stand_policy import StandPolicy
     from env.mahjong.scripted.tray_policy import TrayPolicy
 
 
@@ -207,6 +209,40 @@ def record_tray_plans(
             "cam_turn": cam_turn,
             "tray_shift": tray_shifts,
             "tray_yaw": tray_yaws,
+        },
+        env_ids,
+    )
+
+
+def record_stand_plans(
+    env: ManagerBasedRLEnv, policy: StandPolicy, env_ids: list[int]
+) -> None:
+    """Add how the stand policy's first pick off the pad goes in env_ids'
+    episodes, which have just started, to their episodes, as
+    record_tray_plans names them: how far the fingers lean, how far off the
+    hover the approach goes, zeros for none, and the grasp, hover and speed
+    drawn. An episode stopped before its first pick was planned records
+    zeros."""
+    if not env_ids:
+        return
+    picks = [policy.picks[e] for e in env_ids]
+    rows = np.array(
+        [
+            [p.grasp_tilt, *p.detour, p.grasp_point[0], p.hover, p.speed]
+            if p is not None
+            else np.zeros(8)
+            for p in picks
+        ]
+    )
+    plan = torch.tensor(rows, dtype=torch.float32)
+    env.recorder_manager.add_to_episodes(
+        "plan",
+        {
+            "grasp_tilt": plan[:, :1],
+            "pick_detour": plan[:, 1:5],
+            "grasp_x": plan[:, 5:6],
+            "hover": plan[:, 6:7],
+            "approach_speed": plan[:, 7:],
         },
         env_ids,
     )
