@@ -5,7 +5,8 @@ SkyPilot 0.13 cannot rent from vast.ai (README). This reads the task's
 envs, setup and run from its yaml as they are, by default
 skypilot/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
 as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
-change goes along. The yaml's secrets come from the shell, the
+change goes along, with each submodule at the commit it pins, from its
+checkout here. The yaml's secrets come from the shell, the
 repository's .env or, for WANDB_API_KEY, ~/.netrc, as skypilot/launch.sh
 takes them.
 
@@ -188,6 +189,55 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
         f"{o.get('geolocation')}, listed "
         f"{((o.get('end_date') or 0) - time.time()) / 3600:.0f} h more"
     )
+
+
+def code_archive(commit: str) -> bytes:
+    """A tar of commit's files, each submodule's at the commit it pins
+    taken from the submodule's checkout here: git archive leaves a
+    submodule's directory empty, and the project depends on one as an
+    editable path, so uv sync would fail on the instance."""
+    archive = subprocess.run(
+        ["git", "-C", str(REPO), "archive", "--format=tar", commit],
+        check=True,
+        capture_output=True,
+    ).stdout
+    tree = subprocess.run(
+        ["git", "-C", str(REPO), "ls-tree", "-r", commit],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    pinned = [
+        (path, sha)
+        for _, kind, sha, path in (line.split(None, 3) for line in tree.splitlines())
+        if kind == "commit"
+    ]
+    if not pinned:
+        return archive
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as dst:
+        parts = [archive]
+        for path, sha in pinned:
+            sub = subprocess.run(
+                ["git", "-C", str(REPO / path), "archive", "--format=tar",
+                 f"--prefix={path}/", sha],
+                check=False,
+                capture_output=True,
+            )  # fmt: skip
+            if sub.returncode:
+                sys.exit(
+                    f"{path} at {sha[:7]} is not checked out here: "
+                    "git submodule update --init"
+                )
+            parts.append(sub.stdout)
+        for part in parts:
+            with tarfile.open(fileobj=io.BytesIO(part)) as src:
+                for member in src:
+                    dst.addfile(
+                        member, src.extractfile(member) if member.isfile() else None
+                    )
+    print("with submodules:", " ".join(f"{p}@{s[:7]}" for p, s in pinned))
+    return out.getvalue()
 
 
 def with_upstream(archive: bytes) -> bytes:
@@ -486,12 +536,7 @@ def launch(args) -> None:
         args.run,
         dict(e.split("=", 1) for e in args.secret),
     )
-    archive = subprocess.run(
-        ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],
-        check=True,
-        capture_output=True,
-    ).stdout
-    archive = with_upstream(archive)
+    archive = with_upstream(code_archive(args.commit))
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")
