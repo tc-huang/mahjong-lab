@@ -85,7 +85,7 @@ from env.mahjong.scripted.tray_policy import (
     PLACE_DETOUR_P,
     PLACE_PUSHES,
     Moves,
-    TrayPolicy,
+    detour,
     hold,
 )
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
@@ -226,40 +226,56 @@ class RackPolicy(StandPolicy):
         first, as the StandRack tasks do. detour, vary, start_still_steps:
         as the tray policy's. rack: the groove, by default where
         layout.json puts the rack."""
-        super().__init__(layout, spot_from_pan, num_envs, coulomb)
+        super().__init__(
+            layout, spot_from_pan, num_envs, coulomb, detour, vary, start_still_steps
+        )
         self.standing = standing
-        self.detours = detour
-        self.vary = vary
-        self.start_still_steps = start_still_steps
         self.groove = groove(layout) if rack is None else rack
         self.rack_held = held_center(layout, self.kinematics, FIXED_JAW_GAP)
         """Where the rack grasp holds the tile planned without variation;
         rack.json records it for the env to judge the tile in the hand."""
         self.draws: list[RackDraws] = [RackDraws() for _ in range(num_envs)]
-        # TrayPolicy.push_path's checks: the arm's colliders clear of the
-        # board, as BoardClear's, beside the pad.
-        self.clear = self.board_clear
-
-    # The tray policy's detours: off a hover and back through it.
-    push_path = TrayPolicy.push_path
-    detour = TrayPolicy.detour
 
     def episode(
         self, env_index: int, rng: np.random.Generator, state: State
     ) -> Generator[Moves, State, None]:
-        """The episode's segments: the stand policy's first unless the tile
-        starts standing, then the rack's."""
-        draws = self.draws[env_index] = RackDraws()
-        still = self.start_still_steps
+        """The episode's segments: the rack's from the tile standing, or the
+        stand policy's first, which hand on to the rack's in after_stand."""
+        self.draws[env_index] = RackDraws()
         if not self.standing:
-            raise NotImplementedError("the stand policy cannot yet hand on its tile")
+            yield from super().episode(env_index, rng, state)
+            return
+        start = state.q.copy()
+        yield from self.racking(env_index, rng, state, start, self.start_still_steps)
+
+    def after_stand(
+        self, env_index: int, rng: np.random.Generator, state: State, goal: np.ndarray
+    ) -> Generator[Moves, State, None]:
+        """Let go of the tipped-up tile and turn clear of it as the stand
+        policy does, then take it into the rack from there: the way over to
+        it gives the tile the time to rock onto its end."""
+        cleared = self.cleared(goal)
+        state = yield self.leave(goal, Moves.join([("cleared", hold(cleared, 0))]))
+        yield from self.racking(env_index, rng, state, self.goal[env_index].copy(), 0)
+
+    def racking(
+        self,
+        env_index: int,
+        rng: np.random.Generator,
+        state: State,
+        start: np.ndarray,
+        still: int,
+    ) -> Generator[Moves, State, None]:
+        """The rack's segments, from the arm's goal start, holding it still
+        steps first: the pick of the standing tile, then the place."""
+        draws = self.draws[env_index]
         sub = rng.spawn(1)[0] if self.vary else None
         detours = rng.spawn(1)[0] if self.detours else None
         if sub is not None:
             draws.hover = float(sub.uniform(*PICK_HOVER_RANGE))
             draws.approach_speed = float(sub.uniform(*APPROACH_SPEED_RANGE))
             draws.fixed_jaw_gap = float(sub.uniform(*FIXED_JAW_GAP_RANGE))
-        moves = self.pick_standing(rng, detours, draws, state, still)
+        moves = self.pick_standing(rng, detours, draws, state, start, still)
         if moves is None:
             return self.stop(env_index, "no grasp of the standing tile")
         state = yield moves
@@ -277,17 +293,18 @@ class RackPolicy(StandPolicy):
         detours: np.random.Generator | None,
         draws: RackDraws,
         state: State,
+        from_q: np.ndarray,
         still: int,
     ) -> Moves | None:
-        """From state.q: approach the hover over the standing tile, come
-        down, close and lift; None if no grasp's line holds."""
+        """From the goal from_q: approach the hover over the standing tile,
+        come down, close and lift; None if no grasp's line holds."""
         held = held_center(self.layout, self.kinematics, draws.fixed_jaw_gap)
         face = state.tile_rot[:, 2]
         # The gripper's x, the way the moving jaw opens, away from the face:
         # the fixed jaw, on the gripper's -x side of the tile, on the face.
         yaw = yaw_of(-face)
         rotation = top_down(yaw)[0]
-        start = state.q.copy()
+        start = from_q.copy()
         start[-1] = GRIPPER_OPEN
         steps = math.ceil(round(max(draws.hover, PICK_HOVER) / LINE_STEP, 6))
         length = steps * LINE_STEP
@@ -309,7 +326,9 @@ class RackPolicy(StandPolicy):
         goal, descent = down[0], down
         if detours is not None:
             across = np.array([math.cos(yaw), math.sin(yaw), 0.0])
-            out = self.detour(  # type: ignore[misc]
+            out = detour(
+                self.kinematics,
+                self.board_clear,
                 detours,
                 PICK_DETOUR_P,
                 PICK_PUSHES,
@@ -322,14 +341,14 @@ class RackPolicy(StandPolicy):
             if out is not None:
                 path, draws.pick_detour = out
                 goal, descent = path[-1], np.concatenate([path[::-1], down[1:]])
-        approach = self.free(state.q, goal, GRIPPER_OPEN)
+        approach = self.free(from_q, goal, GRIPPER_OPEN)
         descend = self.straight(descent, GRIPPER_OPEN, draws.approach_speed)
         close = hold(np.r_[down[-1, :-1], GRIPPER_OPEN], CLOSE_S, GRIPPER_CLOSED)
         rise = self.straight(lift, GRIPPER_CLOSED)
         risen = hold(np.r_[lift[-1, :-1], GRIPPER_CLOSED], LIFTED_S)
         parts: list[tuple[str | None, Moves]] = []
         if still:
-            parts.append(("start", hold(state.q, still / CONTROL_HZ)))
+            parts.append(("start", hold(from_q, still / CONTROL_HZ)))
         if self.vary:
             parts += [
                 (
@@ -421,7 +440,9 @@ class RackPolicy(StandPolicy):
         """The place's moves along the lines planned."""
         hover, lowering = down[0], down
         if detours is not None:
-            out = self.detour(  # type: ignore[misc]
+            out = detour(
+                self.kinematics,
+                self.board_clear,
                 detours,
                 PLACE_DETOUR_P,
                 PLACE_PUSHES,
