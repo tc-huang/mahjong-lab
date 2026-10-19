@@ -10,9 +10,22 @@ The cameras are left out, as the policy reads the env's state, not images.
 Prints how the episodes ended and how long the successful ones took; how
 each successful tile stood, a step before its episode ended: its tilt, its
 face's turn from the pan axis, its center's offset from the spot and its
-height against standing on its end; and the solver's peak use against
-njmax and nconmax, which only MuJoCo-Warp has. Exits with 1 if an episode
-did not succeed or a buffer would have overflowed.
+height against standing on its end; the longest each episode holds its
+goals still, and in which part; and the solver's peak use against njmax
+and nconmax, which only MuJoCo-Warp has. Exits with 1 if an episode did not
+succeed, held still longer than LIMIT_STEPS or a buffer would have
+overflowed.
+
+--detour approaches the first pick off its hover at times and comes back
+through it, --vary draws the first pick's grasp, hover and speed and never
+stops between moves, and --start-still-steps holds the arm still that long
+before the first move, as record.py --task stand's --detour, --vary and
+--start-still do (scripted.stand_policy).
+
+Still is src/data/hover_dwell.py's, which checks a recorded dataset: no
+goal, the gripper's included, changes by STILL_DEG between two steps, the
+dataset's arm joints in degrees; the start's hold and the run that reaches
+the episode's end, where the stood tile waits out its dwell, are left out.
 """
 
 import argparse
@@ -29,6 +42,12 @@ from env.mahjong.tasks.stand.config.so101 import TASKS, task_id
 from env.mahjong.tasks.stand.spec import stand_spec
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 
+STILL_DEG = 1e-4
+"""hover_dwell.py's: the most a goal changes [deg] over a step it holds."""
+LIMIT_STEPS = 10
+"""hover_dwell.py's LIMIT_FRAMES: the longest hold, the actions a learned
+policy runs between two predictions."""
+
 
 @dataclass
 class Result:
@@ -40,6 +59,8 @@ class Result:
     height against standing [m]."""
     failures: list[str] = field(default_factory=list)
     """What each failed episode was doing as it ended."""
+    stills: list[tuple[int, str]] = field(default_factory=list)
+    """Each episode's longest hold [steps] and the part it began in."""
     solver: SolverUse | None = None
     wall: float = 0.0
 
@@ -69,6 +90,22 @@ def stance(env, layout, spot: np.ndarray) -> np.ndarray:
     return np.column_stack([tilt, turn, offset, height])
 
 
+def longest_still(goals: np.ndarray, skip: int = 0) -> tuple[int, int]:
+    """Of an episode's goals, (steps, joints) [rad], from step skip on: the
+    most steps in a row over which no goal changes, but for the run that
+    reaches the end, and the step it starts at, as hover_dwell.py's
+    longest_hold judges a dataset's actions; (0, skip) for none."""
+    still = np.abs(np.diff(np.degrees(goals[skip:]), axis=0)).max(axis=1) < STILL_DEG
+    if still.any() and still[-1]:
+        still = still[: len(still) - int(np.argmin(still[::-1]))]
+    longest, at, run = 0, skip, 0
+    for i, s in enumerate(still):
+        run = run + 1 if s else 0
+        if run > longest:
+            longest, at = run, skip + i - run + 1
+    return longest, at
+
+
 def run(
     envs: int,
     episodes: int,
@@ -79,6 +116,9 @@ def run(
     faces: str | None,
     start_offset_deg: float,
     target_radius: float | None = None,
+    detour: bool = False,
+    vary: bool = False,
+    start_still_steps: int = 0,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -96,23 +136,32 @@ def run(
         seed=seed,
         cameras=False,
         start_offset_deg=start_offset_deg,
+        vary=vary,
     )
     cfg.target_radius_m = target_radius
     env = ManagerBasedRLEnv(cfg)
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout)
+        policy = make_policy(env, layout, detour, vary, start_still_steps)
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         before = stance(env, layout, spot)
         phases = [policy.phase(e) for e in range(envs)]
+        sent: list[list[np.ndarray]] = [[] for _ in range(envs)]
+        parts: list[list[str]] = [[] for _ in range(envs)]
         for step in rollout(env, layout, policy):
             solver.update()
             steps += 1
+            assert step.goals is not None
+            for e in range(envs):
+                sent[e].append(step.goals[e])
+                parts[e].append(phases[e])
             for e in step.ended:
                 if left[e]:
+                    held, at = longest_still(np.array(sent[e]), start_still_steps)
+                    result.stills.append((held, parts[e][at]))
                     ended = outcome(env, e)
                     result.ended[ended] += 1
                     if ended == "success":
@@ -130,6 +179,7 @@ def run(
                         )
                     left[e] -= 1
                 steps[e] = 0
+                sent[e], parts[e] = [], []
             if not left.any():
                 break
             before = stance(env, layout, spot)
@@ -169,6 +219,22 @@ def main() -> None:
         default=TASKS[0][1],
         help="the face set, which picks the stand task",
     )
+    parser.add_argument(
+        "--detour",
+        action="store_true",
+        help="approach the first pick off its hover at times, back through it",
+    )
+    parser.add_argument(
+        "--vary",
+        action="store_true",
+        help="draw the first pick's grasp, hover and speed; never stop between moves",
+    )
+    parser.add_argument(
+        "--start-still-steps",
+        type=int,
+        default=0,
+        help="hold the arm still this many steps before the first move",
+    )
     args = parser.parse_args()
     (num_tiles,) = [n for n, f in TASKS if f == args.faces]
     # Inside the session: under PhysX, Kit ends the process as it closes.
@@ -183,6 +249,9 @@ def main() -> None:
             args.faces,
             args.start_offset_deg,
             args.target_radius,
+            args.detour,
+            args.vary,
+            args.start_still_steps,
         )
         ok = report(r, args, num_tiles)
     sys.exit(0 if ok else 1)
@@ -198,6 +267,17 @@ def report(r: Result, args, num_tiles: int) -> bool:
     print(f"face turn deg: {spread(stood[:, 1])}")
     print(f"offset mm: {spread(stood[:, 2], 1000)}")
     print(f"height mm: {spread(stood[:, 3], 1000, 2)}")
+    held = [h for h, _ in r.stills]
+    if held:
+        longest = max(r.stills)
+        where = Counter(part for h, part in r.stills if h == longest[0])
+        print(
+            f"longest still steps: median {np.median(held):.0f}, max {longest[0]}"
+            f" (in {', '.join(f'{p} {n}' for p, n in sorted(where.items()))})"
+        )
+    still = all(h <= LIMIT_STEPS for h in held)
+    if not still:
+        print(f"held still longer than {LIMIT_STEPS} steps")
     used = r.solver
     if used is not None and used.constraints is not None:
         print(f"peak constraints {used.constraints}, contacts {used.contacts:.1f}")
@@ -206,8 +286,8 @@ def report(r: Result, args, num_tiles: int) -> bool:
     print(f"wall s: {r.wall:.0f}")
     ok = r.ended.get("success", 0) == args.envs * args.episodes
     within = used is None or used.within
-    print("ok" if ok and within else "FAIL", flush=True)
-    return ok and within
+    print("ok" if ok and within and still else "FAIL", flush=True)
+    return ok and within and still
 
 
 if __name__ == "__main__":
