@@ -37,6 +37,7 @@ class lay_out(stand_lay_out):
 
     def make_spec(self, env: ManagerBasedRLEnv) -> RackSpec:  # type: ignore[override]
         spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, env.cfg.start_standing)
+        spec = replace(spec, grasp_spread_m=env.cfg.grasp_spread_m)
         if env.cfg.target_radius_m is not None:
             spec = replace(spec, target_radius_m=env.cfg.target_radius_m)
         return spec

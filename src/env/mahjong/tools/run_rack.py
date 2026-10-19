@@ -134,6 +134,7 @@ def run(args) -> Result:
         seed=args.seed,
         cameras=False,
         start_offset_deg=args.start_offset_deg,
+        vary=args.vary,
     )
     env = ManagerBasedRLEnv(cfg)
     result = Result()
