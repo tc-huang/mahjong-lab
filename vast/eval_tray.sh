@@ -25,7 +25,8 @@
 # ("MIN MOST": stop once at least MIN episodes ended with at most MOST
 # successes), KEEP=1 (keep the instance at the end, its watchdog stopping
 # rather than destroying it, and bring home only the logs, not lerobot/ or
-# videos/, for what is to run there next), DISK (150 GB), ATTACH=1
+# videos/, for what is to run there next), DISK (150 GB), RAM (64 GB),
+# ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
 # Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
 set -uo pipefail
@@ -43,6 +44,7 @@ EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
+RAM=${RAM:-64}
 OUT=$R/outputs/vast
 TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
@@ -86,12 +88,12 @@ if [ -z "$ATTACH" ]; then
     OFFER=$(cd "$R" && uv run -q python -c "
 import importlib.util
 s = importlib.util.spec_from_file_location('v', 'vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
-print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
+print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, ram_gb=$RAM, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
     [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
   fi
   OFFER=${OFFER:?an offer id or a machine id}
   say "renting offer $OFFER ($GPUS) for $REPO@$REV"
-  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" \
+  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" --ram "$RAM" \
     --min-driver 580.95 --offer "$OFFER" --label tray-eval --max-hours "$MAX_HOURS" \
     --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" --hold --yes ||
     { say "launch failed"; exit 1; }
