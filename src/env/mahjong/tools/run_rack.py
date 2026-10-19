@@ -174,9 +174,10 @@ def run(args) -> Result:
                     ended = outcome(env, e)
                     result.ended[ended] += 1
                     result.still.append(longest_still(goals[e], still))
-                    if held[e]:
-                        result.held_rad.append(float(np.median(held[e])))
                     if ended == "success":
+                        # Only a racked tile's last lift was the rack's.
+                        if held[e]:
+                            result.held_rad.append(float(np.median(held[e])))
                         result.seconds.append(steps[e] / CONTROL_HZ)
                         result.seats.append(before[e])
                     else:
