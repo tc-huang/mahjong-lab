@@ -61,10 +61,10 @@ TRAY_HELD_RAD = 0.098
 RACK_HELD_RAD = -0.016
 """Where the rack grasp's jaws stop on a tile held across its thickness:
 tools/run_rack on Newton, 2026-10-20, -0.018 to -0.016 over 16 episodes."""
-STILL_STEPS = 9
-"""The most steps a plan may hold still outside gripper motion: the tray
-policy's best demonstrations hold no longer, under the 10 steps a learned
-policy runs between replans."""
+STILL_STEPS = 10
+"""The most steps a plan may hold still outside gripper motion:
+src/data/hover_dwell.py's LIMIT_FRAMES, which the tray task's best
+recordings passed, the 10 steps a learned policy runs between replans."""
 TOLERANCE = 1e-6
 MODES = {"plain": (False, False), "detour": (True, False), "vary": (False, True)}
 

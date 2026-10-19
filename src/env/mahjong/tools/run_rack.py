@@ -14,7 +14,7 @@ frame as v0's Rack.seat measures it: its height and lean against seated,
 its face's turn and its gap to the stop; the gripper joint's reading while
 the jaws held the tile, against rack.json's released_rad; the longest
 stretch of goals held still outside the jaws' motion, the start's still
-steps and the episode's end left out, against the tray policy's 9; and the
+steps and the episode's end left out, against STILL_STEPS; and the
 solver's peak use, which only MuJoCo-Warp has. Exits with 1 if an episode
 did not succeed, a stretch ran longer or a buffer would have overflowed.
 """
@@ -32,10 +32,12 @@ from env.mahjong.tasks.rack.config.so101 import TASKS, task_id
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 
-STILL_STEPS = 9
-"""The most steps the goals may hold still outside the jaws' motion: the
-tray policy's best demonstrations hold no longer, under the 10 steps a
-learned policy runs between replans."""
+STILL_STEPS = 10
+"""The most steps a varying policy's goals may hold still outside the
+jaws' motion: src/data/hover_dwell.py's LIMIT_FRAMES, which the tray
+task's best recordings passed, the 10 steps a learned policy runs
+between replans. A plain policy keeps the stand policy's wait for the
+tile to rock onto its end, and is not held to it."""
 STILL_RAD = 1e-4
 """A step's largest joint change under which the goals count as still."""
 START_STILL_STEPS = 10
@@ -151,6 +153,7 @@ def run(args) -> Result:
         steps = np.zeros(args.envs, dtype=int)
         goals: list[list[np.ndarray]] = [[] for _ in range(args.envs)]
         held: list[list[float]] = [[] for _ in range(args.envs)]
+        lifted = np.zeros(args.envs, dtype=bool)
         before = seats(env, layout)
         phases = [policy.phase(e) for e in range(args.envs)]
         for step in rollout(env, layout, policy):
@@ -159,8 +162,13 @@ def run(args) -> Result:
             q = joint_positions(env, list(range(args.envs)))
             for e in range(args.envs):
                 goals[e].append(policy.goal[e].copy())
+                # The last lift's: a StandRack episode lifts the tile off
+                # the pad, across its width, before the rack's lift.
                 if phases[e] == "lifted":
+                    if not lifted[e]:
+                        held[e] = []
                     held[e].append(float(q[e, -1]))
+                lifted[e] = phases[e] == "lifted"
             for e in step.ended:
                 if left[e]:
                     ended = outcome(env, e)
@@ -184,7 +192,7 @@ def run(args) -> Result:
                         )
                     left[e] -= 1
                 steps[e] = 0
-                goals[e], held[e] = [], []
+                goals[e], held[e], lifted[e] = [], [], False
             if not left.any():
                 break
             before = seats(env, layout)
@@ -231,7 +239,7 @@ def report(r: Result, args) -> bool:
         print(f"failed: {failure}")
     print(f"wall s: {r.wall:.0f}")
     ok = r.ended.get("success", 0) == args.envs * args.episodes
-    ok &= longest <= STILL_STEPS
+    ok &= longest <= STILL_STEPS or not args.vary
     ok &= all(h < released for h in r.held_rad)
     within = used is None or used.within
     print("ok" if ok and within else "FAIL", flush=True)
