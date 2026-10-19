@@ -53,13 +53,13 @@ The tray policy's demonstrations that trained its best learned policy
 (experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md) took four
 options, which this policy takes too, all off by default, where it plans
 as it did before them. A varying policy never stops between moves: within
-a segment each move starts while the one before it ends (Moves.blend),
-and the arm turns clear of the tile as soon as the jaws have parted, not
-SETTLE_S later; a learned policy replanning every 10 steps hovered where
-the tray's demonstrations had stopped. No pose is held for more than 9
-steps: segments end in holds of LIFTED_S at most, as the next is planned
-from the env's state, and the closed jaws still grip GRIP_S, 6 steps,
-before they lift; lifted at once, as the tray policy's are, tiles slipped
+a segment each move starts while the one before it ends (Moves.blend);
+a learned policy replanning every 10 steps hovered where the tray's
+demonstrations had stopped. No pose is held for more than 9 steps:
+segments end in holds of LIFTED_S at most, as the next is planned from
+the env's state, the parted jaws wait VARY_SETTLE_S, not SETTLE_S, for
+the tile to rock onto its end, and the closed jaws still grip GRIP_S, 6
+steps, before they lift; lifted at once, as the tray policy's are, tiles slipped
 in the jaws on Newton and the set-downs after them failed. Where the stand
 grasp takes the tile off the pad, the episode's first pick, it draws per
 pick, as the tray policy's does, how far from the fixed jaw the tile lies
@@ -163,9 +163,13 @@ RELEASE_S = 0.6
 SETTLE_S = 0.5
 """How long the parted jaws hold still while the tile rocks back onto its
 end: on Newton it stood within 4 to 10 degrees of upright as the jaws
-finished parting. A varying policy does not wait: the turn to the zero
-pose takes the fingers out and up, away from the tile rocking toward the
-arm."""
+finished parting."""
+VARY_SETTLE_S = 0.3
+"""How long a varying policy's parted jaws hold still, the longest hold
+under the 10 steps a learned policy runs between predictions. Turning to
+the zero pose as soon as the jaws had parted, the fingers going out and
+up as the tile rocked back toward the arm, left 1 tile of 64 lying flat
+on Newton; 0.3 s later it stood."""
 LET_GO_S = 0.3
 """The tray policy's RELEASE_S: how long the jaws take to open on a tile set
 down flat."""
@@ -874,17 +878,17 @@ class StandPolicy:
 
     def leave(self, goal: np.ndarray, then: Moves) -> Moves:
         """From goal, the tile tipped up in the jaws, part them, wait for
-        the tile to rock onto its end unless varying, and turn to the zero
-        pose, cleared(goal), the fingers going out and up over the tile;
-        then then, which starts there, its parts named as they are."""
+        the tile to rock onto its end, and turn to the zero pose,
+        cleared(goal), the fingers going out and up over the tile; then
+        then, which starts there, its parts named as they are."""
         held = np.r_[goal[:-1], GRIPPER_CLOSED]
         parted = np.r_[goal[:-1], GRIPPER_RELEASE]
-        settle = [] if self.vary else [("settle", hold(parted, SETTLE_S))]
+        settle = VARY_SETTLE_S if self.vary else SETTLE_S
         to_zero = self.free(parted, self.cleared(goal), GRIPPER_RELEASE)
         return Moves.join(
             [
                 ("release", hold(held, RELEASE_S, GRIPPER_RELEASE)),
-                *settle,
+                ("settle", hold(parted, settle)),
                 *self.blended(("to zero", to_zero), (None, then)),
             ]
         )
