@@ -22,6 +22,10 @@ export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
 export PYTHONPATH=~/sky_workdir/src
 cd ~/sky_workdir || exit 1
 readonly PY=~/IsaacLab/.venv/bin/python
+# lab.yaml's setup puts uv in ~/.local/bin, where a base image may have it
+# elsewhere already.
+UV="$(command -v uv || echo ~/.local/bin/uv)"
+readonly UV
 readonly ACCEPT_MIN=125
 
 # PhysX tensors warns about every prim that is not a rigid body.
@@ -29,10 +33,25 @@ quiet() {
   grep --line-buffered -v 'Failed to find rigid body at'
 }
 
-# The acceptance takes the policy's flags from CMD: --detour or --perturb.
+# The acceptance takes the policy's flags from CMD: --detour or --perturb,
+# --vary, the arm's, front_cam's and tray's moves, and --start-still, as many steps
+# as --skip-frames; front_cam moving, it keeps a frame per environment in
+# ~/acceptance_frames.npz to look at.
 mode=()
 [[ " ${CMD} " == *" --detour "* ]] && mode=(--detour)
 [[ " ${CMD} " == *" --perturb "* ]] && mode=(--perturb)
+[[ " ${CMD} " == *" --vary "* ]] && mode+=(--vary)
+for flag in --arm-shift-mm --arm-turn-deg --cam-shift-mm --cam-turn-deg \
+  --tray-shift-mm --tray-turn-deg; do
+  value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
+  [[ -n "${value}" ]] && mode+=("${flag}" "${value}")
+done
+if [[ " ${CMD} " == *" --start-still "* ]]; then
+  mode+=(--start-still-steps "$(sed -nE 's/.*--skip-frames ([^ ]+).*/\1/p' <<<"${CMD}")")
+fi
+if [[ " ${CMD} " == *" --cam-"* ]]; then
+  mode+=(--frames-out ~/acceptance_frames.npz)
+fi
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
   "${PY}" -m env.mahjong.tools.run_tray --faces twos --envs 16 --episodes 8 \
@@ -53,7 +72,7 @@ root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
 episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
 # A recording begun elsewhere and pushed resumes from the Hub's copy.
 if [[ -n "${HUB_DATASET:-}" && ! -f "${root}/meta/info.json" ]]; then
-  ~/.local/bin/uv run --frozen --no-dev python - "${HUB_DATASET}" "${root}" <<'EOF' || exit 7
+  "${UV}" run --frozen --no-dev python - "${HUB_DATASET}" "${root}" <<'EOF' || exit 7
 import sys
 
 from huggingface_hub import HfApi, snapshot_download
@@ -75,9 +94,9 @@ echo "[rec] record exited ${rc} $(date -u +%T)"
 ((rc == 0)) || exit "${rc}"
 
 echo "[rec] check ${root}"
-~/.local/bin/uv run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
+"${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
   --check || exit 4
-~/.local/bin/uv run --frozen --no-dev python vast/check_dataset.py "${root}" \
+"${UV}" run --frozen --no-dev python vast/check_dataset.py "${root}" \
   "${episodes}" >~/check_dataset.log 2>&1
 rc=$?
 grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
@@ -86,7 +105,7 @@ if [[ -n "${HUB_DATASET:-}" ]]; then
   echo "[rec] push ${root} to ${HUB_DATASET} $(date -u +%T)"
   card=()
   [[ -f ~/card.md ]] && card=(--description_file ~/card.md)
-  ~/.local/bin/uv run --frozen --no-dev python src/data/push_to_hub.py "${root}" \
+  "${UV}" run --frozen --no-dev python src/data/push_to_hub.py "${root}" \
     "${HUB_DATASET}" "${card[@]}" || exit 6
   echo "[rec] pushed $(date -u +%T)"
 fi

@@ -3,8 +3,11 @@ time, batched over environments.
 
 The tiles are those on the pad, the target first, as in the reach task's
 sampling.Episode. Every input is in the scene's frame, the environment's
-origin taken off, as the layout's tray is; the tray is square to its axes. Rotations come as matrices, so no quaternion order is assumed
-here.
+origin taken off, as the layout's tray is. The tray stands where the layout
+puts it, square to the scene's axes, unless each environment's is given,
+tray_pos (envs, 3) and tray_rot (envs, 3, 3), as a moving tray's
+(tasks.tray.pose). Rotations come as matrices, so no quaternion order is
+assumed here.
 """
 
 from dataclasses import dataclass
@@ -45,29 +48,59 @@ class Verdict:
         return self.pushed | self.dropped
 
 
+def tray_pose(
+    tile_pos: torch.Tensor,
+    tray: Tray,
+    tray_pos: torch.Tensor | None,
+    tray_rot: torch.Tensor | None,
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Each environment's tray position, (envs, 3), the layout's if none is
+    given, and its rotation, None for square to the scene."""
+    if tray_pos is None:
+        tray_pos = tile_pos.new_tensor(tray.pose.pos).expand(len(tile_pos), 3)
+    return tray_pos, tray_rot
+
+
 def in_pocket(
-    tile_pos: torch.Tensor, tile_rot: torch.Tensor, tile_size: Vec3, tray: Tray
+    tile_pos: torch.Tensor,
+    tile_rot: torch.Tensor,
+    tile_size: Vec3,
+    tray: Tray,
+    tray_pos: torch.Tensor | None = None,
+    tray_rot: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Whether each tile's four bottom corners lie within the pocket's
     outline, (envs,), from tiles' centers (envs, 3) and rotations
     (envs, 3, 3)."""
+    tray_pos, tray_rot = tray_pose(tile_pos, tray, tray_pos, tray_rot)
     w, h, t = (s / 2 for s in tile_size)
     local = tile_pos.new_tensor([[-w, -h, -t], [w, -h, -t], [w, h, -t], [-w, h, -t]])
     bottom = tile_pos[:, None, :] + torch.einsum("eij,kj->eki", tile_rot, local)
-    offset = bottom[..., :2] - tile_pos.new_tensor(tray.pose.pos[:2])
+    offset3 = bottom - tray_pos[:, None, :]
+    if tray_rot is not None:
+        # Into the tray's frame, where the pocket is square.
+        offset3 = torch.einsum("eji,ekj->eki", tray_rot, offset3)
+    offset = offset3[..., :2]
     half = tile_pos.new_tensor(tray.pocket_size) / 2 + POCKET_SLACK_M
     return (offset.abs() <= half).all(dim=-1).all(dim=-1)
 
 
 def seated(
-    tile_pos: torch.Tensor, tile_rot: torch.Tensor, tile_size: Vec3, tray: Tray
+    tile_pos: torch.Tensor,
+    tile_rot: torch.Tensor,
+    tile_size: Vec3,
+    tray: Tray,
+    tray_pos: torch.Tensor | None = None,
+    tray_rot: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """v0's tile_seated: within the pocket's outline, its center at the
-    seated height, and tilted no more than the tray allows; (envs,)."""
-    height = tile_pos[:, 2] - tray.pose.pos[2] - tray.seated_tile_center_z
+    seated height, and tilted no more than the tray allows; (envs,). A
+    moving tray only turns about the vertical, so the tilt is the scene's."""
+    tray_pos, tray_rot = tray_pose(tile_pos, tray, tray_pos, tray_rot)
+    height = tile_pos[:, 2] - tray_pos[:, 2] - tray.seated_tile_center_z
     tilt = torch.rad2deg(torch.arccos(tile_rot[:, 2, 2].clamp(-1.0, 1.0)))
     return (
-        in_pocket(tile_pos, tile_rot, tile_size, tray)
+        in_pocket(tile_pos, tile_rot, tile_size, tray, tray_pos, tray_rot)
         & (height.abs() <= tray.seated_height_tolerance)
         & (tilt <= tray.max_tilt_deg)
     )
@@ -87,6 +120,8 @@ def judge(
     tile_rot: torch.Tensor,
     laid_pos: torch.Tensor,
     laid_corners: torch.Tensor,
+    tray_pos: torch.Tensor | None = None,
+    tray_rot: torch.Tensor | None = None,
 ) -> Verdict:
     """One control step's verdict.
 
@@ -100,15 +135,17 @@ def judge(
         laid_pos: (envs, 3), the target's center once laid and settled.
         laid_corners: (envs, tiles, 4, 3), face_corners once laid and
             settled.
+        tray_pos, tray_rot: each environment's tray, if it moves.
     """
     target_pos, target_rot = tile_pos[:, 0], tile_rot[:, 0]
     in_hand = (target_pos - grasp_point).norm(dim=-1) <= spec.in_hand_m
     lifted = lifted | (target_pos[:, 2] - laid_pos[:, 2] >= spec.lift_m)
     let_go = ~in_hand | (gripper >= spec.released_rad)
-    sits = seated(target_pos, target_rot, tile_size, tray) & let_go
+    sits = seated(target_pos, target_rot, tile_size, tray, tray_pos, tray_rot) & let_go
     seated_steps = torch.where(sits, seated_steps + 1, 0)
     held = (target_pos - grasp_point).norm(dim=-1) <= spec.held_m
-    loose = lifted & ~held & ~in_pocket(target_pos, target_rot, tile_size, tray)
+    pocketed = in_pocket(target_pos, target_rot, tile_size, tray, tray_pos, tray_rot)
+    loose = lifted & ~held & ~pocketed
     loose_steps = torch.where(loose, loose_steps + 1, 0)
     shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
     pushed = (shift[:, 1:] > spec.max_corner_shift_m).flatten(1).any(dim=1)

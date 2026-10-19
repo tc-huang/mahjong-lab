@@ -17,11 +17,13 @@ from env.mahjong.tasks.reach.sampling import Clearance, Sampler, rectangle
 from env.mahjong.tasks.tray.spec import TraySpec
 
 
-def tray_outline(layout: Layout) -> Polygon:
-    """The tray's footprint in the scene's frame; it is square to the box."""
+def tray_outline(layout: Layout, spread: float = 0.0) -> Polygon:
+    """The tray's footprint in the scene's frame, grown by spread on every
+    side; it is square to the box."""
     x, y, _ = layout.tray.pose.pos
     sx, sy, _ = layout.tray.size
-    return Polygon(rectangle(np.array([sx / 2, sy / 2]), np.array([x, y]), 0.0))
+    half = np.array([sx / 2 + spread, sy / 2 + spread])
+    return Polygon(rectangle(half, np.array([x, y]), 0.0))
 
 
 def rooms(
@@ -34,7 +36,11 @@ def rooms(
     return tuple(
         (
             far,
-            max(jaws_x, width / 2 + grasp.tile_slide) + spec.keep_out_margin_m,
+            max(
+                jaws_x + spec.grasp_spread_m,
+                width / 2 + grasp.tile_slide + spec.grasp_spread_m,
+            )
+            + spec.keep_out_margin_m,
             max(jaws_y, height / 2) + spec.keep_out_margin_m,
         )
         for far, jaws_x, jaws_y in grasp.keep_out_by_distance
@@ -56,7 +62,7 @@ def sampler(spec: TraySpec, layout: Layout, reach: Reach, grasp: GraspReach) -> 
         clearance=Clearance(
             radius=target_radius(spec, grasp),
             rooms=rooms(spec, layout, grasp),
-            fixed=(tray_outline(layout),),
+            fixed=(tray_outline(layout, spec.tray_spread_m),),
             every_tile=spec.room_around_every_tile,
         ),
     )

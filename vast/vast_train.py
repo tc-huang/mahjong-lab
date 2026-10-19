@@ -20,10 +20,18 @@ files; --image names a public one in its place, pulled with no login. --run
 replaces the task's run with a script of one's own, and --hold uploads
 everything but starts nothing, for what has to reach the instance first;
 `launch --resume` starts it. Each instance gets SSH_KEY attached as soon as
-it is created: the account's key alone was refused. A watchdog started with
+it is created: the account's key alone was refused. Once ssh answers, a new
+instance's downloads are timed (download_mbps) and it is destroyed under
+--min-down-mbps: an offer's listed bandwidth was no guide, one host fetching
+setup's packages at 1 MB/s. A watchdog started with
 the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
-destroyed once held a checkpoint not yet pushed). `finish`
+destroyed once held a checkpoint not yet pushed); an offer whose host's
+listing ends before then, and an hour more, is passed over, as vast.ai
+takes the instance back when the listing ends. The arm's meshes that
+fetch_so_arm.py fetched here go along with the code, so lab.yaml's setup
+finds them up to date: hosts sharing an IP had used up GitHub's
+anonymous API limit. `finish`
 destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
@@ -44,11 +52,13 @@ scripts it would run to outputs/vast/preview_*, secrets left out.
 """
 
 import argparse
+import io
 import json
 import os
 import shlex
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -75,12 +85,24 @@ GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
+MIN_DOWN_MBPS = 20.0
+"""[MB/s] Setup fetches about 15 GB, Isaac Sim's and PyTorch's wheels and
+pi0.5's checkpoint: some 13 minutes at this, where good hosts did 80 to 90."""
+SPEED_URLS = (
+    "https://huggingface.co/lerobot/pi05_base/resolve/main/model.safetensors",
+    "https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl",
+)
+"""Large files where setup's downloads come from, the Hub and PyTorch's."""
 REGISTRY = (
     "SKYPILOT_DOCKER_SERVER",
     "SKYPILOT_DOCKER_USERNAME",
     "SKYPILOT_DOCKER_PASSWORD",
 )
 """The secrets SkyPilot pulls a task's image with."""
+UPSTREAM = REPO / "assets/robots/so_follower/upstream"
+"""fetch_so_arm.py's destinations, not in git; each it filled holds
+.source.json."""
+LISTED_MARGIN_HOURS = 1.0
 
 
 def api(method: str, path: str, body: dict | None = None, query: dict | None = None):
@@ -123,7 +145,10 @@ def offers(
     ram_gb: int = 64,
     cpus: int = 8,
     driver: tuple[int, int] = MIN_DRIVER,
+    min_listed_hours: float = 0,
 ) -> list[dict]:
+    """The offers that pass the filters, cheapest first; with
+    min_listed_hours, only those whose host's listing lasts that long."""
     q = {
         "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
@@ -144,7 +169,13 @@ def offers(
     if not community:
         q.update(datacenter={"eq": True}, verified={"eq": True})
     found = api("GET", "/bundles/", query={"q": q}).get("offers", [])
-    return [o for o in found if driver_ok(o.get("driver_version"), driver)]
+    until = time.time() + min_listed_hours * 3600
+    return [
+        o
+        for o in found
+        if driver_ok(o.get("driver_version"), driver)
+        and (not min_listed_hours or (o.get("end_date") or 0) >= until)
+    ]
 
 
 def describe(o: dict, disk: int = DISK_GB) -> str:
@@ -154,8 +185,36 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
         f"driver {o.get('driver_version')}, rel {o.get('reliability2', 0):.3f}, "
         f"up ${o.get('inet_up_cost', 0):.4f}/GB down ${o.get('inet_down_cost', 0):.4f}/GB, "
         f"{o.get('cpu_cores_effective')} cpu, {o.get('cpu_ram', 0) / 1024:.0f} GB, "
-        f"{o.get('geolocation')}"
+        f"{o.get('geolocation')}, listed "
+        f"{((o.get('end_date') or 0) - time.time()) / 3600:.0f} h more"
     )
+
+
+def with_upstream(archive: bytes) -> bytes:
+    """archive, a tar of the code, with the directories fetch_so_arm.py
+    filled under UPSTREAM added at their paths in the repository."""
+    dirs = sorted(stamp.parent for stamp in UPSTREAM.glob("*/.source.json"))
+    if not dirs:
+        return archive
+
+    def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        if Path(info.name).name.startswith("._") or info.name.endswith(".DS_Store"):
+            return None
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        return info
+
+    out = io.BytesIO()
+    with (
+        tarfile.open(fileobj=io.BytesIO(archive)) as src,
+        tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as dst,
+    ):
+        for member in src:
+            dst.addfile(member, src.extractfile(member) if member.isfile() else None)
+        for d in dirs:
+            dst.add(d, arcname=str(d.relative_to(REPO)), filter=keep)
+    print("with the arm's fetched meshes:", " ".join(d.name for d in dirs))
+    return out.getvalue()
 
 
 def from_netrc(machine: str) -> str | None:
@@ -343,18 +402,35 @@ def attach(state: dict, key: Path) -> None:
     print(reply.get("msg"))
 
 
+def download_mbps(state: dict, seconds: int = 8) -> float | None:
+    """The slowest of the instance's downloads of SPEED_URLS, each for up
+    to seconds [MB/s]; None without curl there."""
+    script = (
+        "command -v curl >/dev/null || exit 3; for u in "
+        + " ".join(shlex.quote(u) for u in SPEED_URLS)
+        + f'; do curl -sL -o /dev/null --max-time {seconds} -w "%{{speed_download}}\\n" "$u"; done'
+    )
+    r = ssh(state, script, check=False)
+    speeds = [float(x) for x in r.stdout.decode().split()]
+    if r.returncode == 3 or not speeds:
+        return None
+    return min(speeds) / 1e6
+
+
 def bring_up(
     state: dict,
     files: dict[str, str],
     archive: bytes,
     hold: bool = False,
     resume: bool = False,
+    min_down_mbps: float = MIN_DOWN_MBPS,
 ) -> None:
     """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
     hold, start main.sh in the background. A new instance gets BOOT_MINUTES
-    from its creation and is destroyed if ssh never answers: it holds
-    nothing. One resumed gets BOOT_MINUTES from now and is never destroyed
-    here, as it may hold what a run made."""
+    from its creation and is destroyed if ssh never answers, or if its
+    downloads are slower than min_down_mbps: it holds nothing. One resumed
+    gets BOOT_MINUTES from now and is never destroyed here, as it may hold
+    what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
     while time.time() < deadline:
         info = instance(state["id"])
@@ -380,6 +456,15 @@ def bring_up(
     print(
         f"{time.strftime('%H:%M:%S')} ssh up: {state['ssh_host']}:{state['ssh_port']}"
     )
+    if not resume and min_down_mbps > 0:
+        mbps = download_mbps(state)
+        if mbps is None:
+            print("no curl on the instance; downloads not timed")
+        elif mbps < min_down_mbps:
+            destroy(state)
+            sys.exit(f"downloads at {mbps:.1f} MB/s, under {min_down_mbps}; destroyed")
+        else:
+            print(f"{time.strftime('%H:%M:%S')} downloads at {mbps:.1f} MB/s")
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
@@ -406,6 +491,7 @@ def launch(args) -> None:
         check=True,
         capture_output=True,
     ).stdout
+    archive = with_upstream(archive)
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")
@@ -419,6 +505,7 @@ def launch(args) -> None:
         args.ram,
         args.cpus,
         (int(args.min_driver.split(".")[0]), int(args.min_driver.split(".")[1])),
+        args.max_hours + LISTED_MARGIN_HOURS,
     )
     if not found:
         sys.exit("no offer passes the filters")
@@ -429,7 +516,7 @@ def launch(args) -> None:
     )
     if chosen is None:
         sys.exit(
-            f"offer {args.offer} is gone; offers now:\n"
+            f"offer {args.offer} is gone or fails the filters; offers now:\n"
             + "\n".join(describe(o, args.disk) for o in found)
         )
     print("offer:", describe(chosen, args.disk))
@@ -464,7 +551,7 @@ def launch(args) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    bring_up(state, files, archive, args.hold)
+    bring_up(state, files, archive, args.hold, min_down_mbps=args.min_down_mbps)
 
 
 LISTING = "find . -type f -printf '%P %s\\n' | LC_ALL=C sort | md5sum"
@@ -582,6 +669,12 @@ def main() -> None:
     p.add_argument("--offer", type=int)
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument(
+        "--min-down-mbps",
+        type=float,
+        default=MIN_DOWN_MBPS,
+        help="destroy a new instance whose downloads are slower [MB/s]; 0: no test",
+    )
     p.add_argument(
         "--watchdog",
         choices=("stop", "destroy"),

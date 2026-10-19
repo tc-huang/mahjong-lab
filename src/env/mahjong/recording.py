@@ -11,7 +11,14 @@ scene's after the step. Once per episode: initial_state; target (1,), the target
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
 plan/waypoint_height and plan/hover_height [m], as the reach policy drew
-them, or plan/grasp_tilt [rad], how far the tray policy leaned the fingers.
+them, or plan/grasp_tilt [rad], how far the tray policy leaned the fingers,
+plan/pick_detour (4,), plan/grasp_x [m], the tile's center along the
+gripper's x as the pick planned it, plan/hover [m], plan/approach_speed
+[m/s], plan/arm_shift (3,) [m] and plan/arm_yaw [rad], where the arm's
+base stood off where layout.json puts it, and plan/cam_shift (3,) [m] and
+plan/cam_turn (3,) [rad], how far front_cam stood off the scene's pose
+(tasks.tray.mdp.move_front_cam), zeros where it stays, and plan/tray_shift
+(3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's.
 Its success attribute is the task's success termination. Successful
 episodes go to the file, the others beside it, to <name>_failed.hdf5.
 """
@@ -160,8 +167,9 @@ def record_tray_plans(
     env: ManagerBasedRLEnv, policy: TrayPolicy, env_ids: list[int]
 ) -> None:
     """Add how far the tray policy leans the fingers to grasp in env_ids'
-    episodes, which have just started, and how far off the hover their
-    approaches go, zeros for none, to their episodes."""
+    episodes, which have just started, how far off the hover their
+    approaches go, zeros for none, the grasp, hover and speed it drew, and
+    where each arm's base stands, to their episodes."""
     if not env_ids:
         return
     plans = [policy.plans[e] for e in env_ids]
@@ -172,6 +180,48 @@ def record_tray_plans(
         np.array([p.detours.get("pick", np.zeros(4)) for p in plans if p is not None]),
         dtype=torch.float32,
     )
-    env.recorder_manager.add_to_episodes(
-        "plan", {"grasp_tilt": tilts, "pick_detour": detours}, env_ids
+    drawn = torch.tensor(
+        [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans if p is not None],
+        dtype=torch.float32,
     )
+    frames = [policy.frames[e] for e in env_ids]
+    shifts = torch.tensor(np.array([s for _, s in frames]), dtype=torch.float32)
+    yaws = torch.tensor(
+        [[np.arctan2(t[1, 0], t[0, 0])] for t, _ in frames], dtype=torch.float32
+    )
+    cam_shift, cam_turn = front_cam_draws(env, env_ids)
+    trays = [policy.trays[e] for e in env_ids]
+    tray_shifts = torch.tensor(np.array([s for _, s in trays]), dtype=torch.float32)
+    tray_yaws = torch.tensor([[y] for y, _ in trays], dtype=torch.float32)
+    env.recorder_manager.add_to_episodes(
+        "plan",
+        {
+            "grasp_tilt": tilts,
+            "pick_detour": detours,
+            "grasp_x": drawn[:, :1],
+            "hover": drawn[:, 1:2],
+            "approach_speed": drawn[:, 2:],
+            "arm_shift": shifts,
+            "arm_yaw": yaws,
+            "cam_shift": cam_shift,
+            "cam_turn": cam_turn,
+            "tray_shift": tray_shifts,
+            "tray_yaw": tray_yaws,
+        },
+        env_ids,
+    )
+
+
+def front_cam_draws(
+    env: ManagerBasedRLEnv, env_ids: list[int]
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """How far env_ids' front_cam stands off the scene's pose, shift (n, 3)
+    [m] and turn (n, 3) [rad], as tasks.tray.mdp.move_front_cam drew them;
+    zeros if it does not move."""
+    manager = env.event_manager
+    if "move_front_cam" not in manager.active_terms.get("reset", []):
+        zeros = torch.zeros(len(env_ids), 3)
+        return zeros, zeros.clone()
+    # A class term's cfg holds the term itself once the manager made it.
+    term = manager.get_term_cfg("move_front_cam").func
+    return term.shift[env_ids].cpu(), term.turn[env_ids].cpu()

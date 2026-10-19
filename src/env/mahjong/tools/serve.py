@@ -28,10 +28,18 @@ set in FACE_SETS, whose task lays out one tile of each of its faces.
 
 --start-offset-deg starts each episode's arm off its rest pose by up to
 that much per joint, as record.py's does, drawn from the episode's own
-stream.
+stream. With --task tray, --arm-shift-mm, --arm-turn-deg, --cam-shift-mm,
+--cam-turn-deg, --tray-shift-mm and --tray-turn-deg move the arm's base,
+front_cam and the tray per episode, as record.py's do, to evaluate a policy
+against them.
 
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
+
+--regrasp, with --task tray, grasps again a tile the policy's jaws closed
+on turned a quarter (env.mahjong.regrasp): open, up, the gripper turned
+about its fingers, down and closed, then the policy goes on. Each
+episode's row counts its regrasps.
 
 --full-length drops the success termination, so an episode runs to the time
 limit unless it pushes a tile or dwells on another: a policy that settles on
@@ -42,6 +50,14 @@ so far.
 render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
+
+--settle-steps N holds each batch's arms where the reset starts them for N
+control steps before the policy's first observation, so RTX's temporal
+antialiasing lets go of the last episode's tiles: a reset's first frames
+still show them, for about 10 steps, however often they are rendered again
+(src/env/mahjong/README_zh_hant.md). record.py --start-still records the
+datasets' first frame likewise. The episode's time limit grows by them, so
+the policy has as many steps as without.
 
 --trace-every N, with --task tray, keeps, per batch, every step's joint
 positions and actions in radians and which environments still run, and every
@@ -64,6 +80,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -82,6 +99,8 @@ from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session, task
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
+
+    from env.mahjong.regrasp import Regrasp
 
 CAMERAS = ("front_cam", "gripper_cam")
 CALLS = ("task_description", "task", "_max_episode_steps", "render")
@@ -109,6 +128,7 @@ class ReachVectorEnv:
         log: Path | None,
         action_ema: float | None = None,
         trace_every: int = 0,
+        settle_steps: int = 0,
     ):
         from isaaclab.managers import SceneEntityCfg
 
@@ -128,11 +148,14 @@ class ReachVectorEnv:
         self.log = log
         self.action_ema = action_ema
         self.trace_every = trace_every
+        self.settle_steps = settle_steps
         self.trace: dict | None = None
         self.trace_dir = Path()
         self.last_target: torch.Tensor | None = None
         self.fps = CONTROL_HZ
-        self.max_steps = int(env.max_episode_length)
+        # Rounded: Isaac Lab's step count rounds up, and a limit grown by the
+        # settle's steps may not fall on one.
+        self.max_steps = round(env.max_episode_length_s * CONTROL_HZ) - settle_steps
         self.joint_names = list(SO101_JOINTS)
         self.robot = SceneEntityCfg(
             "robot",
@@ -214,6 +237,16 @@ class ReachVectorEnv:
             )
         return {"agent_pos": q, "pixels": dict(self.frames)}
 
+    def _settle(self, obs):
+        """obs after settle_steps steps holding every arm where it is."""
+        robot = self.env.scene["robot"]
+        hold = robot.data.joint_pos.torch[:, self.robot.joint_ids].clone()
+        for _ in range(self.settle_steps):
+            obs, _, terminated, truncated, _ = self.env.step(hold)
+            if (terminated | truncated).any():
+                raise RuntimeError("an episode ended while its arm settled")
+        return obs
+
     def _tip_metrics(self) -> dict[str, np.ndarray]:
         """Where the tip is over each tile on the pad, the target first."""
         from isaaclab.utils.math import matrix_from_quat, quat_apply
@@ -269,6 +302,7 @@ class ReachVectorEnv:
         # As step() is: the terms' buffers it makes may not change outside.
         with torch.inference_mode():
             obs, _ = self.env.reset()
+            obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
         # Isaac Lab resets an environment within the step that ends it, so
@@ -501,6 +535,8 @@ class TrayVectorEnv(ReachVectorEnv):
     """A tray env as EnvServer serves it, its episodes logged by how far the
     policy got with the target."""
 
+    regrasp: "Regrasp | None" = None
+
     def _setup_metrics(self) -> None:
         from isaaclab.managers import SceneEntityCfg
 
@@ -521,6 +557,7 @@ class TrayVectorEnv(ReachVectorEnv):
     def _metrics(self) -> dict[str, np.ndarray]:
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
+        from env.mahjong.tasks.tray.pose import moving_tray_poses
         from env.mahjong.tasks.tray.success import in_pocket, seated
 
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
@@ -539,14 +576,16 @@ class TrayVectorEnv(ReachVectorEnv):
         tilt = torch.rad2deg(torch.arccos(tile_rot[:, 2, 2].clamp(-1.0, 1.0)))
         joints = robot.data.joint_pos.torch[:, self.robot.joint_ids]
         grip = joints[:, self.gripper_joint]
+        tray_pos, tray_rot = moving_tray_poses(self.env)
+        pocket_xy = self.pocket_xy if tray_pos is None else tray_pos[:, :2]
         values = {
             "grasp_mm": (grasp - tile_pos).norm(dim=1) * 1000,
             "lift_mm": (tile_pos[:, 2] - laid_z) * 1000,
-            "pocket_mm": (tile_pos[:, :2] - self.pocket_xy).norm(dim=1) * 1000,
+            "pocket_mm": (tile_pos[:, :2] - pocket_xy).norm(dim=1) * 1000,
             "tilt_deg": tilt,
             "gripper_rad": grip,
-            "in_pocket": in_pocket(tile_pos, tile_rot, size, tray),
-            "seated": seated(tile_pos, tile_rot, size, tray),
+            "in_pocket": in_pocket(tile_pos, tile_rot, size, tray, tray_pos, tray_rot),
+            "seated": seated(tile_pos, tile_rot, size, tray, tray_pos, tray_rot),
         }
         return {k: v.cpu().numpy() for k, v in values.items()}
 
@@ -588,6 +627,7 @@ class TrayVectorEnv(ReachVectorEnv):
                 self.term.episodes[env_id] = self._episode_index(env_id, self.batch)
         with torch.inference_mode():
             obs, _ = self.env.reset()
+            obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
         self.targets = [self.faces[i] for i in self.term.target_face.tolist()]
@@ -596,6 +636,8 @@ class TrayVectorEnv(ReachVectorEnv):
         self.last_target = None
         self.elapsed = 0
         self._start_episodes()
+        if self.regrasp is not None:
+            self.regrasp.reset()
         observed = self._observe(obs)
         self._start_trace(obs)
         return observed, {}
@@ -604,6 +646,15 @@ class TrayVectorEnv(ReachVectorEnv):
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
         if self.action_ema is not None and self.last_target is not None:
             target = self.action_ema * target + (1 - self.action_ema) * self.last_target
+        if self.regrasp is not None:
+            robot = self.env.scene["robot"]
+            q = robot.data.joint_pos.torch[:, self.robot.joint_ids].cpu().numpy()
+            goals = self.regrasp(
+                q.astype(np.float64),
+                target.cpu().numpy().astype(np.float64),
+                self.active,
+            )
+            target = torch.as_tensor(goals, dtype=torch.float32, device=self.device)
         self.last_target = target
         with torch.inference_mode():
             obs, _, terminated, truncated, _ = self.env.step(target)
@@ -655,6 +706,8 @@ class TrayVectorEnv(ReachVectorEnv):
             "final_gripper_rad": round(float(last["gripper_rad"][env_id]), 3),
             "final_in_pocket": bool(last["in_pocket"][env_id]),
         }
+        if self.regrasp is not None:
+            row["regrasps"] = int(self.regrasp.done[env_id])
         print(f"[serve] {json.dumps(row)}")
         if self.log is not None:
             with self.log.open("a") as f:
@@ -720,9 +773,17 @@ def main() -> None:
     )
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument("--arm-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--arm-turn-deg", type=float, default=0.0, help="tray only")
+    parser.add_argument("--cam-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--cam-turn-deg", type=float, default=0.0, help="tray only")
+    parser.add_argument("--tray-shift-mm", type=float, default=0.0, help="tray only")
+    parser.add_argument("--tray-turn-deg", type=float, default=0.0, help="tray only")
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
+    parser.add_argument("--regrasp", action="store_true", help="tray only")
     parser.add_argument("--trace-every", type=int, default=0, metavar="N")
+    parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -742,6 +803,14 @@ def main() -> None:
     from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
 
+    if args.regrasp and args.task != "tray":
+        parser.error("--regrasp is the tray task's")
+    moves = (
+        args.arm_shift_mm, args.arm_turn_deg, args.cam_shift_mm, args.cam_turn_deg,
+        args.tray_shift_mm, args.tray_turn_deg,
+    )  # fmt: skip
+    if any(moves) and args.task != "tray":
+        parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.task == "tray":
         if args.full_length:
             parser.error("--full-length is the reach task's")
@@ -779,6 +848,12 @@ def main() -> None:
                 device=args.device,
                 seed=args.seed,
                 start_offset_deg=args.start_offset_deg,
+                arm_shift_m=args.arm_shift_mm / 1000,
+                arm_turn_rad=math.radians(args.arm_turn_deg),
+                cam_shift_m=args.cam_shift_mm / 1000,
+                cam_turn_rad=math.radians(args.cam_turn_deg),
+                tray_shift_m=args.tray_shift_mm / 1000,
+                tray_turn_rad=math.radians(args.tray_turn_deg),
             )
         else:
             cfg = reach_cfg(
@@ -792,6 +867,10 @@ def main() -> None:
             )
         if args.full_length:
             cfg.terminations.success = None
+        if args.settle_steps:
+            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+
+            cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         vector = TrayVectorEnv if args.task == "tray" else ReachVectorEnv
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             served = vector(
@@ -801,7 +880,15 @@ def main() -> None:
                 log=args.eval_output_dir / "episodes.jsonl",
                 action_ema=args.action_ema,
                 trace_every=args.trace_every,
+                settle_steps=args.settle_steps,
             )
+            if args.regrasp:
+                from env.mahjong.layout import read_layout
+                from env.mahjong.regrasp import Regrasp
+                from env.mahjong.scripted.bridge import coulomb
+
+                assert isinstance(served, TrayVectorEnv)
+                served.regrasp = Regrasp(read_layout(), env.num_envs, coulomb(env))
             print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(
                 served,

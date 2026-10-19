@@ -17,11 +17,22 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
 --seed draws the layouts: keep it apart from the recordings' (record.py's
 --seed and up) and the evaluations' (serve.py's 1,000,000). --detour has
-the scripted policy approach its hovers as the detour recording's does.
+the scripted policy approach its hovers as the detour recording's does;
+--vary and the arm's, front_cam's and tray's moves (--arm-shift-mm,
+--arm-turn-deg, --cam-shift-mm, --cam-turn-deg, --tray-shift-mm,
+--tray-turn-deg) as record.py's.
 lerobot-eval's own output, videos and eval_info.json, goes to
 --eval-output-dir, and the learned policy's episodes, as serve.py logs them,
 to its episodes.jsonl; each taken over is logged as a [dagger] line in
 dagger.jsonl beside it.
+
+--record-policy records the learned policy instead, nothing taken over:
+every episode whole, its own observations and actions from the reset, failed
+ones too, each HDF5 demo's success and outcome attributes saying how it
+ended, the first RECORD_SKIP frames dropped as record.py drops them, none
+with --settle-steps, serve.py's, which lets them settle before the policy's
+first; each episode's row in dagger.jsonl names its index in the dataset. An
+evaluation's episodes as a dataset, to watch or to learn from.
 
 The takeover writes nothing serve.py's evaluations read, and serve.py is
 left as it is: an evaluation is as before.
@@ -31,6 +42,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 import os
 import sys
 import threading
@@ -57,6 +69,10 @@ from env.mahjong.tools.serve import (
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
+RECORD_SKIP = 10
+"""Frames dropped at the start of a recorded episode: RTX's temporal
+antialiasing still shows the last episode's tiles for about that long
+(record.py)."""
 FILE_EPISODES = 25
 """Episodes per HDF5 file, as record.py's chunks of 25: each episode's
 frames, uncompressed, take about 0.5 GB."""
@@ -74,15 +90,21 @@ class DaggerVectorEnv(TrayVectorEnv):
         on_file,
         detour: bool,
         log: Path,
+        vary: bool = False,
+        record_policy: bool = False,
         **kwargs,
     ):
         from env.mahjong.scripted.bridge import coulomb
         from env.mahjong.scripted.takeover import TakeoverPolicy
 
         super().__init__(env, log=log, **kwargs)
-        self.expert = TakeoverPolicy(self.layout, self.num_envs, coulomb(env), detour)
+        self.expert = TakeoverPolicy(
+            self.layout, self.num_envs, coulomb(env), detour, vary
+        )
         self.writer = writer
         self.on_file = on_file
+        self.record_policy = record_policy
+        self.written = 0
         self.dagger_log = log.with_name("dagger.jsonl")
         tray = self.layout.tray
         self.tray_top_z = tray.pose.pos[2] + tray.size[2]
@@ -103,12 +125,23 @@ class DaggerVectorEnv(TrayVectorEnv):
         self.taken = [None] * self.num_envs
         self.tried[:] = False
         self.how = [None] * self.num_envs
-        return super().reset(seed, options)
+        result = super().reset(seed, options)
+        if self.record_policy:
+            for e in range(self.num_envs):
+                seed_, env_id, episode = self.episode_rows[e]
+                self.taken[e] = Episode(
+                    rule="policy",
+                    step=0,
+                    target=int(self.term.target_face[e]),
+                    episode=(seed_, env_id, episode),
+                )
+        return result
 
     def _scenes(self) -> list[Scene]:
         """What the rules read of every environment, before this step."""
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
+        from env.mahjong.tasks.tray.pose import moving_tray_poses
         from env.mahjong.tasks.tray.success import in_pocket
 
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
@@ -129,6 +162,11 @@ class DaggerVectorEnv(TrayVectorEnv):
         )[:, 0]
         rot = matrix_from_quat(target_quat)
         target = tile_pos[:, 0]
+        jaws = quat_apply(
+            quat, torch.tensor([1.0, 0.0, 0.0], device=quat.device).expand_as(pos)
+        )
+        jaws_yaw = torch.atan2(jaws[:, 1], jaws[:, 0]).cpu().numpy()
+        target_yaw = torch.atan2(rot[:, 1, 0], rot[:, 0, 0]).cpu().numpy()
         size, tray = self.layout.tile_size, self.layout.tray
         signs = torch.tensor(
             [[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)],
@@ -139,9 +177,11 @@ class DaggerVectorEnv(TrayVectorEnv):
         bottom = (target[:, None] + torch.einsum("eij,kj->eki", rot, corners))[
             ..., 2
         ].amin(dim=1)
-        fits = in_pocket(target, rot, size, tray)
+        tray_pos, tray_rot = moving_tray_poses(self.env)
+        pocket_xy = self.pocket_xy if tray_pos is None else tray_pos[:, :2]
+        fits = in_pocket(target, rot, size, tray, tray_pos, tray_rot)
         held = (target - grasp).norm(dim=1) <= self.spec.held_m
-        to_pocket = (target[:, :2] - self.pocket_xy).norm(dim=1)
+        to_pocket = (target[:, :2] - pocket_xy).norm(dim=1)
         lifted = self.diag["max_lift_mm"] >= self.spec.lift_m * 1000
         grasp_np, tiles_np = grasp.cpu().numpy(), tile_pos.cpu().numpy()
         bottom_np, fits_np = bottom.cpu().numpy(), fits.cpu().numpy()
@@ -155,6 +195,8 @@ class DaggerVectorEnv(TrayVectorEnv):
                 bottom_z=float(bottom_np[e]),
                 to_pocket=float(pocket_np[e]),
                 fits=bool(fits_np[e]),
+                jaws_yaw=float(jaws_yaw[e]),
+                target_yaw=float(target_yaw[e]),
             )
             for e in range(self.num_envs)
         ]
@@ -168,6 +210,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         seed, env_id, episode = self.episode_rows[e]
         rng = np.random.default_rng([seed, env_id, episode, self.elapsed])
         start = joint_positions(self.env, [e])[0]
+        tray_bridge.sync_frames(self.env, self.layout, self.expert, [e])
         began = time.perf_counter()
         if how == "misplace":
             local, turn = tray_bridge.in_hand(self.env, self.layout, [e])
@@ -192,6 +235,17 @@ class DaggerVectorEnv(TrayVectorEnv):
         from env.mahjong.scripted import tray_bridge
 
         action = np.array(action, dtype=np.float32)
+        if self.record_policy:
+            for e in np.flatnonzero(self.active):
+                taken = self.taken[e]
+                assert taken is not None
+                images = {name: self.frames[name][e] for name in self.frames}
+                taken.add(self.joint_pos[e], images, action[e])
+            was = self.active.copy()
+            result = super().step(action)
+            for e in np.flatnonzero(was & ~self.active):
+                self._end(int(e))
+            return result
         scenes = self._scenes()
         for e in np.flatnonzero(self.active & ~self.tried):
             how = rule(scenes[e], self.elapsed, self.tray_top_z)
@@ -234,12 +288,15 @@ class DaggerVectorEnv(TrayVectorEnv):
             "steps_taken": len(taken.actions),
             "outcome": how,
         }
+        if self.record_policy:
+            row["dataset_episode"] = self.written
+            self.written += 1
         print(f"[dagger] {json.dumps(row)}")
         with self.dagger_log.open("a") as f:
             f.write(json.dumps(row) + "\n")
-        if how != "success":
+        if how != "success" and not self.record_policy:
             return
-        filled = self.writer.write(taken)
+        filled = self.writer.write(taken, success=how == "success", outcome=how)
         if filled is not None:
             self.on_file(filled)
 
@@ -266,6 +323,15 @@ def main() -> None:
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--vary", action="store_true")
+    parser.add_argument("--arm-shift-mm", type=float, default=0.0)
+    parser.add_argument("--arm-turn-deg", type=float, default=0.0)
+    parser.add_argument("--cam-shift-mm", type=float, default=0.0)
+    parser.add_argument("--cam-turn-deg", type=float, default=0.0)
+    parser.add_argument("--tray-shift-mm", type=float, default=0.0)
+    parser.add_argument("--tray-turn-deg", type=float, default=0.0)
+    parser.add_argument("--record-policy", action="store_true")
+    parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--host", default="127.0.0.1")
@@ -313,9 +379,19 @@ def main() -> None:
         if conversions:
             conversions[-1].wait()
         root = args.root.resolve()
-        # No frames dropped: an episode written here starts mid-episode, with
-        # nothing of a reset's left on screen.
-        conversions.append(Conversion(path, root, f"local/{root.name}", 0, 0))
+        # A takeover starts mid-episode, with nothing of a reset's left on
+        # screen; a recorded episode starts at the reset.
+        skip = RECORD_SKIP if args.record_policy and not args.settle_steps else 0
+        conversions.append(
+            Conversion(
+                path,
+                root,
+                f"local/{root.name}",
+                0,
+                skip,
+                include_failed=args.record_policy,
+            )
+        )
 
     with session(args.physics, args.device):
         from isaaclab.envs import ManagerBasedRLEnv
@@ -327,10 +403,26 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             start_offset_deg=args.start_offset_deg,
+            arm_shift_m=args.arm_shift_mm / 1000,
+            arm_turn_rad=math.radians(args.arm_turn_deg),
+            vary=args.vary,
+            cam_shift_m=args.cam_shift_mm / 1000,
+            cam_turn_rad=math.radians(args.cam_turn_deg),
+            tray_shift_m=args.tray_shift_mm / 1000,
+            tray_turn_rad=math.radians(args.tray_turn_deg),
         )
+        if args.settle_steps:
+            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+
+            cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             extra = {
                 "detour": args.detour,
+                "vary": args.vary,
+                "arm_pose_range": cfg.arm_pose_range,
+                "front_cam_jitter": cfg.front_cam_jitter,
+                "tray_pose_range": cfg.tray_pose_range,
+                "settle_steps": args.settle_steps,
                 "dagger": {
                     "policy": str(args.lerobot_eval),
                     "eval_args": args.eval_arg,
@@ -348,9 +440,12 @@ def main() -> None:
                 writer=writer,
                 on_file=convert,
                 detour=args.detour,
+                vary=args.vary,
                 stratify=args.stratify,
                 first_batch=args.first_batch,
                 log=args.eval_output_dir / "episodes.jsonl",
+                record_policy=args.record_policy,
+                settle_steps=args.settle_steps,
             )
             print(f"[dagger] {task} on {args.physics}, {args.num_envs} environments")
             server = EnvServer(

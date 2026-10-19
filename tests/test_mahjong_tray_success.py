@@ -168,3 +168,41 @@ def test_a_tile_past_the_held_radius_is_dropped():
 def test_the_hand_radii_come_from_the_tile():
     assert math.isclose(SPEC.in_hand_m, W / 2)
     assert SPEC.held_m > H / 2
+
+
+def moved_tray(shift, yaw_deg):
+    """A tray moved by shift, (3,), and turned yaw_deg about +z, as
+    judge takes it, with a tile seated in its pocket, along it."""
+    turn = Rotation.from_euler("z", yaw_deg, degrees=True).as_matrix()
+    tray_pos = torch.tensor([[TX + shift[0], TY + shift[1], TZ + shift[2]]])
+    seated_at = (
+        TX + shift[0],
+        TY + shift[1],
+        TZ + shift[2] + TRAY.seated_tile_center_z,
+    )
+    return tray_pos, rot(turn)[None], seated_at, turn @ ALONG
+
+
+def test_a_tile_seated_in_a_moved_and_turned_tray_sits_in_its_pocket():
+    tray_pos, tray_rot, at, along = moved_tray((0.005, -0.004, 0.0), 10)
+    assert seated(*one(at, along), SIZE, TRAY, tray_pos, tray_rot).item()
+    # Where the layout's tray would have held it, it is not in this one.
+    assert not seated(*one(SEATED, ALONG), SIZE, TRAY, tray_pos, tray_rot).item()
+
+
+def test_a_turned_trays_pocket_is_square_to_the_tray_not_the_scene():
+    tray_pos, tray_rot, at, _ = moved_tray((0.0, 0.0, 0.0), 30)
+    # Square to the scene, the tile's corners reach past the turned pocket.
+    assert not seated(*one(at, ALONG), SIZE, TRAY, tray_pos, tray_rot).item()
+
+
+def test_without_a_tray_pose_the_layouts_tray_judges_as_before():
+    tray_pos, tray_rot, _, _ = moved_tray((0.0, 0.0, 0.0), 0)
+    for pos, matrix in (
+        (SEATED, ALONG),
+        ((SEATED[0] + 0.01, SEATED[1], SEATED[2]), ALONG),
+    ):
+        assert (
+            seated(*one(pos, matrix), SIZE, TRAY).item()
+            == seated(*one(pos, matrix), SIZE, TRAY, tray_pos, tray_rot).item()
+        )

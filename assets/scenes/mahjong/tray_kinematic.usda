@@ -1,0 +1,15 @@
+#usda 1.0
+(
+    defaultPrim = "Tray"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Tray" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI"]
+    prepend references = @./tray.usda@
+)
+{
+    bool physics:kinematicEnabled = 1
+}

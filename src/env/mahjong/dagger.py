@@ -3,7 +3,7 @@ episode over from a learned one, and how the episodes it then completes are
 written, as env.mahjong.recording lays a recorded episode out, so that
 src/data/isaaclab_to_lerobot.py converts them as it does a recording.
 
-The learned policy acts until one of three rules fires; from then on the
+The learned policy acts until one of four rules fires; from then on the
 scripted policy (scripted.takeover) acts until the episode ends:
 
 - wrong_tile: the grasp point comes down, nearest a tile other than the
@@ -11,6 +11,14 @@ scripted policy (scripted.takeover) acts until the episode ends:
   above it, before any finger reaches it. pi0.5 at 30K steps went down on
   another tile in 30 of its 33 pushes, 5 mm from that tile's center at the
   median (experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md).
+- turned: the grasp point comes down on the target, within
+  TURNED_ACROSS_M of its center across and TURNED_ABOVE_M above it, with
+  the jaws' closing axis more than TURNED_RAD off the target's 22 mm side
+  as seen from above. Held so, the tile's 29 mm length lies across the 28
+  mm pocket. The split pi0.5 at 30K came down so in 24 of its 84 tray
+  episodes, about 80 degrees off at the grasp and already so 30 steps
+  before it, and none of them succeeded
+  (experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md).
 - stall: the target has not been picked up STALL_STEPS into the episode,
   leaving the scripted policy the time its picks and places take.
 - misplace: the target, held, comes down near the pocket, its bottom below
@@ -31,6 +39,7 @@ All positions are in the scene's frame, the environment's origin taken off.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -55,7 +64,15 @@ the misplace rule judges where it is going."""
 PLACE_NEAR_M = 0.03
 """How near the pocket's center, across, the held tile has to be for the
 misplace rule to apply: the pocket's half length and some."""
-RULES = ("wrong_tile", "stall", "misplace")
+TURNED_ACROSS_M = 0.015
+"""How near the target's center, across, the grasp point has to come for
+the turned rule to judge the jaws: over the target's face."""
+TURNED_ABOVE_M = WRONG_ABOVE_M
+"""How far above the target's center: partway down, before any contact."""
+TURNED_RAD = math.radians(45)
+"""How far the jaws may be off the target's 22 mm side: square grasps came
+down about 10 degrees off, turned ones about 80."""
+RULES = ("wrong_tile", "turned", "stall", "misplace")
 
 
 @dataclass(frozen=True)
@@ -76,6 +93,10 @@ class Scene:
     """The target's center's distance from the pocket's, across [m]."""
     fits: bool
     """Whether the target's footprint lies within the pocket's outline."""
+    jaws_yaw: float = 0.0
+    """The jaws' closing axis, the gripper's x, on the table [rad]."""
+    target_yaw: float = 0.0
+    """The target's x, its 22 mm side, on the table [rad]."""
 
 
 def wrong_tile(scene: Scene) -> int | None:
@@ -88,6 +109,17 @@ def wrong_tile(scene: Scene) -> int | None:
     if scene.grasp[2] - scene.tiles[nearest, 2] > WRONG_ABOVE_M:
         return None
     return nearest
+
+
+def turned(scene: Scene) -> bool:
+    """Whether the grasp point is coming down on the target with the jaws
+    a quarter turn off its 22 mm side, either way round."""
+    target = scene.tiles[0]
+    across = math.hypot(*(target[:2] - scene.grasp[:2]))
+    if across > TURNED_ACROSS_M or scene.grasp[2] - target[2] > TURNED_ABOVE_M:
+        return False
+    off = abs((scene.jaws_yaw - scene.target_yaw + math.pi / 2) % math.pi - math.pi / 2)
+    return off > TURNED_RAD
 
 
 def misplacing(scene: Scene, tray_top_z: float) -> bool:
@@ -107,6 +139,8 @@ def rule(scene: Scene, step: int, tray_top_z: float) -> str | None:
     if any."""
     if not scene.lifted and wrong_tile(scene) is not None:
         return "wrong_tile"
+    if not scene.lifted and turned(scene):
+        return "turned"
     if not scene.lifted and step >= STALL_STEPS:
         return "stall"
     if misplacing(scene, tray_top_z):
@@ -158,8 +192,11 @@ class DemoWriter:
     def path(self) -> Path:
         return self.out_dir / f"{self.stem}_{self.files:04d}.hdf5"
 
-    def write(self, episode: Episode) -> Path | None:
-        """Write episode; returns the file just filled and closed, if any."""
+    def write(
+        self, episode: Episode, success: bool = True, outcome: str | None = None
+    ) -> Path | None:
+        """Write episode, judged success, with the task's outcome if given;
+        returns the file just filled and closed, if any."""
         if self.file is None:
             self.file = h5py.File(self.path, "w")
             started = self.file.create_group("data")
@@ -168,7 +205,9 @@ class DemoWriter:
         file = self.file
         data = file["data"]
         demo = data.create_group(f"demo_{self.in_file}")
-        demo.attrs["success"] = True
+        demo.attrs["success"] = success
+        if outcome is not None:
+            demo.attrs["outcome"] = outcome
         demo.attrs["takeover_rule"] = episode.rule
         demo.attrs["takeover_step"] = episode.step
         demo.attrs["num_samples"] = len(episode.actions)
