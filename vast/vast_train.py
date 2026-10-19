@@ -554,14 +554,19 @@ def launch(args) -> None:
     )
     if not found:
         sys.exit("no offer passes the filters")
-    chosen = (
-        next((o for o in found if o["id"] == args.offer), None)
-        if args.offer
-        else found[0]
-    )
+    # A machine's offer is looked up here, just before renting: some hosts
+    # renumber their offers every few seconds, faster than the code above
+    # packs, so an id read before it is often gone by now.
+    if args.machine:
+        chosen = next((o for o in found if o["machine_id"] == args.machine), None)
+    elif args.offer:
+        chosen = next((o for o in found if o["id"] == args.offer), None)
+    else:
+        chosen = found[0]
     if chosen is None:
         sys.exit(
-            f"offer {args.offer} is gone or fails the filters; offers now:\n"
+            f"{f'machine {args.machine}' if args.machine else f'offer {args.offer}'}"
+            " is gone or fails the filters; offers now:\n"
             + "\n".join(describe(o, args.disk) for o in found)
         )
     print("offer:", describe(chosen, args.disk))
@@ -712,6 +717,7 @@ def main() -> None:
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--offer", type=int)
+    p.add_argument("--machine", type=int, help="rent this machine's offer")
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
     p.add_argument(

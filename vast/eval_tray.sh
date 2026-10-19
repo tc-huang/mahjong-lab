@@ -85,16 +85,16 @@ args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
-    OFFER=$(cd "$R" && uv run -q python -c "
-import importlib.util
-s = importlib.util.spec_from_file_location('v', 'vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
-print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, ram_gb=$RAM, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
-    [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
+    # Looked up by vast_train.py just before renting: some hosts renumber
+    # their offers faster than the code is packed.
+    pick=(--machine "$MACHINE")
+    OFFER="of machine $MACHINE"
+  else
+    pick=(--offer "${OFFER:?an offer id or a machine id}")
   fi
-  OFFER=${OFFER:?an offer id or a machine id}
   say "renting offer $OFFER ($GPUS) for $REPO@$REV"
   vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" --ram "$RAM" \
-    --min-driver 580.95 --offer "$OFFER" --label tray-eval --max-hours "$MAX_HOURS" \
+    --min-driver 580.95 "${pick[@]}" --label tray-eval --max-hours "$MAX_HOURS" \
     --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" --hold --yes ||
     { say "launch failed"; exit 1; }
   # PaliGemma's tokenizer is gated and the host has no token: its files go
