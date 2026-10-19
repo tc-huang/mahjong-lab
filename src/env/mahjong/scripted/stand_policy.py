@@ -53,25 +53,30 @@ The tray policy's demonstrations that trained its best learned policy
 (experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md) took four
 options, which this policy takes too, all off by default, where it plans
 as it did before them. A varying policy never stops between moves: within
-a segment each move starts while the one before it ends (Moves.blend), the
-closed jaws lift at once, and the arm turns clear of the tile as soon as
-the jaws have parted, not SETTLE_S later; a learned policy replanning every
-10 steps hovered where the tray's demonstrations had stopped. Segments
-still end in holds of LIFTED_S at most, 9 steps, as the next is planned
-from the env's state. For the pick off the pad, the episode's first, it
-draws per pick, as the tray policy's does, how far from the fixed jaw the
-tile lies as the jaws open around it, how high over the tile the descent
-starts and how fast it goes; the lay-down, the tip-up and the regrasps are
-not varied, the tip-up being precise. A detouring policy approaches the
-first pick, on PICK_DETOUR_P of episodes, off its hover, drawn by
-PICK_PUSHES, and comes back through the hover in one move and on down, as
-the tray policy's (tray_policy.detour). The draws and the detours come
-from streams of their own spawned from the episode's, as the tray
-policy's, so the episode's other draws are the same either way. Whether
-a pick off the pad holds the tile is judged against where the closed jaws
-hold it, pushed onto the fixed jaw, however far off it the jaws opened. A
-policy
-made to start still holds the arm where the episode starts it for
+a segment each move starts while the one before it ends (Moves.blend),
+and the arm turns clear of the tile as soon as the jaws have parted, not
+SETTLE_S later; a learned policy replanning every 10 steps hovered where
+the tray's demonstrations had stopped. No pose is held for more than 9
+steps: segments end in holds of LIFTED_S at most, as the next is planned
+from the env's state, and the closed jaws still grip GRIP_S, 6 steps,
+before they lift; lifted at once, as the tray policy's are, tiles slipped
+in the jaws on Newton and the set-downs after them failed. Where the stand
+grasp takes the tile off the pad, the episode's first pick, it draws per
+pick, as the tray policy's does, how far from the fixed jaw the tile lies
+as the jaws open around it, how high over the tile the descent starts and
+how fast it goes. A tray grasp off the pad leads into the set-downs and
+regrasps, which are not varied, and is not either: drawn, it left tiles
+skewed in the hand, and far ones, leaning 15 degrees and descended onto
+fast, missed, on Newton. The lay-down and the tip-up, which is precise,
+are not varied. A detouring policy approaches the first pick, on
+PICK_DETOUR_P of episodes, off its hover, drawn by PICK_PUSHES, and comes
+back through the hover in one move and on down, as the tray policy's
+(tray_policy.detour). The draws and the detours come from streams of
+their own spawned from the episode's, as the tray policy's, so the
+episode's other draws are the same either way. Whether a pick off the pad
+holds the tile is judged against where the closed jaws hold it, pushed
+onto the fixed jaw, however far off it the jaws opened. A policy made to
+start still holds the arm where the episode starts it for
 start_still_steps first. Pick records how the first pick went, for the
 recording.
 """
@@ -240,6 +245,8 @@ class Pick:
     it."""
     grasp_tilt: float = 0.0
     """How far the fingers lean from straight down at the grasp [rad]."""
+    stand_grasp: bool = False
+    """Whether the stand grasp took the tile, not the tray policy's."""
     detour: np.ndarray = field(default_factory=lambda: np.zeros(4))
     """How far off the hover the approach went, (3,) [m], and how far
     wrist_roll turned [rad]; zeros for none."""
@@ -422,6 +429,8 @@ class StandPolicy:
             # fixed jaw however far off it the jaws opened.
             point, stood = self.held, True
             if moves is None:
+                # Not varied: the set-down and regrasps it leads to are not.
+                pick = Pick(detours=pick.detours)
                 moves = self.any_grasp(rng, state, self.pad_clear, pick=pick)
                 point, stood = self.tray_point, False
             if moves is None:
@@ -522,7 +531,7 @@ class StandPolicy:
         if up is None:
             return None
         if pick is not None:
-            pick.grasp_point, pick.grasp_tilt = held, 0.0
+            pick.grasp_point, pick.grasp_tilt, pick.stand_grasp = held, 0.0, True
         across = np.array([x[0], x[1], 0.0]) / math.hypot(x[0], x[1])
         return self.grasp_moves(state.q, up, lift, pick, held, 0.0, across, clear)
 
@@ -601,8 +610,7 @@ class StandPolicy:
         its speed, approached off the hover on a detour if it has one: the
         detour holds point, in the gripper's frame, the fingers leaning
         tilt, the jaws across across, clear; the lift ends PICK_HOVER up.
-        A varying policy blends the approach into the descent and lifts as
-        soon as the jaws close."""
+        A varying policy blends the approach into the descent."""
         speed = APPROACH_SPEED
         if pick is not None:
             # The line's points lie LINE_STEP apart, as line_length has it.
@@ -638,10 +646,12 @@ class StandPolicy:
         approach = self.free(start, goal, GRIPPER_OPEN)
         descend = self.straight(descent, GRIPPER_OPEN, speed)
         close = hold(np.r_[down[-1, :-1], GRIPPER_OPEN], CLOSE_S, GRIPPER_CLOSED)
-        parts = [*self.blended(("approach", approach), ("descend", descend))]
-        parts.append(("close", close))
-        if not self.vary:
-            parts.append(("grip", hold(np.r_[down[-1, :-1], GRIPPER_CLOSED], GRIP_S)))
+        closed = np.r_[down[-1, :-1], GRIPPER_CLOSED]
+        parts = [
+            *self.blended(("approach", approach), ("descend", descend)),
+            ("close", close),
+            ("grip", hold(closed, GRIP_S)),
+        ]
         if lift:
             parts += [
                 ("lift", self.straight(up, GRIPPER_CLOSED)),

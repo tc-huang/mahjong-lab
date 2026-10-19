@@ -17,6 +17,7 @@ from scipy.spatial.transform import Rotation
 from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
 from env.mahjong.scripted.grasp import (
     GRIPPER_OPEN,
+    PICK_HOVER,
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
@@ -30,6 +31,7 @@ from env.mahjong.scripted.stand_policy import (
     State,
 )
 from env.mahjong.scripted.tray_policy import (
+    APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
@@ -120,12 +122,12 @@ def test_every_varied_episode_is_planned_to_its_end(varied):
     assert [why for _, why, _ in episodes] == [None] * EPISODES
 
 
-def test_the_first_pick_draws_its_grasp_hover_and_speed_within_their_ranges(
-    varied,
-):
+def test_a_stand_grasp_off_the_pad_draws_its_grasp_hover_and_speed(varied):
     p, episodes = varied
     offs, hovers, speeds = [], [], []
     for _, _, pick in episodes:
+        if not pick.stand_grasp:
+            continue
         offs.append(pick.grasp_point[0] - p.tray_point[0] + TILE_OFF_FIXED_JAW)
         hovers.append(pick.hover)
         speeds.append(pick.speed)
@@ -135,7 +137,7 @@ def test_the_first_pick_draws_its_grasp_hover_and_speed_within_their_ranges(
         (speeds, APPROACH_SPEED_RANGE, 1e-9),
     ):
         assert lo - step <= min(values) and max(values) <= hi + step
-        assert len(set(np.round(values, 6))) > len(values) // 2
+        assert len(set(np.round(values, 6))) == len(values) > 1
 
 
 def test_no_goal_is_held_longer_than_a_policy_replans(plain, varied):
@@ -153,13 +155,21 @@ def test_no_goal_is_held_longer_than_a_policy_replans(plain, varied):
     )
 
 
-def test_the_jaws_lift_as_soon_as_they_close(varied):
+def test_a_tray_grasp_off_the_pad_is_not_varied(varied):
+    p, episodes = varied
+    trays = [pick for _, _, pick in episodes if not pick.stand_grasp]
+    assert trays
+    for pick in trays:
+        np.testing.assert_array_equal(pick.grasp_point, p.tray_point)
+        assert (pick.off_fixed_jaw, pick.speed) == (TILE_OFF_FIXED_JAW, APPROACH_SPEED)
+        assert math.isclose(pick.hover, PICK_HOVER, abs_tol=1e-9)
+
+
+def test_the_closed_jaws_grip_before_they_lift(varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
-        for moves in moves_list:
-            assert "grip" not in names(moves)
         first = names(moves_list[0])
-        assert first[first.index("close") + 1] == "lift"
+        assert first[first.index("close") + 1 :][:2] == ["grip", "lift"]
 
 
 def test_the_arm_turns_clear_of_the_tile_as_soon_as_the_jaws_part(varied):
