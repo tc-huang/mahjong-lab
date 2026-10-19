@@ -88,6 +88,60 @@
     "seated_height_tolerance_m": 0.001,
     "max_tilt_deg": 5.0
   },
+  "rack": {
+    "usd": "rack.usda",
+    "pos": [
+      -0.13379969924004076,
+      -0.1215,
+      0.005
+    ],
+    "rot": [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "size_m": [
+      0.0288965,
+      0.163,
+      0.022
+    ],
+    "groove": {
+      "back_wall_height_m": 0.012,
+      "clearance_m": 0.002,
+      "floor_along_xz": [
+        0.984807753012208,
+        -0.17364817766693033
+      ],
+      "floor_normal_xz": [
+        0.17364817766693033,
+        0.984807753012208
+      ],
+      "floor_origin_xz_m": [
+        -0.01231649091679709,
+        0.006646611731005537
+      ],
+      "groove_width_m": 0.021,
+      "groove_y_range_m": [
+        -0.0815,
+        0.0765
+      ],
+      "height_m": 0.014817693036146495,
+      "lean_deg": 10.0,
+      "lip_height_m": 0.005,
+      "mass_kg": 0.04330262792021224,
+      "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+      "slots": 7,
+      "stl": "rack7.stl",
+      "stop_face_y_m": 0.0765,
+      "stop_height_m": 0.022,
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    }
+  },
   "parking_slots_m": [
     [
       -0.22,

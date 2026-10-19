@@ -32,9 +32,11 @@ The STL is in millimeters, the USD in meters: a static prop with the printed
 mesh for looks and box colliders, some turned about y to follow the slope.
 
 Usage:
-    uv run scripts/lightbox/build_rack.py
+    uv run scripts/lightbox/build_rack.py                          # v0's, 6 slots
+    uv run scripts/lightbox/build_rack.py --slots 7 --name rack7   # v1's
 """
 
+import argparse
 import math
 from pathlib import Path
 
@@ -54,13 +56,12 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
 OUT_DIR = Path(__file__).resolve().parents[2] / "assets/objects/rack"
 
-NAME = "rack"
+NAME = "rack"  # the output's file names, by default
 # Millimeters and degrees from here on, except in the USD writer.
 LEAN = 10.0
 CLEARANCE = 2.0  # between the tile and each wall, at the floor
 GROOVE = TILE[2] + 2 * CLEARANCE
-SLOTS = 6  # tiles the groove holds
-GROOVE_LENGTH = SLOTS * TILE[1] + 4.0
+SLOTS = 6  # tiles the groove holds, by default
 # Wall heights above the floor, along the floor's normal, and their
 # thicknesses at the top. The back wall is a wedge, thicker at its foot.
 LIP_HEIGHT = 5.0
@@ -117,13 +118,17 @@ def along_y(section, y0, y1):
     )
 
 
-def rack():
+def groove_length(slots):
+    return slots * TILE[1] + 4.0
+
+
+def rack(slots=SLOTS):
     (front_x, back_x, height), groove, (origin, along, normal) = profile()
     center_x = (front_x + back_x) / 2
     groove = [(x - center_x, z) for x, z in groove]
     origin = origin - (center_x, 0.0)
     depth = back_x - front_x
-    length = GROOVE_LENGTH + STOP
+    length = groove_length(slots) + STOP
     y0, y_stop = -length / 2, length / 2 - STOP
 
     solid = mf.Manifold.cube((depth, length, height)).translate(
@@ -163,7 +168,7 @@ def rack():
         "height_m": height / 1000,
         "stop_height_m": STOP_HEIGHT / 1000,
         "tile_size_m": Gf.Vec3d(*(v / 1000 for v in TILE)),
-        "slots": SLOTS,
+        "slots": slots,
     }
     return solid, colliders, spec
 
@@ -212,8 +217,8 @@ def groove_colliders(origin, y0, y1):
     return boxes
 
 
-def write_usd(tri, colliders, spec):
-    path = OUT_DIR / f"{NAME}.usda"
+def write_usd(tri, colliders, spec, name=NAME):
+    path = OUT_DIR / f"{name}.usda"
     stage = Usd.Stage.CreateNew(str(path))
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
@@ -229,7 +234,7 @@ def write_usd(tri, colliders, spec):
             **spec,
             "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
             "mass_kg": mass,
-            "stl": f"{NAME}.stl",
+            "stl": f"{name}.stl",
         },
     )
 
@@ -284,14 +289,20 @@ def write_usd(tri, colliders, spec):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--slots", type=int, default=SLOTS, help="tiles the groove holds"
+    )
+    parser.add_argument("--name", default=NAME, help="the STL's and USD's file name")
+    args = parser.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    solid, colliders, spec = rack()
-    stl = OUT_DIR / f"{NAME}.stl"
+    solid, colliders, spec = rack(args.slots)
+    stl = OUT_DIR / f"{args.name}.stl"
     tri = write_stl(solid, stl)
-    mass = write_usd(tri, colliders, spec)
+    mass = write_usd(tri, colliders, spec, args.name)
     size = tri.bounds[1] - tri.bounds[0]
     print(
-        f"{NAME}: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm, "
+        f"{args.name}: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm, "
         f"{len(tri.faces)} triangles, {mass * 1000:.0f} g, "
         f"{stl.stat().st_size / 1024:.0f} KiB STL"
     )

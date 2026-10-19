@@ -1,0 +1,55 @@
+#usda 1.0
+(
+    defaultPrim = "Rack"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Rack" (
+    prepend references = @../../objects/rack/rack7.usda@
+)
+{
+    over "Collision"
+    {
+        over "Box00"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box01"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box02"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box03"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box04"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box05"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box06"
+        {
+            rel material:binding:physics = None
+        }
+
+        over "Box07"
+        {
+            rel material:binding:physics = None
+        }
+    }
+}

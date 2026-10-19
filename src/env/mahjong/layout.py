@@ -75,6 +75,48 @@ class Tray:
 
 
 @dataclass(frozen=True)
+class Rack:
+    """v0's rack lengthened to seven slots, off the pad's -y side and turned
+    half a turn, so that a tile leaning on its back wall faces front_cam;
+    only the rack tasks spawn it.
+
+    The groove's values are in the rack's own frame, as
+    scripts/lightbox/build_rack.py writes them: origin at the center of its
+    underside, +x from the front lip toward the back wall, the groove along
+    y, the stop at +y."""
+
+    usd: Path
+    pose: Pose
+    """The center of its underside."""
+    size: Vec3
+    """Its bounding box, along its own x, y and z."""
+    slots: int
+    lean_deg: float
+    """How far the floor slopes down toward the back wall, which a tile let
+    go leans back by."""
+    clearance: float
+    """Between a tile and each wall, at the floor."""
+    groove_width: float
+    """Across the groove, along the floor."""
+    floor_origin_xz: Vec2
+    """The groove's front foot, where the floor meets the lip, in the
+    rack's x-z plane."""
+    floor_along_xz: Vec2
+    """The unit vector down the floor toward the back wall, in x-z."""
+    floor_normal_xz: Vec2
+    """The floor's unit normal, in x-z."""
+    groove_y_range: Vec2
+    """From the open end to the stop's face."""
+    stop_face_y: float
+    lip_height: float
+    """Above the floor, along its normal."""
+    back_wall_height: float
+    """Above the floor, along its normal."""
+    stop_height: float
+    """Above the underside."""
+
+
+@dataclass(frozen=True)
 class GripperCamera:
     parent_in_arm: str
     """The prim the camera goes under, relative to the arm's root."""
@@ -132,6 +174,7 @@ class Layout:
     """Kept free between the arm and the pad, for a tray."""
     tray_zone_y: Vec2
     tray: Tray
+    rack: Rack
     parking_slots: tuple[Vec3, ...]
     """Centers of the tiles off the pad, face up on the box's roof."""
     cameras: Cameras
@@ -145,6 +188,8 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
     data = json.loads((assets_dir / "layout.json").read_text())
     cameras = data["cameras"]
     tray = data["tray"]
+    rack = data["rack"]
+    groove = rack["groove"]
     gripper = cameras["gripper_cam"]
     stand = cameras["front_cam"]["stand"]
     body = stand["camera_body_m"]
@@ -174,6 +219,23 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
             seated_tile_center_z=tray["seated_tile_center_z_m"],
             seated_height_tolerance=tray["seated_height_tolerance_m"],
             max_tilt_deg=tray["max_tilt_deg"],
+        ),
+        rack=Rack(
+            usd=assets_dir / rack["usd"],
+            pose=Pose(tuple(rack["pos"]), tuple(rack["rot"])),
+            size=tuple(rack["size_m"]),
+            slots=groove["slots"],
+            lean_deg=groove["lean_deg"],
+            clearance=groove["clearance_m"],
+            groove_width=groove["groove_width_m"],
+            floor_origin_xz=tuple(groove["floor_origin_xz_m"]),
+            floor_along_xz=tuple(groove["floor_along_xz"]),
+            floor_normal_xz=tuple(groove["floor_normal_xz"]),
+            groove_y_range=tuple(groove["groove_y_range_m"]),
+            stop_face_y=groove["stop_face_y_m"],
+            lip_height=groove["lip_height_m"],
+            back_wall_height=groove["back_wall_height_m"],
+            stop_height=groove["stop_height_m"],
         ),
         parking_slots=tuple(tuple(slot) for slot in data["parking_slots_m"]),
         cameras=Cameras(

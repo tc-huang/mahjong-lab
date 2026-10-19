@@ -107,6 +107,16 @@ def tray_cfg(movable: bool = False) -> AssetBaseCfg:
     )
 
 
+def rack_cfg() -> AssetBaseCfg:
+    """The rack where layout.json puts it, a static collider."""
+    rack = read_layout().rack
+    return AssetBaseCfg(
+        prim_path="{ENV_REGEX_NS}/Rack",
+        spawn=sim_utils.UsdFileCfg(usd_path=str(rack.usd)),
+        init_state=AssetBaseCfg.InitialStateCfg(pos=rack.pose.pos, rot=rack.pose.rot),
+    )
+
+
 def _camera(prim_path: str, spawn: sim_utils.PinholeCameraCfg | None) -> CameraCfg:
     width, height = read_layout().cameras.resolution
     return CameraCfg(
@@ -141,7 +151,8 @@ def _gripper_cam() -> CameraCfg:
 @configclass
 class MahjongSceneCfg(InteractiveSceneCfg):
     """The scene without its tiles, which a task sets with tiles_cfg, or a
-    tray, which a task that needs one sets with tray_cfg."""
+    tray or the rack, which a task that needs one sets with tray_cfg or
+    rack_cfg."""
 
     env_spacing: float = ENV_SPACING
     env = AssetBaseCfg(
@@ -160,3 +171,4 @@ class MahjongSceneCfg(InteractiveSceneCfg):
     gripper_cam = _gripper_cam()
     tiles: RigidObjectCollectionCfg | None = None
     tray: AssetBaseCfg | None = None
+    rack: AssetBaseCfg | None = None
