@@ -46,6 +46,9 @@ class StandEnvCfg(ManagerBasedRLEnvCfg):
     start_offset_deg: float = 0.0
     """How far each joint may start from SO101_REST_DEG, drawn per episode
     (the reach task's mdp.offset_start); 0 starts every episode at rest."""
+    grasp_spread_m: float = 0.0
+    """StandSpec's, for a varying policy's grasps (tools.runtime.task_cfg's
+    vary)."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()
