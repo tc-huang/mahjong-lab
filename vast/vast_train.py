@@ -26,7 +26,9 @@ instance's downloads are timed (download_mbps) and it is destroyed under
 setup's packages at 1 MB/s. A watchdog started with
 the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
-destroyed once held a checkpoint not yet pushed). `finish`
+destroyed once held a checkpoint not yet pushed); an offer whose host's
+listing ends before then, and an hour more, is passed over, as vast.ai
+takes the instance back when the listing ends. `finish`
 destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
@@ -92,6 +94,7 @@ REGISTRY = (
     "SKYPILOT_DOCKER_PASSWORD",
 )
 """The secrets SkyPilot pulls a task's image with."""
+LISTED_MARGIN_HOURS = 1.0
 
 
 def api(method: str, path: str, body: dict | None = None, query: dict | None = None):
@@ -134,7 +137,10 @@ def offers(
     ram_gb: int = 64,
     cpus: int = 8,
     driver: tuple[int, int] = MIN_DRIVER,
+    min_listed_hours: float = 0,
 ) -> list[dict]:
+    """The offers that pass the filters, cheapest first; with
+    min_listed_hours, only those whose host's listing lasts that long."""
     q = {
         "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
@@ -155,7 +161,13 @@ def offers(
     if not community:
         q.update(datacenter={"eq": True}, verified={"eq": True})
     found = api("GET", "/bundles/", query={"q": q}).get("offers", [])
-    return [o for o in found if driver_ok(o.get("driver_version"), driver)]
+    until = time.time() + min_listed_hours * 3600
+    return [
+        o
+        for o in found
+        if driver_ok(o.get("driver_version"), driver)
+        and (not min_listed_hours or (o.get("end_date") or 0) >= until)
+    ]
 
 
 def describe(o: dict, disk: int = DISK_GB) -> str:
@@ -165,7 +177,8 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
         f"driver {o.get('driver_version')}, rel {o.get('reliability2', 0):.3f}, "
         f"up ${o.get('inet_up_cost', 0):.4f}/GB down ${o.get('inet_down_cost', 0):.4f}/GB, "
         f"{o.get('cpu_cores_effective')} cpu, {o.get('cpu_ram', 0) / 1024:.0f} GB, "
-        f"{o.get('geolocation')}"
+        f"{o.get('geolocation')}, listed "
+        f"{((o.get('end_date') or 0) - time.time()) / 3600:.0f} h more"
     )
 
 
@@ -456,6 +469,7 @@ def launch(args) -> None:
         args.ram,
         args.cpus,
         (int(args.min_driver.split(".")[0]), int(args.min_driver.split(".")[1])),
+        args.max_hours + LISTED_MARGIN_HOURS,
     )
     if not found:
         sys.exit("no offer passes the filters")
@@ -466,7 +480,7 @@ def launch(args) -> None:
     )
     if chosen is None:
         sys.exit(
-            f"offer {args.offer} is gone; offers now:\n"
+            f"offer {args.offer} is gone or fails the filters; offers now:\n"
             + "\n".join(describe(o, args.disk) for o in found)
         )
     print("offer:", describe(chosen, args.disk))
