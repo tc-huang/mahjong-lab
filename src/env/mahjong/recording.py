@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 
     from isaaclab.envs import ManagerBasedRLEnv
 
+    from env.mahjong.scripted.rack_policy import RackPolicy
     from env.mahjong.scripted.reach_policy import ReachPolicy
     from env.mahjong.scripted.stand_policy import StandPolicy
     from env.mahjong.scripted.tray_policy import TrayPolicy
@@ -243,6 +244,42 @@ def record_stand_plans(
             "grasp_x": plan[:, 5:6],
             "hover": plan[:, 6:7],
             "approach_speed": plan[:, 7:],
+        },
+        env_ids,
+    )
+
+
+def record_rack_plans(
+    env: ManagerBasedRLEnv, policy: RackPolicy, env_ids: list[int]
+) -> None:
+    """Add how the rack policy's pick of the standing tile goes in env_ids'
+    episodes, which have just started standing, as record_stand_plans
+    names a pick's: how far off the hover the approach goes, zeros for
+    none, and the fixed jaw's gap, hover and speed drawn. A StandRack
+    episode plans its rack pick only once the tile stands, mid-episode, so
+    it records the stand's first pick instead (record_stand_plans)."""
+    if not env_ids:
+        return
+    draws = [policy.draws[e] for e in env_ids]
+    rows = np.array(
+        [
+            [
+                *(np.zeros(4) if d.pick_detour is None else d.pick_detour),
+                d.fixed_jaw_gap,
+                d.hover,
+                d.approach_speed,
+            ]
+            for d in draws
+        ]
+    )
+    plan = torch.tensor(rows, dtype=torch.float32)
+    env.recorder_manager.add_to_episodes(
+        "plan",
+        {
+            "pick_detour": plan[:, :4],
+            "fixed_jaw_gap": plan[:, 4:5],
+            "hover": plan[:, 5:6],
+            "approach_speed": plan[:, 6:],
         },
         env_ids,
     )

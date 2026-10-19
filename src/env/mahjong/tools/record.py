@@ -86,6 +86,8 @@ from pathlib import Path
 from typing import Any
 
 from env.mahjong.layout import read_grasp, read_layout
+from env.mahjong.tasks.rack.config.so101 import TASKS as RACK_TASKS
+from env.mahjong.tasks.rack.config.so101 import task_id as rack_task_id
 from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.stand.config.so101 import TASKS as STAND_TASKS
 from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
@@ -302,6 +304,58 @@ def run_stand(env, layout, physics: str, o: Options):
     return steps, lambda ids: record_stand_plans(env, policy, ids)
 
 
+def rack_task_cfg(kind: str) -> Callable[..., Any]:
+    """The config of kind's rack task, "Rack" or "StandRack"."""
+
+    def cfg(num_tiles: int, faces: str | None, o: Options, **kwargs):
+        made = task_cfg(
+            rack_task_id(kind, num_tiles, faces),
+            start_offset_deg=o.start_offset_deg,
+            vary=o.vary,
+            **kwargs,
+        )
+        made.target_radius_m = o.target_radius
+        return made
+
+    return cfg
+
+
+def run_rack(env, layout, physics: str, o: Options):
+    from env.mahjong.recording import (
+        describe_files,
+        record_rack_plans,
+        record_stand_plans,
+    )
+    from env.mahjong.scripted import rack_bridge
+    from env.mahjong.tasks.rack.instruction import instruction
+    from env.mahjong.tasks.rack.spec import rack_spec
+    from env.mahjong.tasks.stand.sampling import target_radius
+
+    cfg = env.cfg
+    spec = rack_spec(cfg.num_tiles, cfg.faces, cfg.start_standing)
+    if o.target_radius is not None:
+        spec = replace(spec, target_radius_m=o.target_radius)
+    describe_files(
+        env,
+        physics,
+        False,
+        instruction,
+        {
+            "target_radius_m": target_radius(spec, read_grasp()),
+            "start_standing": cfg.start_standing,
+            "detour": o.detour,
+            "vary": o.vary,
+            "start_still_steps": o.start_still_steps,
+        },
+    )
+    policy = rack_bridge.make_policy(
+        env, layout, cfg.start_standing, o.detour, o.vary, o.start_still_steps
+    )
+    steps = rack_bridge.rollout(env, layout, policy)
+    plans = record_rack_plans if cfg.start_standing else record_stand_plans
+    return steps, lambda ids: plans(env, policy, ids)
+
+
 TASKS = {
     "reach": Task(None, frozenset({"perturb"}), reach_task_cfg, run_reach),
     "tray": Task(TRAY_TASKS, frozenset(FLAGS), tray_task_cfg, run_tray),
@@ -311,6 +365,15 @@ TASKS = {
         stand_task_cfg,
         run_stand,
     ),
+    **{
+        name: Task(
+            tuple((n, faces) for k, n, faces in RACK_TASKS if k == kind),
+            frozenset({"target_radius", "detour", "vary", "start_still_steps"}),
+            rack_task_cfg(kind),
+            run_rack,
+        )
+        for name, kind in (("rack", "Rack"), ("stand_rack", "StandRack"))
+    },
 }
 """The tasks --task names."""
 

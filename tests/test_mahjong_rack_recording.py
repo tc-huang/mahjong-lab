@@ -1,0 +1,103 @@
+"""Run in Isaac Lab's environment: record an episode of
+Mahjong-Rack1RedFaces-SO101-v1 as record.py --task rack --detour --vary
+--start-still does, one environment with its cameras, on pytest's --physics
+and --device, and read the file back."""
+
+import json
+
+import pytest
+
+pytest.importorskip("isaaclab_newton")
+
+import h5py
+import numpy as np
+
+from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.faces import index
+from env.mahjong.layout import read_layout
+from env.mahjong.scripted.rack_policy import FIXED_JAW_GAP_RANGE
+from env.mahjong.scripted.tray_policy import APPROACH_SPEED_RANGE, PICK_HOVER_RANGE
+from env.mahjong.tasks.rack.instruction import instruction
+from env.mahjong.tools.record import TASKS, Options
+
+SEED = 5
+STILL = 10
+OPTIONS = Options(start_offset_deg=5.0, detour=True, vary=True, start_still_steps=STILL)
+
+
+@pytest.fixture(scope="module")
+def recorded(physics, device, tmp_path_factory):
+    """The file's env_args and its one episode, as arrays, and whether it
+    went to the successful file."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    from env.mahjong.recording import recorder_cfg
+
+    task = TASKS["rack"]
+    path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
+    cfg = task.cfg(
+        1, "red", OPTIONS, num_envs=1, physics=physics, device=device, seed=SEED
+    )
+    cfg.recorders = recorder_cfg(path)
+    env = ManagerBasedRLEnv(cfg)
+    try:
+        steps, record_plans = task.run(env, read_layout(), physics, OPTIONS)
+        for step in steps:
+            record_plans(step.planned)
+            recorder = env.recorder_manager
+            succeeded = recorder.exported_successful_episode_count
+            if succeeded + recorder.exported_failed_episode_count >= 1:
+                break
+    finally:
+        env.recorder_manager.close()
+        env.close()
+    name = path if succeeded else path.with_name(f"{path.stem}_failed.hdf5")
+    with h5py.File(name, "r") as file:
+        data = file["data"]
+
+        def read(group):
+            return {
+                key: read(item) if isinstance(item, h5py.Group) else item[()]
+                for key, item in group.items()
+            }
+
+        return json.loads(data.attrs["env_args"]), read(data["demo_0"]), succeeded
+
+
+def test_the_episode_racks_its_tile(recorded):
+    _, _, succeeded = recorded
+    assert succeeded == 1
+
+
+def test_every_step_has_the_goals_sent_and_the_start_holds_still(recorded):
+    _, demo, _ = recorded
+    steps = len(demo["actions"])
+    assert demo["actions"].shape == (steps, len(SO101_JOINTS))
+    np.testing.assert_array_equal(demo["intended_actions"], demo["actions"])
+    start = demo["actions"][:STILL]
+    np.testing.assert_array_equal(start, np.repeat(start[:1], STILL, 0))
+    assert np.abs(demo["actions"][STILL] - start[0]).max() > 0
+
+
+def test_the_episode_records_its_rack_picks_draws(recorded):
+    _, demo, _ = recorded
+    plan = demo["plan"]
+    assert demo["target"].ravel().tolist() == [index("dragon_red")]
+    assert plan["pick_detour"].shape == (1, 4)
+    drawn = (
+        (float(plan["fixed_jaw_gap"].ravel()[0]), FIXED_JAW_GAP_RANGE),
+        (float(plan["hover"].ravel()[0]), PICK_HOVER_RANGE),
+        (float(plan["approach_speed"].ravel()[0]), APPROACH_SPEED_RANGE),
+    )
+    assert all(lo - 1e-6 <= v <= hi + 1e-6 for v, (lo, hi) in drawn)
+
+
+def test_the_file_says_how_the_demonstrations_were_made(recorded):
+    args, _, _ = recorded
+    assert args["instructions"][index("dragon_red")] == instruction("dragon_red")
+    assert (args["num_tiles"], args["seed"]) == (1, SEED)
+    assert args["start_standing"]
+    assert args["detour"] and args["vary"]
+    assert args["start_still_steps"] == STILL
+    assert args["start_offset_deg"] == 5.0
+    assert not args["perturb"]
