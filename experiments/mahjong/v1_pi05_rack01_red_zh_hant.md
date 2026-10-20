@@ -27,10 +27,10 @@
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 機器 | vast.ai community，美國密蘇里，RTX PRO 6000 WS，$1.481/h（含硬碟），功率上限 600 W，GPU 記憶體用到 91.5 GB                                                                                                                                                                                                                                |
 | 速度 | 每秒 1.42 到 1.43 步；12:52 開始，15:52 到 15K                                                                                                                                                                                                                                                                                            |
-| 模型 | [`tc-huang/pi05_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/pi05_mahjong_v1_rack01_red)（公開）的 `step-005000`、`step-010000`；`step-015000` 見下面                                                                                                                                                                          |
+| 模型 | [`tc-huang/pi05_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/pi05_mahjong_v1_rack01_red)（公開）的 `step-005000`、`step-010000`、`step-015000`，`main` 是 15K                                                                                                                                                                  |
 | 指令 | 啟動腳本不在版控；`vast_train.py launch` 的參數和 [nodr 的重現](v1_pi05_tray07_twos_vary_nodr_zh_hant.md#重現) 第 2 步相同，只換 `DATASET=mahjong_v1_rack01_red`、`DATASET_REPO=tc-huang/mahjong_v1_rack01_red`、`HUB_REPO=tc-huang/pi05_mahjong_v1_rack01_red`，`TRAIN_ARGS` 的 `--steps` 與 `--policy.scheduler_decay_steps` 改成 15000 |
 
-**15K 沒有上傳成功。** 當時模型 repo 是 private，帳號的 private 儲存空間在 15K 時用完（`403 Forbidden: Private storage limit reached`），`step-015000` 和 `main` 只有 README。之後把 repo 改成公開，15K 的權重從訓練機複製到另一台 vast 主機再上傳；寫這份紀錄時，這份權重還在那台停機的主機上等開機。
+**15K 沒有上傳成功。** 當時模型 repo 是 private，帳號的 private 儲存空間在 15K 時用完（`403 Forbidden: Private storage limit reached`），`step-015000` 和 `main` 只有 README。之後把 repo 改成公開：訓練機停機後開不回來，就用 vast 的主機對主機複製，把 15K 複製到一台便宜的主機（美國奧勒岡 GTX 1650），等它開機後從那裡上傳到 `step-015000` 和 `main`（21:06，上傳 21 分鐘），兩個分支的 `model.safetensors` 都是 16,573,760,032 bytes，和訓練機上的相同。
 
 ## 評估
 
@@ -73,6 +73,6 @@
 
 ## 下一步
 
-- **把 15K 的權重放上 Hub**，之後可以在實機上試。
+- **在實機上試 15K**：權重在 `main`。
 - **續練到 30K**：從 15K 的權重重新排程，約 3 小時、$4.5，再評估一次。
 - **看失敗回合的影片**，確認「不放手」時模型在做什麼：是停住，還是在槽口來回。
