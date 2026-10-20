@@ -207,6 +207,42 @@ failure it sets `self.failures[env_index]` and returns.
 
 ## Stand acceptance results
 
+**PhysX, demonstration options**: on 2026-10-20 on a vast.ai community
+RTX 6000 Ada (New York, machine 142572), at `f947f4c`.
+`vast/accept_rack.py --only=stand_red,stand_red,stand_red --parallel` ran
+three identical `run_stand.py --physics isaacsim_physx --device cuda:0
+--envs 16 --episodes 8 --faces red --start-offset-deg 5 --detour --vary
+--start-still-steps 10` (seed 0) at once on one host, 4,786 to 4,839 s
+each, about $1.2.
+
+| Run     | Result                         | Successes took | Standing                                                | Longest still               |
+| ------- | ------------------------------ | -------------- | ------------------------------------------------------- | --------------------------- |
+| 1, 2, 3 | 94/128 each time, 34 time outs | 9.7 to 26.5 s  | tilt 0.0°, face -8.1° to +1.8°, 0.3 to 11.7 mm off spot | 9 steps (`LIFTED_S` lifted) |
+
+- **The three runs are identical**: the count, which episodes failed and
+  where their tiles ended. PhysX repeats itself on one host. The
+  acceptance before recording Stand1RedFaces, on another GPU (`4788b57`),
+  was 94/128 too.
+- **All 34 failures are the same**: the policy has finished (`done`) and
+  the tile lies flat beside the stand spot, tilted 90°, its face turned
+  +8.6° to +17.8°, 23.5 to 27.8 mm off the spot, 6.0 mm low, until the
+  45 s run out. The tile stood, was let go, and fell over on PhysX, always
+  the same way. They spread over all 16 environments and episodes 0 to 7,
+  not a few layouts.
+- **Standing tiles sit farther off than on Newton**: up to 11.7 mm off the
+  spot and -8.1° turned, against 2.8 mm and ±2.5° on Newton.
+- **The cause is not known yet.** One direction every time looks like the
+  jaws touching the tile as they let go or turn to the zero pose, or
+  PhysX's contacts rocking the tile past upright, rather than noise; it
+  takes frames of a failed episode around the release on PhysX to tell.
+- **The run that read as a pass**: earlier that day `accept_rack.py` at
+  `0c2f781` reported `ended with 0` for the stand task, red and twos,
+  which looked like 128/128. Under PhysX, Kit ends the process with 0 as
+  the session closes, so `run_stand.py`'s `sys.exit(1)` on failure was
+  never reached and that 0 meant nothing. `f964526` ends a failed run
+  with 1 inside the session, in `run_rack.py`, `run_tray.py` and
+  `run_scripted.py` as well.
+
 **Newton, demonstration options**: on 2026-10-20 in local Docker (CPU,
 `--cpus 3`), `run_stand.py --envs 8 --episodes 8 --seed 1
 --start-offset-deg 5`, with the options `--detour --vary
@@ -273,16 +309,17 @@ the tile "moves about 5 mm toward the arm as it rocks upright".
 
 ## Stand limitations
 
-- **Not run on PhysX yet.** On Newton a standing tile needs the
-  [tile contact parameters](../docs/reach.md#tile-contact-parameters) to settle, and a
-  set-down tile sinks when the gripper touches it; PhysX's contacts behave
-  differently (v0 saw the tile turn about 6° rocking upright on PhysX), so it
-  has to pass acceptance on cloud PhysX before recording.
+- **On PhysX about a quarter of the stood tiles fall over once let go**
+  (red with the options, 94/128); see the acceptance results above. The
+  cause is not known yet, and Stand1RedFaces and StandRack cannot be
+  recorded until it is fixed. On Newton a standing tile needs the
+  [tile contact parameters](../docs/reach.md#tile-contact-parameters) to
+  settle, which PhysX does not read.
 - **About 2 % of episodes that regrasp fail on Newton**; see the acceptance
   results above.
-- **Recording tried on Newton only.** `record.py --task stand` has recorded
-  a short episode locally and read the file back
-  (`test_mahjong_stand_recording.py`); no dataset has been recorded on
-  PhysX yet.
+- **No stand dataset yet.** `record.py --task stand` has recorded a short
+  episode locally and read the file back
+  (`test_mahjong_stand_recording.py`); recording Stand1RedFaces on PhysX
+  on 2026-10-20 stopped at its acceptance, 94/128 against 125.
 - **The stand point is right at the frame's right edge** (4.6 px), so a real
   camera placed slightly off would cut it.

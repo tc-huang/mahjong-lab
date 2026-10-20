@@ -108,6 +108,18 @@
 
 ## 立牌的驗收結果
 
+**PhysX，示範選項**：2026-10-20，vast.ai community 的 RTX 6000 Ada（美國紐約，machine 142572），`f947f4c`。`vast/accept_rack.py --only=stand_red,stand_red,stand_red --parallel` 在同一台主機上平行跑三次一樣的 `run_stand.py --physics isaacsim_physx --device cuda:0 --envs 16 --episodes 8 --faces red --start-offset-deg 5 --detour --vary --start-still-steps 10`（seed 0），每次 4,786 到 4,839 s，約 $1.2。
+
+| 次數    | 結果                       | 成功花的時間  | 立好的樣子                                              | 最長靜止                    |
+| ------- | -------------------------- | ------------- | ------------------------------------------------------- | --------------------------- |
+| 1、2、3 | 每次都是 94/128，時間到 34 | 9.7 到 26.5 s | 傾斜 0.0°，朝向 -8.1° 到 +1.8°，離立牌點 0.3 到 11.7 mm | 9 步（抬起後的 `LIFTED_S`） |
+
+- **三次完全相同**：成功數、哪些回合失敗、失敗時牌的位置都一樣，PhysX 在同一台主機上可以重現。錄製 Stand1RedFaces 前在另一個 GPU 上的驗收（`4788b57`）也是 94/128。
+- **34 次失敗都是同一種**：policy 已經做完（`done`），牌卻平躺在立牌點旁邊：傾斜 90°，朝向 +8.6° 到 +17.8°，離立牌點 23.5 到 27.8 mm，高度 -6.0 mm，等到 45 s 時間到。也就是牌立起、放手之後在 PhysX 上倒下去，而且倒的方向一致。分布在 16 個環境、第 0 到第 7 回合，不集中在某幾個擺法。
+- **立好的牌也比 Newton 偏**：離立牌點最遠 11.7 mm、朝向最多 -8.1°，Newton 上是 2.8 mm、±2.5°。
+- **原因還沒查到。** 偏的方向一致，比較像是放手或轉到零點時夾爪碰到牌，或 PhysX 的接觸讓牌搖回時越過直立，不像隨機抖動；要在 PhysX 上看失敗回合放手前後的畫面才能確定。
+- **之前誤判成通過的那一次**：同一天稍早，`accept_rack.py` 在 `0c2f781` 上跑的立牌紅中與 twos 都回報 `ended with 0`，看起來像 128/128；但 PhysX 下 Kit 關閉時以 0 結束 process，`run_stand.py` 失敗時的 `sys.exit(1)` 根本沒有執行到，那次的 0 不代表通過。`f964526` 改成失敗時在 session 裡以 1 結束，`run_rack.py`、`run_tray.py`、`run_scripted.py` 也一起改了。
+
 **Newton，示範選項**：2026-10-20 本機 Docker（CPU，`--cpus 3`），`run_stand.py --envs 8 --episodes 8 --seed 1 --start-offset-deg 5`，加選項時是 `--detour --vary --start-still-steps 10`：
 
 | 設定                          | 結果                                                           | 成功花的時間   | 立好的樣子                                                                             | 最長靜止                     | 約束列數、接觸數峰值 |
@@ -141,7 +153,7 @@
 
 ## 立牌的限制
 
-- **PhysX 還沒跑過。** Newton 上立著的牌要靠[牌的接觸參數](../docs/reach_zh_hant.md#牌的接觸參數)才停得住，放下的牌被夾爪碰到會下沉；PhysX 的接觸行為不同（v0 在 PhysX 上看到搖回時轉約 6°），錄資料前要在雲端 PhysX 上驗收。
+- **PhysX 上約 1/4 的回合，牌立起放手後倒下**（紅中加選項 94/128），見上面的驗收結果；原因還沒查到，Stand1RedFaces 和 StandRack 在修好之前不能錄。Newton 上立著的牌要靠[牌的接觸參數](../docs/reach_zh_hant.md#牌的接觸參數)才停得住，PhysX 不讀這些參數。
 - **Newton 上重夾的回合約 2 % 失敗**，見上面的驗收結果。
-- **錄製只在 Newton 上試過。** `record.py --task stand` 在本機錄過短回合、讀回檔案（`test_mahjong_stand_recording.py`），還沒在 PhysX 上錄過資料集。
+- **還沒有立牌的資料集。** `record.py --task stand` 在本機錄過短回合、讀回檔案（`test_mahjong_stand_recording.py`）；2026-10-20 在 PhysX 上錄 Stand1RedFaces 時，錄製前的驗收只有 94/128（門檻 125），沒有錄。
 - **立牌點貼著畫面右緣**（4.6 px），實機相機擺偏一點就會切到。
