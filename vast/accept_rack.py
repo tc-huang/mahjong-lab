@@ -5,13 +5,16 @@ env.mahjong.tools.run_stand or run_rack, on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS are not
 used, nor FACES: each config names its task and faces. EPISODES is split
 evenly over ENVS environments.
-A first extra argument --only=CONFIG[,CONFIG] runs only those.
+A first extra argument --only=CONFIG[,CONFIG] runs only those, a config
+named twice running twice, its second log <config>.2.log, as to see
+whether a run repeats; then --parallel runs them all at once.
 Usage: accept_rack.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
-[--only=CONFIG[,CONFIG]] [TOOL_ARG ...], the last added to every
-config's."""
+[--only=CONFIG[,CONFIG]] [--parallel] [TOOL_ARG ...], the last added to
+every config's."""
 
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 W = Path.home() / "sky_workdir"
@@ -31,22 +34,44 @@ the tray task's best demonstrations, no domain randomization."""
 
 _, _, _, envs, episodes, _, name = sys.argv[1:8]
 extra = sys.argv[8:]
+runs = list(CONFIGS)
 if extra and extra[0].startswith("--only="):
-    only = extra.pop(0).removeprefix("--only=").split(",")
-    CONFIGS = {k: v for k, v in CONFIGS.items() if k in only}
+    runs = extra.pop(0).removeprefix("--only=").split(",")
+    assert set(runs) <= set(CONFIGS), f"no such config in {runs}"
+parallel = bool(extra) and extra[0] == "--parallel"
+if parallel:
+    extra.pop(0)
 out = W / "outputs/eval" / name
 out.mkdir(parents=True, exist_ok=True)
 per_env = str(int(episodes) // int(envs))
 code = 0
-for config, (tool, args) in CONFIGS.items():
-    print(f"[eval] {tool} {config}: {envs} environments x {per_env}", flush=True)
-    with open(out / f"{config}.log", "w") as log:
-        rc = subprocess.run(
+
+
+def ended(tool: str, run: str, proc: subprocess.Popen) -> None:
+    global code
+    rc = proc.wait()
+    print(f"[eval] {tool} {run} ended with {rc}", flush=True)
+    code = code or rc
+
+
+with ExitStack() as logs:
+    started = []
+    for i, config in enumerate(runs):
+        tool, args = CONFIGS[config]
+        n = runs[:i].count(config)
+        run = f"{config}.{n + 1}" if n else config
+        print(f"[eval] {tool} {run}: {envs} environments x {per_env}", flush=True)
+        log = logs.enter_context(open(out / f"{run}.log", "w"))
+        proc = subprocess.Popen(
             [sys.executable, "-m", f"env.mahjong.tools.{tool}",
              "--physics", "isaacsim_physx", "--device", "cuda:0",
              "--envs", envs, "--episodes", per_env, *args, *extra],
-            cwd=W, stdout=log, stderr=subprocess.STDOUT, check=False,
-        ).returncode  # fmt: skip
-    print(f"[eval] {tool} {config} ended with {rc}", flush=True)
-    code = code or rc
+            cwd=W, stdout=log, stderr=subprocess.STDOUT,
+        )  # fmt: skip
+        if parallel:
+            started.append((tool, run, proc))
+        else:
+            ended(tool, run, proc)
+    for tool, run, proc in started:
+        ended(tool, run, proc)
 sys.exit(code)
