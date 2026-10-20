@@ -1,6 +1,7 @@
 #!/bin/bash
 # Evaluate a pi0.5 tray model from a public Hub repo on a vast.ai community
-# host with no secret on it, and bring the results home.
+# host with no secret on it, and bring the results home; a private repo's
+# with HF_SECRET, and a rack model's with SERVE_ARGS="--task rack".
 #
 # The task is skypilot/isaaclab/lab.yaml made fit for such a host, written
 # to outputs/vast/lab_community.yaml: on vast_train.py's public base image
@@ -26,7 +27,8 @@
 # successes), KEEP=1 (keep the instance at the end, its watchdog stopping
 # rather than destroying it, and bring home only the logs, not lerobot/ or
 # videos/, for what is to run there next), DISK (150 GB), RAM (64 GB),
-# ATTACH=1
+# HF_SECRET (the name in .env of a token scoped to the model's repo, put
+# on the host as HF_TOKEN, for a private repo), ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
 # Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
 set -uo pipefail
@@ -42,6 +44,7 @@ STATE=${STATE:-evaltray}
 HOST=${HOST:-vast/eval_tray.py}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
+HF_SECRET=${HF_SECRET:-}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
 RAM=${RAM:-64}
@@ -82,6 +85,7 @@ head = "# Written by vast/eval_tray.sh from skypilot/isaaclab/lab.yaml; do not e
 open(sys.argv[2], "w").write(head + src)
 EOF
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=Y --env "CMD=$CMD")
+[ -n "$HF_SECRET" ] && args+=(--secret "HF_TOKEN=$HF_SECRET")
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
