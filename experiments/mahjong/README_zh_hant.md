@@ -30,6 +30,7 @@
 | v1 Tray7TwosFaces                             | 上一列加一輪 DAgger，再練 10K                     | 62/84（74 %），每次執行 20 步 70/84；實機約 25 回合成功 1，懸停、夾住又放開 | [split_dagger1_real](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md)                                            |
 | v1 Tray7TwosFaces                             | pi0.5，有變化、不停頓的示範加底座 DR，30K         | 前 42 個擺法 2/42，幾乎全部推牌                                             | [v1_pi05_tray07_twos_vary](v1_pi05_tray07_twos_vary_zh_hant.md)                                                    |
 | v1 Tray7TwosFaces                             | pi0.5，同樣的示範、不加 DR，30K                   | 57/84（68 %）；**實機 13 回合成功 10**                                      | [v1_pi05_tray07_twos_vary_nodr](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)                                          |
+| v1 Rack1RedFaces：立著的紅中放進牌架          | pi0.5，500 個示範，15K                            | 48/84（57 %）；失敗都在最後放進槽：不放手、放手後倒下、沒推到底             | [v1_pi05_rack01_red](v1_pi05_rack01_red_zh_hant.md)                                                                |
 | VLABench `select_mahjong`（別人的 benchmark） | 官方 pi0.5 checkpoint，不重新訓練                 | 五格合計 38/221（17.2 %），model card 21.6 %，差異不顯著（p = 0.25）        | [experiments/vlabench](../vlabench/README_zh_hant.md)                                                              |
 
 產生示範的 scripted policy 在 v1 上：Reach 17 種牌數、136/136（Newton 與 PhysX）；托盤 128/128（PhysX，目標擺滿整塊墊子）；立牌 78/80（Newton）。見 [`src/env/mahjong`](../../src/env/mahjong/README_zh_hant.md)。
@@ -106,6 +107,7 @@
 | [有變化的示範與錄製（10-18）](v1_tray07_twos_vary_record_zh_hant.md)                         | 不停頓、夾法與懸停有變化、底座 DR；1,000 回合      |
 | [vary 30K 與診斷（10-18）](v1_pi05_tray07_twos_vary_zh_hant.md)                              | 幾乎全部推牌、離線擬合正常；排除的原因與收回的說法 |
 | [vary 不加 DR，模擬與實機（10-18 到 10-19）](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)       | 57/84、實機 10/13；推牌來自底座 DR；重現步驟       |
+| [牌架，單張紅中 15K（10-20）](v1_pi05_rack01_red_zh_hant.md)                                 | 48/84；失敗都在放進槽那一步；HF 空間用完的經過     |
 
 **其他**
 

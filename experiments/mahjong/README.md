@@ -47,6 +47,7 @@ conclusions; this page summarizes them in English.
 | v1 Tray7TwosFaces                                            | the above, one round of DAgger and 10K more steps                       | 62/84 (74 %), 70/84 running 20 steps per replan; real arm 1 success in about 25, hovering and letting go | [split_dagger1_real](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md)                                            |
 | v1 Tray7TwosFaces                                            | pi0.5, varying demonstrations without pauses, the arm's base moved, 30K | 2/42 on the first 42 layouts, nearly all pushing tiles                                                   | [v1_pi05_tray07_twos_vary](v1_pi05_tray07_twos_vary_zh_hant.md)                                                    |
 | v1 Tray7TwosFaces                                            | pi0.5, the same demonstrations without moving the base, 30K             | 57/84 (68 %); **10 of 13 on the real arm**                                                               | [v1_pi05_tray07_twos_vary_nodr](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)                                          |
+| v1 Rack1RedFaces: put a standing red dragon in the rack      | pi0.5, 500 demonstrations, 15K                                          | 48/84 (57 %); every failure at the last step: held on, fell over, or short of the stop                   | [v1_pi05_rack01_red](v1_pi05_rack01_red_zh_hant.md)                                                                |
 | VLABench `select_mahjong` (someone else's benchmark)         | the official pi0.5 checkpoint, not retrained                            | 38/221 (17.2 %) over five cells against the model card's 21.6 %, not significant (p = 0.25)              | [experiments/vlabench](../vlabench/README.md)                                                                      |
 
 The scripted policies that produce the demonstrations, on v1: Reach 136/136
@@ -170,6 +171,7 @@ In date order; the Chinese titles are translated here.
 | [Recording varying demonstrations (10-18)](v1_tray07_twos_vary_record_zh_hant.md)                       | no pauses, varied grasps and hovers, the base moved; 1,000 episodes                        |
 | [vary 30K and its diagnosis (10-18)](v1_pi05_tray07_twos_vary_zh_hant.md)                               | nearly all pushing while fitting its data offline; causes ruled out, claims taken back     |
 | [vary without moving the base, sim and real (10-18 to 10-19)](v1_pi05_tray07_twos_vary_nodr_zh_hant.md) | 57/84, 10/13 on the real arm; the pushing came from moving the base; how to reproduce      |
+| [The rack, a lone red dragon, 15K (10-20)](v1_pi05_rack01_red_zh_hant.md)                               | 48/84; every failure at setting the tile in the groove; running out of HF storage          |
 
 **Other**
 
