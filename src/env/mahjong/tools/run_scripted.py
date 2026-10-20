@@ -28,7 +28,14 @@ import numpy as np
 
 from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
-from env.mahjong.tools.runtime import PHYSICS, SolverUse, make_env, outcome, session
+from env.mahjong.tools.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    make_env,
+    outcome,
+    session,
+)
 
 
 @dataclass
@@ -176,6 +183,7 @@ def main() -> None:
                 f"{used}  {r.wall:6.0f}  {'ok' if r.ok else 'FAIL'}",
                 flush=True,
             )
+        fail_inside(all(r.ok for r in results))
     sys.exit(0 if all(r.ok for r in results) else 1)
 
 

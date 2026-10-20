@@ -48,7 +48,14 @@ from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 from env.mahjong.tasks.tray.config.so101 import TASKS, task_id
 from env.mahjong.tasks.tray.spec import tray_spec
-from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
+from env.mahjong.tools.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    outcome,
+    session,
+    task_cfg,
+)
 
 FRAME_STEP = 15
 """Of an episode, when --frames-out takes front_cam's frame: after the
@@ -379,6 +386,7 @@ def main() -> None:
             math.radians(args.tray_turn_deg),
         )
         ok = report(r, args, spec, num_tiles, faces)
+        fail_inside(ok)
     sys.exit(0 if ok else 1)
 
 

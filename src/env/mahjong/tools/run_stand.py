@@ -40,7 +40,14 @@ from env.mahjong.layout import read_layout
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
 from env.mahjong.tasks.stand.config.so101 import TASKS, task_id
 from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
+from env.mahjong.tools.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    outcome,
+    session,
+    task_cfg,
+)
 
 STILL_DEG = 1e-4
 """hover_dwell.py's: the most a goal changes [deg] over a step it holds."""
@@ -254,6 +261,7 @@ def main() -> None:
             args.start_still_steps,
         )
         ok = report(r, args, num_tiles)
+        fail_inside(ok)
     sys.exit(0 if ok else 1)
 
 

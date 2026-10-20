@@ -30,7 +30,14 @@ import numpy as np
 from env.mahjong.layout import read_layout
 from env.mahjong.tasks.rack.config.so101 import TASKS, task_id
 from env.mahjong.tasks.reach.spec import CONTROL_HZ
-from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
+from env.mahjong.tools.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    outcome,
+    session,
+    task_cfg,
+)
 
 STILL_STEPS = 10
 """The most steps a varying policy's goals may hold still outside the
@@ -280,6 +287,7 @@ def main() -> None:
     with session(args.physics, args.device, cameras=False):
         r = run(args)
         ok = report(r, args)
+        fail_inside(ok)
     sys.exit(0 if ok else 1)
 
 

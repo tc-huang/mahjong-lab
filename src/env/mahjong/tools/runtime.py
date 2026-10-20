@@ -13,6 +13,8 @@ anything imports pxr, which Kit's USD extensions cannot load after:
 """
 
 import math
+import os
+import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -178,6 +180,16 @@ def session(physics: str, device: str, cameras: bool = True) -> Generator[None]:
     cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
     with launch_simulation(cfg, {"headless": True, "device": device}):
         yield
+
+
+def fail_inside(ok: bool) -> None:
+    """Ends the process with 1 unless ok, called inside session: under
+    PhysX, Kit ends the process with 0 as the session closes, whatever
+    sys.exit is called with after it."""
+    if not ok:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
 
 
 def make_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
