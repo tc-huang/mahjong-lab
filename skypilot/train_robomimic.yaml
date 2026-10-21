@@ -1,4 +1,4 @@
-# Train robomimic's BC-RNN with FiLM on a v1 reach dataset
+# Train a robomimic policy (POLICY, BC-RNN by default) with FiLM on a v1 reach dataset
 # (scripts/robomimic_reach.sh) and push each checkpoint to the Hub:
 #   skypilot/launch.sh -c robomimic-train skypilot/train_robomimic.yaml \
 #     --env MODE=bench
@@ -27,6 +27,7 @@ workdir: .
 
 envs:
   MODE: train
+  POLICY: robomimic_bc_rnn
   OUTPUT_DIR: outputs/robomimic/bc_rnn_film_reach07_v0
   STEPS: "100000"
   TRAIN_ARGS: ""
@@ -104,12 +105,12 @@ run: |
   ---
   library_name: lerobot
   pipeline_tag: robotics
-  tags: [lerobot, robomimic, bc-rnn, mahjong, so101, simulation, isaac-lab]
+  tags: [lerobot, robomimic, mahjong, so101, simulation, isaac-lab]
   ---
 
-  # robomimic BC-RNN with FiLM on mahjong_v1_reach07_v0_1k
+  # robomimic ${POLICY} with FiLM on mahjong_v1_reach07_v0_1k
 
-  robomimic's BC-RNN, conditioned on the task's CLIP embedding with FiLM
+  robomimic's \`${POLICY}\`, conditioned on the task's CLIP embedding with FiLM
   (lerobot-policy-robomimic), trained with LeRobot 0.6.1 on the LeRobot
   dataset \`tc-huang/mahjong_v1_reach07_v0_1k\` by
   \`scripts/robomimic_reach.sh\` (extra arguments: \`${TRAIN_ARGS:-none}\`).

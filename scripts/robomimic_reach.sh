@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Train robomimic's BC-RNN with FiLM language conditioning on a v1 reach
-# dataset, and evaluate its checkpoints, on a GPU pod set up by
-# skypilot/isaaclab/lab.sh up. Run from the repository root on the pod.
+# Train a robomimic policy, BC-RNN unless POLICY says otherwise, with FiLM
+# language conditioning on a v1 reach dataset, and evaluate its checkpoints,
+# on a GPU pod set up by skypilot/isaaclab/lab.sh up. Run from the
+# repository root on the pod.
 #
 # Usage:
 #   scripts/robomimic_reach.sh train <output dir> [lerobot-train args...]
@@ -12,6 +13,7 @@
 # Environment:
 #   HF_TOKEN      token that can read DATASET_REPO (train and resume)
 #   WANDB_API_KEY logs to Weights & Biases when set
+#   POLICY        robomimic policy type (default: robomimic_bc_rnn)
 #   DATASET_REPO  Hub dataset (default: tc-huang/mahjong_v1_reach07_v0_1k, the
 #                 seven faces of v0, evaluated with: eval ... 7 ... --faces v0)
 #
@@ -40,7 +42,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -88,7 +90,7 @@ train() {
   ((workers >= 1)) || workers=1
   err "${workers} data loader workers, $(cpu_quota) CPUs, $(memory_gb) GB"
   "${UV}" run --frozen --no-dev lerobot-train \
-    --policy.type=robomimic_bc_rnn \
+    --policy.type="${POLICY:-robomimic_bc_rnn}" \
     --policy.device=cuda \
     --policy.language_conditioning=film \
     '--policy.resize_shape=[240,320]' \
