@@ -161,6 +161,18 @@ GRIPPER_RELEASE = 0.10
 """v0's [rad]: the jaws part about 3 mm from the tile: opened wider or
 faster, the moving jaw drags it along and can tip it over. The least they
 part to (parted_rad)."""
+STOOD_LEAN = math.radians(8.0)
+"""A tile leaning more than this from upright once the parted jaws have
+waited has not rocked onto its end."""
+SIDE_STEP = 0.0015
+"""How far the hand moves off the fixed jaw [m] when the tile has not
+rocked onto its end, along the gripper's -x: short of the moving jaw's
+gap, RELEASE_SPARE's. On PhysX a quarter of the tiles stayed leaning
+against the fixed jaw, which the jaws had pushed them onto, and went over
+with the fingers as they turned to the zero pose; v0 always moved 5 mm off
+it, which on Newton dragged tiles with the moving jaw."""
+SIDE_STEP_S = 0.2
+"""How long the step off the fixed jaw takes."""
 RELEASE_SPARE = 0.05
 """How far past where they stop on the held tile the jaws part [rad], about
 2.6 mm: on Newton they stop at 0.040 to 0.045 and GRIPPER_RELEASE is
@@ -510,12 +522,12 @@ class StandPolicy:
         leaning STAND_TILT, planned from state, the arm's goal at goal, as
         episode's: by default, let go of it, turn clear of it and rest. A
         policy chaining a task onto the stand overrides it, and may yield
-        self.leave(state, goal, then), then a move of its own from
+        from self.leave(state, goal, then), then a move of its own from
         self.cleared(goal, self.parted_rad(state)) in place of the rest; a
         failure is set in self.failures[env_index] before returning."""
         cleared = self.cleared(goal, self.parted_rad(state))
         home = Moves.join([("home", self.free(cleared, REST, REST[-1]))])
-        yield self.leave(state, goal, home)
+        yield from self.leave(state, goal, home)
 
     def stand_grasp(
         self,
@@ -892,24 +904,63 @@ class StandPolicy:
         GRIPPER_RELEASE at least."""
         return max(GRIPPER_RELEASE, float(state.q[-1]) + RELEASE_SPARE)
 
-    def leave(self, state: State, goal: np.ndarray, then: Moves) -> Moves:
+    def leave(
+        self, state: State, goal: np.ndarray, then: Moves
+    ) -> Generator[Moves, State, State]:
         """From goal, the tile tipped up in the jaws as state has it, part
-        them to parted_rad(state), wait for the tile to rock onto its end,
-        and turn to the zero pose, cleared(goal, parted_rad(state)), the
-        fingers going out and up over the tile; then then, which starts
-        there, its parts named as they are."""
+        them to parted_rad(state) and wait for the tile to rock onto its
+        end; if it has not, step SIDE_STEP off the fixed jaw and wait
+        again. Then turn to the zero pose, cleared(goal, parted_rad(state)),
+        the fingers going out and up over the tile, and on to then, which
+        starts there, its parts named as they are. Segments as episode's;
+        returns the state as then ends."""
         width = self.parted_rad(state)
         held = np.r_[goal[:-1], GRIPPER_CLOSED]
         parted = np.r_[goal[:-1], width]
         settle = VARY_SETTLE_S if self.vary else SETTLE_S
-        to_zero = self.free(parted, self.cleared(goal, width), width)
-        return Moves.join(
+        state = yield Moves.join(
             [
                 ("release", hold(held, RELEASE_S, width)),
                 ("settle", hold(parted, settle)),
-                *self.blended(("to zero", to_zero), (None, then)),
             ]
         )
+        if self.lean_of(state) > STOOD_LEAN:
+            step = self.side_step(parted)
+            if step is not None:
+                state = yield Moves.join(
+                    [
+                        ("side step", self.timed(step, SIDE_STEP_S)),
+                        ("settle", hold(step[-1], settle)),
+                    ]
+                )
+                parted = step[-1]
+        to_zero = self.free(parted, self.cleared(goal, width), width)
+        return (yield Moves.join(self.blended(("to zero", to_zero), (None, then))))
+
+    def side_step(self, parted: np.ndarray) -> np.ndarray | None:
+        """Poses, (n, joints), moving the hand SIDE_STEP along the gripper's
+        -x from parted, off the fixed jaw, the fingers tilted and turned
+        across as they are (solve_tilted: the arm has five joints, so its
+        plane follows the hand); None if the line does not hold."""
+        k = self.kinematics
+        origin, turned = k.gripper_pose(parted[None].astype(np.float32))
+        x = turned[0].apply(np.array([1.0, 0.0, 0.0]))
+        z = turned[0].apply(UP)
+        tilt = np.array([math.acos(float(np.clip(z[2], -1.0, 1.0)))])
+        path = [parted.astype(np.float32)]
+        for target in segment(origin[0], origin[0] - SIDE_STEP * x, SIDE_STEP / 3):
+            q, _, ok = k.solve_tilted(
+                np.zeros(3), target[None], tilt, x[None], path[-1][None]
+            )
+            q[0, -1] = parted[-1]
+            if not (
+                ok[0]
+                and self.board_clear(q)[0]
+                and np.abs(q[0, :-1] - path[-1][:-1]).max() < BRANCH_JUMP_RAD
+            ):
+                return None
+            path.append(q[0])
+        return np.array(path)
 
     def cleared(self, goal: np.ndarray, width: float = GRIPPER_RELEASE) -> np.ndarray:
         """(joints,): where leave turns the arm from goal, clear of the

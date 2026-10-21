@@ -25,6 +25,7 @@ from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.stand_policy import (
     GRIPPER_RELEASE,
     REST,
+    SIDE_STEP,
     STAND_TILT,
     TIP_S,
     VARY_SETTLE_S,
@@ -176,11 +177,12 @@ def test_the_closed_jaws_grip_before_they_lift(varied):
 def test_the_parted_jaws_wait_no_longer_than_a_policy_replans(varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
-        leave = moves_list[-1]
-        assert names(leave) == ["release", "settle", "to zero", "home"]
-        start, end = ends(leave)["settle"]
+        release, leave = moves_list[-2:]
+        assert names(release) == ["release", "settle"]
+        assert names(leave) == ["to zero", "home"]
+        start, end = ends(release)["settle"]
         assert end - start == round(VARY_SETTLE_S * 30) <= 9
-        np.testing.assert_allclose(leave.q[start:end, -1], GRIPPER_RELEASE)
+        np.testing.assert_allclose(release.q[start:end, -1], GRIPPER_RELEASE)
         np.testing.assert_allclose(leave.q[-1], REST, atol=1e-9)
 
 
@@ -263,7 +265,7 @@ class Chained(StandPolicy):
     def after_stand(self, env_index, rng, state, goal):
         cleared = self.cleared(goal, self.parted_rad(state))
         then = Moves.join([("onward", self.free(cleared, self.onward, GRIPPER_OPEN))])
-        state = yield self.leave(state, goal, then)
+        state = yield from self.leave(state, goal, then)
         assert isinstance(state, State)
         yield Moves.join([("there", self.free(state.q, state.q, GRIPPER_OPEN))])
 
@@ -273,11 +275,27 @@ def test_a_policy_chained_onto_the_stand_goes_on_from_the_zero_pose(vary):
     chained = Chained(LAYOUT, SPEC.spot_from_pan_m, 1, coulomb=True, vary=vary)
     moves_list, why = simulate(chained, policy_rng(0, 0, 1), next(starts()))
     assert why is None
-    leave, there = moves_list[-2:]
+    release, leave, there = moves_list[-3:]
     assert names(there) == ["there"]
-    assert names(leave) == ["release", "settle", "to zero", "onward"]
+    assert names(release) == ["release", "settle"]
+    assert names(leave) == ["to zero", "onward"]
     np.testing.assert_allclose(leave.q[-1], Chained.onward, atol=1e-9)
     if not vary:
         to_zero = ends(leave)["to zero"][1]
-        goal = moves_list[-3].q[-1]
+        goal = moves_list[-4].q[-1]
         np.testing.assert_allclose(leave.q[to_zero - 1], chained.cleared(goal))
+
+
+def test_the_side_step_moves_the_hand_off_the_fixed_jaw_turned_as_it_was():
+    chained = Chained(LAYOUT, SPEC.spot_from_pan_m, 1, coulomb=True)
+    moves_list, why = simulate(chained, policy_rng(0, 0, 1), next(starts()))
+    assert why is None
+    parted = moves_list[-3].q[-1].astype(np.float32)
+    step = chained.side_step(parted)
+    assert step is not None
+    k = chained.kinematics
+    origin, turned = k.gripper_pose(np.stack([step[0], step[-1]]).astype(np.float32))
+    moved = turned[0].inv().apply(origin[1] - origin[0])
+    np.testing.assert_allclose(moved, [-SIDE_STEP, 0.0, 0.0], atol=2e-4)
+    assert (turned[1] * turned[0].inv()).magnitude() < math.radians(1.0)
+    assert np.all(step[:, -1] == parted[-1])

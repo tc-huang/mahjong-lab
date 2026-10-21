@@ -255,7 +255,7 @@ class RackPolicy(StandPolicy):
         policy does, then take it into the rack from there: the way over to
         it gives the tile the time to rock onto its end."""
         cleared = self.cleared(goal, self.parted_rad(state))
-        state = yield self.leave(
+        state = yield from self.leave(
             state, goal, Moves.join([("cleared", hold(cleared, 0))])
         )
         yield from self.racking(env_index, rng, state, self.goal[env_index].copy(), 0)

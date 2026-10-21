@@ -163,11 +163,31 @@ def targets(spec: StandSpec, layout, rng: np.random.Generator):
     return out
 
 
+def stood(
+    tile_pos: np.ndarray, tile_rot: np.ndarray, layout
+) -> tuple[np.ndarray, np.ndarray]:
+    """A leaning tile's center and rotation once it has rocked onto its
+    end about its lower bottom edge, the glyph's up turned upright."""
+    _, length, thickness = layout.tile_size
+    up, face = tile_rot[:, 1], tile_rot[:, 2]
+    edges = [
+        tile_pos - up * length / 2 + side * face * thickness / 2 for side in (1, -1)
+    ]
+    edge = min(edges, key=lambda e: e[2])
+    axis = np.cross(up, [0.0, 0.0, 1.0])
+    if np.linalg.norm(axis) < 1e-9:
+        return tile_pos, tile_rot
+    lean = math.atan2(np.linalg.norm(axis), up[2])
+    turn = Rotation.from_rotvec(axis / np.linalg.norm(axis) * lean)
+    return edge + turn.apply(tile_pos - edge), turn.as_matrix() @ tile_rot
+
+
 def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]:
     """Plan an episode as the env would run it, the tile following the
     gripper from the end of each grasp's close until it is let go, then
-    lying flat on the board where it was let go: every segment planned, and
-    why the episode stopped short, None if it did not."""
+    lying flat on the board where it was let go, or, let go by the stand's
+    release, rocked onto its end (stood): every segment planned, and why
+    the episode stopped short, None if it did not."""
     from env.mahjong.scripted.stand_policy import State
 
     k = policy.kinematics
@@ -194,6 +214,8 @@ def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]
                 origin, rot = gripper(q)
                 tile_pos, tile_rot = origin + rot @ held[0], rot @ held[1]
                 held = None
+                if name == "release":
+                    tile_pos, tile_rot = stood(tile_pos, tile_rot, policy.layout)
                 if name == "let go":
                     yaw = math.atan2(tile_rot[1, 0], tile_rot[0, 0])
                     tile_rot = Rotation.from_euler("z", yaw).as_matrix()

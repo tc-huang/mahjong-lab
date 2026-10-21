@@ -22,6 +22,7 @@ from env.mahjong.scripted.stand_policy import (
     StandPolicy,
     State,
 )
+from env.mahjong.scripted.tray_policy import Moves
 from env.mahjong.tasks.reach.sampling import episode_rng
 from env.mahjong.tasks.stand.sampling import sampler
 from env.mahjong.tasks.stand.spec import stand_spec
@@ -90,11 +91,10 @@ def test_the_tip_up_ends_leaning_stand_tilt_away_from_the_arm(planned):
 def test_the_jaws_part_only_to_the_release_before_the_arm_leaves(planned):
     _, episodes = planned
     for moves_list, _ in episodes:
-        leave = moves_list[-1]
-        names = [name for name, _ in leave.phases]
-        assert names == ["release", "settle", "to zero", "home"]
-        settle_end = leave.phases[1][1]
-        assert np.allclose(leave.q[settle_end - 1, -1], GRIPPER_RELEASE)
+        release, leave = moves_list[-2:]
+        assert [name for name, _ in release.phases] == ["release", "settle"]
+        assert [name for name, _ in leave.phases] == ["to zero", "home"]
+        assert np.allclose(release.q[-1, -1], GRIPPER_RELEASE)
         assert np.allclose(leave.q[-1], REST)
 
 
@@ -109,12 +109,15 @@ PLAIN = (
     ((132, -105.260937, 331.270004), (65, -107.289758, 88.200770), (85, -129.636292, 84.709199), (64, -65.484002, 60.544617), (81, -69.497849, 67.157342), (30, -32.371736, 18.076045), (81, -140.619081, 180.195774), (104, -132.586532, 276.944186),),
 )  # fmt: skip
 """Each episode's segments as planned before the detour, vary and start
-still options: steps, sum of q, sum of |qd|."""
+still options: steps, sum of q, sum of |qd|. The leave's two segments,
+the release and the turn away, are taken as the one they were then."""
 
 
 def test_without_options_the_episodes_are_planned_as_before_them(planned):
     _, episodes = planned
     for (moves_list, _), pinned in zip(episodes, PLAIN, strict=True):
+        release, leave = moves_list[-2:]
+        moves_list = [*moves_list[:-2], Moves.join([(None, release), (None, leave)])]
         assert len(moves_list) == len(pinned)
         for moves, (steps, q, qd) in zip(moves_list, pinned, strict=True):
             assert len(moves.q) == steps
