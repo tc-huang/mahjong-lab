@@ -20,8 +20,8 @@ holds it. It measures:
   for the env to tell the tile in the hand.
 - released_rad: how far the jaws open for a tile held across its
   thickness to count as let go: the tray task's spare, 0.12 rad over the
-  0.098 its jaws stop at on a held tile, over where these jaws stop,
-  RACK_HELD_RAD. The arm's own colliders put a 17 mm gap at 0.015 rad,
+  0.098 its jaws stop at on a held tile, over where these jaws stop on
+  either engine, RACK_HELD_RAD. The arm's own colliders put a 17 mm gap at 0.015 rad,
   short of what the engine holds, so the reading is measured instead.
 - keep_out_m: where a tile let go in or near the rack is not dropped:
   the rack's footprint grown by a tile's length and the stand task's
@@ -58,9 +58,12 @@ TRAY_RELEASED_RAD = 0.12
 """The tray task's released_rad (tasks.tray.spec), for a tile 22 mm wide."""
 TRAY_HELD_RAD = 0.098
 """Where the tray task's jaws stop on a held tile (tasks.tray.spec)."""
-RACK_HELD_RAD = -0.016
-"""Where the rack grasp's jaws stop on a tile held across its thickness:
-tools/run_rack on Newton, 2026-10-20, -0.018 to -0.016 over 16 episodes."""
+RACK_HELD_RAD = 0.026
+"""Where the rack grasp's jaws stop on a tile held across its thickness,
+the higher of the two engines': tools/run_rack on PhysX, 2026-10-21,
+0.025 to 0.026 over Rack7TwosFaces' 128 episodes; on Newton, 2026-10-20,
+-0.018 to -0.016 over 16. From Newton's alone, a tile still held in the
+jaws on PhysX counted as let go."""
 STILL_STEPS = 10
 """The most steps a plan may hold still outside gripper motion:
 src/data/hover_dwell.py's LIMIT_FRAMES, which the tray task's best
