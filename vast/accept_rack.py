@@ -4,7 +4,8 @@ as accept_tray.py runs the tray task's: each of CONFIGS runs its tool,
 env.mahjong.tools.run_stand or run_rack, on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS are not
 used, nor FACES: each config names its task and faces. EPISODES is split
-evenly over ENVS environments.
+evenly over ENVS environments, unless a config sets its own; {out} in a
+config's arguments is outputs/eval/NAME.
 A first extra argument --only=CONFIG[,CONFIG] runs only those, a config
 named twice running twice, its second log <config>.2.log, as to see
 whether a run repeats; then --parallel runs them all at once.
@@ -28,6 +29,10 @@ CONFIGS = {
     "rack_twos": (RACK[0], ["--task", "rack", "--faces", "twos", *RACK[1]]),
     "stand_rack_red": (RACK[0], ["--task", "stand_rack", "--faces", "red", *RACK[1]]),
     "stand_rack_twos": (RACK[0], ["--task", "stand_rack", "--faces", "twos", *RACK[1]]),
+    # Two episodes an environment, every step traced, to see where the
+    # stood tiles fall over on PhysX.
+    "stand_red_trace": (STAND[0], ["--faces", "red", *STAND[1], "--episodes", "2",
+                                   "--trace-out", "{out}/stand_red_trace.npz"]),
 }  # fmt: skip
 """Each task as the recordings are to run its policy: the mechanisms of
 the tray task's best demonstrations, no domain randomization."""
@@ -65,7 +70,8 @@ with ExitStack() as logs:
         proc = subprocess.Popen(
             [sys.executable, "-m", f"env.mahjong.tools.{tool}",
              "--physics", "isaacsim_physx", "--device", "cuda:0",
-             "--envs", envs, "--episodes", per_env, *args, *extra],
+             "--envs", envs, "--episodes", per_env,
+             *(a.format(out=out) for a in args), *extra],
             cwd=W, stdout=log, stderr=subprocess.STDOUT,
         )  # fmt: skip
         if parallel:

@@ -16,6 +16,11 @@ and nconmax, which only MuJoCo-Warp has. Exits with 1 if an episode did not
 succeed, held still longer than LIMIT_STEPS or a buffer would have
 overflowed.
 
+--trace-out writes every episode's steps to an .npz: the target's stance,
+center and quaternion, the joints and the goals sent (TRACE_COLUMNS), each
+step's part of the policy and how the episode ended; to see where a tile
+falls over and what the arm was doing then.
+
 --detour approaches the first pick off its hover at times and comes back
 through it, --vary draws the first pick's grasp, hover and speed and never
 stops between moves, and --start-still-steps holds the arm still that long
@@ -33,6 +38,8 @@ import sys
 import time
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -70,6 +77,9 @@ class Result:
     """Each episode's longest hold [steps] and the part it began in."""
     solver: SolverUse | None = None
     wall: float = 0.0
+    traces: dict[str, np.ndarray] = field(default_factory=dict)
+    """With trace, each episode's steps as TRACE_COLUMNS, keyed
+    e<env>_k<episode>, and its parts, keyed e<env>_k<episode>_parts."""
 
 
 def stance(env, layout, spot: np.ndarray) -> np.ndarray:
@@ -95,6 +105,33 @@ def stance(env, layout, spot: np.ndarray) -> np.ndarray:
     offset = np.linalg.norm(pos[:, :2] - spot, axis=1)
     height = pos[:, 2] - layout.table_top_z - layout.tile_size[1] / 2
     return np.column_stack([tilt, turn, offset, height])
+
+
+TRACE_COLUMNS = (
+    "tilt_deg", "turn_deg", "offset_m", "height_m",
+    "tile_x", "tile_y", "tile_z", "tile_qw", "tile_qx", "tile_qy", "tile_qz",
+    *(f"q_{j}" for j in ("shoulder_pan", "shoulder_lift", "elbow_flex",
+                         "wrist_flex", "wrist_roll", "gripper")),
+    *(f"goal_{j}" for j in ("shoulder_pan", "shoulder_lift", "elbow_flex",
+                            "wrist_flex", "wrist_roll", "gripper")),
+)  # fmt: skip
+"""A trace's columns: stance's, the target's center [m] in the scene's
+frame and its quaternion (w, x, y, z) as Isaac Lab gives it, the arm's
+joints [rad] before the step, and the goals the step sent [rad]."""
+
+
+def pose(env, joints) -> np.ndarray:
+    """Each environment's target's center and quaternion, and the joints
+    in SO101_JOINTS' order, (envs, 13)."""
+    from env.mahjong.tasks.reach.mdp import episode_term
+
+    tiles = env.scene["tiles"].data
+    body = episode_term(env).on_pad[:, 0]
+    rows = np.arange(env.num_envs)
+    pos = tiles.body_link_pos_w.torch[rows, body] - env.scene.env_origins
+    quat = tiles.body_link_quat_w.torch[rows, body]
+    q = env.scene["robot"].data.joint_pos.torch[:, joints.joint_ids]
+    return np.concatenate([pos.cpu().numpy(), quat.cpu().numpy(), q.cpu().numpy()], 1)
 
 
 def longest_still(goals: np.ndarray, skip: int = 0) -> tuple[int, int]:
@@ -126,10 +163,13 @@ def run(
     detour: bool = False,
     vary: bool = False,
     start_still_steps: int = 0,
+    trace: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
+    from isaaclab.managers import SceneEntityCfg
 
+    from env.mahjong.assets import SO101_JOINTS
     from env.mahjong.scripted.stand_bridge import make_policy, rollout
 
     layout = read_layout()
@@ -154,10 +194,16 @@ def run(
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
+        joints = SceneEntityCfg(
+            "robot", joint_names=list(SO101_JOINTS), preserve_order=True
+        )
+        joints.resolve(env.scene)
         before = stance(env, layout, spot)
+        posed = pose(env, joints) if trace else None
         phases = [policy.phase(e) for e in range(envs)]
         sent: list[list[np.ndarray]] = [[] for _ in range(envs)]
         parts: list[list[str]] = [[] for _ in range(envs)]
+        rows: list[list[np.ndarray]] = [[] for _ in range(envs)]
         for step in rollout(env, layout, policy):
             solver.update()
             steps += 1
@@ -165,6 +211,8 @@ def run(
             for e in range(envs):
                 sent[e].append(step.goals[e])
                 parts[e].append(phases[e])
+                if posed is not None:
+                    rows[e].append(np.concatenate([before[e], posed[e], step.goals[e]]))
             for e in step.ended:
                 if left[e]:
                     held, at = longest_still(np.array(sent[e]), start_still_steps)
@@ -184,12 +232,19 @@ def run(
                             + f"; tile tilt {tilt:.1f} deg, face turn {turn:+.1f} deg, "
                             f"{off * 1000:.1f} mm off, height {height * 1000:+.1f} mm"
                         )
+                    if trace:
+                        key = f"e{e}_k{episodes - left[e]}"
+                        result.traces[key] = np.array(rows[e], dtype=np.float32)
+                        result.traces[f"{key}_parts"] = np.array(parts[e])
+                        result.traces[f"{key}_outcome"] = np.array(ended)
                     left[e] -= 1
                 steps[e] = 0
-                sent[e], parts[e] = [], []
+                sent[e], parts[e], rows[e] = [], [], []
             if not left.any():
                 break
             before = stance(env, layout, spot)
+            if trace:
+                posed = pose(env, joints)
             phases = [policy.phase(e) for e in range(envs)]
     finally:
         env.close()
@@ -242,6 +297,13 @@ def main() -> None:
         default=0,
         help="hold the arm still this many steps before the first move",
     )
+    parser.add_argument(
+        "--trace-out",
+        type=Path,
+        default=None,
+        help="write every episode's steps (TRACE_COLUMNS), parts and outcome "
+        "to this .npz",
+    )
     args = parser.parse_args()
     (num_tiles,) = [n for n, f in TASKS if f == args.faces]
     # Inside the session: under PhysX, Kit ends the process as it closes.
@@ -259,7 +321,12 @@ def main() -> None:
             args.detour,
             args.vary,
             args.start_still_steps,
+            trace=args.trace_out is not None,
         )
+        if args.trace_out is not None:
+            arrays: dict[str, Any] = {"columns": np.array(TRACE_COLUMNS), **r.traces}
+            np.savez_compressed(args.trace_out, **arrays)
+            print(f"traces: {args.trace_out}", flush=True)
         ok = report(r, args, num_tiles)
         fail_inside(ok)
     sys.exit(0 if ok else 1)
