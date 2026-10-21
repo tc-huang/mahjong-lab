@@ -33,12 +33,14 @@ before ends:
 4. Let go and leave: the jaws open slowly to GRIPPER_RELEASE, and the tile
    rocks back onto its end, glyph facing the arm; the arm turns to the
    zero pose, the fingers sweeping out and up over the tile, then rests.
+   The jaws part to parted_rad(state): RELEASE_SPARE past where they
+   stop on the held tile, GRIPPER_RELEASE at least.
    What follows the tip-up is after_stand(env_index, rng, state, goal)'s,
    a generator of segments as episode is. A policy chaining a task onto
-   the stand, as the rack's is to, overrides it: it may keep leave(goal,
-   then), the release and the turn clear of the still rocking tile, and
-   go on from the zero pose, cleared(goal), with then, a move of its own
-   in place of the rest, while the tile settles.
+   the stand, as the rack's is to, overrides it: it may keep leave(state,
+   goal, then), the release and the turn clear of the still rocking tile,
+   and go on from the zero pose, cleared(goal, parted_rad(state)), with
+   then, a move of its own in place of the rest, while the tile settles.
 
 v0 backed the gripper out sideways off the fixed jaw before rising. Here,
 with the jaws parted only GRIPPER_RELEASE, the moving jaw dragged the tile
@@ -157,7 +159,14 @@ LAID_S = 0.1
 """v0's: how long the laid-down tile is held still before the tip-up."""
 GRIPPER_RELEASE = 0.10
 """v0's [rad]: the jaws part about 3 mm from the tile: opened wider or
-faster, the moving jaw drags it along and can tip it over."""
+faster, the moving jaw drags it along and can tip it over. The least they
+part to (parted_rad)."""
+RELEASE_SPARE = 0.05
+"""How far past where they stop on the held tile the jaws part [rad], about
+2.6 mm: on Newton they stop at 0.040 to 0.045 and GRIPPER_RELEASE is
+further; on PhysX they stop at 0.094, and parted only to GRIPPER_RELEASE
+they still held a quarter of the tiles, which went over with the fingers
+as they turned to the zero pose (2026-10-21, 7 of 32 episodes)."""
 RELEASE_S = 0.6
 """v0's: how long the jaws take to part."""
 SETTLE_S = 0.5
@@ -501,11 +510,12 @@ class StandPolicy:
         leaning STAND_TILT, planned from state, the arm's goal at goal, as
         episode's: by default, let go of it, turn clear of it and rest. A
         policy chaining a task onto the stand overrides it, and may yield
-        self.leave(goal, then), then a move of its own from self.cleared(goal)
-        in place of the rest; a failure is set in self.failures[env_index]
-        before returning."""
-        home = Moves.join([("home", self.free(self.cleared(goal), REST, REST[-1]))])
-        yield self.leave(goal, home)
+        self.leave(state, goal, then), then a move of its own from
+        self.cleared(goal, self.parted_rad(state)) in place of the rest; a
+        failure is set in self.failures[env_index] before returning."""
+        cleared = self.cleared(goal, self.parted_rad(state))
+        home = Moves.join([("home", self.free(cleared, REST, REST[-1]))])
+        yield self.leave(state, goal, home)
 
     def stand_grasp(
         self,
@@ -876,28 +886,36 @@ class StandPolicy:
             ]
         )
 
-    def leave(self, goal: np.ndarray, then: Moves) -> Moves:
-        """From goal, the tile tipped up in the jaws, part them, wait for
-        the tile to rock onto its end, and turn to the zero pose,
-        cleared(goal), the fingers going out and up over the tile; then
-        then, which starts there, its parts named as they are."""
+    def parted_rad(self, state: State) -> float:
+        """How far the jaws part to let the tipped-up tile go [rad], from
+        state, the tile held: RELEASE_SPARE past where they stopped on it,
+        GRIPPER_RELEASE at least."""
+        return max(GRIPPER_RELEASE, float(state.q[-1]) + RELEASE_SPARE)
+
+    def leave(self, state: State, goal: np.ndarray, then: Moves) -> Moves:
+        """From goal, the tile tipped up in the jaws as state has it, part
+        them to parted_rad(state), wait for the tile to rock onto its end,
+        and turn to the zero pose, cleared(goal, parted_rad(state)), the
+        fingers going out and up over the tile; then then, which starts
+        there, its parts named as they are."""
+        width = self.parted_rad(state)
         held = np.r_[goal[:-1], GRIPPER_CLOSED]
-        parted = np.r_[goal[:-1], GRIPPER_RELEASE]
+        parted = np.r_[goal[:-1], width]
         settle = VARY_SETTLE_S if self.vary else SETTLE_S
-        to_zero = self.free(parted, self.cleared(goal), GRIPPER_RELEASE)
+        to_zero = self.free(parted, self.cleared(goal, width), width)
         return Moves.join(
             [
-                ("release", hold(held, RELEASE_S, GRIPPER_RELEASE)),
+                ("release", hold(held, RELEASE_S, width)),
                 ("settle", hold(parted, settle)),
                 *self.blended(("to zero", to_zero), (None, then)),
             ]
         )
 
-    def cleared(self, goal: np.ndarray) -> np.ndarray:
+    def cleared(self, goal: np.ndarray, width: float = GRIPPER_RELEASE) -> np.ndarray:
         """(joints,): where leave turns the arm from goal, clear of the
         standing tile: the zero pose, panned as at goal, the jaws parted to
-        GRIPPER_RELEASE."""
-        return np.r_[goal[0], np.zeros(len(REST) - 2), GRIPPER_RELEASE]
+        width, leave's parted_rad."""
+        return np.r_[goal[0], np.zeros(len(REST) - 2), width]
 
     def blended(
         self, first: tuple[str | None, Moves], then: tuple[str | None, Moves]

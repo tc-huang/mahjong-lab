@@ -261,9 +261,9 @@ class Chained(StandPolicy):
     onward = np.r_[0.3, -0.5, 0.4, 0.6, 0.0, GRIPPER_OPEN]
 
     def after_stand(self, env_index, rng, state, goal):
-        cleared = self.cleared(goal)
+        cleared = self.cleared(goal, self.parted_rad(state))
         then = Moves.join([("onward", self.free(cleared, self.onward, GRIPPER_OPEN))])
-        state = yield self.leave(goal, then)
+        state = yield self.leave(state, goal, then)
         assert isinstance(state, State)
         yield Moves.join([("there", self.free(state.q, state.q, GRIPPER_OPEN))])
 

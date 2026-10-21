@@ -254,8 +254,10 @@ class RackPolicy(StandPolicy):
         """Let go of the tipped-up tile and turn clear of it as the stand
         policy does, then take it into the rack from there: the way over to
         it gives the tile the time to rock onto its end."""
-        cleared = self.cleared(goal)
-        state = yield self.leave(goal, Moves.join([("cleared", hold(cleared, 0))]))
+        cleared = self.cleared(goal, self.parted_rad(state))
+        state = yield self.leave(
+            state, goal, Moves.join([("cleared", hold(cleared, 0))])
+        )
         yield from self.racking(env_index, rng, state, self.goal[env_index].copy(), 0)
 
     def racking(

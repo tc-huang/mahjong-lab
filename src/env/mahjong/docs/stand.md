@@ -197,11 +197,13 @@ as `episode` is: each segment it yields is answered with the env's `State`
 as that segment ends. `state` is the state as the tip-up (or tipping on)
 ends, the tile still in the jaws leaning 20° out; `goal` is the last joint
 goal that segment sent. By default it yields one segment,
-`self.leave(goal, then)`: `leave` releases, waits `SETTLE_S` (`VARY_SETTLE_S`
-when varying), turns to the zero pose `self.cleared(goal)`, then runs `then`,
-by default the move to rest. The rack task's policy overrides
-`after_stand`, keeps `leave`, and passes as `then` a move from
-`cleared(goal)` straight to above the standing tile, while the tile
+`self.leave(state, goal, then)`: `leave` parts the jaws to
+`self.parted_rad(state)` (the held reading plus `RELEASE_SPARE`,
+`GRIPPER_RELEASE` at least), waits `SETTLE_S` (`VARY_SETTLE_S` when
+varying), turns to the zero pose `self.cleared(goal, self.parted_rad(state))`,
+then runs `then`, by default the move to rest. The rack task's policy
+overrides `after_stand`, keeps `leave`, and passes as `then` a move from
+that zero pose straight to above the standing tile, while the tile
 settles; with `vary`, `then` is blended into the turn. On a planning
 failure it sets `self.failures[env_index]` and returns.
 
@@ -231,10 +233,22 @@ each, about $1.2.
   not a few layouts.
 - **Standing tiles sit farther off than on Newton**: up to 11.7 mm off the
   spot and -8.1° turned, against 2.8 mm and ±2.5° on Newton.
-- **The cause is not known yet.** One direction every time looks like the
-  jaws touching the tile as they let go or turn to the zero pose, or
-  PhysX's contacts rocking the tile past upright, rather than noise; it
-  takes frames of a failed episode around the release on PhysX to tell.
+- **The cause: on PhysX the jaws hardly part as they let go.** On
+  2026-10-21 on the same host, `run_stand.py --trace-out` kept every step
+  (`accept_rack.py`'s `stand_red_trace`, 2 episodes in each of 16
+  environments, `0d3175b`): 25/32 successes and 7 time outs, the same
+  episodes as above. On a held tile the gripper reads 0.040 to 0.045 rad
+  on Newton and 0.094 rad on PhysX; parted to `GRIPPER_RELEASE`, 0.10,
+  the jaws open about 3 mm more on Newton and 0.006 rad more on PhysX.
+  In the successes the tile rocked from 20° to 0° within the 9 steps'
+  wait; in the 7 failures it stayed in the jaws at 18° to 26° and went
+  over with the fingers as they turned to the zero pose.
+- **The fix (`RELEASE_SPARE`)**: the jaws part to where they stopped on
+  the tile plus 0.05 rad (about 2.6 mm), `GRIPPER_RELEASE` at least, and
+  stay so as they turn to the zero pose. On Newton the reading plus 0.05
+  is still under 0.10, so the plans and runs are unchanged step for step
+  (the 2 red episodes' traces are identical); on PhysX they part to about
+  0.144 rad. Not yet accepted again on PhysX.
 - **The run that read as a pass**: earlier that day `accept_rack.py` at
   `0c2f781` reported `ended with 0` for the stand task, red and twos,
   which looked like 128/128. Under PhysX, Kit ends the process with 0 as
@@ -311,8 +325,9 @@ the tile "moves about 5 mm toward the arm as it rocks upright".
 
 - **On PhysX about a quarter of the stood tiles fall over once let go**
   (red with the options, 94/128); see the acceptance results above. The
-  cause is not known yet, and Stand1RedFaces and StandRack cannot be
-  recorded until it is fixed. On Newton a standing tile needs the
+  jaws hardly parted on release; they now part by the held reading
+  (`RELEASE_SPARE`), not yet accepted again on PhysX, and Stand1RedFaces
+  and StandRack cannot be recorded until they pass. On Newton a standing tile needs the
   [tile contact parameters](../docs/reach.md#tile-contact-parameters) to
   settle, which PhysX does not read.
 - **About 2 % of episodes that regrasp fail on Newton**; see the acceptance
