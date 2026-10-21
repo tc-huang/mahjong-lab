@@ -142,6 +142,20 @@
 | 掉落的淨空區 | 立牌點的（`stand.json`）加上牌架的（`rack.json`：牌架外框往外加一個牌高再加 5 mm，扣掉墊子）。牌架的淨空區不加進擺牌，它不在墊子上                                                                                                                                      |
 | 起始狀態     | Rack 先照立牌 task 擺好，再把目標牌移到立牌點。抽樣用回合自己的亂數流（`SeedSequence` 的 spawn key 3；scripted policy 是 1、手臂起始姿勢是 2），擺牌的抽樣不受影響。牌直接寫在立著的靜止姿勢，不另外跑物理：Newton 上牌下沉 0.06 mm 後 3 s 內不再動、不轉，干擾牌也沒動 |
 
+## PhysX 驗收與資料集
+
+錄製前的驗收都在 vast.ai community 的 RTX 6000 Ada（美國紐約）上，各 16 × 8 回合，加 `--detour --vary --start-still --start-offset-deg 5`：
+
+| Task                | PhysX                                                                    | 資料集                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 至少 125/128（2026-10-20，log 沒留下）                                   | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red)（private），500 回合、107,921 幀             |
+| Rack7TwosFaces      | 128/128，7.2 到 8.0 s，離停止面 0.0 到 0.4 mm（2026-10-21）              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos)（公開），500 回合、107,960 幀，seed 600 起 |
+| StandRack1RedFaces  | 128/128，16.9 到 33.6 s，離停止面 0.0 到 0.6 mm（2026-10-22，`18f392f`） | 還沒錄                                                                                                                                          |
+| StandRack7TwosFaces | 128/128，16.7 到 33.4 s，離停止面 0.0 到 0.8 mm（2026-10-22，`18f392f`） | 還沒錄                                                                                                                                          |
+
+- **放手的判定（`released_rad`）在 PhysX 上要重算。** PhysX 上夾著牌時夾爪讀 0.025 到 0.028 rad，Newton 上 -0.016；原本只用 Newton 的讀值，門檻 0.006，牌還夾著就算放手，Rack7TwosFaces 第一次驗收因此判不通過（128/128 都坐好）。改用兩個引擎較大的讀值後是 0.048（`1315e44`）。pi0.5 15K 的 48 個成功回合結束時夾爪都張開到 0.34 rad，Rack1RedFaces 的資料每回合也都有放手，所以都不受影響。
+- **StandRack 要等立牌在 PhysX 上修好**：見[立牌的驗收結果](stand_zh_hant.md#立牌的驗收結果)的側移。
+
 ## 待決定
 
 - **時限。** 等 scripted policy 量過兩段的實際時間再定。

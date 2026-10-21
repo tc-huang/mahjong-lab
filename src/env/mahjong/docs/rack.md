@@ -217,6 +217,30 @@ from it:
 | Dropped's areas  | the stand point's keep-out area (`stand.json`) and the rack's (`rack.json`: the rack's footprint grown by a tile's height and 5 mm, less the pad). The rack's area does not enter the layout, as it is off the pad                                                                                                                                                                                                                                         |
 | Start state      | a Rack episode is first laid out as the stand task's, then the target is moved to the stand point. The draws come from the episode's own stream (spawn key 3 of its `SeedSequence`; the scripted policy's is 1, the arm's start's 2), leaving the layout's draws as they were. The tile is written at rest on its end, with no physics run to settle it: on Newton it sinks 0.06 mm and then neither moves nor turns for 3 s, and the distractors stay put |
 
+## PhysX acceptance and datasets
+
+Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
+(New York), 16 × 8 episodes, with `--detour --vary --start-still
+--start-offset-deg 5`:
+
+| Task                | PhysX                                                                       | Dataset                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                          | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                  |
+| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600 |
+| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                            |
+| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                            |
+
+- **The let-go threshold (`released_rad`) had to be worked out again for
+  PhysX.** On a held tile the gripper reads 0.025 to 0.028 rad on PhysX
+  and -0.016 on Newton; from Newton's alone the threshold was 0.006, a
+  tile still held counted as let go, and Rack7TwosFaces' first acceptance
+  failed its check with all 128 seated. From the higher reading it is
+  0.048 (`1315e44`). The 15K pi0.5 model's 48 successes all ended with the
+  jaws open at 0.34 rad, and every recorded Rack1RedFaces episode lets go,
+  so neither is affected.
+- **StandRack waited on the stand task working on PhysX**: see the side
+  step in [the stand acceptance results](stand.md#stand-acceptance-results).
+
 ## Open questions
 
 - **Time limits.** To be set once the scripted policy has timed both parts.

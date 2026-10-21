@@ -248,7 +248,26 @@ each, about $1.2.
   stay so as they turn to the zero pose. On Newton the reading plus 0.05
   is still under 0.10, so the plans and runs are unchanged step for step
   (the 2 red episodes' traces are identical); on PhysX they part to about
-  0.144 rad. Not yet accepted again on PhysX.
+  0.144 rad. With this fix alone PhysX was still 94/128 (2026-10-21,
+  `e192ff3`), a different quarter failing: the tiles were not held but
+  leaning on the fixed jaw.
+- **And the side step (`SIDE_STEP`)**: when the tile still leans more
+  than 8° (`STOOD_LEAN`) after the wait, the hand moves 1.5 mm off the
+  fixed jaw along the gripper's -x (short of the moving jaw's gap),
+  waits 9 steps again, then turns to the zero pose. The close pushes the
+  tile onto the fixed jaw, and parting the jaws does not move it. On
+  Newton the tile always stands by then, so it never runs there and the
+  traces are the same step for step. On PhysX on 2026-10-22 (`18f392f`):
+  - Red traced, 32 episodes (Alberta RTX PRO 5000): 32/32; 8 took the
+    step, leaning 17° to 21° before it and standing at 0° after.
+  - Acceptance (New York RTX 6000 Ada, machine 142572, 16 × 8 each, with
+    the options):
+
+    | Task            | Result  | Successes took | Standing                                               | Longest still |
+    | --------------- | ------- | -------------- | ------------------------------------------------------ | ------------- |
+    | Stand1RedFaces  | 128/128 | 9.7 to 26.8 s  | tilt 0.0°, face -3.0° to +1.8°, 0.2 to 6.5 mm off spot | 9 steps       |
+    | Stand7TwosFaces | 128/128 | 9.8 to 26.9 s  | tilt 0.0°, face -3.1° to +2.2°, 0.2 to 6.3 mm off spot | 9 steps       |
+
 - **The run that read as a pass**: earlier that day `accept_rack.py` at
   `0c2f781` reported `ended with 0` for the stand task, red and twos,
   which looked like 128/128. Under PhysX, Kit ends the process with 0 as
@@ -323,11 +342,11 @@ the tile "moves about 5 mm toward the arm as it rocks upright".
 
 ## Stand limitations
 
-- **On PhysX about a quarter of the stood tiles fall over once let go**
-  (red with the options, 94/128); see the acceptance results above. The
-  jaws hardly parted on release; they now part by the held reading
-  (`RELEASE_SPARE`), not yet accepted again on PhysX, and Stand1RedFaces
-  and StandRack cannot be recorded until they pass. On Newton a standing tile needs the
+- **On PhysX about a quarter of the stood tiles would fall over once let go**
+  (red with the options, 94/128) without the side step: they lean on the
+  fixed jaw once let go and stand only when the hand moves 1.5 mm off it
+  (see the acceptance results above). With it PhysX gives 128/128; the
+  step is in the recorded demonstrations, for a model to learn. On Newton a standing tile needs the
   [tile contact parameters](../docs/reach.md#tile-contact-parameters) to
   settle, which PhysX does not read.
 - **About 2 % of episodes that regrasp fail on Newton**; see the acceptance
