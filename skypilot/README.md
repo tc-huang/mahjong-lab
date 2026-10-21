@@ -123,6 +123,20 @@ Google Drive through `gdown`, which can refuse when the file has been
 downloaded too often; relaunching later is the fix. The runs so far are
 recorded in [experiments/vlabench](../experiments/vlabench/README_zh_hant.md).
 
+`LEROBOT_POLICY` (with `LEROBOT_REVISION`) evaluates a LeRobot checkpoint
+from the Hub with the same `eval.py` and episodes:
+`src/openpi_server.py` serves it over the fork's websocket protocol, so its
+success rates compare with the official checkpoint's. It needs
+`--secret HF_TOKEN` for PaliGemma's gated tokenizer. Run 3 cells at a time
+(`--env PARALLEL=3`) on a 50 GB pod.
+
+```sh
+HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
+  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+  --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
+  --env LEROBOT_REVISION=<commit> --env PARALLEL=3
+```
+
 ## Isaac Sim and Isaac Lab (private image)
 
 These run on a private copy of NVIDIA's Isaac Lab image, built from

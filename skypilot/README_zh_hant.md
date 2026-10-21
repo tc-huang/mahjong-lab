@@ -119,6 +119,15 @@ sky down vlabench
 
 作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../experiments/vlabench/README_zh_hant.md)。
 
+設定 `LEROBOT_POLICY`（與 `LEROBOT_REVISION`）可以用同一套 `eval.py` 與 episode 評估 Hub 上的 LeRobot checkpoint：`src/openpi_server.py` 以 fork 的 websocket 協定服務它，所以成功率能和官方 checkpoint 直接比。PaliGemma 的 tokenizer 是 gated repo，要另外傳 `--secret HF_TOKEN`。50 GB 記憶體的 pod 上一次跑 3 格（`--env PARALLEL=3`）。
+
+```sh
+HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
+  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+  --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
+  --env LEROBOT_REVISION=<commit> --env PARALLEL=3
+```
+
 ## Isaac Sim 與 Isaac Lab（私有 image）
 
 這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
