@@ -27,10 +27,30 @@
 # the v1 tasks (src/env/mahjong) have no side_cam, and their front_cam is
 # already framed on the pad.
 #
+# VLABENCH_TASK trains, instead of on DATASET_REPO, on the episodes of
+# VLABench's own fine-tuning dataset whose instruction contains that text,
+# as close as LeRobot gets to the authors' openpi config
+# pi05_ft_vlabench_primitive (experiments/vlabench):
+#   skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+#     --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
+#     --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+#     --env HUB_REPO=tc-huang/<model repo>
+# setup builds the dataset with scripts/vlabench/finetune_dataset.py: those
+# episodes' videos, LeRobot's feature names, and the checkpoint's
+# normalization stats. The preprocessor writes the prompt without the state
+# (discrete_state_input=False) and augments the images as openpi does
+# (src/models/openpi_processors.py), and training predicts 10-step chunks of
+# actions relative to the state except the gripper, with openpi's weight
+# decay and its schedule's shape. 5,800 steps of 16 see as many mahjong
+# samples as the authors' 30,000 of 32 over all ten tasks.
+#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
-# the token can write the repo.
+# the token can write the repo. HUB_PRIVATE=0 creates the repo public; an
+# existing repo keeps its visibility. pi05_base is a Gemma model derivative
+# (PaliGemma), so every push adds the NOTICE file the Gemma Terms of Use
+# (section 3.1) require of a distribution, and the card links the terms.
 resources:
   cpus: 8+
   memory: 64+
@@ -53,11 +73,13 @@ envs:
   POLICY: pi05
   DATASET: mahjong_isaac/reach_random_1k
   DATASET_REPO: tc-huang/mahjong_reach_random_1k
+  VLABENCH_TASK: ""
   TRAIN_ARGS: ""
   BASE_REPO: lerobot/pi05_base
   BASE_REVISION: main
   HUB_REPO: ""
   HUB_UPLOAD_CKPTS: "1"
+  HUB_PRIVATE: "1"
   CROP_SIDE_CAM: "1"
 
 workdir: .
@@ -82,7 +104,18 @@ setup: |
   local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
   }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
-  fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+  if [ -z "$VLABENCH_TASK" ]; then
+    fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+  else
+    if [ "$CROP_SIDE_CAM" = 1 ]; then
+      echo "VLABench has no side_cam; set CROP_SIDE_CAM=0" >&2
+      exit 1
+    fi
+    timeout 1800 uv run scripts/vlabench/finetune_dataset.py \
+      --task "$VLABENCH_TASK" --raw "$HOME/vlabench_raw" \
+      --out "$HOME/datasets/$DATASET" --summary "$HOME/vlabench_subset.json" \
+      || { echo "Building the VLABench dataset failed or took 30 minutes" >&2; exit 1; }
+  fi
   uv run --no-dev python - <<'EOF'
   import json
   import os
@@ -90,7 +123,12 @@ setup: |
 
   path = Path.home() / "pi05_base" / "policy_preprocessor.json"
   pipeline = json.loads(path.read_text())
-  steps = [s for s in pipeline["steps"] if s["registry_name"] != "image_crop_resize_processor"]
+  openpi = "models.openpi_processors."
+  steps = [
+      s for s in pipeline["steps"]
+      if s.get("registry_name") != "image_crop_resize_processor"
+      and not s.get("class", "").startswith(openpi)
+  ]
   # (top, left, height, width): x 67 to 520, y 30 to 484; the 4 rows past
   # the frame's bottom are padded black.
   crop = {
@@ -103,11 +141,24 @@ setup: |
   if os.environ["CROP_SIDE_CAM"] == "1":
       steps.insert(1, crop)
   for step in steps:
-      if step["registry_name"] == "tokenizer_processor":
+      if step.get("registry_name") == "tokenizer_processor":
           step["config"]["max_length"] = 80
+  if os.environ["VLABENCH_TASK"]:
+      # The prompt step takes the state-prompt step's place, before the
+      # tokenizer; the augmentation runs last, on the GPU. The padding to 80
+      # tokens, not openpi's 200, is masked out and changes no output.
+      prompt = {"class": openpi + "OpenpiPromptProcessorStep", "config": {}}
+      steps = [
+          prompt if s.get("registry_name") == "pi05_prepare_state_tokenizer_processor_step" else s
+          for s in steps
+      ]
+      steps.append({
+          "class": openpi + "OpenpiAugmentProcessorStep",
+          "config": {"geometric_keys": ["observation.images.image"]},
+      })
   pipeline["steps"] = steps
   path.write_text(json.dumps(pipeline, indent=2))
-  print([s["registry_name"] for s in steps])
+  print([s.get("registry_name") or s["class"] for s in steps])
   EOF
 
 run: |
@@ -127,42 +178,96 @@ run: |
   if [ "$CROP_SIDE_CAM" = 1 ]; then
     crop_note='Its preprocessor crops `observation.images.side_cam` to the pad before pi0.5 resizes it.'
   fi
+  openpi_args=()
+  openpi_note=""
+  dataset_repo="$DATASET_REPO"
+  if [ -n "$VLABENCH_TASK" ]; then
+    # The preprocessor's openpi steps are imported by class path from src/.
+    export PYTHONPATH="$PWD/src"
+    summary="$HOME/vlabench_subset.json"
+    field() {  # field <key>
+      uv run --no-dev python -c "import json, sys; print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]], separators=(',', ':')))" "$summary" "$1" | tr -d '"'
+    }
+    dataset_repo="$(field dataset)"
+    # pi05_ft_vlabench_primitive: action_horizon 10, DeltaActions but for the
+    # gripper, AdamW weight decay 1e-10, and a cosine schedule with 1,000 of
+    # 30,000 steps of warmup, which LeRobot scales to a shorter run.
+    # n_action_steps 5 is eval.py's replan_steps; training ignores it. The
+    # dataset has no image stats for ImageNet's to replace, and PI05 does
+    # not normalize images.
+    openpi_args=(
+      --dataset.episodes="$(field episodes)"
+      --dataset.use_imagenet_stats=false
+      --policy.chunk_size=10
+      --policy.n_action_steps=5
+      --policy.use_relative_actions=true
+      --policy.optimizer_weight_decay=1e-10
+      --policy.scheduler_warmup_steps=1000
+      --policy.scheduler_decay_steps=30000
+    )
+    openpi_note="It trains on the $(field frames) frames of the episodes of revision \`$(field revision)\` whose instruction contains \`${VLABENCH_TASK}\`, set up as the authors' openpi config \`pi05_ft_vlabench_primitive\`: normalized with \`$(field norm_stats)\`, actions relative to the state but for the gripper in 10-step chunks, the prompt without the state, and openpi's image augmentation. Loading its processors needs this repository's \`src/\` on \`PYTHONPATH\` (\`models.openpi_processors\`)."
+  fi
+  # The tile-face credit is for this repository's Isaac Lab mahjong datasets.
+  tags="lerobot, pi05"
+  data_note=""
+  case "$dataset_repo" in
+    VLABench/*)
+      tags="$tags, vlabench"
+      ;;
+    tc-huang/mahjong_*)
+      tags="$tags, mahjong, so101, simulation, isaac-lab"
+      data_note="The training frames show mahjong tile faces adapted from
+  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
+  by Cangjie6, licensed under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  No endorsement by the source author is implied."
+      ;;
+  esac
   cat > "$card" <<EOF
   ---
   library_name: lerobot
+  license: gemma
   pipeline_tag: robotics
   base_model: ${BASE_REPO}
-  tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
+  datasets: [${dataset_repo}]
+  tags: [${tags}]
   ---
 
   # pi0.5 fine-tuned on ${DATASET}
 
   Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
   (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
-  \`${DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`${dataset_repo}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   in float32, the vision encoder frozen unless those arguments unfreeze it.
+  ${openpi_note}
   ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
 
-  The training frames show mahjong tile faces adapted from
-  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
-  by Cangjie6, licensed under
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-  No endorsement by the source author is implied.
+  ${data_note}
+
+  pi0.5 builds on PaliGemma: Gemma is provided under and subject to the
+  [Gemma Terms of Use](https://ai.google.dev/gemma/terms), which include the
+  [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
+  The weights here are modified from the base model's by fine-tuning.
   EOF
 
   push() {  # push <local dir or card> <revision> <message>
     uv run --no-dev python - "$HUB_REPO" "$1" "$2" "$3" <<'PY'
+  import os
   import sys
   from pathlib import Path
 
   from huggingface_hub import HfApi
 
   repo, src, revision, message = sys.argv[1:]
+  notice = (
+      b"Gemma is provided under and subject to the Gemma Terms of Use found at "
+      b"ai.google.dev/gemma/terms\n"
+  )
   api = HfApi()
-  api.create_repo(repo, private=True, exist_ok=True)
+  api.create_repo(repo, private=os.environ["HUB_PRIVATE"] == "1", exist_ok=True)
   if revision != "main":
       api.create_branch(repo, branch=revision, exist_ok=True)
   if Path(src).is_dir():
@@ -174,6 +279,10 @@ run: |
           path_or_fileobj=src, path_in_repo="README.md", repo_id=repo,
           revision=revision, commit_message=message,
       )
+  api.upload_file(
+      path_or_fileobj=notice, path_in_repo="NOTICE", repo_id=repo,
+      revision=revision, commit_message="Add the Gemma notice",
+  )
   PY
   }
   # Pushes each checkpoint lerobot has finished saving: checkpoints/last
@@ -200,6 +309,7 @@ run: |
     --wandb.enable=true \
     --wandb.disable_artifact=true \
     --num_workers=8 \
+    "${openpi_args[@]}" \
     $TRAIN_ARGS &
   train_pid=$!
   while kill -0 "$train_pid" 2>/dev/null; do

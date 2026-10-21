@@ -75,6 +75,15 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 
 叢集用 RTX PRO 6000（96 GB）：fp32 的權重、梯度與 AdamW 狀態約 55 GB，batch 16 的峰值 72 GB。12,000 步約 4.6 小時，約 $10。
 
+設定 `VLABENCH_TASK` 時，改用 VLABench 官方微調資料集裡指令含有該字串的回合，並盡量照作者 openpi 的 `pi05_ft_vlabench_primitive` 設定訓練。`setup` 用 `scripts/vlabench/finetune_dataset.py` 建資料集：只下載那些回合的影片、改成 LeRobot 的 feature 名稱、修正資料集 episode 表裡錯誤的 frame 範圍，並換上 `VLABench/pi05-primitive-10task` 的 normalization stats。preprocessor 的 prompt 不放 state，影像照 openpi 的方式增強（`src/models/openpi_processors.py`）；訓練預測 10 步的 chunk，action 相對於 state（gripper 維持絕對值），weight decay 與學習率曲線的形狀都照 openpi。batch 16 跑 5,800 步，看到的麻將樣本數和作者在十個任務上跑 30,000 步、batch 32 相同。這樣訓練出的 checkpoint 要把 `src/` 加進 `PYTHONPATH` 才載得入。
+
+```sh
+skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
+  --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+  --env HUB_REPO=tc-huang/<model repo>
+```
+
 ### dev 叢集
 
 `skypilot/dev.yaml` 會開一台 GPU 機器、同步 repository 並執行 `uv sync`，除此之外什麼都不跑。閒置 30 分鐘後會自動關閉；開著的 SSH session 算是有在使用。
