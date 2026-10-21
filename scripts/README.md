@@ -126,6 +126,9 @@ Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#reco
 
 Guide: [experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合).
 
-| Script                | Runs on | Does                                                                                                          |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos |
+| Script                | Runs on | Does                                                                                                                                                                                                         |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos                                                                                                |
+| `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `skypilot/train_pi05.yaml` |
+| `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                         |
+| `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                         |

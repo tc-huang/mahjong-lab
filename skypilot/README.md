@@ -150,6 +150,26 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
+`VLABENCH_TASK` trains instead on the episodes of VLABench's own fine-tuning
+dataset whose instruction contains it, as close as LeRobot gets to the
+authors' openpi config `pi05_ft_vlabench_primitive`. Setup builds the dataset
+with `scripts/vlabench/finetune_dataset.py` (those episodes' videos,
+LeRobot's feature names, the frame ranges the dataset's episode table gets
+wrong, and the normalization stats of `VLABench/pi05-primitive-10task`); the
+preprocessor writes the prompt without the state and augments the images as
+openpi does (`src/models/openpi_processors.py`); and training predicts
+10-step chunks of actions relative to the state, the gripper absolute, with
+openpi's weight decay and the shape of its learning-rate schedule. 5,800
+steps of 16 see as many mahjong samples as the authors' 30,000 steps of 32
+over ten tasks. Its checkpoints load only with `src/` on `PYTHONPATH`.
+
+```sh
+skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
+  --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+  --env HUB_REPO=tc-huang/<model repo>
+```
+
 ### Dev cluster
 
 `skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs
@@ -208,6 +228,20 @@ MuJoCo cannot render with EGL on the host, as the authors run it;
 Google Drive through `gdown`, which can refuse when the file has been
 downloaded too often; relaunching later is the fix. The runs so far are
 recorded in [experiments/vlabench](../experiments/vlabench/README_zh_hant.md).
+
+`LEROBOT_POLICY` (with `LEROBOT_REVISION`) evaluates a LeRobot checkpoint
+from the Hub with the same `eval.py` and episodes:
+`src/openpi_server.py` serves it over the fork's websocket protocol, so its
+success rates compare with the official checkpoint's. It needs
+`--secret HF_TOKEN` for PaliGemma's gated tokenizer. Run 3 cells at a time
+(`--env PARALLEL=3`) on a 50 GB pod.
+
+```sh
+HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
+  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+  --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
+  --env LEROBOT_REVISION=<commit> --env PARALLEL=3
+```
 
 ## Isaac Sim and Isaac Lab (private image)
 

@@ -1,0 +1,12 @@
+{
+  "checkpoint": "tc-huang/pi05_vlabench_mahjong@2f4e82f930f6348c4f96879c6c3f510f39a60cad",
+  "policy_config": "lerobot, src/openpi_server.py",
+  "openpi": "788ef1f20e655de5bb40869fb7b7fcdd49732387",
+  "vlabench": "cf588fe60c0c7282174fe979f5913170cfe69017",
+  "client_exclude_newer": "2025-11-11T00:00:00Z",
+  "cells": "track_1_in_distribution:select_mahjong track_2_cross_category:select_mahjong track_3_common_sense:select_unique_type_mahjong track_4_semantic_instruction:select_mahjong track_6_unseen_texture:select_mahjong",
+  "n_episode": 50,
+  "parallel": 3,
+  "mujoco_gl": "egl",
+  "gpu": "NVIDIA A40, 595.91.07"
+}
