@@ -3,10 +3,16 @@
 English | [繁體中文](README_zh_hant.md)
 
 Standalone tools, run from the repository root. They run on different
-interpreters, and only `real/rollout_sim_lens.py` imports from `src/`:
-`models.split_camera`, `data.lerobot_format` and `env.mahjong.assets`, which
-must keep to what its header installs. `tests/test_script_pins.py` checks
-that the packages it and `pyproject.toml` both pin are at one version.
+interpreters. Two import from `src/`:
+
+- `lerobot_train_amp.py` imports `models.split_camera`; it runs in the
+  project's own environment, through `train_lerobot.sh`, so it may use
+  anything that installs.
+- `real/rollout_sim_lens.py` imports `models.split_camera`,
+  `data.lerobot_format` and `env.mahjong.assets` under its own PEP 723
+  header, so those modules must keep to what the header installs.
+  `tests/test_script_pins.py` checks that the packages it and
+  `pyproject.toml` both pin are at one version.
 
 The interpreters:
 
