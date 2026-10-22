@@ -24,7 +24,10 @@
 # no NVIDIA graphics libraries, or no pod within UP_PULL_MINUTES (default 25)
 # while the large image pulls, or a smoke test slower than UP_MAX_SMOKE_MS
 # (default 150) per step: hosts with the same GPU can differ by 7 times or
-# more. Other failures keep the cluster for debugging.
+# more. The smoke-test check is paused for now: lab.yaml's smoke test is v1's,
+# which prints no time per step, and UP_MAX_SMOKE_MS was measured on v0's; it
+# waits to be measured again on v1. Other failures keep the cluster for
+# debugging.
 # UP_GPUS (e.g. RTX5090:1) launches on that GPU instead of lab.yaml's choice;
 # run and gui need the same UP_GPUS for a GPU outside lab.yaml's list, as
 # sky exec otherwise asks the cluster for lab.yaml's and is refused.
@@ -47,7 +50,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,29p' "$0" >&2
+  sed -n '3,32p' "$0" >&2
   exit 64
 }
 
@@ -79,9 +82,8 @@ launch_once() {
 }
 
 # Prints the smoke test's ms per step from a launch's output in $1, and
-# succeeds, if it is over UP_MAX_SMOKE_MS. No smoke test, no verdict.
-# lab.yaml's smoke test is v1's since v0 was archived; it prints no ms per
-# step, so this check passes every host until it is measured again on v1.
+# succeeds, if it is over UP_MAX_SMOKE_MS. No smoke test, no verdict: paused
+# until v1's smoke test prints it (see the top of this file).
 smoke_too_slow() {
   local ms
   ms="$(grep -aoE '\[smoke\] .*\([0-9]+ ms per step\)' "$1" |
