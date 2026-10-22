@@ -42,12 +42,12 @@ lists them and how to run them.
 Guides: [placement trays](../assets/objects/tray/README.md),
 [mahjong rack](../assets/objects/rack/README.md).
 
-| Script                      | Runs on | Does                                                        |
-| --------------------------- | ------- | ----------------------------------------------------------- |
-| `fetch_bambu_pla_colors.py` | uv      | fetches Bambu Lab PLA colors, gitignored for their AGPL-3.0 |
-| `build_trays.py`            | uv      | builds the placement trays as STL and USD                   |
-| `build_rack.py`             | uv      | builds the mahjong rack as STL and USD                      |
-| `build_c920.py`             | uv      | draws the Logitech C920 side camera                         |
+| Script                      | Runs on | Does                                                                                        |
+| --------------------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `fetch_bambu_pla_colors.py` | uv      | fetches Bambu Lab PLA colors to choose render colors by, into `outputs/` for their AGPL-3.0 |
+| `build_trays.py`            | uv      | builds the placement trays as STL and USD                                                   |
+| `build_rack.py`             | uv      | builds the mahjong rack as STL and USD                                                      |
+| `build_c920.py`             | uv      | draws the Logitech C920 side camera                                                         |
 
 ## Mahjong tiles: `mahjong/`
 

@@ -13,7 +13,6 @@ __pycache__/
 outputs/
 wandb/
 /dataset/
-/assets/filament/bambu_pla_colors.json
 /assets/robots/so_follower/webcam_mount_wrist.usdc
 /assets/robots/so_follower/wrist_camera_insert.usdc
 /assets/robots/so_follower/zero_jig_*.stl

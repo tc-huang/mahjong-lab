@@ -28,12 +28,12 @@ interpreter 有這幾種：
 
 說明文件：[放置托盤](../assets/objects/tray/README_zh_hant.md)、[麻將牌架](../assets/objects/rack/README_zh_hant.md)。
 
-| 腳本                        | 執行環境 | 用途                                               |
-| --------------------------- | -------- | -------------------------------------------------- |
-| `fetch_bambu_pla_colors.py` | uv       | 下載 Bambu Lab PLA 色票；因為是 AGPL-3.0，不進版控 |
-| `build_trays.py`            | uv       | 產生放置托盤的 STL 與 USD                          |
-| `build_rack.py`             | uv       | 產生麻將牌架的 STL 與 USD                          |
-| `build_c920.py`             | uv       | 繪製側邊的 Logitech C920 攝影機                    |
+| 腳本                        | 執行環境 | 用途                                                                                |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `fetch_bambu_pla_colors.py` | uv       | 下載挑渲染顏色時查的 Bambu Lab PLA 色票；因為是 AGPL-3.0，放在不進版控的 `outputs/` |
+| `build_trays.py`            | uv       | 產生放置托盤的 STL 與 USD                                                           |
+| `build_rack.py`             | uv       | 產生麻將牌架的 STL 與 USD                                                           |
+| `build_c920.py`             | uv       | 繪製側邊的 Logitech C920 攝影機                                                     |
 
 ## 麻將牌：`mahjong/`
 
