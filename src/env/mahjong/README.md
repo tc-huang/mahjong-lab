@@ -103,7 +103,16 @@ ended, look up `success`, `pushed`, `wrong_tile` or `time_out` with
 ### Tests
 
 The pure-logic tests run in the uv environment, and those that need Isaac
-Lab skip themselves there; run those in Docker:
+Lab skip themselves there; run those in Docker. The scene references the
+arm's generated files, which are not committed: build them once first, as in
+[assets/robots/so_follower](../../../assets/robots/so_follower/README.md), or
+about 75 of those tests fail on the missing `webcam_mount_wrist.usdc`. They
+take about 12 minutes on the CPU.
+
+```bash
+uv run assets/robots/so_follower/fetch_so_arm.py
+uv run assets/robots/so_follower/build_so_follower.py
+```
 
 ```bash
 uv run pytest tests/test_mahjong_*.py

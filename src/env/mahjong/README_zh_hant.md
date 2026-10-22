@@ -82,7 +82,12 @@ obs, extras = env.reset()
 
 ### 測試
 
-純邏輯的測試在 uv 環境跑，需要 Isaac Lab 的會自動跳過；那些在 Docker 裡跑：
+純邏輯的測試在 uv 環境跑，需要 Isaac Lab 的會自動跳過；那些在 Docker 裡跑。場景會引用手臂的產生檔，這些檔案沒有放進 repo，要先建一次，做法見 [assets/robots/so_follower](../../../assets/robots/so_follower/README_zh_hant.md)；沒建的話，約 75 個測試會因為找不到 `webcam_mount_wrist.usdc` 而失敗。在 CPU 上約要 12 分鐘。
+
+```bash
+uv run assets/robots/so_follower/fetch_so_arm.py
+uv run assets/robots/so_follower/build_so_follower.py
+```
 
 ```bash
 uv run pytest tests/test_mahjong_*.py
