@@ -99,6 +99,7 @@ ended, look up `success`, `pushed`, `wrong_tile` or `time_out` with
 | Tray task acceptance                  | `python -m env.mahjong.tools.run_tray --envs 4 --episodes 2`; on Newton add `--pick-only`, as the place needs PhysX (`--physics isaacsim_physx --device cuda:0`)                                                                                 | Isaac Lab    |
 | Check the stand points                | `python -m env.mahjong.tools.check_stand_tile`; when the stand points, pad, arm or standing motion change, remeasure with `--write assets/scenes/mahjong/stand.json`                                                                             | Isaac Lab    |
 | Stand task acceptance                 | `python -m env.mahjong.tools.run_stand --envs 4 --episodes 2`, with the same PhysX flags                                                                                                                                                         | Isaac Lab    |
+| Preview the tile set                  | `scripts/mahjong/view_tiles.sh` on the host, then http://localhost:8080; see [the tile set](../../../assets/objects/mahjong/README.md#docker-newton-cpu-preview)                                                                                 |
 
 ### Tests
 

@@ -167,7 +167,7 @@ tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 Reuses the project's existing `isaaclab3-newton-cpu:c9f9e22` image:
 
 ```sh
-bash archive/v0/scripts/newton/newton_view.sh mahjong
+scripts/mahjong/view_tiles.sh
 ```
 
 Open <http://localhost:8080>. The close-up control on the right picks any face;
@@ -175,10 +175,10 @@ drag to rotate and scroll to zoom. Newton XPBD simulates the tiles dropping for
 2 s on the CPU and then freezes, so you can look closely. The service stops by
 itself 15 minutes after it starts. It is limited to 2 CPUs / 4 GB RAM and
 mounts the project read-only. To stop it early, run
-`docker stop mahjong-newton-view`.
+`docker stop mahjong-tile-view`.
 
-`archive/v0/src/env/lightbox/newton/mahjong_viewer.py` also offers `--layout single|catalog|full` and
-`--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
+The viewer, `src/env/mahjong/tools/tile_viewer.py`, also offers
+`--layout single|catalog|full` and `--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
 is not Isaac Lab task training. The Viser texture materials are explicitly set
 to non-metallic with a white multiplier, and each tile's roughness texture is
 matched by a hash of its color texture's pixels, filling in the roughness that

@@ -115,6 +115,7 @@ src/env/mahjong/
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
     dagger.py                          # serve.py with the scripted policy taking over; records what it did
+    tile_viewer.py                     # Newton alone: the tile set in Viser, through scripts/mahjong/view_tiles.sh
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
@@ -268,8 +269,8 @@ and the template's Docker and pre-commit setup.
 
 The two files that were in `src/env/mahjong/` have moved out: `viewer.py`
 (the base class of all of v0's Newton viewers, and also the tile set
-previewer) moved to `archive/v0/src/env/lightbox/newton/mahjong_viewer.py` and goes
-with v0, and `isaaclab_drop.py` (a drop check for Isaac Lab 2.x never run in
+previewer) moved to v0's `newton/mahjong_viewer.py` and went with it; the
+tile set previewer came back as [`tools/tile_viewer.py`](../tools/tile_viewer.py), and `isaaclab_drop.py` (a drop check for Isaac Lab 2.x never run in
 Isaac Sim) was deleted.
 
 ## Python environments

@@ -37,22 +37,23 @@ interpreter 有這幾種：
 說明文件：[assets/objects/mahjong](../assets/objects/mahjong/README_zh_hant.md)
 的「重建與檢查」。`rebuild_mahjong.py` 會跑完整個流程，其他腳本是其中的步驟。
 
-| 腳本                        | 執行環境     | 用途                                            |
-| --------------------------- | ------------ | ----------------------------------------------- |
-| `rebuild_mahjong.py`        | mahjong env  | 離線重建並檢查全部麻將資產                      |
-| `extract_mahjong_faces.py`  | mahjong env  | 從原始照片擷取 42 種牌面，產生貼圖              |
-| `prepare_mahjong_recess.py` | mahjong env  | 產生凹刻字形網格                                |
-| `build_mahjong_set.py`      | Blender      | 寫出各牌面的 USD 與 144 張牌的場景              |
-| `build_mahjong.py`          | Blender      | 建立單張牌；也是其他 Blender 腳本 import 的模組 |
-| `render_mahjong_gloss.py`   | Blender      | 算出字漆光澤特寫                                |
-| `check_mahjong.py`          | `pxr` Python | 檢查單張牌的 USD                                |
-| `check_mahjong_set.py`      | `pxr` Python | 檢查牌數、貼圖引用與 USD 組合                   |
-| `check_mahjong_recess.py`   | `pxr` Python | 檢查 42 種凹刻網格與碰撞體                      |
-| `check_mahjong_textures.py` | mahjong env  | 用核准輪廓檢查貼圖                              |
-| `check_mahjong_rebuild.py`  | `pxr` Python | 比對兩次建置結果，不在重建流程內                |
-| `mahjong_config.py`         | （模組）     | 色票、牌組清單與裁切座標                        |
-| `mahjong_recess_mesh.py`    | （模組）     | 在 Blender 中把凹刻面片接到牌身                 |
-| `requirements-mahjong.txt`  |              | mahjong env 的套件版本                          |
+| 腳本                        | 執行環境     | 用途                                                                |
+| --------------------------- | ------------ | ------------------------------------------------------------------- |
+| `rebuild_mahjong.py`        | mahjong env  | 離線重建並檢查全部麻將資產                                          |
+| `extract_mahjong_faces.py`  | mahjong env  | 從原始照片擷取 42 種牌面，產生貼圖                                  |
+| `prepare_mahjong_recess.py` | mahjong env  | 產生凹刻字形網格                                                    |
+| `build_mahjong_set.py`      | Blender      | 寫出各牌面的 USD 與 144 張牌的場景                                  |
+| `build_mahjong.py`          | Blender      | 建立單張牌；也是其他 Blender 腳本 import 的模組                     |
+| `render_mahjong_gloss.py`   | Blender      | 算出字漆光澤特寫                                                    |
+| `check_mahjong.py`          | `pxr` Python | 檢查單張牌的 USD                                                    |
+| `check_mahjong_set.py`      | `pxr` Python | 檢查牌數、貼圖引用與 USD 組合                                       |
+| `check_mahjong_recess.py`   | `pxr` Python | 檢查 42 種凹刻網格與碰撞體                                          |
+| `check_mahjong_textures.py` | mahjong env  | 用核准輪廓檢查貼圖                                                  |
+| `check_mahjong_rebuild.py`  | `pxr` Python | 比對兩次建置結果，不在重建流程內                                    |
+| `mahjong_config.py`         | （模組）     | 色票、牌組清單與裁切座標                                            |
+| `mahjong_recess_mesh.py`    | （模組）     | 在 Blender 中把凹刻面片接到牌身                                     |
+| `requirements-mahjong.txt`  |              | mahjong env 的套件版本                                              |
+| `view_tiles.sh`             | host         | 在 Newton CPU image 中啟動麻將牌 viewer，開在 http://localhost:8080 |
 
 ## 麻將模擬環境 v1：`mahjong/`
 

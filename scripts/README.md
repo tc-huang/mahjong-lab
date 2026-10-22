@@ -48,22 +48,23 @@ Guide: [assets/objects/mahjong](../assets/objects/mahjong/README.md), section
 "Rebuilding and checking". `rebuild_mahjong.py` runs the whole pipeline; the
 other scripts are its steps.
 
-| Script                      | Runs on      | Does                                                              |
-| --------------------------- | ------------ | ----------------------------------------------------------------- |
-| `rebuild_mahjong.py`        | mahjong env  | rebuilds and checks every mahjong asset, offline                  |
-| `extract_mahjong_faces.py`  | mahjong env  | extracts the 42 faces from the source photo into textures         |
-| `prepare_mahjong_recess.py` | mahjong env  | builds the recessed glyph meshes                                  |
-| `build_mahjong_set.py`      | Blender      | writes the per-face USDs and the 144-tile scenes                  |
-| `build_mahjong.py`          | Blender      | builds one tile; also the module the other Blender scripts import |
-| `render_mahjong_gloss.py`   | Blender      | renders the ink gloss close-ups                                   |
-| `check_mahjong.py`          | `pxr` Python | checks one tile's USD                                             |
-| `check_mahjong_set.py`      | `pxr` Python | checks the inventory, texture references and compositions         |
-| `check_mahjong_recess.py`   | `pxr` Python | checks the 42 recessed meshes and their colliders                 |
-| `check_mahjong_textures.py` | mahjong env  | checks the textures against the approved outlines                 |
-| `check_mahjong_rebuild.py`  | `pxr` Python | compares two builds, outside the pipeline                         |
-| `mahjong_config.py`         | (module)     | palette, inventory and crop coordinates                           |
-| `mahjong_recess_mesh.py`    | (module)     | joins the recessed patches to the tile bodies, in Blender         |
-| `requirements-mahjong.txt`  |              | the mahjong env's package versions                                |
+| Script                      | Runs on      | Does                                                                     |
+| --------------------------- | ------------ | ------------------------------------------------------------------------ |
+| `rebuild_mahjong.py`        | mahjong env  | rebuilds and checks every mahjong asset, offline                         |
+| `extract_mahjong_faces.py`  | mahjong env  | extracts the 42 faces from the source photo into textures                |
+| `prepare_mahjong_recess.py` | mahjong env  | builds the recessed glyph meshes                                         |
+| `build_mahjong_set.py`      | Blender      | writes the per-face USDs and the 144-tile scenes                         |
+| `build_mahjong.py`          | Blender      | builds one tile; also the module the other Blender scripts import        |
+| `render_mahjong_gloss.py`   | Blender      | renders the ink gloss close-ups                                          |
+| `check_mahjong.py`          | `pxr` Python | checks one tile's USD                                                    |
+| `check_mahjong_set.py`      | `pxr` Python | checks the inventory, texture references and compositions                |
+| `check_mahjong_recess.py`   | `pxr` Python | checks the 42 recessed meshes and their colliders                        |
+| `check_mahjong_textures.py` | mahjong env  | checks the textures against the approved outlines                        |
+| `check_mahjong_rebuild.py`  | `pxr` Python | compares two builds, outside the pipeline                                |
+| `mahjong_config.py`         | (module)     | palette, inventory and crop coordinates                                  |
+| `mahjong_recess_mesh.py`    | (module)     | joins the recessed patches to the tile bodies, in Blender                |
+| `requirements-mahjong.txt`  |              | the mahjong env's package versions                                       |
+| `view_tiles.sh`             | host         | starts the tile viewer in the Newton CPU image, on http://localhost:8080 |
 
 ## Mahjong environment v1: `mahjong/`
 

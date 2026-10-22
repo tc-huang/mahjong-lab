@@ -79,6 +79,7 @@ obs, extras = env.reset()
 | 托盤 task 驗收       | `python -m env.mahjong.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                           | Isaac Lab     |
 | 驗證立牌點           | `python -m env.mahjong.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                                | Isaac Lab     |
 | 立牌 task 驗收       | `python -m env.mahjong.tools.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                     | Isaac Lab     |
+| 預覽整副牌           | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                |
 
 ### 測試
 
