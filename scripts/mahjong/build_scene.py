@@ -21,13 +21,9 @@ Usage:
 """
 
 import json
-import sys
 
 from scene import arm, front_camera, light_box, pad, parking, tiles, tray
-from scene.usd import OUT_DIR, ROOT, new_stage, save
-
-sys.path.insert(0, str(ROOT / "src"))
-from env.mahjong.faces import faces
+from scene.usd import OUT_DIR, new_stage, save
 
 ENV_ROOT = "Env"
 
@@ -121,15 +117,16 @@ def main() -> None:
     placements = place(so101)
     build_env(placements)
     unbound, markers = arm.write_wrapper(OUT_DIR / "so101.usda")
-    for f in faces():
-        tiles.write_tile(OUT_DIR / "tiles" / f"{f.id}.usda", f.id)
+    faces = tiles.manifest_tiles()
+    for f in faces:
+        tiles.write_tile(OUT_DIR / "tiles" / f"{f['id']}.usda", f["id"])
     tray_unbound = tray.write_tray(OUT_DIR / "tray.usda")
     tray.write_kinematic_tray(OUT_DIR / "tray_kinematic.usda", OUT_DIR / "tray.usda")
     path = OUT_DIR / "layout.json"
     path.write_text(json.dumps(layout(so101, placements), indent=2) + "\n")
     print(
         f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound, "
-        f"{len(markers)} frame markers deactivated), {len(faces())} tiles, tray.usda "
+        f"{len(markers)} frame markers deactivated), {len(faces)} tiles, tray.usda "
         f"({tray_unbound} colliders unbound), tray_kinematic.usda, layout.json"
     )
 

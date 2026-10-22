@@ -37,6 +37,12 @@ Each contact takes one more constraint row: with 17 tiles out, 1,495 rows,
 which PhysicsCfg's njmax holds."""
 
 
+def manifest_tiles() -> list[dict]:
+    """The set's faces, in its manifest's order: each with its asset "id" and
+    the "count" of its tiles in a full set."""
+    return json.loads((SET_DIR / "manifest.json").read_text())["tiles"]
+
+
 def tile_size() -> tuple[float, float, float]:
     """Width (x), height (y) and thickness (z) of a tile, in meters; the face
     is its +z side, the glyph's top toward +y."""

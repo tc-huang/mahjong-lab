@@ -9,14 +9,10 @@ Usage:
 """
 
 import json
-import sys
 
 from pxr import Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
 from scene import arm, light_box, pad, parking, tiles
-from scene.usd import OUT_DIR, ROOT
-
-sys.path.insert(0, str(ROOT / "src"))
-from env.mahjong.faces import faces
+from scene.usd import OUT_DIR
 
 TOLERANCE = 1e-6
 
@@ -74,25 +70,26 @@ def check_arm() -> None:
 
 
 def check_tiles() -> None:
-    for face in faces():
-        path = OUT_DIR / "tiles" / f"{face.id}.usda"
+    for face in tiles.manifest_tiles():
+        face_id = face["id"]
+        path = OUT_DIR / "tiles" / f"{face_id}.usda"
         check_resolves(path)
         stage = Usd.Stage.Open(str(path))
-        assert stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI), face.id
+        assert stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI), face_id
         (collision,) = colliders(stage)
         approximation = (
             UsdPhysics.MeshCollisionAPI(collision).GetApproximationAttr().Get()
         )
         assert approximation == UsdPhysics.Tokens.boundingCube, (
-            f"{face.id}: {approximation}"
+            f"{face_id}: {approximation}"
         )
-        assert physics_material(collision) is None, f"{face.id} has a physics material"
+        assert physics_material(collision) is None, f"{face_id} has a physics material"
         solref = collision.GetAttribute("mjc:solref").Get()
         assert solref is not None and tuple(solref) == tiles.CONTACT_SOLREF, (
-            f"{face.id}: solref {solref}"
+            f"{face_id}: solref {solref}"
         )
         condim = collision.GetAttribute("mjc:condim").Get()
-        assert condim == tiles.CONTACT_CONDIM, f"{face.id}: condim {condim}"
+        assert condim == tiles.CONTACT_CONDIM, f"{face_id}: condim {condim}"
 
 
 def check_tray() -> None:
@@ -141,7 +138,11 @@ def check_layout() -> None:
     y0, y1 = layout["tray_zone"]["y_range_m"]
     assert y0 <= tray_y - tray_dy / 2 and tray_y + tray_dy / 2 <= y1
     slots = layout["parking_slots_m"]
-    assert len(slots) == sum(f.count for f in faces()) == parking.SLOTS_PER_SIDE**2
+    assert (
+        len(slots)
+        == sum(f["count"] for f in tiles.manifest_tiles())
+        == parking.SLOTS_PER_SIDE**2
+    )
     thickness = layout["tile_size_m"][2]
     for x, y, z in slots:
         assert abs(x) < light_box.DEPTH / 2 and abs(y) < light_box.LENGTH / 2
