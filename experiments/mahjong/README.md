@@ -48,6 +48,7 @@ conclusions; this page summarizes them in English.
 | v1 Tray7TwosFaces                                            | pi0.5, varying demonstrations without pauses, the arm's base moved, 30K | 2/42 on the first 42 layouts, nearly all pushing tiles                                                   | [v1_pi05_tray07_twos_vary](v1_pi05_tray07_twos_vary_zh_hant.md)                                                    |
 | v1 Tray7TwosFaces                                            | pi0.5, the same demonstrations without moving the base, 30K             | 57/84 (68 %); **10 of 13 on the real arm**                                                               | [v1_pi05_tray07_twos_vary_nodr](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)                                          |
 | v1 Rack1RedFaces: put a standing red dragon in the rack      | pi0.5, 500 demonstrations, 15K                                          | 48/84 (57 %); every failure at the last step: held on, fell over, or short of the stop                   | [v1_pi05_rack01_red](v1_pi05_rack01_red_zh_hant.md)                                                                |
+| v1 Rack1RedFaces                                             | ACT, 500 demonstrations, 200K, trained on a Mac                         | **84/84 (100 %)**; every tile let go in the groove and slid to the stop                                  | [v1_act_rack01_red](v1_act_rack01_red_zh_hant.md)                                                                  |
 | VLABench `select_mahjong` (someone else's benchmark)         | the official pi0.5 checkpoint, not retrained                            | 38/221 (17.2 %) over five cells against the model card's 21.6 %, not significant (p = 0.25)              | [experiments/vlabench](../vlabench/README.md)                                                                      |
 
 The scripted policies that produce the demonstrations, on v1: Reach 136/136
@@ -172,6 +173,7 @@ In date order; the Chinese titles are translated here.
 | [vary 30K and its diagnosis (10-18)](v1_pi05_tray07_twos_vary_zh_hant.md)                               | nearly all pushing while fitting its data offline; causes ruled out, claims taken back     |
 | [vary without moving the base, sim and real (10-18 to 10-19)](v1_pi05_tray07_twos_vary_nodr_zh_hant.md) | 57/84, 10/13 on the real arm; the pushing came from moving the base; how to reproduce      |
 | [The rack, a lone red dragon, 15K (10-20)](v1_pi05_rack01_red_zh_hant.md)                               | 48/84; every failure at setting the tile in the groove; running out of HF storage          |
+| [The rack, ACT on a Mac, 200K (10-22)](v1_act_rack01_red_zh_hant.md)                                    | 84/84; training ACT in bf16 on MPS; the KL that bf16 logs wrong                            |
 
 **Other**
 
