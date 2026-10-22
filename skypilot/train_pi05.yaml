@@ -127,6 +127,22 @@ secrets:
 setup: |
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
+  # These options rest on what this repository's mahjong datasets have:
+  # per-episode quantiles, hover dwells, front_cam and five arm joints. On
+  # VLABench's they would fail, or quietly do the wrong thing: the state
+  # noise would land on the end effector's position.
+  if [ -n "$VLABENCH_TASK" ]; then
+    for opt in GLOBAL_QUANTILES DROP_HOVER_DWELL SPLIT_FRONT_CAM; do
+      if [ "${!opt}" = 1 ]; then
+        echo "$opt=1 is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
+        exit 1
+      fi
+    done
+    if [ -n "$STATE_NOISE_DEG" ]; then
+      echo "STATE_NOISE_DEG is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
+      exit 1
+    fi
+  fi
   sudo apt-get update -qq
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
@@ -221,6 +237,19 @@ setup: |
 
 run: |
   export PATH="$HOME/.local/bin:$PATH"
+  # As in setup, which a launch with --no-setup skips.
+  if [ -n "$VLABENCH_TASK" ]; then
+    for opt in GLOBAL_QUANTILES DROP_HOVER_DWELL SPLIT_FRONT_CAM; do
+      if [ "${!opt}" = 1 ]; then
+        echo "$opt=1 is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
+        exit 1
+      fi
+    done
+    if [ -n "$STATE_NOISE_DEG" ]; then
+      echo "STATE_NOISE_DEG is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
+      exit 1
+    fi
+  fi
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   export PI05_PATH="$HOME/pi05_base"
