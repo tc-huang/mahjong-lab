@@ -1,14 +1,19 @@
-"""The Isaac Lab config every mahjong task shares: what the policy sees,
-and no rewards."""
+"""The Isaac Lab config every mahjong task shares: what the policy sees, no
+rewards, the scene with its tiles, and the control and physics rates."""
 
-from isaaclab.envs import mdp
+from dataclasses import MISSING
+from typing import Protocol
+
+from isaaclab.envs import ManagerBasedRLEnvCfg, mdp
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
 from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
 from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
 from env.mahjong.tasks.common.mdp.observations import target_face
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 
 
 @configclass
@@ -61,3 +66,44 @@ class ObservationsCfg:
 @configclass
 class RewardsCfg:
     """None: the tasks are for imitation learning."""
+
+
+class EpisodeSpec(Protocol):
+    """What the config reads of a task's spec."""
+
+    @property
+    def copies_per_face(self) -> int: ...
+    @property
+    def episode_length_s(self) -> float: ...
+
+
+@configclass
+class TaskEnvCfg(ManagerBasedRLEnvCfg):
+    """Each task's config adds its events and terminations, and its
+    __post_init__ passes its spec to apply_spec."""
+
+    num_tiles: int = MISSING  # type: ignore[assignment]
+    """Tiles on the pad; the rest of the task's spec keeps its defaults."""
+    faces: str | None = None
+    """A name in FACE_SETS to lay out one tile of each of its faces only;
+    None lays out all 42."""
+    start_offset_deg: float = 0.0
+    """How far each joint may start from SO101_REST_DEG, drawn per episode
+    (common.mdp's offset_start); 0 starts every episode at rest."""
+    scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
+    observations: ObservationsCfg = ObservationsCfg()
+    rewards: RewardsCfg = RewardsCfg()
+
+    def apply_spec(self, spec: EpisodeSpec) -> None:
+        """The tiles spec spawns, its time limit, and the rates."""
+        self.scene.tiles = tiles_cfg(spec.copies_per_face)
+        self.episode_length_s = spec.episode_length_s
+        self.decimation = PHYSICS_HZ // CONTROL_HZ
+        self.sim.dt = 1 / PHYSICS_HZ
+        self.sim.render_interval = self.decimation
+        # RTX cameras otherwise keep the frame rendered before a reset, so an
+        # episode's first observation shows the last episode or an empty pad;
+        # 3 as Isaac Lab's visuomotor tasks, letting RTX's temporal
+        # antialiasing settle. Newton's renderer needs none.
+        self.num_rerenders_on_reset = 3
+        self.sim.physics = PhysicsCfg()

@@ -2,35 +2,23 @@
 set in FACE_SETS a task laying one tile of each of its faces, e.g.
 Mahjong-Reach7TwosFaces-SO101-v1."""
 
-import gymnasium as gym
-
+from env.mahjong.tasks.common import registry
 from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
+
+TASKS: tuple[registry.Variant, ...] = (
+    *((n, None) for n in range(1, MAX_TILES + 1)),
+    *((len(s), name) for name, s in FACE_SETS.items()),
+)
+"""(tiles, face set) of each registered task."""
 
 
 def task_id(num_tiles: int, faces: str | None = None) -> str:
-    named = "" if faces is None else f"{faces.capitalize()}Faces"
-    return f"Mahjong-Reach{num_tiles}{named}-SO101-v1"
+    return registry.task_id("Reach", num_tiles, faces)
 
 
 def cfg_name(num_tiles: int, faces: str | None = None) -> str:
     """The task's config class in joint_pos_env_cfg."""
-    named = "" if faces is None else f"{faces.capitalize()}Faces"
-    return f"Reach{num_tiles}{named}SO101EnvCfg"
+    return registry.cfg_name("Reach", num_tiles, faces)
 
 
-def _register(num_tiles: int, faces: str | None = None) -> None:
-    gym.register(
-        id=task_id(num_tiles, faces),
-        entry_point="isaaclab.envs:ManagerBasedRLEnv",
-        disable_env_checker=True,
-        kwargs={
-            "env_cfg_entry_point": f"{__name__}.joint_pos_env_cfg:"
-            f"{cfg_name(num_tiles, faces)}",
-        },
-    )
-
-
-for _n in range(1, MAX_TILES + 1):
-    _register(_n)
-for _faces, _set in FACE_SETS.items():
-    _register(len(_set), _faces)
+registry.register("Reach", TASKS, __name__)

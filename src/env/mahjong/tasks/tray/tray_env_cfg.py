@@ -1,23 +1,13 @@
-"""The tray task in Isaac Lab: the reach task's scene with the tray, what
-the policy sees, how an episode is laid out and how it ends. config/<arm>/
-adds the actions and the number of tiles."""
+"""The tray task in Isaac Lab: common.env_cfg's, with the tray, how an
+episode is laid out and how it ends. config/<arm>/ adds the actions and the
+number of tiles."""
 
-from dataclasses import MISSING
-
-from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
 
-from env.mahjong.scene_cfg import (
-    PHYSICS_HZ,
-    MahjongSceneCfg,
-    PhysicsCfg,
-    tiles_cfg,
-    tray_cfg,
-)
-from env.mahjong.tasks.common.env_cfg import ObservationsCfg, RewardsCfg
-from env.mahjong.tasks.common.spec import CONTROL_HZ
+from env.mahjong.scene_cfg import tray_cfg
+from env.mahjong.tasks.common.env_cfg import TaskEnvCfg
 from env.mahjong.tasks.tray import mdp
 from env.mahjong.tasks.tray.spec import tray_spec
 
@@ -48,18 +38,10 @@ class TerminationsCfg:
 
 
 @configclass
-class TrayEnvCfg(ManagerBasedRLEnvCfg):
-    num_tiles: int = MISSING  # type: ignore[assignment]
-    """Tiles on the pad; the rest of TraySpec keeps its defaults."""
-    faces: str | None = None
-    """A name in FACE_SETS to lay out one tile of each of its faces only;
-    None lays out all 42 (spec.tray_spec)."""
+class TrayEnvCfg(TaskEnvCfg):
     target_radius_m: float | None = None
     """How far from the pan axis the target may lie, in place of TraySpec's,
     to lay targets nearer; None keeps the spec's."""
-    start_offset_deg: float = 0.0
-    """How far each joint may start from SO101_REST_DEG, drawn per episode
-    (common.mdp's offset_start); 0 starts every episode at rest."""
     grasp_spread_m: float = 0.0
     """TraySpec's, for a varying policy's grasps (tools.runtime.task_cfg's
     vary)."""
@@ -80,20 +62,9 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     episode by mdp.move_front_cam (EventCfg.move_front_cam): along each of
     the scene's axes [m] and about each of its own [rad]; None keeps it
     there."""
-    scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
-    observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    rewards: RewardsCfg = RewardsCfg()
 
     def __post_init__(self):
-        spec = tray_spec(self.num_tiles, self.faces)
-        self.scene.tiles = tiles_cfg(spec.copies_per_face)
+        self.apply_spec(tray_spec(self.num_tiles, self.faces))
         self.scene.tray = tray_cfg()
-        self.episode_length_s = spec.episode_length_s
-        self.decimation = PHYSICS_HZ // CONTROL_HZ
-        self.sim.dt = 1 / PHYSICS_HZ
-        self.sim.render_interval = self.decimation
-        # As the reach task's: RTX keeps the frame rendered before a reset.
-        self.num_rerenders_on_reset = 3
-        self.sim.physics = PhysicsCfg()
