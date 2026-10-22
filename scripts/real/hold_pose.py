@@ -6,7 +6,7 @@
 
 scripts/real/compare_camera.py overlays a webcam on the frame the simulator
 rendered for it; for gripper_cam, and for the arm in a fixed camera such as
-side_cam or front_cam, the real arm must stand where the simulated one did.
+front_cam, the real arm must stand where the simulated one did.
 The servos have only a P term, so a commanded state leaves the arm short of it
 under gravity (assets/robots/so_follower/README.md, "Effects"). This moves the
 arm there slowly, then nudges each goal by the measured error, at most

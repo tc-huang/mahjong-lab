@@ -19,20 +19,20 @@ is where the camera stands and points. Without it the raw frame is shown.
 its image the other way up from the scene's camera; the intrinsics, measured
 on unrotated frames, are turned with it.
 
-The lens comes from the v0 lightbox's scene.usda for side_cam and gripper_cam,
-and from the v1 mahjong env.usda for front_cam, unless --usd names another.
-v1's gripper_cam is spawned by Isaac Lab, not in a USD, with the lightbox's
-lens (assets/scenes/mahjong/layout.json, cameras.gripper_cam).
+The lens is v1's: front_cam's from the mahjong env.usda, unless --usd names
+another, and gripper_cam's from assets/scenes/mahjong/layout.json
+(cameras.gripper_cam), as Isaac Lab spawns that camera rather than reading it
+from a USD.
 
-For side_cam and front_cam, set the scene up as in the reference: the
-lightbox, pad and props stay put across episodes. For gripper_cam, and for the
-arm in side_cam or front_cam, hold the arm at the reference's joint state with
+For front_cam, set the scene up as in the reference: the lightbox, pad and
+props stay put across episodes. For gripper_cam, and for the arm in
+front_cam, hold the arm at the reference's joint state with
 scripts/real/hold_pose.py, whose command this prints.
 
 Usage:
-    uv run scripts/real/compare_camera.py --camera 0 --key side_cam \
-        --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
-        --dataset dataset/so101_sequence_isaac_rtx --episode 0 --frame 0
+    uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
+        --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \
+        --rotate-180 --dataset dataset/camera_check --episode 0 --frame 0
     uv run scripts/real/compare_camera.py --camera 0 --key front_cam \
         --intrinsics outputs/camera_calib/front_cam/intrinsics.json \
         --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
@@ -59,11 +59,9 @@ from calibrate_camera import HEIGHT, WIDTH, open_camera
 from pxr import Usd, UsdGeom
 
 ROOT = Path(__file__).resolve().parents[2]
-SCENE_USD = {
-    "side_cam": ROOT / "archive/v0/assets/scenes/lightbox/scene.usda",
-    "front_cam": ROOT / "assets/scenes/mahjong/env.usda",
-    "gripper_cam": ROOT / "archive/v0/assets/scenes/lightbox/scene.usda",
-}
+SCENE_USD = ROOT / "assets/scenes/mahjong/env.usda"
+LAYOUT = ROOT / "assets/scenes/mahjong/layout.json"
+KEYS = ("front_cam", "gripper_cam")
 WINDOW = "compare_camera"
 MODES = ("blend", "edges", "flicker")
 FLICKER_HZ = 2.5
@@ -133,12 +131,34 @@ def sim_camera_matrix(usd: Path, name: str) -> np.ndarray:
     if len(prims) != 1 or not prims[0].IsA(UsdGeom.Camera):
         raise SystemExit(f"{usd} has {len(prims)} prims named {name}, not one camera")
     lens = UsdGeom.Camera(prims[0]).GetCamera()
-    fx = lens.focalLength / lens.horizontalAperture * WIDTH
-    fy = lens.focalLength / lens.verticalAperture * HEIGHT
+    return pinhole(
+        lens.focalLength,
+        lens.horizontalAperture,
+        lens.verticalAperture,
+        lens.horizontalApertureOffset,
+        lens.verticalApertureOffset,
+    )
+
+
+def pinhole(f, h_aperture, v_aperture, h_offset=0.0, v_offset=0.0) -> np.ndarray:
+    """The pinhole matrix, at WIDTH x HEIGHT, of a lens given as USD gives it."""
+    fx = f / h_aperture * WIDTH
+    fy = f / v_aperture * HEIGHT
     # USD's aperture offsets are along +x right and +y up; image rows go down.
-    cx = WIDTH / 2 + lens.horizontalApertureOffset / lens.horizontalAperture * WIDTH
-    cy = HEIGHT / 2 - lens.verticalApertureOffset / lens.verticalAperture * HEIGHT
+    cx = WIDTH / 2 + h_offset / h_aperture * WIDTH
+    cy = HEIGHT / 2 - v_offset / v_aperture * HEIGHT
     return np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
+
+
+def lens_matrix(key: str, usd: Path | None = None) -> np.ndarray:
+    """The pinhole matrix of v1's camera key, or of the camera named key in
+    usd."""
+    if usd is not None or key == "front_cam":
+        return sim_camera_matrix(usd or SCENE_USD, key)
+    lens = json.loads(LAYOUT.read_text())["cameras"][key]
+    return pinhole(
+        lens["focal_length"], lens["horizontal_aperture"], lens["vertical_aperture"]
+    )
 
 
 def fov_deg(K: np.ndarray) -> tuple[float, float]:
@@ -198,7 +218,7 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--camera", type=int, default=0, help="OpenCV camera index")
-    parser.add_argument("--key", choices=tuple(SCENE_USD), required=True)
+    parser.add_argument("--key", choices=KEYS, required=True)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--episode", type=int, default=0)
     parser.add_argument("--frame", type=int, default=0)
@@ -211,7 +231,7 @@ def main():
     args = parser.parse_args()
 
     sim, state, names = reference(args.dataset, args.key, args.episode, args.frame)
-    K_sim = sim_camera_matrix(args.usd or SCENE_USD[args.key], args.key)
+    K_sim = lens_matrix(args.key, args.usd)
     sim_fov = fov_deg(K_sim)
     print(f"sim {args.key}: FOV {sim_fov[0]:.1f} x {sim_fov[1]:.1f} deg")
     remap = None

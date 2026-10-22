@@ -76,7 +76,7 @@ os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")
 import cv2
 import numpy as np
 from calibrate_camera import HEIGHT, WIDTH
-from compare_camera import ROOT, SCENE_USD, rotated_180, sim_camera_matrix
+from compare_camera import KEYS, ROOT, lens_matrix, rotated_180
 from lerobot.processor import RobotProcessorPipeline
 from lerobot.processor.converters import (
     observation_to_transition,
@@ -247,9 +247,9 @@ def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
     K_real, dist = np.array(calib["camera_matrix"]), np.array(calib["dist_coeffs"])
     if rotate180:
         K_real, dist = rotated_180(K_real, dist)
-    if camera not in SCENE_USD:
-        raise SystemExit(f"no simulated lens for {camera}; have {', '.join(SCENE_USD)}")
-    K_sim = sim_camera_matrix(SCENE_USD[camera], camera)
+    if camera not in KEYS:
+        raise SystemExit(f"no simulated lens for {camera}; have {', '.join(KEYS)}")
+    K_sim = lens_matrix(camera)
     print(
         f"{camera}: principal point ({K_real[0, 2]:.0f}, {K_real[1, 2]:.0f}) px -> "
         f"({K_sim[0, 2]:.0f}, {K_sim[1, 2]:.0f}), fy {K_real[1, 1]:.0f} -> "
