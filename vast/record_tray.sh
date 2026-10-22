@@ -7,10 +7,13 @@
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
 # and vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
-# does not live only on the instance. Exits 3 if the acceptance fails,
-# before anything is recorded (128 episodes, at least ACCEPT_MIN of them
-# successes and none pushing a tile), 4 or 5 if a check fails and 6 if the
-# push does; nothing is pushed unless the checks pass. A rerun skips a
+# does not live only on the instance. With PUSH_EVERY set, it records,
+# checks and pushes that many episodes at a time; a recording that fails
+# has the episodes it finished checked and pushed before it exits. Exits 3
+# if the acceptance fails, before anything is recorded (128 episodes, at
+# least ACCEPT_MIN of them successes and none pushing a tile), 4 or 5 if a
+# check fails and 6 if the push does; nothing is pushed unless the checks
+# pass. A rerun skips a
 # passed acceptance and resumes the recording, as record.py does; on a new
 # instance, from HUB_DATASET's copy, exiting 7 if it cannot be fetched.
 #
@@ -105,28 +108,53 @@ if "meta/info.json" in HfApi().list_repo_files(repo, repo_type="dataset"):
 EOF
 fi
 
-echo "[rec] record $(date -u +%T)"
-# CMD is left unquoted on purpose so it splits into flags.
-# shellcheck disable=SC2086
-"${PY}" -m env.mahjong.tools.record ${CMD} --physics isaacsim_physx \
-  --device cuda:0 2>&1 | quiet
-rc="${PIPESTATUS[0]}"
-echo "[rec] record exited ${rc} $(date -u +%T)"
-((rc == 0)) || exit "${rc}"
+# The dataset's episodes so far, 0 before it has any.
+recorded() {
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_episodes"])' \
+    "${root}/meta/info.json" 2>/dev/null || echo 0
+}
 
-echo "[rec] check ${root}"
-"${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
-  --check || exit 4
-"${UV}" run --frozen --no-dev python vast/check_dataset.py "${root}" \
-  "${episodes}" >~/check_dataset.log 2>&1
-rc=$?
-grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
-((rc == 0)) || exit 5
-if [[ -n "${HUB_DATASET:-}" ]]; then
-  echo "[rec] push ${root} to ${HUB_DATASET} $(date -u +%T)"
-  card=()
-  [[ -f ~/card.md ]] && card=(--description_file ~/card.md)
-  "${UV}" run --frozen --no-dev python src/data/push_to_hub.py "${root}" \
-    "${HUB_DATASET}" "${card[@]}" || exit 6
-  echo "[rec] pushed $(date -u +%T)"
-fi
+# Checks the dataset's $1 episodes and, with HUB_DATASET set, pushes it;
+# exits 4, 5 or 6 if that fails.
+publish() {
+  echo "[rec] check ${root}: $1 episodes"
+  "${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
+    --check || exit 4
+  "${UV}" run --frozen --no-dev python vast/check_dataset.py "${root}" \
+    "$1" >~/check_dataset.log 2>&1
+  local rc=$?
+  grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
+  ((rc == 0)) || exit 5
+  if [[ -n "${HUB_DATASET:-}" ]]; then
+    echo "[rec] push ${root} to ${HUB_DATASET} $(date -u +%T)"
+    local card=()
+    [[ -f ~/card.md ]] && card=(--description_file ~/card.md)
+    "${UV}" run --frozen --no-dev python src/data/push_to_hub.py "${root}" \
+      "${HUB_DATASET}" ${card[@]+"${card[@]}"} || exit 6
+    echo "[rec] pushed $1 episodes $(date -u +%T)"
+  fi
+}
+
+# PUSH_EVERY records that many episodes at a time, each stretch checked and
+# pushed before the next: record.py resumes from the dataset's count.
+step="${PUSH_EVERY:-${episodes}}"
+target="$(recorded)"
+while ((target < episodes)); do
+  target=$((target + step > episodes ? episodes : target + step))
+  cmd="$(sed -E "s/--episodes [0-9]+/--episodes ${target}/" <<<"${CMD}")"
+  echo "[rec] record to ${target} $(date -u +%T)"
+  # cmd is left unquoted on purpose so it splits into flags.
+  # shellcheck disable=SC2086
+  "${PY}" -m env.mahjong.tools.record ${cmd} --physics isaacsim_physx \
+    --device cuda:0 2>&1 | quiet
+  rc="${PIPESTATUS[0]}"
+  echo "[rec] record exited ${rc} $(date -u +%T)"
+  if ((rc != 0)); then
+    # What was recorded before the failure is pushed, not lost with the
+    # instance.
+    n="$(recorded)"
+    ((n > 0)) && publish "${n}"
+    exit "${rc}"
+  fi
+  publish "${target}"
+done

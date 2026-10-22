@@ -238,6 +238,15 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   0.048 (`1315e44`). The 15K pi0.5 model's 48 successes all ended with the
   jaws open at 0.34 rad, and every recorded Rack1RedFaces episode lets go,
   so neither is affected.
+- **Recording StandRack takes GPU memory.** Its episodes are long (17 to
+  34 s) and the camera frames pile up on the GPU: on an RTX 6000 Ada
+  (48 GB), two recording processes of 16 environments, and of 8, ran out
+  in the first chunk, and one process of 16 recorded 3 chunks (28 to
+  31 GB each) and ran out in the fourth (2026-10-22, about $3 in all,
+  nothing kept). It now records with `--parallel 1 --envs 8` and
+  `record_tray.sh`'s `PUSH_EVERY` pushing every 100 episodes; a failed
+  recording pushes what it finished first. A chunk of 25 takes about
+  22 minutes, most of it planning on the CPU.
 - **StandRack waited on the stand task working on PhysX**: see the side
   step in [the stand acceptance results](stand.md#stand-acceptance-results).
 
