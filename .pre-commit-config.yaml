@@ -96,7 +96,7 @@ repos:
         name: check that every file is in a project or a shared directory
         entry: >-
           bash -c 'git ls-files | grep -vE
-          "^(mahjong|scratch|courses|docker|skypilot/isaac|\.github)/|^(\.gitignore|\.gitmodules|\.pre-commit-config\.yaml|\.python-version|LICENSE|README(_zh_hant)?\.md|skypilot/README(_zh_hant)?\.md)$"
+          "^(mahjong|scratch|courses|docker|skypilot/isaac|\.github)/|^(\.gitignore|\.gitmodules|\.pre-commit-config\.yaml|LICENSE|README(_zh_hant)?\.md|skypilot/README(_zh_hant)?\.md)$"
           && { echo "Move the files above into mahjong/ or scratch/, e.g. with git mv."; exit 1; }
           || exit 0'
         language: system
