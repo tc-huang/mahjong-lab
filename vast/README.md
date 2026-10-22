@@ -4,7 +4,7 @@ English | [繁體中文](README_zh_hant.md)
 
 Runs a SkyPilot training task on vast.ai's secure cloud (verified data
 centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
-[skypilot](../skypilot/README.md)). `vast_train.py` talks to vast.ai's REST
+[skypilot](../../skypilot/README.md)). `vast_train.py` talks to vast.ai's REST
 API and runs the task yaml's `envs`, `setup` and `run` as they are, so the
 training is the same as on SkyPilot; SkyPilot's files are left alone.
 On community hosts, with no secret on them, it also records, trains

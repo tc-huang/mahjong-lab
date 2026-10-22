@@ -37,7 +37,7 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ### 執行 task
 
-在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `env` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README_zh_hant.md) 的映像檔（`docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu`），Isaac Lab 在 `/opt/IsaacLab`。
+在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `env` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/isaaclab-newton-cpu`](../../../../docker/isaaclab-newton-cpu/README_zh_hant.md) 的映像檔（`docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu`），Isaac Lab 在 `/opt/IsaacLab`。
 
 ```bash
 uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .

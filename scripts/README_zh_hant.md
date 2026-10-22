@@ -86,9 +86,9 @@
 
 ## 訓練
 
-| 腳本               | 執行環境 | 用途                                       | 說明文件                                                          |
-| ------------------ | -------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| `train_lerobot.sh` | host     | 用本機資料集訓練 LeRobot ACT 或 PI0 policy | [skypilot](../skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
+| 腳本               | 執行環境 | 用途                                       | 說明文件                                                             |
+| ------------------ | -------- | ------------------------------------------ | -------------------------------------------------------------------- |
+| `train_lerobot.sh` | host     | 用本機資料集訓練 LeRobot ACT 或 PI0 policy | [skypilot](../../skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 
 ## 實機手臂與相機：`real/`
 
@@ -106,7 +106,7 @@
 
 ## README 中的 GIF：`media/`
 
-說明文件：[docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
+說明文件：[docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)。
 
 | 腳本                    | 執行環境                   | 用途                                                  |
 | ----------------------- | -------------------------- | ----------------------------------------------------- |

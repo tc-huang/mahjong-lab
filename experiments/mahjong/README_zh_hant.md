@@ -118,6 +118,6 @@
 ## 重現
 
 - 環境、task 與 scripted policy：[`src/env/mahjong`](../../src/env/mahjong/README_zh_hant.md)。
-- 雲端訓練與評估：[`skypilot`](../../skypilot/README_zh_hant.md)、[`vast`](../../vast/README_zh_hant.md)、[`runpod`](../../runpod/README_zh_hant.md)。
+- 雲端訓練與評估：[`skypilot`](../../../skypilot/README_zh_hant.md)、[`vast`](../../vast/README_zh_hant.md)、[`runpod`](../../runpod/README_zh_hant.md)。
 - 目前最好的模型（模擬 57/84、實機 10/13）：tag `mahjong-tray07-nodr-2026-10-19`，從錄製、訓練、評估到實機的指令見 [vary 不加 DR 的重現](v1_pi05_tray07_twos_vary_nodr_zh_hant.md#重現)。
 - 資料集與模型：紀錄裡的 `tc-huang/mahjong_v1_*` 資料集都公開在 Hugging Face Hub（CC BY-SA 4.0，牌面圖案的授權見 [ARTWORK_NOTICE.md](../../assets/objects/mahjong/ARTWORK_NOTICE.md)）。

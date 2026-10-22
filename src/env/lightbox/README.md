@@ -66,7 +66,7 @@ done; wait
 uv run python src/data/sim_to_lerobot.py
 ```
 
-On the host in [Measured throughput](../../../docker/isaaclab-newton-cpu/README.md#measured-throughput), these 50 episodes
+On the host in [Measured throughput](../../../../docker/isaaclab-newton-cpu/README.md#measured-throughput), these 50 episodes
 took 1136 s to record, 94 to 175 s per episode with five containers in
 parallel, and 180 s to convert. Each container used only about one core (about
 104% in `docker stats`) of the two it was given, since ray tracing the cameras
@@ -135,7 +135,7 @@ Every Isaac Lab module uses Isaac Lab's own CLI:
 ## Evaluating a LeRobot policy
 
 LeRobot and Isaac Lab cannot share a Python environment (see
-[the dependency conflict](../../../README.md#lerobot-and-isaac-lab-dependency-conflict)),
+[the dependency conflict](../../../../README.md#lerobot-and-isaac-lab-dependency-conflict)),
 so the task and the policy run in two processes:
 
 | Process                       | Runs in                     | Module                                                              |
@@ -192,7 +192,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 On 2026-10-02, with an untrained ACT built from the features and stats of
 `dataset/so101_pick_place_sim`, `lerobot-eval` ran TrayRect with 2
 environments at about 3.4 steps a second (Docker with 4 CPUs on the Mac in
-[Compute](../../../README.md#compute)), 600 steps an episode.
+[Compute](../../../../README.md#compute)), 600 steps an episode.
 
 ### On a cloud GPU
 

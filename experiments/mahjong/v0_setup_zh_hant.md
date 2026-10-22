@@ -146,7 +146,7 @@ ReachRandom 場景的七張牌（一萬、二萬、三萬、二筒、二索、�
 
 從 Isaac Lab 的 scripted policy 蒐集示範、訓練 policy、回到 Isaac Lab 評估，最後到實體手臂上測試。下面的大項依執行順序編號，每個子項各有一個段落，列出相關檔案與指令。
 
-兩個 Python 環境（Isaac Lab 的 uv 專案和 repository 的 uv 專案）不互相 import，只透過檔案或 WebSocket 交換資料（見[依賴衝突](../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)）。虛線箭頭是選用或還沒實作的步驟，虛線框是還沒實作的子項。
+兩個 Python 環境（Isaac Lab 的 uv 專案和 repository 的 uv 專案）不互相 import，只透過檔案或 WebSocket 交換資料（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)）。虛線箭頭是選用或還沒實作的步驟，虛線框是還沒實作的子項。
 
 ```mermaid
 flowchart TB

@@ -1,0 +1,21 @@
+# SkyPilot syncs this workdir with rsync, which reads ignore files only
+# inside it, never the repository root's .gitignore. With this file present
+# no .gitignore applies at all, so it repeats every rule that matters: keep
+# secrets, local envs and large local artifacts off third-party hosts.
+.env
+.envrc
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.cache/
+outputs/
+wandb/
+/dataset/
+/assets/filament/bambu_pla_colors.json
+/assets/robots/so_follower/webcam_mount_wrist.usdc
+/assets/robots/so_follower/wrist_camera_insert.usdc
+/assets/robots/so_follower/zero_jig_*.stl
+/assets/robots/so_follower/upstream/*/
+/experiments/friction/friction_*.stl

@@ -51,7 +51,7 @@ time. Each task's full definition is in the [documents](#documents).
 Install this project into Isaac Lab's Python environment. Only the `env`
 package goes in, leaving Isaac Lab's dependencies alone; Isaac Lab's CLI finds
 the tasks through the `isaaclab.tasks` entry point. Without CUDA locally, use
-the image from [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README.md)
+the image from [`docker/isaaclab-newton-cpu`](../../../../docker/isaaclab-newton-cpu/README.md)
 (`docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu`),
 with Isaac Lab in `/opt/IsaacLab`.
 

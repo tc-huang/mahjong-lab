@@ -2,7 +2,7 @@
 
 [English](recording.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
-用 scripted policy 錄示範資料，每個 N 一個 LeRobot 資料集。LeRobot 0.6.1 要求 `torch<2.12.0`、`numpy<2.3.0`，Isaac Lab 的環境是 torch 2.12.0、numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
+用 scripted policy 錄示範資料，每個 N 一個 LeRobot 資料集。LeRobot 0.6.1 要求 `torch<2.12.0`、`numpy<2.3.0`，Isaac Lab 的環境是 torch 2.12.0、numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
 
 ```bash
 python -m env.mahjong.tools.record --num-tiles 1 5 17 --episodes 1000 --chunk 100 \

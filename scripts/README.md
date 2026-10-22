@@ -93,9 +93,9 @@ Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 
 ## Training
 
-| Script             | Runs on | Does                                                  | Guide                                                                          |
-| ------------------ | ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| Script             | Runs on | Does                                                  | Guide                                                                             |
+| ------------------ | ------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../../skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 
 ## Real arm and cameras: `real/`
 
@@ -113,7 +113,7 @@ Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 
 ## README GIFs: `media/`
 
-Guide: [docker/isaaclab-newton-cpu](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
+Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
 
 | Script                  | Runs on                    | Does                                                           |
 | ----------------------- | -------------------------- | -------------------------------------------------------------- |

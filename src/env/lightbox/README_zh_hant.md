@@ -41,7 +41,7 @@ done; wait
 uv run python src/data/sim_to_lerobot.py
 ```
 
-在[實測吞吐量](../../../docker/isaaclab-newton-cpu/README_zh_hant.md#實測吞吐量)那台主機上，這 50 個 episode 錄了 1136 秒（五個 container 平行執行，每個 episode 94 到 175 秒），轉換花了 180 秒。每個 container 分到兩個核心，但只用了大約一個（`docker stats` 約 104%），因為相機的 ray tracing 不會分散到多個核心。改用十個 container、每個用 `--cpus 1` 取代 script 的 `--cpus 2` 並給不同的 `--seed`，錄同樣 50 個 episode 應該能快將近一倍，約 10 分鐘；這點尚未測試。
+在[實測吞吐量](../../../../docker/isaaclab-newton-cpu/README_zh_hant.md#實測吞吐量)那台主機上，這 50 個 episode 錄了 1136 秒（五個 container 平行執行，每個 episode 94 到 175 秒），轉換花了 180 秒。每個 container 分到兩個核心，但只用了大約一個（`docker stats` 約 104%），因為相機的 ray tracing 不會分散到多個核心。改用十個 container、每個用 `--cpus 1` 取代 script 的 `--cpus 2` 並給不同的 `--seed`，錄同樣 50 個 episode 應該能快將近一倍，約 10 分鐘；這點尚未測試。
 
 ## Isaac Lab 任務
 
@@ -94,7 +94,7 @@ uv run python src/data/sim_to_lerobot.py
 
 ## 評估 LeRobot policy
 
-LeRobot 和 Isaac Lab 不能共用同一個 Python 環境（見[依賴衝突](../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以任務和 policy 分成兩個 process：
+LeRobot 和 Isaac Lab 不能共用同一個 Python 環境（見[依賴衝突](../../../../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以任務和 policy 分成兩個 process：
 
 | Process                  | 執行環境              | 模組                                                     |
 | ------------------------ | --------------------- | -------------------------------------------------------- |
@@ -129,7 +129,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 > [!WARNING]
 > 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](notes/2026-10-01-sts3215-and-mjwarp.md)）。要在雲端 GPU 用 PhysX 加 RTX 評估，見[下文](#雲端-gpu)。
 
-2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 TrayRect、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
+2026-10-02 用一個未訓練的 ACT（features 和 stats 取自 `dataset/so101_pick_place_sim`）測試：`lerobot-eval` 跑 TrayRect、2 個環境，每回合 600 步，約每秒 3.4 步（[運算資源](../../../../README_zh_hant.md#運算資源)中的 Mac，Docker 給 4 個 CPU）。
 
 ### 雲端 GPU
 
