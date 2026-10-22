@@ -98,7 +98,7 @@ python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
   --lerobot-eval <pretrained_model> --n-episodes 100 \
   --physics isaacsim_physx --device cuda:0
 
-uv run python src/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
+uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 
 評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/env/mahjong/tools/serve.py) 的 docstring。托盤模型也可以用 `cloud/vast/eval_tray.sh` 在 vast.ai 的 community 主機上評估（[vast](cloud/vast/README_zh_hant.md#在-community-主機上評估托盤模型)）。
@@ -111,7 +111,7 @@ uv run python src/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 | `src/env/lerobot_plugin/`                                                            | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong` |
 | `src/env/remote/`                                                                    | 兩個環境之間的 WebSocket server、client 與傳輸格式            |
 | `src/env/mahjong/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
-| `src/reach_eval_summary.py`                                                          | 整理 reach 評估的 `episodes.jsonl`                            |
+| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                            |
 | `src/*_probe.py`                                                                     | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
 | `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |
 
@@ -160,7 +160,7 @@ uv run scripts/real/rollout_sim_lens.py \
 | `src/env/mahjong/`                            | v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用                                                                |
 | `archive/v0/`                                 | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行                                                   |
 | `src/env/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、VLA policy 的輸入處理                                              |
-| `src/*_probe.py`、`src/reach_eval_summary.py` | 訓練好的 policy 的離線 probe，以及評估結果的整理                                                                    |
+| `src/analysis/`                               | 訓練好的 policy 的離線 probe，以及評估結果的整理                                                                    |
 | `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                                                              |
 | `assets/`                                     | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                                                             |
 | `scripts/`                                    | 素材建置、實機校正與 rollout、訓練的包裝腳本                                                                        |

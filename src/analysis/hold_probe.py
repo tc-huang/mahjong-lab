@@ -1,7 +1,9 @@
 """Probe whether a policy holds still where its demonstrations do, open loop.
 
-The reach tasks succeed only once every joint turns at most 0.046 rad/s, one
-encoder count per control step, for 30 steps running (src/env/mahjong). This
+When it was written, the reach tasks succeeded only once every joint turned
+at most 0.046 rad/s, one encoder count per control step, for 30 steps
+running; they have since dropped the speed (src/env/mahjong/tasks/README.md),
+and the hold threshold here is still that one. This
 feeds a checkpoint each frame of some of a dataset's episodes in order, as
 lerobot-eval does, resetting it per episode, and compares its actions with
 the recorded ones:
@@ -17,7 +19,7 @@ The frames are the recorded ones, so the policy never drifts: a policy that
 cannot keep its action still here cannot hold still in closed loop either,
 whatever the task's success terms.
 
-    uv run python src/hold_probe.py <pretrained_model> \\
+    uv run python -m analysis.hold_probe <pretrained_model> \\
         --repo_id tc-huang/mahjong_v1_reach07_v0_1k --episodes 21
 """
 

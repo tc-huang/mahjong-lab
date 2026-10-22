@@ -18,7 +18,7 @@
 # side_cam is cropped to the pad, the box from experiments/mahjong (camera
 # check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4 times
 # larger; the crop is saved with each checkpoint, so lerobot-eval and
-# src/instruction_probe.py crop alike. The prompt is padded to 80 tokens, not
+# src/analysis/instruction_probe.py crop alike. The prompt is padded to 80 tokens, not
 # 200; a ReachRandom prompt, with the state, takes about 46.
 #
 # BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by

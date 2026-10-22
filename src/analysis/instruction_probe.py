@@ -22,7 +22,7 @@ inputs alone.
 Angles are in degrees, as the datasets store the joints, each the mean over
 the arm's joints, the action's dimensions but the last, the gripper.
 
-    uv run python src/instruction_probe.py \\
+    uv run python -m analysis.instruction_probe \\
         outputs/lerobot/<run>/checkpoints/020000/pretrained_model \\
         --dataset dataset/mahjong_isaac/reach_random \\
         --rename_map '{"observation.images.side_cam": "observation.images.camera1",

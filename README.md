@@ -129,7 +129,7 @@ python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
   --lerobot-eval <pretrained_model> --n-episodes 100 \
   --physics isaacsim_physx --device cuda:0
 
-uv run python src/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
+uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 
 Evaluation seeds start at 1,000,000, apart from recording's, and with
@@ -146,7 +146,7 @@ Files:
 | `src/env/lerobot_plugin/`                                                            | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
 | `src/env/remote/`                                                                    | the WebSocket server and client between the two environments, and their wire format          |
 | `src/env/mahjong/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
-| `src/reach_eval_summary.py`                                                          | summarizes a reach evaluation's `episodes.jsonl`                                             |
+| `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                             |
 | `src/*_probe.py`                                                                     | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
 | `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |
 
@@ -211,7 +211,7 @@ under `mahjong/`.
 | `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
 | `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
 | `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given                   |
-| `src/*_probe.py`, `src/reach_eval_summary.py` | offline probes of trained policies, and evaluation summaries                                                       |
+| `src/analysis/`                               | offline probes of trained policies, and evaluation summaries                                                       |
 | `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
 | `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |
 | `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                                  |
