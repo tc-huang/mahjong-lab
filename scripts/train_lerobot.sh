@@ -5,12 +5,12 @@
 # are passed to lerobot-train after the presets below, so they override them.
 #
 # Usage:
-#   scripts/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
+#   DATASET_ROOT=dataset/mahjong_v1/reach07_twos \
+#     scripts/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
 #     [lerobot-train args...]
 #
 # Environment:
-#   DATASET_ROOT     LeRobot dataset directory
-#                    (default: dataset/so101_pick_place_sim)
+#   DATASET_ROOT     LeRobot dataset directory (required)
 #   DATASET_REPO_ID  dataset id recorded in the run config
 #                    (default: local/<basename of DATASET_ROOT>)
 #   JOB_NAME         run name (default: <policy>_<dataset name>)
@@ -48,7 +48,12 @@ main() {
   local policy="$1"
   shift
 
-  local dataset_root="${DATASET_ROOT:-${REPO_ROOT}/dataset/so101_pick_place_sim}"
+  if [[ -z "${DATASET_ROOT:-}" ]]; then
+    err "set DATASET_ROOT to a LeRobot dataset directory"
+    usage
+    exit 2
+  fi
+  local dataset_root="${DATASET_ROOT}"
   if [[ ! -f "${dataset_root}/meta/info.json" ]]; then
     err "no LeRobot dataset at ${dataset_root}"
     exit 1

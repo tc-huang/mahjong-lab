@@ -56,21 +56,22 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 These sync this directory as the workdir and run `uv sync` on a stock VM.
 
-| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                               |
-| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------- |
-| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
-| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                                          |
-| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                                         |
+| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
+| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
+| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
 
-### Train LeRobot ACT or PI0 on the SO-101 dataset
+### Train LeRobot ACT or PI0
 
-`scripts/train_lerobot.sh` runs `lerobot-train` on the local LeRobot dataset in
-`dataset/so101_pick_place_sim` (written by v0's `src/data/sim_to_lerobot.py`, now in `archive/v0/`).
-Flags after the policy name override the presets in the script. Checkpoints go
-to `outputs/lerobot/<job name>/checkpoints/`.
+`scripts/train_lerobot.sh` runs `lerobot-train` on the local LeRobot dataset
+that `DATASET_ROOT` names; it stops when none is set. Flags after the policy
+name override the presets in the script. Checkpoints go to
+`outputs/lerobot/<job name>/checkpoints/`.
 
 ```sh
+export DATASET_ROOT=dataset/mahjong_v1/reach07_twos
 scripts/train_lerobot.sh act
 scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
 scripts/train_lerobot.sh pi0 --wandb.enable=true
