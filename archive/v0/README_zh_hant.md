@@ -20,6 +20,7 @@ v0 是第一版燈箱環境（2026-10-01 到 10-05），2026-10-22 封存，由 
 | `src/models/dummy/`                                                | 不看 observation 的 LeRobot policy，用來做 smoke test；v1 沒用過，2026-10-23 移到這裡                   |
 | `src/data/sim_to_lerobot.py`                                       | 把 v0 Newton 錄的 npz 轉成資料集；單位與 features 在 2026-10-23 拆到 v1 的 `src/data/lerobot_format.py` |
 | `tests/`                                                           | v0 的測試，以及 v1 接手的模組的測試副本                                                                 |
+| `ar_preview_zh_hant.md`                                            | 把錄下的回合做成 AR 預覽；原本是實機紀錄的 4.3 節，2026-10-23 移到這裡                                  |
 
 實驗紀錄留在 [experiments/mahjong](../../experiments/mahjong/README_zh_hant.md)（`v0_*.md`）。
 

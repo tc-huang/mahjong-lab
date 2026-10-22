@@ -173,11 +173,11 @@ In date order; the Chinese titles are translated here.
 
 **Other**
 
-| Record                                     | Contents                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| [Real arm (SO-100)](real_robot_zh_hant.md) | joint calibration, camera comparison, AR preview, real-arm evaluation, jaw friction |
-| [VLABench](../vlabench/README.md)          | reproducing the official pi0.5's mahjong success rate on someone else's benchmark   |
-| [Friction](../friction/README.md)          | how to measure the jaw-tile friction on an incline (not measured yet)               |
+| Record                                     | Contents                                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| [Real arm (SO-100)](real_robot_zh_hant.md) | joint calibration, camera comparison, real-arm evaluation, jaw friction; the AR preview moved to archive/v0 |
+| [VLABench](../vlabench/README.md)          | reproducing the official pi0.5's mahjong success rate on someone else's benchmark                           |
+| [Friction](../friction/README.md)          | how to measure the jaw-tile friction on an incline (not measured yet)                                       |
 
 ## Reproducing
 
