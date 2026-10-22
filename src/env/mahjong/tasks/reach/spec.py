@@ -1,6 +1,7 @@
 """What a reach task asks, and how it is judged.
 
-Where each default comes from: src/env/mahjong/README_zh_hant.md, "參數來源".
+Where each default comes from: src/env/mahjong/docs/design.md, "Parameter
+sources".
 """
 
 from dataclasses import dataclass

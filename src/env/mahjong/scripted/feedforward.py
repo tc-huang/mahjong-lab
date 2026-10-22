@@ -3,7 +3,7 @@
 The STS3215 is a proportional servo with no integral term: held still, it
 stops short of its goal by the joint's load over kp, and moving, it falls
 behind by the torque the move takes, its links' and rotor's inertia, the
-damping and gravity, over kp (README_zh_hant.md, "重力下垂"). The goals add
+damping and gravity, over kp (docs/scripted_policy.md, "Gravity sag"). The goals add
 that torque back, MuJoCo's inverse dynamics of the planned move on a model
 of the arm that Newton builds from the arm's USD, so they hold whatever
 engine runs the scene.

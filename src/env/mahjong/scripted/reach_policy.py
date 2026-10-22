@@ -12,7 +12,7 @@ SeedSequence, so the tiles laid out from the same seed are the same. Moves
 switch on time, as ACT's scripted policies do; the goals carry the servo
 feedforward. It runs on the arm's own Newton and MuJoCo models, not on the
 engine running the scene. Points are in the arm's frame. Where each value
-comes from: README_zh_hant.md, "Scripted policy".
+comes from: docs/scripted_policy.md.
 """
 
 import math

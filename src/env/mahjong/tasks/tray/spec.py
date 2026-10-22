@@ -1,7 +1,8 @@
 """What a tray task asks, and how it is judged: pick the named tile up off
 the pad and put it in the tray's pocket.
 
-Where each default comes from: src/env/mahjong/README_zh_hant.md, "Tray".
+Where each default comes from: each field's docstring, and
+src/env/mahjong/docs/tray.md, "Tray task".
 """
 
 from dataclasses import dataclass

@@ -2,7 +2,8 @@
 the pad and stand it on its end at the stand spot, glyph upright and facing
 the arm.
 
-Where each default comes from: src/env/mahjong/README_zh_hant.md, "Stand".
+Where each default comes from: each field's docstring, and
+src/env/mahjong/docs/stand.md, "Stand task".
 """
 
 from dataclasses import dataclass
