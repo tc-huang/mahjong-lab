@@ -210,7 +210,7 @@ under `mahjong/`.
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
 | `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
-| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, pi0.5's processor steps                           |
+| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given                   |
 | `src/*_probe.py`, `src/reach_eval_summary.py` | offline probes of trained policies, and evaluation summaries                                                       |
 | `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
 | `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |

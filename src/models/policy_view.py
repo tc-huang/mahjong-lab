@@ -6,13 +6,13 @@ default resolutions; this calls those same functions, so the frames match
 what the policy sees, padding included. Use it to check by eye that the
 tiles' faces still read before training on a camera layout.
 
-Frames come from image files, or from an .npz written by
-env.lightbox.newton.record_* (--key and --frames pick them). --crop cuts a
-box out of each frame first, to try a crop before building it into a
-dataset. Each output is written at the policy's resolution and, with
---zoom, enlarged by nearest neighbour for viewing.
+Frames come from image files. --crop cuts a box out of each frame first,
+to try a crop before building it into a dataset. Each output is written at
+the policy's resolution and, with --zoom, enlarged by nearest neighbour for
+viewing.
 
-    uv run python src/data/policy_view.py frame.png --out outputs/policy_view
+    uv run python -m models.policy_view frame.png --policy pi05 \
+        --out outputs/policy_view
 """
 
 import argparse
@@ -56,20 +56,9 @@ def policy_input(rgb: np.ndarray, policy: str) -> np.ndarray:
     return (out[0].numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
 
 
-def frames(args) -> list[tuple[str, np.ndarray]]:
-    if args.npz is None:
-        return [(p.stem, np.array(Image.open(p).convert("RGB"))) for p in args.images]
-    episode = np.load(args.npz)
-    images = episode[args.key]
-    return [(f"{args.npz.stem}_{args.key}_f{i}", images[i]) for i in args.frames]
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("images", nargs="*", type=Path)
-    parser.add_argument("--npz", type=Path)
-    parser.add_argument("--key", default="image_side_cam")
-    parser.add_argument("--frames", type=int, nargs="+", default=[0])
+    parser.add_argument("images", nargs="+", type=Path)
     parser.add_argument(
         "--policy", choices=list(RESOLUTIONS), nargs="+", default=["pi0", "smolvla"]
     )
@@ -77,10 +66,9 @@ def main():
     parser.add_argument("--zoom", type=int, default=3)
     parser.add_argument("--out", type=Path, default=Path("outputs/policy_view"))
     args = parser.parse_args()
-    if bool(args.images) == (args.npz is not None):
-        parser.error("give image files or --npz, not both")
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, rgb in frames(args):
+    for path in args.images:
+        name, rgb = path.stem, np.array(Image.open(path).convert("RGB"))
         if args.crop:
             # PIL pads a box past the frame's edge with black.
             rgb = np.array(Image.fromarray(rgb).crop(tuple(args.crop)))

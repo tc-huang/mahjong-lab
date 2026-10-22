@@ -1,6 +1,6 @@
 import numpy as np
 
-from data.policy_view import RESOLUTIONS, policy_input
+from models.policy_view import RESOLUTIONS, policy_input
 
 FRAME = np.full((480, 640, 3), 200, np.uint8)
 
