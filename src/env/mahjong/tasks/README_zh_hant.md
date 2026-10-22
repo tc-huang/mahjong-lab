@@ -14,6 +14,11 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 | 托盤  | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                              | 1              | `red`                     |
 | 立牌  | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                            | 7              | `twos`，每種 1 張         |
 
+**TODO**：`main` 還沒有，定義在尚未 merge 的 `feat/mahjong-rack` 分支上；merge 之後要連同成功、失敗條件與場景補進這裡：
+
+- `Mahjong-Stand1RedFaces-SO101-v1`：只有一張紅中的立牌任務。
+- `Mahjong-StandRack7TwosFaces-SO101-v1`、`Mahjong-StandRack1RedFaces-SO101-v1`：`Put the {name} tile in the rack.`，牌從墊子上開始，放在 `tasks/rack/`；同一處還有 `Mahjong-Rack7TwosFaces-SO101-v1`、`Mahjong-Rack1RedFaces-SO101-v1`，回合開始時牌已經立在立牌點。
+
 牌面集合，也就是 [`reach/spec.py`](reach/spec.py) 的 `FACE_SETS`：
 
 | 集合     | 牌面                                     | 用途                                                     |

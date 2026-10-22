@@ -19,6 +19,18 @@ policies, recording and acceptance went is in [docs](../docs/).
 | Tray  | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                              | 1                           | `red`                               |
 | Stand | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                            | 7                           | `twos`, one tile of each            |
 
+**TODO**: not on `main` yet. These are defined on the unmerged branch
+`feat/mahjong-rack`; add them here, with their success, failure and
+scene, once it is merged:
+
+- `Mahjong-Stand1RedFaces-SO101-v1`: the stand task with the Red Dragon
+  alone.
+- `Mahjong-StandRack7TwosFaces-SO101-v1`, `Mahjong-StandRack1RedFaces-SO101-v1`:
+  `Put the {name} tile in the rack.`, from the tile on the pad, in
+  `tasks/rack/`; with `Mahjong-Rack7TwosFaces-SO101-v1` and
+  `Mahjong-Rack1RedFaces-SO101-v1`, which start with the tile already
+  standing at the stand spot.
+
 The face sets, `FACE_SETS` in [`reach/spec.py`](reach/spec.py):
 
 | Set      | Faces                                                                         | Why                                                                         |
