@@ -13,7 +13,7 @@ kp, in the direction it was moving; given the direction each joint last
 moved, which the plan knows, the goals add that back too. Only where the
 engine models it: Newton reads the friction from the arm's USD, PhysX does
 not. Contact loads are left out. Adapted from v0's ServoFeedforward
-(src/env/lightbox/newton/scene.py).
+(archive/v0/src/env/lightbox/newton/scene.py).
 """
 
 import mujoco

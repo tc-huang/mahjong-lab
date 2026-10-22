@@ -30,7 +30,7 @@
 1. 用目前建好的模型渲染參考畫面：`gripper_cam` 的第 0 幀只看得到夾爪，正是擬合需要的。在本機 CPU image 跑一個 Newton 回合就夠：
 
    ```sh
-   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash scripts/newton/record_pick_place.sh --episodes 1
+   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash archive/v0/scripts/newton/record_pick_place.sh --episodes 1
    PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/camera_check \
      --repo-id local/camera_check --root dataset/camera_check --include-failed
    ```
@@ -50,7 +50,7 @@
      outputs/compare_camera/<time>_gripper_cam_real_remapped.png
    ```
 
-4. 把 `MOUNT_TURN_DEG` 和 `OPTICS_TILT_DEG` 寫進 `build_so_follower.py`，依序跑 `build_so_follower.py`、`check_so_follower.py` 和 `scripts/lightbox/build_lightbox.py`，重新渲染參考畫面（步驟 1）再擬合一次：兩個角度的最佳修正都應該是 0。
+4. 把 `MOUNT_TURN_DEG` 和 `OPTICS_TILT_DEG` 寫進 `build_so_follower.py`，依序跑 `build_so_follower.py`、`check_so_follower.py` 和 `archive/v0/scripts/lightbox/build_lightbox.py`，重新渲染參考畫面（步驟 1）再擬合一次：兩個角度的最佳修正都應該是 0。
 
 **注意事項。**
 

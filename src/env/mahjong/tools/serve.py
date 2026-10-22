@@ -11,7 +11,7 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
 lerobot-eval runs in the repository's uv environment, as LeRobot does not
 install into Isaac Lab's, and drives the task through
-env.lightbox.lerobot_plugin, as v0's serve.py does: each client step is one
+env.lerobot_plugin: each client step is one
 control step, the action the six joints' absolute targets in radians, the
 observation the joint positions (agent_pos) and front_cam and gripper_cam
 (pixels). The task's own reset lays each episode out and its terminations end
@@ -721,7 +721,7 @@ def start_lerobot_eval(args, task: str) -> subprocess.Popen:
     command = [
         uv, "run", "--frozen", "--no-dev", "lerobot-eval",
         f"--policy.path={args.lerobot_eval}",
-        "--env.discover_packages_path=env.lightbox.lerobot_plugin",
+        "--env.discover_packages_path=env.lerobot_plugin",
         "--env.type=mahjong",
         f"--env.task={task}",
         f"--env.cameras=[{','.join(CAMERAS)}]",

@@ -21,7 +21,7 @@ uv run pytest
 | 目錄                                          | 內容                                                                                                                |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `src/env/mahjong/`                            | v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用                                                                |
-| `src/env/lightbox/`                           | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，之後會移除                                                         |
+| `archive/v0/`                                 | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行                                                   |
 | `src/env/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、policy                                                             |
 | `src/*_probe.py`、`src/reach_eval_summary.py` | 訓練好的 policy 的離線 probe，以及評估結果的整理                                                                    |
 | `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                                                              |

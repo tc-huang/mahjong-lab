@@ -6,7 +6,7 @@
 
 `assets/robots/so_follower/build_so_follower.py` 從每個 link 上畫出的網格，算出它的質量、重心和慣量，取代 `so101.usda` 的數值。`so101.usda` 另外以 `newton:inertia` 給每個 link 完整的慣量張量，Newton 的 importer 會優先讀它，而不是 `physics:diagonalInertia`；build 會把它 block 掉，讓 Newton 和 PhysX 都使用下面的慣量：
 
-- 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../../scenes/lightbox/docs/trays_and_rack_zh_hant.md#放置托盤)；
+- 每個列印件以 1240 kg/m³ 的 50 % 計算：擁有者用 Bambu Lab PLA Basic、50 % 填充列印手臂，密度的出處寫在燈箱的[放置托盤](../../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack_zh_hant.md#放置托盤)；
 - 每顆 STS3215 以 55 g 計算，這是擁有者給的數值，均勻分布在它的網格裡；
 - webcam 以秤得的 18 g 計算，視為均勻長方體（見 [Webcam](../docs/wrist_camera_zh_hant.md#webcam)）。
 
@@ -37,7 +37,7 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 - 螺絲、伺服馬達的線、控制板、USB 線和桌夾都沒有建模。連同填充率的下限，模型比秤得的手臂輕約 284 g。
 - 55 g 是擁有者給的單顆 STS3215 質量，這裡沒有秤過。它均勻分布在網格裡，所以每顆伺服馬達的重心在網格的形心，而不是馬達和齒輪實際所在的位置。
 
-**對任務的影響。** 一開始，換成這些慣量後，Newton 上所有要抓牌的任務都失敗了，但原因不在慣量本身，而是它觸發了 Newton 1.6.0 的一個 bug：`SolverMuJoCo` 在 MuJoCo compile 之後改寫每個 body 的慣性座標系，MuJoCo 的碰撞 BVH 卻還留在 compile 時的座標系。`gripper` 的兩個座標系剛好差 180°，BVH 不再包住固定夾爪，MuJoCo 的 midphase 就把固定夾爪和牌的接觸丟掉了。`src/env/lightbox/newton/scene.py` 的 `Sim` 現在關閉 MuJoCo 的 midphase；追查過程見[紀錄](../../../../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md)。修正後，用 `scripts/newton/benchmark_newton_tasks.sh` 的任務量測，每個任務 20 回合、seed 0，這些慣量和 `so101.usda` 的慣量成績相當：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 兩者都是 20/20，Stand 12/20 對 10/20，RackOne 5/20 對 6/20，RackTwo 都是 0/20。
+**對任務的影響。** 一開始，換成這些慣量後，Newton 上所有要抓牌的任務都失敗了，但原因不在慣量本身，而是它觸發了 Newton 1.6.0 的一個 bug：`SolverMuJoCo` 在 MuJoCo compile 之後改寫每個 body 的慣性座標系，MuJoCo 的碰撞 BVH 卻還留在 compile 時的座標系。`gripper` 的兩個座標系剛好差 180°，BVH 不再包住固定夾爪，MuJoCo 的 midphase 就把固定夾爪和牌的接觸丟掉了。`archive/v0/src/env/lightbox/newton/scene.py` 的 `Sim` 現在關閉 MuJoCo 的 midphase；追查過程見[紀錄](../../../../archive/v0/src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md)。修正後，用 `archive/v0/scripts/newton/benchmark_newton_tasks.sh` 的任務量測，每個任務 20 回合、seed 0，這些慣量和 `so101.usda` 的慣量成績相當：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 兩者都是 20/20，Stand 12/20 對 10/20，RackOne 5/20 對 6/20，RackTwo 都是 0/20。
 
 ## 伺服馬達
 
@@ -55,7 +55,7 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 | max_velocity       | 4.9398 rad/s     | 只在 `customData["servo"]`   | max_velocity                                                           |
 | command_delay      | 0.0041 s         | 只在 `customData["servo"]`   | command_delay                                                          |
 
-kt、R、error_gain_ratio 等是 m1 的擬合值，放在 build script 的 `BAM_M1`；error_gain 0.166 和 max_pwm 0.97 是同一個 commit 裡 `bam/feetech/actuator.py` 的 `STS3215Actuator` 常數。`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/env/lightbox/isaaclab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
+kt、R、error_gain_ratio 等是 m1 的擬合值，放在 build script 的 `BAM_M1`；error_gain 0.166 和 max_pwm 0.97 是同一個 commit 裡 `bam/feetech/actuator.py` 的 `STS3215Actuator` 常數。`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`archive/v0/src/env/lightbox/isaaclab/env_cfg.py` 也用同一組數值設定 Isaac Lab 的 PD drive。
 
 ### 把 m1 對應到 MuJoCo
 
@@ -70,7 +70,7 @@ torque = kt × (12 V × duty − kt × q̇) / R
 
 BAM 自己在 `ca3b3a3` 的 `python -m bam.to_mujoco --kp 16 --vin 12` 會給出 kp 16.94 和 forcerange 6.58，這支手臂之前用的就是這組。它的 `voltage_controlled_to_mujoco` 和上面的控制律有兩處不同：kp 多乘了 max_pwm（這是飽和上限，不是增益），又漏掉 `compute_control` 會乘上的 error_gain_ratio；forcerange 則沒有乘上 max_pwm。它的 damping、armature 和 frictionloss 是一致的。
 
-m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多 max_velocity 的速度移向指令目標，指令也要經過 command_delay 才會送達。`src/env/lightbox/newton/scene.py` 的 `Sim` 從 `customData["servo"]` 讀取這兩項並套用：速率限制在每個 substep 套用，延遲則四捨五入成整數個 substep，在 240 Hz 下是一個。m1 的 q_offset 是被擬合那顆伺服馬達的編碼器偏移，所以沒有採用。
+m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多 max_velocity 的速度移向指令目標，指令也要經過 command_delay 才會送達。`archive/v0/src/env/lightbox/newton/scene.py` 的 `Sim` 從 `customData["servo"]` 讀取這兩項並套用：速率限制在每個 substep 套用，延遲則四捨五入成整數個 substep，在 240 Hz 下是一個。m1 的 q_offset 是被擬合那顆伺服馬達的編碼器偏移，所以沒有採用。
 
 ### 為什麼選這組
 
@@ -100,9 +100,9 @@ m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多
 
 ### 影響
 
-2026-10-03 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `src/env/lightbox/newton/scene.py` 的場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
+2026-10-03 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 `archive/v0/src/env/lightbox/newton/scene.py` 的場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
 
-scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：`scene.py` 裡的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 `env.lightbox.newton.scene --headless` 的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕（見 `assets/scenes/lightbox/README_zh_hant.md`）。
+scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：`scene.py` 裡的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 `env.lightbox.newton.scene --headless` 的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕（見 `archive/v0/assets/scenes/lightbox/README_zh_hant.md`）。
 
 作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的（2026-10-01 以 `so101.usda` 的質量量測）。
 
@@ -132,11 +132,11 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 
 對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量、關閉 midphase，並讓夾爪、托盤和牌架使用 [PLA 摩擦](#夾爪摩擦)：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20。這三項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是三項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
 
-牌架任務共用的立牌動作（`src/env/lightbox/newton/stand_tile.py`）現在已在這些範圍內完成：放開牌後，gripper 不再往手臂方向退出（那會讓 `elbow_flex` 超過 85° 並把牌撞倒），並且先轉到零點姿勢再去預備姿勢，手指就不會往下掃倒立著的牌。2026-10-03 修改後，每個任務（含 Pick、Sequence）在 seed 0 都是 20/20；seed 1 除了 RackTwo 29/30，其餘都是 30/30，那次失敗是牌架旁的一張牌兩次都沒夾到。
+牌架任務共用的立牌動作（`archive/v0/src/env/lightbox/newton/stand_tile.py`）現在已在這些範圍內完成：放開牌後，gripper 不再往手臂方向退出（那會讓 `elbow_flex` 超過 85° 並把牌撞倒），並且先轉到零點姿勢再去預備姿勢，手指就不會往下掃倒立著的牌。2026-10-03 修改後，每個任務（含 Pick、Sequence）在 seed 0 都是 20/20；seed 1 除了 RackTwo 29/30，其餘都是 30/30，那次失敗是牌架旁的一張牌兩次都沒夾到。
 
 ## 夾爪摩擦
 
-夾爪的碰撞形狀，以及腕部相機支架的四個 box collider，都綁定 `so101.usda` 的 `/so101/Physics/PhysicsMaterial_1`。`build_so_follower.py` 的 `JAW_FRICTION` 把它設成下表的值；這些值取自 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，列印的托盤和牌架也用同一組（見燈箱的[模擬器注意事項](../../../scenes/lightbox/README_zh_hant.md#模擬器注意事項)）：
+夾爪的碰撞形狀，以及腕部相機支架的四個 box collider，都綁定 `so101.usda` 的 `/so101/Physics/PhysicsMaterial_1`。`build_so_follower.py` 的 `JAW_FRICTION` 把它設成下表的值；這些值取自 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，列印的托盤和牌架也用同一組（見燈箱的[模擬器注意事項](../../../../archive/v0/assets/scenes/lightbox/README_zh_hant.md#模擬器注意事項)）：
 
 | 屬性                                | 值    | 誰會讀                                       |
 | ----------------------------------- | ----- | -------------------------------------------- |
@@ -160,7 +160,7 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 | 0.15     | 10/10             | 沒跑           | 沒跑             |
 
 Stand 和 RackOne 的差異落在它們本來的變動範圍內，這兩個任務主要受[關節範圍](#關節範圍)限制。
-夾爪、托盤和牌架都用這組值，跑 `scripts/newton/benchmark_newton_tasks.sh` 的任務，每個 20 回合、seed 0：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 20/20，Stand 15/20，RackOne 3/20，RackTwo 0/20。
+夾爪、托盤和牌架都用這組值，跑 `archive/v0/scripts/newton/benchmark_newton_tasks.sh` 的任務，每個 20 回合、seed 0：ReachSingle、ReachFixed、ReachRandom、TrayRound、TrayRect 20/20，Stand 15/20，RackOne 3/20，RackTwo 0/20。
 
 **限制。**
 

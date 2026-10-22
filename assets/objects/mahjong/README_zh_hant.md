@@ -53,7 +53,7 @@ USD 使用公尺，`metersPerUnit = 1`，Z 軸朝上。模型原點位於幾何�
 
 `/Mahjong` 是單一動態剛體。`Visual` 是連續封閉的凹刻網格，白綠分界僅改變材質；`Collision` 是獨立的 96 頂點圓角凸網格，設定 `convexHull`，不顯示於渲染。低面數碰撞曲面會略微近似可見曲面，也不包含字槽細節，因此不能精確模擬微小探針伸入字槽的接觸。
 
-質量 20 g，是實物秤重的量測值。靜摩擦係數 0.5、動摩擦係數 0.4、恢復係數 0 則是暫定值，不是實物量測值。在燈箱裡，它們用在牌對牌，以及和模擬器預設值合併後的牌對泡棉墊；夾爪、托盤和牌架則用自己的值（見燈箱的[模擬器注意事項](../../scenes/lightbox/README_zh_hant.md#模擬器注意事項)）。重心與慣性由模擬器依碰撞形狀與總質量計算，相當於均勻密度假設。PhysX contact offset 設為 0.2 mm，rest offset 為 0；實際抓取與堆疊仍需在目標模擬器中驗證。
+質量 20 g，是實物秤重的量測值。靜摩擦係數 0.5、動摩擦係數 0.4、恢復係數 0 則是暫定值，不是實物量測值。在燈箱裡，它們用在牌對牌，以及和模擬器預設值合併後的牌對泡棉墊；夾爪、托盤和牌架則用自己的值（見燈箱的[模擬器注意事項](../../../archive/v0/assets/scenes/lightbox/README_zh_hant.md#模擬器注意事項)）。重心與慣性由模擬器依碰撞形狀與總質量計算，相當於均勻密度假設。PhysX contact offset 設為 0.2 mm，rest offset 為 0；實際抓取與堆疊仍需在目標模擬器中驗證。
 
 ## Isaac Lab 載入
 
@@ -81,12 +81,12 @@ tile_cfg = RigidObjectCfg(
 重用本專案既有 `isaaclab3-newton-cpu:c9f9e22` 映像：
 
 ```sh
-bash scripts/newton/newton_view.sh mahjong
+bash archive/v0/scripts/newton/newton_view.sh mahjong
 ```
 
 開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-newton-view`。
 
-`src/env/lightbox/newton/mahjong_viewer.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
+`archive/v0/src/env/lightbox/newton/mahjong_viewer.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
 
 已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14 與映像自己的套件，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
 

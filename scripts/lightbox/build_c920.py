@@ -23,7 +23,7 @@ No lettering, grille holes, cable or privacy shutter.
 
 The frame is the camera's, as USD cameras have it: origin at the front of the
 lens, looking down -z, +y up in the image; the body is at +z. It is a visual
-prop; scripts/lightbox/build_lightbox.py gives it a collider.
+prop; archive/v0/scripts/lightbox/build_lightbox.py gives it a collider.
 
 Usage:
     uv run scripts/lightbox/build_c920.py

@@ -43,7 +43,7 @@ SO101_CFG = ArticulationCfg(
         variants={"simulator": "isaaclab"},
         fix_root_link=True,
         # The USD's joints have no UsdPhysics drives. v0 measured on PhysX
-        # (src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md, 3.9): with
+        # (archive/v0/src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md, 3.9): with
         # none the arm sagged up to 1.1 rad; a force drive held it within
         # 0.0007 rad of Newton, an acceleration drive about 20 times looser.
         joint_drive_props=sim_utils.UsdPhysicsDriveCfg(drive_type="force"),

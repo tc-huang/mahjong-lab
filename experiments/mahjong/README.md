@@ -9,7 +9,7 @@ off-the-shelf policies (ACT, SmolVLA, pi0.5, robomimic BC-RNN) learn the
 tasks from demonstrations recorded in simulation, and where it fails, why?
 
 - **v0** (2026-10-01 to 10-05): the light box scene in
-  [`src/env/lightbox`](../../src/env/lightbox/README.md), 8 tasks using 7
+  [`archive/v0/src/env/lightbox`](../../archive/v0/src/env/lightbox/README.md), 8 tasks using 7
   tile faces.
 - **v1** (from 2026-10-07): the rewritten environment in
   [`src/env/mahjong`](../../src/env/mahjong/README.md), where the target can
@@ -129,7 +129,7 @@ so read them as orders of magnitude.
 
 In date order; the Chinese titles are translated here.
 
-**v0 (light box, `src/env/lightbox`)**
+**v0 (light box, `archive/v0/src/env/lightbox`)**
 
 | Record                                                                          | Contents                                                                                                                   |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |

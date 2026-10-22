@@ -129,7 +129,7 @@ friction 0.4 and restitution 0 are provisional, not measured. In the light
 box they apply against another tile and, combined with a simulator default,
 against the foam pad; the jaws, the trays and the rack set their own
 (see the light box's
-[Simulator notes](../../scenes/lightbox/README.md#simulator-notes)). The simulator
+[Simulator notes](../../../archive/v0/assets/scenes/lightbox/README.md#simulator-notes)). The simulator
 computes the center of mass and inertia from the collision shape and total
 mass, which amounts to assuming uniform density. The PhysX contact offset is
 0.2 mm and the rest offset 0; grasping and stacking still need to be verified in
@@ -167,7 +167,7 @@ tier 1, official docs; caveat: not verified at runtime in Isaac Sim locally.
 Reuses the project's existing `isaaclab3-newton-cpu:c9f9e22` image:
 
 ```sh
-bash scripts/newton/newton_view.sh mahjong
+bash archive/v0/scripts/newton/newton_view.sh mahjong
 ```
 
 Open <http://localhost:8080>. The close-up control on the right picks any face;
@@ -177,7 +177,7 @@ itself 15 minutes after it starts. It is limited to 2 CPUs / 4 GB RAM and
 mounts the project read-only. To stop it early, run
 `docker stop mahjong-newton-view`.
 
-`src/env/lightbox/newton/mahjong_viewer.py` also offers `--layout single|catalog|full` and
+`archive/v0/src/env/lightbox/newton/mahjong_viewer.py` also offers `--layout single|catalog|full` and
 `--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
 is not Isaac Lab task training. The Viser texture materials are explicitly set
 to non-metallic with a white multiplier, and each tile's roughness texture is

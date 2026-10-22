@@ -13,7 +13,7 @@ the inertia below:
 
 - each printed part at 50 % of 1240 kg/m³: the owner prints the arm at
   50 % infill in Bambu Lab PLA Basic, whose density is cited in the light
-  box's [placement trays](../../../scenes/lightbox/docs/trays_and_rack.md#placement-trays);
+  box's [placement trays](../../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack.md#placement-trays);
 - each STS3215 as 55 g, the owner's figure, spread evenly through its mesh;
 - the webcam as its weighed 18 g, a uniform box (see [Webcam](../docs/wrist_camera.md#webcam)).
 
@@ -73,10 +73,10 @@ Newton 1.6.0. `SolverMuJoCo` rewrites each body's inertial frame after MuJoCo
 compiles it, while MuJoCo keeps its collision BVH in the compiled frame. On
 `gripper` the two frames came out 180° apart, the BVH no longer bounded the
 fixed jaw, and MuJoCo's midphase dropped the jaw's contacts with the tile.
-`Sim` in `src/env/lightbox/newton/scene.py` now runs MuJoCo with its midphase
+`Sim` in `archive/v0/src/env/lightbox/newton/scene.py` now runs MuJoCo with its midphase
 disabled; how this was found is in the
-[note](../../../../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md).
-With it, in `scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes
+[note](../../../../archive/v0/src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md).
+With it, in `archive/v0/scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes
 each at seed 0, these inertias and `so101.usda`'s score alike: ReachSingle,
 ReachFixed, ReachRandom, TrayRound and TrayRect 20/20 with either, Stand
 12/20 against 10/20, RackOne 5/20 against 6/20, and RackTwo 0/20.
@@ -106,7 +106,7 @@ the build script; error_gain 0.166 and max_pwm 0.97 are `STS3215Actuator`'s
 constants in `bam/feetech/actuator.py` at the same commit. `newton:damping`
 gets the damping per degree, as the converter wrote it; the other `newton:`
 joint attributes get the same numbers as the `mjc:` ones.
-`src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD
+`archive/v0/src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD
 drives.
 
 ### Mapping m1 onto MuJoCo
@@ -133,7 +133,7 @@ out of the forcerange. Its damping, armature and frictionloss agree.
 
 Two parts of m1 have no MuJoCo counterpart. The firmware moves an internal
 goal toward the commanded one at most at max_velocity, and the command takes
-command_delay to arrive. `Sim` in `src/env/lightbox/newton/scene.py` applies
+command_delay to arrive. `Sim` in `archive/v0/src/env/lightbox/newton/scene.py` applies
 both from `customData["servo"]`: the rate limit at every substep, and the
 delay rounded to whole substeps, one at 240 Hz. m1's q_offset is the encoder
 offset of the fitted servo and is left out.
@@ -185,7 +185,7 @@ offset of the fitted servo and is left out.
 ### Effect
 
 Measured on 2026-10-03 in the `isaaclab3-newton-cpu:c9f9e22` image, with
-`src/env/lightbox/newton/scene.py`'s scene and the masses in
+`archive/v0/src/env/lightbox/newton/scene.py`'s scene and the masses in
 [Masses](#masses). Newton's MuJoCo model gets every value above. With the
 zero pose as its goal for 2 s, `shoulder_lift` sags 1.77°, `elbow_flex`
 1.45° and `wrist_flex` 0.32°, and the arm's bodies move up to 14.5 mm: the
@@ -201,7 +201,7 @@ holds the zero pose to 0.08 mm, under the 2 mm limit of `env.lightbox.newton.sce
 --headless`, and tracks moving goals to about 1° a joint. What it cannot know
 is the sign of the friction, up to 0.2 N m over kp, about 0.6° a joint, or the
 contact loads; the policies leave margin for those (see
-`assets/scenes/lightbox/README.md`).
+`archive/v0/assets/scenes/lightbox/README.md`).
 
 For comparison, Menagerie's kp 998.22 holds the zero pose to 0.33 mm with the
 pose itself as the goal, which no STS3215 at P 16 does (measured on
@@ -276,7 +276,7 @@ did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
 `wrist_roll` −153°, and those in `dataset/sim_raw/sequence` `elbow_flex`
 96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
 
-The stand-up in `src/env/lightbox/newton/stand_tile.py`, which the rack
+The stand-up in `archive/v0/src/env/lightbox/newton/stand_tile.py`, which the rack
 tasks share, now keeps to these ranges: once the tile is let go, the gripper
 no longer backs out toward the arm, which took `elbow_flex` past 85° and
 knocked the tile over, and it turns the arm to its zero pose before the ready
@@ -292,7 +292,7 @@ The jaws' colliders, and the wrist mount's four box colliders, bind
 `build_so_follower.py` sets it to the values below, taken from `PLA_FRICTION`
 in `scripts/lightbox/build_trays.py`, which the printed trays and the rack
 use too (see the light box's
-[Simulator notes](../../../scenes/lightbox/README.md#simulator-notes)):
+[Simulator notes](../../../../archive/v0/assets/scenes/lightbox/README.md#simulator-notes)):
 
 | Attribute                           | Value | Read by                                            |
 | ----------------------------------- | ----- | -------------------------------------------------- |
@@ -335,7 +335,7 @@ friction. Newton, seed 0, the jaw material overridden on the session layer:
 
 Stand and RackOne move within their usual spread, which the
 [joint ranges](#joint-ranges) set.
-In `scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes each at
+In `archive/v0/scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes each at
 seed 0, with these values on the jaws, the trays and the rack: ReachSingle,
 ReachFixed, ReachRandom, TrayRound and TrayRect 20/20, Stand 15/20, RackOne
 3/20 and RackTwo 0/20.

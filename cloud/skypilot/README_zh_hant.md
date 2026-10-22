@@ -143,12 +143,13 @@ HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
 
 這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../../../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
 
-| Task                 | 執行內容                                                                                | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                         |
-| -------------------- | --------------------------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | ------------------------------------------------------------ |
-| `isaaclab/lab.yaml`  | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的燈箱任務                     | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md) |
-| `render_replay.yaml` | 對 `build_replay_stage.py` 產生的 bundle 跑 `scripts/replay/render_replay_isaac_sim.py` | `3.0.0-rc1` | 同 `isaaclab/lab.yaml`             | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | 檔案開頭的註解                                               |
+| Task                | 執行內容                                                            | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                       |
+| ------------------- | ------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
+| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的麻將任務 | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/env/mahjong](../../src/env/mahjong/README_zh_hant.md) |
 
-`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
+`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
+
+v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml)。
 
 `isaaclab/lab.sh gui` 在 `lab.yaml` 開好的 VNC 畫面上跑 SkyPilot job，共用 task 的 `skypilot/isaac/gui.sh` 也是同樣的做法。
 
@@ -188,7 +189,7 @@ sky down isaaclab       # delete the pod and stop billing
 sky status              # confirm nothing is left running
 ```
 
-沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。`lab.sh` 把常用的操作包成子指令（`up`、`run`、`viser`、`gui`、`vnc`、`eval`、`pull`、`push`、`convert`、`down`），用法見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md)。
+沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。`lab.sh` 把常用的操作包成子指令（`up`、`run`、`viser`、`gui`、`vnc`、`pull`、`push`、`down`），用法見 [`isaaclab/lab.sh`](isaaclab/lab.sh) 開頭的註解。
 
 ### VNC 畫面
 

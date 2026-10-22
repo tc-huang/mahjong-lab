@@ -78,3 +78,5 @@ solvePnP = "solvePnP"
 # first-party packages, so import sorting differs between a populated working
 # tree and a fresh clone.
 src = ["src"]
+# archive/ keeps old code as it was.
+extend-exclude = ["archive"]

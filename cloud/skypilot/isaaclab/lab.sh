@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Develop the light box Isaac Lab tasks (src/env/lightbox) on RunPod via SkyPilot.
+# Develop the mahjong Isaac Lab tasks (src/env/mahjong) on RunPod via SkyPilot.
 # Run from the repository root. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
@@ -9,15 +9,12 @@
 #   cloud/skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
 #   cloud/skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
 #   cloud/skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
-#   cloud/skypilot/isaaclab/lab.sh eval <pretrained_model|hf:repo[@rev]> <task> [args]
-#                                    lerobot-eval on the VNC display, pull results
 #   cloud/skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
 #   cloud/skypilot/isaaclab/lab.sh push <local dir> <remote dir>
-#   cloud/skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
 #   cloud/skypilot/isaaclab/lab.sh down
 #
-# e.g. cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
-#        --task Mahjong-RackOne-SO101-v0 --num_envs 4 physics=isaacsim_physx
+# e.g. cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.run_scripted \
+#        --envs 4 --physics isaacsim_physx --device cuda:0
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
 # viewers go through SSH tunnels to localhost.
@@ -50,7 +47,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,32p' "$0" >&2
+  sed -n '3,29p' "$0" >&2
   exit 64
 }
 
@@ -83,6 +80,8 @@ launch_once() {
 
 # Prints the smoke test's ms per step from a launch's output in $1, and
 # succeeds, if it is over UP_MAX_SMOKE_MS. No smoke test, no verdict.
+# lab.yaml's smoke test is v1's since v0 was archived; it prints no ms per
+# step, so this check passes every host until it is measured again on v1.
 smoke_too_slow() {
   local ms
   ms="$(grep -aoE '\[smoke\] .*\([0-9]+ ms per step\)' "$1" |
@@ -196,93 +195,6 @@ push() {
   rsync -avz "${local_dir%/}/" "${CLUSTER}:sky_workdir/${remote%/}/"
 }
 
-# hf:<user>/<repo>[@<revision>]: the pod downloads that checkpoint from the
-# Hugging Face Hub to outputs/hub/<user>/<repo>/<revision>, much faster than
-# pulling it to this machine and pushing it up, and the path is echoed.
-# HF_TOKEN, for a private repo, goes from .env to the pod on stdin, so it
-# stays off the command line.
-hub_checkpoint() {
-  local ref="${1#hf:}" repo revision=main token
-  repo="${ref%%@*}"
-  [[ "${ref}" == *@* ]] && revision="${ref#*@}"
-  if [[ ! "${repo}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
-    ! "${revision}" =~ ^[A-Za-z0-9_./-]+$ ]]; then
-    err "Expected hf:<user>/<repo>[@<revision>], got $1"
-    exit 1
-  fi
-  local dir="outputs/hub/${repo}/${revision}"
-  token="$(grep -E '^HF_TOKEN=' .env 2>/dev/null | tail -n 1 | cut -d= -f2- |
-    tr -d "\"'" || true)"
-  err "Downloading ${repo}@${revision} on ${CLUSTER} to ${dir}"
-  # shellcheck disable=SC2029
-  printf '%s\n' "${token}" | ssh "${CLUSTER}" "read -r HF_TOKEN; \
-    if [ -n \"\$HF_TOKEN\" ]; then export HF_TOKEN; else unset HF_TOKEN; fi; \
-    cd sky_workdir && ~/.local/bin/uv run --frozen --no-dev python -c \
-    \"from huggingface_hub import snapshot_download; \
-snapshot_download('${repo}', revision='${revision}', local_dir='${dir}')\"" >&2
-  echo "${dir}"
-}
-
-# Evaluate a LeRobot checkpoint on a task: serve.py runs the task on the VNC
-# display, with Kit's viewport on env_0 (or headless with --viz none), and
-# runs lerobot-eval against it in the repository's uv environment. The
-# checkpoint goes to the same path on the pod; eval_info.json, lerobot-eval's
-# videos and the viewport's clips come back to outputs/eval/<task>_<time>.
-eval_policy() {
-  [[ $# -ge 2 ]] || usage
-  local checkpoint="${1%/}" task="$2"
-  shift 2
-  if [[ "${checkpoint}" == hf:* ]]; then
-    checkpoint="$(hub_checkpoint "${checkpoint}")"
-  elif [[ "${checkpoint}" == /* || ! -f "${checkpoint}/config.json" ]]; then
-    err "Expected a pretrained_model directory relative to the repository root,"
-    err "or hf:<user>/<repo>[@<revision>]."
-    exit 1
-  fi
-  local out
-  out="outputs/eval/${task}_$(date -u +%Y%m%d_%H%M%S)"
-  [[ "${checkpoint}" == outputs/hub/* ]] || push "${checkpoint}" "${checkpoint}"
-  # Kit's viewport on the VNC display, recorded to <out>/viewport for smooth
-  # playback, unless the arguments pick a --viz; --viz none runs headless,
-  # which is faster.
-  local launch=gui
-  local -a viz=(--viz kit)
-  if [[ " $* " == *" --viz "* ]]; then
-    viz=()
-    [[ " $* " == *" --viz kit"* ]] || launch=run
-  fi
-  if [[ "${launch}" == gui && " $* " != *" --viewport_video_dir "* ]]; then
-    viz+=(--viewport_video_dir "${out}/viewport")
-  fi
-  local status=0
-  "${launch}" -m env.lightbox.isaaclab.serve --task "${task}" ${viz[@]+"${viz[@]}"} \
-    --lerobot_eval "${checkpoint}" --eval_output_dir "${out}" "$@" || status=$?
-  # Ctrl-C above stops only the log; pull again once the job ends.
-  pull "${out}" "${out}" || err "Nothing to pull yet: lab.sh pull ${out} ${out}"
-  if [[ -f "${out}/eval_info.json" ]]; then
-    uv run python -c "import json, sys; o = json.load(open(sys.argv[1]))['overall']; \
-print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
-      "${out}/eval_info.json"
-  fi
-  return "${status}"
-}
-
-# The episodes of scripted.py --dataset_dir to a LeRobot dataset, made
-# on the pod (the raw episodes are gigabytes each) and pulled to dataset/<name>.
-convert() {
-  [[ $# -ge 2 ]] || usage
-  local raw="$1" name="$2"
-  shift 2
-  run -c pass
-  # LeRobot runs in the repository's own uv environment, not Isaac Lab's; it
-  # will not write into an existing dataset.
-  # shellcheck disable=SC2029
-  ssh "${CLUSTER}" "cd ~/sky_workdir && rm -rf 'dataset/${name}' && \
-    ~/.local/bin/uv run --frozen --no-dev src/data/sim_to_lerobot.py '${raw}' \
-    --repo-id 'local/${name}' --root 'dataset/${name}' --streaming-encoding $*"
-  pull "dataset/${name}" "dataset/${name}"
-}
-
 main() {
   local cmd="${1:-}"
   [[ -n "${cmd}" ]] || usage
@@ -293,10 +205,8 @@ main() {
     viser) viser "$@" ;;
     gui) gui "$@" ;;
     vnc) vnc ;;
-    eval) eval_policy "$@" ;;
     pull) pull "$@" ;;
     push) push "$@" ;;
-    convert) convert "$@" ;;
     down) sky down -y "${CLUSTER}" ;;
     *) usage ;;
   esac

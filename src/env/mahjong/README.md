@@ -3,9 +3,9 @@
 English | [繁體中文](README_zh_hant.md)
 
 > [!NOTE]
-> v1 replaces the Reach tasks of [`src/env/lightbox`](../lightbox/README.md)
-> (v0 below). v1 has passed its acceptance checks locally, and v0 will be
-> removed in a separate commit. This README is the overview; every decision
+> v1 replaces the Reach tasks of [`archive/v0/src/env/lightbox`](../../../archive/v0/src/env/lightbox/README.md)
+> (v0 below). v1 has passed its acceptance checks locally, and v0 is
+> archived in [`archive/v0`](../../../archive/v0/README.md). This README is the overview; every decision
 > and where it came from is in the files under [`docs/`](#documents).
 
 The SO-101 handles mahjong tiles in the light box as an instruction says:
@@ -42,7 +42,7 @@ time. Each task's full definition is in the [documents](#documents).
 | Tray task                                   | stages 31 to 47: the Tray7TwosFaces and Tray1RedFaces tasks, their scripted policy and recording; 128/128 on PhysX with targets over the whole pad; datasets [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos) and [`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red), see [Recording](docs/recording.md) |
 | Stand task                                  | 2026-10-12: the Stand7TwosFaces task and its scripted policy; targets over the whole pad at any yaw, 78/80 on local Newton; PhysX and recording not done yet, see [Stand task](docs/stand.md)                                                                                                                                                                                              |
 | `top_cam`, evaluation, domain randomization | not started, see [Open questions](docs/implementation.md#open-questions)                                                                                                                                                                                                                                                                                                                   |
-| v0                                          | still in `src/env/lightbox`, to be removed in another commit                                                                                                                                                                                                                                                                                                                               |
+| v0                                          | archived in `archive/v0/`                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Usage
 

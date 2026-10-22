@@ -46,7 +46,7 @@ OUT_DIR = Path(__file__).resolve().parents[2] / "assets/objects/tray"
 TILE = (29.0, 22.0, 17.0)  # long, short, thickness; lying flat, face up
 # Sized to the SO-101's open-loop placement error (STS3215 backlash), not
 # print tolerance; asymmetric because a symmetric 5 mm let a 90-degree tile
-# drop in. See "Design rationale" in assets/scenes/lightbox/README.md.
+# drop in. See "Design rationale" in archive/v0/assets/scenes/lightbox/README.md.
 RECT_CLEARANCE = (5.0, 3.0)  # along, across the tile's long side
 ROUND_CLEARANCE = 5.0
 FLOOR = 3.0
@@ -69,7 +69,7 @@ SEGMENTS = 96
 PLA_BLACK_SRGB = (0.149, 0.149, 0.149)
 PLA_BLACK_ROUGHNESS = 0.35
 # PLA Basic's 1.24 g/cm^3 by ISO 1183, a typical value from Bambu's
-# Technical Data Sheet V3.0 (see assets/scenes/lightbox/README.md). It is
+# Technical Data Sheet V3.0 (see archive/v0/assets/scenes/lightbox/README.md). It is
 # the material's density: a print has voids even at 100% infill, so it
 # weighs a little less.
 PLA_DENSITY = 1240.0  # kg/m^3

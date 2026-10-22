@@ -141,7 +141,7 @@ sky launch -c pi05-reach --secret HF_TOKEN --secret WANDB_API_KEY -i 10 --down \
 
 ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 cloud/skypilot/isaaclab/lab.sh up
 # First download the checkpoint from the Hub to the same path on the pod.
-cloud/skypilot/isaaclab/lab.sh eval \
+archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/pi05_20261004_180354/checkpoints/012000/pretrained_model \
   Mahjong-ReachRandom-SO101-v0 --num_envs 25 --n_episodes 50 --viz none \
   --eval_arg=--policy.n_action_steps=10 --eval_arg=--policy.compile_model=false

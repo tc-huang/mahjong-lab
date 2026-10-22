@@ -5,7 +5,7 @@ from lerobot.envs.utils import env_to_policy_features
 from lerobot.utils.constants import OBS_STATE
 
 from data.sim_to_lerobot import from_lerobot_units, to_lerobot_units
-from env.lightbox.lerobot_plugin import (
+from env.lerobot_plugin import (
     ActionFromLeRobotUnits,
     MahjongEnv,
     StateToLeRobotUnits,

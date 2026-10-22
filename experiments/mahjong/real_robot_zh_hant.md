@@ -103,7 +103,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 ## 4.2 相機對照
 
-把實體的 `side_cam`（v0）、`front_cam`（v1）、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [src/env/lightbox 的「對照實機相機」](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。
+把實體的 `side_cam`（v0）、`front_cam`（v1）、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [archive/v0/src/env/lightbox 的「對照實機相機」](../../archive/v0/src/env/lightbox/README_zh_hant.md#對照實機相機)。
 
 **相關檔案**
 
@@ -225,9 +225,9 @@ uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
 
 **相關檔案**
 
-- `src/env/lightbox/newton/record.py`：跑 scripted policy，把每個剛體每幀的位姿存成 `.npz`。
-- `scripts/replay/build_replay_stage.py`：把 `.npz` 打包成帶動畫的 USD。
-- `scripts/replay/replay_to_usdz.py`：把上面的 USD 轉成 AR Quick Look 用的 USDZ；`--ghost` 只留手臂、牌和牌架。依 PEP 723 標頭用 `uv run` 執行。
+- `archive/v0/src/env/lightbox/newton/record.py`：跑 scripted policy，把每個剛體每幀的位姿存成 `.npz`。
+- `archive/v0/scripts/replay/build_replay_stage.py`：把 `.npz` 打包成帶動畫的 USD。
+- `archive/v0/scripts/replay/replay_to_usdz.py`：把上面的 USD 轉成 AR Quick Look 用的 USDZ；`--ghost` 只留手臂、牌和牌架。依 PEP 723 標頭用 `uv run` 執行。
 
 **指令**
 
@@ -244,9 +244,9 @@ uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
 2. 打包成帶動畫的 USD，再轉成 USDZ 並檢查：
 
    ```sh
-   uv run scripts/replay/build_replay_stage.py --out outputs/ar/bundle \
+   uv run archive/v0/scripts/replay/build_replay_stage.py --out outputs/ar/bundle \
      outputs/ar/rec/rack_one_seed0_ep0.npz
-   uv run scripts/replay/replay_to_usdz.py outputs/ar/bundle/replay/replay.usdc \
+   uv run archive/v0/scripts/replay/replay_to_usdz.py outputs/ar/bundle/replay/replay.usdc \
      --out outputs/ar/rack_one_ghost.usdz --ghost
    usdchecker --arkit outputs/ar/rack_one_ghost.usdz
    ```

@@ -1,5 +1,5 @@
 """Where a grasp holds a tile, in the gripper's frame, adapted from v0's
-pick_place (src/env/lightbox/newton/pick_place.py), and what keeps a grasp
+pick_place (archive/v0/src/env/lightbox/newton/pick_place.py), and what keeps a grasp
 clear of the scene.
 
 The fingers point along the gripper's -z and the moving jaw closes along

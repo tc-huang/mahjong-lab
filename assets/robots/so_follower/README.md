@@ -5,7 +5,7 @@ English | [繁體中文](README_zh_hant.md)
 The real arm is an SO-100 follower with 12 V STS3215 servos and a Vinmooog
 1080p webcam on The Robot Studio's wrist mount for it.
 `so_follower_12v_vinmooog.usda` simulates it on newton-assets' SO-101 USD,
-and every light box scene from `scripts/lightbox/build_lightbox.py` uses it.
+and every light box scene from `archive/v0/scripts/lightbox/build_lightbox.py` uses it.
 
 The directory is named after LeRobot's `so_follower`, the one robot class
 behind both the `so100_follower` and `so101_follower` types. The file name
@@ -69,7 +69,7 @@ attributes, but not its masses.
   [Models available](docs/models_and_sources.md#models-available) converts either to USD.
 - **The scene follows NVIDIA's SO-101 workshop.** The light box is modeled
   on [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop)'s
-  scene; see [`assets/scenes/lightbox`](../../scenes/lightbox/README.md).
+  scene; see [`archive/v0/assets/scenes/lightbox`](../../../archive/v0/assets/scenes/lightbox/README.md).
 - **It matches LeRobot's interface.** LeRobot 0.6.1 drives the SO-100 and
   the SO-101 with one `SOFollower` class, whose motors are `shoulder_pan` …
   `gripper`, and with `use_degrees` puts 0 degrees at the middle of each
@@ -124,7 +124,7 @@ joint ranges.
   environment and fixes the root itself (`fix_root_link`). The colliders'
   physics materials, also under `/so101/Physics`, stay, so both simulators
   get the same friction.
-  `src/env/lightbox/isaaclab/env_cfg.py` spawns it with
+  `archive/v0/src/env/lightbox/isaaclab/env_cfg.py` spawns it with
   `variants={"simulator": "isaaclab"}`. Why: one arm file for both
   simulators, with what differs between them in plain sight.
 - **The jaws' friction**, static 0.25 and dynamic 0.2 in place of 1.0, with

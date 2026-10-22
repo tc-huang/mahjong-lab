@@ -7,16 +7,16 @@
 
 ### 模擬環境
 
-| 環境      | 程式                         | 物理                                          | 執行在                                                         | 用途                                                          |
-| --------- | ---------------------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
-| Newton    | `src/env/lightbox/newton/`   | Newton 的 MuJoCo solver（CPU）                | 本機 Docker                                                    | scripted policy、Viser viewer、錄 LeRobot dataset             |
-| Isaac Lab | `src/env/lightbox/isaaclab/` | PhysX，或 Newton MuJoCo-Warp（`physics=` 選） | 本機 Docker（Newton、CPU），或 SkyPilot 雲端 GPU（PhysX、RTX） | gym task、平行環境、在 Isaac Lab 跑 Newton 的 scripted policy |
+| 環境      | 程式                                    | 物理                                          | 執行在                                                         | 用途                                                          |
+| --------- | --------------------------------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| Newton    | `archive/v0/src/env/lightbox/newton/`   | Newton 的 MuJoCo solver（CPU）                | 本機 Docker                                                    | scripted policy、Viser viewer、錄 LeRobot dataset             |
+| Isaac Lab | `archive/v0/src/env/lightbox/isaaclab/` | PhysX，或 Newton MuJoCo-Warp（`physics=` 選） | 本機 Docker（Newton、CPU），或 SkyPilot 雲端 GPU（PhysX、RTX） | gym task、平行環境、在 Isaac Lab 跑 Newton 的 scripted policy |
 
-兩邊共用 `assets/scenes/lightbox/` 的場景與 `lab/layout.json` 的配置，Isaac Lab 的 scripted runner 直接沿用 Newton 版的 policy。
+兩邊共用 `archive/v0/assets/scenes/lightbox/` 的場景與 `lab/layout.json` 的配置，Isaac Lab 的 scripted runner 直接沿用 Newton 版的 policy。
 
 ### 麻將牌
 
-場景用的牌來自 [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)：一副台灣麻將，共 144 張、42 種牌面。資產 ID 是 `tiles/<ID>.usda` 的檔名，也是 `assets/scenes/lightbox/lab/layout.json` 裡的牌名。
+場景用的牌來自 [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)：一副台灣麻將，共 144 張、42 種牌面。資產 ID 是 `tiles/<ID>.usda` 的檔名，也是 `archive/v0/assets/scenes/lightbox/lab/layout.json` 裡的牌名。
 
 | 花色   | English    | 牌面（中文 English）                            | 資產 ID                                                                 | 每種張數 | 用到的 task                                  |
 | ------ | ---------- | ----------------------------------------------- | ----------------------------------------------------------------------- | -------- | -------------------------------------------- |
@@ -60,7 +60,7 @@
 | RackOne     | `Mahjong-RackOne-SO101-v0`     | 紅中立進牌架，靠著端擋       | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
 | RackTwo     | `Mahjong-RackTwo-SO101-v0`     | 紅中、青發依序立進牌架       | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
 
-暫時擱置的 task 放在 `src/env/lightbox/isaaclab/shelved/`，要另外 import 才會註冊；它們需要辨識牌面：
+暫時擱置的 task 放在 `archive/v0/src/env/lightbox/isaaclab/shelved/`，要另外 import 才會註冊；它們需要辨識牌面：
 
 | Task     | Isaac Lab task ID           | 目標                         | 場景                  | 時限  | Newton scripted policy |
 | -------- | --------------------------- | ---------------------------- | --------------------- | ----- | ---------------------- |
@@ -95,7 +95,7 @@ LeRobot 0.6.1 各 policy 對 640 × 480 相機畫面的前處理（`lerobot/poli
 1. 錄下兩台相機的畫面。本機用 Newton 錄 ReachRandom（每回合一個 npz），雲端用 Isaac Lab 錄 Pick 的影片再拉回本機：
 
    ```sh
-   OUT_DIR=outputs/tile_check/reach scripts/newton/record_reach.sh --task random --episodes 3
+   OUT_DIR=outputs/tile_check/reach archive/v0/scripts/newton/record_reach.sh --task random --episodes 3
 
    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
      --task Mahjong-Pick-SO101-v0 --num_envs 4 --video_dir outputs/tile_check/pick
@@ -207,15 +207,15 @@ flowchart TB
 
 ## 其他相關檔案
 
-| 類別           | 路徑                                                                                     | 內容                                                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 麻將牌         | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)              | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌                                            |
-| 托盤           | `assets/objects/tray/`                                                                   | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                                                            |
-| 牌架           | `assets/objects/rack/`                                                                   | 麻將牌架的 STL 與 USD                                                                                                 |
-| 場景           | [`assets/scenes/lightbox/`](../../assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及各任務的場景 USD                                                                                    |
-| Isaac Lab 資產 | `assets/scenes/lightbox/lab/`                                                            | 靜態場景（`env_open`、`env_rack`）、牌、托盤的 wrapper，以及各任務的 `layout.json`                                    |
-| 產生腳本       | [`scripts/`](../../scripts/README_zh_hant.md)                                            | `mahjong/rebuild_mahjong.py`（牌）、`lightbox/build_trays.py`、`lightbox/build_rack.py`、`lightbox/build_lightbox.py` |
-| Isaac Lab task | `src/env/lightbox/isaaclab/`                                                             | `__init__.py` 註冊、`env_cfg.py` 環境設定、`layout.py` 讀配置                                                         |
-| 場景檢查       | `src/env/lightbox/isaaclab/`                                                             | `smoke.py` 檢查靜置時的漂移、`check_kinematics.py` 比對 link 位姿和 IK model 的 FK                                    |
-| Newton         | `src/env/lightbox/newton/`                                                               | `scene.py` 場景與 viewer、`record_*.py` 錄 npz                                                                        |
-| 建置紀錄       | [`src/env/lightbox/notes/`](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                                                  |
+| 類別           | 路徑                                                                                                           | 內容                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 麻將牌         | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README_zh_hant.md)                                    | 42 種牌面與 144 張牌的 USD；場景用 `red_zhong.usdc` 和 `tiles/` 下的單張牌                                            |
+| 托盤           | `assets/objects/tray/`                                                                                         | 牌形（`rect_5x3mm`）和圓形（`round_5mm`）托盤的 STL 與 USD                                                            |
+| 牌架           | `assets/objects/rack/`                                                                                         | 麻將牌架的 STL 與 USD                                                                                                 |
+| 場景           | [`archive/v0/assets/scenes/lightbox/`](../../archive/v0/assets/scenes/lightbox/README_zh_hant.md)              | 燈箱、泡棉墊，以及各任務的場景 USD                                                                                    |
+| Isaac Lab 資產 | `archive/v0/assets/scenes/lightbox/lab/`                                                                       | 靜態場景（`env_open`、`env_rack`）、牌、托盤的 wrapper，以及各任務的 `layout.json`                                    |
+| 產生腳本       | [`scripts/`](../../scripts/README_zh_hant.md)                                                                  | `mahjong/rebuild_mahjong.py`（牌）、`lightbox/build_trays.py`、`lightbox/build_rack.py`、`lightbox/build_lightbox.py` |
+| Isaac Lab task | `archive/v0/src/env/lightbox/isaaclab/`                                                                        | `__init__.py` 註冊、`env_cfg.py` 環境設定、`layout.py` 讀配置                                                         |
+| 場景檢查       | `archive/v0/src/env/lightbox/isaaclab/`                                                                        | `smoke.py` 檢查靜置時的漂移、`check_kinematics.py` 比對 link 位姿和 IK model 的 FK                                    |
+| Newton         | `archive/v0/src/env/lightbox/newton/`                                                                          | `scene.py` 場景與 viewer、`record_*.py` 錄 npz                                                                        |
+| 建置紀錄       | [`archive/v0/src/env/lightbox/notes/`](../../archive/v0/src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | Isaac Lab 任務的建置過程、問題與解法                                                                                  |

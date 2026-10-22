@@ -8,7 +8,8 @@
 # MODE=train runs the whole run; MODE=resume continues it from the
 # checkpoint RESUME_REVISION of HUB_REPO, e.g. step-020000, on a new pod.
 # Evaluate a pushed checkpoint on an Isaac Lab pod with:
-#   cloud/skypilot/isaaclab/lab.sh eval hf:<HUB_REPO>@step-<step> ...
+#   cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.serve \
+#     --lerobot-eval <pretrained_model> --physics isaacsim_physx --device cuda:0 ...
 # launch.sh passes HF_TOKEN (Hub read and write) and WANDB_API_KEY.
 resources:
   cpus: 4+

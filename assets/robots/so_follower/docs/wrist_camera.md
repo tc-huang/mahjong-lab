@@ -97,7 +97,7 @@ of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
    image is enough:
 
    ```sh
-   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash scripts/newton/record_pick_place.sh --episodes 1
+   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash archive/v0/scripts/newton/record_pick_place.sh --episodes 1
    PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/camera_check \
      --repo-id local/camera_check --root dataset/camera_check --include-failed
    ```
@@ -124,7 +124,7 @@ of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
 
 4. Set `MOUNT_TURN_DEG` and `OPTICS_TILT_DEG` in `build_so_follower.py`, run
    `build_so_follower.py`, `check_so_follower.py` and
-   `scripts/lightbox/build_lightbox.py`, render the reference again (step 1)
+   `archive/v0/scripts/lightbox/build_lightbox.py`, render the reference again (step 1)
    and refit: the best change is then 0 for both.
 
 **Pitfalls.**

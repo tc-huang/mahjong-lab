@@ -364,7 +364,7 @@ see the limitations below:
 gripper touches a tile in the pocket, the tile sinks through the pocket's
 floor, the hidden collider and the light box's bottom panel. It is the same
 unsolved MuJoCo-Warp problem the v0 notes record
-([2026-10-01-sts3215-and-mjwarp.md](../../lightbox/notes/2026-10-01-sts3215-and-mjwarp.md),
+([2026-10-01-sts3215-and-mjwarp.md](../../../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md),
 section 2): a tile set straight into the pocket and let go rests at 11.45 mm
 (11.5 mm is right), but sinks once the gripper lets go and rises away; it is
 the same with a press of -1.5 mm or 0 and an opening of 0.13 or 0.35 rad,

@@ -124,10 +124,10 @@ Reach01（墊子上只有目標一張，不用認牌，只看找不找得到牌�
 
 ## 新增與修改的檔案
 
-| 檔案                                     | 內容                                                                                                                                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/env/mahjong/tools/serve.py`         | v1 的評估 server：讓 lerobot-eval 透過 `env.lightbox.lerobot_plugin` 跑 Reach{N}，依牌面分層，每回合寫 `episodes.jsonl`（結果、尖點到目標的距離與高度、最後最近的牌、最後 1 s 的關節速度） |
-| `src/env/mahjong/tools/capture_faces.py` | 擷取 `front_cam` 畫面與每張牌的像素位置                                                                                                                                                    |
-| `src/face_probe.py`                      | 凍結 SigLIP 的線性 probe，`--cnn` 改成 224 像素上的小 CNN                                                                                                                                  |
-| `src/instruction_probe.py`               | 加 `--frame`，避開舊的第一幀                                                                                                                                                               |
-| `cloud/skypilot/train_pi05.yaml`         | `CROP_SIDE_CAM=0` 不裁切，v1 用                                                                                                                                                            |
+| 檔案                                     | 內容                                                                                                                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/env/mahjong/tools/serve.py`         | v1 的評估 server：讓 lerobot-eval 透過 `env.lerobot_plugin` 跑 Reach{N}，依牌面分層，每回合寫 `episodes.jsonl`（結果、尖點到目標的距離與高度、最後最近的牌、最後 1 s 的關節速度） |
+| `src/env/mahjong/tools/capture_faces.py` | 擷取 `front_cam` 畫面與每張牌的像素位置                                                                                                                                           |
+| `src/face_probe.py`                      | 凍結 SigLIP 的線性 probe，`--cnn` 改成 224 像素上的小 CNN                                                                                                                         |
+| `src/instruction_probe.py`               | 加 `--frame`，避開舊的第一幀                                                                                                                                                      |
+| `cloud/skypilot/train_pi05.yaml`         | `CROP_SIDE_CAM=0` 不裁切，v1 用                                                                                                                                                   |

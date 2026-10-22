@@ -170,4 +170,4 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ## 托盤的限制
 
-**Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。和 v0 notes（[2026-10-01-sts3215-and-mjwarp.md](../../lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) 第 2 節）記錄、尚未解決的 MuJoCo-Warp 問題相同：直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。
+**Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。和 v0 notes（[2026-10-01-sts3215-and-mjwarp.md](../../../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) 第 2 節）記錄、尚未解決的 MuJoCo-Warp 問題相同：直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。

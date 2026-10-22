@@ -6,7 +6,7 @@ as on the tiles and the jaws; and a hidden box backing the pocket's floor,
 as the pad's backs the pad. Under MuJoCo-Warp a tile resting in the pocket
 holds still, but one the jaws touch while it rests there sinks through the
 floor, the backing and the box's base board alike: a known, unresolved
-MuJoCo-Warp problem (src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md,
+MuJoCo-Warp problem (archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md,
 section 2) that the backing does not stop. Placing tiles in the tray is
 judged under PhysX.
 

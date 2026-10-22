@@ -25,9 +25,12 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.4
     hooks:
+      # mahjong/archive keeps old code as it was.
       - id: ruff-format
+        exclude: ^mahjong/archive/
       - id: ruff-check
         args: [--fix, --exit-non-zero-on-fix]
+        exclude: ^mahjong/archive/
 
   - repo: https://github.com/adhtruong/mirrors-typos
     rev: v1.38.1

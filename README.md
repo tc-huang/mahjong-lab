@@ -28,7 +28,7 @@ here.
 | Directory                                     | What                                                                                                               |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
-| `src/env/lightbox/`                           | v0, the first light box environment on Newton and Isaac Lab, to be retired                                         |
+| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
 | `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, policies                                          |
 | `src/*_probe.py`, `src/reach_eval_summary.py` | offline probes of trained policies, and evaluation summaries                                                       |
 | `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |

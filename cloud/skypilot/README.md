@@ -243,15 +243,17 @@ These run on a private copy of NVIDIA's Isaac Lab image, built from
 image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
 graphics libraries.
 
-| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                                |
-| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | ---------------------------------------------------- |
-| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../../src/env/lightbox/README.md) |
-| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | the comments at the top of the file                  |
+| Task                | Runs                                                                     | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                              |
+| ------------------- | ------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | -------------------------------------------------- |
+| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `c9f9e22`, through `lab.sh` | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/mahjong](../../src/env/mahjong/README.md) |
 
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
-Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the light
-box tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
+Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the
+mahjong tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
 the image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
+
+v0's replay renderer, `render_replay.yaml`, is archived in
+[archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml).
 
 `isaaclab/lab.sh gui` runs a SkyPilot job on the VNC display `lab.yaml`
 starts, as `skypilot/isaac/gui.sh` does for the shared task.
@@ -299,8 +301,8 @@ sky status              # confirm nothing is left running
 ```
 
 With no job and no SSH session for 20 minutes, the pod deletes itself.
-`lab.sh` wraps the usual steps as subcommands (`up`, `run`, `viser`, `gui`, `vnc`, `eval`,
-`pull`, `push`, `convert`, `down`); see [src/env/lightbox](../../src/env/lightbox/README.md).
+`lab.sh` wraps the usual steps as subcommands (`up`, `run`, `viser`, `gui`, `vnc`,
+`pull`, `push`, `down`); see the comments at the top of [`isaaclab/lab.sh`](isaaclab/lab.sh).
 
 ### VNC display
 

@@ -9,7 +9,7 @@ from lerobot.configs.types import FeatureType, PipelineFeatureType, PolicyFeatur
 from lerobot.processor.pipeline import ProcessorStepRegistry
 from torchvision.transforms.v2 import functional as F
 
-from env.lightbox.split_camera import (
+from env.split_camera import (
     FRONT,
     NAME,
     PADDED,

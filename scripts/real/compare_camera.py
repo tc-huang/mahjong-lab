@@ -60,9 +60,9 @@ from pxr import Usd, UsdGeom
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENE_USD = {
-    "side_cam": ROOT / "assets/scenes/lightbox/scene.usda",
+    "side_cam": ROOT / "archive/v0/assets/scenes/lightbox/scene.usda",
     "front_cam": ROOT / "assets/scenes/mahjong/env.usda",
-    "gripper_cam": ROOT / "assets/scenes/lightbox/scene.usda",
+    "gripper_cam": ROOT / "archive/v0/assets/scenes/lightbox/scene.usda",
 }
 WINDOW = "compare_camera"
 MODES = ("blend", "edges", "flicker")

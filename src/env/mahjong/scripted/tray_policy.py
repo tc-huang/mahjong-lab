@@ -1,5 +1,5 @@
 """The scripted policy of the tray tasks, which demonstrates them, adapted
-from v0's pick_place (src/env/lightbox/newton/pick_place.py) onto the reach
+from v0's pick_place (archive/v0/src/env/lightbox/newton/pick_place.py) onto the reach
 policy's tools.
 
 An episode is planned twice. As it starts: from where the arm starts, a

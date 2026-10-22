@@ -4,7 +4,7 @@
 
 讓 SO-101 手臂（實體是 SO-100）在燈箱裡依指令操作麻將牌：停在指定的牌上方（Reach）、把牌夾起放進托盤（Tray）。這裡的紀錄回答兩個問題：現成的 policy（ACT、SmolVLA、pi0.5、robomimic BC-RNN）用模擬錄的示範學得會嗎？學不會的話，問題出在哪裡？
 
-- **v0**（2026-10-01 到 10-05）：燈箱場景 [`src/env/lightbox`](../../src/env/lightbox/README_zh_hant.md)，8 個 task，用到的牌面限於 7 種。
+- **v0**（2026-10-01 到 10-05）：燈箱場景 [`archive/v0/src/env/lightbox`](../../archive/v0/src/env/lightbox/README_zh_hant.md)，8 個 task，用到的牌面限於 7 種。
 - **v1**（2026-10-07 起）：重寫的環境 [`src/env/mahjong`](../../src/env/mahjong/README_zh_hant.md)，目標可以是 42 種牌面的任何一種，相機改成正對手臂的 `front_cam`，加上托盤與立牌 task。
 
 除非另外註明，評估都在 Isaac Lab（PhysX、RTX 渲染）上、用訓練沒看過的 seed 跑閉環，結果寫成「成功回合 / 總回合」。同一組 seed 的擺法相同，不同模型可以逐回合配對比較。訓練與評估機器用 SkyPilot、vast.ai 或 RunPod 租，每份紀錄都附上費用，單次實驗大多在 1 到 20 美元。
@@ -65,7 +65,7 @@
 
 紀錄依時間排列，每份開頭先寫結論。
 
-**v0（燈箱，`src/env/lightbox`）**
+**v0（燈箱，`archive/v0/src/env/lightbox`）**
 
 | 紀錄                                                                        | 內容                                                                                    |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

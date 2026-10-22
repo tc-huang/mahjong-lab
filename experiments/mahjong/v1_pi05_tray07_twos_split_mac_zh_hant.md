@@ -15,7 +15,7 @@
 
 | 項目 | 內容                                                                                                                                                                                                                                            |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 起點 | [`tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k) 的 `step-015000`（30K），只有權重，加上分切（`python -m env.lightbox.split_camera`）                                |
+| 起點 | [`tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k) 的 `step-015000`（30K），只有權重，加上分切（`python -m env.split_camera`）                                         |
 | 影像 | front_cam 第 0 到 469 列、x 0 到 359 和 280 到 639 兩半，各以抗鋸齒縮成 224 × 224（`front_cam`、`front_cam_right`）；gripper_cam 照 pi0.5 的 `resize_with_pad` 縮成 224 × 168 置中補黑，但加抗鋸齒（`03c3176`）                                 |
 | 資料 | [`tc-huang/mahjong_v1_tray07_twos_detour`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_detour) 的 `1000-episodes`，`GLOBAL_QUANTILES`（和 30K 的 normalizer 相差小於 5e-6）                                                 |
 | 設定 | 1.5 萬步，batch 8（樣本數是 30K 那輪的一半），峰值學習率 2e-5，warmup 200 步，cosine 降到 2.5e-6；SigLIP 解凍，bf16 autocast、float32 權重，fused AdamW，逐層 compile（`LAYER_COMPILE=1`），2 個 DataLoader worker，每 3,000 步存一次，W&B 追蹤 |

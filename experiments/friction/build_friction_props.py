@@ -5,7 +5,7 @@
 """Build the printed props for the tilt test in README_zh_hant.md, which
 measures the friction between the SO follower's PLA jaws and a mahjong tile.
 
-The gripper closes across the tile's width (src/env/lightbox/newton/
+The gripper closes across the tile's width (archive/v0/src/env/lightbox/newton/
 pick_place.py), so the jaws touch its two side faces, height by thickness.
 In the test the tile stands on one of them on a PLA coupon, its height along
 the slope. Its center of mass is then half its width up, and it tips over

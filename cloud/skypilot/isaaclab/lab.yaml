@@ -1,12 +1,12 @@
-# Isaac Lab with Isaac Sim on a RunPod GPU, for the light box tasks in
-# src/env/lightbox/isaaclab/. Isaac Lab is the commit ../docker/isaaclab-newton-cpu
+# Isaac Lab with Isaac Sim on a RunPod GPU, for the mahjong tasks in
+# src/env/mahjong/. Isaac Lab is the commit ../docker/isaaclab-newton-cpu
 # is built from, so the tasks run unchanged on the CPU image (Newton) and here
 # (PhysX or Newton, with Isaac Sim's RTX renderer); this adds only Isaac Lab's
 # `isaacsim` extra.
 # Use cloud/skypilot/isaaclab/lab.sh rather than calling sky directly:
 #   bash cloud/skypilot/isaaclab/lab.sh up
-#   bash cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --num_envs 4 \
-#     physics=isaacsim_physx
+#   bash cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.smoke --num-tiles 7 \
+#     --physics isaacsim_physx --device cuda:0
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT
   # cleared and USER root (docker/isaac-lab/Dockerfile.3.0.0-rc1), used for
@@ -47,7 +47,7 @@ envs:
   MIN_DRIVER: "580.95.05"
   ISAACLAB_REF: c9f9e22c613c3646ba538352de46cbd170560770
   # The arguments lab.sh run passes to python, from the repository root.
-  CMD: -m env.lightbox.isaaclab.smoke --num_envs 4 --viz none
+  CMD: -m env.mahjong.tools.smoke --num-tiles 7 --physics isaacsim_physx --device cuda:0
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block. The

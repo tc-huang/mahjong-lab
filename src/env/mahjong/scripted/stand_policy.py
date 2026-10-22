@@ -1,5 +1,5 @@
 """The stand task's scripted policy, adapted from v0's stand_tile
-(src/env/lightbox/newton/stand_tile.py) onto the tray policy's tools.
+(archive/v0/src/env/lightbox/newton/stand_tile.py) onto the tray policy's tools.
 
 An episode runs in segments, each planned from the env's state as the one
 before ends:

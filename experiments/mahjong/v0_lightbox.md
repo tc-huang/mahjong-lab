@@ -4,7 +4,7 @@ English · [Mahjong experiments](README.md)
 
 > [!NOTE]
 > This is v0, the first light box environment in
-> [`src/env/lightbox`](../../src/env/lightbox/README.md), as it stood on
+> [`archive/v0/src/env/lightbox`](../../archive/v0/src/env/lightbox/README.md), as it stood on
 > 2026-10-05. It was the repository's front page until v1 replaced it; the
 > Chinese records [v0_setup](v0_setup_zh_hant.md) and
 > [v0_pipeline](v0_pipeline_zh_hant.md) cover the same ground in more
@@ -14,16 +14,16 @@ The SO-101 handles mahjong tiles in the light box: it seats a tile in a tray,
 stands it up, and sets tiles in a rack. The same scenes have two simulations:
 the Newton one runs the scripted policies on Newton directly, and the Isaac Lab
 one registers the same tasks as gym tasks. Commands and details are in
-[src/env/lightbox](../../src/env/lightbox/README.md).
+[archive/v0/src/env/lightbox](../../archive/v0/src/env/lightbox/README.md).
 
 ## Simulation environments
 
-| Environment | Code                         | Physics                                               | Runs on                                                               | Used for                                                           |
-| ----------- | ---------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Newton      | `src/env/lightbox/newton/`   | Newton's MuJoCo solver, on the CPU                    | Docker on the Mac                                                     | scripted policies, the Viser viewer, recording LeRobot datasets    |
-| Isaac Lab   | `src/env/lightbox/isaaclab/` | PhysX, or Newton's MuJoCo-Warp (picked by `physics=`) | Docker on the Mac (Newton, CPU), or a SkyPilot cloud GPU (PhysX, RTX) | gym tasks, parallel environments, the Newton policies in Isaac Lab |
+| Environment | Code                                    | Physics                                               | Runs on                                                               | Used for                                                           |
+| ----------- | --------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Newton      | `archive/v0/src/env/lightbox/newton/`   | Newton's MuJoCo solver, on the CPU                    | Docker on the Mac                                                     | scripted policies, the Viser viewer, recording LeRobot datasets    |
+| Isaac Lab   | `archive/v0/src/env/lightbox/isaaclab/` | PhysX, or Newton's MuJoCo-Warp (picked by `physics=`) | Docker on the Mac (Newton, CPU), or a SkyPilot cloud GPU (PhysX, RTX) | gym tasks, parallel environments, the Newton policies in Isaac Lab |
 
-Both share the scenes in `assets/scenes/lightbox/` and the layout in
+Both share the scenes in `archive/v0/assets/scenes/lightbox/` and the layout in
 `lab/layout.json`, and Isaac Lab's scripted runner reuses the Newton policies.
 
 ## Tasks
@@ -43,7 +43,7 @@ jaws over one tile without grasping it, to test telling the tiles apart.
 | RackOne     | `Mahjong-RackOne-SO101-v0`     | set the red dragon in the rack against the stop            | `scene_rack_one.usda`           | 50 s | `tiles_in_rack()` | `rack --task rack_one`        |
 | RackTwo     | `Mahjong-RackTwo-SO101-v0`     | set the red dragon, then the green dragon, in the rack     | `scene_rack.usda`               | 90 s | `tiles_in_rack()` | `rack`                        |
 
-Tasks set aside for now are in `src/env/lightbox/isaaclab/shelved/` and are
+Tasks set aside for now are in `archive/v0/src/env/lightbox/isaaclab/shelved/` and are
 registered only when that package is imported; they need the tiles' faces
 read:
 
@@ -67,7 +67,7 @@ TrayRect, Stand, RackOne and RackTwo; L7 and L8 are Pick and Sequence.
 
 The same scripted policies on two simulations, both through the Newton physics
 engine but with different solvers underneath: our own simulation
-(`src/env/lightbox/newton/`) on MuJoCo C, and Isaac Lab's `newton_mjwarp` on
+(`archive/v0/src/env/lightbox/newton/`) on MuJoCo C, and Isaac Lab's `newton_mjwarp` on
 MuJoCo-Warp. Both run in the local CPU image at seed 0, with the arm's STS3215
 servo model. Each cell is successful episodes over episodes run.
 
@@ -80,15 +80,15 @@ servo model. Each cell is successful episodes over episodes run.
 | RackTwo   | 99/100                             | 0/4 (all 4 failed)               |
 
 - Our own simulation runs 100 episodes per task
-  (`scripts/newton/benchmark_newton_tasks.sh`), the tile placed at random each time.
+  (`archive/v0/scripts/newton/benchmark_newton_tasks.sh`), the tile placed at random each time.
 - Isaac Lab runs 4 parallel environments, one episode each, hence 4 episodes.
   Every task failed all 4 the same way: once the jaws touch a tile resting in
   the tray or on the pad, MuJoCo-Warp lets it sink through, so more episodes
   would not change the result. The investigation so far is in
-  [the notes](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
+  [the notes](../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md).
 
 One episode of each in our own simulation's viewer, recorded with
-`scripts/media/record_newton_view.sh` from its "Isaac Lab" view, the Kit viewport's
+`archive/v0/scripts/media/record_newton_view.sh` from its "Isaac Lab" view, the Kit viewport's
 camera, and played 1.75 times faster in simulated time for TrayRound and
 TrayRect, 5 times for Stand, 6 times for RackOne and 10 times for RackTwo:
 
@@ -214,7 +214,7 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
 ## Evaluation
 
 The checkpoint, rolled out on 2026-10-02 in the Isaac Lab task its dataset
-was recorded in (PhysX, RTX) with `cloud/skypilot/isaaclab/lab.sh eval`, seats the
+was recorded in (PhysX, RTX) with `archive/v0/cloud/skypilot/isaaclab/lab.sh eval`, seats the
 tile in 5 of 50 TrayRound episodes (10 %) with ACT's temporal ensembling. It
 reaches the tile but grasps imprecisely: the jaws land on top of it or push
 it aside. The evaluation itself matches the recording: replaying the
@@ -223,7 +223,7 @@ recorded on, succeeds in all 50 episodes the policy was trained on, so the
 failures are the policy's.
 
 ```sh
-cloud/skypilot/isaaclab/lab.sh eval \
+archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
   Mahjong-TrayRound-SO101-v0 --viz none --num_envs 25 --n_episodes 50 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
@@ -237,20 +237,20 @@ cloud/skypilot/isaaclab/lab.sh eval \
 The time is the rollout's, without the cluster's start. The commands, where
 the time per step goes on the A40 and the L40S, the recorded viewport clips
 and what is not tested yet are in
-[src/env/lightbox](../../src/env/lightbox/README.md#on-a-cloud-gpu).
+[archive/v0/src/env/lightbox](../../archive/v0/src/env/lightbox/README.md#on-a-cloud-gpu).
 
 ## Related files
 
-| Kind             | Path                                                                                     | Contents                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Mahjong tiles    | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README.md)                      | USD of the 42 faces and the 144-tile set; the scenes use `red_zhong.usdc` and the tiles in `tiles/`                          |
-| Trays            | `assets/objects/tray/`                                                                   | STL and USD of the tile-shaped (`rect_5x3mm`) and round (`round_5mm`) trays                                                  |
-| Rack             | `assets/objects/rack/`                                                                   | STL and USD of the mahjong rack                                                                                              |
-| Scenes           | [`assets/scenes/lightbox/`](../../assets/scenes/lightbox/README.md)                      | the light box, the foam pad, and the scene USD of each task above                                                            |
-| Isaac Lab assets | `assets/scenes/lightbox/lab/`                                                            | wrappers of the static scenes (`env_open`, `env_rack`), the tiles and the trays, and `layout.json` per task                  |
-| Build scripts    | [`scripts/`](../../scripts/README.md)                                                    | `mahjong/rebuild_mahjong.py` (tiles), `lightbox/build_trays.py`, `lightbox/build_rack.py`, `lightbox/build_lightbox.py`      |
-| Isaac Lab tasks  | `src/env/lightbox/isaaclab/`                                                             | `__init__.py` registers them, `env_cfg.py` configures them, `terminations.py` checks success, `layout.py` reads the layout   |
-| Isaac Lab tools  | `src/env/lightbox/isaaclab/`                                                             | `scripted.py` runs the scripted policies and records video or datasets; `smoke.py` and `check_kinematics.py` check the scene |
-| Newton           | `src/env/lightbox/newton/`                                                               | `scene.py` (scene and viewer), the scripted policies, and `record_*.py` for recording                                        |
-| Data conversion  | `src/data/sim_to_lerobot.py`                                                             | turns recorded npz episodes into a LeRobot dataset                                                                           |
-| Bring-up notes   | [`src/env/lightbox/notes/`](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | how the Isaac Lab tasks were brought up, the problems hit and their fixes (in Traditional Chinese)                           |
+| Kind             | Path                                                                                                           | Contents                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Mahjong tiles    | [`assets/objects/mahjong/`](../../assets/objects/mahjong/README.md)                                            | USD of the 42 faces and the 144-tile set; the scenes use `red_zhong.usdc` and the tiles in `tiles/`                          |
+| Trays            | `assets/objects/tray/`                                                                                         | STL and USD of the tile-shaped (`rect_5x3mm`) and round (`round_5mm`) trays                                                  |
+| Rack             | `assets/objects/rack/`                                                                                         | STL and USD of the mahjong rack                                                                                              |
+| Scenes           | [`archive/v0/assets/scenes/lightbox/`](../../archive/v0/assets/scenes/lightbox/README.md)                      | the light box, the foam pad, and the scene USD of each task above                                                            |
+| Isaac Lab assets | `archive/v0/assets/scenes/lightbox/lab/`                                                                       | wrappers of the static scenes (`env_open`, `env_rack`), the tiles and the trays, and `layout.json` per task                  |
+| Build scripts    | [`scripts/`](../../scripts/README.md)                                                                          | `mahjong/rebuild_mahjong.py` (tiles), `lightbox/build_trays.py`, `lightbox/build_rack.py`, `lightbox/build_lightbox.py`      |
+| Isaac Lab tasks  | `archive/v0/src/env/lightbox/isaaclab/`                                                                        | `__init__.py` registers them, `env_cfg.py` configures them, `terminations.py` checks success, `layout.py` reads the layout   |
+| Isaac Lab tools  | `archive/v0/src/env/lightbox/isaaclab/`                                                                        | `scripted.py` runs the scripted policies and records video or datasets; `smoke.py` and `check_kinematics.py` check the scene |
+| Newton           | `archive/v0/src/env/lightbox/newton/`                                                                          | `scene.py` (scene and viewer), the scripted policies, and `record_*.py` for recording                                        |
+| Data conversion  | `src/data/sim_to_lerobot.py`                                                                                   | turns recorded npz episodes into a LeRobot dataset                                                                           |
+| Bring-up notes   | [`archive/v0/src/env/lightbox/notes/`](../../archive/v0/src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) | how the Isaac Lab tasks were brought up, the problems hit and their fixes (in Traditional Chinese)                           |

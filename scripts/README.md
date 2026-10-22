@@ -28,16 +28,14 @@ lists them and how to run them.
 
 ## Light box scenes and their objects: `lightbox/`
 
-Guide: [assets/scenes/lightbox](../assets/scenes/lightbox/README.md).
+Guide: [archive/v0/assets/scenes/lightbox](../archive/v0/assets/scenes/lightbox/README.md).
 
-| Script                       | Runs on | Does                                                                          |
-| ---------------------------- | ------- | ----------------------------------------------------------------------------- |
-| `fetch_bambu_pla_colors.py`  | uv      | fetches Bambu Lab PLA colors, gitignored for their AGPL-3.0                   |
-| `build_trays.py`             | uv      | builds the placement trays as STL and USD                                     |
-| `build_rack.py`              | uv      | builds the mahjong rack as STL and USD                                        |
-| `build_c920.py`              | uv      | draws the Logitech C920 side camera                                           |
-| `build_lightbox.py`          | uv      | builds the light box, the foam pad, and the scenes and previews that use them |
-| `render_lightbox_blender.py` | Blender | renders color-true previews of the scenes with Cycles                         |
+| Script                      | Runs on | Does                                                        |
+| --------------------------- | ------- | ----------------------------------------------------------- |
+| `fetch_bambu_pla_colors.py` | uv      | fetches Bambu Lab PLA colors, gitignored for their AGPL-3.0 |
+| `build_trays.py`            | uv      | builds the placement trays as STL and USD                   |
+| `build_rack.py`             | uv      | builds the mahjong rack as STL and USD                      |
+| `build_c920.py`             | uv      | draws the Logitech C920 side camera                         |
 
 ## Mahjong tiles: `mahjong/`
 
@@ -72,24 +70,12 @@ Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 | `check_scene.py` | uv       | checks what `build_scene.py` wrote                                                                    |
 | `scene/`         | (module) | the scene's parts, assembled by `build_scene.py`                                                      |
 
-## Newton viewers and benchmarks: `newton/`
+## v0
 
-| Script                      | Runs on | Does                                                                          | Guide                                                                         |
-| --------------------------- | ------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `newton_view.sh`            | host    | starts a light box or mahjong viewer in the Newton CPU image                  | [src/env/lightbox](../src/env/lightbox/README.md)                             |
-| `record_pick_place.sh`      | host    | records scripted pick-and-place episodes in the Newton CPU image              | [src/env/lightbox](../src/env/lightbox/README.md)                             |
-| `record_reach.sh`           | host    | records scripted reach episodes in the Newton CPU image                       | [src/env/lightbox](../src/env/lightbox/README.md)                             |
-| `benchmark_newton_tasks.sh` | host    | runs every unshelved task's scripted policy headless and prints success rates | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)           |
-| `plot_tray_place.py`        | uv      | plots an TrayRect episode's tile height on MuJoCo C and MuJoCo-Warp           | [notes](../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)           |
-| `repro_newton_bvh_frame.py` | uv      | reproduces Newton's SolverMuJoCo losing contacts to a stale BVH frame         | [notes](../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md) |
-
-## Replays: `replay/`
-
-| Script                       | Runs on   | Does                                           | Guide                                                                                |
-| ---------------------------- | --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD  | [src/env/lightbox](../src/env/lightbox/README.md)                                    |
-| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                   | [cloud/skypilot/render_replay.yaml](../cloud/skypilot/render_replay.yaml)            |
-| `replay_to_usdz.py`          | uv        | packages that bundle as USDZ for AR Quick Look | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#43-ar-預覽實驗中) |
+v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
+`lightbox/build_lightbox.py`, `lightbox/render_lightbox_blender.py` and
+`media/record_newton_view.sh` are archived with v0 in
+[archive/v0/scripts](../archive/v0/README.md).
 
 ## Training
 
@@ -104,23 +90,22 @@ Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 | `so_follower_zero_pose.py` | uv      | prints the simulated arm's zero pose and positive directions                                                       | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
 | `so_follower_home.py`      | uv      | calibrates a real SO arm, follower or leader, to read the simulator's angles; replaces `lerobot-calibrate`         | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
 | `so_follower_read.py`      | uv      | prints a real SO follower's joint angles with torque off, to check the calibration                                 | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
-| `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                                      | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                                       |
-| `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                          | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                                       |
+| `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                                      | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
+| `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                          | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
 | `locate_front_cam.py`      | uv      | finds where the real v1 front_cam stands and points from the A4 checkerboard on the pad, against the simulated one | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照) (Traditional Chinese only)         |
 | `rollout_sim_lens.py`      | uv      | runs lerobot-rollout with each camera's frames remapped into its simulated lens                                    | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#44-實機評估尚未實作) (Traditional Chinese only) |
 | `touch_pad.py`             | uv      | finds where the real arm stands against the pad from the fixed jaw's tip touched, by hand, on checkerboard corners | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照) (Traditional Chinese only)         |
-| `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it                 | [src/env/lightbox](../src/env/lightbox/README.md#comparing-the-real-cameras)                                       |
+| `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it                 | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
 
 ## README GIFs: `media/`
 
 Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
 
-| Script                  | Runs on                    | Does                                                           |
-| ----------------------- | -------------------------- | -------------------------------------------------------------- |
-| `record_page.py`        | Playwright container       | records a web viewer page into a `.webm`                       |
-| `record_newton_view.sh` | host, Playwright container | records a Newton viewer from one of its camera presets         |
-| `to_gif.sh`             | host, ffmpeg               | turns a clip into a GIF under the 1 MB limit, sped up if asked |
-| `to_webp.py`            | uv, ffmpeg                 | turns a clip into an animated WebP, a fraction of a GIF's size |
+| Script           | Runs on              | Does                                                           |
+| ---------------- | -------------------- | -------------------------------------------------------------- |
+| `record_page.py` | Playwright container | records a web viewer page into a `.webm`                       |
+| `to_gif.sh`      | host, ffmpeg         | turns a clip into a GIF under the 1 MB limit, sped up if asked |
+| `to_webp.py`     | uv, ffmpeg           | turns a clip into an animated WebP, a fraction of a GIF's size |
 
 ## VLABench: `vlabench/`
 

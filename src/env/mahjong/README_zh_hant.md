@@ -3,7 +3,7 @@
 [English](README.md) | 繁體中文
 
 > [!NOTE]
-> v1 取代 [`src/env/lightbox`](../lightbox/README_zh_hant.md)（以下稱 v0）的 Reach task。v1 已經在本機通過驗收，v0 之後另外用一個 commit 刪除。這份 README 是概要，每個決定和它的出處記在 [`docs/`](#文件) 的各份文件。
+> v1 取代 [`archive/v0/src/env/lightbox`](../../../archive/v0/src/env/lightbox/README_zh_hant.md)（以下稱 v0）的 Reach task。v1 已經在本機通過驗收，v0 已封存在 [`archive/v0`](../../../archive/v0/README_zh_hant.md)。這份 README 是概要，每個決定和它的出處記在 [`docs/`](#文件) 的各份文件。
 
 SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach）、夾起放進托盤（托盤）、把牌立起來（立牌）。擺牌、觀測與成功判定都寫在 Isaac Lab 的 task 裡，物理引擎可選 PhysX 或 Newton MuJoCo-Warp，示範資料由 scripted policy 產生。
 
@@ -31,7 +31,7 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 | 托盤 task                             | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](docs/recording_zh_hant.md) |
 | 立牌 task                             | 2026-10-12：Stand7TwosFaces 的 task 與 scripted policy；目標擺滿整塊墊子、任何朝向，本機 Newton 上 78/80 成功；PhysX 與錄製還沒做，見[立牌 task](docs/stand_zh_hant.md)                                                                                                                                                                               |
 | `top_cam`、評估、domain randomization | 還沒開始，見[待討論](docs/implementation_zh_hant.md#待討論)                                                                                                                                                                                                                                                                                           |
-| v0                                    | 還在 `src/env/lightbox`，之後另一個 commit 刪除                                                                                                                                                                                                                                                                                                       |
+| v0                                    | 已封存在 `archive/v0/`                                                                                                                                                                                                                                                                                                                                |
 
 ## 使用方式
 
