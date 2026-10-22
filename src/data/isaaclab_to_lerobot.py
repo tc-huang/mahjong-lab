@@ -25,7 +25,10 @@ import numpy as np
 import pandas as pd
 from lerobot.datasets import LeRobotDataset
 
-from data.lerobot_format import ROBOT_TYPE, ROOT, lerobot_features, to_lerobot_units
+from data.lerobot_format import ROBOT_TYPE, lerobot_features, to_lerobot_units
+
+ROOT = Path(__file__).resolve().parents[2]
+"""The project's root, mahjong/; datasets go in its dataset/ by default."""
 
 
 def frame_steps(demo: h5py.Group, stride: int, skip: int = 0) -> np.ndarray:

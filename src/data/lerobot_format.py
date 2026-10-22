@@ -12,11 +12,8 @@ scripts/real/rollout_sim_lens.py imports this in its own PEP 723
 environment, so keep its imports to what that header installs.
 """
 
-from pathlib import Path
-
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
 ROBOT_TYPE = "so101_follower"
 
 
