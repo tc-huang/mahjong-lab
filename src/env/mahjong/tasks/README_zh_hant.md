@@ -19,6 +19,8 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 | Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`：**TODO**，同上；回合開始時牌已經立在立牌點                                                        | 7            | `twos`，每種 1 張 |
 | Rack      | `Mahjong-Rack1RedFaces-SO101-v1`：**TODO**，同上                                                                                     | 1            | `red`             |
 
+在這些 task 上錄的資料集與訓練的模型，見 [experiments/mahjong](../../../../experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。
+
 錄製新資料用的牌面集合，也就是 [`common/spec.py`](common/spec.py) 的 `FACE_SETS`：
 
 | 集合   | 牌面                                     | 用途                                                 |

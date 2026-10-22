@@ -24,6 +24,10 @@ policies, recording and acceptance went is in [docs](../docs/).
 | Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`: **TODO**, as above; starts with the tile already standing at the stand spot                                      | 7                | `twos`, one tile of each |
 | Rack      | `Mahjong-Rack1RedFaces-SO101-v1`: **TODO**, as above                                                                                                | 1                | `red`                    |
 
+The datasets recorded on these tasks and the models trained on them are
+listed in
+[experiments/mahjong](../../../../experiments/mahjong/README.md#datasets-and-models-by-task).
+
 The face sets, `FACE_SETS` in [`common/spec.py`](common/spec.py), that new
 data is recorded on:
 
