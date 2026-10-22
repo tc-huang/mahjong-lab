@@ -19,7 +19,6 @@ want different torch and numpy (see
 | Isaac Lab                   | the tasks, recording, the evaluation server                         | a cloud GPU with Isaac Sim, [`cloud/skypilot`](cloud/skypilot/README.md#the-isaac-lab-cluster); locally, for the tests, the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md) |
 
 ```sh
-git submodule update --init                             # third_party/, if cloned without --recurse-submodules
 uv sync
 uv run pytest
 uv run assets/robots/so_follower/fetch_so_arm.py        # the arm's upstream files, not committed
@@ -78,7 +77,7 @@ Files:
 
 Policies train with LeRobot in the uv environment, on a local dataset or one
 from the Hub. ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT go through
-`scripts/train_lerobot.sh`; robomimic through `scripts/robomimic_reach.sh`.
+`scripts/train_lerobot.sh`.
 
 ```sh
 # Locally
@@ -101,15 +100,14 @@ Each run's settings, cost and results are in
 
 Files:
 
-| File                                                                  | Role                                                                                          |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                            | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
-| `scripts/lerobot_train_amp.py`                                        | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
-| `scripts/robomimic_reach.sh`, `third_party/lerobot-policy-robomimic/` | robomimic's policies as a LeRobot plugin, trained and evaluated on a v1 reach dataset         |
-| `src/models/split_camera.py`                                          | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
-| `src/data/global_quantiles.py`, `src/data/hover_dwell.py`             | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
-| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml`             | the training tasks on SkyPilot                                                                |
-| `cloud/vast/vast_train.py`, `cloud/runpod/runpod_train.py`            | the same tasks on vast.ai and RunPod                                                          |
+| File                                                       | Role                                                                                          |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                 | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
+| `scripts/lerobot_train_amp.py`                             | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
+| `src/models/split_camera.py`                               | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
+| `src/data/global_quantiles.py`, `src/data/hover_dwell.py`  | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
+| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml`  | the training tasks on SkyPilot                                                                |
+| `cloud/vast/vast_train.py`, `cloud/runpod/runpod_train.py` | the same tasks on vast.ai and RunPod                                                          |
 
 ## Evaluation in simulation
 
@@ -205,18 +203,17 @@ under `mahjong/`.
 
 ## Layout
 
-| Directory                                     | What                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
-| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
-| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given                   |
-| `src/analysis/`                               | offline probes of trained policies, and evaluation summaries                                                       |
-| `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
-| `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |
-| `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                                  |
-| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod                                 |
-| `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                                   |
-| `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic), a LeRobot plugin, as a submodule |
+| Directory                                     | What                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                             |
+| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run          |
+| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given |
+| `src/analysis/`                               | offline probes of trained policies, and evaluation summaries                                     |
+| `experiments/`                                | experiment records: setup, results, cost and what went wrong                                     |
+| `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                            |
+| `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                |
+| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod               |
+| `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
 
 The Isaac Lab images and the Isaac Lab task on RunPod that the courses share
 stay outside, in [`../docker`](../docker) and [`../skypilot/isaac`](../skypilot/isaac).

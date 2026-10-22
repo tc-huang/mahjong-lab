@@ -194,8 +194,9 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
 def code_archive(commit: str) -> bytes:
     """A tar of commit's files, each submodule's at the commit it pins
     taken from the submodule's checkout here: git archive leaves a
-    submodule's directory empty, and the project depends on one as an
-    editable path, so uv sync would fail on the instance."""
+    submodule's directory empty, and a commit from before 2026-10-23 depends
+    on third_party/lerobot-policy-robomimic as an editable path, so uv sync
+    would fail on the instance. Later commits pin no submodule."""
     archive = subprocess.run(
         ["git", "-C", str(REPO), "archive", "--format=tar", commit],
         check=True,

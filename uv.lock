@@ -1179,7 +1179,6 @@ source = { editable = "." }
 dependencies = [
     { name = "h5py" },
     { name = "lerobot", extra = ["multi-task-dit", "pi", "pusht", "smolvla", "training", "viz"] },
-    { name = "lerobot-policy-robomimic", extra = ["language"] },
     { name = "shapely" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "sys_platform == 'linux'" },
@@ -1205,7 +1204,6 @@ dev = [
 requires-dist = [
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "lerobot", extras = ["multi-task-dit", "pi", "pusht", "smolvla", "training", "viz"], specifier = "==0.6.1" },
-    { name = "lerobot-policy-robomimic", extras = ["language"], editable = "third_party/lerobot-policy-robomimic" },
     { name = "shapely", specifier = ">=2.1.2" },
     { name = "torch", marker = "sys_platform != 'linux'", specifier = ">=2.7,<2.12.0" },
     { name = "torch", marker = "sys_platform == 'linux'", specifier = ">=2.7,<2.12.0", index = "https://download.pytorch.org/whl/cu128" },
@@ -1610,14 +1608,6 @@ wheels = [
 ]
 
 [package.optional-dependencies]
-dataset = [
-    { name = "av" },
-    { name = "datasets" },
-    { name = "jsonlines" },
-    { name = "pandas" },
-    { name = "pyarrow" },
-    { name = "torchcodec", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'AMD64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
-]
 multi-task-dit = [
     { name = "diffusers" },
     { name = "transformers" },
@@ -1651,47 +1641,9 @@ training = [
     { name = "torchcodec", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'AMD64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
     { name = "wandb" },
 ]
-transformers-dep = [
-    { name = "transformers" },
-]
 viz = [
     { name = "foxglove-sdk" },
     { name = "rerun-sdk" },
-]
-
-[[package]]
-name = "lerobot-policy-robomimic"
-version = "0.1.0"
-source = { editable = "third_party/lerobot-policy-robomimic" }
-dependencies = [
-    { name = "h5py" },
-    { name = "lerobot", extra = ["dataset"] },
-]
-
-[package.optional-dependencies]
-language = [
-    { name = "lerobot", extra = ["transformers-dep"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "h5py", specifier = ">=3.16.0" },
-    { name = "lerobot", extras = ["dataset"], specifier = ">=0.6.1" },
-    { name = "lerobot", extras = ["training"], marker = "extra == 'training'", specifier = ">=0.6.1" },
-    { name = "lerobot", extras = ["transformers-dep"], marker = "extra == 'language'", specifier = ">=0.6.1" },
-    { name = "mujoco", marker = "extra == 'sim'", specifier = "==3.2.7" },
-    { name = "robosuite", marker = "extra == 'sim'", specifier = "==1.5.1" },
-]
-provides-extras = ["sim", "training", "language"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "diffusers", specifier = ">=0.38.0,<0.40.0" },
-    { name = "imageio", specifier = ">=2.37.0,<3.0.0" },
-    { name = "matplotlib", specifier = ">=3.10.0,<4.0.0" },
-    { name = "pre-commit", specifier = ">=3.7.0,<5.0.0" },
-    { name = "pytest", specifier = ">=8.1.0,<10.0.0" },
-    { name = "transformers", specifier = ">=5.4.0,<5.6.0" },
 ]
 
 [[package]]

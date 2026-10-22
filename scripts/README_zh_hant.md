@@ -74,11 +74,10 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 
 ## 訓練
 
-| 腳本                   | 執行環境                                            | 用途                                                                                                | 說明文件                                                                |
-| ---------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `train_lerobot.sh`     | host                                                | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
-| `lerobot_train_amp.py` | host，由 `train_lerobot.sh` 在 `AMP=bf16` 時呼叫    | 在 bf16 autocast 下執行 lerobot-train，權重維持 float32                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
-| `robomimic_reach.sh`   | 由 `cloud/skypilot/isaaclab/lab.sh up` 開的 GPU pod | 用 v1 reach 資料集訓練 robomimic policy，並評估各 checkpoint                                        | [train_robomimic.yaml](../cloud/skypilot/train_robomimic.yaml)          |
+| 腳本                   | 執行環境                                         | 用途                                                                                                | 說明文件                                                                |
+| ---------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `train_lerobot.sh`     | host                                             | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
+| `lerobot_train_amp.py` | host，由 `train_lerobot.sh` 在 `AMP=bf16` 時呼叫 | 在 bf16 autocast 下執行 lerobot-train，權重維持 float32                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
 
 ## 實機手臂與相機：`real/`
 

@@ -1,3 +1,0 @@
-[submodule "mahjong/third_party/lerobot-policy-robomimic"]
-	path = mahjong/third_party/lerobot-policy-robomimic
-	url = https://github.com/tc-huang/lerobot-policy-robomimic.git

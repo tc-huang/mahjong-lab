@@ -40,9 +40,10 @@ recording and a training instance can run at once.
 - `--env` sets the task's `envs` as `sky launch --env` does, and refuses a
   key the task lacks.
 - The code is `git archive` of the commit: nothing uncommitted goes along.
-  Each submodule goes at the commit it pins, from its checkout here (`git
-submodule update --init` first): `git archive` leaves it empty, and `uv
-sync` fails on the project's editable dependency on it.
+  A commit from before 2026-10-23 pins a submodule, which goes at that
+  commit, from its checkout here (`git submodule update --init` first):
+  `git archive` leaves it empty, and `uv sync` fails on that commit's
+  editable dependency on it. Later commits pin none.
   The arm's meshes that `fetch_so_arm.py` fetched here, which git does not
   hold, go with it, so lab.yaml's setup finds them up to date and makes no
   GitHub API calls: hosts sharing an IP had used up the anonymous limit.

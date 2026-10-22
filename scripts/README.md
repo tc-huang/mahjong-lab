@@ -96,7 +96,6 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 | ---------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `train_lerobot.sh`     | host                                             | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
 | `lerobot_train_amp.py` | host, through `train_lerobot.sh` with `AMP=bf16` | runs lerobot-train under bf16 autocast, the weights kept in float32                                            | [README](../cloud/skypilot/README.md#train-pi05)               |
-| `robomimic_reach.sh`   | GPU pod from `cloud/skypilot/isaaclab/lab.sh up` | trains a robomimic policy on a v1 reach dataset and evaluates its checkpoints                                  | [train_robomimic.yaml](../cloud/skypilot/train_robomimic.yaml) |
 
 ## Real arm and cameras: `real/`
 

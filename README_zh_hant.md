@@ -14,7 +14,6 @@ LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[依賴衝突
 | Isaac Lab            | 任務、錄製、評估用的 server                         | 有 Isaac Sim 的雲端 GPU，見 [`cloud/skypilot`](cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)；本機跑測試用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image |
 
 ```sh
-git submodule update --init                             # third_party/，clone 時沒加 --recurse-submodules 才需要
 uv sync
 uv run pytest
 uv run assets/robots/so_follower/fetch_so_arm.py        # 手臂的上游檔案，不進版控
@@ -56,7 +55,7 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 
 ## 模型訓練
 
-policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以在 Hub 上。ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`；robomimic 透過 `scripts/robomimic_reach.sh`。
+policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以在 Hub 上。ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。
 
 ```sh
 # 本機
@@ -74,15 +73,14 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yam
 
 相關檔案：
 
-| 檔案                                                                  | 用途                                                                            |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                            | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
-| `scripts/lerobot_train_amp.py`                                        | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
-| `scripts/robomimic_reach.sh`、`third_party/lerobot-policy-robomimic/` | 以 LeRobot plugin 形式提供的 robomimic policy，在 v1 reach 資料集上訓練與評估   |
-| `src/models/split_camera.py`                                          | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
-| `src/data/global_quantiles.py`、`src/data/hover_dwell.py`             | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
-| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`             | SkyPilot 上的訓練 task                                                          |
-| `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py`            | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
+| 檔案                                                       | 用途                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                 | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/lerobot_train_amp.py`                             | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
+| `src/models/split_camera.py`                               | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
+| `src/data/global_quantiles.py`、`src/data/hover_dwell.py`  | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
+| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`  | SkyPilot 上的訓練 task                                                          |
+| `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py` | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
 
 ## 在模擬中評估
 
@@ -155,17 +153,16 @@ uv run scripts/real/rollout_sim_lens.py \
 
 ## 目錄
 
-| 目錄                                          | 內容                                                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/env/mahjong/`                            | v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用                                                                |
-| `archive/v0/`                                 | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行                                                   |
-| `src/env/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、VLA policy 的輸入處理                                              |
-| `src/analysis/`                               | 訓練好的 policy 的離線 probe，以及評估結果的整理                                                                    |
-| `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                                                              |
-| `assets/`                                     | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                                                             |
-| `scripts/`                                    | 素材建置、實機校正與 rollout、訓練的包裝腳本                                                                        |
-| `cloud/`                                      | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod                                                     |
-| `tests/`                                      | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過                                                            |
-| `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic)，LeRobot plugin，以 submodule 引入 |
+| 目錄                                          | 內容                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| `src/env/mahjong/`                            | v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用                   |
+| `archive/v0/`                                 | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行      |
+| `src/env/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、VLA policy 的輸入處理 |
+| `src/analysis/`                               | 訓練好的 policy 的離線 probe，以及評估結果的整理                       |
+| `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                 |
+| `assets/`                                     | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                |
+| `scripts/`                                    | 素材建置、實機校正與 rollout、訓練的包裝腳本                           |
+| `cloud/`                                      | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod        |
+| `tests/`                                      | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過               |
 
 courses 共用的 Isaac Lab 映像檔，以及 RunPod 上的 Isaac Lab task，留在外面的 [`../docker`](../docker) 與 [`../skypilot/isaac`](../skypilot/isaac)。
