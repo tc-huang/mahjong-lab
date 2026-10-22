@@ -1,5 +1,5 @@
-"""Evaluate a revision of a pi0.5 tray model from the Hub on the host, run by
-vast/eval_tray.sh as lab.yaml's CMD, in Isaac Lab's environment: the
+"""Evaluate a revision of a pi0.5 or ACT tray model from the Hub on the
+host, run by vast/eval_tray.sh as lab.yaml's CMD, in Isaac Lab's environment: the
 checkpoint is downloaded into the repository's outputs/hub, its page cache
 dropped as it loads (Ray's memory monitor counts it), and serve.py
 evaluates it with lerobot-eval, a trace every 60 steps.
@@ -7,6 +7,7 @@ Usage: eval_tray.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
 [SERVE_ARG ...], the last passed on to serve.py (e.g. --regrasp, or
 --task rack for a rack model, as it comes after --task tray)."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -57,6 +58,10 @@ if not (ckpt / "config.json").exists():
         env=os.environ,
         check=True,
     )
+# ACT's config has no compile_model, and lerobot-eval rejects a field it
+# does not know.
+policy = json.loads((ckpt / "config.json").read_text())["type"]
+compile_off = [] if policy == "act" else ["--eval-arg=--policy.compile_model=false"]
 stop = threading.Event()
 threading.Thread(target=evict, args=(stop,), daemon=True).start()
 out = W / "outputs/eval" / name
@@ -66,8 +71,7 @@ code = subprocess.run(
      "--faces", faces, "--num-envs", envs, "--n-episodes", episodes,
      "--start-offset-deg", "5", "--lerobot-eval", str(ckpt),
      "--eval-output-dir", str(out), "--trace-every", "60",
-     f"--eval-arg=--policy.n_action_steps={n_steps}",
-     "--eval-arg=--policy.compile_model=false",
+     f"--eval-arg=--policy.n_action_steps={n_steps}", *compile_off,
      "--physics", "isaacsim_physx", "--device", "cuda:0", *serve_args],
     cwd=W, check=False,
 ).returncode  # fmt: skip
