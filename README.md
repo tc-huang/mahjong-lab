@@ -94,6 +94,20 @@ or on a vast.ai community host with `cloud/vast/record_tray.sh`
 ([vast](cloud/vast/README.md#community-hosts)).
 `src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub.
 
+Files:
+
+| File                                                                                   | Role                                                                                                                       |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/env/mahjong/tasks/`                                                               | the reach, tray and stand tasks: layout, observations, success and failure                                                 |
+| `src/env/mahjong/scripted/`                                                            | the scripted policies that demonstrate them (`reach_policy.py`, `tray_policy.py`) and the hover pushes (`perturbation.py`) |
+| `src/env/mahjong/tools/record.py`                                                      | records episodes in chunks of HDF5 and starts their conversion                                                             |
+| `src/env/mahjong/recording.py`                                                         | what an episode's HDF5 holds                                                                                               |
+| `src/data/isaaclab_to_lerobot.py`                                                      | converts the HDF5 to a LeRobot dataset, in the uv environment                                                              |
+| `src/data/push_to_hub.py`                                                              | puts a dataset on the Hugging Face Hub                                                                                     |
+| `src/env/mahjong/tools/dagger.py`, `src/env/mahjong/dagger.py`                         | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded            |
+| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                           | the Isaac Lab cluster on RunPod                                                                                            |
+| `cloud/vast/record_tray.sh`, `check_dataset.py`, `merge_datasets.py`, `dagger_tray.py` | recording, checking, merging and DAgger on a vast.ai host                                                                  |
+
 ## Training
 
 Policies train with LeRobot in the uv environment, on a local dataset or one
@@ -120,6 +134,18 @@ and on RunPod with [`cloud/runpod/runpod_train.py`](cloud/runpod/README.md).
 Each run's settings, cost and results are in
 [experiments/mahjong](experiments/mahjong/README.md).
 
+Files:
+
+| File                                                                  | Role                                                                                          |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                            | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
+| `scripts/lerobot_train_amp.py`                                        | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
+| `scripts/robomimic_reach.sh`, `third_party/lerobot-policy-robomimic/` | robomimic's policies as a LeRobot plugin, trained and evaluated on a v1 reach dataset         |
+| `src/env/split_camera.py`                                             | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
+| `src/data/global_quantiles.py`, `src/data/hover_dwell.py`             | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
+| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml`             | the training tasks on SkyPilot                                                                |
+| `cloud/vast/vast_train.py`, `cloud/runpod/runpod_train.py`            | the same tasks on vast.ai and RunPod                                                          |
+
 ## Evaluation in simulation
 
 `env.mahjong.tools.serve` runs a task in Isaac Lab's environment and
@@ -145,6 +171,18 @@ Evaluation seeds start at 1,000,000, apart from recording's, and with
 options are in [`serve.py`](src/env/mahjong/tools/serve.py)'s docstring. A
 tray model can also be evaluated on a vast.ai community host with
 `cloud/vast/eval_tray.sh` ([vast](cloud/vast/README.md#evaluating-a-tray-model-on-a-community-host)).
+
+Files:
+
+| File                                                                                 | Role                                                                                         |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `src/env/mahjong/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                    |
+| `src/env/lerobot_plugin/`                                                            | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
+| `src/env/remote/`                                                                    | the WebSocket server and client between the two environments, and their wire format          |
+| `src/env/mahjong/regrasp.py`                                                         | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
+| `src/reach_eval_summary.py`                                                          | summarizes a reach evaluation's `episodes.jsonl`                                             |
+| `src/*_probe.py`                                                                     | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
+| `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |
 
 ## Real-robot rollout
 
@@ -177,6 +215,18 @@ Every argument but `--lens` and `--sim-start` is `lerobot-rollout`'s; the
 other options, RTC among them, are in the script's docstring. The real tests
 so far, and what went wrong, are in
 [experiments/mahjong](experiments/mahjong/README.md).
+
+Files:
+
+| File                                                                                  | Role                                                                                   |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `assets/robots/so_follower/build_zero_jig.py`                                         | the printed jig that holds the arm at the simulator's zero pose                        |
+| `scripts/real/so_follower_zero_pose.py`, `so_follower_home.py`, `so_follower_read.py` | print the simulator's zero pose; calibrate the arm to it; read the arm's angles back   |
+| `scripts/real/calibrate_camera.py`, `compare_camera.py`, `locate_front_cam.py`        | a webcam's intrinsics; the live frame over the simulated one; where `front_cam` stands |
+| `scripts/real/touch_pad.py`, `hold_pose.py`                                           | where the arm stands against the pad; the arm held at a dataset frame's state          |
+| `scripts/real/rollout_sim_lens.py`                                                    | the rollout                                                                            |
+| `src/env/split_camera.py`, `src/data/sim_to_lerobot.py`, `src/env/mahjong/assets/`    | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
+| `experiments/mahjong/real_robot_zh_hant.md`                                           | the calibration, camera and first rollout records (Traditional Chinese only)           |
 
 ## Branches from before the move
 

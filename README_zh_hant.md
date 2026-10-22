@@ -69,6 +69,20 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 
 各選項、公開的資料集和錄製的成本見[錄製](src/env/mahjong/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
 
+相關檔案：
+
+| 檔案                                                                                   | 用途                                                                                                     |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/env/mahjong/tasks/`                                                               | reach、托盤、立牌任務：擺牌、觀測、成功與失敗                                                            |
+| `src/env/mahjong/scripted/`                                                            | 示範這些任務的 scripted policy（`reach_policy.py`、`tray_policy.py`），以及懸停擾動（`perturbation.py`） |
+| `src/env/mahjong/tools/record.py`                                                      | 把回合分批錄成 HDF5，並啟動轉換                                                                          |
+| `src/env/mahjong/recording.py`                                                         | 一個回合的 HDF5 裡有什麼                                                                                 |
+| `src/data/isaaclab_to_lerobot.py`                                                      | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                    |
+| `src/data/push_to_hub.py`                                                              | 把資料集上傳到 Hugging Face Hub                                                                          |
+| `src/env/mahjong/tools/dagger.py`、`src/env/mahjong/dagger.py`                         | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
+| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                           | RunPod 上的 Isaac Lab 叢集                                                                               |
+| `cloud/vast/record_tray.sh`、`check_dataset.py`、`merge_datasets.py`、`dagger_tray.py` | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                       |
+
 ## 模型訓練
 
 policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以在 Hub 上。ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`；robomimic 透過 `scripts/robomimic_reach.sh`。
@@ -86,6 +100,18 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yam
 ```
 
 v1 的資料集沒有 `side_cam`，所以要加 `CROP_SIDE_CAM=0`。雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast_train.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod_train.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+相關檔案：
+
+| 檔案                                                                  | 用途                                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                            | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/lerobot_train_amp.py`                                        | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
+| `scripts/robomimic_reach.sh`、`third_party/lerobot-policy-robomimic/` | 以 LeRobot plugin 形式提供的 robomimic policy，在 v1 reach 資料集上訓練與評估   |
+| `src/env/split_camera.py`                                             | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
+| `src/data/global_quantiles.py`、`src/data/hover_dwell.py`             | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
+| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`             | SkyPilot 上的訓練 task                                                          |
+| `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py`            | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
 
 ## 在模擬中評估
 
@@ -105,6 +131,18 @@ uv run python src/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 ```
 
 評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/env/mahjong/tools/serve.py) 的 docstring。托盤模型也可以用 `cloud/vast/eval_tray.sh` 在 vast.ai 的 community 主機上評估（[vast](cloud/vast/README_zh_hant.md#在-community-主機上評估托盤模型)）。
+
+相關檔案：
+
+| 檔案                                                                                 | 用途                                                          |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `src/env/mahjong/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`            |
+| `src/env/lerobot_plugin/`                                                            | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong` |
+| `src/env/remote/`                                                                    | 兩個環境之間的 WebSocket server、client 與傳輸格式            |
+| `src/env/mahjong/regrasp.py`                                                         | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
+| `src/reach_eval_summary.py`                                                          | 整理 reach 評估的 `episodes.jsonl`                            |
+| `src/*_probe.py`                                                                     | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
+| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |
 
 ## 實機 rollout
 
@@ -127,6 +165,18 @@ uv run scripts/real/rollout_sim_lens.py \
 ```
 
 除了 `--lens` 和 `--sim-start`，其他參數都是 `lerobot-rollout` 的；RTC 等其他選項見這支腳本的 docstring。目前為止的實機測試和遇到的問題記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+相關檔案：
+
+| 檔案                                                                                  | 用途                                                               |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `assets/robots/so_follower/build_zero_jig.py`                                         | 把手臂固定在模擬零點姿勢的列印治具                                 |
+| `scripts/real/so_follower_zero_pose.py`、`so_follower_home.py`、`so_follower_read.py` | 印出模擬的零點姿勢；依它校正手臂；讀回手臂的角度                   |
+| `scripts/real/calibrate_camera.py`、`compare_camera.py`、`locate_front_cam.py`        | webcam 內參；把即時畫面疊在模擬畫面上；量出 `front_cam` 的位置     |
+| `scripts/real/touch_pad.py`、`hold_pose.py`                                           | 手臂相對墊子的位置；讓手臂停在資料集某一幀的狀態                   |
+| `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
+| `src/env/split_camera.py`、`src/data/sim_to_lerobot.py`、`src/env/mahjong/assets/`    | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
+| `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
 
 ## 搬移以前的 branch
 
