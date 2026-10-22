@@ -39,13 +39,15 @@ FACE_SETS: dict[str, tuple[str, ...]] = {
     ),
     "red": ("dragon_red",),
 }
-"""Named sets of faces a task may lay out instead of all 42. v0: the seven
-of v0's ReachRandom (archive/v0/src/env/lightbox), to compare v1 with its results.
-twos: the Two of each numbered suit, East and the three dragons, no flower
-or season; five of them are v0's. shared: those five, to compare policies
-trained on v0 and on twos on faces both have seen. red: the Red Dragon
-alone, a single tile to learn the tray task's motion on, the face never in
-doubt."""
+"""Named sets of faces a task may lay out instead of all 42. New data is
+recorded on twos and red. twos: the Two of each numbered suit, East and the
+three dragons, no flower or season. red: the Red Dragon alone, a single tile
+to learn the tray task's motion on, the face never in doubt.
+
+v0 and shared are kept only to rerun earlier results. v0: the seven of v0's
+ReachRandom (archive/v0/src/env/lightbox), to compare v1 with its results;
+five of them are in twos. shared: those five, to compare policies trained on
+v0 and on twos on faces both have seen."""
 
 
 @dataclass(frozen=True)

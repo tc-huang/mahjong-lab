@@ -11,27 +11,26 @@ policies, recording and acceptance went is in [docs](../docs/).
 
 ## Task IDs
 
-| Task      | Task ID                                                                                                                                             | Tiles on the pad            | Faces                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------- |
-| Reach     | `Mahjong-Reach{N}-SO101-v1`, N = 1 to 17                                                                                                            | N                           | all 42, two tiles spawned of each   |
-| Reach     | `Mahjong-Reach7V0Faces-SO101-v1`, `Mahjong-Reach7TwosFaces-SO101-v1`, `Mahjong-Reach5SharedFaces-SO101-v1`, `Mahjong-Reach1RedFaces-SO101-v1`       | one of each face of the set | the set's, one tile spawned of each |
-| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                   | 7                           | `twos`, one tile of each            |
-| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                                    | 1                           | `red`                               |
-| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                  | 7                           | `twos`, one tile of each            |
-| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`: **TODO**, on the unmerged `feat/mahjong-rack`, not on `main` yet; add its success, failure and scene once merged | 1                           | `red`                               |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`: **TODO**, as above; `Put the {name} tile in the rack.`, from the tile on the pad (`tasks/rack/`)            | 7                           | `twos`, one tile of each            |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`: **TODO**, as above                                                                                           | 1                           | `red`                               |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`: **TODO**, as above; starts with the tile already standing at the stand spot                                      | 7                           | `twos`, one tile of each            |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`: **TODO**, as above                                                                                                | 1                           | `red`                               |
+| Task      | Task ID                                                                                                                                             | Tiles on the pad | Faces                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------ |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`                                                                                                                  | 7                | `twos`, one tile of each |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`                                                                                                                   | 1                | `red`                    |
+| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                   | 7                | `twos`, one tile of each |
+| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                                    | 1                | `red`                    |
+| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                  | 7                | `twos`, one tile of each |
+| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`: **TODO**, on the unmerged `feat/mahjong-rack`, not on `main` yet; add its success, failure and scene once merged | 1                | `red`                    |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`: **TODO**, as above; `Put the {name} tile in the rack.`, from the tile on the pad (`tasks/rack/`)            | 7                | `twos`, one tile of each |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`: **TODO**, as above                                                                                           | 1                | `red`                    |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`: **TODO**, as above; starts with the tile already standing at the stand spot                                      | 7                | `twos`, one tile of each |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`: **TODO**, as above                                                                                                | 1                | `red`                    |
 
-The face sets, `FACE_SETS` in [`reach/spec.py`](reach/spec.py):
+The face sets, `FACE_SETS` in [`reach/spec.py`](reach/spec.py), that new
+data is recorded on:
 
-| Set      | Faces                                                                         | Why                                                                         |
-| -------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `v0`     | One, Two and Three Characters, Two Dots, Two Bamboo, Red Dragon, Green Dragon | the seven of v0's ReachRandom, to compare v1 with its results               |
-| `twos`   | Two Characters, Two Dots, Two Bamboo, East Wind, Red, Green and White Dragon  | the Two of each numbered suit, East and the three dragons                   |
-| `shared` | Two Characters, Two Dots, Two Bamboo, Red Dragon, Green Dragon                | the five `v0` and `twos` share, to compare policies trained on either       |
-| `red`    | Red Dragon                                                                    | a single tile, to learn the tray task's motion with the face never in doubt |
+| Set    | Faces                                                                        | Why                                                                         |
+| ------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `twos` | Two Characters, Two Dots, Two Bamboo, East Wind, Red, Green and White Dragon | the Two of each numbered suit, East and the three dragons                   |
+| `red`  | Red Dragon                                                                   | a single tile, to learn the tray task's motion with the face never in doubt |
 
 ## Common to every task
 
@@ -140,6 +139,18 @@ spot, glyph upright and facing the arm ([`stand/`](stand/)).
 A tile set down in the stand spot's room, which the scripted policy does to
 grasp it again, is not dropped; one fallen over there runs to the time
 limit.
+
+## Other registered tasks
+
+Registered as well and judged as [Reach](#reach) is, but not what new data
+is recorded on; the face sets `v0` and `shared` are kept only to rerun
+earlier results.
+
+| Task ID                                  | Tiles on the pad | Faces                                                                                                                        |
+| ---------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Mahjong-Reach{N}-SO101-v1`, N = 1 to 17 | N                | all 42, two tiles spawned of each                                                                                            |
+| `Mahjong-Reach7V0Faces-SO101-v1`         | 7                | `v0`: One, Two and Three Characters, Two Dots, Two Bamboo, Red Dragon, Green Dragon; the seven of v0's ReachRandom           |
+| `Mahjong-Reach5SharedFaces-SO101-v1`     | 5                | `shared`: Two Characters, Two Dots, Two Bamboo, Red Dragon, Green Dragon; the five `v0` and `twos` share, to compare the two |
 
 ## Files
 

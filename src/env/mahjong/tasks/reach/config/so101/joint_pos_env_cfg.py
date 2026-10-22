@@ -1,7 +1,7 @@
 """The reach task for the SO-101, driven by absolute joint position targets,
 one config class per number of tiles: Reach1SO101EnvCfg to
 Reach17SO101EnvCfg, and one per set in FACE_SETS, e.g.
-Reach7V0FacesSO101EnvCfg."""
+Reach7TwosFacesSO101EnvCfg."""
 
 from isaaclab.envs import mdp
 from isaaclab.utils import configclass

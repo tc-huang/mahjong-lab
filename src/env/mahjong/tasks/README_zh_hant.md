@@ -6,27 +6,25 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 ## Task ID
 
-| 任務      | Task ID                                                                                                                                       | 墊子上的牌數   | 牌面                      |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------- |
-| Reach     | `Mahjong-Reach{N}-SO101-v1`，N = 1 到 17                                                                                                      | N              | 全部 42 種，每種產生 2 張 |
-| Reach     | `Mahjong-Reach7V0Faces-SO101-v1`、`Mahjong-Reach7TwosFaces-SO101-v1`、`Mahjong-Reach5SharedFaces-SO101-v1`、`Mahjong-Reach1RedFaces-SO101-v1` | 集合裡每種一張 | 該集合的牌面，每種 1 張   |
-| 托盤      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                             | 7              | `twos`，每種 1 張         |
-| 托盤      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                              | 1              | `red`                     |
-| 立牌      | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                            | 7              | `twos`，每種 1 張         |
-| 立牌      | `Mahjong-Stand1RedFaces-SO101-v1`：**TODO**，在尚未 merge 的 `feat/mahjong-rack` 上，`main` 還沒有；merge 後補上成功、失敗條件與場景          | 1              | `red`                     |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`：**TODO**，同上；`Put the {name} tile in the rack.`，牌從墊子上開始（`tasks/rack/`）                   | 7              | `twos`，每種 1 張         |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`：**TODO**，同上                                                                                         | 1              | `red`                     |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`：**TODO**，同上；回合開始時牌已經立在立牌點                                                                 | 7              | `twos`，每種 1 張         |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`：**TODO**，同上                                                                                              | 1              | `red`                     |
+| 任務      | Task ID                                                                                                                              | 墊子上的牌數 | 牌面              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ----------------- |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`                                                                                                   | 7            | `twos`，每種 1 張 |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`                                                                                                    | 1            | `red`             |
+| 托盤      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                    | 7            | `twos`，每種 1 張 |
+| 托盤      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                     | 1            | `red`             |
+| 立牌      | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                   | 7            | `twos`，每種 1 張 |
+| 立牌      | `Mahjong-Stand1RedFaces-SO101-v1`：**TODO**，在尚未 merge 的 `feat/mahjong-rack` 上，`main` 還沒有；merge 後補上成功、失敗條件與場景 | 1            | `red`             |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`：**TODO**，同上；`Put the {name} tile in the rack.`，牌從墊子上開始（`tasks/rack/`）          | 7            | `twos`，每種 1 張 |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`：**TODO**，同上                                                                                | 1            | `red`             |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`：**TODO**，同上；回合開始時牌已經立在立牌點                                                        | 7            | `twos`，每種 1 張 |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`：**TODO**，同上                                                                                     | 1            | `red`             |
 
-牌面集合，也就是 [`reach/spec.py`](reach/spec.py) 的 `FACE_SETS`：
+錄製新資料用的牌面集合，也就是 [`reach/spec.py`](reach/spec.py) 的 `FACE_SETS`：
 
-| 集合     | 牌面                                     | 用途                                                     |
-| -------- | ---------------------------------------- | -------------------------------------------------------- |
-| `v0`     | 一萬、二萬、三萬、二筒、二索、紅中、青發 | v0 ReachRandom 的七種，用來和 v0 的結果比較              |
-| `twos`   | 二萬、二筒、二索、東風、紅中、青發、白板 | 三種數牌各取「二」，加上東風和三元牌                     |
-| `shared` | 二萬、二筒、二索、紅中、青發             | `v0` 與 `twos` 共有的五種，用來比較兩邊訓練出來的 policy |
-| `red`    | 紅中                                     | 只有一張牌，讓 policy 學托盤任務的動作，不必分辨牌面     |
+| 集合   | 牌面                                     | 用途                                                 |
+| ------ | ---------------------------------------- | ---------------------------------------------------- |
+| `twos` | 二萬、二筒、二索、東風、紅中、青發、白板 | 三種數牌各取「二」，加上東風和三元牌                 |
+| `red`  | 紅中                                     | 只有一張牌，讓 policy 學托盤任務的動作，不必分辨牌面 |
 
 ## 各任務共通
 
@@ -129,6 +127,16 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 | `time_out` | 45 s 內以上都沒發生                                                                   | `episode_length_s`      |
 
 放在淨空區裡的牌不算掉落，因為 scripted policy 會把牌放在那裡再重新夾；倒在那裡的牌則會一直跑到時限。
+
+## 其他註冊的任務
+
+這些任務也有註冊，判定方式和 [Reach](#reach) 相同，但不用來錄製新資料；牌面集合 `v0` 與 `shared` 只留著重現先前的結果。
+
+| Task ID                                  | 墊子上的牌數 | 牌面                                                                            |
+| ---------------------------------------- | ------------ | ------------------------------------------------------------------------------- |
+| `Mahjong-Reach{N}-SO101-v1`，N = 1 到 17 | N            | 全部 42 種，每種產生 2 張                                                       |
+| `Mahjong-Reach7V0Faces-SO101-v1`         | 7            | `v0`：一萬、二萬、三萬、二筒、二索、紅中、青發；v0 ReachRandom 的七種           |
+| `Mahjong-Reach5SharedFaces-SO101-v1`     | 5            | `shared`：二萬、二筒、二索、紅中、青發；`v0` 與 `twos` 共有的五種，用來比較兩邊 |
 
 ## 檔案
 

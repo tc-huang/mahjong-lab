@@ -1,6 +1,6 @@
 """Registers Mahjong-Reach1-SO101-v1 to Mahjong-Reach17-SO101-v1, and per
 set in FACE_SETS a task laying one tile of each of its faces, e.g.
-Mahjong-Reach7V0Faces-SO101-v1."""
+Mahjong-Reach7TwosFaces-SO101-v1."""
 
 import gymnasium as gym
 
