@@ -152,7 +152,7 @@ every contact there takes the simulator's default, 0.5 in PhysX and μ = 1.0
 in Newton's MuJoCo-Warp (`src/env/mahjong/docs/design.md`, "Friction of
 tiles and jaws"). The two disagree and neither has a basis. The pad is the
 contact to measure first, with pair B of the tilt test in
-[experiments/friction](../../../experiments/friction/README.md), which needs
+[experiments/todo/friction](../../../experiments/todo/friction/README.md), which needs
 no printed props.
 
 ## Loading in Isaac Lab

@@ -66,7 +66,7 @@ USD 使用公尺，`metersPerUnit = 1`，Z 軸朝上。模型原點位於幾何�
 | 托盤與牌架     | 0.25 / 0.2      | `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，由 `bind_pla_physics` 綁定，並和夾爪一樣設 MuJoCo `priority` 1 與 PhysX 的 `min` 合併方式；少了這兩項，牌自己較大的摩擦就會勝出 |
 | 泡棉墊與燈箱   | 無              | 模擬器的預設值                                                                                                                                                                       |
 
-v1 的場景把這些全部拿掉：`scripts/mahjong/scene/` 寫出手臂、牌和托盤時都不帶它們的材質，因為沒有一個是量測值，所以那裡的每個接觸都用模擬器的預設值，PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 μ = 1.0（`src/env/mahjong/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。最先要量的是泡棉墊，用 [experiments/friction](../../../experiments/friction/README_zh_hant.md) 斜面測試的組合 B，不需要列印道具。
+v1 的場景把這些全部拿掉：`scripts/mahjong/scene/` 寫出手臂、牌和托盤時都不帶它們的材質，因為沒有一個是量測值，所以那裡的每個接觸都用模擬器的預設值，PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 μ = 1.0（`src/env/mahjong/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。最先要量的是泡棉墊，用 [experiments/todo/friction](../../../experiments/todo/friction/README_zh_hant.md) 斜面測試的組合 B，不需要列印道具。
 
 ## Isaac Lab 載入
 

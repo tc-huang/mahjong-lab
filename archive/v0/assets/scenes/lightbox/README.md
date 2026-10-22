@@ -182,7 +182,7 @@ within the CCT range; the output at other CCTs is not published.
 
   The pad's is the one contact left on simulator defaults, and the two
   simulators disagree on it. Measure it with pair B of the tilt test in
-  [`experiments/friction`](../../../../../experiments/friction/README_zh_hant.md),
+  [`experiments/todo/friction`](../../../../../experiments/todo/friction/README_zh_hant.md),
   which needs no printed props, and give the pad a material then.
 
 ## Previews and color

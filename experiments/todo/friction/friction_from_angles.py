@@ -24,7 +24,7 @@ within TIP_MARGIN of the tile's tipping limit is flagged: there the tile may
 have tipped rather than slid.
 
 Usage:
-    uv run experiments/friction/friction_from_angles.py trials.csv
+    uv run experiments/todo/friction/friction_from_angles.py trials.csv
 """
 
 import argparse

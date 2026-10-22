@@ -24,11 +24,11 @@ slides first for any friction below that, TIP_TAN_UNLOADED.
 These are the props' own dimensions; none of them enters the friction.
 The tile's come from assets/objects/mahjong/metadata.json.
 
-Outputs, in experiments/friction/, generated and gitignored:
+Outputs, in experiments/todo/friction/, generated and gitignored:
 - friction_coupon.stl, friction_load_cap.stl, in millimeters.
 
 Usage:
-    uv run experiments/friction/build_friction_props.py
+    uv run experiments/todo/friction/build_friction_props.py
 """
 
 import json
@@ -36,7 +36,7 @@ from pathlib import Path
 
 # manifold3d, numpy and trimesh are imported where used, so that
 # friction_from_angles.py can take the geometry below without them.
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = Path(__file__).resolve().parent
 TILE = json.loads((ROOT / "assets/objects/mahjong/metadata.json").read_text())
 TILE_WIDTH, TILE_HEIGHT, TILE_THICKNESS = TILE["dimensions_mm_xyz"]

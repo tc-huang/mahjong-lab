@@ -2,10 +2,16 @@
 
 English | [繁體中文](README_zh_hant.md)
 
+> [!NOTE]
+> **A draft, not yet run.** Up to 2026-10-23 the real arm has run only a
+> dozen or so episodes, and none showed a tile sliding or turning between the
+> jaws where the simulation holds it, so nothing was measured. Run this plan
+> once that happens.
+
 Measures the static and kinetic friction coefficients between the SO
 follower's PLA jaws and a mahjong tile on an incline, to replace the values in
 the simulation that have no source. Unless noted otherwise, commands run from
-the repository root.
+`mahjong/`.
 
 ## Why measure it
 
@@ -17,12 +23,16 @@ the jaw's value applies and the tile's own 0.4 has no effect. A journal paper
 measured dry friction of 3D-printed PLA at about 0.20 to 0.30 static and 0.14
 to 0.23 kinetic (against steel), several times lower than 1.0.
 
-Since 2026-10-03 the jaws use the middle of those ranges for now: 0.25 static
-and 0.2 kinetic (`JAW_FRICTION` in
+Since 2026-10-03 the arm's own USD gives the jaws the middle of those ranges,
+0.25 static and 0.2 kinetic (`JAW_FRICTION` in
 `assets/robots/so_follower/build_so_follower.py`; the reasons are in
-[so_follower's jaw friction](../../assets/robots/so_follower/docs/physical_model.md#jaw-friction)).
-They are plausible in magnitude and deliberately on the low side, not
-measured: PLA on steel is not PLA on a mahjong tile. **Once the real arm lets
+[so_follower's jaw friction](../../../assets/robots/so_follower/docs/physical_model.md#jaw-friction)),
+and v0's scenes used them. They are plausible in magnitude and deliberately
+on the low side, not measured: PLA on steel is not PLA on a mahjong tile.
+v1's scene (`scripts/mahjong/scene/`) strips the arm, tiles and tray of their
+materials, so a jaw on a tile takes the simulator's default: 0.5 in PhysX and
+1.0 in Newton's MuJoCo-Warp (`src/env/mahjong/docs/design.md`, "Friction of
+tiles and jaws"). The two disagree and neither has a basis. **Once the real arm lets
 a tile slide or turn between the jaws where the simulation holds it through
 the same motion**, measure it as this README describes and use the measured
 values.
@@ -100,10 +110,10 @@ simulation's old 1.0 can be measured.
 ## 1. Print the props
 
 ```
-uv run experiments/friction/build_friction_props.py
+uv run experiments/todo/friction/build_friction_props.py
 ```
 
-This writes `experiments/friction/friction_coupon.stl` (64 × 64 × 4 mm) and
+This writes `experiments/todo/friction/friction_coupon.stl` (64 × 64 × 4 mm) and
 `friction_load_cap.stl` (43.2 × 33.2 × 13 mm), both gitignored.
 
 ### The coupon: the same surface as the jaws
@@ -211,7 +221,7 @@ close to it.
 
 ## 6. Record and analyze
 
-Enter each trial in a copy of `experiments/friction/trials_template.csv`, one
+Enter each trial in a copy of `experiments/todo/friction/trials_template.csv`, one
 row per trial:
 
 | Column      | Contents                                                                          |
@@ -226,7 +236,7 @@ row per trial:
 | `length_mm` | L                                                                                 |
 
 ```
-uv run experiments/friction/friction_from_angles.py my_trials.csv
+uv run experiments/todo/friction/friction_from_angles.py my_trials.csv
 ```
 
 For each group it prints the trials each way, the estimated table tilt, the
@@ -262,7 +272,7 @@ temperature and humidity), and let the build scripts write them into USD:
 - Pair B is the foam pad. The pad has no physics material yet and gets each
   simulator's default (1.0 in Newton, 0.5 in Isaac Lab), which disagree and
   have no basis; see
-  [Friction in the simulators](../../assets/objects/mahjong/README.md#friction-in-the-simulators).
+  [Friction in the simulators](../../../assets/objects/mahjong/README.md#friction-in-the-simulators).
   Once measured, the pad needs a material. MuJoCo takes the higher of two
   equal-priority values, so the tile's own 0.4 enters the combination, and
   the pad's value has to be set together with the tile's.

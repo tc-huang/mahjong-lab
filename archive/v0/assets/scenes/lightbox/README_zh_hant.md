@@ -121,7 +121,7 @@ bash scripts/newton/newton_view.sh rack --task sequence          # watch three o
   | 另一張牌       | 0.4                    | 0.5 / 0.4      | 牌自己的暫定值（`assets/objects/mahjong`）                                                                                                                                                                                                                           |
   | 泡棉墊、燈箱板 | 1.0                    | 0.5 / 0.45     | 沒有來源：泡棉墊和燈箱都沒有物理材質，Newton 用 `ShapeConfig` 的預設值 1.0，Isaac Lab 用預設材質 0.5 / 0.5，再和牌的值合併。PhysX 欄是依這些預設值推得的，PhysX 沒有實際跑過。沒有合適的文獻值：EVA 泡棉的摩擦隨孔隙率和負載變化很大，找到的資料也都不是對塑膠牌量的 |
 
-  泡棉墊是唯一還停在模擬器預設值的接觸，兩個模擬器的值也不一致。用 [`experiments/friction`](../../../../../experiments/friction/README_zh_hant.md) 斜面法的組合 B 量測（不需要列印道具），再給泡棉墊設定材質。
+  泡棉墊是唯一還停在模擬器預設值的接觸，兩個模擬器的值也不一致。用 [`experiments/todo/friction`](../../../../../experiments/todo/friction/README_zh_hant.md) 斜面法的組合 B 量測（不需要列印道具），再給泡棉墊設定材質。
 
 ## 預覽與顏色
 

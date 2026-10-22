@@ -168,4 +168,4 @@ Stand 和 RackOne 的差異落在它們本來的變動範圍內，這兩個任�
 - 腕部相機支架的碰撞形狀共用這個材質。支架同樣是 PLA；webcam 外殼是另一種塑膠，但它很少碰到東西。
 - 這組值只在 Newton 上跑過，PhysX 還沒有。
 
-**什麼時候要實測。** 如果在實機上，牌在模擬裡夾得住的情況下，卻從夾爪間滑動或轉動，就代表實際的摩擦比 0.2 還低。那時用 [`experiments/friction`](../../../../experiments/friction/README_zh_hant.md) 的斜面法量測，再依結果設定 `JAW_FRICTION`。
+**什麼時候要實測。** 如果在實機上，牌在模擬裡夾得住的情況下，卻從夾爪間滑動或轉動，就代表實際的摩擦比 0.2 還低。那時用 [`experiments/todo/friction`](../../../../experiments/todo/friction/README_zh_hant.md) 的斜面法量測，再依結果設定 `JAW_FRICTION`。

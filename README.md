@@ -209,7 +209,8 @@ under `mahjong/`.
 | `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run          |
 | `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given |
 | `src/analysis/`                               | offline probes of trained policies, and evaluation summaries                                     |
-| `experiments/`                                | experiment records: setup, results, cost and what went wrong                                     |
+| `src/vlabench/`                               | evaluating LeRobot checkpoints on VLABench                                                       |
+| `experiments/`                                | experiment records: setup, results, cost and what went wrong; drafts not yet run in `todo/`      |
 | `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                            |
 | `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                |
 | `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod               |

@@ -352,5 +352,5 @@ ReachFixed, ReachRandom, TrayRound and TrayRect 20/20, Stand 15/20, RackOne
 **When to measure.** If on the real arm a tile slips or turns between the
 jaws where the simulated arm holds it, the real friction is below 0.2.
 Measure it then with the tilt test in
-[`experiments/friction`](../../../../experiments/friction/README_zh_hant.md) and
+[`experiments/todo/friction`](../../../../experiments/todo/friction/README_zh_hant.md) and
 set `JAW_FRICTION` from the result.

@@ -2,13 +2,16 @@
 
 [English](README.md) | 繁體中文
 
-用斜面量 SO follower 的 PLA 夾爪和麻將牌之間的靜摩擦與動摩擦係數，取代模擬裡沒有出處的數值。除非另外註明，指令都在 repository 根目錄執行。
+> [!NOTE]
+> **草稿，還沒做過。** 到 2026-10-23 為止，實機只跑過十幾個回合，還沒看到模擬裡夾得住、實機卻在夾爪間滑動或轉動的情況，所以沒有量。出現這種情況時，再照這份方案量測。
+
+用斜面量 SO follower 的 PLA 夾爪和麻將牌之間的靜摩擦與動摩擦係數，取代模擬裡沒有出處的數值。除非另外註明，指令都在 `mahjong/` 執行。
 
 ## 為什麼要量
 
 模擬裡夾爪碰撞形狀的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie 的 `so101.xml`，檔案裡沒有寫來源。夾爪碰撞形狀設了 `priority 1`，MuJoCo 會讓 priority 較高的 geom 決定接觸參數，所以夾爪碰到牌時只用夾爪的值，牌自己的 0.4 不會生效。期刊量到的 3D 列印 PLA 乾摩擦，靜摩擦約 0.20 到 0.30、動摩擦約 0.14 到 0.23（對鋼），和 1.0 差了好幾倍。
 
-2026-10-03 起，夾爪暫用這兩個範圍的中段：靜摩擦 0.25、動摩擦 0.2（`assets/robots/so_follower/build_so_follower.py` 的 `JAW_FRICTION`，理由見 [so_follower 的夾爪摩擦](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)）。這只是數量級合理、刻意偏低的值，不是實測值：PLA 對鋼不等於 PLA 對麻將牌。**在實機上看到牌在夾爪間滑動或轉動、而模擬裡同樣的動作夾得住時**，就照這份 README 量測，用實測值取代。
+2026-10-03 起，手臂本身的 USD 給夾爪這兩個範圍的中段：靜摩擦 0.25、動摩擦 0.2（`assets/robots/so_follower/build_so_follower.py` 的 `JAW_FRICTION`，理由見 [so_follower 的夾爪摩擦](../../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)），v0 的場景就用這個值。這只是數量級合理、刻意偏低的值，不是實測值：PLA 對鋼不等於 PLA 對麻將牌。v1 的場景（`scripts/mahjong/scene/`）則把手臂、牌和托盤的材質都拿掉，所以夾爪碰牌用的是模擬器的預設值：PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 1.0（`src/env/mahjong/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。**在實機上看到牌在夾爪間滑動或轉動、而模擬裡同樣的動作夾得住時**，就照這份 README 量測，用實測值取代。
 
 來源：[MuJoCo Menagerie `robotstudio_so101/so101.xml`](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)，可靠度第 2 級，維護者發布的模型；限制：`collision_gripper` 的摩擦沒有註明出處。
 
@@ -55,10 +58,10 @@
 ## 1. 列印道具
 
 ```
-uv run experiments/friction/build_friction_props.py
+uv run experiments/todo/friction/build_friction_props.py
 ```
 
-會產生 `experiments/friction/friction_coupon.stl`（64 × 64 × 4 mm）和 `friction_load_cap.stl`（43.2 × 33.2 × 13 mm），兩個都已列入 gitignore。
+會產生 `experiments/todo/friction/friction_coupon.stl`（64 × 64 × 4 mm）和 `friction_load_cap.stl`（43.2 × 33.2 × 13 mm），兩個都已列入 gitignore。
 
 ### 試片：和夾爪同一種表面
 
@@ -127,7 +130,7 @@ uv run experiments/friction/build_friction_props.py
 
 ## 6. 記錄與分析
 
-把每一次填進 `experiments/friction/trials_template.csv` 的複本，一列一次：
+把每一次填進 `experiments/todo/friction/trials_template.csv` 的複本，一列一次：
 
 | 欄位        | 內容                                                     |
 | ----------- | -------------------------------------------------------- |
@@ -141,7 +144,7 @@ uv run experiments/friction/build_friction_props.py
 | `length_mm` | L                                                        |
 
 ```
-uv run experiments/friction/friction_from_angles.py my_trials.csv
+uv run experiments/todo/friction/friction_from_angles.py my_trials.csv
 ```
 
 每一組會印出順向和反向的次數、估出的桌面傾斜、校正後的平均角度，以及 μ 的平均值、標準差和標準誤。同一次實驗裡，各組估出的桌面傾斜應該相近；差很多就表示某一組的量法不一致。只量了單一方向的組別不會算出結果。
@@ -154,7 +157,7 @@ uv run experiments/friction/friction_from_angles.py my_trials.csv
 - Newton（MuJoCo）：夾爪碰撞形狀是 `priority 1`，所以夾爪和牌的接觸只用夾爪材質的 `physics:dynamicFriction`。
 - PhysX：預設的摩擦合併方式是兩個材質取平均（`PxCombineMode::eAVERAGE`）。夾爪材質已經設成 `min`，兩個材質模式不同時 PhysX 採用較大的模式，`min` 排在牌預設的 `average` 之上，所以夾爪和牌的有效摩擦是兩者中較小的值。只要牌自己的摩擦不低於夾爪的實測值，PhysX 就會用夾爪的值，和 MuJoCo 一致。
 - 組合 C 取代 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，托盤和牌架都會用到；它們目前也是暫用文獻值。托盤和牌架的碰撞形狀已經設了 MuJoCo `priority` 1、PhysX `min`，所以和牌接觸時用的是它們自己的值。
-- 組合 B 是泡棉墊。泡棉墊目前沒有物理材質，用的是模擬器預設值（Newton 1.0、Isaac Lab 0.5），兩邊不一致，也沒有依據；見[模擬器裡的摩擦](../../assets/objects/mahjong/README_zh_hant.md#模擬器裡的摩擦)。量到之後要給泡棉墊設定材質。MuJoCo 在兩邊 priority 相同時取較大的值，牌自己的 0.4 會參與合併，所以泡棉墊的值要和牌的值一起決定。
+- 組合 B 是泡棉墊。泡棉墊目前沒有物理材質，用的是模擬器預設值（Newton 1.0、Isaac Lab 0.5），兩邊不一致，也沒有依據；見[模擬器裡的摩擦](../../../assets/objects/mahjong/README_zh_hant.md#模擬器裡的摩擦)。量到之後要給泡棉墊設定材質。MuJoCo 在兩邊 priority 相同時取較大的值，牌自己的 0.4 會參與合併，所以泡棉墊的值要和牌的值一起決定。
 
 來源：[PhysX 5.6.1 `PxMaterial`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/classPxMaterial.html)，可靠度第 1 級，官方 API 文件；限制：Isaac Sim 6.1 附帶的 PhysX 版本可能不同，沒有在其中確認這個預設值。
 

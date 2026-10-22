@@ -159,7 +159,8 @@ uv run scripts/real/rollout_sim_lens.py \
 | `archive/v0/`                                 | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行      |
 | `src/env/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、VLA policy 的輸入處理 |
 | `src/analysis/`                               | 訓練好的 policy 的離線 probe，以及評估結果的整理                       |
-| `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                 |
+| `src/vlabench/`                               | 在 VLABench 上評估 LeRobot checkpoint                                  |
+| `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題；還沒做的草稿在 `todo/`         |
 | `assets/`                                     | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                |
 | `scripts/`                                    | 素材建置、實機校正與 rollout、訓練的包裝腳本                           |
 | `cloud/`                                      | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod        |
