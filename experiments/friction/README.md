@@ -42,7 +42,7 @@ of magnitude carries over.
 ## What to measure
 
 The jaws close from above across the tile's 22 mm width
-(`archive/v0/src/env/lightbox/newton/pick_place.py`), so they touch the tile's two sides,
+(`src/env/mahjong/scripted/grasp.py`, as v0's did), so they touch the tile's two sides,
 29 mm high by 17 mm thick. The tile's white and green layers count as one
 material.
 
@@ -261,8 +261,8 @@ temperature and humidity), and let the build scripts write them into USD:
   and PhysX `min`, so they use their own value against a tile.
 - Pair B is the foam pad. The pad has no physics material yet and gets each
   simulator's default (1.0 in Newton, 0.5 in Isaac Lab), which disagree and
-  have no basis; see the light box's
-  [simulator notes](../../archive/v0/assets/scenes/lightbox/README.md#simulator-notes).
+  have no basis; see
+  [Friction in the simulators](../../assets/objects/mahjong/README.md#friction-in-the-simulators).
   Once measured, the pad needs a material. MuJoCo takes the higher of two
   equal-priority values, so the tile's own 0.4 enters the combination, and
   the pad's value has to be set together with the tile's.

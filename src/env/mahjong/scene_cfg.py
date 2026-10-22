@@ -4,7 +4,7 @@ Every environment holds the light box with the pad and front_cam, the arm
 with gripper_cam, and copies_per_face tiles of every face, parked face up
 on the box's roof until an episode lays some of them out.
 
-Where each value comes from: src/env/mahjong/README_zh_hant.md, "參數來源".
+Where each value comes from: src/env/mahjong/docs/design.md, "Parameter sources".
 """
 
 import isaaclab.sim as sim_utils

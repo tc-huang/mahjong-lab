@@ -21,8 +21,8 @@ The interpreters:
 - **Isaac Sim**: `/isaac-sim/python.sh`, inside the Isaac Sim container.
 - **host**: shell scripts, on the host with Docker or ffmpeg.
 
-Each section's scripts are in the folder its heading names; only
-`train_lerobot.sh` is in `scripts/` itself. The guide named in each table
+Each section's scripts are in the folder its heading names; only the
+training scripts are in `scripts/` itself. The guide named in each table
 explains when and how to run each script.
 
 ## SO follower arm
@@ -31,9 +31,10 @@ The scripts that build and check the arm sit next to it, in
 `assets/robots/so_follower/`; its [guide](../assets/robots/so_follower/README.md)
 lists them and how to run them.
 
-## Light box scenes and their objects: `lightbox/`
+## Light box props: `lightbox/`
 
-Guide: [archive/v0/assets/scenes/lightbox](../archive/v0/assets/scenes/lightbox/README.md).
+Guides: [placement trays](../assets/objects/tray/README.md),
+[mahjong rack](../assets/objects/rack/README.md).
 
 | Script                      | Runs on | Does                                                        |
 | --------------------------- | ------- | ----------------------------------------------------------- |
@@ -85,9 +86,11 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 
 ## Training
 
-| Script             | Runs on | Does                                                  | Guide                                                                                |
-| ------------------ | ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| Script                 | Runs on                                          | Does                                                                          | Guide                                                                                |
+| ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `train_lerobot.sh`     | host                                             | trains a LeRobot ACT or PI0 policy on a local dataset                         | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `lerobot_train_amp.py` | host, through `train_lerobot.sh` with `AMP=bf16` | runs lerobot-train under bf16 autocast, the weights kept in float32           | [README](../cloud/skypilot/README.md#train-pi05)                                     |
+| `robomimic_reach.sh`   | GPU pod from `cloud/skypilot/isaaclab/lab.sh up` | trains a robomimic policy on a v1 reach dataset and evaluates its checkpoints | [train_robomimic.yaml](../cloud/skypilot/train_robomimic.yaml)                       |
 
 ## Real arm and cameras: `real/`
 
@@ -96,12 +99,12 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 | `so_follower_zero_pose.py` | uv      | prints the simulated arm's zero pose and positive directions                                                       | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
 | `so_follower_home.py`      | uv      | calibrates a real SO arm, follower or leader, to read the simulator's angles; replaces `lerobot-calibrate`         | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
 | `so_follower_read.py`      | uv      | prints a real SO follower's joint angles with torque off, to check the calibration                                 | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#41-關節校正) (Traditional Chinese only)         |
-| `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                                      | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
-| `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                          | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
+| `calibrate_camera.py`      | uv      | calibrates a webcam's intrinsics at 640 x 480                                                                      | [real](real/README.md#comparing-the-real-cameras)                                                                  |
+| `compare_camera.py`        | uv      | overlays a live webcam on a dataset frame of it, through the scene's lens                                          | [real](real/README.md#comparing-the-real-cameras)                                                                  |
 | `locate_front_cam.py`      | uv      | finds where the real v1 front_cam stands and points from the A4 checkerboard on the pad, against the simulated one | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照) (Traditional Chinese only)         |
 | `rollout_sim_lens.py`      | uv      | runs lerobot-rollout with each camera's frames remapped into its simulated lens                                    | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#44-實機評估尚未實作) (Traditional Chinese only) |
 | `touch_pad.py`             | uv      | finds where the real arm stands against the pad from the fixed jaw's tip touched, by hand, on checkerboard corners | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照) (Traditional Chinese only)         |
-| `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it                 | [archive/v0/src/env/lightbox](../archive/v0/src/env/lightbox/README.md#comparing-the-real-cameras)                 |
+| `hold_pose.py`             | uv      | holds the real follower at a dataset frame's joint state, closing the servos' sag, then returns it                 | [real](real/README.md#comparing-the-real-cameras)                                                                  |
 
 ## README GIFs: `media/`
 

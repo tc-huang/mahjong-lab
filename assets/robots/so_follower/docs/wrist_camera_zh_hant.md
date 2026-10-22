@@ -27,11 +27,15 @@
 
 **步驟。**
 
-1. 用目前建好的模型渲染參考畫面：`gripper_cam` 的第 0 幀只看得到夾爪，正是擬合需要的。在本機 CPU image 跑一個 Newton 回合就夠：
+1. 用目前建好的模型渲染參考畫面：`gripper_cam` 的第 0 幀只看得到夾爪，正是擬合需要的。在本機 CPU image 用 v1 的錄製工具跑一個 reach 回合就夠：
 
    ```sh
-   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash archive/v0/scripts/newton/record_pick_place.sh --episodes 1
-   PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/camera_check \
+   docker run --rm -v "$PWD:/workspace:ro" -v "$PWD/dataset/camera_check_hdf5:/out" \
+     -v isaaclab-cpu-cache:/root/.cache -w /workspace -e PYTHONPATH=/workspace/src \
+     isaaclab3-newton-cpu:c9f9e22 /opt/IsaacLab/.venv/bin/python -m env.mahjong.tools.record \
+     --num-tiles 1 --episodes 1 --envs 1 --chunk 1 --out /out
+   PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot \
+     dataset/camera_check_hdf5/reach01/seed0.hdf5 \
      --repo-id local/camera_check --root dataset/camera_check --include-failed
    ```
 
@@ -50,7 +54,7 @@
      outputs/compare_camera/<time>_gripper_cam_real_remapped.png
    ```
 
-4. 把 `MOUNT_TURN_DEG` 和 `OPTICS_TILT_DEG` 寫進 `build_so_follower.py`，依序跑 `build_so_follower.py`、`check_so_follower.py` 和 `archive/v0/scripts/lightbox/build_lightbox.py`，重新渲染參考畫面（步驟 1）再擬合一次：兩個角度的最佳修正都應該是 0。
+4. 把 `MOUNT_TURN_DEG` 和 `OPTICS_TILT_DEG` 寫進 `build_so_follower.py`，依序跑 `build_so_follower.py`、`check_so_follower.py`、`scripts/mahjong/build_scene.py` 和 `check_scene.py`，重新渲染參考畫面（步驟 1）再擬合一次：兩個角度的最佳修正都應該是 0。
 
 **注意事項。**
 

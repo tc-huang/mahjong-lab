@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-實體手臂是 SO-100 follower，使用 12 V 的 STS3215 伺服馬達，手腕上用 The Robot Studio 為這台 webcam 設計的支架裝了一台 Vinmooog 1080p webcam。`so_follower_12v_vinmooog.usda` 以 newton-assets 的 SO-101 USD 模擬它，`archive/v0/scripts/lightbox/build_lightbox.py` 產生的每個燈箱場景都用它。
+實體手臂是 SO-100 follower，使用 12 V 的 STS3215 伺服馬達，手腕上用 The Robot Studio 為這台 webcam 設計的支架裝了一台 Vinmooog 1080p webcam。`so_follower_12v_vinmooog.usda` 以 newton-assets 的 SO-101 USD 模擬它，v1 由 `scripts/mahjong/build_scene.py` 產生的場景也包裝了它。
 
 目錄依 LeRobot 的 `so_follower` 命名：`so100_follower` 和 `so101_follower` 兩個 type 背後是同一個 robot class。檔名標出變體：伺服馬達版本和腕部相機。兩代 follower 的運動學相同，伺服參數則跟著馬達版本走；見 [SO-100 和 SO-101](docs/models_and_sources_zh_hant.md#so-100-和-so-101)。
 
@@ -44,7 +44,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 ### 為什麼用 SO-101 的模型
 
 - **只有 SO-101 有給 Newton 用的 USD。** 燈箱跑在 Isaac Lab 搭 Newton 上，載入的是 USD。newton-assets 在釘住的 commit 和 2026-10-01 的 `main` 上都只有 `robotstudio_so101`，沒有 SO-100。SO-100 的模型只有沒有 actuator 的 `so100.urdf`，以及 Menagerie 的 `trs_so_arm100` MJCF；[現有的模型](docs/models_and_sources_zh_hant.md#現有的模型)列出的來源都沒有把它們轉成 USD。
-- **場景是仿照 NVIDIA 的 SO-101 workshop。** 燈箱是仿照 [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop) 的場景建立的；見 [`archive/v0/assets/scenes/lightbox`](../../../archive/v0/assets/scenes/lightbox/README_zh_hant.md)。
+- **場景是仿照 NVIDIA 的 SO-101 workshop。** 燈箱是仿照 [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop) 的場景建立的；見 [v1 的場景](../../../src/env/mahjong/docs/reach_zh_hant.md#場景)。
 - **和 LeRobot 的介面一致。** LeRobot 0.6.1 用同一個 `SOFollower` class 驅動 SO-100 和 SO-101，馬達名稱是 `shoulder_pan` … `gripper`；開啟 `use_degrees` 時，0 度在每個校正範圍的中間。SO-101 模型的關節名稱相同，零點也在每個範圍的中間，所以 `src/data/sim_to_lerobot.py` 只要換算單位就能轉換錄下來的關節值。`so100.urdf` 的名稱相同，但零點是 old calibration；`trs_so_arm100` 兩者都不同。
 
 這個替代沒有反映的部分，見 [SO-100 和 SO-101](docs/models_and_sources_zh_hant.md#so-100-和-so-101)：`so100.urdf` 的 link 比較重（0.608 kg 對 0.485 kg），關節範圍也不同。
@@ -57,7 +57,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 - **每個 link 的質量**，連同重心和慣量。原因：`so101.usda` 的質量是來源不明的估計值，而組裝好的手臂秤起來約 1 kg；這裡改由網格、線材密度、擁有者的 50 % 填充率和每顆伺服馬達 55 g 算出。見[質量](docs/physical_model_zh_hant.md#質量)。
 - **手臂關節的範圍**，連同 actuator 的 `ctrlRange`：從 `shoulder_pan` 到 `wrist_roll` 依序是 ±100°、±100°、±90°、±95°、±150°。原因：實體手臂的校正以零點為中心，伺服馬達也停在同樣的範圍，而這些範圍都在 SO-100 和 SO-101 的機構限位以內；`so101.usda` 的 `elbow_flex` 超過了前臂碰到上臂的角度，而 `elbow_flex` 要到得了擁有者選的休息姿勢 90°。見[關節範圍](docs/physical_model_zh_hant.md#關節範圍)。
 - **顏色**：十一個列印件的材質改成 Bambu Lab PLA Basic Gold（10401），`#E4BD68`；STS3215 伺服馬達維持黑色。原因：實體手臂就是用這個顏色列印的，每個場景看到的也就是同一支手臂。
-- **`/so101` 上的 `simulator` variant set。** 預設的 `newton` 保留 `so101.usda` 的 MuJoCo actuator 和固定到世界的 fixed joint，讓 Newton 直接載入。`isaaclab` 停用 `/so101/Physics` 底下的六個 `MjcActuator` 和 `/so101/Geometry/base/PhysicsFixedJoint`：Isaac Lab 不論用 PhysX 或 Newton，都以自己的 PD actuator 驅動關節，並且自己把手臂放到每個 env、固定 root（`fix_root_link`）。同樣在 `/so101/Physics` 底下的碰撞物理材質則保留，兩種模擬器因此用同一組摩擦。`archive/v0/src/env/lightbox/isaaclab/env_cfg.py` 以 `variants={"simulator": "isaaclab"}` spawn 它。原因：兩種模擬器共用同一個手臂檔案，兩邊的差異也都寫在這裡，一眼就看得到。
+- **`/so101` 上的 `simulator` variant set。** 預設的 `newton` 保留 `so101.usda` 的 MuJoCo actuator 和固定到世界的 fixed joint，讓 Newton 直接載入。`isaaclab` 停用 `/so101/Physics` 底下的六個 `MjcActuator` 和 `/so101/Geometry/base/PhysicsFixedJoint`：Isaac Lab 不論用 PhysX 或 Newton，都以自己的 PD actuator 驅動關節，並且自己把手臂放到每個 env、固定 root（`fix_root_link`）。同樣在 `/so101/Physics` 底下的碰撞物理材質則保留，兩種模擬器因此用同一組摩擦。`src/env/mahjong/assets/so101.py` 以 `variants={"simulator": "isaaclab"}` spawn 它。原因：兩種模擬器共用同一個手臂檔案，兩邊的差異也都寫在這裡，一眼就看得到。
 - **夾爪的摩擦**：靜摩擦 0.25、動摩擦 0.2，取代原本的 1.0，並讓 PhysX 取兩個材質中較小的值。原因：`so101.usda` 的 1.0 沒有註明出處，又是 3D 列印 PLA 文獻值的好幾倍；模擬裡比實機更夾得住，會讓 policy 學到實機夾不住的抓法。見[夾爪摩擦](docs/physical_model_zh_hant.md#夾爪摩擦)。
 
 沒有改的部分：SO-101 的 link 和碰撞形狀，以及夾爪的範圍。`/so101` 上的 `customData["sources"]`、`customData["servo"]`、`customData["masses"]`，以及 `/Webcam` 上的 `customData["webcam"]["source"]`，記錄了[資料來源](docs/models_and_sources_zh_hant.md#資料來源)列出的各項輸入。

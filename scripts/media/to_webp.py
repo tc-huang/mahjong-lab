@@ -16,8 +16,7 @@ Usage:
 
 --speed plays the clip that many times faster; --start and --duration are of
 the clip, before the speed-up. --crop is an ffmpeg crop spec, applied before
-scaling, e.g. 1280:720:0:0 for the canvas of archive/v0/scripts/media/record_newton_view.sh's
-clips.
+scaling, e.g. 1280:720:0:0 for the top-left 1280 x 720 of the frame.
 """
 
 import argparse

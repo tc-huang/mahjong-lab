@@ -172,7 +172,8 @@ SUPPLY_V = 12.0
 # multiplies kp by max_pwm and leaves out error_gain_ratio (kp 16.94), and
 # leaves max_pwm out of forcerange (6.58). The firmware's rate limit on its
 # internal target and the command delay have no MuJoCo counterpart; they are
-# recorded for the simulator to apply (archive/v0/src/env/lightbox/newton/scene.py).
+# recorded for a simulator to apply, as v0's Newton scene did. v1's Isaac Lab
+# drives apply neither (src/env/mahjong/assets/so101.py).
 # Units: N m/rad, N m s/rad, kg m^2, N m, rad/s, s.
 _STALL_TORQUE = SUPPLY_V * BAM_M1["kt"] / BAM_M1["R"]
 SERVO = {

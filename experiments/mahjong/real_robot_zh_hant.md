@@ -103,7 +103,7 @@ leader 也要用同一個腳本加 `--leader` 校正，遙控錄下的實機資�
 
 ## 4.2 相機對照
 
-把實體的 `side_cam`（v0）、`front_cam`（v1）、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [archive/v0/src/env/lightbox 的「對照實機相機」](../../archive/v0/src/env/lightbox/README_zh_hant.md#對照實機相機)。
+把實體的 `side_cam`（v0）、`front_cam`（v1）、`gripper_cam` 和模擬為它們渲染的畫面拿來對照，確認相機的位置和鏡頭跟資料集一致。只做比對，不會修改相機或場景。完整步驟、按鍵和驗證方式見 [scripts/real 的「對照實機相機」](../../scripts/real/README_zh_hant.md#對照實機相機)。
 
 **相關檔案**
 

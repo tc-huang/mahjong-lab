@@ -18,7 +18,7 @@
 
 ## 要量的組合
 
-夾爪是從上方沿著牌的 22 mm 寬度夾下去（`archive/v0/src/env/lightbox/newton/pick_place.py`），所以接觸面是牌的兩個側面，29 mm 高 × 17 mm 厚。牌的白色層和綠色層視為同一種材料。
+夾爪是從上方沿著牌的 22 mm 寬度夾下去（`src/env/mahjong/scripted/grasp.py`，v0 也是如此），所以接觸面是牌的兩個側面，29 mm 高 × 17 mm 厚。牌的白色層和綠色層視為同一種材料。
 
 | 代號 | 組合            | 牌接觸的面         | 用在模擬的哪裡       | 必要性 |
 | ---- | --------------- | ------------------ | -------------------- | ------ |
@@ -154,7 +154,7 @@ uv run experiments/friction/friction_from_angles.py my_trials.csv
 - Newton（MuJoCo）：夾爪碰撞形狀是 `priority 1`，所以夾爪和牌的接觸只用夾爪材質的 `physics:dynamicFriction`。
 - PhysX：預設的摩擦合併方式是兩個材質取平均（`PxCombineMode::eAVERAGE`）。夾爪材質已經設成 `min`，兩個材質模式不同時 PhysX 採用較大的模式，`min` 排在牌預設的 `average` 之上，所以夾爪和牌的有效摩擦是兩者中較小的值。只要牌自己的摩擦不低於夾爪的實測值，PhysX 就會用夾爪的值，和 MuJoCo 一致。
 - 組合 C 取代 `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，托盤和牌架都會用到；它們目前也是暫用文獻值。托盤和牌架的碰撞形狀已經設了 MuJoCo `priority` 1、PhysX `min`，所以和牌接觸時用的是它們自己的值。
-- 組合 B 是泡棉墊。泡棉墊目前沒有物理材質，用的是模擬器預設值（Newton 1.0、Isaac Lab 0.5），兩邊不一致，也沒有依據；見燈箱的[模擬器注意事項](../../archive/v0/assets/scenes/lightbox/README_zh_hant.md#模擬器注意事項)。量到之後要給泡棉墊設定材質。MuJoCo 在兩邊 priority 相同時取較大的值，牌自己的 0.4 會參與合併，所以泡棉墊的值要和牌的值一起決定。
+- 組合 B 是泡棉墊。泡棉墊目前沒有物理材質，用的是模擬器預設值（Newton 1.0、Isaac Lab 0.5），兩邊不一致，也沒有依據；見[模擬器裡的摩擦](../../assets/objects/mahjong/README_zh_hant.md#模擬器裡的摩擦)。量到之後要給泡棉墊設定材質。MuJoCo 在兩邊 priority 相同時取較大的值，牌自己的 0.4 會參與合併，所以泡棉墊的值要和牌的值一起決定。
 
 來源：[PhysX 5.6.1 `PxMaterial`](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/_api_build/classPxMaterial.html)，可靠度第 1 級，官方 API 文件；限制：Isaac Sim 6.1 附帶的 PhysX 版本可能不同，沒有在其中確認這個預設值。
 

@@ -362,11 +362,31 @@ see the limitations below:
 
 **On Newton MuJoCo-Warp, the tile does not stay in the tray.** When the
 gripper touches a tile in the pocket, the tile sinks through the pocket's
-floor, the hidden collider and the light box's bottom panel. It is the same
-unsolved MuJoCo-Warp problem the v0 notes record
-([2026-10-01-sts3215-and-mjwarp.md](../../../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md),
-section 2): a tile set straight into the pocket and let go rests at 11.45 mm
-(11.5 mm is right), but sinks once the gripper lets go and rises away; it is
-the same with a press of -1.5 mm or 0 and an opening of 0.13 or 0.35 rad,
-and the solver's buffers do not overflow. So local Newton only checks the
-pick and lift, and the place's acceptance, tests and recording use PhysX.
+floor, the hidden collider and the light box's bottom panel. A tile set
+straight into the pocket and let go rests at 11.45 mm (11.5 mm is right), but
+sinks once the gripper lets go and rises away; it is the same with a press of
+-1.5 mm or 0 and an opening of 0.13 or 0.35 rad, and the solver's buffers do
+not overflow. So local Newton only checks the pick and lift, and the place's
+acceptance, tests and recording use PhysX.
+
+The problem is MuJoCo-Warp's, unsolved, and v0 hit it first, on 2026-10-01:
+
+- In Newton's own example, switching `SolverMuJoCo`'s `use_mujoco_cpu` from
+  True to False, and nothing else, turned a tile seated in the pocket
+  (-0.1 mm on MuJoCo C) into one 3 mm low at the release that then sank
+  through the 3 mm floor to -20.9 mm. The assets and Isaac Lab's settings
+  are not the cause.
+- It happens only while a jaw touches the tile as well. A tile left alone on
+  the pad or in the pocket, even given -0.1 or -0.3 m/s downward, stays.
+- While the tile sinks, the support's constraint force is 0.02 to 0.03 N,
+  under the tile's weight of 0.137 N, with the contact normal up and 1.3 to
+  4.6 mm of penetration.
+- Ruled out, each with no change: Isaac Lab's shape gap of 0.01 set to 0;
+  constraint rows overflowing (at most 132 of 300); the solver not
+  converging (500 iterations, and 1000 at a tolerance of 1e-10); a
+  kinematic tray's armature (a 50 kg dynamic tray sank the tile too); the
+  jaws' condim 6; box-box single-point contacts (`enable_multiccd`). A
+  pyramidal cone at `impratio` 1 helped standing and rack tasks partly, but
+  left the trays at 0.
+- Versions then: Newton 1.6.0, warp-lang 1.17.0, mujoco and mujoco-warp
+  3.12.0.

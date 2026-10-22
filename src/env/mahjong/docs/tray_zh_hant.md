@@ -170,4 +170,12 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ## 托盤的限制
 
-**Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。和 v0 notes（[2026-10-01-sts3215-and-mjwarp.md](../../../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md) 第 2 節）記錄、尚未解決的 MuJoCo-Warp 問題相同：直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。
+**Newton MuJoCo-Warp 上放不進托盤。** 夾爪碰到放在凹槽裡的牌時，牌會穿過凹槽底板、隱形 collider 和燈箱底板。直接把牌擺進凹槽放開時停在 11.45 mm（應為 11.5 mm），但夾爪放手、往上離開時就下沉；下壓量 -1.5 mm 或 0、張開 0.13 或 0.35 rad，結果都一樣，求解器緩衝區也沒溢位。所以本機 Newton 只驗證夾起與抬升，放牌的驗收、測試與錄製用 PhysX。
+
+這是 MuJoCo-Warp 尚未解決的問題，v0 在 2026-10-01 就先碰到了：
+
+- 用 Newton 範例本身、只把 `SolverMuJoCo` 的 `use_mujoco_cpu` 從 True 改成 False，就能重現：MuJoCo C 上牌坐進凹槽（-0.1 mm），MuJoCo-Warp 上牌在放下時就低了 3 mm，放手後一路穿過 3 mm 的底板，停在 -20.9 mm。所以原因不在資產或 Isaac Lab 的設定。
+- 只有夾爪也接觸牌時才會發生。單獨把牌靜置在墊子上或凹槽裡，即使給 -0.1 或 -0.3 m/s 的向下初速，也穩穩停住。
+- 牌下沉時，支撐面的約束力只有 0.02 到 0.03 N，小於牌重 0.137 N；接觸法向量朝上，穿透 1.3 到 4.6 mm。
+- 已排除、都沒有改變結果的：Isaac Lab 的 shape gap 0.01 改成 0；約束列溢位（最多 132，上限 300）；求解器沒收斂（500 次迭代，以及 tolerance 1e-10、1000 次）；kinematic 托盤的 armature（改成 50 kg 的動態托盤，牌照樣穿過）；夾爪的 condim 6；box 對 box 只有單點接觸（`enable_multiccd`）。pyramidal cone 加 `impratio` 1 讓立牌和牌架任務部分改善，托盤仍是 0。
+- 當時的版本：Newton 1.6.0、warp-lang 1.17.0、mujoco 與 mujoco-warp 3.12.0。

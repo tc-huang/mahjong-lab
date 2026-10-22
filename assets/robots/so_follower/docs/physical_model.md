@@ -12,8 +12,8 @@ center of mass and inertia from the meshes drawn on it, in place of
 the inertia below:
 
 - each printed part at 50 % of 1240 kg/m³: the owner prints the arm at
-  50 % infill in Bambu Lab PLA Basic, whose density is cited in the light
-  box's [placement trays](../../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack.md#placement-trays);
+  50 % infill in Bambu Lab PLA Basic, whose density is cited in the
+  [placement trays](../../../objects/tray/README.md);
 - each STS3215 as 55 g, the owner's figure, spread evenly through its mesh;
 - the webcam as its weighed 18 g, a uniform box (see [Webcam](../docs/wrist_camera.md#webcam)).
 
@@ -73,11 +73,9 @@ Newton 1.6.0. `SolverMuJoCo` rewrites each body's inertial frame after MuJoCo
 compiles it, while MuJoCo keeps its collision BVH in the compiled frame. On
 `gripper` the two frames came out 180° apart, the BVH no longer bounded the
 fixed jaw, and MuJoCo's midphase dropped the jaw's contacts with the tile.
-`Sim` in `archive/v0/src/env/lightbox/newton/scene.py` now runs MuJoCo with its midphase
-disabled; how this was found is in the
-[note](../../../../archive/v0/src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md).
-With it, in `archive/v0/scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes
-each at seed 0, these inertias and `so101.usda`'s score alike: ReachSingle,
+v0's Newton scene ran MuJoCo with its midphase disabled from then on; v1's
+Isaac Lab scene does not disable it. With it, in v0's Newton benchmark of
+its tasks, 20 episodes each at seed 0, these inertias and `so101.usda`'s score alike: ReachSingle,
 ReachFixed, ReachRandom, TrayRound and TrayRect 20/20 with either, Stand
 12/20 against 10/20, RackOne 5/20 against 6/20, and RackTwo 0/20.
 
@@ -106,8 +104,8 @@ the build script; error_gain 0.166 and max_pwm 0.97 are `STS3215Actuator`'s
 constants in `bam/feetech/actuator.py` at the same commit. `newton:damping`
 gets the damping per degree, as the converter wrote it; the other `newton:`
 joint attributes get the same numbers as the `mjc:` ones.
-`archive/v0/src/env/lightbox/isaaclab/env_cfg.py` uses the same numbers for Isaac Lab's PD
-drives.
+`src/env/mahjong/assets/so101.py` gives Isaac Lab's PD drives the same
+numbers, read from the arm's USD.
 
 ### Mapping m1 onto MuJoCo
 
@@ -133,9 +131,10 @@ out of the forcerange. Its damping, armature and frictionloss agree.
 
 Two parts of m1 have no MuJoCo counterpart. The firmware moves an internal
 goal toward the commanded one at most at max_velocity, and the command takes
-command_delay to arrive. `Sim` in `archive/v0/src/env/lightbox/newton/scene.py` applies
+command_delay to arrive. v0's Newton scene applied
 both from `customData["servo"]`: the rate limit at every substep, and the
-delay rounded to whole substeps, one at 240 Hz. m1's q_offset is the encoder
+delay rounded to whole substeps, one at 240 Hz. v1's Isaac Lab drives model
+neither (`src/env/mahjong/assets/so101.py`). m1's q_offset is the encoder
 offset of the fitted servo and is left out.
 
 ### Why these
@@ -185,7 +184,7 @@ offset of the fitted servo and is left out.
 ### Effect
 
 Measured on 2026-10-03 in the `isaaclab3-newton-cpu:c9f9e22` image, with
-`archive/v0/src/env/lightbox/newton/scene.py`'s scene and the masses in
+v0's Newton scene and the masses in
 [Masses](#masses). Newton's MuJoCo model gets every value above. With the
 zero pose as its goal for 2 s, `shoulder_lift` sags 1.77°, `elbow_flex`
 1.45° and `wrist_flex` 0.32°, and the arm's bodies move up to 14.5 mm: the
@@ -195,13 +194,15 @@ ends up.
 
 The scripted policies plan the joint positions they want and send goals that
 make up for the difference, as a policy on the real arm can:
-`ServoFeedforward` in `scene.py` adds to each goal the model's gravity torque
+v0's `ServoFeedforward` adds to each goal the model's gravity torque
 and the back-EMF damping times the planned velocity, over kp. With it the arm
-holds the zero pose to 0.08 mm, under the 2 mm limit of `env.lightbox.newton.scene
---headless`, and tracks moving goals to about 1° a joint. What it cannot know
+holds the zero pose to 0.08 mm, under the 2 mm limit of v0's headless
+scene check, and tracks moving goals to about 1° a joint. What it cannot know
 is the sign of the friction, up to 0.2 N m over kp, about 0.6° a joint, or the
-contact loads; the policies leave margin for those (see
-`archive/v0/assets/scenes/lightbox/README.md`).
+contact loads; the policies leave margin for those. v1's scripted policies
+use its successor, `src/env/mahjong/scripted/feedforward.py`, which adds the
+planned move's inverse dynamics and, on Newton, the friction in the
+direction each joint last moved.
 
 For comparison, Menagerie's kp 998.22 holds the zero pose to 0.33 mm with the
 pose itself as the goal, which no STS3215 at P 16 does (measured on
@@ -276,8 +277,8 @@ did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
 `wrist_roll` −153°, and those in `dataset/sim_raw/sequence` `elbow_flex`
 96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
 
-The stand-up in `archive/v0/src/env/lightbox/newton/stand_tile.py`, which the rack
-tasks share, now keeps to these ranges: once the tile is let go, the gripper
+v0's stand-up, which its rack tasks share and v1's
+`src/env/mahjong/scripted/stand_policy.py` adapts, now keeps to these ranges: once the tile is let go, the gripper
 no longer backs out toward the arm, which took `elbow_flex` past 85° and
 knocked the tile over, and it turns the arm to its zero pose before the ready
 pose, which kept the fingers from sweeping the standing tile down. With that,
@@ -291,8 +292,8 @@ The jaws' colliders, and the wrist mount's four box colliders, bind
 `so101.usda`'s `/so101/Physics/PhysicsMaterial_1`. `JAW_FRICTION` in
 `build_so_follower.py` sets it to the values below, taken from `PLA_FRICTION`
 in `scripts/lightbox/build_trays.py`, which the printed trays and the rack
-use too (see the light box's
-[Simulator notes](../../../../archive/v0/assets/scenes/lightbox/README.md#simulator-notes)):
+use too (see
+[Friction in the simulators](../../../objects/mahjong/README.md#friction-in-the-simulators)):
 
 | Attribute                           | Value | Read by                                            |
 | ----------------------------------- | ----- | -------------------------------------------------- |
@@ -335,7 +336,7 @@ friction. Newton, seed 0, the jaw material overridden on the session layer:
 
 Stand and RackOne move within their usual spread, which the
 [joint ranges](#joint-ranges) set.
-In `archive/v0/scripts/newton/benchmark_newton_tasks.sh`'s tasks, 20 episodes each at
+In v0's Newton benchmark of its tasks, 20 episodes each at
 seed 0, with these values on the jaws, the trays and the rack: ReachSingle,
 ReachFixed, ReachRandom, TrayRound and TrayRect 20/20, Stand 15/20, RackOne
 3/20 and RackTwo 0/20.

@@ -125,15 +125,35 @@ one and has no groove detail, so it cannot model contact from a tiny probe
 reaching into a groove.
 
 The mass is 20 g, weighed on a real tile. Static friction 0.5, dynamic
-friction 0.4 and restitution 0 are provisional, not measured. In the light
-box they apply against another tile and, combined with a simulator default,
-against the foam pad; the jaws, the trays and the rack set their own
-(see the light box's
-[Simulator notes](../../../archive/v0/assets/scenes/lightbox/README.md#simulator-notes)). The simulator
+friction 0.4 and restitution 0 are provisional, not measured, and v1's
+scene does not use them; see [Friction in the simulators](#friction-in-the-simulators). The simulator
 computes the center of mass and inertia from the collision shape and total
 mass, which amounts to assuming uniform density. The PhysX contact offset is
 0.2 mm and the rest offset 0; grasping and stacking still need to be verified in
 the target simulator.
+
+## Friction in the simulators
+
+Of two touching shapes, Newton's MuJoCo solver takes the friction of the one
+with the higher MuJoCo `priority`, or the larger of the two at equal
+priority; PhysX averages the two materials unless a material asks for
+another combine mode. The assets carry these:
+
+| Shape                          | Static / dynamic | Set by                                                                                                                                                                                                                           |
+| ------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a tile                         | 0.5 / 0.4        | this set, provisional                                                                                                                                                                                                            |
+| the jaws and the wrist mount   | 0.25 / 0.2       | `JAW_FRICTION` in `assets/robots/so_follower/build_so_follower.py`, published dry PLA friction; see [Jaw friction](../../robots/so_follower/docs/physical_model.md#jaw-friction)                                                 |
+| the trays and the rack         | 0.25 / 0.2       | `PLA_FRICTION` in `scripts/lightbox/build_trays.py`, which `bind_pla_physics` binds with MuJoCo `priority` 1 and PhysX's `min` combine mode, as the jaws have them; without these the tile's own friction, the larger, would win |
+| the foam pad and the light box | none             | the simulator's default                                                                                                                                                                                                          |
+
+v1's scene drops all of them: `scripts/mahjong/scene/` writes the arm, the
+tiles and the tray without their materials, since none was measured, so
+every contact there takes the simulator's default, 0.5 in PhysX and μ = 1.0
+in Newton's MuJoCo-Warp (`src/env/mahjong/docs/design.md`, "Friction of
+tiles and jaws"). The two disagree and neither has a basis. The pad is the
+contact to measure first, with pair B of the tilt test in
+[experiments/friction](../../../experiments/friction/README.md), which needs
+no printed props.
 
 ## Loading in Isaac Lab
 

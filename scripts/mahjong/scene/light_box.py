@@ -3,7 +3,7 @@
 Modeled on NVIDIA's Sim-to-Real-SO-101-Workshop scene. The frame has its
 origin under the center of the box's base board, +z up, +x from the open
 front toward the back wall, and the box's long side along y. Where each value
-comes from: src/env/mahjong/README_zh_hant.md, "參數來源".
+comes from: src/env/mahjong/docs/design.md, "Parameter sources".
 """
 
 import itertools
