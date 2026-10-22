@@ -6,6 +6,9 @@ on 0 to 100 across its joint range. The simulator's zero pose need not match
 the real arm's calibrated zero, which is the middle of each joint's range.
 
 The dataset is only written to disk; nothing is pushed to the Hub.
+
+scripts/real/rollout_sim_lens.py imports this in its own PEP 723
+environment, so keep its imports to what that header installs.
 """
 
 import argparse

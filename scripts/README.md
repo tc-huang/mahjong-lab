@@ -2,8 +2,13 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-Standalone tools, run from the repository root. They share no imports with
-`src/`, and they run on different interpreters:
+Standalone tools, run from the repository root. They run on different
+interpreters, and only `real/rollout_sim_lens.py` imports from `src/`:
+`env.split_camera`, `data.sim_to_lerobot` and `env.mahjong.assets`, which
+must keep to what its header installs. `tests/test_script_pins.py` checks
+that the packages it and `pyproject.toml` both pin are at one version.
+
+The interpreters:
 
 - **uv**: files with a PEP 723 header (`# /// script`), as
   `uv run scripts/<folder>/<name>.py`, Python 3.13. uv installs what the header

@@ -1,4 +1,8 @@
-"""The v1 scene's assets, which scripts/mahjong/build_scene.py writes."""
+"""The v1 scene's assets, which scripts/mahjong/build_scene.py writes.
+
+scripts/real/rollout_sim_lens.py imports this in its own PEP 723
+environment, so keep its imports to what that header installs.
+"""
 
 from env.paths import ROOT
 

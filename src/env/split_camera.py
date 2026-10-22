@@ -28,6 +28,9 @@ first, and its config the new image key, after the source's, so pi0.5
 reads it. Rerunning it changes
 nothing more. lerobot-eval and the training wrapper import this module, so
 LeRobot finds the step by its registry name when it loads a checkpoint.
+
+scripts/real/rollout_sim_lens.py imports this in its own PEP 723
+environment, so keep its imports to what that header installs.
 """
 
 import json

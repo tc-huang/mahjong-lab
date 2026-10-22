@@ -2,8 +2,9 @@
 
 [English](README.md) | 繁體中文
 
-獨立工具，一律在 repository 根目錄執行。它們不和 `src/` 共用任何 import，
-而且各自使用不同的 interpreter：
+獨立工具，一律在 repository 根目錄執行，各自使用不同的 interpreter。只有 `real/rollout_sim_lens.py` 會從 `src/` import：`env.split_camera`、`data.sim_to_lerobot` 和 `env.mahjong.assets`，這幾個模組只能用到它 header 裡會安裝的套件。`tests/test_script_pins.py` 會檢查它和 `pyproject.toml` 都鎖定的套件版本一致。
+
+interpreter 有這幾種：
 
 - **uv**：有 PEP 723 標頭（`# /// script`）的檔案，以
   `uv run scripts/<資料夾>/<name>.py` 執行，Python 3.13。uv 會安裝標頭列出的套件。
