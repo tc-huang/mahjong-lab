@@ -179,7 +179,7 @@ def test_the_split_images_join_the_datasets_inputs(train_amp, tmp_path):
     from lerobot.configs.types import FeatureType
     from lerobot.policies.pi05.configuration_pi05 import PI05Config
 
-    from env.split_camera import NAME, SplitCameraProcessorStep
+    from models.split_camera import NAME, SplitCameraProcessorStep
 
     step = SplitCameraProcessorStep(padded=["observation.images.gripper_cam"])
     path = checkpoint(

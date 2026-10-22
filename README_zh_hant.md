@@ -79,7 +79,7 @@ v1 的資料集沒有 `side_cam`，所以要加 `CROP_SIDE_CAM=0`。雲端 task�
 | `scripts/train_lerobot.sh`                                            | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
 | `scripts/lerobot_train_amp.py`                                        | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
 | `scripts/robomimic_reach.sh`、`third_party/lerobot-policy-robomimic/` | 以 LeRobot plugin 形式提供的 robomimic policy，在 v1 reach 資料集上訓練與評估   |
-| `src/env/split_camera.py`                                             | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
+| `src/models/split_camera.py`                                          | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py`             | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
 | `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`             | SkyPilot 上的訓練 task                                                          |
 | `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py`            | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
@@ -146,7 +146,7 @@ uv run scripts/real/rollout_sim_lens.py \
 | `scripts/real/calibrate_camera.py`、`compare_camera.py`、`locate_front_cam.py`        | webcam 內參；把即時畫面疊在模擬畫面上；量出 `front_cam` 的位置     |
 | `scripts/real/touch_pad.py`、`hold_pose.py`                                           | 手臂相對墊子的位置；讓手臂停在資料集某一幀的狀態                   |
 | `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
-| `src/env/split_camera.py`、`src/data/sim_to_lerobot.py`、`src/env/mahjong/assets/`    | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
+| `src/models/split_camera.py`、`src/data/sim_to_lerobot.py`、`src/env/mahjong/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
 
 ## 搬移以前的 branch

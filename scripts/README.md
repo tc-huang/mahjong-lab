@@ -4,7 +4,7 @@ English | [繁體中文](README_zh_hant.md)
 
 Standalone tools, run from the repository root. They run on different
 interpreters, and only `real/rollout_sim_lens.py` imports from `src/`:
-`env.split_camera`, `data.sim_to_lerobot` and `env.mahjong.assets`, which
+`models.split_camera`, `data.sim_to_lerobot` and `env.mahjong.assets`, which
 must keep to what its header installs. `tests/test_script_pins.py` checks
 that the packages it and `pyproject.toml` both pin are at one version.
 

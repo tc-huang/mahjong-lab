@@ -56,7 +56,7 @@ from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.import_utils import register_third_party_plugins
 
 # Also registers the preprocessor step a checkpoint may name.
-from env import split_camera
+from models import split_camera
 
 
 def dropping_sampler(dropped: set[int]) -> type[EpisodeAwareSampler]:

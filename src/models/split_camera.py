@@ -20,7 +20,7 @@ distortion and centered on black, but with antialiasing; untested offline,
 as only front_cam was. An image already `size` passes pi0.5's own resize
 untouched. Other images are left as they are.
 
-    python -m env.split_camera <pretrained_model dir>
+    python -m models.split_camera <pretrained_model dir>
 
 edits a checkpoint in place: its policy preprocessor gains the step
 (SPLITS, front_cam's two halves, and gripper_cam in PADDED) right after its

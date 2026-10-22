@@ -31,8 +31,8 @@ from lerobot.processor.pipeline import (
 from lerobot.utils.constants import ACTION, OBS_IMAGES, OBS_STATE
 
 from data.sim_to_lerobot import from_lerobot_units, to_lerobot_units
-from env import split_camera  # noqa: F401  (registers its step)
 from env.remote.client import RemoteVectorEnv
+from models import split_camera  # noqa: F401  (registers its step)
 
 JOINTS = 6
 

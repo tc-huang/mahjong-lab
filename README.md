@@ -107,7 +107,7 @@ Files:
 | `scripts/train_lerobot.sh`                                            | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
 | `scripts/lerobot_train_amp.py`                                        | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
 | `scripts/robomimic_reach.sh`, `third_party/lerobot-policy-robomimic/` | robomimic's policies as a LeRobot plugin, trained and evaluated on a v1 reach dataset         |
-| `src/env/split_camera.py`                                             | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
+| `src/models/split_camera.py`                                          | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py`             | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
 | `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml`             | the training tasks on SkyPilot                                                                |
 | `cloud/vast/vast_train.py`, `cloud/runpod/runpod_train.py`            | the same tasks on vast.ai and RunPod                                                          |
@@ -191,7 +191,7 @@ Files:
 | `scripts/real/calibrate_camera.py`, `compare_camera.py`, `locate_front_cam.py`        | a webcam's intrinsics; the live frame over the simulated one; where `front_cam` stands |
 | `scripts/real/touch_pad.py`, `hold_pose.py`                                           | where the arm stands against the pad; the arm held at a dataset frame's state          |
 | `scripts/real/rollout_sim_lens.py`                                                    | the rollout                                                                            |
-| `src/env/split_camera.py`, `src/data/sim_to_lerobot.py`, `src/env/mahjong/assets/`    | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
+| `src/models/split_camera.py`, `src/data/sim_to_lerobot.py`, `src/env/mahjong/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | the calibration, camera and first rollout records (Traditional Chinese only)           |
 
 ## Branches from before the move
