@@ -6,7 +6,7 @@ SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 Le
 
 ## 安裝
 
-LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[依賴衝突](../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以專案用兩個 Python 環境：
+LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[為什麼要兩個環境](#為什麼要兩個環境)），所以專案用兩個 Python 環境：
 
 | 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                                     |
 | -------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,6 +22,17 @@ docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu
 ```
 
 在 Isaac Lab 的環境裡只安裝這個專案的 `env` 套件，做法見 [src/env/mahjong](src/env/mahjong/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 repository 根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
+
+### 為什麼要兩個環境
+
+LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 和 `numpy` 限制在 Isaac Lab 所附版本以下。
+
+| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`c9f9e22`） |
+| ------- | -------------------- | --------------------------------- |
+| `torch` | `>=2.7,<2.12.0`      | 2.12.0                            |
+| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                             |
+
+用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/env/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
 ## 資料蒐集
 
@@ -112,6 +123,18 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 | `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                            |
 | `src/*_probe.py`                                                                     | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
 | `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |
+
+## 硬體
+
+| 項目     | 內容                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| 機械手臂 | SO-100，leader 和 follower 各一支，都是 12 V 版本，伺服馬達保留減速齒輪。在 SO-101 推出之前就買了，所以用的是 SO-100 |
+| 相機     | 夾爪上一台 Vinmooog 1080p webcam，燈箱裡一台 Logitech C920                                                           |
+| 燈箱     | 用白色 PP 板自製、前方開口，頂部一支 Ulanzi 燈管                                                                     |
+| 工作區   | A4 黑色泡棉墊，以及自己設計的托盤和牌架                                                                              |
+| 3D 列印  | Bambu Lab A1，標準 PLA，印托盤、牌架和相機支架                                                                       |
+
+模擬用的是 SO-101，和實體 SO-100 的落差還沒量過。
 
 ## 實機 rollout
 

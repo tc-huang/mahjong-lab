@@ -6,7 +6,7 @@ The scripted policy records demonstration data, one LeRobot dataset per N.
 LeRobot 0.6.1 requires `torch<2.12.0` and `numpy<2.3.0`, while Isaac Lab's
 environment has torch 2.12.0 and numpy 2.5.1, so they cannot share an
 environment (see the
-[dependency conflict](../../../../../README.md#lerobot-and-isaac-lab-dependency-conflict)),
+[dependency conflict](../../../../README.md#why-two-environments)),
 and recording takes two steps: Isaac Lab's recorder writes HDF5, and the
 repository's uv environment converts it to LeRobot with
 `src/data/isaaclab_to_lerobot.py`.

@@ -11,7 +11,7 @@ results; everything they came from is in this directory.
 
 The project needs two Python environments, as LeRobot 0.6.1 and Isaac Lab
 want different torch and numpy (see
-[the dependency conflict](../README.md#lerobot-and-isaac-lab-dependency-conflict)):
+[Why two environments](#why-two-environments)):
 
 | Environment                 | For                                                                 | Where                                                                                                                                                                                                            |
 | --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,6 +34,25 @@ directory, since it reads the nearest `pyproject.toml`; from the repository
 root it lists every task Isaac Lab has, and `--keyword Mahjong` narrows them.
 Cloud GPUs need the one-time setup in
 [cloud/skypilot](cloud/skypilot/README.md#one-time-setup).
+
+### Why two environments
+
+LeRobot and Isaac Lab cannot be installed into the same Python environment:
+LeRobot pins `torch` and `numpy` below the versions Isaac Lab ships with.
+
+| Package | LeRobot 0.6.1 requires | Isaac Lab venv (`c9f9e22`) |
+| ------- | ---------------------- | -------------------------- |
+| `torch` | `>=2.7,<2.12.0`        | 2.12.0                     |
+| `numpy` | `>=2.0.0,<2.3.0`       | 2.5.1                      |
+
+Installing LeRobot with `--no-deps` might run, but untested, so a wrong
+result could look like a policy that is just bad. The project therefore
+keeps two environments and never imports one from the other: Isaac Lab's
+runs the tasks, scripted policies and recording, and this uv project runs
+LeRobot's dataset conversion and training. They pass files (recorded
+episodes as HDF5), and for evaluation the task runs as a server in Isaac
+Lab's environment while `lerobot-eval` drives it from this project through
+`src/env/remote/`, sending tensors as safetensors over WebSocket.
 
 ## Data collection
 
@@ -146,6 +165,19 @@ Files:
 | `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                             |
 | `src/*_probe.py`                                                                     | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
 | `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |
+
+## Hardware
+
+| Item        | Details                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arms        | SO-100, one leader and one follower, both the 12 V version, with the servos' reduction gears left in. I bought them before the SO-101 came out, hence the SO-100 |
+| Cameras     | a Vinmooog 1080p webcam on the gripper, and a Logitech C920 in the light box                                                                                     |
+| Light box   | homemade from white PP boards, open at the front, with an Ulanzi tube light on top                                                                               |
+| Workspace   | an A4 black foam pad, plus trays and a rack I designed                                                                                                           |
+| 3D printing | a Bambu Lab A1 with standard PLA, for the trays, the rack and the camera mount                                                                                   |
+
+The simulation models an SO-101; how far the real SO-100 differs is not yet
+measured.
 
 ## Real-robot rollout
 
