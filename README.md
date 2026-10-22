@@ -47,10 +47,10 @@ The project needs two Python environments, as LeRobot 0.6.1 and Isaac Lab
 want different torch and numpy (see
 [the dependency conflict](../README.md#lerobot-and-isaac-lab-dependency-conflict)):
 
-| Environment                 | For                                                                 | Where                                                                                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| this directory's uv project | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                                                                                                                                            |
-| Isaac Lab                   | the tasks, recording, the evaluation server                         | locally the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md); on a cloud GPU, [`cloud/skypilot`](cloud/skypilot/README.md#the-isaac-lab-cluster) |
+| Environment                 | For                                                                 | Where                                                                                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| this directory's uv project | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                                                                                                                                                                        |
+| Isaac Lab                   | the tasks, recording, the evaluation server                         | a cloud GPU with Isaac Sim, [`cloud/skypilot`](cloud/skypilot/README.md#the-isaac-lab-cluster); locally, for the tests, the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md) |
 
 ```sh
 git submodule update --init                             # third_party/, if cloned without --recurse-submodules
@@ -72,23 +72,19 @@ Cloud GPUs need the one-time setup in
 
 ## Data collection
 
-The tasks' scripted policies record the demonstrations. Isaac Lab's
-recorder writes HDF5, and the uv environment converts it to a LeRobot
-dataset. Reach records on the CPU (Newton); the tray task only on PhysX,
-with a GPU, as tiles sink through the tray on MuJoCo-Warp
-([tray task](src/env/mahjong/docs/tray.md#tray-limitations)).
+The tasks' scripted policies record the demonstrations, on PhysX with a
+GPU, as every dataset so far was. Isaac Lab's recorder writes HDF5 in
+chunks, and with `--root` the uv environment converts each to a LeRobot
+dataset while the next one records.
 
 ```sh
-# In Isaac Lab's environment: one reach episode with one tile, as HDF5
-python -m env.mahjong.tools.record --num-tiles 1 --episodes 1 --envs 1 --chunk 1 --out <dir>
-# In the uv environment: to a LeRobot dataset
-PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot <dir>/reach01/seed0.hdf5 \
-  --repo-id local/<name> --root dataset/<name>
-
-# On a GPU, converted as it records, with the start offset and hover perturbations
+# Reach, 7 tiles of the twos faces, with the start offset and hover perturbations
 python -m env.mahjong.tools.record --num-tiles 7 --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
   --physics isaacsim_physx --device cuda:0
+# The tray task, Tray7TwosFaces
+python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
 The options, the public datasets and what recording costs are in

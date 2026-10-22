@@ -37,10 +37,10 @@ courses 共用的 Isaac Lab 映像檔，以及 RunPod 上的 Isaac Lab task，�
 
 LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[依賴衝突](../README_zh_hant.md#lerobot-與-isaac-lab-的依賴衝突)），所以專案用兩個 Python 環境：
 
-| 環境                 | 用途                                                | 在哪裡                                                                                                                                                                               |
-| -------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 這個資料夾的 uv 專案 | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                                                                                                                                            |
-| Isaac Lab            | 任務、錄製、評估用的 server                         | 本機用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image；雲端 GPU 見 [`cloud/skypilot`](cloud/skypilot/README_zh_hant.md#isaac-lab-叢集) |
+| 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                                     |
+| -------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 這個資料夾的 uv 專案 | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                                                                                                                                                                  |
+| Isaac Lab            | 任務、錄製、評估用的 server                         | 有 Isaac Sim 的雲端 GPU，見 [`cloud/skypilot`](cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)；本機跑測試用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image |
 
 ```sh
 git submodule update --init                             # third_party/，clone 時沒加 --recurse-submodules 才需要
@@ -55,19 +55,16 @@ docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu
 
 ## 資料蒐集
 
-示範資料由任務的 scripted policy 錄製：Isaac Lab 的 recorder 寫出 HDF5，再由 uv 環境轉成 LeRobot 資料集。Reach 可以在 CPU（Newton）上錄；托盤任務只能在 PhysX、也就是要有 GPU，因為在 MuJoCo-Warp 上牌會穿過托盤（[托盤任務](src/env/mahjong/docs/tray_zh_hant.md#托盤的限制)）。
+示範資料由任務的 scripted policy 在 GPU 上用 PhysX 錄製，目前所有的資料集都是這樣錄的。Isaac Lab 的 recorder 分批寫出 HDF5；加上 `--root` 時，uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。
 
 ```sh
-# 在 Isaac Lab 的環境：錄一個只有一張牌的 reach 回合，存成 HDF5
-python -m env.mahjong.tools.record --num-tiles 1 --episodes 1 --envs 1 --chunk 1 --out <dir>
-# 在 uv 環境：轉成 LeRobot 資料集
-PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot <dir>/reach01/seed0.hdf5 \
-  --repo-id local/<name> --root dataset/<name>
-
-# 在 GPU 上邊錄邊轉，加上起始姿勢偏移與懸停擾動
+# Reach：twos 牌面的 7 張牌，加上起始姿勢偏移與懸停擾動
 python -m env.mahjong.tools.record --num-tiles 7 --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
   --physics isaacsim_physx --device cuda:0
+# 托盤任務，Tray7TwosFaces
+python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
 各選項、公開的資料集和錄製的成本見[錄製](src/env/mahjong/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
