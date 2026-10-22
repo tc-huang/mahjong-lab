@@ -7,7 +7,7 @@ src/env/mahjong/docs/tray.md, "Tray task".
 
 from dataclasses import dataclass
 
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, FACE_SETS
+from env.mahjong.tasks.common.spec import CONTROL_HZ, FACE_SETS
 
 
 @dataclass(frozen=True)

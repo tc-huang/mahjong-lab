@@ -41,9 +41,9 @@ from isaaclab.utils import configclass
 
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.faces import faces
+from env.mahjong.tasks.common.mdp.events import episode_term
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.mdp import episode_term
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

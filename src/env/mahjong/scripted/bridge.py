@@ -14,7 +14,7 @@ from isaaclab_newton.physics import NewtonCfg
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.layout import Layout
 from env.mahjong.scripted.reach_policy import ReachPolicy, policy_rng
-from env.mahjong.tasks.reach.mdp import episode_term
+from env.mahjong.tasks.common.mdp.events import episode_term
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv

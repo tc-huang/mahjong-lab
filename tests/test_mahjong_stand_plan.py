@@ -22,7 +22,7 @@ from env.mahjong.scripted.stand_policy import (
     StandPolicy,
     State,
 )
-from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.common.sampling import episode_rng
 from env.mahjong.tasks.stand.sampling import sampler
 from env.mahjong.tasks.stand.spec import stand_spec
 from env.mahjong.tools.check_stand_tile import simulate

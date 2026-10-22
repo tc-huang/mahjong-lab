@@ -4,7 +4,7 @@ Mahjong-Reach7TwosFaces-SO101-v1."""
 
 import gymnasium as gym
 
-from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
+from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
 
 
 def task_id(num_tiles: int, faces: str | None = None) -> str:

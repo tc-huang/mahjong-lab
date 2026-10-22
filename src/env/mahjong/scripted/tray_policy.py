@@ -110,7 +110,7 @@ from env.mahjong.scripted.reach_policy import (
     Goals,
 )
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 
 APPROACH_SPEED = 0.05
 """v0's [m/s]: the mean speed of a straight move near the tiles."""

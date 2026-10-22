@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
+from env.mahjong.tasks.common.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, make_env, outcome, session
 
 

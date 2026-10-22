@@ -8,7 +8,7 @@ in the stand grasp down beside the spot and takes it there again.
 from shapely.geometry import Polygon
 
 from env.mahjong.layout import GraspReach, Layout, Reach, StandSpot
-from env.mahjong.tasks.reach.sampling import Clearance, Sampler
+from env.mahjong.tasks.common.sampling import Clearance, Sampler
 from env.mahjong.tasks.stand.spec import StandSpec
 
 

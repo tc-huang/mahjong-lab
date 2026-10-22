@@ -10,7 +10,7 @@ from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCf
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from env.mahjong.layout import read_grasp, read_layout, read_stand
-from env.mahjong.tasks.reach.mdp.events import episode_term
+from env.mahjong.tasks.common.mdp.events import episode_term
 from env.mahjong.tasks.stand.spec import stand_spec
 from env.mahjong.tasks.stand.success import Spot, judge
 

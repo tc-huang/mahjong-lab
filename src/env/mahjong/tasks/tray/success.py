@@ -1,8 +1,8 @@
 """Whether a tray episode has succeeded or failed, one control step at a
 time, batched over environments.
 
-The tiles are those on the pad, the target first, as in the reach task's
-sampling.Episode. Every input is in the scene's frame, the environment's
+The tiles are those on the pad, the target first, as in
+common.sampling.Episode. Every input is in the scene's frame, the environment's
 origin taken off, as the layout's tray is. The tray stands where the layout
 puts it, square to the scene's axes, unless each environment's is given,
 tray_pos (envs, 3) and tray_rot (envs, 3, 3), as a moving tray's
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import torch
 
 from env.mahjong.layout import Tray, Vec3
-from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tasks.tray.spec import TraySpec
 
 POCKET_SLACK_M = 0.0005

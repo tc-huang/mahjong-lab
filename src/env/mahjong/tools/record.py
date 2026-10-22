@@ -75,7 +75,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from env.mahjong.layout import read_grasp, read_layout
-from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
+from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
 from env.mahjong.tasks.tray.sampling import target_radius as tray_target_radius

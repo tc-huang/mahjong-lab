@@ -5,8 +5,9 @@ import torch
 from scipy.spatial.transform import Rotation
 
 from env.mahjong.layout import read_layout
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tasks.reach.success import face_corners, judge, over_faces
+from env.mahjong.tasks.reach.success import judge, over_faces
 
 SPEC = ReachSpec(num_tiles=2)
 SIZE = read_layout().tile_size

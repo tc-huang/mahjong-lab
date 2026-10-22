@@ -55,7 +55,7 @@ import numpy as np
 import torch
 
 from env.mahjong.dagger import RULES, DemoWriter, Episode, Scene, rule
-from env.mahjong.tasks.reach.spec import FACE_SETS
+from env.mahjong.tasks.common.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, session, task_cfg
 from env.mahjong.tools.serve import (
     ATTRS,
@@ -412,7 +412,7 @@ def main() -> None:
             tray_turn_rad=math.radians(args.tray_turn_deg),
         )
         if args.settle_steps:
-            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+            from env.mahjong.tasks.common.spec import CONTROL_HZ
 
             cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:

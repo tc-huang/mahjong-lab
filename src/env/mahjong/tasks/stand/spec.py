@@ -9,7 +9,7 @@ src/env/mahjong/docs/stand.md, "Stand task".
 from dataclasses import dataclass
 
 from env.mahjong.layout import Vec2
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, FACE_SETS
+from env.mahjong.tasks.common.spec import CONTROL_HZ, FACE_SETS
 
 
 @dataclass(frozen=True)

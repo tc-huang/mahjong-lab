@@ -23,7 +23,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from env.mahjong.tasks.reach.spec import FACE_SETS
+from env.mahjong.tasks.common.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, outcome, session, task_cfg
 
 

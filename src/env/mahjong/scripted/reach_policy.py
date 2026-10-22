@@ -32,7 +32,7 @@ from env.mahjong.scripted.perturbation import (
     timeline,
 )
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 
 WAYPOINT_HEIGHT_M = (0.05, 0.10)
 """Over the face: ManiSkill PickCube's 5 cm to Isaac Lab's lift_cube_sm's

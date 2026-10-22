@@ -13,7 +13,7 @@ import numpy as np
 from shapely.geometry import Polygon
 
 from env.mahjong.layout import GraspReach, Layout, Reach
-from env.mahjong.tasks.reach.sampling import Clearance, Sampler, rectangle
+from env.mahjong.tasks.common.sampling import Clearance, Sampler, rectangle
 from env.mahjong.tasks.tray.spec import TraySpec
 
 

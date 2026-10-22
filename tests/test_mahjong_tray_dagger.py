@@ -29,7 +29,7 @@ def decoy(env, layout, env_id: int):
     import torch
     from isaaclab.utils.math import matrix_from_quat
 
-    from env.mahjong.tasks.reach.mdp import episode_term
+    from env.mahjong.tasks.common.mdp.events import episode_term
 
     data = env.scene["tiles"].data
     body = episode_term(env).on_pad[env_id, 1]

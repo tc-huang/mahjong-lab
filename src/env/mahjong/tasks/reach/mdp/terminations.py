@@ -9,10 +9,9 @@ from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCf
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from env.mahjong.layout import read_layout
+from env.mahjong.tasks.common.mdp.events import episode_term
 from env.mahjong.tasks.reach.spec import reach_spec
 from env.mahjong.tasks.reach.success import judge
-
-from .events import episode_term
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -27,7 +26,7 @@ class reach_outcome(ManagerTermBase):
 
     Each outcome's term counts its own dwell; judge gives each the same
     inputs, so the counts agree. Success needs its dwell to lie wholly at or
-    after the episode's judged_from step (events.lay_out).
+    after the episode's judged_from step (common.mdp.events.lay_out).
     """
 
     def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):

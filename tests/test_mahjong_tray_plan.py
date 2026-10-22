@@ -17,7 +17,7 @@ from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN, PICK_HOVER
 from env.mahjong.scripted.kinematics import IK_TOLERANCE, ROTATION_TOLERANCE
 from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.tray_policy import POCKET_RELEASE, TrayPolicy
-from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.common.sampling import episode_rng
 from env.mahjong.tasks.tray.sampling import sampler
 from env.mahjong.tasks.tray.spec import tray_spec
 

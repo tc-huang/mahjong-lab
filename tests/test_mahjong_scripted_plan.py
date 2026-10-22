@@ -12,7 +12,7 @@ from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import read_layout, read_reach
 from env.mahjong.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
 from env.mahjong.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
+from env.mahjong.tasks.common.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import ReachSpec
 
 EPISODES = 8

@@ -45,7 +45,7 @@ import numpy as np
 import torch
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.tray.config.so101 import TASKS, task_id
 from env.mahjong.tasks.tray.spec import tray_spec
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
@@ -224,7 +224,7 @@ def decoy_state(env, layout):
     (envs, decoys, 2), the target as it is now."""
     from isaaclab.utils.math import matrix_from_quat
 
-    from env.mahjong.tasks.reach.success import face_corners
+    from env.mahjong.tasks.common.success import face_corners
 
     lay_out = env.event_manager.get_term_cfg("lay_out").func
     tiles = env.scene["tiles"].data

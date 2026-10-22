@@ -1,4 +1,4 @@
-"""What the reach task tells the policy beyond the arm and the cameras."""
+"""What every mahjong task tells the policy beyond the arm and the cameras."""
 
 from __future__ import annotations
 

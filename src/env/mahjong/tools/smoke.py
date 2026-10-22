@@ -27,8 +27,8 @@ from isaaclab.utils.math import matrix_from_quat
 
 from env.mahjong.layout import read_layout
 from env.mahjong.scene_cfg import PhysicsCfg
-from env.mahjong.tasks.reach.spec import MAX_TILES
-from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tasks.common.spec import MAX_TILES
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tools.runtime import (
     PHYSICS,
     SolverUse,

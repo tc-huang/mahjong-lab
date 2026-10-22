@@ -18,7 +18,7 @@ from env.mahjong.scripted.bridge import coulomb, joint_positions
 from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.rollout import Step
 from env.mahjong.scripted.tray_policy import TrayPolicy
-from env.mahjong.tasks.reach.mdp import episode_term
+from env.mahjong.tasks.common.mdp.events import episode_term
 from env.mahjong.tasks.tray.pose import tray_poses
 
 if TYPE_CHECKING:

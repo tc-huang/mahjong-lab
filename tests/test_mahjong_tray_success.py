@@ -4,7 +4,7 @@ import torch
 from scipy.spatial.transform import Rotation
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tasks.tray.spec import TraySpec
 from env.mahjong.tasks.tray.success import judge, seated
 

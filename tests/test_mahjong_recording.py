@@ -18,8 +18,8 @@ from env.mahjong.recording import describe_files, record_plans, recorder_cfg
 from env.mahjong.scripted.bridge import make_policy
 from env.mahjong.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
 from env.mahjong.scripted.rollout import rollout
+from env.mahjong.tasks.common.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tools.runtime import reach_cfg
 

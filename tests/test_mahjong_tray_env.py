@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.common.sampling import episode_rng
 from env.mahjong.tasks.tray.instruction import instruction
 from env.mahjong.tasks.tray.sampling import sampler
 from env.mahjong.tasks.tray.spec import tray_spec

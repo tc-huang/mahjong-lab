@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.stand.config.so101 import TASKS, task_id
 from env.mahjong.tasks.stand.spec import stand_spec
 from env.mahjong.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
@@ -50,7 +50,7 @@ def stance(env, layout, spot: np.ndarray) -> np.ndarray:
     [m], (envs, 4)."""
     from isaaclab.utils.math import matrix_from_quat
 
-    from env.mahjong.tasks.reach.mdp import episode_term
+    from env.mahjong.tasks.common.mdp.events import episode_term
 
     tiles = env.scene["tiles"].data
     body = episode_term(env).on_pad[:, 0]

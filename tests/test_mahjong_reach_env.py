@@ -11,8 +11,8 @@ import torch
 from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.faces import index
 from env.mahjong.layout import read_layout, read_reach
+from env.mahjong.tasks.common.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tools.runtime import make_env
 

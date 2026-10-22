@@ -1,4 +1,4 @@
-"""The tray task's reset: the reach task's, laying the tiles out with room
+"""The tray task's reset: common.mdp's, laying the tiles out with room
 kept around the target and naming it in the tray task's words; and, for
 domain randomization, front_cam moved off where the scene puts it."""
 
@@ -11,8 +11,8 @@ import torch
 from isaaclab.managers import EventTermCfg, ManagerTermBase
 
 from env.mahjong.layout import read_grasp, read_reach
-from env.mahjong.tasks.reach.mdp import events as reach
-from env.mahjong.tasks.reach.sampling import Sampler
+from env.mahjong.tasks.common.mdp import events as common
+from env.mahjong.tasks.common.sampling import Sampler
 from env.mahjong.tasks.tray.instruction import instruction
 from env.mahjong.tasks.tray.sampling import sampler
 from env.mahjong.tasks.tray.spec import TraySpec, tray_spec
@@ -21,8 +21,8 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
-class lay_out(reach.lay_out):
-    def make_spec(self, env: ManagerBasedRLEnv) -> TraySpec:  # type: ignore[override]
+class lay_out(common.lay_out):
+    def make_spec(self, env: ManagerBasedRLEnv) -> TraySpec:
         spec = tray_spec(env.cfg.num_tiles, env.cfg.faces)
         if env.cfg.target_radius_m is not None:
             spec = replace(spec, target_radius_m=env.cfg.target_radius_m)

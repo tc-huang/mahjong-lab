@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from env.mahjong.tasks.reach.spec import FACE_SETS
+from env.mahjong.tasks.common.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, reach_cfg, session
 
 
@@ -49,7 +49,7 @@ def main() -> None:
 
         from env.mahjong.faces import index
         from env.mahjong.layout import read_layout
-        from env.mahjong.tasks.reach.mdp.events import episode_term
+        from env.mahjong.tasks.common.mdp.events import episode_term
 
         cfg = reach_cfg(
             args.num_tiles,

@@ -15,7 +15,7 @@ from env.mahjong.scripted.reach_policy import policy_rng
 from env.mahjong.scripted.takeover import TakeoverPolicy
 from env.mahjong.scripted.trajectory import held_direction
 from env.mahjong.scripted.tray_policy import TrayPolicy
-from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.common.sampling import episode_rng
 from env.mahjong.tasks.tray.sampling import sampler
 from env.mahjong.tasks.tray.spec import tray_spec
 

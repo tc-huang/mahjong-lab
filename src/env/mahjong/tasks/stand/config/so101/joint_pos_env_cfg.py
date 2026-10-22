@@ -3,7 +3,7 @@ targets, as the reach task's: a config class per registered task."""
 
 from isaaclab.utils import configclass
 
-from env.mahjong.tasks.reach.config.so101.joint_pos_env_cfg import ActionsCfg
+from env.mahjong.tasks.common.so101 import ActionsCfg
 from env.mahjong.tasks.stand.config.so101 import TASKS, cfg_name
 from env.mahjong.tasks.stand.stand_env_cfg import StandEnvCfg
 

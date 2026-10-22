@@ -6,63 +6,14 @@ from dataclasses import MISSING
 
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.managers import EventTermCfg as EventTerm
-from isaaclab.managers import ObservationGroupCfg as ObsGroup
-from isaaclab.managers import ObservationTermCfg as ObsTerm
-from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
 
-from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
+from env.mahjong.tasks.common.env_cfg import ObservationsCfg, RewardsCfg
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.reach import mdp
-from env.mahjong.tasks.reach.spec import CONTROL_HZ, reach_spec
-
-
-@configclass
-class ObservationsCfg:
-    @configclass
-    class PolicyCfg(ObsGroup):
-        joint_pos = ObsTerm(
-            func=mdp.joint_pos,
-            params={
-                "asset_cfg": SceneEntityCfg(
-                    "robot", joint_names=list(SO101_JOINTS), preserve_order=True
-                )
-            },
-        )
-
-        def __post_init__(self):
-            self.enable_corruption = False
-            self.concatenate_terms = True
-
-    @configclass
-    class ImagesCfg(ObsGroup):
-        """RGB as the cameras give it, as LeRobot records it."""
-
-        front_cam = ObsTerm(
-            func=mdp.image_rgb,
-            params={"sensor_cfg": SceneEntityCfg("front_cam"), "normalize": False},
-        )
-        gripper_cam = ObsTerm(
-            func=mdp.image_rgb,
-            params={"sensor_cfg": SceneEntityCfg("gripper_cam"), "normalize": False},
-        )
-
-        def __post_init__(self):
-            self.enable_corruption = False
-            self.concatenate_terms = False
-
-    @configclass
-    class TaskCfg(ObsGroup):
-        target_face = ObsTerm(func=mdp.target_face)
-
-        def __post_init__(self):
-            self.enable_corruption = False
-            self.concatenate_terms = True
-
-    policy: PolicyCfg = PolicyCfg()
-    images: ImagesCfg = ImagesCfg()
-    task: TaskCfg = TaskCfg()
+from env.mahjong.tasks.reach.spec import reach_spec
 
 
 @configclass
@@ -80,11 +31,6 @@ class TerminationsCfg:
     success = DoneTerm(func=mdp.reach_outcome, params={"outcome": "success"})
     pushed = DoneTerm(func=mdp.reach_outcome, params={"outcome": "pushed"})
     wrong_tile = DoneTerm(func=mdp.reach_outcome, params={"outcome": "wrong_tile"})
-
-
-@configclass
-class RewardsCfg:
-    """None: the task is for imitation learning."""
 
 
 @configclass

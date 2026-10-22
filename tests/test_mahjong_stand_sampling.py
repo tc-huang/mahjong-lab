@@ -2,7 +2,7 @@ import numpy as np
 from shapely.geometry import Polygon
 
 from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.reach.sampling import corners, episode_rng, rectangle
+from env.mahjong.tasks.common.sampling import corners, episode_rng, rectangle
 from env.mahjong.tasks.stand.instruction import instruction
 from env.mahjong.tasks.stand.sampling import rooms, sampler, target_radius
 from env.mahjong.tasks.stand.spec import stand_spec

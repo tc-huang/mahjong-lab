@@ -94,7 +94,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-from env.mahjong.tasks.reach.spec import FACE_SETS
+from env.mahjong.tasks.common.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 
 if TYPE_CHECKING:
@@ -134,9 +134,9 @@ class ReachVectorEnv:
 
         from env.mahjong.assets import SO101_JOINTS
         from env.mahjong.faces import faces
-        from env.mahjong.tasks.reach.mdp.events import episode_term
+        from env.mahjong.tasks.common.mdp.events import episode_term
+        from env.mahjong.tasks.common.spec import CONTROL_HZ
         from env.mahjong.tasks.reach.mdp.terminations import GRIPPER
-        from env.mahjong.tasks.reach.spec import CONTROL_HZ
 
         self.env = env
         self.num_envs = env.num_envs
@@ -204,19 +204,22 @@ class ReachVectorEnv:
     def _setup_metrics(self) -> None:
         """What the episodes' diagnostics need of the scene."""
         from env.mahjong.layout import read_layout
+        from env.mahjong.tasks.reach.spec import ReachSpec
 
         layout = read_layout()
+        spec = self.term.spec
+        assert isinstance(spec, ReachSpec)
         self.tip_in_gripper = torch.tensor(
             layout.fixed_jaw_tip_in_gripper, device=self.device
         )
         self.half_thickness = layout.tile_size[2] / 2
         self.half_face = (layout.tile_size[0] / 2, layout.tile_size[1] / 2)
-        self.band = self.term.spec.height_band_m
-        self.dwell_steps = self.term.spec.dwell_steps
+        self.band = spec.height_band_m
+        self.dwell_steps = spec.dwell_steps
 
     def _episode_index(self, env_id: int, batch: int) -> int:
         """The batch-th episode of env_id whose target is its face."""
-        from env.mahjong.tasks.reach.sampling import episode_rng
+        from env.mahjong.tasks.common.sampling import episode_rng
 
         drawn = self.term.sampler.faces
         want = drawn[env_id % len(drawn)]
@@ -868,7 +871,7 @@ def main() -> None:
         if args.full_length:
             cfg.terminations.success = None
         if args.settle_steps:
-            from env.mahjong.tasks.reach.spec import CONTROL_HZ
+            from env.mahjong.tasks.common.spec import CONTROL_HZ
 
             cfg.episode_length_s += args.settle_steps / CONTROL_HZ
         vector = TrayVectorEnv if args.task == "tray" else ReachVectorEnv

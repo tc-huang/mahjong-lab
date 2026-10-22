@@ -17,7 +17,7 @@ from env.mahjong.layout import read_layout, read_reach
 from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
 from env.mahjong.scripted.feedforward import ServoFeedforward
 from env.mahjong.scripted.kinematics import IK_TOLERANCE, SEEDS, ArmKinematics
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
+from env.mahjong.tasks.common.sampling import Sampler, episode_rng
 from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tools.runtime import presets
 

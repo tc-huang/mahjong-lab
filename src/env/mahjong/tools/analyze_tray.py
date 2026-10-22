@@ -70,7 +70,7 @@ def target_distances(rows: list[dict], faces: str) -> list[float]:
     """Each episode's target's distance from the pan axis [m], sampled
     again from the episode's seed."""
     from env.mahjong.layout import read_grasp, read_layout, read_reach
-    from env.mahjong.tasks.reach.sampling import episode_rng
+    from env.mahjong.tasks.common.sampling import episode_rng
     from env.mahjong.tasks.tray.config.so101 import TASKS
     from env.mahjong.tasks.tray.sampling import sampler
     from env.mahjong.tasks.tray.spec import tray_spec

@@ -19,7 +19,7 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 | Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`：**TODO**，同上；回合開始時牌已經立在立牌點                                                        | 7            | `twos`，每種 1 張 |
 | Rack      | `Mahjong-Rack1RedFaces-SO101-v1`：**TODO**，同上                                                                                     | 1            | `red`             |
 
-錄製新資料用的牌面集合，也就是 [`reach/spec.py`](reach/spec.py) 的 `FACE_SETS`：
+錄製新資料用的牌面集合，也就是 [`common/spec.py`](common/spec.py) 的 `FACE_SETS`：
 
 | 集合   | 牌面                                     | 用途                                                 |
 | ------ | ---------------------------------------- | ---------------------------------------------------- |
@@ -152,17 +152,28 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 ## 檔案
 
-三個任務的資料夾結構相同；需要 Isaac Lab 的檔案會另外標示。
+三個任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。需要 Isaac Lab 的檔案會另外標示。
 
-| 檔案             | 內容                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `spec.py`        | 任務要求什麼，以及各個門檻；`reach/spec.py` 另外放了 `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS` |
-| `instruction.py` | 指令句子                                                                                      |
-| `sampling.py`    | 一個回合怎麼擺牌；`reach/sampling.py` 是其他兩個任務共用、各自設定的取樣器                    |
-| `success.py`     | 判定，每次一個控制步，對所有環境批次計算                                                      |
-| `tray/pose.py`   | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                               |
-| `*_env_cfg.py`   | 任務的 Isaac Lab 設定：場景、觀測、事件、終止條件（Isaac Lab）                                |
-| `mdp/`           | reset 事件，以及呼叫判定的終止條件（Isaac Lab）                                               |
-| `config/so101/`  | SO-101 的動作設定，以及註冊的 task ID（Isaac Lab）                                            |
+| `common/`     | 內容                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `spec.py`     | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                             |
+| `sampling.py` | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定                                      |
+| `success.py`  | `face_corners`，每個判定都用它量牌有沒有被推動                                       |
+| `mdp/`        | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢，以及 `target_face` 觀測（Isaac Lab） |
+| `env_cfg.py`  | 觀測設定，以及空的 reward（Isaac Lab）                                               |
+| `so101.py`    | SO-101 的動作設定（Isaac Lab）                                                       |
 
-`spec.py`、`instruction.py`、`sampling.py` 和 `success.py` 不會 import 任何模擬器，所以也能在 uv 環境裡執行和測試（`tests/test_mahjong_isolation.py`）。
+每個任務的資料夾結構相同：
+
+| 檔案             | 內容                                                      |
+| ---------------- | --------------------------------------------------------- |
+| `spec.py`        | 任務要求什麼，以及各個門檻                                |
+| `instruction.py` | 指令句子                                                  |
+| `sampling.py`    | 這個任務怎麼擺牌，設定 `common/sampling.py`               |
+| `success.py`     | 判定，每次一個控制步，對所有環境批次計算                  |
+| `tray/pose.py`   | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）           |
+| `*_env_cfg.py`   | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）  |
+| `mdp/`           | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab） |
+| `config/so101/`  | 註冊的 task ID，每個一個 config class（Isaac Lab）        |
+
+`common/` 和各任務裡的 `spec.py`、`instruction.py`、`sampling.py`、`success.py` 都不會 import 任何模擬器，所以也能在 uv 環境裡執行和測試（`tests/test_mahjong_isolation.py`）。

@@ -24,7 +24,7 @@ policies, recording and acceptance went is in [docs](../docs/).
 | Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`: **TODO**, as above; starts with the tile already standing at the stand spot                                      | 7                | `twos`, one tile of each |
 | Rack      | `Mahjong-Rack1RedFaces-SO101-v1`: **TODO**, as above                                                                                                | 1                | `red`                    |
 
-The face sets, `FACE_SETS` in [`reach/spec.py`](reach/spec.py), that new
+The face sets, `FACE_SETS` in [`common/spec.py`](common/spec.py), that new
 data is recorded on:
 
 | Set    | Faces                                                                        | Why                                                                         |
@@ -169,20 +169,32 @@ earlier results.
 
 ## Files
 
-Each task's directory is laid out alike; the files that need Isaac Lab are
-marked.
+What the three tasks share is in [`common/`](common/); `reach/`, `tray/`
+and `stand/` import from it and never from each other. The files that need
+Isaac Lab are marked.
 
-| File             | Contents                                                                                                    |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| `spec.py`        | what the task asks and its thresholds; `reach/spec.py` also holds `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS` |
-| `instruction.py` | the instruction sentence                                                                                    |
-| `sampling.py`    | how an episode lays its tiles out; `reach/sampling.py` holds the sampler the others configure               |
-| `success.py`     | the judge, one control step at a time, batched over environments                                            |
-| `tray/pose.py`   | where each environment's tray stands, moved or not (Isaac Lab)                                              |
-| `*_env_cfg.py`   | the task's Isaac Lab config: scene, observations, events, terminations (Isaac Lab)                          |
-| `mdp/`           | the reset events and the terminations that call the judge (Isaac Lab)                                       |
-| `config/so101/`  | the actions for the SO-101 and the registered task IDs (Isaac Lab)                                          |
+| `common/`     | Contents                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                 |
+| `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures                             |
+| `success.py`  | `face_corners`, by which every judge measures pushes                                                      |
+| `mdp/`        | the reset every task shares, `lay_out` and the arm's start, and the `target_face` observation (Isaac Lab) |
+| `env_cfg.py`  | the observations, and no rewards (Isaac Lab)                                                              |
+| `so101.py`    | the SO-101's actions (Isaac Lab)                                                                          |
 
-`spec.py`, `instruction.py`, `sampling.py` and `success.py` import no
-simulator, so they run and are tested in the uv environment too
-(`tests/test_mahjong_isolation.py`).
+Each task's directory is laid out alike:
+
+| File             | Contents                                                                   |
+| ---------------- | -------------------------------------------------------------------------- |
+| `spec.py`        | what the task asks and its thresholds                                      |
+| `instruction.py` | the instruction sentence                                                   |
+| `sampling.py`    | how the task lays its tiles out, configuring `common/sampling.py`          |
+| `success.py`     | the judge, one control step at a time, batched over environments           |
+| `tray/pose.py`   | where each environment's tray stands, moved or not (Isaac Lab)             |
+| `*_env_cfg.py`   | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)       |
+| `mdp/`           | the task's `lay_out`, and the terminations that call the judge (Isaac Lab) |
+| `config/so101/`  | the registered task IDs, a config class each (Isaac Lab)                   |
+
+`spec.py`, `instruction.py`, `sampling.py` and `success.py`, in `common/` and
+in each task, import no simulator, so they run and are tested in the uv
+environment too (`tests/test_mahjong_isolation.py`).

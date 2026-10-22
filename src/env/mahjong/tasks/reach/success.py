@@ -1,7 +1,7 @@
 """Whether a reach episode has succeeded or failed, one control step at a
 time, batched over environments.
 
-The tiles are those on the pad, the target first, as in sampling.Episode.
+The tiles are those on the pad, the target first, as in common.sampling.Episode.
 Every input is in one shared frame. Rotations come as matrices, so no
 quaternion order is assumed here.
 """
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import torch
 
 from env.mahjong.layout import Vec3
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tasks.reach.spec import ReachSpec
 
 
@@ -30,16 +31,6 @@ class Verdict:
     @property
     def failure(self) -> torch.Tensor:
         return self.pushed | self.wrong_tile
-
-
-def face_corners(
-    tile_pos: torch.Tensor, tile_rot: torch.Tensor, tile_size: Vec3
-) -> torch.Tensor:
-    """The four corners of each tile's face, (..., 4, 3), from the tiles'
-    centers (..., 3) and rotations (..., 3, 3)."""
-    w, h, t = (s / 2 for s in tile_size)
-    local = tile_pos.new_tensor([[-w, -h, t], [w, -h, t], [w, h, t], [-w, h, t]])
-    return tile_pos[..., None, :] + torch.einsum("...ij,kj->...ki", tile_rot, local)
 
 
 def over_faces(

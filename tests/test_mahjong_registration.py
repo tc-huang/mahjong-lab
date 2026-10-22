@@ -5,8 +5,8 @@ import gymnasium as gym
 import pytest
 
 import env.mahjong.tasks  # noqa: F401
+from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.reach.config.so101 import task_id
-from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
 
 NUM_TILES = range(1, MAX_TILES + 1)
 

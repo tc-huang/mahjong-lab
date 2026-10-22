@@ -36,7 +36,7 @@ from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN
 from env.mahjong.scripted.kinematics import ArmKinematics
 from env.mahjong.scripted.reach_policy import SPEED_FRACTION
 from env.mahjong.scripted.trajectory import held_direction, min_jerk, steps_for
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 
 TURNED = (0.14, 0.28)
 """The gripper's reading [rad] held on a tile closed across its length."""

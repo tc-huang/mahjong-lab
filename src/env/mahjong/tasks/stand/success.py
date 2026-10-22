@@ -1,8 +1,8 @@
 """Whether a stand episode has succeeded or failed, one control step at a
 time, batched over environments.
 
-The tiles are those on the pad, the target first, as in the reach task's
-sampling.Episode. Every input is in the scene's frame, the environment's
+The tiles are those on the pad, the target first, as in
+common.sampling.Episode. Every input is in the scene's frame, the environment's
 origin taken off. A tile's +y is the top of its glyph and its +z the
 normal of its face. Rotations come as matrices, so no quaternion order is
 assumed here.
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import torch
 
 from env.mahjong.layout import Vec2, Vec3
-from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tasks.common.success import face_corners
 from env.mahjong.tasks.stand.spec import StandSpec
 
 

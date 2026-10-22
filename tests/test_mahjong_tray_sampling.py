@@ -5,7 +5,7 @@ import pytest
 from shapely.geometry import Polygon
 
 from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.tasks.reach.sampling import corners, episode_rng, rectangle
+from env.mahjong.tasks.common.sampling import corners, episode_rng, rectangle
 from env.mahjong.tasks.tray.instruction import instruction
 from env.mahjong.tasks.tray.sampling import rooms, sampler, target_radius, tray_outline
 from env.mahjong.tasks.tray.spec import TraySpec, tray_spec

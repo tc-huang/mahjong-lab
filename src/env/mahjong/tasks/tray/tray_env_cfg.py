@@ -16,8 +16,8 @@ from env.mahjong.scene_cfg import (
     tiles_cfg,
     tray_cfg,
 )
-from env.mahjong.tasks.reach.reach_env_cfg import ObservationsCfg, RewardsCfg
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.env_cfg import ObservationsCfg, RewardsCfg
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.tray import mdp
 from env.mahjong.tasks.tray.spec import tray_spec
 
@@ -59,7 +59,7 @@ class TrayEnvCfg(ManagerBasedRLEnvCfg):
     to lay targets nearer; None keeps the spec's."""
     start_offset_deg: float = 0.0
     """How far each joint may start from SO101_REST_DEG, drawn per episode
-    (the reach task's mdp.offset_start); 0 starts every episode at rest."""
+    (common.mdp's offset_start); 0 starts every episode at rest."""
     grasp_spread_m: float = 0.0
     """TraySpec's, for a varying policy's grasps (tools.runtime.task_cfg's
     vary)."""

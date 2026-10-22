@@ -29,7 +29,7 @@ from env.mahjong.scripted.tray_policy import (
     Moves,
     TrayPolicy,
 )
-from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.common.sampling import episode_rng
 from env.mahjong.tasks.tray.sampling import rooms, sampler
 from env.mahjong.tasks.tray.spec import tray_spec
 

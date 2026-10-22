@@ -3,24 +3,12 @@ one config class per number of tiles: Reach1SO101EnvCfg to
 Reach17SO101EnvCfg, and one per set in FACE_SETS, e.g.
 Reach7TwosFacesSO101EnvCfg."""
 
-from isaaclab.envs import mdp
 from isaaclab.utils import configclass
 
-from env.mahjong.assets import SO101_JOINTS
+from env.mahjong.tasks.common.so101 import ActionsCfg
+from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.reach.config.so101 import cfg_name
 from env.mahjong.tasks.reach.reach_env_cfg import ReachEnvCfg
-from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
-
-
-@configclass
-class ActionsCfg:
-    joint_pos = mdp.JointPositionActionCfg(
-        asset_name="robot",
-        joint_names=list(SO101_JOINTS),
-        scale=1.0,
-        use_default_offset=False,
-        preserve_order=True,
-    )
 
 
 @configclass

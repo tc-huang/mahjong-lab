@@ -10,8 +10,8 @@ from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
 
 from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
-from env.mahjong.tasks.reach.reach_env_cfg import ObservationsCfg, RewardsCfg
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.env_cfg import ObservationsCfg, RewardsCfg
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 from env.mahjong.tasks.stand import mdp
 from env.mahjong.tasks.stand.spec import stand_spec
 
@@ -45,7 +45,7 @@ class StandEnvCfg(ManagerBasedRLEnvCfg):
     StandSpec's; None keeps the spec's."""
     start_offset_deg: float = 0.0
     """How far each joint may start from SO101_REST_DEG, drawn per episode
-    (the reach task's mdp.offset_start); 0 starts every episode at rest."""
+    (common.mdp's offset_start); 0 starts every episode at rest."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
     observations: ObservationsCfg = ObservationsCfg()
     events: EventCfg = EventCfg()

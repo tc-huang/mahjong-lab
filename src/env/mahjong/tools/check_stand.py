@@ -38,7 +38,7 @@ from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from env.mahjong.layout import Layout, OrientedBox, read_layout, read_reach
 from env.mahjong.scripted import reach_policy
 from env.mahjong.scripted.kinematics import ArmKinematics, collider_points, in_world
-from env.mahjong.tasks.reach.sampling import corners
+from env.mahjong.tasks.common.sampling import corners
 
 # What the planned poses leave out: the servos' sag and tracking error, a
 # few millimeters at the tip, and the real stand's own shape.

@@ -79,7 +79,7 @@ from env.mahjong.scripted.tray_policy import (
     distinct,
     hold,
 )
-from env.mahjong.tasks.reach.spec import CONTROL_HZ
+from env.mahjong.tasks.common.spec import CONTROL_HZ
 
 GRASP_ALONG = 0.007
 """v0's: how far toward the top of its glyph from the tile's center the

@@ -33,9 +33,10 @@ from env.mahjong.scripted.kinematics import (
     IK_TOLERANCE,
     ArmKinematics,
 )
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import MAX_TILES, ReachSpec
-from env.mahjong.tasks.reach.success import face_corners
+from env.mahjong.tasks.common.sampling import Sampler, episode_rng
+from env.mahjong.tasks.common.spec import MAX_TILES
+from env.mahjong.tasks.common.success import face_corners
+from env.mahjong.tasks.reach.spec import ReachSpec
 from env.mahjong.tools.runtime import presets
 
 NUM_ENVS = 2
