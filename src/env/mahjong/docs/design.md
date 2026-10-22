@@ -131,31 +131,11 @@ src/env/mahjong/
     tile_viewer.py                     # Newton alone: the tile set in Viser, through scripts/mahjong/view_tiles.sh
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
-  test_mahjong_isolation.py  test_mahjong_faces.py  test_mahjong_layout.py
-  test_mahjong_reach_spec.py  test_mahjong_reach_sampling.py  test_mahjong_reach_success.py
-  test_mahjong_registration.py         # the Isaac Lab half skips without it
-  test_mahjong_so101.py                # Isaac Lab only: the arm's config
-  test_mahjong_check_reach.py          # Isaac Lab only: reach.json still holds
-  test_mahjong_feedforward.py          # Isaac Lab only: the tip holds its target with the feedforward
-  test_mahjong_scripted_trajectory.py  # pure: minimum-jerk moves
-  test_mahjong_perturbation.py         # pure: the pushes' ranges and timeline
-  test_mahjong_scripted_plan.py        # Newton only: plans keep the descent straight, pushes above the hover, labels unpushed
-  test_mahjong_scripted.py             # Isaac Lab only: the policy succeeds in Reach3, also started off rest and pushed
-  test_mahjong_scene.py                # Isaac Lab only: settling, solver buffers, jaw tip, cameras
-  test_mahjong_reach_env.py            # Isaac Lab only: reset, extras, observations, push
-  test_mahjong_recording.py            # Isaac Lab only: a recorded episode's file
-  test_mahjong_dagger.py               # pure: the takeover rules, the written files, their conversion
-  test_mahjong_tray_takeover.py        # Newton only: the rise, then the tray policy's own plans
-  test_mahjong_tray_dagger.py          # Isaac Lab only: a wrong pick taken over, the target picked, the file
-  test_mahjong_record.py               # Isaac Lab only: which chunks a dataset still needs
-  test_mahjong_tray_sampling.py  test_mahjong_tray_success.py  # uv: the tray task's layout and verdicts
-  test_mahjong_grasp_kinematics.py     # Newton only: the turned gripper's IK
-  test_mahjong_tray_plan.py            # Newton only: straight descents, the place over the pocket
-  test_mahjong_tray_env.py             # Isaac Lab only: reset, success, drop, push
-  test_mahjong_stand_sampling.py  test_mahjong_stand_success.py  # uv: the stand task's layout and verdicts
-  test_mahjong_stand_plan.py           # Newton only: whole episodes planned, laid flat at the spot, tipped to 20 degrees
-  test_mahjong_stand_env.py            # Isaac Lab only: reset, success, drop, push
-  test_isaaclab_to_lerobot.py          # uv: the converter, a 30 Hz file without policy_active among them
+  test_mahjong_*.py                    # this package; one that needs Isaac Lab or Newton opens with
+                                       # "Run in Isaac Lab's environment" or "Run where Newton is"
+                                       # and skips without it; the rest run in the uv environment,
+                                       # where a single test that needs Isaac Lab skips on its own
+  test_<module>.py                     # the rest of src/, scripts/ and cloud/, by module
 ```
 
 Tests go straight into `tests/` as the repository does, with a `mahjong_`
