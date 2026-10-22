@@ -24,7 +24,7 @@ sends an error's traceback as a text frame before closing.
 Run with msgpack and, for a checkpoint with this repository's processor steps
 (models.openpi_processors), src/ on the import path:
 
-    PYTHONPATH=src uv run --no-dev --with msgpack python src/openpi_server.py \
+    PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.openpi_server \
         --policy tc-huang/pi05_vlabench_mahjong --port 8000
 """
 

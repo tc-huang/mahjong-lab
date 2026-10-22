@@ -361,7 +361,7 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 ### 評估
 
-用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套：`cloud/skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
+用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套：`cloud/skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/vlabench/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
 
 | Track                     | Task                         | 這次 SR（成功 / 計入） | Wilson 95%     | Crash | 官方 checkpoint（上午重跑） |
 | ------------------------- | ---------------------------- | ---------------------- | -------------- | ----- | --------------------------- |
@@ -382,7 +382,7 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 #### 先排除 pipeline 的錯
 
-- 開評估前，在 pod 上拿一個訓練回合（episode 474，「Pick up the mahjong of 4 sou」，每 10 幀一次，共 10 個 chunk）的畫面餵 server，和示範的 action 比：10 步 chunk 的位置平均誤差 1.12 cm（原地不動是 2.76 cm），gripper 開合 100% 一致。Server 端的前後處理和訓練一致。這也是臨時腳本量的，邏輯已併入 `src/vlabench_open_loop.py`。
+- 開評估前，在 pod 上拿一個訓練回合（episode 474，「Pick up the mahjong of 4 sou」，每 10 幀一次，共 10 個 chunk）的畫面餵 server，和示範的 action 比：10 步 chunk 的位置平均誤差 1.12 cm（原地不動是 2.76 cm），gripper 開合 100% 一致。Server 端的前後處理和訓練一致。這也是臨時腳本量的，邏輯已併入 `src/vlabench/open_loop.py`。
 - Client 端（state、相機、prompt、action 怎麼執行）是作者自己的 `eval.py`，和官方 checkpoint 用的完全相同。
 - 作者 config 用的 `AbsoluteActions` 不把 euler 角包回 [-π, π)（會包的是另一個 `RLDSAbsoluteActions`），和 LeRobot 的 `AbsoluteActionsProcessorStep` 相同。
 
@@ -428,7 +428,7 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 模型抓到了兩個峰的比例，但有 3.6% 的步、11.6% 的 chunk 落在中間，而示範從不落在中間；這還是訓練過的畫面。Roll 是乾淨的指標：示範的 roll 在一個 chunk 內從不轉超過 0.5 rad，所以落在中間一定是另一個姿態。Yaw 不行：示範的 yaw 在一個 chunk 內本來就可能轉超過 0.5 rad（對齊牌），落在中間未必是錯。
 
-這組數字是評估結束後用一支臨時腳本量的；同樣的邏輯整理成 `src/vlabench_open_loop.py`（另加 pitch、yaw 與以圓周距離算的角度誤差），但**這支整理後的腳本還沒在真正的 checkpoint 上跑過**，見[問題與未解的疑問](#問題與未解的疑問)。
+這組數字是評估結束後用一支臨時腳本量的；同樣的邏輯整理成 `src/vlabench/open_loop.py`（另加 pitch、yaw 與以圓周距離算的角度誤差），但**這支整理後的腳本還沒在真正的 checkpoint 上跑過**，見[問題與未解的疑問](#問題與未解的疑問)。
 
 官方 checkpoint 吃同樣的雙峰資料卻沒這麼嚴重；可能是訓練量（30,000 步、batch 32，十個任務都有這種跳號可學）與 EMA，還沒驗證。
 
@@ -525,7 +525,7 @@ uv run scripts/vlabench/roll_wrap.py --out experiments/vlabench/results/roll_wra
 ssh vlabench-lerobot
 cd sky_workdir
 export HF_TOKEN=...
-PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
+PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.open_loop \
   --policy tc-huang/pi05_vlabench_mahjong \
   --revision 2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --task "Pick up the mahjong of 4 sou" --out open_loop.json
@@ -539,7 +539,7 @@ PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 作者的 `DeltaActions` 不處理 euler 角的 ±π 接縫，roll（與麻將的 yaw）的訓練目標是雙峰的 | 已確認；這次的模型有 11.6% 的 chunk 把 roll 預測到兩峰之間。修法（把 delta 包回 (-π, π]）還沒做                                                                                                                    |
 | 官方 checkpoint 有沒有受同樣的影響                                                      | 未知。它在 track 1 也只有 29%，失敗回合裡有沒有同樣的翻轉，還沒看影片、也沒量。量法：開 openpi 的 server 跑同樣的 open-loop 檢查                                                                                   |
-| `src/vlabench_open_loop.py` 還沒在真正的 checkpoint 上跑過                              | 上面的 open-loop 數字來自評估時的臨時腳本（同樣的邏輯；整理後另加 pitch、yaw 與圓周距離的角度誤差）。整理後的腳本只用隨機權重的替身測過機制。要在 GPU 上跑一次（約 $0.5），把結果存成 `results/.../open_loop.json` |
+| `src/vlabench/open_loop.py` 還沒在真正的 checkpoint 上跑過                              | 上面的 open-loop 數字來自評估時的臨時腳本（同樣的邏輯；整理後另加 pitch、yaw 與圓周距離的角度誤差）。整理後的腳本只用隨機權重的替身測過機制。要在 GPU 上跑一次（約 $0.5），把結果存成 `results/.../open_loop.json` |
 | 官方資料集 `9846a2f` 的 episode 表，frame 範圍與 data 檔案位置除了 episode 0 都是錯的   | 訓練時在 `finetune_dataset.py` 從 frame 表格重建。線上 visualizer 的 state 與 action 曲線是否受影響，沒確認                                                                                                        |
 | `select_mahjong` 的 seen 與 unseen 都是 `MAHJONGS[::2]`，只用 27 種牌裡的 14 種         | 已確認（見[為什麼只有 14 種牌](#為什麼只有-14-種牌)）；`track_2_cross_category` 對麻將沒測到沒看過的牌，另外 13 種牌的表現無從得知。是否為筆誤，作者沒說明                                                         |
 | 訓練前就看到 roll、yaw 的範圍橫跨 ±π，作者的 stats 裡 roll delta 是 ±6.28               | 當時只當作要觀察 loss 的備註，沒有評估它對只用麻將、訓練量少的模型會有多大影響，也沒有在訓練前提出修法讓使用者選擇                                                                                                 |
@@ -560,9 +560,9 @@ PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
 | `cloud/skypilot/train_pi05.yaml`                                             | 新增 `VLABENCH_TASK`（照作者設定訓練）、`HUB_PRIVATE` 與 Gemma `NOTICE`                         |
 | `scripts/vlabench/finetune_dataset.py`                                       | 建麻將子集的本機 LeRobot 資料集，修正 episode 表，換上作者的 stats                              |
 | `src/models/openpi_processors.py`、`tests/test_openpi_processors.py`         | openpi 的 prompt 格式與影像增強，以 LeRobot processor step 實作                                 |
-| `src/openpi_server.py`                                                       | 以 openpi 的 websocket 協定服務 LeRobot checkpoint，給作者的 `eval.py` 用                       |
+| `src/vlabench/openpi_server.py`                                              | 以 openpi 的 websocket 協定服務 LeRobot checkpoint，給作者的 `eval.py` 用                       |
 | `scripts/vlabench/roll_wrap.py`、`experiments/vlabench/results/roll_wrap.md` | 依任務統計 delta 跨過 ±π 的比例，與產生的表                                                     |
 | `scripts/vlabench/compare_runs.py`                                           | 比較評估結果，畫同一回合的並排影格                                                              |
-| `src/vlabench_open_loop.py`                                                  | 以評估用的同一個 `Policy`，在訓練回合上做 open-loop 檢查                                        |
+| `src/vlabench/open_loop.py`                                                  | 以評估用的同一個 `Policy`，在訓練回合上做 open-loop 檢查                                        |
 | `cloud/skypilot/vlabench_eval.yaml`                                          | 新增 `LEROBOT_POLICY`、`LEROBOT_REVISION`；import 檢查移到 assets 之後；清掉權重檔的 page cache |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | 這次評估的小型結果檔                                                                            |

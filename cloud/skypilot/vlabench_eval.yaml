@@ -17,9 +17,10 @@
 # pi0-fast cards name their configs.
 #
 # LEROBOT_POLICY serves, instead, a LeRobot checkpoint from the Hub at
-# LEROBOT_REVISION, with this repository's src/openpi_server.py, which speaks
-# the fork's websocket protocol: eval.py, the Evaluator and the episodes stay
-# the same, so its success rates compare with the official checkpoint's.
+# LEROBOT_REVISION, with this repository's src/vlabench/openpi_server.py,
+# which speaks the fork's websocket protocol: eval.py, the Evaluator and the
+# episodes stay the same, so its success rates compare with the official
+# checkpoint's.
 # Neither the fork's server environment nor the official checkpoint is then
 # installed, and CKPT_REPO, CKPT_REVISION and POLICY_CONFIG go unused.
 # LeRobot's pi0 and pi0.5 load PaliGemma's tokenizer, a gated repo, so pass
@@ -125,7 +126,7 @@ setup: |
     cd "$HOME/sky_workdir"
     uv sync --no-dev
     PYTHONPATH=src uv run --no-dev --with msgpack python -c \
-      "import msgpack, openpi_server, models.openpi_processors"
+      "import msgpack, vlabench.openpi_server, models.openpi_processors"
   fi
   cd "$root/openpi"
 
@@ -209,7 +210,7 @@ run: |
   else
     ckpt="$root/ckpt/${LEROBOT_POLICY//\//__}@$LEROBOT_REVISION"
     policy="$LEROBOT_POLICY@$LEROBOT_REVISION"
-    config="lerobot, src/openpi_server.py"
+    config="lerobot, src/vlabench/openpi_server.py"
   fi
   MUJOCO_GL="$(cat "$root/mujoco_gl")"
   export MUJOCO_GL
@@ -243,7 +244,7 @@ run: |
       > "$out/server.log" 2>&1 &
   else
     PYTHONPATH="$HOME/sky_workdir/src" uv run --project "$HOME/sky_workdir" \
-      --no-dev --with msgpack python "$HOME/sky_workdir/src/openpi_server.py" \
+      --no-dev --with msgpack python -m vlabench.openpi_server \
       --policy "$ckpt" --port 8000 > "$out/server.log" 2>&1 &
   fi
   server=$!

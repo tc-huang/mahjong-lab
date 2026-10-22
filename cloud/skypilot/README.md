@@ -222,7 +222,7 @@ recorded in [experiments/vlabench](../../experiments/vlabench/README_zh_hant.md)
 
 `LEROBOT_POLICY` (with `LEROBOT_REVISION`) evaluates a LeRobot checkpoint
 from the Hub with the same `eval.py` and episodes:
-`src/openpi_server.py` serves it over the fork's websocket protocol, so its
+`src/vlabench/openpi_server.py` serves it over the fork's websocket protocol, so its
 success rates compare with the official checkpoint's. It needs
 `--secret HF_TOKEN` for PaliGemma's gated tokenizer. Run 3 cells at a time
 (`--env PARALLEL=3`) on a 50 GB pod.

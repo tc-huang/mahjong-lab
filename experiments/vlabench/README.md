@@ -595,7 +595,7 @@ tells.
 `main` (`2f4e82f`) was evaluated with the authors' evaluator on the official
 fixed episodes, the same setup the official checkpoint ran on that morning:
 `cloud/skypilot/vlabench_eval.yaml` with `LEROBOT_POLICY`, where
-`src/openpi_server.py` serves the LeRobot checkpoint over openpi's websocket
+`src/vlabench/openpi_server.py` serves the LeRobot checkpoint over openpi's websocket
 protocol while `eval.py`, the `Evaluator` and the episodes stay the same, so
 the numbers compare directly. As instructed, only the first three cells ran;
 tracks 4 and 6 did not.
@@ -631,7 +631,7 @@ the videos stay in the local `outputs/`.
   chunks' position error averages 1.12 cm (holding still would be 2.76 cm),
   and the gripper's open or closed agrees 100% of the time. The server's pre-
   and post-processing match training. This too was measured with a temporary
-  script, whose logic is now in `src/vlabench_open_loop.py`.
+  script, whose logic is now in `src/vlabench/open_loop.py`.
 - The client side (the state, the cameras, the prompt and how actions are
   executed) is the authors' own `eval.py`, exactly as the official checkpoint
   used it.
@@ -726,7 +726,7 @@ pose. Yaw is not: the demonstrations' yaw can turn more than 0.5 rad within a
 chunk to line up with a tile, so in between is not necessarily wrong.
 
 These numbers come from a temporary script run after the evaluation. The same
-logic is now `src/vlabench_open_loop.py` (adding pitch, yaw and angle errors
+logic is now `src/vlabench/open_loop.py` (adding pitch, yaw and angle errors
 by distance around the circle), but **the tidied-up script has not yet run on
 a real checkpoint**; see [Problems and open questions](#problems-and-open-questions).
 
@@ -846,7 +846,7 @@ which the evaluation cluster has after its setup)
 ssh vlabench-lerobot
 cd sky_workdir
 export HF_TOKEN=...
-PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
+PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.open_loop \
   --policy tc-huang/pi05_vlabench_mahjong \
   --revision 2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --task "Pick up the mahjong of 4 sou" --out open_loop.json
@@ -862,7 +862,7 @@ matching's noise, so it should reproduce on the same GPU.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The authors' `DeltaActions` does not handle the ±π seam of the Euler angles, so the training targets of the roll (and of mahjong's yaw) have two peaks | confirmed; this model predicts the roll between the peaks in 11.6% of chunks. The fix (wrapping the delta back into (-π, π]) is not done                                                                                                                                                                                                                            |
 | Whether the official checkpoint suffers the same                                                                                                       | unknown. It is at only 29% on track 1 too; whether its failed episodes flip the same way has been neither watched nor measured. To measure it: run the same open-loop check against openpi's server                                                                                                                                                                 |
-| `src/vlabench_open_loop.py` has not run on a real checkpoint                                                                                           | the open-loop numbers above come from the temporary script used during the evaluation (the same logic; the tidied script adds pitch, yaw and angle errors by distance around the circle). The tidied script has had its mechanics tested only, with a random-weight stand-in. Run it once on a GPU (about $0.5) and save the result as `results/.../open_loop.json` |
+| `src/vlabench/open_loop.py` has not run on a real checkpoint                                                                                           | the open-loop numbers above come from the temporary script used during the evaluation (the same logic; the tidied script adds pitch, yaw and angle errors by distance around the circle). The tidied script has had its mechanics tested only, with a random-weight stand-in. Run it once on a GPU (about $0.5) and save the result as `results/.../open_loop.json` |
 | In the official dataset's `9846a2f` episode table, the frame ranges and data file positions are wrong for every episode but 0                          | rebuilt from the frame tables in `finetune_dataset.py` for training. Whether the online visualizer's state and action curves are affected is unchecked                                                                                                                                                                                                              |
 | `select_mahjong`'s seen and unseen are both `MAHJONGS[::2]`, using only 14 of the 27 tiles                                                             | confirmed (see [Why only 14 kinds of tiles](#why-only-14-kinds-of-tiles)); for mahjong `track_2_cross_category` tests no unseen tile, and how the other 13 tiles fare is unknown. Whether it is a slip, the authors have not said                                                                                                                                   |
 | Before training, the roll and yaw were seen to span ±π, and the authors' stats put the roll delta at ±6.28                                             | at the time taken only as a note to watch the loss for, without assessing how much it would matter to a model trained on mahjong alone with little training, and without proposing a fix for the user to choose before training                                                                                                                                     |
@@ -883,9 +883,9 @@ matching's noise, so it should reproduce on the same GPU.
 | `cloud/skypilot/train_pi05.yaml`                                             | `VLABENCH_TASK` (training as the authors set it up), `HUB_PRIVATE` and Gemma's `NOTICE`                           |
 | `scripts/vlabench/finetune_dataset.py`                                       | builds a local LeRobot dataset of the mahjong subset, fixing the episode table and swapping in the authors' stats |
 | `src/models/openpi_processors.py`, `tests/test_openpi_processors.py`         | openpi's prompt format and image augmentation as LeRobot processor steps                                          |
-| `src/openpi_server.py`                                                       | serves a LeRobot checkpoint over openpi's websocket protocol, for the authors' `eval.py`                          |
+| `src/vlabench/openpi_server.py`                                              | serves a LeRobot checkpoint over openpi's websocket protocol, for the authors' `eval.py`                          |
 | `scripts/vlabench/roll_wrap.py`, `experiments/vlabench/results/roll_wrap.md` | counts by task how often a delta crosses ±π, and the table it writes                                              |
 | `scripts/vlabench/compare_runs.py`                                           | compares evaluation results, and draws one episode's frames side by side                                          |
-| `src/vlabench_open_loop.py`                                                  | an open-loop check on training episodes through the same `Policy` the evaluation serves                           |
+| `src/vlabench/open_loop.py`                                                  | an open-loop check on training episodes through the same `Policy` the evaluation serves                           |
 | `cloud/skypilot/vlabench_eval.yaml`                                          | `LEROBOT_POLICY` and `LEROBOT_REVISION`; the import check after the assets; dropping the weights' page cache      |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | this evaluation's small result files                                                                              |

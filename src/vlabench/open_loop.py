@@ -2,7 +2,7 @@
 
 Feeds the frames of the episodes of VLABench's fine-tuning dataset whose
 instruction contains --task to a LeRobot checkpoint, through the same
-openpi_server.Policy that src/openpi_server.py serves to the authors'
+openpi_server.Policy that vlabench.openpi_server serves to the authors'
 eval.py, and compares each predicted 10-step chunk with the demonstration's
 next 10 actions:
 
@@ -20,7 +20,7 @@ summary and the per-chunk numbers to --out as JSON.
 Run with msgpack, src/ on the import path, a GPU and a Hugging Face token
 that can read PaliGemma's tokenizer:
 
-    PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
+    PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.open_loop \
         --policy tc-huang/pi05_vlabench_mahjong --revision <commit> \
         --task "Pick up the mahjong of 4 sou" --out open_loop.json
 """
@@ -35,7 +35,7 @@ import pandas as pd
 import torch
 from huggingface_hub import snapshot_download
 
-from openpi_server import Policy
+from vlabench.openpi_server import Policy
 
 # The revision of VLABench's dataset that scripts/vlabench/ also pins.
 REPO = "VLABench/vlabench_primitive_ft_lerobot_video"
