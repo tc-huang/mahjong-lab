@@ -7,40 +7,6 @@ LeRobot datasets recorded from them, the policies trained on those, and the
 tests on the real arm. The [top-level README](../README.md) sums up the
 results; everything they came from is in this directory.
 
-## Running commands
-
-This directory is its own uv project. Commands run from here unless noted
-otherwise:
-
-```sh
-cd mahjong
-uv sync
-uv run pytest
-```
-
-The records and READMEs written before 2026-10-22 say "from the repository
-root": that root is this directory now. Python module paths did not change,
-so `python -m env.mahjong.tools.serve` and the like run as written, from
-here.
-
-## Layout
-
-| Directory                                     | What                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
-| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
-| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, policies                                          |
-| `src/*_probe.py`, `src/reach_eval_summary.py` | offline probes of trained policies, and evaluation summaries                                                       |
-| `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
-| `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |
-| `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                                  |
-| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod                                 |
-| `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                                   |
-| `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic), a LeRobot plugin, as a submodule |
-
-The Isaac Lab images and the Isaac Lab task on RunPod that the courses share
-stay outside, in [`../docker`](../docker) and [`../skypilot/isaac`](../skypilot/isaac).
-
 ## Installation
 
 The project needs two Python environments, as LeRobot 0.6.1 and Isaac Lab
@@ -237,3 +203,21 @@ moves the files of existing directories along, but leaves at their old paths
 the files of directories the branch created. The `check-layout` pre-commit
 hook then fails the merge commit and lists them; move each with `git mv`
 under `mahjong/`.
+
+## Layout
+
+| Directory                                     | What                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                                               |
+| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run                            |
+| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, policies                                          |
+| `src/*_probe.py`, `src/reach_eval_summary.py` | offline probes of trained policies, and evaluation summaries                                                       |
+| `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
+| `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |
+| `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                                  |
+| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod                                 |
+| `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                                   |
+| `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic), a LeRobot plugin, as a submodule |
+
+The Isaac Lab images and the Isaac Lab task on RunPod that the courses share
+stay outside, in [`../docker`](../docker) and [`../skypilot/isaac`](../skypilot/isaac).
