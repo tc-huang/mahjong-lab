@@ -32,6 +32,14 @@ data is recorded on:
 | `twos` | Two Characters, Two Dots, Two Bamboo, East Wind, Red, Green and White Dragon | the Two of each numbered suit, East and the three dragons                   |
 | `red`  | Red Dragon                                                                   | a single tile, to learn the tray task's motion with the face never in doubt |
 
+The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/`;
+`red` is the Red Dragon among them. The artwork is CC BY-SA 4.0
+([attribution](../../../../assets/objects/mahjong/ARTWORK_NOTICE.md)).
+
+| Two Characters                                                                                           | Two Dots                                                                                     | Two Bamboo                                                                                       | East Wind                                                                                        | Red Dragon                                                                                         | Green Dragon                                                                                           | White Dragon                                                                                           |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| <img src="../../../../assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="../../../../assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="../../../../assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
+
 ## Common to every task
 
 | Item         | Definition                                                                                                                                                                                                                                                                                                                                   |
@@ -76,6 +84,13 @@ so that the dwell counts only after its pushes end.
 
 Pick the named tile up off the pad and put it in the tray's pocket
 ([`tray/`](tray/)).
+
+| The tray, empty                                                                                                  | The Red Dragon seated in its pocket                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../../assets/media/mahjong_v1_tray_empty.webp" alt="The tray with its empty pocket" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray_seated.webp" alt="The Red Dragon seated in the tray" width="320"> |
+
+Rendered from `front_cam`'s side by Isaac Lab with Newton's renderer, the
+tile written into the pocket and left to settle.
 
 | Setup                 | Definition                                                                                                                                                                                                                                 |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
