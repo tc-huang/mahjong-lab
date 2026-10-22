@@ -7,7 +7,7 @@
 # Usage:
 #   scripts/newton/newton_view.sh {lightbox|pick_place|stand_tile|hand|rack|reach|mahjong} [args...]
 #
-# Build the image as in docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
+# Build the image as in ../docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
 
 set -euo pipefail
 

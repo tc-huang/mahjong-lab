@@ -183,7 +183,7 @@ In date order; the Chinese titles are translated here.
 
 - Environment, tasks and scripted policies:
   [`src/env/mahjong`](../../src/env/mahjong/README.md).
-- Cloud training and evaluation: [`skypilot`](../../../skypilot/README.md),
+- Cloud training and evaluation: [`skypilot`](../../skypilot/README.md),
   [`vast`](../../vast/README.md), [`runpod`](../../runpod/README.md).
 - The best model so far (57/84 in sim, 10/13 on the real arm): tag
   `mahjong-tray07-nodr-2026-10-19`; the commands from recording through

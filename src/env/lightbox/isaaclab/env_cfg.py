@@ -9,7 +9,7 @@ preset chosen at launch:
 
 - physics=isaacsim_physx (default): PhysX, with Isaac Sim.
 - physics=newton_mjwarp: Newton's MuJoCo-Warp solver; runs kit-less, also on
-  the CPU (docker/isaaclab-newton-cpu), at about 20 ms per control step for 4
+  the CPU (../docker/isaaclab-newton-cpu), at about 20 ms per control step for 4
   environments on 4 cores.
 
 The arm keeps the timing of the Newton examples: 240 Hz physics, 60 Hz

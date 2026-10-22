@@ -7,8 +7,8 @@
 # KeyError: 'internal_ip' while RunPod is still pulling the image, run the same
 # sky launch again: it takes over the pod once it is up.
 #
-# The image, secrets and checks follow skypilot/isaac/ and
-# courses/isaac-sim-basics/sky/isaacsim.yaml, which were tested on RunPod.
+# The image, secrets and checks follow ../skypilot/isaac/ and
+# ../courses/isaac-sim-basics/sky/isaacsim.yaml, which were tested on RunPod.
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 (Isaac Sim 6.1) with the
   # ENTRYPOINT cleared and USER root; the upstream image swallows RunPod's start
@@ -66,7 +66,7 @@ setup: |
   fi
   # isaac-lab:3.0.0-rc1 ships warp's apic/__init__.py as a dangling symlink, so
   # omni.replicator.core, which the renderer uses, fails to start. Restore the
-  # upstream file (warp v1.16.0), as courses/isaac-sim-basics/cloud/setup.sh does.
+  # upstream file (warp v1.16.0), as ../courses/isaac-sim-basics/cloud/setup.sh does.
   for f in /isaac-sim/extscache/omni.warp.core-1.16.0*/warp/_src/apic/__init__.py; do
     [ -L "$f" ] && [ ! -e "$f" ] || continue
     rm "$f"

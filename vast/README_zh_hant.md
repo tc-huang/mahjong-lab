@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../../skypilot/README_zh_hant.md)）。`vast_train.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以訓練流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
+在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast_train.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以訓練流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
 
 在 community 主機上（不放金鑰）也能錄製、訓練（用只能寫一個 repo 的 token 推送）和評估托盤模型（`eval_tray.sh`），見 [community 主機](#community-主機)。
 

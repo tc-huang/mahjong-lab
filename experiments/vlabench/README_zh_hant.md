@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../../skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
+目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
 
 另外，官方 LeRobot 資料集裡的麻將示範可以逐回合瀏覽，見[瀏覽官方資料集的麻將回合](#瀏覽官方資料集的麻將回合)；只用麻將資料、照作者設定以 LeRobot 微調 pi0.5，見[2026-10-09：只用麻將資料微調 pi0.5](#2026-10-09只用麻將資料微調-pi05lerobot)。
 
@@ -259,7 +259,7 @@ LeRobot 的 `--env.type=vlabench` 有列出 `play_mahjong`，可以用隨機擺�
 
 目標：從 `pi05_base` 出發，**只用官方資料集的麻將回合**訓練 pi0.5，訓練設定盡量和作者 openpi 的 `pi05_ft_vlabench_primitive` 一樣，之後只在麻將任務上評測。和作者的差別刻意只留一個：資料從十個任務換成只有麻將。所以結果不該期待和 model card 一樣；它回答的是「同一套訓練方法，只給麻將資料，會怎樣」。
 
-訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`skypilot/train_pi05.yaml`](../../skypilot/train_pi05.yaml) 的 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../../skypilot/README_zh_hant.md#訓練-pi05)。
+訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`skypilot/train_pi05.yaml`](../../skypilot/train_pi05.yaml) 的 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../skypilot/README_zh_hant.md#訓練-pi05)。
 
 ### 設定與理由
 

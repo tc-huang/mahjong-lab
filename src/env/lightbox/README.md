@@ -421,7 +421,7 @@ docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" -v isaaclab-cpu-cac
 To watch in a browser, add `-p 127.0.0.1:8080:8080`, switch to
 `--viz viser --hold`, and open http://localhost:8080.
 
-The image is built from `docker/isaaclab-newton-cpu/Dockerfile`, with Isaac Lab
+The image is built from `../docker/isaaclab-newton-cpu/Dockerfile`, with Isaac Lab
 at `c9f9e22` on `develop`.
 
 ## Cloud (SkyPilot, RunPod, Isaac Sim)

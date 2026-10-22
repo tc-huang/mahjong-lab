@@ -6,7 +6,7 @@ Goal: rerun [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/p
 on the five mahjong cells with the authors' own evaluation pipeline, and
 compare it with the model card's Reference Results. Nothing is retrained. The
 pipeline is [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml);
-see [skypilot](../../../skypilot/README.md#vlabench-evaluation-authors-pipeline)
+see [skypilot](../../skypilot/README.md#vlabench-evaluation-authors-pipeline)
 for how to run it.
 
 The mahjong demonstrations in the official LeRobot dataset can also be

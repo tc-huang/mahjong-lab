@@ -2,12 +2,12 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-SkyPilot tasks for cloud GPUs, launched from the repository root with the
-SkyPilot CLI of the root uv project. Set it up once as in
+The mahjong project's SkyPilot tasks for cloud GPUs, launched from
+`mahjong/` with the SkyPilot CLI of its uv project. Set it up once as in
 [One-time setup](#one-time-setup). Launch the
 training tasks with `skypilot/launch.sh`: it passes, by name with `--secret`,
 only the keys a task lists under `secrets:` with the value `null`, each taken
-from the shell, else from `.env` at the repository root, else, for
+from the shell, else from `.env` (see [One-time setup](#one-time-setup)), else, for
 `WANDB_API_KEY`, from the `uv run wandb login` entry in `~/.netrc`. Do not use
 `--secret-file .env` for them: it sends every key in `.env`, and with the
 Isaac Lab image's `SKYPILOT_DOCKER_PASSWORD` there SkyPilot asks for the
@@ -21,8 +21,10 @@ task tears its cluster down after it goes idle.
 
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
 2026-10-12 it rented a far larger machine than the task asked for, so no task
-lists Vast any more; see [isaac](isaac/README.md#limits). A training task can run on vast.ai
-as it is without SkyPilot; see [vast](../vast/README.md).
+lists Vast any more; see [isaac](../../skypilot/isaac/README.md#limits). A training task can run on vast.ai
+as it is without SkyPilot; see [vast](../vast/README.md). The tasks
+that the courses share, such as the Isaac Lab image's own Isaac Lab 2.3.2,
+are in [skypilot](../../skypilot/README.md).
 
 ## One-time setup
 
@@ -35,7 +37,8 @@ uv run pytest                         # run the unit tests before launching
 ```
 
 The Isaac Lab tasks pull a private image: put a read-only GHCR token in
-`.env` (gitignored). `isaaclab/lab.sh` uses `--secret-file`, which sends
+`.env` at the repository root (gitignored), which the courses read too,
+and link it into `mahjong/` once, from there, with `ln -s ../.env .env`. `isaaclab/lab.sh` uses `--secret-file`, which sends
 every key in `.env` to the pod, so keep only what is needed there:
 
 ```sh
@@ -49,28 +52,16 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 - SkyPilot writes secrets in plain text into the setup script on the pod
   (`/tmp/sky_setup_*`); do not print or share that file.
 
-## Training and dev boxes (root uv project)
+## Training and dev boxes
 
-These sync the repository as the workdir and run `uv sync` on a stock VM.
+These sync this directory as the workdir and run `uv sync` on a stock VM.
 
 | Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                                               |
 | ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | ------------------------------------------------------------------- |
-| `train.yaml`      | `src/train.py +experiment=$EXP`                                          | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train an experiment](#train-an-experiment)                         |
-| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | as `train.yaml`                      | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 | `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 | `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                                          |
-| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | as `train.yaml`                      | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                                         |
-
-### Train an experiment
-
-`EXP` picks `conf/experiment/<EXP>.yaml` (see
-[conf/experiment](../conf/experiment/README.md)). It has no default, so a
-launch without it fails before any VM is provisioned. It needs
-`WANDB_API_KEY`.
-
-```
-skypilot/launch.sh --env EXP=E001-R001 -r skypilot/train.yaml
-```
+| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                                         |
 
 ### Train LeRobot ACT or PI0 on the SO-101 dataset
 
@@ -195,7 +186,7 @@ sky down dev      # tear down now
 `vlabench_eval.yaml` evaluates an official VLABench checkpoint the way its
 model card does: the policy server of the authors' openpi fork, and its
 `examples/vlabench/eval.py` on the fixed episodes of VLABench's evaluation
-tracks. It does not use the root uv project; setup builds the fork's own uv
+tracks. It does not use this uv project; setup builds the fork's own uv
 environment and the eval client's Python 3.10 one, at the commits pinned in
 the task. The defaults are `VLABench/pi05-primitive-10task` on the five
 mahjong cells (`select_mahjong` on tracks 1, 2, 4 and 6,
@@ -246,27 +237,24 @@ HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
 ## Isaac Sim and Isaac Lab (private image)
 
 These run on a private copy of NVIDIA's Isaac Lab image, built from
-[docker/isaac-lab](../docker/isaac-lab/README.md), on RunPod only. They need
+[docker/isaac-lab](../../docker/isaac-lab/README.md), on RunPod only. They need
 `--env ACCEPT_EULA=Y` to accept the Isaac Sim license, and
 `SKYPILOT_DOCKER_PASSWORD` in `.env` is a read-only GHCR token for pulling the
 image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
 graphics libraries.
 
-| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                                      | Guide                                             |
-| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | ------------------------------------------- | ------------------------------------------------- |
-| `isaac/task.yaml`    | Isaac Lab 2.3.2's own RSL-RL training, Isaac Sim 5.1                                 | `2.3.2`     | RTX 5090, RTX PRO 4500, L40S       | $1.20    | 10 min    | `SKYPILOT_DOCKER_PASSWORD`, `WANDB_API_KEY` | [isaac](isaac/README.md)                          |
-| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | [src/env/lightbox](../src/env/lightbox/README.md) |
-| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD`                  | the comments at the top of the file               |
+| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                             |
+| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | ------------------------------------------------- |
+| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../src/env/lightbox/README.md) |
+| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | the comments at the top of the file               |
 
-`isaac/` and `isaaclab/` differ in where Isaac Lab comes from. `isaac/` runs
-the Isaac Lab 2.3.2 that ships in the image, at `/workspace/isaaclab`.
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
 Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the light
-box tasks run the same on a CPU and here.
+box tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
+the image runs through [skypilot/isaac](../../skypilot/isaac/README.md).
 
-`isaac/gui.sh` starts a localhost-only VNC display on the cluster and runs an
-app on it. `isaac/README.md` and `courses/isaac-sim-basics/` use it;
-`isaaclab/lab.sh gui` runs a SkyPilot job on the display `lab.yaml` starts.
+`isaaclab/lab.sh gui` runs a SkyPilot job on the VNC display `lab.yaml`
+starts, as `skypilot/isaac/gui.sh` does for the shared task.
 
 ### The Isaac Lab cluster
 
@@ -287,14 +275,14 @@ sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
 
 That does not sync the working tree. To run code from the repository, go
 through the yaml: `sky exec` syncs first, then runs `python $CMD` from the
-repository root with `PYTHONPATH=src`; replace the path with your script:
+synced copy of this directory with `PYTHONPATH=src`; replace the path with your script:
 
 ```sh
 sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py"
 ```
 
-Log in; the repository is in `~/sky_workdir` and Isaac Lab in `~/IsaacLab`:
+Log in; this directory is in `~/sky_workdir` and Isaac Lab in `~/IsaacLab`:
 
 ```sh
 ssh isaaclab

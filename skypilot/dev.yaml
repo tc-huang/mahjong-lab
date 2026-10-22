@@ -11,7 +11,7 @@ resources:
     down: true
   any_of:
     # RunPod only: with vastai-sdk 1.x, SkyPilot 0.13 rents whatever Vast
-    # returns, not what it asked for (skypilot/isaac/README.md).
+    # returns, not what it asked for (../skypilot/isaac/README.md).
     - {infra: runpod, accelerators: RTXPRO4500:1}
 
 workdir: .

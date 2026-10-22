@@ -258,7 +258,7 @@ docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" -v isaaclab-cpu-cac
 
 在瀏覽器看：加上 `-p 127.0.0.1:8080:8080`，並改用 `--viz viser --hold`，再打開 http://localhost:8080。
 
-Image 由 `docker/isaaclab-newton-cpu/Dockerfile` 產生，Isaac Lab 是 `develop` 的 `c9f9e22`。
+Image 由 `../docker/isaaclab-newton-cpu/Dockerfile` 產生，Isaac Lab 是 `develop` 的 `c9f9e22`。
 
 ## 雲端（SkyPilot，RunPod，Isaac Sim）
 
