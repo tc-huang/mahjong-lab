@@ -23,7 +23,7 @@ resources:
     idle_minutes: 20
     down: true
   # RunPod only: Vast does not work with SkyPilot 0.13
-  # (../skypilot/isaac/README.md). RT cores for RTX. any_of takes the cheapest
+  # (../../../../skypilot/isaac/README.md). RT cores for RTX. any_of takes the cheapest
   # free one, so more GPUs mean more hosts to land on when one is out of stock
   # or fails lab.sh's host checks. RunPod's RTX 4090 and 3090 come with 29 and
   # 25 GB of RAM, hence 24+; neither, with 24 GB of VRAM, has run Isaac Sim
@@ -79,7 +79,7 @@ setup: |
   fi
   # A localhost-only VNC display :1 for --viz kit, reached through an SSH
   # tunnel since RunPod has no UDP for WebRTC. lab.sh gui runs on it, and
-  # ../skypilot/isaac/gui.sh reuses it.
+  # ../../../../skypilot/isaac/gui.sh reuses it.
   if ! command -v Xtigervnc >/dev/null || ! command -v xdotool >/dev/null; then
     apt-get update -qq
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
