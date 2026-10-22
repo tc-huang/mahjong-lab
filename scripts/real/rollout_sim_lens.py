@@ -86,7 +86,7 @@ from lerobot.processor.pipeline import ObservationProcessorStep
 from safetensors.numpy import load_file
 
 sys.path.insert(0, str(ROOT / "src"))
-from data.sim_to_lerobot import to_lerobot_units
+from data.lerobot_format import to_lerobot_units
 from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
 from models import split_camera  # noqa: F401  (registers its step)
 

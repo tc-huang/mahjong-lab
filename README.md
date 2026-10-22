@@ -191,7 +191,7 @@ Files:
 | `scripts/real/calibrate_camera.py`, `compare_camera.py`, `locate_front_cam.py`        | a webcam's intrinsics; the live frame over the simulated one; where `front_cam` stands |
 | `scripts/real/touch_pad.py`, `hold_pose.py`                                           | where the arm stands against the pad; the arm held at a dataset frame's state          |
 | `scripts/real/rollout_sim_lens.py`                                                    | the rollout                                                                            |
-| `src/models/split_camera.py`, `src/data/sim_to_lerobot.py`, `src/env/mahjong/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
+| `src/models/split_camera.py`, `src/data/lerobot_format.py`, `src/env/mahjong/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | the calibration, camera and first rollout records (Traditional Chinese only)           |
 
 ## Branches from before the move

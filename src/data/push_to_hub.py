@@ -9,8 +9,8 @@ The Hub token comes from HF_TOKEN or the local login. On a SkyPilot cluster,
 put HF_TOKEN in .env, which lab.sh passes as a secret; a fine-grained token
 that can write only this dataset's repository keeps the exposure small.
 
-    uv run python src/data/push_to_hub.py dataset/mahjong_isaac/reach_random_1k \\
-        tc-huang/mahjong_reach_random_1k --private
+    uv run python src/data/push_to_hub.py dataset/mahjong_v1/tray07_twos \\
+        tc-huang/mahjong_v1_tray07_twos --private
 """
 
 import argparse

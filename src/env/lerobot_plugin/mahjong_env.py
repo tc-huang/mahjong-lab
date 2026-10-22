@@ -13,7 +13,7 @@ which takes a package, e.g. with the server listening on 8765 with
 
 The server observes and acts in radians. The processors here convert to and
 from the units of the SO-101 datasets, degrees and the gripper on 0 to 100,
-with the functions src/data/sim_to_lerobot.py converts recordings with.
+with the functions src/data/lerobot_format.py converts recordings with.
 """
 
 from dataclasses import dataclass, field
@@ -30,7 +30,7 @@ from lerobot.processor.pipeline import (
 )
 from lerobot.utils.constants import ACTION, OBS_IMAGES, OBS_STATE
 
-from data.sim_to_lerobot import from_lerobot_units, to_lerobot_units
+from data.lerobot_format import from_lerobot_units, to_lerobot_units
 from env.remote.client import RemoteVectorEnv
 from models import split_camera  # noqa: F401  (registers its step)
 

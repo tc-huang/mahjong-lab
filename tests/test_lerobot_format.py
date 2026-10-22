@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from data.sim_to_lerobot import to_lerobot_units
+from data.lerobot_format import to_lerobot_units
 
 GRIPPER_RANGE = np.array([-0.174533, 1.7453292])
 

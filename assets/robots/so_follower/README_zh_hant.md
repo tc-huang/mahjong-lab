@@ -45,7 +45,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 
 - **只有 SO-101 有給 Newton 用的 USD。** 燈箱跑在 Isaac Lab 搭 Newton 上，載入的是 USD。newton-assets 在釘住的 commit 和 2026-10-01 的 `main` 上都只有 `robotstudio_so101`，沒有 SO-100。SO-100 的模型只有沒有 actuator 的 `so100.urdf`，以及 Menagerie 的 `trs_so_arm100` MJCF；[現有的模型](docs/models_and_sources_zh_hant.md#現有的模型)列出的來源都沒有把它們轉成 USD。
 - **場景是仿照 NVIDIA 的 SO-101 workshop。** 燈箱是仿照 [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop) 的場景建立的；見 [v1 的場景](../../../src/env/mahjong/docs/reach_zh_hant.md#場景)。
-- **和 LeRobot 的介面一致。** LeRobot 0.6.1 用同一個 `SOFollower` class 驅動 SO-100 和 SO-101，馬達名稱是 `shoulder_pan` … `gripper`；開啟 `use_degrees` 時，0 度在每個校正範圍的中間。SO-101 模型的關節名稱相同，零點也在每個範圍的中間，所以 `src/data/sim_to_lerobot.py` 只要換算單位就能轉換錄下來的關節值。`so100.urdf` 的名稱相同，但零點是 old calibration；`trs_so_arm100` 兩者都不同。
+- **和 LeRobot 的介面一致。** LeRobot 0.6.1 用同一個 `SOFollower` class 驅動 SO-100 和 SO-101，馬達名稱是 `shoulder_pan` … `gripper`；開啟 `use_degrees` 時，0 度在每個校正範圍的中間。SO-101 模型的關節名稱相同，零點也在每個範圍的中間，所以 `src/data/lerobot_format.py` 只要換算單位就能轉換錄下來的關節值。`so100.urdf` 的名稱相同，但零點是 old calibration；`trs_so_arm100` 兩者都不同。
 
 這個替代沒有反映的部分，見 [SO-100 和 SO-101](docs/models_and_sources_zh_hant.md#so-100-和-so-101)：`so100.urdf` 的 link 比較重（0.608 kg 對 0.485 kg），關節範圍也不同。
 

@@ -39,7 +39,7 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 ### 訓練 LeRobot ACT 或 PI0
 
-`scripts/train_lerobot.sh` 會在本機的 LeRobot dataset `dataset/so101_pick_place_sim`（由 `src/data/sim_to_lerobot.py` 產生）上執行 `lerobot-train`。policy 名稱後面的 flag 會覆蓋 script 裡的預設值。checkpoint 會存到 `outputs/lerobot/<job name>/checkpoints/`。
+`scripts/train_lerobot.sh` 會在本機的 LeRobot dataset `dataset/so101_pick_place_sim`（由 v0 的 `src/data/sim_to_lerobot.py` 產生，現在在 `archive/v0/`）上執行 `lerobot-train`。policy 名稱後面的 flag 會覆蓋 script 裡的預設值。checkpoint 會存到 `outputs/lerobot/<job name>/checkpoints/`。
 
 ```sh
 scripts/train_lerobot.sh act

@@ -74,7 +74,7 @@ attributes, but not its masses.
   the SO-101 with one `SOFollower` class, whose motors are `shoulder_pan` …
   `gripper`, and with `use_degrees` puts 0 degrees at the middle of each
   calibrated range. The SO-101 model has the same joint names and puts each
-  joint's zero at the middle of its range, so `src/data/sim_to_lerobot.py`
+  joint's zero at the middle of its range, so `src/data/lerobot_format.py`
   converts recorded joints by unit alone. `so100.urdf` has the names but its
   zero is the old calibration's; `trs_so_arm100` has neither.
 

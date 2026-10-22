@@ -82,7 +82,7 @@ ones, a 7.4 V SO-101 does not.
   either way; see [Joint ranges](../docs/physical_model.md#joint-ranges).
 - **Gripper units.** LeRobot reports the gripper as 0 (closed) to 100 (open).
   Every model here uses a revolute joint in radians instead, so map between
-  them yourself; `src/data/sim_to_lerobot.py` does for recorded episodes.
+  them yourself; `src/data/lerobot_format.py` does for recorded episodes.
 
 ## Sources
 

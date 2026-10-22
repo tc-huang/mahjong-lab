@@ -66,7 +66,7 @@ These sync this directory as the workdir and run `uv sync` on a stock VM.
 ### Train LeRobot ACT or PI0 on the SO-101 dataset
 
 `scripts/train_lerobot.sh` runs `lerobot-train` on the local LeRobot dataset in
-`dataset/so101_pick_place_sim` (written by `src/data/sim_to_lerobot.py`).
+`dataset/so101_pick_place_sim` (written by v0's `src/data/sim_to_lerobot.py`, now in `archive/v0/`).
 Flags after the policy name override the presets in the script. Checkpoints go
 to `outputs/lerobot/<job name>/checkpoints/`.
 

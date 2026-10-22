@@ -146,7 +146,7 @@ uv run scripts/real/rollout_sim_lens.py \
 | `scripts/real/calibrate_camera.py`、`compare_camera.py`、`locate_front_cam.py`        | webcam 內參；把即時畫面疊在模擬畫面上；量出 `front_cam` 的位置     |
 | `scripts/real/touch_pad.py`、`hold_pose.py`                                           | 手臂相對墊子的位置；讓手臂停在資料集某一幀的狀態                   |
 | `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
-| `src/models/split_camera.py`、`src/data/sim_to_lerobot.py`、`src/env/mahjong/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
+| `src/models/split_camera.py`、`src/data/lerobot_format.py`、`src/env/mahjong/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
 
 ## 搬移以前的 branch
