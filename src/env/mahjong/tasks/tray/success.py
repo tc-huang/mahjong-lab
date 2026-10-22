@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import torch
 
 from env.mahjong.layout import Tray, Vec3
-from env.mahjong.tasks.common.success import face_corners
+from env.mahjong.tasks.common.success import tiles_pushed
 from env.mahjong.tasks.tray.spec import TraySpec
 
 POCKET_SLACK_M = 0.0005
@@ -147,8 +147,14 @@ def judge(
     pocketed = in_pocket(target_pos, target_rot, tile_size, tray, tray_pos, tray_rot)
     loose = lifted & ~held & ~pocketed
     loose_steps = torch.where(loose, loose_steps + 1, 0)
-    shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
-    pushed = (shift[:, 1:] > spec.max_corner_shift_m).flatten(1).any(dim=1)
+    # The target is picked up, so only the others count.
+    pushed = tiles_pushed(
+        tile_pos[:, 1:],
+        tile_rot[:, 1:],
+        tile_size,
+        laid_corners[:, 1:],
+        spec.max_corner_shift_m,
+    )
     dropped = loose_steps >= spec.dwell_steps
     return Verdict(
         seated_steps=seated_steps,

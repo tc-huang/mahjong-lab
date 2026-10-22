@@ -154,15 +154,15 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 三個任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。需要 Isaac Lab 的檔案會另外標示。
 
-| `common/`     | 內容                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------ |
-| `spec.py`     | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                             |
-| `sampling.py` | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定                                      |
-| `success.py`  | `face_corners`，每個判定都用它量牌有沒有被推動                                       |
-| `mdp/`        | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢，以及 `target_face` 觀測（Isaac Lab） |
-| `env_cfg.py`  | `TaskEnvCfg`，每個任務的 config 都繼承它：觀測、空的 reward、牌與各頻率（Isaac Lab） |
-| `so101.py`    | SO-101 的動作設定，以及 `with_tiles`：每個變體一個 config class（Isaac Lab）         |
-| `registry.py` | task ID 與 config class 的命名，以及向 gymnasium 註冊                                |
+| `common/`     | 內容                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`     | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                                                                           |
+| `sampling.py` | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定；需要夾牌的任務在每張牌周圍保留的空間 `grasp_rooms`，以及目標的範圍 `grasp_radius` |
+| `success.py`  | `face_corners`，以及 `tiles_pushed`：每個判定都用它判斷牌有沒有被推動                                                              |
+| `mdp/`        | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢；`target_face` 觀測；以及終止條件從場景讀取的資料（Isaac Lab）                      |
+| `env_cfg.py`  | `TaskEnvCfg`，每個任務的 config 都繼承它：觀測、空的 reward、牌與各頻率（Isaac Lab）                                               |
+| `so101.py`    | SO-101 的動作設定，以及 `with_tiles`：每個變體一個 config class（Isaac Lab）                                                       |
+| `registry.py` | task ID 與 config class 的命名，以及向 gymnasium 註冊                                                                              |
 
 每個任務的資料夾結構相同：
 

@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCfg
-from isaaclab.utils.math import matrix_from_quat, quat_apply
+from isaaclab.utils.math import matrix_from_quat
 
 from env.mahjong.layout import read_grasp, read_layout, read_stand
 from env.mahjong.tasks.common.mdp.events import episode_term
+from env.mahjong.tasks.common.mdp.state import body_points, laid_target, on_pad
 from env.mahjong.tasks.stand.spec import stand_spec
 from env.mahjong.tasks.stand.success import Spot, judge
 
@@ -61,33 +62,11 @@ class stand_outcome(ManagerTermBase):
         self.lifted[ids] = False
 
     def __call__(self, env: ManagerBasedRLEnv, outcome: str) -> torch.Tensor:
-        robot, tiles = env.scene["robot"], env.scene["tiles"]
         origins = env.scene.env_origins
-        gripper = self.robot.body_ids[0]
-        pos = robot.data.body_link_pos_w.torch[:, gripper]
-        quat = robot.data.body_link_quat_w.torch[:, gripper]
-        k = len(self.held)
-        held_center = (
-            pos[:, None]
-            + quat_apply(
-                quat[:, None].expand(-1, k, -1).reshape(-1, 4),
-                self.held.expand(len(pos), -1, -1).reshape(-1, 3),
-            ).reshape(len(pos), k, 3)
-            - origins[:, None]
-        )
+        held_center = body_points(env, self.robot, self.held) - origins[:, None]
         episode = episode_term(env)
-        on_pad = episode.on_pad
-        tile_pos = torch.gather(
-            tiles.data.body_link_pos_w.torch, 1, on_pad[..., None].expand(-1, -1, 3)
-        )
-        tile_quat = torch.gather(
-            tiles.data.body_link_quat_w.torch, 1, on_pad[..., None].expand(-1, -1, 4)
-        )
-        # The target was laid face up: its center is under its face's.
-        laid_face = episode.laid_corners[:, 0].mean(dim=1)
-        laid_pos = laid_face - laid_face.new_tensor(
-            [0.0, 0.0, self.layout.tile_size[2] / 2]
-        )
+        tile_pos, tile_quat = on_pad(env, episode)
+        laid_pos = laid_target(episode, self.layout.tile_size)
         verdict = judge(
             self.spec,
             self.layout.tile_size,

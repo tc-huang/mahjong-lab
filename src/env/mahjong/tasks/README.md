@@ -173,15 +173,15 @@ What the three tasks share is in [`common/`](common/); `reach/`, `tray/`
 and `stand/` import from it and never from each other. The files that need
 Isaac Lab are marked.
 
-| `common/`     | Contents                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                          |
-| `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures                                      |
-| `success.py`  | `face_corners`, by which every judge measures pushes                                                               |
-| `mdp/`        | the reset every task shares, `lay_out` and the arm's start, and the `target_face` observation (Isaac Lab)          |
-| `env_cfg.py`  | `TaskEnvCfg`, which every task's config extends: the observations, no rewards, the tiles and the rates (Isaac Lab) |
-| `so101.py`    | the SO-101's actions, and `with_tiles`, a config class per variant (Isaac Lab)                                     |
-| `registry.py` | the task IDs and config class names, and registering them with gymnasium                                           |
+| `common/`     | Contents                                                                                                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
+| `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
+| `success.py`  | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
+| `mdp/`        | the reset every task shares, `lay_out` and the arm's start; the `target_face` observation; and what the terminations read of the scene (Isaac Lab)                                  |
+| `env_cfg.py`  | `TaskEnvCfg`, which every task's config extends: the observations, no rewards, the tiles and the rates (Isaac Lab)                                                                  |
+| `so101.py`    | the SO-101's actions, and `with_tiles`, a config class per variant (Isaac Lab)                                                                                                      |
+| `registry.py` | the task IDs and config class names, and registering them with gymnasium                                                                                                            |
 
 Each task's directory is laid out alike:
 

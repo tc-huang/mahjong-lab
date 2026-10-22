@@ -13,7 +13,13 @@ import numpy as np
 from shapely.geometry import Polygon
 
 from env.mahjong.layout import GraspReach, Layout, Reach
-from env.mahjong.tasks.common.sampling import Clearance, Sampler, rectangle
+from env.mahjong.tasks.common.sampling import (
+    Clearance,
+    Sampler,
+    grasp_radius,
+    grasp_rooms,
+    rectangle,
+)
 from env.mahjong.tasks.tray.spec import TraySpec
 
 
@@ -29,29 +35,13 @@ def tray_outline(layout: Layout, spread: float = 0.0) -> Polygon:
 def rooms(
     spec: TraySpec, layout: Layout, grasp: GraspReach
 ) -> tuple[tuple[float, float, float], ...]:
-    """The room kept around a tile by band of distance from the pan axis:
-    each band's far end and the half size along the tile's x and y, the
-    tile's slide and the margin included."""
-    width, height, _ = layout.tile_size
-    return tuple(
-        (
-            far,
-            max(
-                jaws_x + spec.grasp_spread_m,
-                width / 2 + grasp.tile_slide + spec.grasp_spread_m,
-            )
-            + spec.keep_out_margin_m,
-            max(jaws_y, height / 2) + spec.keep_out_margin_m,
-        )
-        for far, jaws_x, jaws_y in grasp.keep_out_by_distance
-    )
+    """The room kept around a tile, grown by the spec's grasp spread."""
+    return grasp_rooms(layout, grasp, spec.keep_out_margin_m, spec.grasp_spread_m)
 
 
 def target_radius(spec: TraySpec, grasp: GraspReach) -> float:
     """The most the target's corners lie from the pan axis."""
-    if spec.target_radius_m is None:
-        return grasp.radius_from_pan_axis
-    return min(grasp.radius_from_pan_axis, spec.target_radius_m)
+    return grasp_radius(grasp, spec.target_radius_m)
 
 
 def sampler(spec: TraySpec, layout: Layout, reach: Reach, grasp: GraspReach) -> Sampler:

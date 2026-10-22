@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import torch
 
 from env.mahjong.layout import Vec3
-from env.mahjong.tasks.common.success import face_corners
+from env.mahjong.tasks.common.success import tiles_pushed
 from env.mahjong.tasks.reach.spec import ReachSpec
 
 
@@ -77,8 +77,9 @@ def judge(
     holding = over_faces(tip, tile_pos, tile_rot, tile_size, spec.height_band_m)
     held_steps = torch.where(holding, held_steps + 1, 0)
     dwelt = held_steps >= spec.dwell_steps
-    shift = (face_corners(tile_pos, tile_rot, tile_size) - laid_corners).norm(dim=-1)
-    pushed = (shift > spec.max_corner_shift_m).flatten(1).any(dim=1)
+    pushed = tiles_pushed(
+        tile_pos, tile_rot, tile_size, laid_corners, spec.max_corner_shift_m
+    )
     wrong_tile = dwelt[:, 1:].any(dim=1)
     return Verdict(
         held_steps=held_steps,

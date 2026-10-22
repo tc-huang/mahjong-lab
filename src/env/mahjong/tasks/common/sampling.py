@@ -25,7 +25,7 @@ import numpy as np
 from shapely.geometry import Polygon
 
 from env.mahjong.faces import faces
-from env.mahjong.layout import Layout, Reach
+from env.mahjong.layout import GraspReach, Layout, Reach
 from env.mahjong.tasks.common.spec import MAX_TILES
 
 # Guards against looping forever. Laying out 1000 seeds of every number of
@@ -205,3 +205,31 @@ class Sampler:
                 continue
             return xy, yaw, polygon, room
         return None
+
+
+def grasp_rooms(
+    layout: Layout, grasp: GraspReach, margin_m: float, spread_m: float = 0.0
+) -> tuple[tuple[float, float, float], ...]:
+    """The room a picking task keeps around a tile, by band of distance from
+    the pan axis (Clearance.rooms): the rectangle that holds the arm's
+    colliders below the tile's top as it is grasped, and the tile itself as
+    the closing jaws slide it along its x, either way, grown by margin_m on
+    every side; spread_m further along x, for grasps that leave the tile
+    that much farther from the fixed jaw."""
+    width, height, _ = layout.tile_size
+    return tuple(
+        (
+            far,
+            max(jaws_x + spread_m, width / 2 + grasp.tile_slide + spread_m) + margin_m,
+            max(jaws_y, height / 2) + margin_m,
+        )
+        for far, jaws_x, jaws_y in grasp.keep_out_by_distance
+    )
+
+
+def grasp_radius(grasp: GraspReach, target_radius_m: float | None) -> float:
+    """The most a picking task's target's corners lie from the pan axis:
+    where the arm grasps, or target_radius_m if nearer."""
+    if target_radius_m is None:
+        return grasp.radius_from_pan_axis
+    return min(grasp.radius_from_pan_axis, target_radius_m)
