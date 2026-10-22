@@ -19,19 +19,19 @@ pushing with a token for one repo, and evaluates tray models
   attached to each instance once it is created: the key registered on the
   account alone (SkyPilot's RSA key) was refused.
 - The task's secrets come from the shell, the repository's `.env` or, for
-  `WANDB_API_KEY`, `~/.netrc`, as `skypilot/launch.sh` takes them.
+  `WANDB_API_KEY`, `~/.netrc`, as `cloud/skypilot/launch.sh` takes them.
 
 ## Usage
 
 ```bash
-uv run python vast/vast_train.py offers          # the offers that pass the filters
-uv run python vast/vast_train.py launch --commit <sha> \
+uv run python cloud/vast/vast_train.py offers          # the offers that pass the filters
+uv run python cloud/vast/vast_train.py launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # prints the offer; scripts to outputs/vast/preview_*
-uv run python vast/vast_train.py launch --commit <sha> --env ... --yes   # rents it and starts
-uv run python vast/vast_train.py finish --repo <Hub model repo>          # waits, checks the push, destroys
-uv run python vast/vast_train.py status | logs [N] | destroy
-uv run python vast/vast_train.py exec '<command>' < input
-uv run python vast/vast_train.py --state rec copy <dir> --to train <dest dir>
+uv run python cloud/vast/vast_train.py launch --commit <sha> --env ... --yes   # rents it and starts
+uv run python cloud/vast/vast_train.py finish --repo <Hub model repo>          # waits, checks the push, destroys
+uv run python cloud/vast/vast_train.py status | logs [N] | destroy
+uv run python cloud/vast/vast_train.py exec '<command>' < input
+uv run python cloud/vast/vast_train.py --state rec copy <dir> --to train <dest dir>
 ```
 
 `--state NAME` keeps an instance's state in `outputs/vast/NAME.json`, so a
@@ -77,12 +77,12 @@ instance holds. Nothing secret goes to them:
   cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
   over (5 MB).
 - `--image nvcr.io/nvidia/isaac-lab:3.0.0-rc1` runs
-  `skypilot/isaaclab/lab.yaml` on NVIDIA's public image instead of the
+  `cloud/skypilot/isaaclab/lab.yaml` on NVIDIA's public image instead of the
   private copy, which needs the registry token. vast.ai's SSH mode replaces
   the image's entrypoint and logs in as root, and with
   `NVIDIA_DRIVER_CAPABILITIES=all` the host exposes the NVIDIA graphics and
   Vulkan libraries Isaac Sim renders with.
-- `--run vast/record_tray.sh` records instead of the task's run: the tray
+- `--run cloud/vast/record_tray.sh` records instead of the task's run: the tray
   policy's PhysX acceptance first, the recording only if it passes, then
   `hover_dwell.py --check`.
 - `copy` moves the dataset from the recording instance to the training one,
@@ -101,16 +101,16 @@ can write only that one model repo, put it in `.env` (e.g.
 `--secret`:
 
 ```bash
-uv run python vast/vast_train.py --state split launch --commit <sha> --community \
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
   --max-hours 8 --env HUB_REPO=<that repo> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python vast/vast_train.py --state split exec \
+  uv run python cloud/vast/vast_train.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python vast/vast_train.py --state split launch --commit <sha> <the same arguments> --resume
-uv run python vast/vast_train.py --state split finish --repo <that repo>
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> <the same arguments> --resume
+uv run python cloud/vast/vast_train.py --state split finish --repo <that repo>
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push,
@@ -125,16 +125,16 @@ uv run python vast/vast_train.py --state split finish --repo <that repo>
 
 ## Evaluating a tray model on a community host
 
-`vast/eval_tray.sh` evaluates a pi0.5 tray model from a public Hub repo on a
+`cloud/vast/eval_tray.sh` evaluates a pi0.5 tray model from a public Hub repo on a
 community host that holds no secret:
 
 ```bash
 REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
-  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 vast/eval_tray.sh
+  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 cloud/vast/eval_tray.sh
 ```
 
 - **Task**: `outputs/vast/lab_community.yaml`, written from
-  `skypilot/isaaclab/lab.yaml` without the private image and its registry
+  `cloud/skypilot/isaaclab/lab.yaml` without the private image and its registry
   secrets, on `vast_train.py`'s public base image; its setup first installs
   the system libraries Kit loads that the Isaac Sim image carries, and
   NVIDIA's Vulkan and EGL loader files. Isaac Lab and Isaac Sim install as
@@ -200,7 +200,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 2026-10-13: pi0.5 with state noise, on an RTX PRO 6000 Server (Texas),
 $1.736 an hour plus $0.08 of disk, 5,000 steps in 55 minutes, about $2.7
 with the boot and two problems. See
-[the experiment](../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md).
+[the experiment](../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md).
 
 2026-10-16: pi0.5 with front_cam split from `pi05_base`, 30,000 steps on a
 community RTX PRO 6000 (South Korea), $1.399 an hour, batch 12, 1.47 steps
@@ -209,4 +209,4 @@ that can write only their repo; about $1.4 more on three hosts that did not
 start or were too slow. The same day, evaluations on community hosts: an
 RTX PRO 5000 (Canada) about $0.83 with two fixes rerun, an A40 (UK) about
 $0.93 with one run stopped midway. See
-[the experiment](../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md).
+[the experiment](../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md).

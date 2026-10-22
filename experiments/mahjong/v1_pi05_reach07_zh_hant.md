@@ -130,4 +130,4 @@ Reach01（墊子上只有目標一張，不用認牌，只看找不找得到牌�
 | `src/env/mahjong/tools/capture_faces.py` | 擷取 `front_cam` 畫面與每張牌的像素位置                                                                                                                                                    |
 | `src/face_probe.py`                      | 凍結 SigLIP 的線性 probe，`--cnn` 改成 224 像素上的小 CNN                                                                                                                                  |
 | `src/instruction_probe.py`               | 加 `--frame`，避開舊的第一幀                                                                                                                                                               |
-| `skypilot/train_pi05.yaml`               | `CROP_SIDE_CAM=0` 不裁切，v1 用                                                                                                                                                            |
+| `cloud/skypilot/train_pi05.yaml`         | `CROP_SIDE_CAM=0` 不裁切，v1 用                                                                                                                                                            |

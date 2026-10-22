@@ -315,7 +315,7 @@ demonstrations never showed how to recover from a wrong move.
 ## Tray acceptance results
 
 **PhysX**: on 2026-10-11 on a RunPod A40
-(`CLUSTER=isaaclab-tray skypilot/isaaclab/lab.sh`),
+(`CLUSTER=isaaclab-tray cloud/skypilot/isaaclab/lab.sh`),
 `run_tray.py --envs 16 --episodes 4`. The first four rows are the first
 version: fingers down only, targets within 0.2298 m, keep-out areas for the
 target only, autodiff IK; the last two are the current version, with targets

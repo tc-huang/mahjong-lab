@@ -1,14 +1,14 @@
 # Train a robomimic policy (POLICY, BC-RNN by default) with FiLM on a v1 reach dataset
 # (scripts/robomimic_reach.sh) and push each checkpoint to the Hub:
-#   skypilot/launch.sh -c robomimic-train skypilot/train_robomimic.yaml \
+#   cloud/skypilot/launch.sh -c robomimic-train cloud/skypilot/train_robomimic.yaml \
 #     --env MODE=bench
-#   skypilot/launch.sh exec robomimic-train -d skypilot/train_robomimic.yaml \
+#   cloud/skypilot/launch.sh exec robomimic-train -d cloud/skypilot/train_robomimic.yaml \
 #     --env TRAIN_ARGS=--policy.use_amp=true
 # MODE=bench trains 300 steps in float32 and 300 with AMP, to pick the faster;
 # MODE=train runs the whole run; MODE=resume continues it from the
 # checkpoint RESUME_REVISION of HUB_REPO, e.g. step-020000, on a new pod.
 # Evaluate a pushed checkpoint on an Isaac Lab pod with:
-#   skypilot/isaaclab/lab.sh eval hf:<HUB_REPO>@step-<step> ...
+#   cloud/skypilot/isaaclab/lab.sh eval hf:<HUB_REPO>@step-<step> ...
 # launch.sh passes HF_TOKEN (Hub read and write) and WANDB_API_KEY.
 resources:
   cpus: 4+

@@ -1,16 +1,16 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
 # Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
 # the Hub.
-#   skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+#   cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
 #     --env HUB_REPO=tc-huang/<model repo>
 # DATASET_REPO is the Hub dataset the pod downloads (default: ReachRandom,
 # 1,000 episodes), to ~/datasets/$DATASET. A dataset only on this machine goes
 # to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
-# recorded it (vast/README.md), is used as it is, and its card then names it
+# recorded it (cloud/vast/README.md), is used as it is, and its card then names it
 # by DATASET rather than by a Hub repo.
-# skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
+# cloud/skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
 # account that has accepted the google/paligemma-3b-pt-224 license (the
 # tokenizer) and, with HUB_REPO, that can write that repo.
 #
@@ -58,7 +58,7 @@
 # VLABench's own fine-tuning dataset whose instruction contains that text,
 # as close as LeRobot gets to the authors' openpi config
 # pi05_ft_vlabench_primitive (experiments/vlabench):
-#   skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+#   cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
 #     --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
 #     --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
 #     --env HUB_REPO=tc-huang/<model repo>

@@ -88,14 +88,14 @@ Guide: [src/env/mahjong](../src/env/mahjong/README.md).
 | Script                       | Runs on   | Does                                           | Guide                                                                                |
 | ---------------------------- | --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `build_replay_stage.py`      | uv        | bundles recorded episodes as one animated USD  | [src/env/lightbox](../src/env/lightbox/README.md)                                    |
-| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                   | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                        |
+| `render_replay_isaac_sim.py` | Isaac Sim | renders that bundle with RTX                   | [cloud/skypilot/render_replay.yaml](../cloud/skypilot/render_replay.yaml)            |
 | `replay_to_usdz.py`          | uv        | packages that bundle as USDZ for AR Quick Look | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#43-ar-預覽實驗中) |
 
 ## Training
 
-| Script             | Runs on | Does                                                  | Guide                                                                          |
-| ------------------ | ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
+| Script             | Runs on | Does                                                  | Guide                                                                                |
+| ------------------ | ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `train_lerobot.sh` | host    | trains a LeRobot ACT or PI0 policy on a local dataset | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0-on-the-so-101-dataset) |
 
 ## Real arm and cameras: `real/`
 
@@ -126,9 +126,9 @@ Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#r
 
 Guide: [experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合).
 
-| Script                | Runs on | Does                                                                                                                                                                                                         |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos                                                                                                |
-| `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `skypilot/train_pi05.yaml` |
-| `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                         |
-| `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                         |
+| Script                | Runs on | Does                                                                                                                                                                                                               |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos                                                                                                      |
+| `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `cloud/skypilot/train_pi05.yaml` |
+| `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                               |
+| `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                               |

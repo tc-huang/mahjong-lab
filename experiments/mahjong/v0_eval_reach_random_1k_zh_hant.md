@@ -16,7 +16,7 @@
 | 相機        | `side_cam` 先裁到墊子（x 67 到 520、y 30 到 484，下緣超出畫面的 4 px 補黑），再由 pi0.5 自己縮到 224 × 224；`gripper_cam` 不變                          |
 | prompt      | tokenizer 長度從 200 改成 80；指令加上離散化的關節狀態約 46 個 token                                                                                    |
 | 步數、batch | 12,000 步、batch 16，共 19.2 萬個樣本，約 2.5 個 epoch；lr 峰值 2.5e-5、warmup 1,000 步、cosine 在 12,000 步衰減到 2.5e-6；每 4,000 步存一次 checkpoint |
-| 機器        | RunPod 加拿大的 RTX PRO 6000 Blackwell Server Edition（96 GB），`skypilot/train_pi05.yaml`                                                              |
+| 機器        | RunPod 加拿大的 RTX PRO 6000 Blackwell Server Edition（96 GB），`cloud/skypilot/train_pi05.yaml`                                                        |
 
 **為什麼這樣設定**
 
@@ -137,11 +137,11 @@ W&B run `team-tc-huang/lerobot/4gb05r0n`：
 ```sh
 # HF_TOKEN and WANDB_API_KEY in the shell; --secret passes each by name
 sky launch -c pi05-reach --secret HF_TOKEN --secret WANDB_API_KEY -i 10 --down \
-  skypilot/train_pi05.yaml --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+  cloud/skypilot/train_pi05.yaml --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 
-ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 skypilot/isaaclab/lab.sh up
+ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 cloud/skypilot/isaaclab/lab.sh up
 # First download the checkpoint from the Hub to the same path on the pod.
-skypilot/isaaclab/lab.sh eval \
+cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/pi05_20261004_180354/checkpoints/012000/pretrained_model \
   Mahjong-ReachRandom-SO101-v0 --num_envs 25 --n_episodes 50 --viz none \
   --eval_arg=--policy.n_action_steps=10 --eval_arg=--policy.compile_model=false
@@ -209,7 +209,7 @@ uv run python src/instruction_probe.py <pretrained_model> \
 
 - 39 回合的結果相同；4 回合變成成功，7 回合變成失敗。整體差 3 回合，在評估本身的波動範圍內；萬子從 7/24 降到 3/24，沒有改善。
 - 只練了不到 1 個 epoch，loss 也還沒降回凍結時的水準，所以只能說「這麼少的訓練量解凍視覺沒有幫助」，不能斷定解凍沒有用。另一個可能是瓶頸在 224 × 224 的解析度：遠端萬子的筆畫在輸入裡已經斷掉，編碼器解不解凍都分不出來。原本想用 512 × 512 輸入的 SmolVLA 在同一份資料上的結果分辨這兩種情況，但它不讀指令，分辨不了，見下一節。
-- 第一次啟動時，資料集從本機經 `file_mounts` 上傳到捷克的 pod，12 分鐘只傳了 136 MB。取消後讓 pod 從 Hub 下載同一份資料集只要 16 秒，再對同一個叢集重新啟動。之後 `train_pi05.yaml` 改成由 pod 從 Hub 下載資料集，`skypilot/launch.sh` 也會擋下超過 200 MB 的上傳。
+- 第一次啟動時，資料集從本機經 `file_mounts` 上傳到捷克的 pod，12 分鐘只傳了 136 MB。取消後讓 pod 從 Hub 下載同一份資料集只要 16 秒，再對同一個叢集重新啟動。之後 `train_pi05.yaml` 改成由 pod 從 Hub 下載資料集，`cloud/skypilot/launch.sh` 也會擋下超過 200 MB 的上傳。
 
 耗時與成本，依各機器的每小時單價估算：
 
@@ -222,7 +222,7 @@ uv run python src/instruction_probe.py <pretrained_model> \
 評估結果在 `outputs/eval/Mahjong-ReachRandom-SO101-v0_20261005_110254`。
 
 ```sh
-skypilot/launch.sh -c pi05-vision -i 5 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vision -i 5 --down cloud/skypilot/train_pi05.yaml \
   --env BASE_REPO=tc-huang/pi05_mahjong_reach_random_1k --env BASE_REVISION=step-012000 \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k_vision \
   --env TRAIN_ARGS="--policy.freeze_vision_encoder=false --steps=3500 --save_freq=1750 \
@@ -240,7 +240,7 @@ skypilot/launch.sh -c pi05-vision -i 5 --down skypilot/train_pi05.yaml \
 `lab.sh eval` 結束時會自動拉回結果並印出成功率。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行，這時拉回的結果可能不完整；job 結束後再拉一次，並讀出成功率：
 
 ```sh
-skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>
+cloud/skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>
 uv run python -c "import json, sys; o = json.load(open(sys.argv[1]))['overall']; \
 print(f\"success {o['pc_success']:.1f}% of {o['n_episodes']} episodes\")" \
   outputs/eval/<dir>/eval_info.json

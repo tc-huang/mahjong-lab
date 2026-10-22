@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# A run for skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
+# A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
 # tray policy's PhysX acceptance, then src/env/mahjong/tools/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
-# and vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
+# and cloud/vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
 # does not live only on the instance. Exits 3 if the acceptance fails,
 # before anything is recorded (128 episodes, at least ACCEPT_MIN of them
@@ -12,8 +12,8 @@
 # passed acceptance and resumes the recording, as record.py does; on a new
 # instance, from HUB_DATASET's copy, exiting 7 if it cannot be fetched.
 #
-#   vast_train.py --state rec launch --task skypilot/isaaclab/lab.yaml \
-#     --run vast/record_tray.sh --env ACCEPT_EULA=Y \
+#   vast_train.py --state rec launch --task cloud/skypilot/isaaclab/lab.yaml \
+#     --run cloud/vast/record_tray.sh --env ACCEPT_EULA=Y \
 #     --env CMD="--task tray --faces twos --detour ... --root dataset/<name>" \
 #     --env HUB_DATASET=<user>/<repo> --secret HF_TOKEN=<scoped token's name>
 
@@ -96,7 +96,7 @@ echo "[rec] record exited ${rc} $(date -u +%T)"
 echo "[rec] check ${root}"
 "${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
   --check || exit 4
-"${UV}" run --frozen --no-dev python vast/check_dataset.py "${root}" \
+"${UV}" run --frozen --no-dev python cloud/vast/check_dataset.py "${root}" \
   "${episodes}" >~/check_dataset.log 2>&1
 rc=$?
 grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log

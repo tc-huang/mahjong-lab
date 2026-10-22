@@ -12,7 +12,7 @@ ROOT = Path(__file__).parents[1]
 @pytest.fixture(scope="module")
 def vast():
     spec = importlib.util.spec_from_file_location(
-        "vast_train", ROOT / "vast/vast_train.py"
+        "vast_train", ROOT / "cloud/vast/vast_train.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -96,7 +96,7 @@ def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
 
 def test_lab_task_image_and_registry(vast, monkeypatch):
     monkeypatch.setenv("SKYPILOT_DOCKER_PASSWORD", "ghp_x")
-    lab = ROOT / "skypilot/isaaclab/lab.yaml"
+    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
     name, login = vast.image(lab)
     assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0-rc1"
     assert login == "-u tc-huang -p ghp_x ghcr.io"

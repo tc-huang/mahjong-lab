@@ -10,7 +10,7 @@ episode, as Isaac Lab wrote it, into a file of its own. Stops recording once
 the batches hold --episodes successful episodes, or after --max_batches.
 E.g., on the GPU pod:
 
-    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
         --task Mahjong-RackOne-SO101-v0 --num_envs 3 \
         --root dataset/mahjong_rack_one
 

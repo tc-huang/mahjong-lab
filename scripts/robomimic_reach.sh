@@ -2,7 +2,7 @@
 #
 # Train a robomimic policy, BC-RNN unless POLICY says otherwise, with FiLM
 # language conditioning on a v1 reach dataset, and evaluate its checkpoints,
-# on a GPU pod set up by skypilot/isaaclab/lab.sh up. Run from the
+# on a GPU pod set up by cloud/skypilot/isaaclab/lab.sh up. Run from the
 # repository root on the pod.
 #
 # Usage:

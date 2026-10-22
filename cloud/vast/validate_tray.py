@@ -1,5 +1,5 @@
 """The checks before the next tray recording, on one host, run by
-vast/eval_tray.sh as lab.yaml's CMD with HOST=vast/validate_tray.py:
+cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/validate_tray.py:
 
 1. accept: the scripted policy with everything the next recording may turn
    on, the start held still, the arm's base, front_cam and the tray moved,

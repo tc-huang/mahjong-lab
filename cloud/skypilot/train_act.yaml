@@ -1,6 +1,6 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
 # scripts/train_lerobot.sh:
-#   sky launch --secret-file .env -r skypilot/train_act.yaml \
+#   sky launch --secret-file .env -r cloud/skypilot/train_act.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
 # does; a dataset only on this machine goes to the Hub first

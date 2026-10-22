@@ -34,7 +34,7 @@ here.
 | `experiments/`                                | experiment records: setup, results, cost and what went wrong                                                       |
 | `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                                              |
 | `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                                  |
-| `skypilot/`, `vast/`, `runpod/`               | cloud GPUs for training, recording and evaluation                                                                  |
+| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod                                 |
 | `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                                   |
 | `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic), a LeRobot plugin, as a submodule |
 

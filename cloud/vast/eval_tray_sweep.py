@@ -1,7 +1,7 @@
 """Evaluate one revision of a pi0.5 tray model at several n_action_steps on
-the host, one after another, run by vast/eval_tray.sh as lab.yaml's CMD
-with HOST=vast/eval_tray_sweep.py and N_ACTION_STEPS a comma-separated
-list: each runs vast/eval_tray.py into outputs/eval/NAME/nN. Each trace
+the host, one after another, run by cloud/vast/eval_tray.sh as lab.yaml's CMD
+with HOST=cloud/vast/eval_tray_sweep.py and N_ACTION_STEPS a comma-separated
+list: each runs cloud/vast/eval_tray.py into outputs/eval/NAME/nN. Each trace
 then keeps the joint states and actions but drops its camera frames, which
 are most of its size, so the results come home in minutes.
 Usage: eval_tray_sweep.py REPO REVISION FACES ENVS EPISODES N1,N2,... NAME

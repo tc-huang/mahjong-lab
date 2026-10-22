@@ -1,5 +1,5 @@
 """Acceptance of the tray task's scripted policy on the host, run by
-vast/eval_tray.sh as lab.yaml's CMD with HOST=vast/accept_tray.py: each
+cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/accept_tray.py: each
 of CONFIGS runs env.mahjong.tools.run_tray on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS, which
 eval_tray.sh passes for a model, are not used: the scripted policy reads

@@ -4,19 +4,19 @@
 # Run from the repository root. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
-#   ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up        provision, install, smoke test
-#   skypilot/isaaclab/lab.sh run -m <module> [args]  sync the repo, run headless
-#   skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
-#   skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
-#   skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
-#   skypilot/isaaclab/lab.sh eval <pretrained_model|hf:repo[@rev]> <task> [args]
+#   ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up        provision, install, smoke test
+#   cloud/skypilot/isaaclab/lab.sh run -m <module> [args]  sync the repo, run headless
+#   cloud/skypilot/isaaclab/lab.sh viser -m <module> ...   run with --viz viser, tunnel :8080
+#   cloud/skypilot/isaaclab/lab.sh gui -m <module> ...     run on the VNC display (--viz kit)
+#   cloud/skypilot/isaaclab/lab.sh vnc                     tunnel + TigerVNC viewer
+#   cloud/skypilot/isaaclab/lab.sh eval <pretrained_model|hf:repo[@rev]> <task> [args]
 #                                    lerobot-eval on the VNC display, pull results
-#   skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
-#   skypilot/isaaclab/lab.sh push <local dir> <remote dir>
-#   skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
-#   skypilot/isaaclab/lab.sh down
+#   cloud/skypilot/isaaclab/lab.sh pull <remote dir> <local dir>
+#   cloud/skypilot/isaaclab/lab.sh push <local dir> <remote dir>
+#   cloud/skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]  npz -> dataset/<name>
+#   cloud/skypilot/isaaclab/lab.sh down
 #
-# e.g. skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
+# e.g. cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
 #        --task Mahjong-RackOne-SO101-v0 --num_envs 4 physics=isaacsim_physx
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;
@@ -35,7 +35,7 @@
 set -euo pipefail
 
 readonly CLUSTER="${CLUSTER:-isaaclab}"
-readonly TASK_YAML=skypilot/isaaclab/lab.yaml
+readonly TASK_YAML=cloud/skypilot/isaaclab/lab.yaml
 readonly VIEWER=/Applications/TigerVNC.app/Contents/MacOS/vncviewer
 readonly UP_TRIES="${UP_TRIES:-3}"
 readonly UP_PULL_MINUTES="${UP_PULL_MINUTES:-25}"
@@ -145,7 +145,7 @@ viser() {
 
 gui() {
   [[ $# -gt 0 ]] || usage
-  err "Watch with: skypilot/isaaclab/lab.sh vnc. Ctrl-C only stops following;"
+  err "Watch with: cloud/skypilot/isaaclab/lab.sh vnc. Ctrl-C only stops following;"
   err "the job keeps running (sky queue ${CLUSTER}, sky logs ${CLUSTER} <id>)."
   # A job rather than an SSH-started process, so it keeps the cluster from
   # autostopping and leaves its log with SkyPilot.

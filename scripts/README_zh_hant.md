@@ -81,14 +81,14 @@
 | 腳本                         | 執行環境  | 用途                                    | 說明文件                                                                             |
 | ---------------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
 | `build_replay_stage.py`      | uv        | 把錄好的 episode 打包成一個帶動畫的 USD | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)                            |
-| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面               | [skypilot/render_replay.yaml](../skypilot/render_replay.yaml)                        |
+| `render_replay_isaac_sim.py` | Isaac Sim | 用 RTX 算出上述打包的畫面               | [cloud/skypilot/render_replay.yaml](../cloud/skypilot/render_replay.yaml)            |
 | `replay_to_usdz.py`          | uv        | 把上述打包轉成 AR Quick Look 用的 USDZ  | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#43-ar-預覽實驗中) |
 
 ## 訓練
 
-| 腳本               | 執行環境 | 用途                                       | 說明文件                                                          |
-| ------------------ | -------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| `train_lerobot.sh` | host     | 用本機資料集訓練 LeRobot ACT 或 PI0 policy | [skypilot](../skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
+| 腳本               | 執行環境 | 用途                                       | 說明文件                                                                |
+| ------------------ | -------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| `train_lerobot.sh` | host     | 用本機資料集訓練 LeRobot ACT 或 PI0 policy | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 
 ## 實機手臂與相機：`real/`
 
@@ -119,9 +119,9 @@
 
 說明文件：[experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合)。
 
-| 腳本                  | 執行環境 | 用途                                                                                                                                             |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mahjong_episodes.py` | uv       | 列出 VLABench LeRobot 資料集的麻將回合與 viewer 連結，下載指定回合的影片                                                                         |
-| `finetune_dataset.py` | uv       | 把指令含 `--task` 的回合建成本機 LeRobot 資料集：改成 LeRobot 的名稱、修正 frame 範圍、換上作者 pi0.5 的 stats，給 `skypilot/train_pi05.yaml` 用 |
-| `roll_wrap.py`        | uv       | 依任務統計 action chunk 的 euler 角 delta 跨過 π 的比例，產生 `experiments/vlabench/results/roll_wrap.md`                                        |
-| `compare_runs.py`     | uv       | 依 track 比較幾次評估的結果，並把同一回合的影片並排成圖                                                                                          |
+| 腳本                  | 執行環境 | 用途                                                                                                                                                   |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mahjong_episodes.py` | uv       | 列出 VLABench LeRobot 資料集的麻將回合與 viewer 連結，下載指定回合的影片                                                                               |
+| `finetune_dataset.py` | uv       | 把指令含 `--task` 的回合建成本機 LeRobot 資料集：改成 LeRobot 的名稱、修正 frame 範圍、換上作者 pi0.5 的 stats，給 `cloud/skypilot/train_pi05.yaml` 用 |
+| `roll_wrap.py`        | uv       | 依任務統計 action chunk 的 euler 角 delta 跨過 π 的比例，產生 `experiments/vlabench/results/roll_wrap.md`                                              |
+| `compare_runs.py`     | uv       | 依 track 比較幾次評估的結果，並把同一回合的影片並排成圖                                                                                                |

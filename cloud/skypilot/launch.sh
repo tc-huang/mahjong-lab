@@ -14,19 +14,19 @@
 # download the data from the Hub instead, or set ALLOW_UPLOAD=1.
 #
 # Usage:
-#   skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
-#   skypilot/launch.sh exec [sky exec args...] <task.yaml> [sky exec args...]
+#   cloud/skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
+#   cloud/skypilot/launch.sh exec [sky exec args...] <task.yaml> [sky exec args...]
 #
 # exec runs the task with sky exec on a cluster that is already up, with the
 # same secrets.
 #
 # e.g.
-#   skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+#   cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
 #     --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly REPO_ROOT
 
 err() {

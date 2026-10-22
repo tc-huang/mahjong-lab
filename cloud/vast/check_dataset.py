@@ -1,5 +1,5 @@
 """Check a recorded LeRobot dataset before it leaves the recording
-instance (vast/record_tray.sh): the episode count, each video as long as
+instance (cloud/vast/record_tray.sh): the episode count, each video as long as
 its episode, and sampled frames of six episodes not blank and in their
 episode; prints the episode lengths. Exits 1 on the first failure. Run in
 the repository's uv environment, PYTHONPATH=src:

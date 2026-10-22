@@ -5,8 +5,8 @@ English | [繁體中文](README_zh_hant.md)
 Goal: rerun [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task)
 on the five mahjong cells with the authors' own evaluation pipeline, and
 compare it with the model card's Reference Results. Nothing is retrained. The
-pipeline is [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml);
-see [skypilot](../../skypilot/README.md#vlabench-evaluation-authors-pipeline)
+pipeline is [`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml);
+see [skypilot](../../cloud/skypilot/README.md#vlabench-evaluation-authors-pipeline)
 for how to run it.
 
 The mahjong demonstrations in the official LeRobot dataset can also be
@@ -280,10 +280,10 @@ numbers from 0):
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # all five mahjong cells, 50 episodes each; skips setup
-sky exec vlabench skypilot/vlabench_eval.yaml --env PARALLEL=5
+sky exec vlabench cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```
@@ -457,8 +457,8 @@ mahjong data.
 Training uses LeRobot 0.6.1 rather than the authors' openpi fork, so that the
 repository's LeRobot evaluation and analysis tools apply to the result. The
 pipeline is `VLABENCH_TASK=mahjong` in
-[`skypilot/train_pi05.yaml`](../../skypilot/train_pi05.yaml); see
-[skypilot](../../skypilot/README.md#train-pi05) for how to run it.
+[`cloud/skypilot/train_pi05.yaml`](../../cloud/skypilot/train_pi05.yaml); see
+[skypilot](../../cloud/skypilot/README.md#train-pi05) for how to run it.
 
 ### Setup, and why
 
@@ -594,7 +594,7 @@ tells.
 
 `main` (`2f4e82f`) was evaluated with the authors' evaluator on the official
 fixed episodes, the same setup the official checkpoint ran on that morning:
-`skypilot/vlabench_eval.yaml` with `LEROBOT_POLICY`, where
+`cloud/skypilot/vlabench_eval.yaml` with `LEROBOT_POLICY`, where
 `src/openpi_server.py` serves the LeRobot checkpoint over openpi's websocket
 protocol while `eval.py`, the `Evaluator` and the episodes stay the same, so
 the numbers compare directly. As instructed, only the first three cells ran;
@@ -779,12 +779,12 @@ that has accepted PaliGemma's license and, to train, can write `HUB_REPO`).
 
 ```sh
 # smoke test: 50 steps, push only the card
-skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
   --env TRAIN_ARGS="--steps=50 --save_freq=50" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0 --env HUB_UPLOAD_CKPTS=0
 # full run on the same cluster, skipping setup
-skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
   --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0
@@ -801,8 +801,8 @@ at commit `2f4e82f930f6348c4f96879c6c3f510f39a60cad`.
 **2. Evaluating the first three cells** (A40, about 1.5 hours, about $1)
 
 ```sh
-HF_TOKEN=... skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
-  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
+  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --env PARALLEL=3 \
@@ -874,18 +874,18 @@ matching's noise, so it should reproduce on the same GPU.
 
 | File                                                                         | Contents                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `skypilot/vlabench_eval.yaml`                                                | the evaluation task                                                                                               |
-| `skypilot/README.md`, `README_zh_hant.md`                                    | a new "VLABench evaluation" section                                                                               |
+| `cloud/skypilot/vlabench_eval.yaml`                                          | the evaluation task                                                                                               |
+| `cloud/skypilot/README.md`, `README_zh_hant.md`                              | a new "VLABench evaluation" section                                                                               |
 | `scripts/vlabench/mahjong_episodes.py`                                       | lists the official dataset's mahjong episodes, downloads chosen episodes' videos                                  |
 | `experiments/vlabench/README.md`, `README_zh_hant.md`                        | this record                                                                                                       |
 | `experiments/vlabench/mahjong_episodes.md`                                   | the script-generated list of mahjong episodes                                                                     |
 | `experiments/vlabench/results/...`                                           | this run's small result files                                                                                     |
-| `skypilot/train_pi05.yaml`                                                   | `VLABENCH_TASK` (training as the authors set it up), `HUB_PRIVATE` and Gemma's `NOTICE`                           |
+| `cloud/skypilot/train_pi05.yaml`                                             | `VLABENCH_TASK` (training as the authors set it up), `HUB_PRIVATE` and Gemma's `NOTICE`                           |
 | `scripts/vlabench/finetune_dataset.py`                                       | builds a local LeRobot dataset of the mahjong subset, fixing the episode table and swapping in the authors' stats |
 | `src/models/openpi_processors.py`, `tests/test_openpi_processors.py`         | openpi's prompt format and image augmentation as LeRobot processor steps                                          |
 | `src/openpi_server.py`                                                       | serves a LeRobot checkpoint over openpi's websocket protocol, for the authors' `eval.py`                          |
 | `scripts/vlabench/roll_wrap.py`, `experiments/vlabench/results/roll_wrap.md` | counts by task how often a delta crosses ±π, and the table it writes                                              |
 | `scripts/vlabench/compare_runs.py`                                           | compares evaluation results, and draws one episode's frames side by side                                          |
 | `src/vlabench_open_loop.py`                                                  | an open-loop check on training episodes through the same `Policy` the evaluation serves                           |
-| `skypilot/vlabench_eval.yaml`                                                | `LEROBOT_POLICY` and `LEROBOT_REVISION`; the import check after the assets; dropping the weights' page cache      |
+| `cloud/skypilot/vlabench_eval.yaml`                                          | `LEROBOT_POLICY` and `LEROBOT_REVISION`; the import check after the assets; dropping the weights' page cache      |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | this evaluation's small result files                                                                              |

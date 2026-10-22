@@ -1,6 +1,6 @@
 """Collect simulated DAgger episodes on the tray task on the host, with a
-pi0.5 tray model from the Hub acting, run by vast/eval_tray.sh as lab.yaml's
-CMD (HOST=vast/dagger_tray.py), in Isaac Lab's environment: the checkpoint
+pi0.5 tray model from the Hub acting, run by cloud/vast/eval_tray.sh as lab.yaml's
+CMD (HOST=cloud/vast/dagger_tray.py), in Isaac Lab's environment: the checkpoint
 is downloaded into the repository's outputs/hub as eval_tray.py does, and
 env.mahjong.tools.dagger serves the task, its takeovers' HDF5 files in
 ~/dagger/NAME and, converted as each fills, the LeRobot dataset in

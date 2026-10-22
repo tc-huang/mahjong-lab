@@ -67,7 +67,7 @@
 
 ## 模擬裡的執行步數
 
-DAgger 模型在同樣 84 個擺法（seed 1,000,000）上，以每次重新規劃執行 15、20、25 步各評估一次，和 10 步那次比對（`vast/eval_tray_sweep.py`；`outputs/v1_tray07/split_vast/analysis/steps_compare.py`、`retries.py`）：
+DAgger 模型在同樣 84 個擺法（seed 1,000,000）上，以每次重新規劃執行 15、20、25 步各評估一次，和 10 步那次比對（`cloud/vast/eval_tray_sweep.py`；`outputs/v1_tray07/split_vast/analysis/steps_compare.py`、`retries.py`）：
 
 | 結果           | 10 步 | 15 步 | 20 步 | 25 步 |
 | -------------- | ----- | ----- | ----- | ----- |

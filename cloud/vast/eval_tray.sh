@@ -2,13 +2,13 @@
 # Evaluate a pi0.5 tray model from a public Hub repo on a vast.ai community
 # host with no secret on it, and bring the results home.
 #
-# The task is skypilot/isaaclab/lab.yaml made fit for such a host, written
+# The task is cloud/skypilot/isaaclab/lab.yaml made fit for such a host, written
 # to outputs/vast/lab_community.yaml: on vast_train.py's public base image
 # in place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
 # token, its setup first installing the system libraries Kit loads that the
 # Isaac Sim image carries and the NVIDIA Vulkan and EGL loader files. The
 # gated PaliGemma tokenizer goes from this machine's Hub cache into the
-# host's. The host runs vast/eval_tray.py in the background and writes
+# host's. The host runs cloud/vast/eval_tray.py in the background and writes
 # ~/DONE at the end, so a dropped connection here loses nothing: this polls
 # over ssh, and once ~/DONE is there copies outputs/eval/NAME home,
 # retrying, checks the file count, then destroys the instance.
@@ -19,17 +19,17 @@
 # just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), FACES (twos), ENVS (14), EPISODES
 # (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --regrasp), MAX_HOURS (3),
-# STATE (evaltray, outputs/vast/STATE.json), HOST (vast/eval_tray.py, the
-# script the host runs; vast/dagger_tray.py collects DAgger episodes
+# STATE (evaltray, outputs/vast/STATE.json), HOST (cloud/vast/eval_tray.py, the
+# script the host runs; cloud/vast/dagger_tray.py collects DAgger episodes
 # instead, SERVE_ARGS then going to env.mahjong.tools.dagger), EARLY_STOP
 # ("MIN MOST": stop once at least MIN episodes ended with at most MOST
 # successes), KEEP=1 (keep the instance at the end, its watchdog stopping
 # rather than destroying it, and bring home only the logs, not lerobot/ or
 # videos/, for what is to run there next), DISK (150 GB), ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
-# Usage: REPO=... REV=... NAME=... MACHINE=... vast/eval_tray.sh
+# Usage: REPO=... REV=... NAME=... MACHINE=... cloud/vast/eval_tray.sh
 set -uo pipefail
-R=$(cd "$(dirname "$0")/.." && pwd)
+R=$(cd "$(dirname "$0")/../.." && pwd)
 REPO=${REPO:?a Hub model repo} REV=${REV:?a revision} NAME=${NAME:?an output name}
 GPUS=${GPUS:-A40}
 MAX_DPH=${MAX_DPH:-1.2}
@@ -48,10 +48,10 @@ TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
 CMD="$HOST $REPO $REV $FACES $ENVS $EPISODES $N_ACTION_STEPS $NAME $SERVE_ARGS"
 say() { echo "$(date +%H:%M:%S) $*"; }
-vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python vast/vast_train.py --state "$STATE" "$@"); }
+vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast_train.py --state "$STATE" "$@"); }
 mkdir -p "$OUT"
 
-python3 - "$R/skypilot/isaaclab/lab.yaml" "$TASK" <<'EOF' || exit 1
+python3 - "$R/cloud/skypilot/isaaclab/lab.yaml" "$TASK" <<'EOF' || exit 1
 import re, sys
 src = open(sys.argv[1]).read()
 src = re.sub(r"  image_id: docker:\S+\n", "", src)
@@ -76,7 +76,7 @@ libs = """setup: |
 """
 assert src.count("setup: |\n  set -euo pipefail\n") == 1, "lab.yaml's setup changed"
 src = src.replace("setup: |\n  set -euo pipefail\n", libs, 1)
-head = "# Written by vast/eval_tray.sh from skypilot/isaaclab/lab.yaml; do not edit.\n"
+head = "# Written by cloud/vast/eval_tray.sh from cloud/skypilot/isaaclab/lab.yaml; do not edit.\n"
 open(sys.argv[2], "w").write(head + src)
 EOF
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=Y --env "CMD=$CMD")
@@ -85,7 +85,7 @@ if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
     OFFER=$(cd "$R" && uv run -q python -c "
 import importlib.util
-s = importlib.util.spec_from_file_location('v', 'vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
+s = importlib.util.spec_from_file_location('v', 'cloud/vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
 print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
     [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
   fi

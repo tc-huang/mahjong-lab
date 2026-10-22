@@ -27,7 +27,7 @@ uv run pytest
 | `experiments/`                                | 實驗紀錄：設定、結果、費用與出過的問題                                                                              |
 | `assets/`                                     | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                                                             |
 | `scripts/`                                    | 素材建置、實機校正與 rollout、訓練的包裝腳本                                                                        |
-| `skypilot/`、`vast/`、`runpod/`               | 雲端 GPU 上的訓練、錄製與評估                                                                                       |
+| `cloud/`                                      | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod                                                     |
 | `tests/`                                      | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過                                                            |
 | `third_party/`                                | [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic)，LeRobot plugin，以 submodule 引入 |
 

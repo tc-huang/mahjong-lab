@@ -1,6 +1,6 @@
 # Fine-tune LeRobot PI0 (lerobot/pi0_base) on a local LeRobot dataset with
 # scripts/train_lerobot.sh.
-#   sky launch --secret-file .env -r skypilot/train_pi0.yaml
+#   sky launch --secret-file .env -r cloud/skypilot/train_pi0.yaml
 # DATASET is a directory under dataset/ (default: the SO-101 dataset):
 #   sky launch --secret-file .env --env DATASET=mahjong_isaac/tray_round ...
 # .env must also define HF_TOKEN for an account that has accepted the

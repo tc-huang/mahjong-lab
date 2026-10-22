@@ -3,9 +3,9 @@
 # is built from, so the tasks run unchanged on the CPU image (Newton) and here
 # (PhysX or Newton, with Isaac Sim's RTX renderer); this adds only Isaac Lab's
 # `isaacsim` extra.
-# Use skypilot/isaaclab/lab.sh rather than calling sky directly:
-#   bash skypilot/isaaclab/lab.sh up
-#   bash skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --num_envs 4 \
+# Use cloud/skypilot/isaaclab/lab.sh rather than calling sky directly:
+#   bash cloud/skypilot/isaaclab/lab.sh up
+#   bash cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --num_envs 4 \
 #     physics=isaacsim_physx
 resources:
   # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT

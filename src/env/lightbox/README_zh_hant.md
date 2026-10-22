@@ -11,7 +11,7 @@ SO-101 麻將燈箱：手臂放在前方開口的燈箱裡，搭配泡棉墊、�
 
 `notes/` 記錄 Isaac Lab 任務的建置過程、遇到的問題與解法，以及待研究的題目：[`notes/2026-10-01-isaaclab-bringup.md`](notes/2026-10-01-isaaclab-bringup.md)。`Sim` 為什麼關閉 MuJoCo 的 midphase，以及背後的 Newton bug：[`notes/2026-10-03-gripper-inertia-and-midphase.md`](notes/2026-10-03-gripper-inertia-and-midphase.md)。
 
-所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh`、`scripts/newton/record_reach.sh` 和 `skypilot/isaaclab/lab.sh` 都已經設定好。
+所有程式都在 Isaac Lab 的 uv 專案（Python 3.12）裡，從 repository 根目錄以模組方式執行，並設定 `PYTHONPATH=src`，例如 `python -m env.lightbox.newton.rack --headless`。`scripts/newton/newton_view.sh`、`scripts/newton/record_pick_place.sh`、`scripts/newton/record_reach.sh` 和 `cloud/skypilot/isaaclab/lab.sh` 都已經設定好。
 
 > [!NOTE]
 > 2026-10-03 在本機 CPU image 確認：使用 12 V 伺服參數、由 `ServoFeedforward` 補償手臂下垂（見 `assets/robots/so_follower` 的[影響](../../../assets/robots/so_follower/docs/physical_model_zh_hant.md#影響)一節）時，`env.lightbox.newton.scene --headless` 和 `env.lightbox.isaaclab.smoke`（`physics=newton_mjwarp`）都通過，Newton 的每個 scripted policy（含擱置的 task）在 seed 0 都是 20 回合成功 20 回合。
@@ -133,17 +133,17 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
 
 ### 雲端 GPU
 
-`skypilot/isaaclab/lab.sh eval` 在 Isaac Lab 的 pod 上同時跑兩個 process。它把 checkpoint 複製到 pod 上的同一路徑，再執行 `serve --lerobot_eval`：在 Isaac Lab 啟動前，先在 repository 的 uv 專案裡開 `lerobot-eval`，只服務這一個 client，結束時沿用它的 exit status。跑完後拉回 `outputs/eval/<task>_<時間>/`：`eval_info.json`、lerobot-eval 錄的前 10 個回合影片，以及開 Kit 時錄下的 viewport 片段。
+`cloud/skypilot/isaaclab/lab.sh eval` 在 Isaac Lab 的 pod 上同時跑兩個 process。它把 checkpoint 複製到 pod 上的同一路徑，再執行 `serve --lerobot_eval`：在 Isaac Lab 啟動前，先在 repository 的 uv 專案裡開 `lerobot-eval`，只服務這一個 client，結束時沿用它的 exit status。跑完後拉回 `outputs/eval/<task>_<時間>/`：`eval_info.json`、lerobot-eval 錄的前 10 個回合影片，以及開 Kit 時錄下的 viewport 片段。
 
 ```sh
-CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-eval ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
 # 在 VNC 畫面看 env_0（另開終端機執行 lab.sh vnc），viewport 也會同時錄下來。
-CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
+CLUSTER=isaaclab-eval cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
   Mahjong-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
 # 量成功率，headless：
-CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
+CLUSTER=isaaclab-eval cloud/skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
   --viz none --num_envs 25 --n_episodes 50 --eval_arg=...
 ```
 
@@ -181,10 +181,10 @@ CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
 **回放檢查**。policy 不夠好，和評估環境跟錄製不一致，兩者失敗起來看不出差別。`env.lightbox.replay` 用來分辨：它從錄製時的擺放開始（`reset(options={"layout_seed": s})`，照 `scripted --seed s` 的方式擺），透過 server 以 30 fps 回放資料集自己的 action，跟 policy 的動作方式相同。2026-10-02 在 RunPod A40 上，checkpoint 訓練用的 50 個回合全部再次成功，代表評估環境和錄製一致，10 % 是 policy 本身的問題：
 
 ```sh
-CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
-CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
+CLUSTER=isaaclab-replay ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-replay cloud/skypilot/isaaclab/lab.sh push \
   dataset/mahjong_isaac/tray_round dataset/mahjong_isaac/tray_round
-CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
+CLUSTER=isaaclab-replay cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
   --task Mahjong-TrayRound-SO101-v0 --num_envs 20 --once --viz none
 # In another terminal, once it listens:
 ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
@@ -265,13 +265,13 @@ Image 由 `../docker/isaaclab-newton-cpu/Dockerfile` 產生，Isaac Lab 是 `dev
 在 repo 根目錄執行；`.env` 裡要有 `SKYPILOT_DOCKER_PASSWORD`（GitHub classic PAT，只勾 `read:packages`）。`lab.sh` 會把參數交給 pod 上的 `python`，並把 `PYTHONPATH` 設為 `src/`。
 
 ```sh
-ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # 開機、安裝、跑 PhysX smoke test
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # 同一台，改用 Newton
-skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # 瀏覽器：http://localhost:8080
-skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # 在 VNC 顯示器上開 Isaac Sim GUI
-skypilot/isaaclab/lab.sh vnc                                                                  # 用 TigerVNC 看
-skypilot/isaaclab/lab.sh down
+ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up          # 開機、安裝、跑 PhysX smoke test
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # 同一台，改用 Newton
+cloud/skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # 瀏覽器：http://localhost:8080
+cloud/skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # 在 VNC 顯示器上開 Isaac Sim GUI
+cloud/skypilot/isaaclab/lab.sh vnc                                                                  # 用 TigerVNC 看
+cloud/skypilot/isaaclab/lab.sh down
 ```
 
 `up` 遇到主機本身的問題會關機、換一台重開，最多 `UP_TRIES` 次（預設 3）：沒有空機、驅動低於 `lab.yaml` 的 `MIN_DRIVER`（Isaac Lab 的 PyTorch 是 CUDA 13 版，需要 R580 以上）、主機沒提供 NVIDIA 圖形函式庫，超過 `UP_PULL_MINUTES`（預設 25）分鐘還在下載 image，或 smoke test 每步超過 `UP_MAX_SMOKE_MS`（預設 150）毫秒。最後一項是因為同型號的主機效能可能差很多：A40 是 29 到 40 ms、RTX 4090 是 24 ms，但有一台 RTX 4090 是 377 ms，錄製也慢了 5 倍以上。`UP_GPUS`（例如 `RTX4090:1`）可以指定 GPU，取代 `lab.yaml` 的選擇。SkyPilot 0.13 開 RunPod 時無法指定驅動或 CUDA 版本，2026-10-04 一次評估就遇到兩台 570 的主機與兩台下載超過 20 分鐘的主機。其他失敗不重試，叢集留著除錯。
@@ -279,9 +279,9 @@ skypilot/isaaclab/lab.sh down
 ### 錄 LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + RTX 雙相機，30 fps
-skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # 在 pod 上轉換，拉回 dataset/
+cloud/skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # 在 pod 上轉換，拉回 dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \
   --root dataset/so101_sequence_isaac_rtx --episode-index 0             # 本機用 Rerun 看
 ```

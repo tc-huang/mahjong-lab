@@ -112,7 +112,7 @@ rendering) and converted to a LeRobot v3 dataset in
 2026-10-02 on a RunPod A40 (48 GB of VRAM, 7.65 CPU cores) through SkyPilot:
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <envs> --episodes 60 --root dataset/mahjong_isaac/<name> \
   --example_hdf5 dataset/mahjong_isaac/examples/<name>.hdf5 --no-hdf5_compression
 ```
@@ -171,7 +171,7 @@ uv run lerobot-dataset-viz --repo-id local/tray_round \
 
 ## Training
 
-ACT, trained on the TrayRound dataset with `skypilot/train_act.yaml` on
+ACT, trained on the TrayRound dataset with `cloud/skypilot/train_act.yaml` on
 2026-10-02 on a RunPod RTX PRO 4500 Blackwell (32 GB of VRAM) through
 SkyPilot. It keeps the ACT preset of `scripts/train_lerobot.sh` (ResNet-18
 backbone, 100-step chunks, batch 8) but stops at 50,000 steps:
@@ -179,7 +179,7 @@ backbone, 100-step chunks, batch 8) but stops at 50,000 steps:
 ```sh
 sky launch -c act-mahjong --secret WANDB_API_KEY \
   --env DATASET=mahjong_isaac/tray_round --env TRAIN_ARGS="--steps=50000" \
-  -i 30 --down skypilot/train_act.yaml
+  -i 30 --down cloud/skypilot/train_act.yaml
 ```
 
 | Task      | Policy | Batch | Steps  | Epochs | Speed                       | Training time | Cluster time | Cost        | Final loss            |
@@ -214,7 +214,7 @@ sky launch -c act-mahjong --secret WANDB_API_KEY \
 ## Evaluation
 
 The checkpoint, rolled out on 2026-10-02 in the Isaac Lab task its dataset
-was recorded in (PhysX, RTX) with `skypilot/isaaclab/lab.sh eval`, seats the
+was recorded in (PhysX, RTX) with `cloud/skypilot/isaaclab/lab.sh eval`, seats the
 tile in 5 of 50 TrayRound episodes (10 %) with ACT's temporal ensembling. It
 reaches the tile but grasps imprecisely: the jaws land on top of it or push
 it aside. The evaluation itself matches the recording: replaying the
@@ -223,7 +223,7 @@ recorded on, succeeds in all 50 episodes the policy was trained on, so the
 failures are the policy's.
 
 ```sh
-skypilot/isaaclab/lab.sh eval \
+cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
   Mahjong-TrayRound-SO101-v0 --viz none --num_envs 25 --n_episodes 50 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01

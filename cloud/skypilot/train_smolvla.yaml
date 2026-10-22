@@ -1,7 +1,7 @@
 # Fine-tune LeRobot SmolVLA (lerobot/smolvla_base) on a local LeRobot dataset
 # with scripts/train_lerobot.sh.
 #   sky launch --secret WANDB_API_KEY --env DATASET=mahjong_isaac/reach_random \
-#     -i 60 --down skypilot/train_smolvla.yaml
+#     -i 60 --down cloud/skypilot/train_smolvla.yaml
 # DATASET is a directory under dataset/. smolvla_base and its SmolVLM2 backbone
 # are public, so no HF_TOKEN is needed. The preset trains with batch 64 on
 # 512 x 512 images on an A100, or else an L40S.

@@ -35,7 +35,7 @@ environment, against this server: it starts before Isaac Lab, whose launch
 changes this process's environment, and waits for the server to listen. The
 server serves only it and exits with its status; its eval_info.json and
 videos go to --eval_output_dir. With --viz kit the Kit viewport follows
-env_0, e.g. on the VNC display of skypilot/isaaclab/lab.sh eval.
+env_0, e.g. on the VNC display of cloud/skypilot/isaaclab/lab.sh eval.
 
 --viewport_video_dir, with --viz kit, records that viewport at 30 fps of
 simulated time, as viewport_<n>.mp4 clips of --clip_seconds each, so the

@@ -13,13 +13,13 @@
 ## 用法
 
 ```bash
-uv run python runpod/runpod_train.py offers      # 90 GB 以上的 GPU 和價格
-uv run python runpod/runpod_train.py --state NAME launch --commit <sha> \
+uv run python cloud/runpod/runpod_train.py offers      # 90 GB 以上的 GPU 和價格
+uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..." \
   --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # 腳本寫到 outputs/runpod/preview_*
-uv run python runpod/runpod_train.py --state NAME launch ... --yes   # 租機器並開始
-uv run python runpod/runpod_train.py --state NAME status | stop | terminate
-uv run python runpod/runpod_train.py --state NAME exec '<指令>' < input
+uv run python cloud/runpod/runpod_train.py --state NAME launch ... --yes   # 租機器並開始
+uv run python cloud/runpod/runpod_train.py --state NAME status | stop | terminate
+uv run python cloud/runpod/runpod_train.py --state NAME exec '<指令>' < input
 ```
 
 - 一張 RTX PRO 6000 Blackwell Server Edition，community cloud，映像檔 `runpod/base:0.7.0-cuda1281-ubuntu2404`，容器硬碟 40 GB，volume 250 GB 掛在 `/workspace`。2026-10-14 每小時 $1.69 加硬碟，合計 $1.73，pi0.5 每秒 1.59 步。

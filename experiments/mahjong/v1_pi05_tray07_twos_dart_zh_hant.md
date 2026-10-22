@@ -72,7 +72,7 @@
 
 ## 修法：訓練時排除懸停的等待
 
-`src/data/hover_dwell.py`：對每個回合的夾取和放牌兩次下降，找出下降開始前，手臂每個關節的 state 都離「開始下降的姿勢」1.5° 以內、而且還要等超過 5 幀才下降的幀，訓練時不從這些幀抽樣本，但它們仍在前面幀的 action chunk 裡。被推開的幀 state 離懸停點遠，照樣保留，模型仍學得到拉回懸停點。`skypilot/train_pi05.yaml` 的 `DROP_HOVER_DWELL=1` 寫出清單，`scripts/lerobot_train_amp.py` 的 sampler 讀它（`75dba0e`）。
+`src/data/hover_dwell.py`：對每個回合的夾取和放牌兩次下降，找出下降開始前，手臂每個關節的 state 都離「開始下降的姿勢」1.5° 以內、而且還要等超過 5 幀才下降的幀，訓練時不從這些幀抽樣本，但它們仍在前面幀的 action chunk 裡。被推開的幀 state 離懸停點遠，照樣保留，模型仍學得到拉回懸停點。`cloud/skypilot/train_pi05.yaml` 的 `DROP_HOVER_DWELL=1` 寫出清單，`scripts/lerobot_train_amp.py` 的 sampler 讀它（`75dba0e`）。
 
 | 項目                           | tray07_twos_dart                      |
 | ------------------------------ | ------------------------------------- |
@@ -147,7 +147,7 @@
 
 ## A：訓練時對 state 加雜訊（vast.ai）
 
-2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `vast/vast_train.py`（`103869d`）照原樣執行 `skypilot/train_pi05.yaml`；評估仍在 RunPod。
+2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `cloud/vast/vast_train.py`（`103869d`）照原樣執行 `cloud/skypilot/train_pi05.yaml`；評估仍在 RunPod。
 
 | 項目 | 值                                                                                                                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

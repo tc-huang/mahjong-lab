@@ -31,7 +31,7 @@ lab/mahjong_lab/            Isaac Lab 任務（Mahjong-{Rack,Pick,Sequence}-SO10
   kinematics.py              用 Newton 從手臂 USD 建 IK 用的 MuJoCo model
 lab/scripts/                smoke.py、check_kinematics.py、scripted_rack.py
 lab/tools/                  除錯用：diag_drives.py、diag_mass_and_drive.py
-skypilot/isaaclab/          lab.yaml（雲端 task）、lab.sh（up/run/viser/gui/vnc/pull/down；gui 共用 skypilot/isaac/gui.sh）
+cloud/skypilot/isaaclab/          lab.yaml（雲端 task）、lab.sh（up/run/viser/gui/vnc/pull/down；gui 共用 skypilot/isaac/gui.sh）
 ```
 
 Isaac Lab 版本：本機 CPU image 與雲端都釘在 **`c9f9e22c613c3646ba538352de46cbd170560770`**（`develop`，2026-09-27）。雲端多裝 `--extra isaacsim`（Isaac Sim 6.1.0.0，Kit、PhysX、RTX）。
@@ -290,7 +290,7 @@ pod 在驗證前就關機了，以下改動只做過本機檢查。
   - `--dataset_dir` 改用 `EpisodeWriter`：每一幀直接附加寫進 `DIR/.partial/env<i>/` 的原始檔，回合結束再打包成不壓縮的 `.npz`（zip 的每個成員是 `.npy` 標頭加上原始資料），最後刪掉 `.partial/`。輸出格式和 `np.savez` 相同，`src/data/sim_to_lerobot.py` 不用改。記憶體用量不再隨回合長度和環境數增加；磁碟在打包時會多佔一個回合的原始檔。
   - 本機檢查：把 `EpisodeWriter` 單獨抽出來寫 37 幀、讀回比對，資料完全一致，`.partial/` 有清乾淨，`sim_to_lerobot.features()` 也能讀。
 - **`src/data/sim_to_lerobot.py`**：`--streaming-encoding`（4.5），選用，預設不變；原本的測試通過。
-- **`skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]`**：先同步 repo，在 pod 上用 repo 自己的 uv 環境（不是 Isaac Lab 的）加 `--streaming-encoding` 轉成 `dataset/<name>`，再拉回本機同一個路徑。`[args]` 會傳給轉換程式，例如 `--include-failed`。LeRobot 不會寫進已存在的資料集，所以 pod 上的 `dataset/<name>` 會先刪掉。
+- **`cloud/skypilot/isaaclab/lab.sh convert <raw dir> <name> [args]`**：先同步 repo，在 pod 上用 repo 自己的 uv 環境（不是 Isaac Lab 的）加 `--streaming-encoding` 轉成 `dataset/<name>`，再拉回本機同一個路徑。`[args]` 會傳給轉換程式，例如 `--include-failed`。LeRobot 不會寫進已存在的資料集，所以 pod 上的 `dataset/<name>` 會先刪掉。
 - **下次開機要驗證**：
   1. 2 個環境跑完整的 pick 回合，檢查 npz 能轉換、`.partial/` 有清掉。
   2. 16 個環境跑完整的 sequence 回合，確認記憶體不再是限制，並量實際吞吐量。
@@ -339,25 +339,25 @@ docker run --rm --cpus 4 --memory 8g -v "$PWD:/workspace:ro" -v isaaclab-cpu-cac
   --num_envs 2 --device cpu --viz none physics=newton_mjwarp
 
 # 雲端（PhysX）
-ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
-skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 --num_envs 4 --viz none
-skypilot/isaaclab/lab.sh run lab/tools/diag_mass_and_drive.py --viz none --drive force
+ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
+cloud/skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 --num_envs 4 --viz none
+cloud/skypilot/isaaclab/lab.sh run lab/tools/diag_mass_and_drive.py --viz none --drive force
 
 # 雲端 RTX 雙相機錄影（3.11）
-skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Pick-SO101-v0 \
+cloud/skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Pick-SO101-v0 \
   --num_envs 2 --viz none --video_dir videos/pick
-skypilot/isaaclab/lab.sh pull videos/pick <本機目錄>
+cloud/skypilot/isaaclab/lab.sh pull videos/pick <本機目錄>
 
 # 雲端錄 LeRobot dataset（4.4、4.7）：錄製，再在 pod 上轉換並拉回本機 dataset/so101_sequence_isaac_rtx
-skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 \
+cloud/skypilot/isaaclab/lab.sh run lab/scripts/scripted_rack.py --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --seed 0 --viz none --dataset_dir dataset/isaac_raw/sequence
-skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx
+cloud/skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx
 
 # 本機看資料集
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \
   --root dataset/so101_sequence_isaac_rtx --episode-index 0
 
-skypilot/isaaclab/lab.sh down
+cloud/skypilot/isaaclab/lab.sh down
 ```
 
 ## 8. 雲端費用

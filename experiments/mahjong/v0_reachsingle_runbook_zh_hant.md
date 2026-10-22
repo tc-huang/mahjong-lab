@@ -132,11 +132,11 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     步驟 16 回放的 action 含有物理引擎依伺服模型算出的下垂補償，Newton 和 PhysX 的結果不一定相同，所以回放前改開 `isaaclab` 叢集錄同樣 4 個回合的 pilot，拉回本機。只跑一批，`isaaclab` 叢集先不要關。
 
     ```sh
-    ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
-    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+    ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
+    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
       --task Mahjong-ReachSingle-SO101-v0 --num_envs 4 --episodes 4 --max_batches 1 \
       --root dataset/mahjong_isaac/reach_single_pilot --no-hdf5_compression
-    skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single_pilot \
+    cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single_pilot \
       dataset/mahjong_isaac/reach_single_pilot
     ```
 
@@ -174,7 +174,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 17. 錄 60 個成功回合到 `dataset/mahjong_isaac/reach_single`（見[錄製 HDF5](v0_pipeline_zh_hant.md#13-錄製-hdf5)）。回合最長 15 秒，比 TrayRound 的 20 秒短，20 個環境應放得進 A40 的 48 GB。墊子上只有二筒，不需要做[牌面辨識的肉眼檢查](v0_setup_zh_hant.md#牌面辨識的肉眼檢查)。
 
     ```sh
-    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
       --task Mahjong-ReachSingle-SO101-v0 --num_envs 20 --episodes 60 \
       --root dataset/mahjong_isaac/reach_single \
       --example_hdf5 dataset/mahjong_isaac/examples/reach_single.hdf5 --no-hdf5_compression
@@ -183,7 +183,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 18. 把資料集拉回本機，用 Rerun 看幾個回合（見 [LeRobot 資料集](v0_pipeline_zh_hant.md#15-lerobot-資料集)）。確認夾爪最後停在二筒正上方，兩台相機的畫面也都正常。
 
     ```sh
-    skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single dataset/mahjong_isaac/reach_single
+    cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single dataset/mahjong_isaac/reach_single
     uv run lerobot-dataset-viz --repo-id local/reach_single \
       --root dataset/mahjong_isaac/reach_single --episode-index 0
     ```
@@ -193,7 +193,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     ```sh
     sky launch -c act-mahjong --secret WANDB_API_KEY \
       --env DATASET=mahjong_isaac/reach_single --env TRAIN_ARGS="--steps=50000" \
-      -i 30 --down skypilot/train_act.yaml
+      -i 30 --down cloud/skypilot/train_act.yaml
     ```
 
 20. 下載最後一個 checkpoint，再關掉訓練叢集（見 [Checkpoint](v0_pipeline_zh_hant.md#22-checkpoint)）。之後模擬和實機評估都用同一個 `pretrained_model`。
@@ -207,11 +207,11 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 21. 在 `isaaclab` 叢集評估 50 回合，ACT 要加 temporal ensembling（見 [lerobot-eval](v0_pipeline_zh_hant.md#31-lerobot-eval)）。結束時會自動拉回 `outputs/eval/` 並印出成功率，把它補進[評估結果](v0_eval_act_smolvla_zh_hant.md)。做完就關掉叢集。
 
     ```sh
-    skypilot/isaaclab/lab.sh eval \
+    cloud/skypilot/isaaclab/lab.sh eval \
       outputs/lerobot/<job name>/checkpoints/050000/pretrained_model \
       Mahjong-ReachSingle-SO101-v0 --num_envs 25 --n_episodes 50 \
       --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
-    skypilot/isaaclab/lab.sh down
+    cloud/skypilot/isaaclab/lab.sh down
     ```
 
 ## 實機評估

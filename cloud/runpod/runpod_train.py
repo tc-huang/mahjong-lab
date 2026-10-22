@@ -2,7 +2,7 @@
 RunPod's GraphQL API, without SkyPilot, whose RunPod catalog holds only the
 secure cloud.
 
-The task's envs, setup and run come from its yaml as vast/vast_train.py
+The task's envs, setup and run come from its yaml as cloud/vast/vast_train.py
 builds them (scripts(), with --no-secret and --secret alike): community
 hosts are run by individuals, so leave the account's secrets off them and
 pass a token that can write only the run's repository. The code is `git
@@ -18,10 +18,10 @@ itself (self_stop.sh, with the key RunPod gives the pod): 45 minutes after
 the run writes ~/sky_workdir/DONE, or at --max-hours, should this machine
 lose its connection. State goes to outputs/runpod/NAME.json.
 
-    uv run python runpod/runpod_train.py offers
-    uv run python runpod/runpod_train.py --state NAME launch --commit <sha> \\
+    uv run python cloud/runpod/runpod_train.py offers
+    uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \\
         --env KEY=VALUE ... [--no-secret NAME] [--secret NAME=SOURCE] [--yes]
-    uv run python runpod/runpod_train.py --state NAME status | exec '<cmd>' | stop | terminate
+    uv run python cloud/runpod/runpod_train.py --state NAME status | exec '<cmd>' | stop | terminate
 """
 
 import argparse
@@ -34,7 +34,7 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "outputs/runpod"
 STATE = OUT / "pod.json"
 """Reset by --state."""
@@ -44,7 +44,7 @@ IMAGE = "runpod/base:0.7.0-cuda1281-ubuntu2404"
 BOOT_MINUTES = 30
 
 _spec = importlib.util.spec_from_file_location(
-    "vast_train", REPO / "vast/vast_train.py"
+    "vast_train", REPO / "cloud/vast/vast_train.py"
 )
 assert _spec and _spec.loader
 vast = importlib.util.module_from_spec(_spec)

@@ -81,7 +81,7 @@ loss（每 200 步記一次，存在本機 `outputs/vast/vary_train/loss.log`）
 | `d36bab1` | `record.py --start-still`（需要 `--skip-frames`）：示範先在起始姿勢靜止 skip-frames 步，丟掉的就是這段，資料的第 0 幀變成靜止、沒有殘影的起始姿勢，和評估的開頭一致                                                                                                                            |
 | `baec38b` | `serve.py --settle-steps N`：評估先讓手臂靜止 N 步、畫面穩定後才給 policy 第一個觀測，回合時限加 N 步；`dagger.py` 也支援                                                                                                                                                                      |
 | `4356cd0` | front_cam 與托盤的 DR：`move_front_cam` 每回合移動、轉動相機；托盤改成 kinematic（`tray_kinematic.usda`），用 `reset_root_state_uniform` 移動 x、y、yaw；成功判定、評估的槽口距離、腳本的放置都改用每個 env 的托盤位置。也修了底座轉動時，放置的 yaw 沒有跟著轉（底座轉 3°，牌就斜 3° 放進去） |
-| `a6693d2` | `vast/validate_tray.py`：一台機器上跑全部移動都開的驗收，加上幾個模型的評估                                                                                                                                                                                                                    |
+| `a6693d2` | `cloud/vast/validate_tray.py`：一台機器上跑全部移動都開的驗收，加上幾個模型的評估                                                                                                                                                                                                              |
 | `3628025` | 所有 env 同時 reset 時，Isaac Lab 傳 `slice(None)`，`move_front_cam` 當成 tensor 而出錯；驗證時發現                                                                                                                                                                                            |
 
 預設行為不變，舊資料集仍能重現。mahjong 測試 265 通過、37 跳過（Isaac Lab 的測試在 Mac 上跳過）。

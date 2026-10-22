@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`skypilot/vlabench_eval.yaml`](../../skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
+目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
 
 另外，官方 LeRobot 資料集裡的麻將示範可以逐回合瀏覽，見[瀏覽官方資料集的麻將回合](#瀏覽官方資料集的麻將回合)；只用麻將資料、照作者設定以 LeRobot 微調 pi0.5，見[2026-10-09：只用麻將資料微調 pi0.5](#2026-10-09只用麻將資料微調-pi05lerobot)。
 
@@ -161,10 +161,10 @@ Crash 的處理沿用 VLABench：`Evaluator` 把丟出例外的回合從成功�
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # all five mahjong cells, 50 episodes each; skips setup
-sky exec vlabench skypilot/vlabench_eval.yaml --env PARALLEL=5
+sky exec vlabench cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```
@@ -259,7 +259,7 @@ LeRobot 的 `--env.type=vlabench` 有列出 `play_mahjong`，可以用隨機擺�
 
 目標：從 `pi05_base` 出發，**只用官方資料集的麻將回合**訓練 pi0.5，訓練設定盡量和作者 openpi 的 `pi05_ft_vlabench_primitive` 一樣，之後只在麻將任務上評測。和作者的差別刻意只留一個：資料從十個任務換成只有麻將。所以結果不該期待和 model card 一樣；它回答的是「同一套訓練方法，只給麻將資料，會怎樣」。
 
-訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`skypilot/train_pi05.yaml`](../../skypilot/train_pi05.yaml) 的 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../skypilot/README_zh_hant.md#訓練-pi05)。
+訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`cloud/skypilot/train_pi05.yaml`](../../cloud/skypilot/train_pi05.yaml) 的 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#訓練-pi05)。
 
 ### 設定與理由
 
@@ -361,7 +361,7 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 ### 評估
 
-用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套：`skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
+用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套：`cloud/skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
 
 | Track                     | Task                         | 這次 SR（成功 / 計入） | Wilson 95%     | Crash | 官方 checkpoint（上午重跑） |
 | ------------------------- | ---------------------------- | ---------------------- | -------------- | ----- | --------------------------- |
@@ -469,12 +469,12 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 ```sh
 # smoke test: 50 steps, push only the card
-skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
   --env TRAIN_ARGS="--steps=50 --save_freq=50" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0 --env HUB_UPLOAD_CKPTS=0
 # full run on the same cluster, skipping setup
-skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
   --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0
@@ -485,8 +485,8 @@ skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup skypilot/train_pi05.
 **2. 評估前三格**（A40，約 1.5 小時，約 $1）
 
 ```sh
-HF_TOKEN=... skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
-  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
+  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --env PARALLEL=3 \
@@ -551,18 +551,18 @@ PYTHONPATH=src uv run --no-dev --with msgpack python src/vlabench_open_loop.py \
 
 | 檔案                                                                         | 內容                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `skypilot/vlabench_eval.yaml`                                                | 評測 task                                                                                       |
-| `skypilot/README.md`、`README_zh_hant.md`                                    | 新增「VLABench 評測」一節                                                                       |
+| `cloud/skypilot/vlabench_eval.yaml`                                          | 評測 task                                                                                       |
+| `cloud/skypilot/README.md`、`README_zh_hant.md`                              | 新增「VLABench 評測」一節                                                                       |
 | `scripts/vlabench/mahjong_episodes.py`                                       | 列出官方資料集的麻將回合，下載指定回合的影片                                                    |
 | `experiments/vlabench/README.md`、`README_zh_hant.md`                        | 這份紀錄                                                                                        |
 | `experiments/vlabench/mahjong_episodes.md`                                   | 腳本產生的麻將回合清單                                                                          |
 | `experiments/vlabench/results/...`                                           | 這次評測的小型結果檔                                                                            |
-| `skypilot/train_pi05.yaml`                                                   | 新增 `VLABENCH_TASK`（照作者設定訓練）、`HUB_PRIVATE` 與 Gemma `NOTICE`                         |
+| `cloud/skypilot/train_pi05.yaml`                                             | 新增 `VLABENCH_TASK`（照作者設定訓練）、`HUB_PRIVATE` 與 Gemma `NOTICE`                         |
 | `scripts/vlabench/finetune_dataset.py`                                       | 建麻將子集的本機 LeRobot 資料集，修正 episode 表，換上作者的 stats                              |
 | `src/models/openpi_processors.py`、`tests/test_openpi_processors.py`         | openpi 的 prompt 格式與影像增強，以 LeRobot processor step 實作                                 |
 | `src/openpi_server.py`                                                       | 以 openpi 的 websocket 協定服務 LeRobot checkpoint，給作者的 `eval.py` 用                       |
 | `scripts/vlabench/roll_wrap.py`、`experiments/vlabench/results/roll_wrap.md` | 依任務統計 delta 跨過 ±π 的比例，與產生的表                                                     |
 | `scripts/vlabench/compare_runs.py`                                           | 比較評估結果，畫同一回合的並排影格                                                              |
 | `src/vlabench_open_loop.py`                                                  | 以評估用的同一個 `Policy`，在訓練回合上做 open-loop 檢查                                        |
-| `skypilot/vlabench_eval.yaml`                                                | 新增 `LEROBOT_POLICY`、`LEROBOT_REVISION`；import 檢查移到 assets 之後；清掉權重檔的 page cache |
+| `cloud/skypilot/vlabench_eval.yaml`                                          | 新增 `LEROBOT_POLICY`、`LEROBOT_REVISION`；import 檢查移到 assets 之後；清掉權重檔的 page cache |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | 這次評估的小型結果檔                                                                            |

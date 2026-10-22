@@ -5,7 +5,7 @@ English | [繁體中文](README_zh_hant.md)
 The mahjong project's SkyPilot tasks for cloud GPUs, launched from
 `mahjong/` with the SkyPilot CLI of its uv project. Set it up once as in
 [One-time setup](#one-time-setup). Launch the
-training tasks with `skypilot/launch.sh`: it passes, by name with `--secret`,
+training tasks with `cloud/skypilot/launch.sh`: it passes, by name with `--secret`,
 only the keys a task lists under `secrets:` with the value `null`, each taken
 from the shell, else from `.env` (see [One-time setup](#one-time-setup)), else, for
 `WANDB_API_KEY`, from the `uv run wandb login` entry in `~/.netrc`. Do not use
@@ -21,10 +21,10 @@ task tears its cluster down after it goes idle.
 
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
 2026-10-12 it rented a far larger machine than the task asked for, so no task
-lists Vast any more; see [isaac](../../skypilot/isaac/README.md#limits). A training task can run on vast.ai
+lists Vast any more; see [isaac](../../../skypilot/isaac/README.md#limits). A training task can run on vast.ai
 as it is without SkyPilot; see [vast](../vast/README.md). The tasks
 that the courses share, such as the Isaac Lab image's own Isaac Lab 2.3.2,
-are in [skypilot](../../skypilot/README.md).
+are in [skypilot](../../../skypilot/README.md).
 
 ## One-time setup
 
@@ -101,12 +101,12 @@ checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. The
 tasks need `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
 `TRAIN_ARGS`, and `DATASET` picks another directory under `dataset/`. The
 mahjong runs are recorded in
-[experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act).
+[experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act).
 
 ```sh
-skypilot/launch.sh -r skypilot/train_act.yaml
-skypilot/launch.sh --env DATASET=mahjong_isaac/tray_round -r skypilot/train_act.yaml
-skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml
+cloud/skypilot/launch.sh --env DATASET=mahjong_isaac/tray_round -r cloud/skypilot/train_act.yaml
+cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml
 ```
 
 Clusters tear down after they go idle, so the wandb artifact is the only copy
@@ -134,10 +134,10 @@ evaluation and the instruction probe all see the same crop. Each checkpoint's
 `pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
 the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`
 pushes nothing. The run and its evaluation are recorded in
-[experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
+[experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
 
 ```sh
-skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
@@ -155,7 +155,7 @@ steps of 16 see as many mahjong samples as the authors' 30,000 steps of 32
 over ten tasks. Its checkpoints load only with `src/` on `PYTHONPATH`.
 
 ```sh
-skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/<model repo>
@@ -163,12 +163,12 @@ skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
 
 ### Dev cluster
 
-`skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs
+`cloud/skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs
 `uv sync`, but runs nothing else. It tears down after 30 idle minutes; an open
 SSH session counts as activity.
 
 ```sh
-sky launch -c dev skypilot/dev.yaml
+sky launch -c dev cloud/skypilot/dev.yaml
 sky exec dev -- uv run python path/to/your_script.py
 ```
 
@@ -194,10 +194,10 @@ mahjong cells (`select_mahjong` on tracks 1, 2, 4 and 6,
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # every cell, 50 episodes each; skips setup
-sky exec vlabench skypilot/vlabench_eval.yaml
+sky exec vlabench cloud/skypilot/vlabench_eval.yaml
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```
@@ -218,7 +218,7 @@ MuJoCo cannot render with EGL on the host, as the authors run it;
 `--env ALLOW_OSMESA=1` renders on the CPU instead. VLABench's assets come from
 Google Drive through `gdown`, which can refuse when the file has been
 downloaded too often; relaunching later is the fix. The runs so far are
-recorded in [experiments/vlabench](../experiments/vlabench/README_zh_hant.md).
+recorded in [experiments/vlabench](../../experiments/vlabench/README_zh_hant.md).
 
 `LEROBOT_POLICY` (with `LEROBOT_REVISION`) evaluates a LeRobot checkpoint
 from the Hub with the same `eval.py` and episodes:
@@ -228,8 +228,8 @@ success rates compare with the official checkpoint's. It needs
 (`--env PARALLEL=3`) on a 50 GB pod.
 
 ```sh
-HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
-  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
+  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=<commit> --env PARALLEL=3
 ```
@@ -237,21 +237,21 @@ HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
 ## Isaac Sim and Isaac Lab (private image)
 
 These run on a private copy of NVIDIA's Isaac Lab image, built from
-[docker/isaac-lab](../../docker/isaac-lab/README.md), on RunPod only. They need
+[docker/isaac-lab](../../../docker/isaac-lab/README.md), on RunPod only. They need
 `--env ACCEPT_EULA=Y` to accept the Isaac Sim license, and
 `SKYPILOT_DOCKER_PASSWORD` in `.env` is a read-only GHCR token for pulling the
 image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
 graphics libraries.
 
-| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                             |
-| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | ------------------------------------------------- |
-| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../src/env/lightbox/README.md) |
-| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | the comments at the top of the file               |
+| Task                 | Runs                                                                                 | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                                |
+| -------------------- | ------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | ---------------------------------------------------- |
+| `isaaclab/lab.yaml`  | this repository's light box tasks on Isaac Lab `c9f9e22`, through `lab.sh`           | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../../src/env/lightbox/README.md) |
+| `render_replay.yaml` | `scripts/replay/render_replay_isaac_sim.py` on a bundle from `build_replay_stage.py` | `3.0.0-rc1` | as `isaaclab/lab.yaml`             | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | the comments at the top of the file                  |
 
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
 Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the light
 box tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
-the image runs through [skypilot/isaac](../../skypilot/isaac/README.md).
+the image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
 
 `isaaclab/lab.sh gui` runs a SkyPilot job on the VNC display `lab.yaml`
 starts, as `skypilot/isaac/gui.sh` does for the shared task.
@@ -263,7 +263,7 @@ the launch only print the Python version instead of running `lab.yaml`'s
 default `CMD`:
 
 ```sh
-sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V skypilot/isaaclab/lab.yaml
+sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
 ```
 
 Run Python in Isaac Lab's uv project on the pod. Quote the whole command, and
@@ -278,7 +278,7 @@ through the yaml: `sky exec` syncs first, then runs `python $CMD` from the
 synced copy of this directory with `PYTHONPATH=src`; replace the path with your script:
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py"
 ```
 
@@ -300,7 +300,7 @@ sky status              # confirm nothing is left running
 
 With no job and no SSH session for 20 minutes, the pod deletes itself.
 `lab.sh` wraps the usual steps as subcommands (`up`, `run`, `viser`, `gui`, `vnc`, `eval`,
-`pull`, `push`, `convert`, `down`); see [src/env/lightbox](../src/env/lightbox/README.md).
+`pull`, `push`, `convert`, `down`); see [src/env/lightbox](../../src/env/lightbox/README.md).
 
 ### VNC display
 
@@ -315,11 +315,11 @@ no password to type.
 Run with `DISPLAY=:1`, and the Isaac Sim window opens on the VNC display:
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py --viz kit"
 ```
 
-`skypilot/isaaclab/lab.sh gui <python arguments>` is shorthand for the same.
+`cloud/skypilot/isaaclab/lab.sh gui <python arguments>` is shorthand for the same.
 The Kit window starts at the display's size. The first Kit start on a pod
 compiles shaders, so the window takes 3 to 4 minutes to appear, and about 20
 seconds after that. Ctrl+C only stops following the log, and the job keeps

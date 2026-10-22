@@ -293,5 +293,5 @@ A100 每步 2.19 s（RTX PRO 6000 是 1.44 s），10,000 步約 6.1 小時，記
 | `src/env/lightbox/lerobot_plugin/__init__.py`                              | 相機特徵以 `observation.images.<camera>` 當 key，讓 `--eval.recording` 可用  |
 | `src/env/mahjong/tools/capture_faces.py`                                   | `--faces`                                                                    |
 | `src/face_probe.py`                                                        | `--finetune`：解凍 SigLIP 與 projector 一起訓練                              |
-| `skypilot/train_pi05.yaml`                                                 | `HUB_CARD=0`：訓練不覆蓋 repo 已有的 README                                  |
+| `cloud/skypilot/train_pi05.yaml`                                           | `HUB_CARD=0`：訓練不覆蓋 repo 已有的 README                                  |
 | `src/env/mahjong/README_zh_hant.md`、tests                                 | 規則與參數來源的更新                                                         |

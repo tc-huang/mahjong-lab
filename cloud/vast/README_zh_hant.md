@@ -10,19 +10,19 @@
 
 - vast.ai 的 API key 放在 `~/.config/vastai/vast_api_key`（`vastai set api-key` 會寫在這裡）。
 - SSH 金鑰預設是 `~/.ssh/id_ed25519`，`VAST_SSH_KEY` 可以換。每台機器建立後，程式會把它的公鑰掛上去：只靠帳號上登記的金鑰（SkyPilot 產生的 RSA 金鑰）連線會被拒絕。
-- task 的 secrets 和 `skypilot/launch.sh` 一樣，依序從 shell、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`）取值。
+- task 的 secrets 和 `cloud/skypilot/launch.sh` 一樣，依序從 shell、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`）取值。
 
 ## 用法
 
 ```bash
-uv run python vast/vast_train.py offers          # 符合條件的機器
-uv run python vast/vast_train.py launch --commit <sha> \
+uv run python cloud/vast/vast_train.py offers          # 符合條件的機器
+uv run python cloud/vast/vast_train.py launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # 只印出會租的機器，腳本寫到 outputs/vast/preview_*
-uv run python vast/vast_train.py launch --commit <sha> --env ... --yes   # 租機器並開始
-uv run python vast/vast_train.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
-uv run python vast/vast_train.py status | logs [N] | destroy
-uv run python vast/vast_train.py exec '<指令>' < 輸入
-uv run python vast/vast_train.py --state rec copy <目錄> --to train <目的目錄>
+uv run python cloud/vast/vast_train.py launch --commit <sha> --env ... --yes   # 租機器並開始
+uv run python cloud/vast/vast_train.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
+uv run python cloud/vast/vast_train.py status | logs [N] | destroy
+uv run python cloud/vast/vast_train.py exec '<指令>' < 輸入
+uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目的目錄>
 ```
 
 `--state NAME` 把機器的狀態存在 `outputs/vast/NAME.json`，錄製和訓練的機器可以同時存在。
@@ -39,8 +39,8 @@ uv run python vast/vast_train.py --state rec copy <目錄> --to train <目的目
 `--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但主機方看得到機器上的所有東西，所以不放任何金鑰：
 
 - `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
-- `--image nvcr.io/nvidia/isaac-lab:3.0.0-rc1` 用 NVIDIA 公開的 image 跑 `skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
-- `--run vast/record_tray.sh` 取代 task 的 run 來錄製：先做托盤策略的 PhysX 驗收，通過才錄，錄完跑 `hover_dwell.py --check`。
+- `--image nvcr.io/nvidia/isaac-lab:3.0.0-rc1` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
+- `--run cloud/vast/record_tray.sh` 取代 task 的 run 來錄製：先做托盤策略的 PhysX 驗收，通過才錄，錄完跑 `hover_dwell.py --check`。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 
@@ -49,16 +49,16 @@ uv run python vast/vast_train.py --state rec copy <目錄> --to train <目的目
 訓練要把 checkpoint 推上 Hub，但帳號層級的 `HF_TOKEN` 不能放到 community 主機上。在 Hugging Face 建一個 fine-grained token，只給「寫入這一個 model repo」的權限，放進 `.env`（例如 `HF_TOKEN_SPLIT_MODEL`），再用 `--secret` 換掉 task 的 `HF_TOKEN`：
 
 ```bash
-uv run python vast/vast_train.py --state split launch --commit <sha> --community \
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
   --max-hours 8 --env HUB_REPO=<那個 repo> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python vast/vast_train.py --state split exec \
+  uv run python cloud/vast/vast_train.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python vast/vast_train.py --state split launch --commit <sha> <同樣的參數> --resume
-uv run python vast/vast_train.py --state split finish --repo <那個 repo>
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> <同樣的參數> --resume
+uv run python cloud/vast/vast_train.py --state split finish --repo <那個 repo>
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
@@ -68,14 +68,14 @@ uv run python vast/vast_train.py --state split finish --repo <那個 repo>
 
 ## 在 community 主機上評估托盤模型
 
-`vast/eval_tray.sh` 在 community 主機上評估 Hub 上公開的 pi0.5 托盤模型，主機上不放任何金鑰：
+`cloud/vast/eval_tray.sh` 在 community 主機上評估 Hub 上公開的 pi0.5 托盤模型，主機上不放任何金鑰：
 
 ```bash
 REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
-  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 vast/eval_tray.sh
+  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 cloud/vast/eval_tray.sh
 ```
 
-- **task**：由 `skypilot/isaaclab/lab.yaml` 產生 `outputs/vast/lab_community.yaml`：拿掉私有 image 和 registry 的 secrets，改用 `vast_train.py` 的公開基本 image，setup 先裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。Isaac Lab 和 Isaac Sim 本身照 lab.yaml 的 setup 安裝。
+- **task**：由 `cloud/skypilot/isaaclab/lab.yaml` 產生 `outputs/vast/lab_community.yaml`：拿掉私有 image 和 registry 的 secrets，改用 `vast_train.py` 的公開基本 image，setup 先裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。Isaac Lab 和 Isaac Sim 本身照 lab.yaml 的 setup 安裝。
 - **tokenizer**：PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
 - **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
 - **收尾**：結束後把 `outputs/eval/NAME` 傳回本機，失敗會重試，比對檔案數相同才刪機器；看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
@@ -101,6 +101,6 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 
 ## 紀錄
 
-2026-10-16：pi0.5 帶 front_cam 分切從 `pi05_base` 訓練 3 萬步，community RTX PRO 6000（南韓），$1.399/小時，batch 12，每秒 1.47 步，5 小時 57 分約 $8.9，checkpoint 用只能寫該 repo 的 token 推上 Hub；之前三台開不成或太慢的機器約 $1.4。同一天在 community 主機上評估三次：RTX PRO 5000（加拿大）約 $0.83（含兩次修正重跑）、A40（英國）約 $0.93（含一次中途停掉）。見 [front_cam 分切，在 vast 上從 base 訓練 30K](../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md)。
+2026-10-16：pi0.5 帶 front_cam 分切從 `pi05_base` 訓練 3 萬步，community RTX PRO 6000（南韓），$1.399/小時，batch 12，每秒 1.47 步，5 小時 57 分約 $8.9，checkpoint 用只能寫該 repo 的 token 推上 Hub；之前三台開不成或太慢的機器約 $1.4。同一天在 community 主機上評估三次：RTX PRO 5000（加拿大）約 $0.83（含兩次修正重跑）、A40（英國）約 $0.93（含一次中途停掉）。見 [front_cam 分切，在 vast 上從 base 訓練 30K](../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md)。
 
-2026-10-13：pi0.5 加 state 雜訊的訓練，RTX PRO 6000 Server（德州），$1.736/小時加硬碟 $0.08/小時，5,000 步 55 分鐘，連開機和兩次問題約 $2.7。見 [pi0.5 DART 接著訓練](../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)。
+2026-10-13：pi0.5 加 state 雜訊的訓練，RTX PRO 6000 Server（德州），$1.736/小時加硬碟 $0.08/小時，5,000 步 55 分鐘，連開機和兩次問題約 $2.7。見 [pi0.5 DART 接著訓練](../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)。

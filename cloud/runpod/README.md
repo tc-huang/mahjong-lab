@@ -22,13 +22,13 @@ training is the same as on SkyPilot.
 ## Usage
 
 ```bash
-uv run python runpod/runpod_train.py offers      # GPUs with 90 GB or more, and their prices
-uv run python runpod/runpod_train.py --state NAME launch --commit <sha> \
+uv run python cloud/runpod/runpod_train.py offers      # GPUs with 90 GB or more, and their prices
+uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..." \
   --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # scripts to outputs/runpod/preview_*
-uv run python runpod/runpod_train.py --state NAME launch ... --yes   # rents it and starts
-uv run python runpod/runpod_train.py --state NAME status | stop | terminate
-uv run python runpod/runpod_train.py --state NAME exec '<command>' < input
+uv run python cloud/runpod/runpod_train.py --state NAME launch ... --yes   # rents it and starts
+uv run python cloud/runpod/runpod_train.py --state NAME status | stop | terminate
+uv run python cloud/runpod/runpod_train.py --state NAME exec '<command>' < input
 ```
 
 - One RTX PRO 6000 Blackwell Server Edition, community cloud, image

@@ -14,7 +14,7 @@
 
 ## 錄製
 
-`vast/record_tray.sh`（`3628025`），`record.py --task tray --faces twos --detour --vary --start-still --episodes 1000 --chunk 25 --seed 400 --envs 16 --parallel 2 --start-offset-deg 5 --skip-frames 10`，seed 400 到 439，不和 vary（300 到 339）、評估（1,000,000 起）重疊。
+`cloud/vast/record_tray.sh`（`3628025`），`record.py --task tray --faces twos --detour --vary --start-still --episodes 1000 --chunk 25 --seed 400 --envs 16 --parallel 2 --start-offset-deg 5 --skip-frames 10`，seed 400 到 439，不和 vary（300 到 339）、評估（1,000,000 起）重疊。
 
 - **和 vary 的差別：** 沒有 `--arm-shift-mm`、`--arm-turn-deg`，相機、托盤也不動；vary 的示範變化都保留（夾取位置 5 到 10 mm、懸停 25 到 55 mm、下降 0.035 到 0.07 m/s、移動之間不停頓）。`--start-still` 讓示範先靜止 10 步，正好是轉檔丟掉的 10 幀，資料的第 0 幀是靜止、沒有殘影的起始姿勢。起始關節仍有 ±5° 偏移。
 - **驗收：** PhysX 128/128，每回合 6.0 到 8.9 s（比 vary 多 0.33 s，就是靜止的那段）。
@@ -48,7 +48,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 
 ## 第 15,000 步的檢查
 
-決定練到 30K 前先看 15K 有沒有希望：`vast/eval_tray_many.py`（`771e883`）在同一台評估機上依序評估 nodr 和 vary 的 `step-015000`，前 42 個擺法，settle 10。事先定的標準：nodr 約 8/42 以上、vary 0 到 2 就繼續；兩個都低就停。vast.ai community，美國馬里蘭 RTX PRO 5000，$0.733/h（含硬碟）。
+決定練到 30K 前先看 15K 有沒有希望：`cloud/vast/eval_tray_many.py`（`771e883`）在同一台評估機上依序評估 nodr 和 vary 的 `step-015000`，前 42 個擺法，settle 10。事先定的標準：nodr 約 8/42 以上、vary 0 到 2 就繼續；兩個都低就停。vast.ai community，美國馬里蘭 RTX PRO 5000，$0.733/h（含硬碟）。
 
 | 模型（前 42 個擺法，settle 10） | 成功 | 推牌 | 時間到 | 掉落 | 夾取點到過 15 mm 內 | 抬起超過 20 mm |
 | ------------------------------- | ---- | ---- | ------ | ---- | ------------------- | -------------- |
@@ -141,13 +141,13 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 
 ## 重現
 
-程式碼用 tag `mahjong-tray07-nodr-2026-10-19`（或之後的 main）；從錄製到實機，用到的程式都和錄這份資料的 `3628025` 相同。資料集和模型都公開在 Hub，只想重現評估或實機，可以從第 3、4 步開始。指令都在 repository 根目錄執行；vast.ai 的用法、金鑰與主機檢查見 [`vast`](../../vast/README_zh_hant.md)。
+程式碼用 tag `mahjong-tray07-nodr-2026-10-19`（或之後的 main）；從錄製到實機，用到的程式都和錄這份資料的 `3628025` 相同。資料集和模型都公開在 Hub，只想重現評估或實機，可以從第 3、4 步開始。指令都在 repository 根目錄執行；vast.ai 的用法、金鑰與主機檢查見 [`vast`](../../cloud/vast/README_zh_hant.md)。
 
-1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `vast/eval_tray.sh` 開頭從 `skypilot/isaaclab/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
+1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `cloud/vast/eval_tray.sh` 開頭從 `cloud/skypilot/isaaclab/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- cloud/vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
 
    ```bash
-   uv run python vast/vast_train.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \
-     --task outputs/vast/lab_community.yaml --run vast/record_tray.sh \
+   uv run python cloud/vast/vast_train.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \
+     --task outputs/vast/lab_community.yaml --run cloud/vast/record_tray.sh \
      --community --gpus "RTX 6000Ada" --max-dph 0.8 --disk 200 --min-driver 580.95 \
      --max-hours 6 --label tray-rec --secret HF_TOKEN=HF_TOKEN_REC \
      --env ACCEPT_EULA=Y --env HUB_DATASET=<user>/mahjong_v1_tray07_twos_vary_nodr \
@@ -158,7 +158,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 2. **訓練**（約 6 小時，約 $9）：community 的 RTX PRO 6000（96 GB）。主機上沒有能讀 gated 模型的 token，先用 `--hold` 租好，把本機 Hub 快取裡的 PaliGemma tokenizer（`models--google--paligemma-3b-pt-224`）放進主機的 `~/.cache/huggingface/hub`，再 `--resume` 開始；也先看 `nvidia-smi` 的功率上限，300 W 的主機一步要 1.1 s（這兩步在本機的 `outputs/vast/vary_nodr_train/auto_launch.sh`，不在版控）：
 
    ```bash
-   uv run python vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 \
+   uv run python cloud/vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 \
      --community --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.6 --disk 300 --ram 64 --cpus 8 \
      --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_MODEL \
      --label vary-nodr-train --max-hours 8 \
@@ -169,8 +169,8 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
      --env TRAIN_ARGS="--steps=30000 --batch_size=12 --policy.scheduler_decay_steps=30000 --save_freq=5000 --log_freq=200 --policy.freeze_vision_encoder=false --policy.gradient_checkpointing=false --wandb.enable=false" \
      --hold --yes
    # tokenizer into the host's Hub cache, then:
-   uv run python vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 <the same arguments> --resume
-   uv run python vast/vast_train.py --state train finish --repo <user>/pi05_mahjong_v1_tray07_twos_vary_nodr
+   uv run python cloud/vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 <the same arguments> --resume
+   uv run python cloud/vast/vast_train.py --state train finish --repo <user>/pi05_mahjong_v1_tray07_twos_vary_nodr
    ```
 
 3. **模擬評估**（約 40 分鐘，約 $0.5）：同樣的 84 個擺法，結果應在 57/84 附近；pi0.5 的取樣是隨機的，同一個模型兩次評估可以差 3 到 4 回合。
@@ -178,7 +178,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
    ```bash
    REPO=tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr REV=step-030000 NAME=pi05_vary_nodr_30k \
      GPUS="RTX PRO 5000" MAX_DPH=0.9 MAX_HOURS=2 MACHINE=<machine id> \
-     SERVE_ARGS="--settle-steps 10" vast/eval_tray.sh
+     SERVE_ARGS="--settle-steps 10" cloud/vast/eval_tray.sh
    ```
 
 4. **實機**：SO-100 follower，相機與手臂的校正見 [實機](real_robot_zh_hant.md)。模型先下載到本機（`HF_HUB_DISABLE_XET=1` 時斷線可以續傳），再以同步推論、每 10 步重新規劃執行：

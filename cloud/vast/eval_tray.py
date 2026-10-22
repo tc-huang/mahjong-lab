@@ -1,5 +1,5 @@
 """Evaluate a revision of a pi0.5 tray model from the Hub on the host, run by
-vast/eval_tray.sh as lab.yaml's CMD, in Isaac Lab's environment: the
+cloud/vast/eval_tray.sh as lab.yaml's CMD, in Isaac Lab's environment: the
 checkpoint is downloaded into the repository's outputs/hub, its page cache
 dropped as it loads (Ray's memory monitor counts it), and serve.py
 evaluates it with lerobot-eval, a trace every 60 steps.

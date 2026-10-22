@@ -22,7 +22,7 @@ Newton bug behind it:
 Everything runs as a module from the repository root with `PYTHONPATH=src`, in
 Isaac Lab's Python 3.12 venv: `python -m env.lightbox.newton.rack --headless`.
 `scripts/newton/newton_view.sh`, `scripts/newton/record_pick_place.sh`,
-`scripts/newton/record_reach.sh` and `skypilot/isaaclab/lab.sh` set this up.
+`scripts/newton/record_reach.sh` and `cloud/skypilot/isaaclab/lab.sh` set this up.
 
 > [!NOTE]
 > On 2026-10-03, with the 12 V servo parameters and `ServoFeedforward`
@@ -196,7 +196,7 @@ environments at about 3.4 steps a second (Docker with 4 CPUs on the Mac in
 
 ### On a cloud GPU
 
-`skypilot/isaaclab/lab.sh eval` runs both processes on the Isaac Lab pod. It
+`cloud/skypilot/isaaclab/lab.sh eval` runs both processes on the Isaac Lab pod. It
 copies the checkpoint to the same path there and runs `serve --lerobot_eval`,
 which starts `lerobot-eval` in the repository's uv environment before Isaac
 Lab launches, serves only it, and ends with its status. It then pulls
@@ -204,15 +204,15 @@ Lab launches, serves only it, and ends with its status. It then pulls
 first 10 episodes and, with Kit, the viewport's clips.
 
 ```sh
-CLUSTER=isaaclab-eval ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-eval ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
 # Watch env_0 on the VNC display (lab.sh vnc in another terminal); the
 # viewport is recorded too.
-CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval \
+CLUSTER=isaaclab-eval cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/last/pretrained_model \
   Mahjong-TrayRound-SO101-v0 --num_envs 2 --n_episodes 2 \
   --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
 # The success rate, headless:
-CLUSTER=isaaclab-eval skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
+CLUSTER=isaaclab-eval cloud/skypilot/isaaclab/lab.sh eval <pretrained_model> <task> \
   --viz none --num_envs 25 --n_episodes 50 --eval_arg=...
 ```
 
@@ -301,10 +301,10 @@ which lays them out as `scripted --seed s` did). On a RunPod A40 on
 so the evaluation matches the recording and the 10 % is the policy's:
 
 ```sh
-CLUSTER=isaaclab-replay ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
-CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh push \
+CLUSTER=isaaclab-replay ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
+CLUSTER=isaaclab-replay cloud/skypilot/isaaclab/lab.sh push \
   dataset/mahjong_isaac/tray_round dataset/mahjong_isaac/tray_round
-CLUSTER=isaaclab-replay skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
+CLUSTER=isaaclab-replay cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.serve \
   --task Mahjong-TrayRound-SO101-v0 --num_envs 20 --once --viz none
 # In another terminal, once it listens:
 ssh isaaclab-replay 'cd ~/sky_workdir && PYTHONPATH=src ~/.local/bin/uv run \
@@ -431,13 +431,13 @@ classic PAT with only `read:packages`). `lab.sh` passes its arguments to
 `python` on the pod, with `PYTHONPATH` set to `src/`.
 
 ```sh
-ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up          # start, install, run the PhysX smoke test
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # same machine, Newton instead
-skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # browser: http://localhost:8080
-skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # Isaac Sim GUI on the VNC display
-skypilot/isaaclab/lab.sh vnc                                                                  # watch with TigerVNC
-skypilot/isaaclab/lab.sh down
+ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up          # start, install, run the PhysX smoke test
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-RackTwo-SO101-v0 --num_envs 4 --viz none
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.smoke --viz none physics=newton_mjwarp   # same machine, Newton instead
+cloud/skypilot/isaaclab/lab.sh viser -m env.lightbox.isaaclab.smoke --num_envs 4 --hold             # browser: http://localhost:8080
+cloud/skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.smoke --num_envs 4 --viz kit --hold     # Isaac Sim GUI on the VNC display
+cloud/skypilot/isaaclab/lab.sh vnc                                                                  # watch with TigerVNC
+cloud/skypilot/isaaclab/lab.sh down
 ```
 
 `up` takes the cluster down and launches again on another host, up to
@@ -456,9 +456,9 @@ debugging.
 ### Recording a LeRobot dataset
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted --task Mahjong-Sequence-SO101-v0 \
   --num_envs 4 --viz none --dataset_dir dataset/isaac_raw/sequence      # PhysX + two RTX cameras, 30 fps
-skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # convert on the pod, pull into dataset/
+cloud/skypilot/isaaclab/lab.sh convert dataset/isaac_raw/sequence so101_sequence_isaac_rtx  # convert on the pod, pull into dataset/
 uv run lerobot-dataset-viz --repo-id local/so101_sequence_isaac_rtx \
   --root dataset/so101_sequence_isaac_rtx --episode-index 0             # view locally with Rerun
 ```

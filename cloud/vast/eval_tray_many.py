@@ -1,7 +1,7 @@
 """Evaluate several pi0.5 tray models from the Hub on one host, one after
-another, run by vast/eval_tray.sh as lab.yaml's CMD with
-HOST=vast/eval_tray_many.py and REPO a comma-separated list of
-REPO@REVISION: each runs vast/eval_tray.py into
+another, run by cloud/vast/eval_tray.sh as lab.yaml's CMD with
+HOST=cloud/vast/eval_tray_many.py and REPO a comma-separated list of
+REPO@REVISION: each runs cloud/vast/eval_tray.py into
 outputs/eval/NAME/<repo's name>_<revision>, its trace keeping each batch's
 first camera frames and dropping the rest, so the results come home in
 minutes. REVISION, which eval_tray.sh passes, is not used.

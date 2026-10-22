@@ -2,9 +2,9 @@
 
 [English](README.md) | 繁體中文
 
-麻將專案在雲端 GPU 上用的 SkyPilot task，在 `mahjong/` 用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。叢集閒置後會自動關閉。
+麻將專案在雲端 GPU 上用的 SkyPilot task，在 `mahjong/` 用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。叢集閒置後會自動關閉。
 
-目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](../../skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](../../skypilot/README_zh_hant.md)。
+目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](../../../skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](../../../skypilot/README_zh_hant.md)。
 
 ## 一次性設定
 
@@ -61,11 +61,11 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act)。
+在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act)。
 
 ```sh
-skypilot/launch.sh -r skypilot/train_act.yaml
-skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r skypilot/train_pi0.yaml
+cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml
+cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml
 ```
 
 叢集閒置後會自動關閉，所以 wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
@@ -77,10 +77,10 @@ uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
 
 ### 訓練 pi0.5
 
-`skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著在 `policy_preprocessor.json` 加上把 `side_cam` 裁到墊子的步驟，所以訓練、評估與 probe 都看到同一個裁切。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
+`cloud/skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著在 `policy_preprocessor.json` 加上把 `side_cam` 裁到墊子的步驟，所以訓練、評估與 probe 都看到同一個裁切。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
 
 ```sh
-skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
@@ -89,7 +89,7 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 設定 `VLABENCH_TASK` 時，改用 VLABench 官方微調資料集裡指令含有該字串的回合，並盡量照作者 openpi 的 `pi05_ft_vlabench_primitive` 設定訓練。`setup` 用 `scripts/vlabench/finetune_dataset.py` 建資料集：只下載那些回合的影片、改成 LeRobot 的 feature 名稱、修正資料集 episode 表裡錯誤的 frame 範圍，並換上 `VLABench/pi05-primitive-10task` 的 normalization stats。preprocessor 的 prompt 不放 state，影像照 openpi 的方式增強（`src/models/openpi_processors.py`）；訓練預測 10 步的 chunk，action 相對於 state（gripper 維持絕對值），weight decay 與學習率曲線的形狀都照 openpi。batch 16 跑 5,800 步，看到的麻將樣本數和作者在十個任務上跑 30,000 步、batch 32 相同。這樣訓練出的 checkpoint 要把 `src/` 加進 `PYTHONPATH` 才載得入。
 
 ```sh
-skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/<model repo>
@@ -97,10 +97,10 @@ skypilot/launch.sh -c pi05-vlabench -i 10 --down skypilot/train_pi05.yaml \
 
 ### dev 叢集
 
-`skypilot/dev.yaml` 會開一台 GPU 機器、同步 repository 並執行 `uv sync`，除此之外什麼都不跑。閒置 30 分鐘後會自動關閉；開著的 SSH session 算是有在使用。
+`cloud/skypilot/dev.yaml` 會開一台 GPU 機器、同步 repository 並執行 `uv sync`，除此之外什麼都不跑。閒置 30 分鐘後會自動關閉；開著的 SSH session 算是有在使用。
 
 ```sh
-sky launch -c dev skypilot/dev.yaml
+sky launch -c dev cloud/skypilot/dev.yaml
 sky exec dev -- uv run python path/to/your_script.py
 ```
 
@@ -118,37 +118,37 @@ sky down dev      # tear down now
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-skypilot/launch.sh -c vlabench -i 15 --down skypilot/vlabench_eval.yaml \
+cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # every cell, 50 episodes each; skips setup
-sky exec vlabench skypilot/vlabench_eval.yaml
+sky exec vlabench cloud/skypilot/vlabench_eval.yaml
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```
 
 每次執行寫到 `outputs/vlabench/<checkpoint>_<UTC 時間>/`：`run.json`（固定的版本、GPU 和 MuJoCo 的算圖方式）、server 與每格的 log、VLABench 每個 track 和 task 的 `metrics.json` 與 `detail_info.json`、每回合一支影片，以及 `summary.md`。`summary.md` 列出每格的成功數、實際計入的回合數和 Wilson 區間。VLABench 會把 crash 的回合從成功率裡拿掉，所以一格計入的回合可能少於 50。
 
-作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../experiments/vlabench/README_zh_hant.md)。
+作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../../experiments/vlabench/README_zh_hant.md)。
 
 設定 `LEROBOT_POLICY`（與 `LEROBOT_REVISION`）可以用同一套 `eval.py` 與 episode 評估 Hub 上的 LeRobot checkpoint：`src/openpi_server.py` 以 fork 的 websocket 協定服務它，所以成功率能和官方 checkpoint 直接比。PaliGemma 的 tokenizer 是 gated repo，要另外傳 `--secret HF_TOKEN`。50 GB 記憶體的 pod 上一次跑 3 格（`--env PARALLEL=3`）。
 
 ```sh
-HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
-  skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
+  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=<commit> --env PARALLEL=3
 ```
 
 ## Isaac Sim 與 Isaac Lab（私有 image）
 
-這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
+這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../../../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
 
-| Task                 | 執行內容                                                                                | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                      |
-| -------------------- | --------------------------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | --------------------------------------------------------- |
-| `isaaclab/lab.yaml`  | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的燈箱任務                     | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../src/env/lightbox/README_zh_hant.md) |
-| `render_replay.yaml` | 對 `build_replay_stage.py` 產生的 bundle 跑 `scripts/replay/render_replay_isaac_sim.py` | `3.0.0-rc1` | 同 `isaaclab/lab.yaml`             | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | 檔案開頭的註解                                            |
+| Task                 | 執行內容                                                                                | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                         |
+| -------------------- | --------------------------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | ------------------------------------------------------------ |
+| `isaaclab/lab.yaml`  | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的燈箱任務                     | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md) |
+| `render_replay.yaml` | 對 `build_replay_stage.py` 產生的 bundle 跑 `scripts/replay/render_replay_isaac_sim.py` | `3.0.0-rc1` | 同 `isaaclab/lab.yaml`             | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | 檔案開頭的註解                                               |
 
-`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../skypilot/isaac/README_zh_hant.md) 執行。
+`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以燈箱任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
 
 `isaaclab/lab.sh gui` 在 `lab.yaml` 開好的 VNC 畫面上跑 SkyPilot job，共用 task 的 `skypilot/isaac/gui.sh` 也是同樣的做法。
 
@@ -157,7 +157,7 @@ HF_TOKEN=... skypilot/launch.sh -c vlabench -i 15 --down \
 開機，安裝 `c9f9e22` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
 
 ```sh
-sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V skypilot/isaaclab/lab.yaml
+sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
 ```
 
 在 pod 上用 Isaac Lab 的 uv 專案執行 Python。整段指令要加引號；python 要寫絕對路徑，`~` 會在本機就被展開：
@@ -169,7 +169,7 @@ sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
 這種寫法不會同步 working tree。要跑 repository 裡的程式，改用 yaml，`sky exec` 會先同步，再在同步過去的這個資料夾以 `PYTHONPATH=src` 執行 `python $CMD`；把路徑換成你的 script：
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py"
 ```
 
@@ -188,7 +188,7 @@ sky down isaaclab       # delete the pod and stop billing
 sky status              # confirm nothing is left running
 ```
 
-沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。`lab.sh` 把常用的操作包成子指令（`up`、`run`、`viser`、`gui`、`vnc`、`eval`、`pull`、`push`、`convert`、`down`），用法見 [src/env/lightbox](../src/env/lightbox/README_zh_hant.md)。
+沒有 job 也沒有 SSH 連線 20 分鐘後，pod 會自動刪除。`lab.sh` 把常用的操作包成子指令（`up`、`run`、`viser`、`gui`、`vnc`、`eval`、`pull`、`push`、`convert`、`down`），用法見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md)。
 
 ### VNC 畫面
 
@@ -199,11 +199,11 @@ RunPod 不支援 UDP，Isaac Sim 的 WebRTC 串流不能用，所以改用只聽
 帶 `DISPLAY=:1` 執行，Isaac Sim 視窗就會開在 VNC 顯示器上：
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py --viz kit"
 ```
 
-`skypilot/isaaclab/lab.sh gui <python 參數>` 是同一件事的簡寫。Kit 視窗會以顯示器的大小啟動。pod 上第一次啟動 Kit 要先編譯 shader，約 3 到 4 分鐘後畫面才會出現，之後約 20 秒。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行。
+`cloud/skypilot/isaaclab/lab.sh gui <python 參數>` 是同一件事的簡寫。Kit 視窗會以顯示器的大小啟動。pod 上第一次啟動 Kit 要先編譯 shader，約 3 到 4 分鐘後畫面才會出現，之後約 20 秒。按 Ctrl+C 只會停止顯示 log，job 仍在 pod 上執行。
 
 開背景 tunnel，取回密碼檔交給 TigerVNC。Tight 加 JPEG 編碼比 macOS 內建的螢幕共享省頻寬許多；仍然卡頓時把 `-QualityLevel` 降到 3：
 

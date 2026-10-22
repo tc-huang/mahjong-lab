@@ -3,11 +3,11 @@ through vast.ai's REST API, without SkyPilot.
 
 SkyPilot 0.13 cannot rent from vast.ai (README). This reads the task's
 envs, setup and run from its yaml as they are, by default
-skypilot/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
+cloud/skypilot/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
 as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
 change goes along, with each submodule at the commit it pins, from its
 checkout here. The yaml's secrets come from the shell, the
-repository's .env or, for WANDB_API_KEY, ~/.netrc, as skypilot/launch.sh
+repository's .env or, for WANDB_API_KEY, ~/.netrc, as cloud/skypilot/launch.sh
 takes them.
 
 Offers are filtered to one GPU in a verified data center (vast.ai's secure
@@ -15,7 +15,7 @@ cloud), reliability 0.98 or more, a driver of 580.65 or later, and no more
 than MAX_DPH an hour; --community drops the data center and verification,
 for hosts run by individuals, which see what the instance holds: leave
 secrets out of it with --no-secret. A task whose resources name an
-image_id, as skypilot/isaaclab/lab.yaml does, runs on that image, pulled
+image_id, as cloud/skypilot/isaaclab/lab.yaml does, runs on that image, pulled
 with its SKYPILOT_DOCKER_* registry secrets, which stay off the instance's
 files; --image names a public one in its place, pulled with no login. --run
 replaces the task's run with a script of one's own, and --hold uploads
@@ -37,13 +37,13 @@ destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
 
-    uv run python vast/vast_train.py offers
-    uv run python vast/vast_train.py launch --commit <sha> --env KEY=VALUE ... [--yes]
-    uv run python vast/vast_train.py finish --repo <hub model repo>
-    uv run python vast/vast_train.py status | logs [N] | destroy
-    uv run python vast/vast_train.py exec '<command>' < input
-    uv run python vast/vast_train.py attach-key <public key file>
-    uv run python vast/vast_train.py --state A copy <dir> --to B <dest dir>
+    uv run python cloud/vast/vast_train.py offers
+    uv run python cloud/vast/vast_train.py launch --commit <sha> --env KEY=VALUE ... [--yes]
+    uv run python cloud/vast/vast_train.py finish --repo <hub model repo>
+    uv run python cloud/vast/vast_train.py status | logs [N] | destroy
+    uv run python cloud/vast/vast_train.py exec '<command>' < input
+    uv run python cloud/vast/vast_train.py attach-key <public key file>
+    uv run python cloud/vast/vast_train.py --state A copy <dir> --to B <dest dir>
 
 --state NAME keeps an instance's state in outputs/vast/NAME.json, so
 several can run at once; instance.json by default.
@@ -70,8 +70,8 @@ from pathlib import Path
 import yaml
 
 API = "https://console.vast.ai/api/v0"
-REPO = Path(__file__).resolve().parents[1]
-TASK = REPO / "skypilot/train_pi05.yaml"
+REPO = Path(__file__).resolve().parents[2]
+TASK = REPO / "cloud/skypilot/train_pi05.yaml"
 OUT = REPO / "outputs/vast"
 STATE = OUT / "instance.json"
 """Reset by --state."""

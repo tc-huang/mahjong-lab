@@ -149,7 +149,7 @@ def main():
         shutil.rmtree(args.out)
     count, size = bundle_dependencies(scene, args.out)
     print(f"bundled {count} files, {size / 1e6:.1f} MB")
-    # The renderer runs from the bundle; see skypilot/render_replay.yaml.
+    # The renderer runs from the bundle; see cloud/skypilot/render_replay.yaml.
     shutil.copy2(ROOT / "scripts/replay/render_replay_isaac_sim.py", args.out)
 
     source = Usd.Stage.Open(str(scene))

@@ -146,7 +146,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ## 托盤的驗收結果
 
-**PhysX**：2026-10-11 在 RunPod 的 A40 上（`CLUSTER=isaaclab-tray skypilot/isaaclab/lab.sh`），`run_tray.py --envs 16 --episodes 4`。前四列是第一版：手指只朝下、目標在 0.2298 m 內、淨空區只給目標、IK 自動微分；後兩列是現在的版本，目標擺滿整塊墊子（`--target-radius 0.3413`）：
+**PhysX**：2026-10-11 在 RunPod 的 A40 上（`CLUSTER=isaaclab-tray cloud/skypilot/isaaclab/lab.sh`），`run_tray.py --envs 16 --episodes 4`。前四列是第一版：手指只朝下、目標在 0.2298 m 內、淨空區只給目標、IK 自動微分；後兩列是現在的版本，目標擺滿整塊墊子（`--target-radius 0.3413`）：
 
 | 設定                    | 結果          | 成功花的時間 | 抬升            | 牌在手中，對規劃的夾取點（x / y / z）         |
 | ----------------------- | ------------- | ------------ | --------------- | --------------------------------------------- |

@@ -1,7 +1,7 @@
 # Render a replay bundle from scripts/replay/build_replay_stage.py with Isaac Sim RTX.
 # The bundle is the workdir:
 #   sky launch -c isaac-render --workdir BUNDLE --secret-file .env \
-#     --env ACCEPT_EULA=Y skypilot/render_replay.yaml
+#     --env ACCEPT_EULA=Y cloud/skypilot/render_replay.yaml
 # RENDER_ARGS are passed to render_replay_isaac_sim.py; results land in
 # ~/sky_workdir/out on the cluster. If the launch fails with
 # KeyError: 'internal_ip' while RunPod is still pulling the image, run the same
