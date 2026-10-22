@@ -66,11 +66,11 @@ DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
 cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
-  --env CROP_SIDE_CAM=0 --env AMP=bf16 \
+  --env AMP=bf16 \
   --env HUB_REPO=tc-huang/<model repo>
 ```
 
-v1 的資料集沒有 `side_cam`，所以要加 `CROP_SIDE_CAM=0`。雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast_train.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod_train.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast_train.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod_train.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
 相關檔案：
 

@@ -88,11 +88,10 @@ DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
 cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
-  --env CROP_SIDE_CAM=0 --env AMP=bf16 \
+  --env AMP=bf16 \
   --env HUB_REPO=tc-huang/<model repo>
 ```
 
-`CROP_SIDE_CAM=0` is needed for the v1 datasets, which have no `side_cam`.
 The cloud tasks, their GPUs and costs are in
 [cloud/skypilot](cloud/skypilot/README.md#training-and-dev-boxes); the same
 tasks run on vast.ai with [`cloud/vast/vast_train.py`](cloud/vast/README.md)

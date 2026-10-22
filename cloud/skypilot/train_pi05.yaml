@@ -1,11 +1,14 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
 # Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
 # the Hub.
-#   cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
+#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+#     --env DATASET=mahjong_v1_tray07_twos \
+#     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
 #     --env HUB_REPO=tc-huang/<model repo>
-# DATASET_REPO is the Hub dataset the pod downloads (default: ReachRandom,
-# 1,000 episodes), to ~/datasets/$DATASET. A dataset only on this machine goes
-# to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
+# DATASET names the dataset's directory on the pod, ~/datasets/$DATASET, and
+# DATASET_REPO the Hub dataset downloaded there; setup stops without them,
+# unless the dataset is there already or VLABENCH_TASK builds it. A dataset
+# only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
 # recorded it (cloud/vast/README.md), is used as it is, and its card then names it
@@ -15,20 +18,21 @@
 # tokenizer) and, with HUB_REPO, that can write that repo.
 #
 # setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
-# side_cam is cropped to the pad, the box from experiments/mahjong (camera
-# check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4 times
-# larger; the crop is saved with each checkpoint, so lerobot-eval and
-# src/analysis/instruction_probe.py crop alike. The prompt is padded to 80 tokens, not
-# 200; a ReachRandom prompt, with the state, takes about 46.
+# the prompt is padded to 80 tokens, not 200; a reach prompt, with the
+# state, takes about 46. The edits are saved with each checkpoint, so
+# lerobot-eval and src/analysis/instruction_probe.py process alike.
 #
 # BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
 # default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
 # trains on from it. Its processors are edited the same way, which leaves a
 # run's own crop as it is.
 #
-# CROP_SIDE_CAM=0 skips the crop, and drops one a base checkpoint carries:
-# the v1 tasks (src/env/mahjong) have no side_cam, and their front_cam is
-# already framed on the pad.
+# CROP_SIDE_CAM=1 crops side_cam to the pad, the box from experiments/mahjong
+# (camera check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4
+# times larger; only v0's datasets have a side_cam. 0, the default, crops
+# nothing and drops a crop a base checkpoint carries: the v1 tasks
+# (src/env/mahjong) have no side_cam, and their front_cam is already framed
+# on the pad.
 #
 # GLOBAL_QUANTILES=1 rewrites the downloaded dataset's q01 to q99 as those of
 # all its frames (src/data/global_quantiles.py), as openpi computes them, in
@@ -60,7 +64,7 @@
 # pi05_ft_vlabench_primitive (experiments/vlabench):
 #   cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
 #     --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
-#     --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+#     --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
 #     --env HUB_REPO=tc-huang/<model repo>
 # setup builds the dataset with scripts/vlabench/finetune_dataset.py: those
 # episodes' videos, LeRobot's feature names, and the checkpoint's
@@ -100,8 +104,8 @@ resources:
 
 envs:
   POLICY: pi05
-  DATASET: mahjong_isaac/reach_random_1k
-  DATASET_REPO: tc-huang/mahjong_reach_random_1k
+  DATASET: ""
+  DATASET_REPO: ""
   VLABENCH_TASK: ""
   TRAIN_ARGS: ""
   BASE_REPO: lerobot/pi05_base
@@ -110,7 +114,7 @@ envs:
   HUB_UPLOAD_CKPTS: "1"
   HUB_CARD: "1"
   HUB_PRIVATE: "1"
-  CROP_SIDE_CAM: "1"
+  CROP_SIDE_CAM: "0"
   GLOBAL_QUANTILES: "0"
   DROP_HOVER_DWELL: "0"
   HOVER_DWELL_ARGS: ""
@@ -126,6 +130,12 @@ secrets:
   HF_TOKEN: null
 
 setup: |
+  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  if [ -z "$VLABENCH_TASK" ] && [ -z "$DATASET_REPO" ] \
+    && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
+    echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
+    exit 1
+  fi
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
   # These options rest on what this repository's mahjong datasets have:

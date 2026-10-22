@@ -56,12 +56,12 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 These sync this directory as the workdir and run `uv sync` on a stock VM.
 
-| Task              | Runs                                                                     | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
-| ----------------- | ------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
-| `train_act.yaml`  | `scripts/train_lerobot.sh act` on `dataset/$DATASET` (default SO-101)    | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`             | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
-| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on `dataset/$DATASET` (default SO-101)    | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
-| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on `dataset/$DATASET`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
-| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                       | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
+| Task              | Runs                                                                                 | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
+| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
+| `train_act.yaml`  | `scripts/train_lerobot.sh act` on the Hub dataset `DATASET_REPO`                     | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on the Hub dataset `DATASET_REPO`                     | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on the Hub dataset `DATASET_REPO`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
+| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                                   | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
 
 ### Train LeRobot ACT or PI0
 
@@ -97,17 +97,20 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-On cloud GPUs, the dataset is uploaded through `file_mounts`, and the last
+On cloud GPUs, the pod downloads the Hub dataset `DATASET_REPO` to
+`~/datasets/$DATASET`, and setup stops without either; a dataset only on this
+machine goes to the Hub first (`src/data/push_to_hub.py`). The last
 checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. The
-tasks need `WANDB_API_KEY`, plus `HF_TOKEN` for PI0. Extra flags go through
-`TRAIN_ARGS`, and `DATASET` picks another directory under `dataset/`. The
-mahjong runs are recorded in
-[experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act).
+tasks need `WANDB_API_KEY` and `HF_TOKEN`, which reads a private dataset and
+PI0's tokenizer. Extra flags go through `TRAIN_ARGS`. The v1 ACT run is
+recorded in
+[experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).
 
 ```sh
-cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml
-cloud/skypilot/launch.sh --env DATASET=mahjong_isaac/tray_round -r cloud/skypilot/train_act.yaml
-cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml
+cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml \
+  --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml \
+  --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 ```
 
 Clusters tear down after they go idle, so the wandb artifact is the only copy
@@ -129,17 +132,20 @@ compiled, batch 16 for 12,000 steps on an RTX PRO 6000 (96 GB), about 4.6
 hours and $10. Its setup downloads `pi05_base` (or, with `BASE_REPO` and
 `BASE_REVISION`, a checkpoint another run pushed, to train on from) and the
 dataset `DATASET_REPO` from the Hub, failing if either takes over 15
-minutes, then adds a step to the `policy_preprocessor.json` that crops
-`side_cam` to the pad, so training,
-evaluation and the instruction probe all see the same crop. Each checkpoint's
+minutes, and edits its `policy_preprocessor.json`, which each checkpoint
+carries, so training, evaluation and the instruction probe process alike;
+`CROP_SIDE_CAM=1` adds a crop of `side_cam` to the pad, for v0's datasets,
+the only ones with a `side_cam`. `DATASET` and `DATASET_REPO` are required. Each checkpoint's
 `pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
 the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`
 pushes nothing. The run and its evaluation are recorded in
 [experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
-  --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+  --env DATASET=mahjong_v1_tray07_twos \
+  --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
+  --env AMP=bf16 --env HUB_REPO=tc-huang/<model repo>
 ```
 
 `VLABENCH_TASK` trains instead on the episodes of VLABench's own fine-tuning
@@ -158,7 +164,7 @@ over ten tasks. Its checkpoints load only with `src/` on `PYTHONPATH`.
 ```sh
 cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
-  --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+  --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/<model repo>
 ```
 

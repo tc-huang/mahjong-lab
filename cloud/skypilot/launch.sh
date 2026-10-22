@@ -21,8 +21,9 @@
 # same secrets.
 #
 # e.g.
-#   cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
-#     --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+#     --env DATASET=mahjong_v1_tray07_twos \
+#     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos
 
 set -euo pipefail
 
@@ -34,7 +35,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 # The megabytes of this machine's files that the task's file_mounts upload,

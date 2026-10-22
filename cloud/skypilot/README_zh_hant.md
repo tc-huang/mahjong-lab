@@ -30,12 +30,12 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 這些 task 把這個資料夾當成 workdir 同步過去，在一般 VM 上執行 `uv sync`。
 
-| Task              | 執行內容                                                                | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                        |
-| ----------------- | ----------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ------------------------------------------- |
-| `train_act.yaml`  | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh act` | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`             | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
-| `train_pi0.yaml`  | 在 `dataset/$DATASET`（預設 SO-101）上跑 `scripts/train_lerobot.sh pi0` | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
-| `train_pi05.yaml` | 在 `dataset/$DATASET` 上跑 `scripts/train_lerobot.sh pi05`，推到 Hub    | 96 GB：RTX PRO 6000                  | $2.50      | 10 分鐘  | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 pi0.5](#訓練-pi05)                    |
-| `dev.yaml`        | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                         | RTX PRO 4500                         | $1.00      | 30 分鐘  | 無                          | [dev 叢集](#dev-叢集)                       |
+| Task              | 執行內容                                                                    | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                        |
+| ----------------- | --------------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ------------------------------------------- |
+| `train_act.yaml`  | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh act`            | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
+| `train_pi0.yaml`  | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh pi0`            | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
+| `train_pi05.yaml` | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh pi05`，推到 Hub | 96 GB：RTX PRO 6000                  | $2.50      | 10 分鐘  | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 pi0.5](#訓練-pi05)                    |
+| `dev.yaml`        | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                             | RTX PRO 4500                         | $1.00      | 30 分鐘  | 無                          | [dev 叢集](#dev-叢集)                       |
 
 ### 訓練 LeRobot ACT 或 PI0
 
@@ -62,11 +62,13 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，dataset 會透過 `file_mounts` 上傳，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY`，PI0 另外需要 `HF_TOKEN`。`DATASET` 選 `dataset/` 下的目錄，額外的 flag 透過 `TRAIN_ARGS` 傳入。麻將資料集的實際訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#21-訓練-act)。
+在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY` 和 `HF_TOKEN`，後者用來讀私有資料集和 PI0 的 tokenizer。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
 
 ```sh
-cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml
-cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml
+cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml \
+  --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml \
+  --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 ```
 
 叢集閒置後會自動關閉，所以 wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
@@ -78,11 +80,13 @@ uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
 
 ### 訓練 pi0.5
 
-`cloud/skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著在 `policy_preprocessor.json` 加上把 `side_cam` 裁到墊子的步驟，所以訓練、評估與 probe 都看到同一個裁切。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
+`cloud/skypilot/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著修改 `policy_preprocessor.json`，每個 checkpoint 都帶著它，所以訓練、評估與 probe 的前處理一致；`CROP_SIDE_CAM=1` 會加上把 `side_cam` 裁到墊子的步驟，只用於有 `side_cam` 的 v0 資料集。`DATASET` 與 `DATASET_REPO` 一定要給。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
-  --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+  --env DATASET=mahjong_v1_tray07_twos \
+  --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
+  --env AMP=bf16 --env HUB_REPO=tc-huang/<model repo>
 ```
 
 叢集用 RTX PRO 6000（96 GB）：fp32 的權重、梯度與 AdamW 狀態約 55 GB，batch 16 的峰值 72 GB。12,000 步約 4.6 小時，約 $10。
@@ -92,7 +96,7 @@ cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.ya
 ```sh
 cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
-  --env CROP_SIDE_CAM=0 --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+  --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/<model repo>
 ```
 

@@ -1,8 +1,9 @@
-# Fine-tune LeRobot PI0 (lerobot/pi0_base) on a local LeRobot dataset with
-# scripts/train_lerobot.sh.
-#   sky launch --secret-file .env -r cloud/skypilot/train_pi0.yaml
-# DATASET is a directory under dataset/ (default: the SO-101 dataset):
-#   sky launch --secret-file .env --env DATASET=mahjong_isaac/tray_round ...
+# Fine-tune LeRobot PI0 (lerobot/pi0_base) on a LeRobot dataset from the
+# Hugging Face Hub with scripts/train_lerobot.sh:
+#   sky launch --secret-file .env -r cloud/skypilot/train_pi0.yaml \
+#     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_act.yaml
+# does, and setup stops without either.
 # .env must also define HF_TOKEN for an account that has accepted the
 # google/paligemma-3b-pt-224 license; PI0 loads its tokenizer from there.
 # The preset (bfloat16, gradient checkpointing, batch 32) needs 48 GB+ VRAM.
@@ -26,14 +27,11 @@ resources:
 
 envs:
   POLICY: pi0
-  DATASET: so101_pick_place_sim
+  DATASET: ""
+  DATASET_REPO: ""
   TRAIN_ARGS: ""
 
 workdir: .
-
-# /dataset/ is gitignored, so the workdir sync skips it.
-file_mounts:
-  ~/datasets/${DATASET}: ./dataset/${DATASET}
 
 # From .env, or from the shell with --secret WANDB_API_KEY in place of
 # --secret-file .env (see the README).
@@ -42,11 +40,18 @@ secrets:
   HF_TOKEN: null
 
 setup: |
+  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
   sudo apt-get update -qq
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
+  # A download that fails or stalls past 15 minutes fails the setup, and the
+  # idle cluster then tears itself down.
+  timeout 900 uv run --no-dev python -c "from huggingface_hub import \
+  snapshot_download; snapshot_download('$DATASET_REPO', repo_type='dataset', \
+  local_dir='$HOME/datasets/$DATASET')" || { echo "Downloading $DATASET_REPO failed" >&2; exit 1; }
 
 run: |
   export PATH="$HOME/.local/bin:$PATH"
