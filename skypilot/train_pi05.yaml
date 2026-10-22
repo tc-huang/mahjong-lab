@@ -8,7 +8,8 @@
 # to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
-# recorded it (vast/README.md), is used as it is.
+# recorded it (vast/README.md), is used as it is, and its card then names it
+# by DATASET rather than by a Hub repo.
 # skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
 # account that has accepted the google/paligemma-3b-pt-224 license (the
 # tokenizer) and, with HUB_REPO, that can write that repo.
@@ -166,8 +167,12 @@ setup: |
   }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
   if [ -z "$VLABENCH_TASK" ]; then
-    [ -f "$HOME/datasets/$DATASET/meta/info.json" ] ||
+    # The card names a Hub dataset only for one downloaded from it: a
+    # dataset copied here is used as it is, with no .source.
+    if [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
       fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+      echo "$DATASET_REPO" > "$HOME/datasets/$DATASET.source"
+    fi
   else
     if [ "$CROP_SIDE_CAM" = 1 ]; then
       echo "VLABench has no side_cam; set CROP_SIDE_CAM=0" >&2
@@ -282,7 +287,7 @@ run: |
   fi
   openpi_args=()
   openpi_note=""
-  dataset_repo="$DATASET_REPO"
+  dataset_repo="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
   if [ -n "$VLABENCH_TASK" ]; then
     # The preprocessor's openpi steps are imported by class path from src/.
     export PYTHONPATH="$PWD/src"
@@ -309,29 +314,30 @@ run: |
     )
     openpi_note="It trains on the $(field frames) frames of the episodes of revision \`$(field revision)\` whose instruction contains \`${VLABENCH_TASK}\`, set up as the authors' openpi config \`pi05_ft_vlabench_primitive\`: normalized with \`$(field norm_stats)\`, actions relative to the state but for the gripper in 10-step chunks, the prompt without the state, and openpi's image augmentation. Loading its processors needs this repository's \`src/\` on \`PYTHONPATH\` (\`models.openpi_processors\`)."
   fi
-  # The tile-face credit is for this repository's Isaac Lab mahjong datasets.
+  # Unless VLABENCH_TASK picks VLABench's, the dataset is taken to be one of
+  # this repository's, whose frames show the tile faces credited below. The
+  # credit goes by that rather than by the repo's name, which a copied
+  # dataset does not have: CC BY-SA needs it on every card for those frames,
+  # and one too many costs nothing.
   tags="lerobot, pi05"
   data_note=""
-  case "$dataset_repo" in
-    VLABench/*)
-      tags="$tags, vlabench"
-      ;;
-    tc-huang/mahjong_*)
-      tags="$tags, mahjong, so101, simulation, isaac-lab"
-      data_note="The training frames show mahjong tile faces adapted from
+  if [ -n "$VLABENCH_TASK" ]; then
+    tags="$tags, vlabench"
+  else
+    tags="$tags, mahjong, so101, simulation, isaac-lab"
+    data_note="The training frames show mahjong tile faces adapted from
   [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
   by Cangjie6, licensed under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   No endorsement by the source author is implied."
-      ;;
-  esac
+  fi
   cat > "$card" <<EOF
   ---
   library_name: lerobot
   license: gemma
   pipeline_tag: robotics
   base_model: ${BASE_REPO}
-  datasets: [${dataset_repo}]
+  ${dataset_repo:+datasets: [${dataset_repo}]}
   tags: [${tags}]
   ---
 
@@ -339,7 +345,7 @@ run: |
 
   Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
   (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
-  \`${dataset_repo}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   in float32, the vision encoder frozen unless those arguments unfreeze it.
   ${openpi_note}
