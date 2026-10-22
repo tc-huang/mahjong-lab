@@ -223,12 +223,12 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
 (New York), 16 × 8 episodes, with `--detour --vary --start-still
 --start-offset-deg 5`:
 
-| Task                | PhysX                                                                       | Dataset                                                                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                          | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                  |
-| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600 |
-| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                            |
-| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                            |
+| Task                | PhysX                                                                       | Dataset                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                          | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                          |
+| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600         |
+| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`) | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red) (public), 500 episodes, 323,684 frames, seeds from 700 |
+| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                                    |
 
 - **The let-go threshold (`released_rad`) had to be worked out again for
   PhysX.** On a held tile the gripper reads 0.025 to 0.028 rad on PhysX
@@ -243,10 +243,16 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   (48 GB), two recording processes of 16 environments, and of 8, ran out
   in the first chunk, and one process of 16 recorded 3 chunks (28 to
   31 GB each) and ran out in the fourth (2026-10-22, about $3 in all,
-  nothing kept). It now records with `--parallel 1 --envs 8` and
-  `record_tray.sh`'s `PUSH_EVERY` pushing every 100 episodes; a failed
-  recording pushes what it finished first. A chunk of 25 takes about
-  22 minutes, most of it planning on the CPU.
+  nothing kept). Isaac Lab keeps an episode's records until it ends,
+  and the frames, 1.8 MB a step for each environment, stayed on the GPU;
+  moved to the CPU each step (`49e063c`), two processes of 16
+  environments take 8.6 GB in all. With `--parallel 2 --envs 16` and
+  `record_tray.sh`'s `PUSH_EVERY` pushing every 100 episodes (a failed
+  recording pushes what it finished first), 500 episodes took about
+  5 hours, an hour a hundred (a chunk of 25 about 23 minutes, most of it
+  planning on the CPU), about $4.1. GPU memory no longer limits it: a
+  48 GB card takes more processes, as far as the CPUs (planning) and
+  disk (about 30 GB of HDF5 a chunk) go.
 - **StandRack waited on the stand task working on PhysX**: see the side
   step in [the stand acceptance results](stand.md#stand-acceptance-results).
 

@@ -146,15 +146,15 @@
 
 錄製前的驗收都在 vast.ai community 的 RTX 6000 Ada（美國紐約）上，各 16 × 8 回合，加 `--detour --vary --start-still --start-offset-deg 5`：
 
-| Task                | PhysX                                                                    | 資料集                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rack1RedFaces       | 至少 125/128（2026-10-20，log 沒留下）                                   | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red)（private），500 回合、107,921 幀             |
-| Rack7TwosFaces      | 128/128，7.2 到 8.0 s，離停止面 0.0 到 0.4 mm（2026-10-21）              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos)（公開），500 回合、107,960 幀，seed 600 起 |
-| StandRack1RedFaces  | 128/128，16.9 到 33.6 s，離停止面 0.0 到 0.6 mm（2026-10-22，`18f392f`） | 還沒錄                                                                                                                                          |
-| StandRack7TwosFaces | 128/128，16.7 到 33.4 s，離停止面 0.0 到 0.8 mm（2026-10-22，`18f392f`） | 還沒錄                                                                                                                                          |
+| Task                | PhysX                                                                    | 資料集                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 至少 125/128（2026-10-20，log 沒留下）                                   | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red)（private），500 回合、107,921 幀                     |
+| Rack7TwosFaces      | 128/128，7.2 到 8.0 s，離停止面 0.0 到 0.4 mm（2026-10-21）              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos)（公開），500 回合、107,960 幀，seed 600 起         |
+| StandRack1RedFaces  | 128/128，16.9 到 33.6 s，離停止面 0.0 到 0.6 mm（2026-10-22，`18f392f`） | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red)（公開），500 回合、323,684 幀，seed 700 起 |
+| StandRack7TwosFaces | 128/128，16.7 到 33.4 s，離停止面 0.0 到 0.8 mm（2026-10-22，`18f392f`） | 還沒錄                                                                                                                                                  |
 
 - **放手的判定（`released_rad`）在 PhysX 上要重算。** PhysX 上夾著牌時夾爪讀 0.025 到 0.028 rad，Newton 上 -0.016；原本只用 Newton 的讀值，門檻 0.006，牌還夾著就算放手，Rack7TwosFaces 第一次驗收因此判不通過（128/128 都坐好）。改用兩個引擎較大的讀值後是 0.048（`1315e44`）。pi0.5 15K 的 48 個成功回合結束時夾爪都張開到 0.34 rad，Rack1RedFaces 的資料每回合也都有放手，所以都不受影響。
-- **StandRack 的錄製吃 GPU 記憶體。** 回合長（17 到 34 s），相機畫面在 GPU 上累積：RTX 6000 Ada（48 GB）上 2 個錄製 process 各 16 個環境、各 8 個環境都在第 1 批用完記憶體，1 個 process 16 個環境錄了 3 批（每批 28 到 31 GB）後在第 4 批用完（2026-10-22，三次共約 $3，資料都沒留下）。之後用 `--parallel 1 --envs 8`，並用 `record_tray.sh` 的 `PUSH_EVERY` 每 100 回合推一次；錄製失敗時，已錄好的回合也會先推上去。一批 25 回合約 22 分鐘，大多是 CPU 上的規劃。
+- **StandRack 的錄製吃 GPU 記憶體。** 回合長（17 到 34 s），相機畫面在 GPU 上累積：RTX 6000 Ada（48 GB）上 2 個錄製 process 各 16 個環境、各 8 個環境都在第 1 批用完記憶體，1 個 process 16 個環境錄了 3 批（每批 28 到 31 GB）後在第 4 批用完（2026-10-22，三次共約 $3，資料都沒留下）。原因是 Isaac Lab 把整個回合的紀錄留到回合結束，相機畫面每一步每個環境 1.8 MB 都留在 GPU 上；`49e063c` 改成每一步搬到 CPU 後，2 個 process 各 16 個環境合計只用 8.6 GB。之後用 `--parallel 2 --envs 16`、`record_tray.sh` 的 `PUSH_EVERY` 每 100 回合推一次，錄製失敗時已錄好的回合也會先推上去：500 回合錄了約 5 小時（每 100 回合約 1 小時，一批 25 回合約 23 分鐘，大多是 CPU 上的規劃），約 $4.1。GPU 記憶體已不是限制，48 GB 的卡還可以開更多 process，受 CPU（規劃）與硬碟（每批 HDF5 約 30 GB）限制。
 - **StandRack 要等立牌在 PhysX 上修好**：見[立牌的驗收結果](stand_zh_hant.md#立牌的驗收結果)的側移。
 
 ## 待決定
