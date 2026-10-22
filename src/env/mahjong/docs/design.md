@@ -45,7 +45,7 @@ scripts/mahjong/
   scene/                               # usd, light_box, arm, pad, front_camera, parking, tiles, tray
 src/env/mahjong/
   assets/
-    __init__.py                        # MAHJONG_ASSETS_DIR, SO101_JOINTS, SO101_REST_DEG
+    __init__.py                        # ROOT, MAHJONG_ASSETS_DIR, SO101_JOINTS, SO101_REST_DEG
     so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives, damping once per engine
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
@@ -70,40 +70,48 @@ src/env/mahjong/
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment, its rollout
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
+    common/                            # what the tasks share; reach/, tray/ and stand/ import from here, never from each other
+      spec.py                          # pure: CONTROL_HZ, MAX_TILES, FACE_SETS
+      sampling.py                      # pure: target first, then decoys; Clearance; grasp_rooms and grasp_radius for picking tasks
+      success.py                       # pure torch: face_corners, tiles_pushed
+      registry.py                      # pure: task IDs, config class names, gym.register
+      env_cfg.py                       # Isaac Lab: TaskEnvCfg, the observations, no rewards, tiles and rates
+      so101.py                         # Isaac Lab: the SO-101's actions; with_tiles, a config class per variant
+      mdp/
+        events.py                      # reset: lay_out's base, sample, place tiles, park the rest; offset_start
+        observations.py                # target face ID
+        state.py                       # what the terminations read: tiles on the pad, the laid target, gripper points
     reach/
-      __init__.py
       spec.py                          # pure: ReachSpec
-      sampling.py                      # pure: target first, then decoys
-      success.py                       # pure torch: face, height band, corner shift, dwell
+      sampling.py                      # pure: common.sampling with no room kept
+      success.py                       # pure torch: face, height band, dwell, pushed
       instruction.py                   # pure: "Point at the {name} tile."
-      reach_env_cfg.py                 # Isaac Lab: observations, events, terminations; actions come from config/<arm>
+      reach_env_cfg.py                 # Isaac Lab: TaskEnvCfg with the reach events and terminations
       mdp/
         __init__.py                    # lazy_export(), as Isaac Lab's tasks do
-        __init__.pyi                   # isaaclab.envs.mdp plus the terms below
-        events.py                      # reset: sample, place tiles, park the rest
-        observations.py                # target face ID
+        __init__.pyi                   # isaaclab.envs.mdp, common.mdp and the terms below
+        events.py                      # lay_out with the reach spec, sampler and instruction
         terminations.py                # success and failure, wrapping success.py
-      config/
-        __init__.py
-        so101/
-          __init__.py                  # gym.register Mahjong-Reach{N}-SO101-v1
-          joint_pos_env_cfg.py         # absolute joint position actions, a config class per N
+      config/so101/
+        __init__.py                    # TASKS, registered as Mahjong-Reach{N}-SO101-v1 and one per face set
+        joint_pos_env_cfg.py           # a config class per variant, with common.so101's actions
     tray/
       spec.py                          # pure: TraySpec
-      sampling.py                      # pure: the reach sampler with room kept around the target
+      sampling.py                      # pure: common.sampling with room kept around every tile and the tray
       success.py                       # pure torch: seated in the pocket and let go, pushed, dropped
       instruction.py                   # pure: "Pick up the {name} tile and place it in the tray."
-      tray_env_cfg.py                  # Isaac Lab: the reach task's scene with the tray, its terminations
-      mdp/                             # lay_out with the tray's sampler, tray_outcome
-      config/so101/                    # gym.register Mahjong-Tray7TwosFaces-SO101-v1
+      pose.py                          # Isaac Lab: each environment's tray, moved or not
+      tray_env_cfg.py                  # Isaac Lab: TaskEnvCfg with the tray, its events and terminations
+      mdp/                             # lay_out with the tray's sampler, move_front_cam, tray_outcome
+      config/so101/                    # TASKS, registered as Mahjong-Tray7TwosFaces-SO101-v1 and Tray1RedFaces
     stand/
       spec.py                          # pure: StandSpec, the stand spot
-      sampling.py                      # pure: the tray sampler with the stand spot's room
+      sampling.py                      # pure: common.sampling with room kept around every tile and the stand spot
       success.py                       # pure torch: standing at the spot out of the hand, pushed, dropped
       instruction.py                   # pure: "Stand the {name} tile up."
-      stand_env_cfg.py                 # Isaac Lab: the reach task's scene, no tray, its terminations
+      stand_env_cfg.py                 # Isaac Lab: TaskEnvCfg, no tray, its events and terminations
       mdp/                             # lay_out with the stand sampler, stand_outcome
-      config/so101/                    # gym.register Mahjong-Stand7TwosFaces-SO101-v1
+      config/so101/                    # TASKS, registered as Mahjong-Stand7TwosFaces-SO101-v1
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
@@ -115,6 +123,10 @@ src/env/mahjong/
     smoke.py                           # acceptance: every task holds still for an episode
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
+    serve.py                           # serves the reach or tray task to lerobot-eval over WebSocket
+    analyze_tray.py                    # sorts serve.py's tray episodes by how far the policy got
+    replay_tray.py                     # replays record.py's episodes in the served env, to rule the env out
+    capture_faces.py                   # front_cam frames of laid-out pads, with each tile's pixel
     dagger.py                          # serve.py with the scripted policy taking over; records what it did
     tile_viewer.py                     # Newton alone: the tile set in Viser, through scripts/mahjong/view_tiles.sh
 tests/
