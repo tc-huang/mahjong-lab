@@ -50,7 +50,7 @@ python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-de
 | `src/env/mahjong/recording.py`                                                         | 一個回合的 HDF5 裡有什麼                                                                                 |
 | `src/data/isaaclab_to_lerobot.py`                                                      | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                    |
 | `src/data/push_to_hub.py`                                                              | 把資料集上傳到 Hugging Face Hub                                                                          |
-| `src/env/mahjong/tools/dagger.py`、`src/env/mahjong/dagger.py`                         | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
+| `src/env/mahjong/tools/dagger.py`、`src/env/mahjong/scripted/dagger.py`                | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
 | `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                           | RunPod 上的 Isaac Lab 叢集                                                                               |
 | `cloud/vast/record_tray.sh`、`check_dataset.py`、`merge_datasets.py`、`dagger_tray.py` | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                       |
 
@@ -110,7 +110,7 @@ uv run python src/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 | `src/env/mahjong/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`            |
 | `src/env/lerobot_plugin/`                                                            | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong` |
 | `src/env/remote/`                                                                    | 兩個環境之間的 WebSocket server、client 與傳輸格式            |
-| `src/env/mahjong/regrasp.py`                                                         | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
+| `src/env/mahjong/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
 | `src/reach_eval_summary.py`                                                          | 整理 reach 評估的 `episodes.jsonl`                            |
 | `src/*_probe.py`                                                                     | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
 | `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |

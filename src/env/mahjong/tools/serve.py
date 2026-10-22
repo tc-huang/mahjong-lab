@@ -37,7 +37,7 @@ against them.
 step's target alpha of the new action and the rest the last target's.
 
 --regrasp, with --task tray, grasps again a tile the policy's jaws closed
-on turned a quarter (env.mahjong.regrasp): open, up, the gripper turned
+on turned a quarter (env.mahjong.scripted.regrasp): open, up, the gripper turned
 about its fingers, down and closed, then the policy goes on. Each
 episode's row counts its regrasps.
 
@@ -100,7 +100,7 @@ from env.mahjong.tools.runtime import PHYSICS, outcome, reach_cfg, session, task
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.regrasp import Regrasp
+    from env.mahjong.scripted.regrasp import Regrasp
 
 CAMERAS = ("front_cam", "gripper_cam")
 CALLS = ("task_description", "task", "_max_episode_steps", "render")
@@ -887,8 +887,8 @@ def main() -> None:
             )
             if args.regrasp:
                 from env.mahjong.layout import read_layout
-                from env.mahjong.regrasp import Regrasp
                 from env.mahjong.scripted.bridge import coulomb
+                from env.mahjong.scripted.regrasp import Regrasp
 
                 assert isinstance(served, TrayVectorEnv)
                 served.regrasp = Regrasp(read_layout(), env.num_envs, coulomb(env))

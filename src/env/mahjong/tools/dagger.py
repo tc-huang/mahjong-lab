@@ -1,6 +1,6 @@
 """Collect simulated DAgger episodes on the tray task: serve it to
 lerobot-eval as serve.py does, a learned policy acting, and have the
-scripted policy take an episode over when env.mahjong.dagger's rules say
+scripted policy take an episode over when env.mahjong.scripted.dagger's rules say
 (scripted.takeover); write what the scripted policy did in the episodes the
 task judges successful, from the step it took over, as record.py writes a
 recording, and with --root convert each file into a LeRobot dataset as it
@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import torch
 
-from env.mahjong.dagger import RULES, DemoWriter, Episode, Scene, rule
+from env.mahjong.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
 from env.mahjong.tasks.common.spec import FACE_SETS
 from env.mahjong.tools.runtime import PHYSICS, session, task_cfg
 from env.mahjong.tools.serve import (
@@ -80,7 +80,7 @@ frames, uncompressed, take about 0.5 GB."""
 
 class DaggerVectorEnv(TrayVectorEnv):
     """A tray env as serve.py serves it, the scripted policy taking its
-    episodes over by env.mahjong.dagger's rules."""
+    episodes over by env.mahjong.scripted.dagger's rules."""
 
     def __init__(
         self,

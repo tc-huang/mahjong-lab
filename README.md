@@ -70,7 +70,7 @@ Files:
 | `src/env/mahjong/recording.py`                                                         | what an episode's HDF5 holds                                                                                               |
 | `src/data/isaaclab_to_lerobot.py`                                                      | converts the HDF5 to a LeRobot dataset, in the uv environment                                                              |
 | `src/data/push_to_hub.py`                                                              | puts a dataset on the Hugging Face Hub                                                                                     |
-| `src/env/mahjong/tools/dagger.py`, `src/env/mahjong/dagger.py`                         | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded            |
+| `src/env/mahjong/tools/dagger.py`, `src/env/mahjong/scripted/dagger.py`                | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded            |
 | `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                           | the Isaac Lab cluster on RunPod                                                                                            |
 | `cloud/vast/record_tray.sh`, `check_dataset.py`, `merge_datasets.py`, `dagger_tray.py` | recording, checking, merging and DAgger on a vast.ai host                                                                  |
 
@@ -145,7 +145,7 @@ Files:
 | `src/env/mahjong/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                    |
 | `src/env/lerobot_plugin/`                                                            | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
 | `src/env/remote/`                                                                    | the WebSocket server and client between the two environments, and their wire format          |
-| `src/env/mahjong/regrasp.py`                                                         | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
+| `src/env/mahjong/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
 | `src/reach_eval_summary.py`                                                          | summarizes a reach evaluation's `episodes.jsonl`                                             |
 | `src/*_probe.py`                                                                     | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
 | `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |

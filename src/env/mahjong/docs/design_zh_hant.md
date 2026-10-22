@@ -35,7 +35,6 @@ src/env/mahjong/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
-  dagger.py                            # when the scripted policy takes a tray episode over; writing what it did
   scene_cfg.py                         # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
@@ -50,6 +49,8 @@ src/env/mahjong/
     tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
     tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans, its rollout
     takeover.py                        # the tray policy taking over from wherever a learned one left the arm
+    dagger.py                          # when the scripted policy takes a tray episode over; writing what it did
+    regrasp.py                         # around a learned policy: grasping again a tile its jaws closed on turned
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment, its rollout
   tasks/
