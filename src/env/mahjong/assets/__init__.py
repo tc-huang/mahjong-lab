@@ -4,7 +4,10 @@ scripts/real/rollout_sim_lens.py imports this in its own PEP 723
 environment, so keep its imports to what that header installs.
 """
 
-from env.paths import ROOT
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+"""The project's root, mahjong/, which assets/ is in."""
 
 MAHJONG_ASSETS_DIR = ROOT / "assets/scenes/mahjong"
 

@@ -12,7 +12,7 @@ import json
 from dataclasses import dataclass
 from functools import cache
 
-from env.paths import ROOT
+from env.mahjong.assets import ROOT
 
 MANIFEST = ROOT / "assets/objects/mahjong/manifest.json"
 

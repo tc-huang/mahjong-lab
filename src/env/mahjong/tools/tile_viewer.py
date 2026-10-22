@@ -8,7 +8,7 @@ Runs in the isaaclab3-newton-cpu image, through scripts/mahjong/view_tiles.sh:
 
 --headless checks that every tile settles at its resting height instead.
 Copied from v0's env.lightbox.newton.mahjong_viewer, unchanged but for this
-docstring.
+docstring and where ROOT comes from.
 """
 
 import argparse
@@ -23,7 +23,7 @@ from newton.viewer import ViewerViser
 from PIL import Image
 from trimesh.visual.material import PBRMaterial
 
-from env.paths import ROOT
+from env.mahjong.assets import ROOT
 
 
 class MahjongViewer(ViewerViser):
