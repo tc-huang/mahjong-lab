@@ -11,16 +11,17 @@ kept as they were, so the record stays whole; nothing here runs from `main`.
 The tree mirrors `mahjong/`: a file that was at `mahjong/<path>` is at
 `archive/v0/<path>`.
 
-| Path                                                               | What                                                                        |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `src/env/lightbox/`                                                | the v0 package, `env.lightbox`: Newton and Isaac Lab tasks, policies, notes |
-| `assets/scenes/lightbox/`                                          | the v0 scenes and their design docs                                         |
-| `scripts/newton/`, `scripts/replay/`                               | Newton viewers and benchmarks; replays of recorded episodes                 |
-| `scripts/lightbox/build_lightbox.py`, `render_lightbox_blender.py` | the builder and renderer of the v0 scenes                                   |
-| `scripts/media/record_newton_view.sh`                              | records a Newton viewer for the README GIFs                                 |
-| `cloud/skypilot/render_replay.yaml`                                | renders a replay with Isaac Sim RTX                                         |
-| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                       | copies from before `lab.sh` lost v0's `eval` and `convert`                  |
-| `tests/`                                                           | v0's tests, and copies of those of the modules v1 took over                 |
+| Path                                                               | What                                                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `src/env/lightbox/`                                                | the v0 package, `env.lightbox`: Newton and Isaac Lab tasks, policies, notes                                       |
+| `assets/scenes/lightbox/`                                          | the v0 scenes and their design docs                                                                               |
+| `scripts/newton/`, `scripts/replay/`                               | Newton viewers and benchmarks; replays of recorded episodes                                                       |
+| `scripts/lightbox/build_lightbox.py`, `render_lightbox_blender.py` | the builder and renderer of the v0 scenes                                                                         |
+| `scripts/media/record_newton_view.sh`                              | records a Newton viewer for the README GIFs                                                                       |
+| `cloud/skypilot/render_replay.yaml`                                | renders a replay with Isaac Sim RTX                                                                               |
+| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                       | copies from before `lab.sh` lost v0's `eval` and `convert`                                                        |
+| `src/models/dummy/`                                                | a LeRobot policy that ignores its observations, for smoke tests; v1 never used it, so it moved here on 2026-10-23 |
+| `tests/`                                                           | v0's tests, and copies of those of the modules v1 took over                                                       |
 
 The experiment records stay in
 [experiments/mahjong](../../experiments/mahjong/README.md) (`v0_*.md`).
@@ -52,10 +53,10 @@ cd mahjong
 v1 kept using two v0 modules, now copied into the installed `env` package;
 the originals here are unchanged:
 
-| v0                                 | v1                        |
-| ---------------------------------- | ------------------------- |
-| `src/env/lightbox/split_camera.py` | `src/env/split_camera.py` |
-| `src/env/lightbox/lerobot_plugin/` | `src/env/lerobot_plugin/` |
+| v0                                 | v1                           |
+| ---------------------------------- | ---------------------------- |
+| `src/env/lightbox/split_camera.py` | `src/models/split_camera.py` |
+| `src/env/lightbox/lerobot_plugin/` | `src/env/lerobot_plugin/`    |
 
 Tools v0 shared with v1 stayed where they were: `scripts/lightbox/build_trays.py`,
 `build_rack.py`, `build_c920.py` and `fetch_bambu_pla_colors.py`, and

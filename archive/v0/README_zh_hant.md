@@ -8,16 +8,17 @@ v0 是第一版燈箱環境（2026-10-01 到 10-05），2026-10-22 封存，由 
 
 目錄結構和 `mahjong/` 相同：原本在 `mahjong/<路徑>` 的檔案，現在在 `archive/v0/<路徑>`。
 
-| 路徑                                                               | 內容                                                             |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `src/env/lightbox/`                                                | v0 的套件 `env.lightbox`：Newton 與 Isaac Lab 任務、policy、紀錄 |
-| `assets/scenes/lightbox/`                                          | v0 的場景與設計文件                                              |
-| `scripts/newton/`、`scripts/replay/`                               | Newton viewer 與 benchmark；錄製 episode 的回放                  |
-| `scripts/lightbox/build_lightbox.py`、`render_lightbox_blender.py` | 產生與算圖 v0 場景的腳本                                         |
-| `scripts/media/record_newton_view.sh`                              | 為 README 的 GIF 錄 Newton viewer                                |
-| `cloud/skypilot/render_replay.yaml`                                | 用 Isaac Sim RTX 算回放的畫面                                    |
-| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                       | `lab.sh` 拿掉 v0 的 `eval` 與 `convert` 之前的副本               |
-| `tests/`                                                           | v0 的測試，以及 v1 接手的模組的測試副本                          |
+| 路徑                                                               | 內容                                                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `src/env/lightbox/`                                                | v0 的套件 `env.lightbox`：Newton 與 Isaac Lab 任務、policy、紀錄                      |
+| `assets/scenes/lightbox/`                                          | v0 的場景與設計文件                                                                   |
+| `scripts/newton/`、`scripts/replay/`                               | Newton viewer 與 benchmark；錄製 episode 的回放                                       |
+| `scripts/lightbox/build_lightbox.py`、`render_lightbox_blender.py` | 產生與算圖 v0 場景的腳本                                                              |
+| `scripts/media/record_newton_view.sh`                              | 為 README 的 GIF 錄 Newton viewer                                                     |
+| `cloud/skypilot/render_replay.yaml`                                | 用 Isaac Sim RTX 算回放的畫面                                                         |
+| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                       | `lab.sh` 拿掉 v0 的 `eval` 與 `convert` 之前的副本                                    |
+| `src/models/dummy/`                                                | 不看 observation 的 LeRobot policy，用來做 smoke test；v1 沒用過，2026-10-23 移到這裡 |
+| `tests/`                                                           | v0 的測試，以及 v1 接手的模組的測試副本                                               |
 
 實驗紀錄留在 [experiments/mahjong](../../experiments/mahjong/README_zh_hant.md)（`v0_*.md`）。
 
@@ -40,9 +41,9 @@ cd mahjong
 
 v1 還在用的兩個 v0 模組，已經複製到會被安裝的 `env` 套件裡；這裡的原檔沒有改：
 
-| v0                                 | v1                        |
-| ---------------------------------- | ------------------------- |
-| `src/env/lightbox/split_camera.py` | `src/env/split_camera.py` |
-| `src/env/lightbox/lerobot_plugin/` | `src/env/lerobot_plugin/` |
+| v0                                 | v1                           |
+| ---------------------------------- | ---------------------------- |
+| `src/env/lightbox/split_camera.py` | `src/models/split_camera.py` |
+| `src/env/lightbox/lerobot_plugin/` | `src/env/lerobot_plugin/`    |
 
 v0 和 v1 共用的工具留在原處：`scripts/lightbox/build_trays.py`、`build_rack.py`、`build_c920.py`、`fetch_bambu_pla_colors.py`，以及 `src/data/sim_to_lerobot.py`。
