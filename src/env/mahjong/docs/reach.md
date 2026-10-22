@@ -4,57 +4,48 @@ English | [繁體中文](reach_zh_hant.md) · [Mahjong simulation environment v1
 
 ## Task
 
-| Item         | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task ID      | `Mahjong-Reach{N}-SO101-v1`, N being the number of tiles on the pad, one ID registered per N                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Face sets    | each set in `spec.FACE_SETS` registers a task of its own that lays out only that set's faces, one tile each, with the target drawn uniformly among them. `v0`: v0 ReachRandom's 1, 2 and 3 of characters, 2 of dots, 2 of bamboo, red dragon and green dragon, task `Mahjong-Reach7V0Faces-SO101-v1`, for comparison with v0's results. `twos`: the 2 of characters, dots and bamboo, east wind and the red, green and white dragons, every suit as a two and no flowers or seasons, 5 tiles shared with v0, task `Mahjong-Reach7TwosFaces-SO101-v1`. `shared`: the 2 of characters, dots and bamboo and the red and green dragons that v0 and twos share, task `Mahjong-Reach5SharedFaces-SO101-v1`, to compare models trained on either data on faces both have seen. `record.py` and `serve.py` choose with `--faces v0`, `--faces twos` or `--faces shared`, and the datasets go in `reach07_v0` and `reach07_twos` |
-| Range of N   | 1 to 17: the tiles in a winning hand of Taiwanese mahjong (five sets and a pair), which is also the dealer's starting hand                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Goal         | the tip of the gripper's fixed jaw stops over the face of the tile the instruction names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Instruction  | `Point at the {name} tile.`, such as "Point at the Two Dots tile."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Time limit   | 10 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Control rate | 30 Hz, LeRobot 0.6.1's default fps for recording and running policies; physics at 210 Hz, decimation 7                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Action       | absolute position targets for the six joints, `shoulder_pan` to `gripper` in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Start pose   | every episode starts at the rest pose: `shoulder_pan` to `gripper` at 0°, -90°, 90°, 0°, 0° and 0°, with the upper arm tilted back, the forearm folded above it and the wrist and gripper facing forward. With `ReachEnvCfg.start_offset_deg` above 0, each joint starts up to that far from the rest pose, drawn uniformly within its range (`mdp.offset_start`) from the episode's own random stream, which leaves the layout's and the policy's random draws alone                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+The task's IDs, instruction, time limit, action, observations, how an
+episode is laid out, and its success and failure are defined in
+[tasks](../tasks/README.md#reach), from the code. What the code does not
+say:
 
-### Success and failure
-
-Every step checks the following.
-
-| Condition     | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Judged point  | the tip of the gripper's fixed jaw: the lowest vertex of the fixed jaw's printed part's mesh along the gripper's -z, which `build_scene.py` writes into `layout.json`                                                                                                                                                                                                                                                                   |
-| Horizontal    | the tip's projection falls within the target tile's 22 × 29 mm face, in the tile's own frame, with no inset                                                                                                                                                                                                                                                                                                                             |
-| Height        | the tip is -1 to 10 mm above the face, along the tile's own +Z; the -1 mm allows for the physics engine's slight penetration on contact                                                                                                                                                                                                                                                                                                 |
-| Holding still | joint speeds are not checked on their own: the tip staying within the face and height range for 1 s in a row counts as holding still. Since 2026-10-08; before then all six joints (gripper included) had to stay under 0.046 rad/s (one encoder count per control step), which pi0.5, switching action chunks every 10 steps and jittering its joints at 0.2 to 0.8 rad/s while hovering, could not pass even with the tip on the face |
-| Dwell         | the horizontal and height conditions hold together for 1 s in a row, counted in control steps (30), for success                                                                                                                                                                                                                                                                                                                         |
-| Judged from   | from the episode's start by default. When the scripted policy pushes the arm off ([Hover perturbations](../docs/scripted_policy.md#hover-perturbations)), success waits for the push to end: the whole 1 s dwell falls after it, with `bridge.replan` writing that step into `lay_out.judged_from`. Pushing and the wrong tile are judged every step as usual                                                                           |
-| Pushed        | any tile on the pad whose face's four corners move more than 1 mm fails the episode at once; tiles resting on the top panel do not count                                                                                                                                                                                                                                                                                                |
-| Wrong tile    | meeting the horizontal and height conditions on another tile's face for 1 s in a row fails                                                                                                                                                                                                                                                                                                                                              |
-| Time out      | neither success nor failure within 10 s                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Both at once  | success in the same step as a push or a wrong tile counts as failure                                                                                                                                                                                                                                                                                                                                                                    |
-
-Displacement counts from where the tile was laid: the 0.05 to 0.11 mm a tile
-moves as it settles (measured at stage 9) falls within the 1 mm, so there is
-no wait for it to settle. The face's four corners are watched rather than
-its center alone, so a tile knocked at one corner and turning in place counts
-as pushed too.
-
-### Layout
-
-Each episode is drawn in the env's reset event, so every runner (the
-scripted policy, evaluation, RL later) gets the same distribution of
-episodes.
-
-| Item           | Decision                                                                                                                                                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Target face    | one of the 42, drawn uniformly each episode                                                                                                                                                                                                                                                                         |
-| Repeated faces | the target face appears once on the pad; distractors may repeat, but within a physical set's counts (4 of a regular tile, 1 of each flower and season) and the tiles spawned                                                                                                                                        |
-| No overlap     | judged by the tiles' 22 × 29 mm outlines after rotation (shapely), with a minimum gap of 0 mm; none of the 68 episodes of the stage 11 acceptance pushed a tile                                                                                                                                                     |
-| On the pad     | all four corners of a tile are on the pad                                                                                                                                                                                                                                                                           |
-| Reachable      | all four corners of a tile are within the radius in `reach.json` (0.3196 m) of the shoulder_pan axis. `tools/check_reach.py` measured that every 1 mm grid point of the pad within that radius can be reached (at the face's height, with the gripper no lower than the tip); remeasure when the pad or arm changes |
-| Orientation    | face up, with yaw uniform over 360°                                                                                                                                                                                                                                                                                 |
-| Order          | the target tile and its place are drawn first, then the distractors one by one, so a seed puts the same target face in the same place whatever N is                                                                                                                                                                 |
-| Seed           | each episode's random stream is numpy's `SeedSequence` of (base seed, env index, episode number), written into `extras`; training uses 0 to 999,999 and evaluation starts at 1,000,000; without a base seed it is 0                                                                                                 |
+- **Start pose.** The rest pose has `shoulder_pan` to `gripper` at 0°,
+  -90°, 90°, 0°, 0° and 0°: the upper arm tilted back, the forearm folded
+  above it, and the wrist and gripper facing forward.
+- **The judged point** is the tip of the gripper's fixed jaw: the lowest
+  vertex of the fixed jaw's printed part's mesh along the gripper's -z,
+  which `build_scene.py` writes into `layout.json`. The face it has to lie
+  over is the tile's whole 22 × 29 mm, with no inset.
+- **Holding still.** Joint speeds have not been checked on their own since
+  2026-10-08. Before then all six joints, the gripper included, had to stay
+  under 0.046 rad/s, one encoder count per control step, which pi0.5,
+  switching action chunks every 10 steps and jittering its joints at 0.2 to
+  0.8 rad/s while hovering, could not pass even with the tip on the face.
+- **Judged from.** When the scripted policy pushes the arm off its hover
+  ([Hover perturbations](scripted_policy.md#hover-perturbations)),
+  `bridge.replan` writes the step the push ends into `lay_out.judged_from`,
+  so the whole 1 s dwell falls after it.
+- **Pushed.** Tiles parked on the top panel do not count. Displacement
+  counts from where a tile was laid: the 0.05 to 0.11 mm a tile moves as it
+  settles (measured at stage 9) falls within the 1 mm, so there is no wait
+  for it to settle. The face's four corners are watched rather than its
+  center alone, so a tile knocked at one corner and turning in place counts
+  as pushed too.
+- **Layout.** Each episode is drawn in the env's reset event, so every
+  runner (the scripted policy, evaluation, RL later) gets the same
+  distribution of episodes. With tiles allowed to touch, none of the 68
+  episodes of the stage 11 acceptance pushed a tile. The reach radius in
+  `reach.json`, 0.3196 m from the `shoulder_pan` axis, was measured by
+  `tools/check_reach.py`: every 1 mm grid point of the pad within it can be
+  reached, at the face's height with the gripper no lower than the tip;
+  remeasure when the pad or arm changes.
+- **Seeds.** Training uses base seeds 0 to 999,999, and evaluation starts at
+  1,000,000.
+- **Face sets.** `record.py` and `serve.py` choose one with `--faces`; the
+  datasets go in `reach07_v0` and `reach07_twos`.
+- **Observations.** The cameras give 640 × 480; `top_cam` joins once its
+  place is settled. Gym observations cannot hold strings, so the
+  instruction goes in `extras`.
 
 ### Tile names
 
@@ -75,19 +66,6 @@ Numbers are spelled out: PaliGemma's and SmolVLM2's tokenizers take "Two" as
 one token, while "2" splits into two. A whole sentence is 7 to 10 tokens,
 well within SmolVLA's limit of 48 and pi0.5's of 200 (about 132 with the
 state).
-
-### Observations
-
-| Group    | Contents                                                                                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `policy` | the six joint angles                                                                                                                                                    |
-| `images` | `front_cam` and `gripper_cam`, RGB, 640 × 480, the cameras' uint8 as LeRobot records it, leaving normalization to the policy; `top_cam` joins once its place is settled |
-| `task`   | the target face's index in the order of `faces()`, 0 to 41                                                                                                              |
-| `extras` | `instruction` (each env's instruction string) and `episode` (each env's base seed, env index and episode number)                                                        |
-
-Gym observations cannot hold strings, so the instruction goes in `extras`.
-Success and each failure are termination terms (`success`, `pushed`,
-`wrong_tile`, `time_out`), looked up through `termination_manager`.
 
 ## Scene
 

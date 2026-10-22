@@ -11,13 +11,13 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 三種 task 共用同一個燈箱場景、同一套擺牌與觀測（六個關節角度、`front_cam`、`gripper_cam`），控制頻率 30 Hz。
 
-| Task  | Task ID                                                                                                            | 指令                                                | 時限 | 成功                                              |
-| ----- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ---- | ------------------------------------------------- |
-| Reach | `Mahjong-Reach{N}-SO101-v1`（N = 1 到 17），以及牌面集合版 `Reach7V0Faces`、`Reach7TwosFaces`、`Reach5SharedFaces` | `Point at the {name} tile.`                         | 10 s | 夾爪固定側的尖點停在目標牌面上方 -1 到 10 mm，1 s |
-| 托盤  | `Mahjong-Tray7TwosFaces-SO101-v1`、`Mahjong-Tray1RedFaces-SO101-v1`                                                | `Pick up the {name} tile and place it in the tray.` | 20 s | 牌平放進凹槽、夾爪放手，1 s                       |
-| 立牌  | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                 | `Stand the {name} tile up.`                         | 45 s | 牌立在立牌點、字面朝向手臂、不在手中，1 s         |
+| Task  | Task ID                                                                                                                              | 指令                                                | 時限 | 成功                                              |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ---- | ------------------------------------------------- |
+| Reach | `Mahjong-Reach{N}-SO101-v1`（N = 1 到 17），以及牌面集合版 `Reach7V0Faces`、`Reach7TwosFaces`、`Reach5SharedFaces`、`Reach1RedFaces` | `Point at the {name} tile.`                         | 10 s | 夾爪固定側的尖點停在目標牌面上方 -1 到 10 mm，1 s |
+| 托盤  | `Mahjong-Tray7TwosFaces-SO101-v1`、`Mahjong-Tray1RedFaces-SO101-v1`                                                                  | `Pick up the {name} tile and place it in the tray.` | 20 s | 牌平放進凹槽、夾爪放手，1 s                       |
+| 立牌  | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                   | `Stand the {name} tile up.`                         | 45 s | 牌立在立牌點、字面朝向手臂、不在手中，1 s         |
 
-失敗條件：推動別張牌超過 1 mm、停在錯的牌上（Reach）、牌在途中掉落（托盤、立牌），或逾時。每種 task 的完整定義見[文件](#文件)。
+失敗條件：推動牌超過 1 mm（托盤、立牌不計目標本身）、停在錯的牌上（Reach）、牌在途中掉落（托盤、立牌），或逾時。每種 task 的完整定義、成功與失敗，以及場景的差異，以程式碼為準寫在 [tasks](tasks/README_zh_hant.md)。
 
 ## 狀態
 
@@ -115,14 +115,15 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 ## 文件
 
-| 文件                                               | 內容                                                                        |
-| -------------------------------------------------- | --------------------------------------------------------------------------- |
-| [Reach task 與場景](docs/reach_zh_hant.md)         | 成功與失敗、擺牌、牌名、觀測；燈箱、相機取景、牌的接觸參數                  |
-| [Scripted policy](docs/scripted_policy_zh_hant.md) | 產生示範的規劃方式、懸停擾動（DART），以及伺服在重力下的下垂與前饋補償      |
-| [托盤 task](docs/tray_zh_hant.md)                  | 夾取與放牌的定義、斜夾、修正示範（detour）、模擬裡的 DAgger、驗收結果與限制 |
-| [立牌 task](docs/stand_zh_hant.md)                 | 立牌點、平放與重夾、翻起與放手、驗收結果與限制                              |
-| [錄製](docs/recording_zh_hant.md)                  | HDF5 到 LeRobot 的錄製流程、公開資料集、GPU 記憶體與磁碟的實測              |
-| [程式架構與參數來源](docs/design_zh_hant.md)       | 設計原則、檔案結構、每個參數的出處、套用的 Isaac Lab 慣例、Python 環境      |
-| [實作順序與驗收](docs/implementation_zh_hant.md)   | 53 個階段的實作與驗證、Newton 與 PhysX 上的驗收結果、待討論的事             |
+| 文件                                               | 內容                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| [任務](tasks/README_zh_hant.md)                    | 各任務的定義、成功與失敗，以及場景的差異，以程式碼為準                 |
+| [Reach task 與場景](docs/reach_zh_hant.md)         | reach 任務定義的補充說明、牌名；燈箱、相機取景、牌的接觸參數           |
+| [Scripted policy](docs/scripted_policy_zh_hant.md) | 產生示範的規劃方式、懸停擾動（DART），以及伺服在重力下的下垂與前饋補償 |
+| [托盤 task](docs/tray_zh_hant.md)                  | 夾取與放牌、斜夾、修正示範（detour）、模擬裡的 DAgger、驗收結果與限制  |
+| [立牌 task](docs/stand_zh_hant.md)                 | 立牌點、平放與重夾、翻起與放手、驗收結果與限制                         |
+| [錄製](docs/recording_zh_hant.md)                  | HDF5 到 LeRobot 的錄製流程、公開資料集、GPU 記憶體與磁碟的實測         |
+| [程式架構與參數來源](docs/design_zh_hant.md)       | 設計原則、檔案結構、每個參數的出處、套用的 Isaac Lab 慣例、Python 環境 |
+| [實作順序與驗收](docs/implementation_zh_hant.md)   | 53 個階段的實作與驗證、Newton 與 PhysX 上的驗收結果、待討論的事        |
 
 用這個環境做的訓練與評估實驗，見 [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md)。

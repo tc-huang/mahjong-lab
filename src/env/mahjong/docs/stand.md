@@ -14,27 +14,25 @@ start pose of Reach and the tray task. Targets can be anywhere on the pad at
 any heading: a tile the stand grasp cannot reach is first set down beside
 the stand point and grasped again.
 
-## Stand task definition
+## Stand task
 
-| Item         | Decision                                                                                                                                                                                                                                                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task ID      | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                                                                                                                                                                                                              |
-| Instruction  | `Stand the {name} tile up.`, phrased like the tray task's, with only the tile name changing                                                                                                                                                                                                                                                     |
-| Time limit   | 45 s: v0's Stand had 30 s, but episodes that regrasp take up to 34 s on Newton; those that do not take 10 to 12 s                                                                                                                                                                                                                               |
-| Grasp        | the stand grasp follows v0: across the tile's 22 mm width, closing only along the tile's +x, with the gripper's camera mount side along the top of the glyph; from straight above, 7 mm from the tile's center toward the top of the glyph, the fingertips 2.4 mm above the tile's bottom. Where it cannot reach, the tray task's grasp is used |
-| Scene        | Reach's scene, without the tray or rack                                                                                                                                                                                                                                                                                                         |
-| Observations | as for Reach: six joints, `front_cam`, `gripper_cam` and the target face's index                                                                                                                                                                                                                                                                |
+The task's ID, instruction, time limit, observations, scene, how an episode
+is laid out, and its success and failure are defined in
+[tasks](../tasks/README.md#stand), from the code. What the code does not
+say:
 
-## Stand success and failure
-
-| Condition | Contents                                                                                                                                                                                                                                                                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In hand   | the target's center within 11 mm (half a tile's width, as for the tray task) of either grasp's holding point: the stand grasp's from `stand.json`, written by `check_stand_tile.py`, the tray grasp's from `grasp.json`. Checking the stand grasp alone, a tile held by the tray grasp sat 10 to 11 mm off on Newton and was judged dropped mid-carry                         |
-| Standing  | as v0's `tile_standing`: the glyph's up direction within 10° of vertical, the face's heading within 20° of the `shoulder_pan` axis, the center within 2 cm of the stand point and its height within 2 mm                                                                                                                                                                      |
-| Success   | standing and not in hand, for 1 s in a row                                                                                                                                                                                                                                                                                                                                    |
-| Pushed    | a distractor's four corners move more than 1 mm; the target is meant to be taken, so it does not count                                                                                                                                                                                                                                                                        |
-| Dropped   | after the target has been lifted, it is neither in hand nor within the stand point's keep-out area (`stand.json`), for 1 s in a row, as "not in the pocket" for the tray task. The scripted policy sets tiles down in that area to regrasp them, so it does not count; a tile that falls over at the stand point after release is in that area too, and the episode times out |
-| Time out  | neither success nor failure within 45 s                                                                                                                                                                                                                                                                                                                                       |
+- **Grasp.** The stand grasp follows v0's: across the tile's 22 mm width,
+  closing only along the tile's +x, with the gripper's camera mount side
+  along the top of the glyph; from straight above, 7 mm from the tile's
+  center toward the top of the glyph, the fingertips 2.4 mm above the
+  tile's bottom. Where it cannot reach, the tray task's grasp is used.
+- **Time limit.** 45 s: v0's Stand had 30 s, but episodes that regrasp take
+  up to 34 s on Newton; those that do not take 10 to 12 s.
+- **In the hand** is judged against both grasps' holding points, the stand
+  grasp's from `stand.json`, written by `check_stand_tile.py`, and the tray
+  grasp's from `grasp.json`. Checking the stand grasp alone, a tile held by
+  the tray grasp sat 10 to 11 mm off on Newton and was judged dropped
+  mid-carry.
 
 ## Stand points
 

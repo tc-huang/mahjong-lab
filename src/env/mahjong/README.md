@@ -20,15 +20,17 @@ The three tasks share one light box scene, one layout sampler and the same
 observations (six joint angles, `front_cam`, `gripper_cam`), at a 30 Hz
 control rate.
 
-| Task  | Task ID                                                                                                                       | Instruction                                         | Time limit | Success                                                                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
-| Reach | `Mahjong-Reach{N}-SO101-v1` (N = 1 to 17), plus the face-set versions `Reach7V0Faces`, `Reach7TwosFaces`, `Reach5SharedFaces` | `Point at the {name} tile.`                         | 10 s       | the fixed jaw's tip held -1 to 10 mm above the target's face, 1 s            |
-| Tray  | `Mahjong-Tray7TwosFaces-SO101-v1`, `Mahjong-Tray1RedFaces-SO101-v1`                                                           | `Pick up the {name} tile and place it in the tray.` | 20 s       | the tile flat in the pocket and released, 1 s                                |
-| Stand | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                            | `Stand the {name} tile up.`                         | 45 s       | the tile standing at the stand point, glyph toward the arm, out of hand, 1 s |
+| Task  | Task ID                                                                                                                                         | Instruction                                         | Time limit | Success                                                                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
+| Reach | `Mahjong-Reach{N}-SO101-v1` (N = 1 to 17), plus the face-set versions `Reach7V0Faces`, `Reach7TwosFaces`, `Reach5SharedFaces`, `Reach1RedFaces` | `Point at the {name} tile.`                         | 10 s       | the fixed jaw's tip held -1 to 10 mm above the target's face, 1 s            |
+| Tray  | `Mahjong-Tray7TwosFaces-SO101-v1`, `Mahjong-Tray1RedFaces-SO101-v1`                                                                             | `Pick up the {name} tile and place it in the tray.` | 20 s       | the tile flat in the pocket and released, 1 s                                |
+| Stand | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                              | `Stand the {name} tile up.`                         | 45 s       | the tile standing at the stand point, glyph toward the arm, out of hand, 1 s |
 
-An episode fails if it moves another tile more than 1 mm, settles on the
-wrong tile (Reach), drops the tile on the way (Tray, Stand), or runs out of
-time. Each task's full definition is in the [documents](#documents).
+An episode fails if it moves a tile more than 1 mm (in Tray and Stand,
+another tile than the target), settles on the wrong tile (Reach), drops the
+tile on the way (Tray, Stand), or runs out of time. Each task's full
+definition, success and failure, and how their scenes differ are in
+[tasks](tasks/README.md), from the code.
 
 ## Status
 
@@ -146,7 +148,8 @@ process.
 
 | Document                                                      | Contents                                                                                                                        |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [Reach task and scene](docs/reach.md)                         | success and failure, layout, tile names, observations; the light box, camera framing, tile contact parameters                   |
+| [Tasks](tasks/README.md)                                      | each task's definition, success and failure, and how their scenes differ, from the code                                         |
+| [Reach task and scene](docs/reach.md)                         | notes on the reach task's definition, tile names; the light box, camera framing, tile contact parameters                        |
 | [Scripted policy](docs/scripted_policy.md)                    | how demonstrations are planned, hover perturbations (DART), and the servos' sag under gravity with its feedforward compensation |
 | [Tray task](docs/tray.md)                                     | the pick and place, tilted grasps, corrective demonstrations (detour), DAgger in simulation, acceptance and limitations         |
 | [Stand task](docs/stand.md)                                   | the stand point, laying flat and regrasping, tipping up and letting go, acceptance and limitations                              |

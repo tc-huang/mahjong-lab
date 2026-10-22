@@ -12,26 +12,38 @@ the whole pad. On cloud PhysX on 2026-10-11, with targets over the whole pad,
 all 128 of the scripted policy's episodes succeeded; see
 [Tray acceptance results](#tray-acceptance-results).
 
-## Tray task definition
+## Tray task
 
-| Item         | Decision                                                                                                                                                                                                                                                                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task ID      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                                                                                                                                                                                                                           |
-| Instruction  | `Pick up the {name} tile and place it in the tray.`, as the owner chose                                                                                                                                                                                                                                                                                     |
-| Time limit   | 20 s, as v0's TrayRect; the scripted demonstrations take 6.9 to 9.7 s, so it could be shortened later as Reach's was                                                                                                                                                                                                                                        |
-| Grasp        | across the tile's 22 mm width (the tile's x), either way round; from straight above near the arm, and farther out with the fingers tilted outward by the least angle needed, see [Grasp reach](#grasp-reach); the fingertips 7.4 mm above the tile's bottom (v0's 2.4 mm plus `POCKET_GRASP_RAISE`'s 5 mm, to clear the ledge of the pocket's finger slots) |
-| Observations | as for Reach: six joints, `front_cam`, `gripper_cam` and the target face's index                                                                                                                                                                                                                                                                            |
+The task's ID, instruction, time limit, observations, how an episode is
+laid out, and its success and failure are defined in
+[tasks](../tasks/README.md#tray), from the code. What the code does not
+say:
 
-## Tray success and failure
-
-| Condition | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| In hand   | the target tile's center within 11 mm (half a tile's width) of the grasp point; the grasp point's place in the gripper frame is written into `grasp.json` by `check_grasp.py`, so the env need not import Newton                                                                                                                                                                                                                                                                                                                                                               |
-| Seated    | as v0's `tile_seated`: all four bottom corners of the tile within the pocket's outline (0.5 mm allowed), the center's height within 1 mm, and a tilt of 5° at most                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Success   | seated and released, for 1 s in a row. Released means not in hand, or the gripper open to 0.12 rad or more (`released_rad`: in v0, 0.12 let go while 0.10 caught the tile on the fingertips; holding a tile, the gripper stops at 0.098). This adds "released" to v0: placing in the tray means letting go, and holding the tile in the pocket does not count. At first only "not in hand" counted, and in 2/84 of pi0.5 25K's episodes the tile lay flat in the pocket with the gripper open but not moved away, until time ran out; the open gripper was added on 2026-10-14 |
-| Pushed    | a distractor's four corners move more than 1 mm; the target is meant to be taken, so it does not count                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Dropped   | after the target has been lifted (its center 10 mm or more above where it was laid, less than a tile's thickness, so landing on another tile counts too), it is more than 20 mm from the grasp point (`held_m`: half a tile's length plus the 4 mm it slides as the jaws close) and not within the pocket's outline, for 1 s in a row. It first used the 11 mm of "in hand", and a learned policy holding a tile by one end had it judged dropped while still in the air (8 of ACT 50K's 50 episodes, 11 to 17 mm off); changed on 2026-10-12                                  |
-| Time out  | neither success nor failure within 20 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+- **Grasp.** Across the tile's 22 mm width (the tile's x), either way
+  round; from straight above near the arm, and farther out with the fingers
+  tilted outward by the least angle needed (see [Grasp reach](#grasp-reach));
+  the fingertips 7.4 mm above the tile's bottom, v0's 2.4 mm plus
+  `POCKET_GRASP_RAISE`'s 5 mm, to clear the ledge of the pocket's finger
+  slots.
+- **Time limit.** 20 s, as v0's TrayRect; the scripted demonstrations take
+  6.9 to 9.7 s, so it could be shortened later as Reach's was.
+- **The grasp point**, which "in the hand" and "held" are measured from, is
+  written into `grasp.json` by `check_grasp.py`, so the env need not import
+  Newton.
+- **Let go.** Placing in the tray means letting go: holding the tile in the
+  pocket does not count, which v0 did not require. In v0, 0.12 rad let the
+  tile go while 0.10 caught it on the fingertips; holding a tile, the
+  gripper stops at 0.098. At first only "not in the hand" counted, and in
+  2 of pi0.5 25K's 84 episodes the tile lay flat in the pocket with the
+  gripper open but not moved away until time ran out; the open gripper was
+  added on 2026-10-14.
+- **Lifted** at 10 mm, less than a tile's thickness, so a tile dropped onto
+  another tile counts as dropped.
+- **Dropped.** It first used the 11 mm of "in the hand", and a learned
+  policy holding a tile by one end had it judged dropped while still in the
+  air: 8 of ACT 50K's 50 episodes, 11 to 17 mm off. `held_m`, 20 mm, half a
+  tile's length plus the 4 mm it slides as the jaws close, replaced it on
+  2026-10-12.
 
 ## The tray
 
