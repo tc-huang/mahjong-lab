@@ -59,11 +59,15 @@ if TYPE_CHECKING:
 
 class ObservationsRecorder(RecorderTerm):
     """The observations each step acts on: the joint positions and every
-    camera's RGB."""
+    camera's RGB, moved to the CPU as they are taken: Isaac Lab keeps an
+    episode's steps until it ends, and on the GPU the frames of StandRack's
+    long episodes, 1.8 MB a step for each environment's two cameras, ran a
+    48 GB GPU out of memory with 16 environments recording."""
 
     def record_pre_step(self):
         obs = self._env.obs_buf
-        return "obs", {"joint_pos": obs["policy"], **obs["images"]}
+        images = {name: rgb.cpu() for name, rgb in obs["images"].items()}
+        return "obs", {"joint_pos": obs["policy"], **images}
 
 
 class TargetRecorder(RecorderTerm):
