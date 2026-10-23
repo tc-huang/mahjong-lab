@@ -7,6 +7,8 @@ import pytest
 import env.mahjong.tasks  # noqa: F401
 from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
 from env.mahjong.tasks.reach.config.so101 import task_id
+from env.mahjong.tasks.stand.config.so101 import TASK_IDS as STAND_TASK_IDS
+from env.mahjong.tasks.tray.config.so101 import TASK_IDS as TRAY_TASK_IDS
 
 NUM_TILES = range(1, MAX_TILES + 1)
 
@@ -100,3 +102,15 @@ def test_the_stand_task_spawns_no_tray_and_ends_as_the_stand_task():
     assert cfg.scene.tray is None
     assert cfg.episode_length_s == 45.0
     assert {"success", "pushed", "dropped", "time_out"} <= set(vars(cfg.terminations))
+
+
+@pytest.mark.parametrize(
+    ("variant", "task"), [*TRAY_TASK_IDS.items(), *STAND_TASK_IDS.items()]
+)
+def test_each_listed_tray_and_stand_task_is_registered_with_its_tiles(variant, task):
+    pytest.importorskip("isaaclab_tasks")
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
+
+    cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
+
+    assert (cfg.num_tiles, cfg.faces) == variant

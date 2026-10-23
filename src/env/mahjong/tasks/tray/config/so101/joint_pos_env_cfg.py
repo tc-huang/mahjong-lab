@@ -3,8 +3,7 @@ as every task's: a config class per registered task."""
 
 from isaaclab.utils import configclass
 
-from env.mahjong.tasks.common.so101 import ActionsCfg, with_tiles
-from env.mahjong.tasks.tray.config.so101 import TASKS, cfg_name
+from env.mahjong.tasks.common.so101 import ActionsCfg
 from env.mahjong.tasks.tray.tray_env_cfg import TrayEnvCfg
 
 
@@ -13,9 +12,13 @@ class SO101TrayEnvCfg(TrayEnvCfg):
     actions: ActionsCfg = ActionsCfg()
 
 
-globals().update(
-    {
-        cfg_name(n, s): with_tiles(SO101TrayEnvCfg, cfg_name(n, s), n, s)
-        for n, s in TASKS
-    }
-)
+@configclass
+class Tray7TwosFacesSO101EnvCfg(SO101TrayEnvCfg):
+    num_tiles: int = 7
+    faces: str | None = "twos"
+
+
+@configclass
+class Tray1RedFacesSO101EnvCfg(SO101TrayEnvCfg):
+    num_tiles: int = 1
+    faces: str | None = "red"

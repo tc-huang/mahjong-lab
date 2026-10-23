@@ -18,7 +18,6 @@ PURE = [
     "env.mahjong.scripted.trajectory",
     "env.mahjong.tasks",
     "env.mahjong.tasks.common",
-    "env.mahjong.tasks.common.registry",
     "env.mahjong.tasks.common.sampling",
     "env.mahjong.tasks.common.spec",
     "env.mahjong.tasks.common.success",

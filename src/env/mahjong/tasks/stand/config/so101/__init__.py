@@ -1,19 +1,25 @@
 """Registers Mahjong-Stand7TwosFaces-SO101-v1: the twos set's seven faces,
 one tile of each, as the tray task's Mahjong-Tray7TwosFaces-SO101-v1."""
 
-from env.mahjong.tasks.common import registry
+import gymnasium as gym
 
-TASKS: tuple[registry.Variant, ...] = ((7, "twos"),)
+TASK_IDS: dict[tuple[int, str | None], str] = {
+    (7, "twos"): "Mahjong-Stand7TwosFaces-SO101-v1",
+}
+"""Each registered task's ID, by (tiles, face set)."""
+TASKS = tuple(TASK_IDS)
 """(tiles, face set) of each registered task."""
 
 
 def task_id(num_tiles: int, faces: str | None = None) -> str:
-    return registry.task_id("Stand", num_tiles, faces)
+    return TASK_IDS[num_tiles, faces]
 
 
-def cfg_name(num_tiles: int, faces: str | None = None) -> str:
-    """The task's config class in joint_pos_env_cfg."""
-    return registry.cfg_name("Stand", num_tiles, faces)
-
-
-registry.register("Stand", TASKS, __name__)
+gym.register(
+    id="Mahjong-Stand7TwosFaces-SO101-v1",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.joint_pos_env_cfg:Stand7TwosFacesSO101EnvCfg",
+    },
+)
