@@ -180,3 +180,86 @@ def test_stop_puts_stopped(vast, monkeypatch):
     )
     vast.stop({"id": 7})
     assert calls == [("PUT", "/instances/7/", {"state": "stopped"})]
+
+
+def clock(vast, monkeypatch, step: float = 60.0):
+    """time.time advancing step seconds a call, from 0."""
+    now = [0.0]
+
+    def tick():
+        now[0] += step
+        return now[0]
+
+    monkeypatch.setattr(vast.time, "time", tick)
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+
+
+def test_running_without_ssh_is_destroyed(vast, monkeypatch, tmp_path):
+    """A new instance whose container runs with ssh refused is destroyed
+    after SSH_MINUTES, well before BOOT_MINUTES."""
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    clock(vast, monkeypatch)
+    monkeypatch.setattr(
+        vast,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    monkeypatch.setattr(
+        vast, "ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"")
+    )
+    destroyed = []
+    monkeypatch.setattr(
+        vast, "destroy", lambda state: destroyed.append(vast.time.time())
+    )
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    with pytest.raises(SystemExit, match="ssh refused"):
+        vast.bring_up(state, {}, b"")
+    assert destroyed and destroyed[0] < vast.BOOT_MINUTES * 60
+
+
+def test_no_status_is_destroyed(vast, monkeypatch, tmp_path):
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    clock(vast, monkeypatch)
+    monkeypatch.setattr(vast, "instance", lambda i: {"actual_status": None})
+    destroyed = []
+    monkeypatch.setattr(vast, "destroy", lambda state: destroyed.append(state["id"]))
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    with pytest.raises(SystemExit, match="no status"):
+        vast.bring_up(state, {}, b"")
+    assert destroyed == [7]
+
+
+def test_loading_waits_out_the_boot(vast, monkeypatch, tmp_path):
+    """An image still loading is not taken for a host that never starts."""
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    clock(vast, monkeypatch)
+    monkeypatch.setattr(vast, "instance", lambda i: {"actual_status": "loading"})
+    monkeypatch.setattr(vast, "destroy", lambda state: None)
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    with pytest.raises(SystemExit, match=f"no ssh after {vast.BOOT_MINUTES} minutes"):
+        vast.bring_up(state, {}, b"")
+
+
+@pytest.mark.parametrize(
+    "out, cores",
+    [
+        (b"255\n3060000 100000\n", (255, 30.6)),
+        (b"16\nmax 100000\n", (16, None)),
+        (b"16\n-1 100000\n", (16, None)),
+        (b"", None),
+    ],
+)
+def test_cpu_quota(vast, monkeypatch, out, cores):
+    monkeypatch.setattr(
+        vast, "ssh", lambda *a, **k: subprocess.CompletedProcess([], 0, out, b"")
+    )
+    assert vast.cpu_quota({}) == cores
+
+
+def test_hourly_adds_the_disk(vast):
+    assert vast.hourly({"dph_total": 0.4, "storage_cost": 0.2}, 365) == pytest.approx(
+        0.5
+    )

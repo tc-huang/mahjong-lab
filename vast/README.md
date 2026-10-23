@@ -168,7 +168,14 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 - **Hosts that never start**: the GPU not attached to the container
   (`failed to inject CDI devices`, the instance stuck at created), or ssh
   refusing the key. Read `status_msg`, and destroy such an instance at once
-  rather than waiting out `BOOT_MINUTES`.
+  rather than waiting out `BOOT_MINUTES`. `launch` does so itself for a
+  container running 5 minutes with ssh refused (`SSH_MINUTES`) and an
+  instance with no status for 10 (`STATUS_MINUTES`): on 2026-10-23 three
+  hosts refused ssh for 12 to 20 minutes and one showed no status for 20,
+  where those that started answered within a minute.
+- **Credit**: vast.ai stops an account's instances when its credit runs
+  out. `launch` refuses an offer whose price over `--max-hours` is more
+  than the credit left.
 - **Environments**: `ENVS` sets how many run at once, for an evaluation
   and for DAgger's collection alike: a multiple of 7, as many per face,
   with the episodes a multiple of it. Measured:
@@ -191,6 +198,25 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   Ada, an RTX PRO 5000 and an RTX PRO 6000. Collect for long with 14. Read
   on 2026-10-17 during DAgger's collection.
 
+- **CPU quota under the cores the container sees**: a host can show the
+  container all its cores and cap it at a few of them. OpenMP sizes its
+  thread pool by the cores it sees, and its idle threads spin through the
+  quota, leaving the threads with the work a fraction of a core. Read
+  `nproc` against `/sys/fs/cgroup/cpu/cpu.cfs_quota_us` over
+  `cpu.cfs_period_us`, and `nr_throttled` in `cpu.stat` climbing with
+  `nr_periods`. Seen on 2026-10-23 recording StandRack7TwosFaces on an
+  RTX 4090 host (The Netherlands, AMD EPYC 7742): 255 cores shown, a quota
+  of 30.6, each recording process 625 threads, the container throttled in
+  every period, each process's main thread on about a quarter of a core.
+  A chunk of 25 took about 1 hour 55 minutes (StandRack1RedFaces' took
+  about 23): Kit's start 425 to 476 s against 16 to 22, planning 2,170 to
+  2,683 s against 884 to 1,018, stepping 3,972 to 4,067 s against 277 to 392. `--env OMP_NUM_THREADS=4` brought each process to 362 threads, the
+  throttling to none and the main thread to a whole core, and the next
+  chunks ran as StandRack1RedFaces' had: planning 856 to 958 s, stepping
+  293 to 316 s. The acceptance, without cameras, ran at its usual pace,
+  76 minutes. `launch` prints the cores seen and the quota once ssh
+  answers, and `record_tray.sh` sets `OMP_NUM_THREADS=4` unless told
+  otherwise.
 - **Network**: the code goes up, and the model and Isaac Sim come down; a
   host downloading at about 5 MB/s is not worth keeping, and an upload here
   of about 1 MB/s makes the code's upload take minutes.

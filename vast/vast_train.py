@@ -24,7 +24,10 @@ everything but starts nothing, for what has to reach the instance first;
 it is created: the account's key alone was refused. Once ssh answers, a new
 instance's downloads are timed (download_mbps) and it is destroyed under
 --min-down-mbps: an offer's listed bandwidth was no guide, one host fetching
-setup's packages at 1 MB/s. A watchdog started with
+setup's packages at 1 MB/s. One whose container runs SSH_MINUTES with ssh
+refused, or that shows no status for STATUS_MINUTES, is destroyed too, and
+an offer costing more over --max-hours than the account's credit is not
+rented. A watchdog started with
 the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed); an offer whose host's
@@ -86,6 +89,14 @@ GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
+SSH_MINUTES = 5
+"""A new instance whose container has run this long with ssh refused is
+destroyed: on 2026-10-23 the hosts that answered did within a minute of
+running, and three that had not after 5 minutes never did, in 12 to 20."""
+STATUS_MINUTES = 10
+"""A new instance with no status at all this long is destroyed: hosts that
+started showed loading or running within a minute; one showed nothing for
+20 minutes and never started."""
 MIN_DOWN_MBPS = 20.0
 """[MB/s] Setup fetches about 15 GB, Isaac Sim's and PyTorch's wheels and
 pi0.5's checkpoint: some 13 minutes at this, where good hosts did 80 to 90."""
@@ -177,6 +188,11 @@ def offers(
         if driver_ok(o.get("driver_version"), driver)
         and (not min_listed_hours or (o.get("end_date") or 0) >= until)
     ]
+
+
+def hourly(o: dict, disk: int = DISK_GB) -> float:
+    """The offer's price an hour [$], its disk's included."""
+    return o["dph_total"] + disk * o.get("storage_cost", 0) / 730
 
 
 def describe(o: dict, disk: int = DISK_GB) -> str:
@@ -467,6 +483,22 @@ def download_mbps(state: dict, seconds: int = 8) -> float | None:
     return min(speeds) / 1e6
 
 
+def cpu_quota(state: dict) -> tuple[int, float | None] | None:
+    """The cores the instance's container sees, and the cores its cgroup's
+    quota allows, None without a quota; None if they cannot be read."""
+    script = (
+        "nproc; cat /sys/fs/cgroup/cpu.max 2>/dev/null || "
+        "echo $(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us) "
+        "$(cat /sys/fs/cgroup/cpu/cpu.cfs_period_us)"
+    )
+    words = ssh(state, script, check=False).stdout.decode().split()
+    try:
+        seen, quota, period = int(words[0]), words[1], int(words[2])
+        return seen, None if quota in ("max", "-1") else int(quota) / period
+    except (IndexError, ValueError):
+        return None
+
+
 def bring_up(
     state: dict,
     files: dict[str, str],
@@ -482,6 +514,7 @@ def bring_up(
     gets BOOT_MINUTES from now and is never destroyed here, as it may hold
     what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
+    running_since = None
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
@@ -494,6 +527,18 @@ def bring_up(
             save(state)
             if ssh(state, "true", check=False).returncode == 0:
                 break
+            running_since = running_since or time.time()
+        if not resume:
+            if running_since and time.time() - running_since > SSH_MINUTES * 60:
+                destroy(state)
+                sys.exit(f"ssh refused {SSH_MINUTES} minutes after running; destroyed")
+            if (
+                not status
+                and not info.get("status_msg")
+                and time.time() - state["created"] > STATUS_MINUTES * 60
+            ):
+                destroy(state)
+                sys.exit(f"no status after {STATUS_MINUTES} minutes; destroyed")
         print(
             f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:80]}"
         )
@@ -515,6 +560,20 @@ def bring_up(
             sys.exit(f"downloads at {mbps:.1f} MB/s, under {min_down_mbps}; destroyed")
         else:
             print(f"{time.strftime('%H:%M:%S')} downloads at {mbps:.1f} MB/s")
+    cores = cpu_quota(state)
+    if cores is None:
+        print("cores: not read")
+    else:
+        seen, quota = cores
+        print(
+            f"cores: {seen} seen, "
+            + ("no quota" if quota is None else f"quota {quota:.1f}")
+        )
+        if quota is not None and quota < seen / 2:
+            # OpenMP sizes its pools by the cores seen, and the idle threads
+            # spin through the quota: on 2026-10-23 a recording ran a quarter
+            # as fast.
+            print("cores: the quota is under the cores seen; set OMP_NUM_THREADS")
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
@@ -570,6 +629,13 @@ def launch(args) -> None:
             + "\n".join(describe(o, args.disk) for o in found)
         )
     print("offer:", describe(chosen, args.disk))
+    # vast.ai stops an account's instances when its credit runs out, a run
+    # cut short with whatever it had not pushed.
+    need = hourly(chosen, args.disk) * args.max_hours
+    credit = api("GET", "/users/current/").get("credit", 0)
+    print(f"credit ${credit:.2f}; --max-hours {args.max_hours} takes up to ${need:.2f}")
+    if credit < need and args.yes:
+        sys.exit("credit short of --max-hours: add credit or lower --max-hours")
     if not args.yes:
         OUT.mkdir(parents=True, exist_ok=True)
         for name, text in files.items():

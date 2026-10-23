@@ -86,7 +86,8 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 
 - **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上（lab.yaml 的 setup 會檢查）。
 - **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 找當下的 offer（`eval_tray.sh` 的 `MACHINE=`），找到馬上租。
-- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。
+- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。`launch` 會自己刪掉兩種：容器跑了 5 分鐘 ssh 還被拒（`SSH_MINUTES`），以及 10 分鐘都沒有狀態（`STATUS_MINUTES`）；2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上。
+- **餘額**：vast.ai 的餘額用完時會停掉帳號的所有機器。`launch` 會拒絕 `--max-hours` 內的費用超過剩餘餘額的 offer。
 - **環境數**：`ENVS` 決定一次同時跑幾個環境（評估、DAgger 收集都是），要是 7 的倍數（每種牌一樣多），回合數要是它的倍數。實測：
 
   | GPU（顯示記憶體）                        | 環境數 | 顯示記憶體 | 每秒步數   | 每分鐘完成的回合 |
@@ -97,6 +98,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 
   RTX PRO 6000 那台的 CPU 是 24 核心的 Core Ultra 9 285K。28 個環境比 14 個多用約 7.5 GB（每個環境約 0.54 GB，其餘約 22 GB 是 pi0.5 和 Isaac Sim），96 GB 以記憶體算可以放到 100 個以上，但沒試過。GPU 利用率在兩種環境數下都在 1% 到 100% 間跳動：模擬、渲染、推論一步接一步，瓶頸在 CPU 和這個流程，環境數加倍只快約 1.45 倍。**但 28 個環境不穩**：跑到第 6 輪（約 140 回合、25 分鐘）Isaac Sim 的 Kit 當掉（crash reporter 寫下 CUDA dump），lerobot-eval 隨之結束；14 個環境在 A40、RTX 6000 Ada、RTX PRO 5000、RTX PRO 6000 上都跑完過。長時間收集用 14 個。2026-10-17 DAgger 收集時量的。
 
+- **CPU 配額比容器看到的核心少**：有些主機讓容器看到整台機器的核心，卻只給其中幾個的配額。OpenMP 依看到的核心數開 thread pool，閒著的 thread 空轉吃掉配額，真正在做事的 thread 只分到一小部分。比對 `nproc` 和 `/sys/fs/cgroup/cpu/cpu.cfs_quota_us` 除以 `cpu.cfs_period_us`，看 `cpu.stat` 的 `nr_throttled` 是否跟著 `nr_periods` 一起增加。2026-10-23 在 RTX 4090 主機（荷蘭，AMD EPYC 7742）錄 StandRack7TwosFaces 時遇到：看到 255 核、配額 30.6 核，每個錄製 process 625 個 thread，容器每個週期都被 throttle，每個 process 的 main thread 只拿到約四分之一個核心。一批 25 回合花了約 1 小時 55 分（StandRack1RedFaces 約 23 分）：Kit 啟動 425 到 476 s（原本 16 到 22），規劃 2,170 到 2,683 s（884 到 1,018），stepping 3,972 到 4,067 s（277 到 392）。加上 `--env OMP_NUM_THREADS=4` 後每個 process 降到 362 個 thread，不再被 throttle，main thread 拿到整個核心，之後的批次和 StandRack1RedFaces 一樣快：規劃 856 到 958 s，stepping 293 到 316 s。不開相機的驗收速度不受影響，一樣 76 分鐘。`launch` 在 ssh 連上後會印出看到的核心數與配額，`record_tray.sh` 預設 `OMP_NUM_THREADS=4`。
 - **網路**：要上傳程式碼、下載模型與 Isaac Sim，主機下載太慢（例如約 5 MB/s）就換一台；本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
 
 ## 紀錄

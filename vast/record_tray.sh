@@ -16,6 +16,11 @@
 # pass. A rerun skips a
 # passed acceptance and resumes the recording, as record.py does; on a new
 # instance, from HUB_DATASET's copy, exiting 7 if it cannot be fetched.
+# SKIP_ACCEPTANCE=1 skips it on a new instance too, for a commit and GPU
+# whose acceptance has passed: StandRack's takes 76 minutes. OMP_NUM_THREADS
+# defaults to 4: OpenMP otherwise sizes its pools by the cores the container
+# sees, and on a host whose CPU quota was far under them (vast/README.md)
+# the recording ran a quarter as fast.
 #
 #   vast_train.py --state rec launch --task skypilot/isaaclab/lab.yaml \
 #     --run vast/record_tray.sh --env ACCEPT_EULA=Y \
@@ -25,6 +30,7 @@
 set -uo pipefail
 export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
 export PYTHONPATH=~/sky_workdir/src
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 cd ~/sky_workdir || exit 1
 readonly PY=~/IsaacLab/.venv/bin/python
 # lab.yaml's setup puts uv in ~/.local/bin, where a base image may have it
@@ -76,6 +82,7 @@ case "${task}" in
     fi
     ;;
 esac
+[[ "${SKIP_ACCEPTANCE:-}" == 1 ]] && touch ~/ACCEPTED
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
   "${PY}" "${accept[@]}" --faces "${faces}" --envs 16 --episodes 8 \
