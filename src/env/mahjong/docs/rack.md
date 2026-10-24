@@ -265,6 +265,17 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   (2026-10-23), then 800 on an RTX 4090 in Japan at about 120 an hour,
   planning 680 to 850 s and stepping 210 to 255 s a chunk (2026-10-24,
   about $4.9). pi0.5 20K on it: [v1_pi05_standrack07_twos](../../../../experiments/mahjong/v1_pi05_standrack07_twos_zh_hant.md).
+- **The planning's IK on the GPU is slower, not faster.** The scripted
+  policy's IK runs on the CPU (`scripted/kinematics.py`'s `DEVICE`).
+  Run with it on the GPU instead, StandRack7TwosFaces' scripted policy
+  on PhysX, 16 environments × 2 episodes without cameras, on one RTX 4090
+  host (2026-10-24): on the CPU 32/32 in 2,212 s, as the acceptance; on
+  the GPU still running at 2,921 s, the GPU at 1 to 2 % and the main
+  thread at a whole core, and stopped there. The IK's batches of 16 are
+  too small to pay the GPU's launches, or the planning's time is mostly
+  elsewhere; py-spy could not tell, as vast.ai's containers lack
+  `SYS_PTRACE`. Faster recording would have to come from the rest of the
+  planning.
 - **StandRack waited on the stand task working on PhysX**: see the side
   step in [the stand acceptance results](stand.md#stand-acceptance-results).
 
