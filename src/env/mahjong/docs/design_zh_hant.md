@@ -59,8 +59,7 @@ src/env/mahjong/
       spec.py                          # pure: CONTROL_HZ, MAX_TILES, FACE_SETS
       sampling.py                      # pure: target first, then decoys; Clearance; grasp_rooms and grasp_radius for picking tasks
       success.py                       # pure torch: face_corners, tiles_pushed
-      env_cfg.py                       # Isaac Lab: TaskEnvCfg, the observations, no rewards, tiles and rates
-      so101.py                         # Isaac Lab: the SO-101's actions; with_tiles, a config class per variant
+      env_cfg.py                       # Isaac Lab: TaskEnvCfg, the SO-101's actions, the observations, no rewards, tiles and rates
       mdp/
         events.py                      # reset: lay_out's base, sample, place tiles, park the rest; offset_start
         observations.py                # target face ID
@@ -78,7 +77,7 @@ src/env/mahjong/
         terminations.py                # success and failure, wrapping success.py
       config/so101/
         __init__.py                    # TASKS, task IDs and config class names, gym.register in a loop: Mahjong-Reach{N}-SO101-v1 and one per face set
-        joint_pos_env_cfg.py           # a config class per variant, with common.so101's actions
+        joint_pos_env_cfg.py           # a config class per variant, made by with_tiles
     tray/
       spec.py                          # pure: TraySpec
       sampling.py                      # pure: common.sampling with room kept around every tile and the tray

@@ -1,5 +1,6 @@
-"""The Isaac Lab config every mahjong task shares: what the policy sees, no
-rewards, the scene with its tiles, and the control and physics rates."""
+"""The Isaac Lab config every mahjong task shares: the SO-101's actions, what
+the policy sees, no rewards, the scene with its tiles, and the control and
+physics rates."""
 
 from dataclasses import MISSING
 from typing import Protocol
@@ -14,6 +15,20 @@ from env.mahjong.assets import SO101_JOINTS
 from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
 from env.mahjong.tasks.common.mdp.observations import target_face
 from env.mahjong.tasks.common.spec import CONTROL_HZ
+
+
+@configclass
+class ActionsCfg:
+    """Absolute joint position targets for the six joints, unscaled and with
+    no default offset."""
+
+    joint_pos = mdp.JointPositionActionCfg(
+        asset_name="robot",
+        joint_names=list(SO101_JOINTS),
+        scale=1.0,
+        use_default_offset=False,
+        preserve_order=True,
+    )
 
 
 @configclass
@@ -91,6 +106,7 @@ class TaskEnvCfg(ManagerBasedRLEnvCfg):
     """How far each joint may start from SO101_REST_DEG, drawn per episode
     (common.mdp's offset_start); 0 starts every episode at rest."""
     scene: MahjongSceneCfg = MahjongSceneCfg(num_envs=1)
+    actions: ActionsCfg = ActionsCfg()
     observations: ObservationsCfg = ObservationsCfg()
     rewards: RewardsCfg = RewardsCfg()
 
