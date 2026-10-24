@@ -12,7 +12,12 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
 from mahjong_lab.assets import SO101_JOINTS
-from mahjong_lab.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
+from mahjong_lab.tasks.common.scene_cfg import (
+    PHYSICS_HZ,
+    MahjongSceneCfg,
+    PhysicsCfg,
+    tiles_cfg,
+)
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 

@@ -22,7 +22,7 @@ from isaaclab_tasks.utils.hydra import resolve_presets
 from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
 import mahjong_lab.tasks  # noqa: F401
-from mahjong_lab.scene_cfg import PhysicsCfg
+from mahjong_lab.tasks.common.scene_cfg import PhysicsCfg
 from mahjong_lab.tasks.reach.config.so101 import task_id
 
 if TYPE_CHECKING:
@@ -127,7 +127,7 @@ def task_cfg(
         from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
         from mahjong_lab.layout import read_layout
-        from mahjong_lab.scene_cfg import tray_cfg
+        from mahjong_lab.tasks.common.scene_cfg import tray_cfg
 
         cfg.scene.tray = tray_cfg(movable=True)
         cfg.tray_pose_range = {

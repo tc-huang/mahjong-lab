@@ -14,10 +14,10 @@ from isaaclab_tasks.utils.hydra import resolve_presets
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
 from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.kinematics import IK_TOLERANCE, SEEDS, ArmKinematics
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
 from mahjong_lab.tasks.reach.spec import ReachSpec
 from mahjong_lab.tools.runtime import presets
 

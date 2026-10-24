@@ -6,8 +6,8 @@ from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
 
-from mahjong_lab.scene_cfg import tray_cfg
 from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
+from mahjong_lab.tasks.common.scene_cfg import tray_cfg
 from mahjong_lab.tasks.tray import mdp
 from mahjong_lab.tasks.tray.spec import tray_spec
 

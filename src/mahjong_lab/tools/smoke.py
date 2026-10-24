@@ -26,7 +26,7 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import read_layout
-from mahjong_lab.scene_cfg import PhysicsCfg
+from mahjong_lab.tasks.common.scene_cfg import PhysicsCfg
 from mahjong_lab.tasks.common.spec import MAX_TILES
 from mahjong_lab.tasks.common.success import face_corners
 from mahjong_lab.tools.runtime import (

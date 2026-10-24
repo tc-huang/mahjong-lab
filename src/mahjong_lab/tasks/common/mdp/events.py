@@ -14,8 +14,8 @@ from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout
-from mahjong_lab.scene_cfg import tile_names
 from mahjong_lab.tasks.common.sampling import LayoutSpec, Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import tile_names
 from mahjong_lab.tasks.common.success import face_corners
 
 if TYPE_CHECKING:

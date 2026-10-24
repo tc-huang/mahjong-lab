@@ -35,7 +35,6 @@ src/mahjong_lab/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
-  scene_cfg.py                         # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
   scripted/
     __init__.py
     kinematics.py                      # Newton IK for the jaw tip, or a gripper point with the gripper turned
@@ -59,6 +58,7 @@ src/mahjong_lab/
       spec.py                          # pure: CONTROL_HZ, MAX_TILES, FACE_SETS
       sampling.py                      # pure: target first, then decoys; Clearance; grasp_rooms and grasp_radius for picking tasks
       success.py                       # pure torch: face_corners, tiles_pushed
+      scene_cfg.py                     # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
       env_cfg.py                       # Isaac Lab: TaskEnvCfg, the SO-101's actions, the observations, no rewards, tiles and rates
       mdp/
         events.py                      # reset: lay_out's base, sample, place tiles, park the rest; offset_start
