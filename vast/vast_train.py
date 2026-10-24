@@ -89,14 +89,21 @@ GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
-SSH_MINUTES = 5
+SSH_MINUTES = 8
 """A new instance whose container has run this long with ssh refused is
 destroyed: on 2026-10-23 the hosts that answered did within a minute of
-running, and three that had not after 5 minutes never did, in 12 to 20."""
+running, and three that had not after 5 minutes never did, in 12 to 20.
+Eight leaves slower hosts some room for 3 minutes more of rent."""
 STATUS_MINUTES = 10
 """A new instance with no status at all this long is destroyed: hosts that
 started showed loading or running within a minute; one showed nothing for
 20 minutes and never started."""
+RATE_LIMIT_TRIES = 6
+"""Tries of an API call answered 429, each after its retry_after."""
+ERROR_MINUTES = 3
+"""A new instance whose status message reports an error this long is
+destroyed: one host repeated "docker_build() error writing dockerfile" for
+16 minutes."""
 MIN_DOWN_MBPS = 20.0
 """[MB/s] Setup fetches about 15 GB, Isaac Sim's and PyTorch's wheels and
 pi0.5's checkpoint: some 13 minutes at this, where good hosts did 80 to 90."""
@@ -132,13 +139,24 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
             "Content-Type": "application/json",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        raise SystemExit(
-            f"{method} {path}: {e.code} {e.read().decode(errors='replace')[:500]}"
-        ) from e
+    # Two launches polling at once ran past vast.ai's rate limit, and a
+    # launch that exited on it left its new instance billing with nothing
+    # watching it: wait out a 429 instead.
+    for attempt in range(RATE_LIMIT_TRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            text = e.read().decode(errors="replace")
+            if e.code == 429 and attempt < RATE_LIMIT_TRIES - 1:
+                try:
+                    wait = float(json.loads(text).get("retry_after", 10))
+                except ValueError:
+                    wait = 10.0
+                time.sleep(wait + attempt * 5)
+                continue
+            raise SystemExit(f"{method} {path}: {e.code} {text[:500]}") from e
+    raise AssertionError("unreachable")
 
 
 def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
@@ -514,7 +532,7 @@ def bring_up(
     gets BOOT_MINUTES from now and is never destroyed here, as it may hold
     what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
-    running_since = None
+    running_since = error_since = None
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
@@ -528,7 +546,14 @@ def bring_up(
             if ssh(state, "true", check=False).returncode == 0:
                 break
             running_since = running_since or time.time()
+        if "error" in (info.get("status_msg") or "").lower():
+            error_since = error_since or time.time()
+        else:
+            error_since = None
         if not resume:
+            if error_since and time.time() - error_since > ERROR_MINUTES * 60:
+                destroy(state)
+                sys.exit(f"an error status for {ERROR_MINUTES} minutes; destroyed")
             if running_since and time.time() - running_since > SSH_MINUTES * 60:
                 destroy(state)
                 sys.exit(f"ssh refused {SSH_MINUTES} minutes after running; destroyed")
@@ -540,7 +565,7 @@ def bring_up(
                 destroy(state)
                 sys.exit(f"no status after {STATUS_MINUTES} minutes; destroyed")
         print(
-            f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:80]}"
+            f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:300]}"
         )
         time.sleep(20)
     else:
@@ -580,10 +605,17 @@ def bring_up(
     if hold:
         print(f"{time.strftime('%H:%M:%S')} uploaded; held: launch --resume starts it")
         return
-    ssh(
-        state,
-        "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &",
-    )
+    # A dropped connection here once cost a host that had passed every check:
+    # retry, but only once main.sh is seen not running, or it would run twice.
+    start = "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &"
+    for attempt in range(3):
+        if ssh(state, start, check=False).returncode == 0:
+            break
+        time.sleep(10)
+        if ssh(state, "pgrep -f 'bash .*main[.]sh'", check=False).returncode == 0:
+            break
+    else:
+        sys.exit("main.sh did not start")
     print(f"{time.strftime('%H:%M:%S')} started; logs: vast_train.py logs")
 
 

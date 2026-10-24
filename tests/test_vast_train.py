@@ -263,3 +263,74 @@ def test_hourly_adds_the_disk(vast):
     assert vast.hourly({"dph_total": 0.4, "storage_cost": 0.2}, 365) == pytest.approx(
         0.5
     )
+
+
+def test_api_waits_out_the_rate_limit(vast, monkeypatch, tmp_path):
+    """A 429 is retried after its retry_after rather than ending the run."""
+    import io
+    import urllib.error
+
+    key = tmp_path / "key"
+    key.write_text("k")
+    monkeypatch.setattr(vast, "API_KEY", key)
+    slept = []
+    monkeypatch.setattr(vast.time, "sleep", slept.append)
+    replies = [
+        urllib.error.HTTPError("u", 429, "", {}, io.BytesIO(b'{"retry_after": 10}')),
+        io.BytesIO(b'{"instances": []}'),
+    ]
+
+    def urlopen(req, timeout):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(vast.urllib.request, "urlopen", urlopen)
+    assert vast.api("GET", "/instances/") == {"instances": []}
+    assert slept == [10.0]
+
+
+def test_error_status_is_destroyed(vast, monkeypatch, tmp_path):
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    clock(vast, monkeypatch)
+    monkeypatch.setattr(
+        vast,
+        "instance",
+        lambda i: {
+            "actual_status": "loading",
+            "status_msg": "docker_build() error writing dockerfile",
+        },
+    )
+    destroyed = []
+    monkeypatch.setattr(vast, "destroy", lambda state: destroyed.append(state["id"]))
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    with pytest.raises(SystemExit, match="an error status"):
+        vast.bring_up(state, {}, b"")
+    assert destroyed == [7]
+
+
+def test_start_retried_only_if_not_running(vast, monkeypatch, tmp_path):
+    """A dropped connection on the start is retried unless main.sh runs."""
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+    monkeypatch.setattr(
+        vast,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    calls = []
+
+    def fake_ssh(state, command, data=None, check=True):
+        calls.append(command)
+        if "main.sh >" in command:
+            return subprocess.CompletedProcess([], 255, b"", b"")
+        return subprocess.CompletedProcess([], 0, b"", b"")
+
+    monkeypatch.setattr(vast, "ssh", fake_ssh)
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    vast.bring_up(state, {}, b"", resume=True)
+    assert sum("main.sh >" in c for c in calls) == 1
+    assert calls[-1].startswith("pgrep")

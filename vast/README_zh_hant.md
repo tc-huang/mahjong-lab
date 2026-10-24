@@ -86,7 +86,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 
 - **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上（lab.yaml 的 setup 會檢查）。
 - **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 找當下的 offer（`eval_tray.sh` 的 `MACHINE=`），找到馬上租。
-- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。`launch` 會自己刪掉兩種：容器跑了 5 分鐘 ssh 還被拒（`SSH_MINUTES`），以及 10 分鐘都沒有狀態（`STATUS_MINUTES`）；2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上。
+- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。`launch` 會自己刪掉兩種：容器跑了 8 分鐘 ssh 還被拒（`SSH_MINUTES`），以及 10 分鐘都沒有狀態（`STATUS_MINUTES`）；2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上。
 - **餘額**：vast.ai 的餘額用完時會停掉帳號的所有機器。`launch` 會拒絕 `--max-hours` 內的費用超過剩餘餘額的 offer。
 - **環境數**：`ENVS` 決定一次同時跑幾個環境（評估、DAgger 收集都是），要是 7 的倍數（每種牌一樣多），回合數要是它的倍數。實測：
 

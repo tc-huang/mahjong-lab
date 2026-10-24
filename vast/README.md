@@ -169,7 +169,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   (`failed to inject CDI devices`, the instance stuck at created), or ssh
   refusing the key. Read `status_msg`, and destroy such an instance at once
   rather than waiting out `BOOT_MINUTES`. `launch` does so itself for a
-  container running 5 minutes with ssh refused (`SSH_MINUTES`) and an
+  container running 8 minutes with ssh refused (`SSH_MINUTES`) and an
   instance with no status for 10 (`STATUS_MINUTES`): on 2026-10-23 three
   hosts refused ssh for 12 to 20 minutes and one showed no status for 20,
   where those that started answered within a minute.
