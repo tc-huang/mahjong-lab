@@ -11,17 +11,17 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import faces, index
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.recording import describe_files, record_plans, recorder_cfg
-from env.mahjong.scripted.bridge import make_policy
-from env.mahjong.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
-from env.mahjong.scripted.rollout import rollout
-from env.mahjong.tasks.common.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import reach_cfg
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import faces, index
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.recording import describe_files, record_plans, recorder_cfg
+from mahjong_lab.scripted.bridge import make_policy
+from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
+from mahjong_lab.scripted.rollout import rollout
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.reach.instruction import instruction
+from mahjong_lab.tasks.reach.spec import ReachSpec
+from mahjong_lab.tools.runtime import reach_cfg
 
 NUM_TILES = 1
 SEED = 3

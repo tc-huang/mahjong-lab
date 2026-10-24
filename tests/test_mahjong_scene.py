@@ -18,26 +18,26 @@ from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
 from isaaclab_tasks.utils.hydra import resolve_presets
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.scene_cfg import (
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.scene_cfg import (
     PHYSICS_HZ,
     MahjongSceneCfg,
     PhysicsCfg,
     tile_names,
     tiles_cfg,
 )
-from env.mahjong.scripted.kinematics import (
+from mahjong_lab.scripted.kinematics import (
     DEVICE,
     FLOAT_TOLERANCE,
     IK_TOLERANCE,
     ArmKinematics,
 )
-from env.mahjong.tasks.common.sampling import Sampler, episode_rng
-from env.mahjong.tasks.common.spec import MAX_TILES
-from env.mahjong.tasks.common.success import face_corners
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import presets
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.spec import MAX_TILES
+from mahjong_lab.tasks.common.success import face_corners
+from mahjong_lab.tasks.reach.spec import ReachSpec
+from mahjong_lab.tools.runtime import presets
 
 NUM_ENVS = 2
 SECONDS = 2

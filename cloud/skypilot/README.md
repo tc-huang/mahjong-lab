@@ -252,7 +252,7 @@ graphics libraries.
 
 | Task                | Runs                                                                     | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                              |
 | ------------------- | ------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | -------------------------------------------------- |
-| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `c9f9e22`, through `lab.sh` | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/env/mahjong](../../src/env/mahjong/README.md) |
+| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `c9f9e22`, through `lab.sh` | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
 
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
 Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the

@@ -104,7 +104,7 @@ the build script; error_gain 0.166 and max_pwm 0.97 are `STS3215Actuator`'s
 constants in `bam/feetech/actuator.py` at the same commit. `newton:damping`
 gets the damping per degree, as the converter wrote it; the other `newton:`
 joint attributes get the same numbers as the `mjc:` ones.
-`src/env/mahjong/assets/so101.py` gives Isaac Lab's PD drives the same
+`src/mahjong_lab/assets/so101.py` gives Isaac Lab's PD drives the same
 numbers, read from the arm's USD.
 
 ### Mapping m1 onto MuJoCo
@@ -134,7 +134,7 @@ goal toward the commanded one at most at max_velocity, and the command takes
 command_delay to arrive. v0's Newton scene applied
 both from `customData["servo"]`: the rate limit at every substep, and the
 delay rounded to whole substeps, one at 240 Hz. v1's Isaac Lab drives model
-neither (`src/env/mahjong/assets/so101.py`). m1's q_offset is the encoder
+neither (`src/mahjong_lab/assets/so101.py`). m1's q_offset is the encoder
 offset of the fitted servo and is left out.
 
 ### Why these
@@ -200,7 +200,7 @@ holds the zero pose to 0.08 mm, under the 2 mm limit of v0's headless
 scene check, and tracks moving goals to about 1° a joint. What it cannot know
 is the sign of the friction, up to 0.2 N m over kp, about 0.6° a joint, or the
 contact loads; the policies leave margin for those. v1's scripted policies
-use its successor, `src/env/mahjong/scripted/feedforward.py`, which adds the
+use its successor, `src/mahjong_lab/scripted/feedforward.py`, which adds the
 planned move's inverse dynamics and, on Newton, the friction in the
 direction each joint last moved.
 
@@ -278,7 +278,7 @@ did that: the Newton recordings in `dataset/sim_raw/pick_place` reach
 96.8° and `wrist_roll` 157°; ReachSingle's pilot stays inside them.
 
 v0's stand-up, which its rack tasks share and v1's
-`src/env/mahjong/scripted/stand_policy.py` adapts, now keeps to these ranges: once the tile is let go, the gripper
+`src/mahjong_lab/scripted/stand_policy.py` adapts, now keeps to these ranges: once the tile is let go, the gripper
 no longer backs out toward the arm, which took `elbow_flex` past 85° and
 knocked the tile over, and it turns the arm to its zero pose before the ready
 pose, which kept the fingers from sweeping the standing tile down. With that,

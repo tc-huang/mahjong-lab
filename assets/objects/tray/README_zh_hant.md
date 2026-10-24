@@ -15,7 +15,7 @@
 - 用 Bambu Lab PLA Basic Black（10101）平放列印，100 % 填充以增加重量；不需要支撐。算圖採用 sRGB `#262626` 加一點光澤作為估計值，因為 Bambu 的 `#000000` 色票沒有實際的 albedo。
 - 這裡和牌架、腕部相機支架的質量，都採用 PLA Basic 的密度 1.24 g/cm³（ISO 1183）。來源：[Bambu Filament Technical Data Sheet V3.0, PLA Basic](https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf?v=1734060943)，可靠度第 2 級，廠商公布；限制：這是材料的典型值，印件有空隙，即使 100 % 填充也會略輕。
 
-**在 v1 裡。** 托盤任務只用 `rect_5x3mm`，由 `scripts/mahjong/scene/tray.py` 包裝：拿掉 PLA 的 physics material，固定在原位；`tray_kinematic.usda` 則把它做成 kinematic 剛體，給每個 episode 要移動托盤的 env 使用。它放在哪裡、怎樣才算放好，以及牌為什麼會在 MuJoCo-Warp 上穿過底板，見[托盤任務](../../../src/env/mahjong/docs/tray_zh_hant.md#托盤)。
+**在 v1 裡。** 托盤任務只用 `rect_5x3mm`，由 `scripts/mahjong/scene/tray.py` 包裝：拿掉 PLA 的 physics material，固定在原位；`tray_kinematic.usda` 則把它做成 kinematic 剛體，給每個 episode 要移動托盤的 env 使用。它放在哪裡、怎樣才算放好，以及牌為什麼會在 MuJoCo-Warp 上穿過底板，見[托盤任務](../../../src/mahjong_lab/docs/tray_zh_hant.md#托盤)。
 
 托盤是 static 的道具，不是剛體，因為 v0 用的 Newton 載入程式（USD 25.05 的 `UsdPhysics.LoadUsdPhysicsFromRange`）遇到有這麼多 collider 的剛體會不定時 segfault，即使是只有一個剛體加十二個 cube collider 的最小檔案也一樣。列印出來的托盤約 25 g，放在橡膠腳墊上，所以把它固定住是合理的近似。
 

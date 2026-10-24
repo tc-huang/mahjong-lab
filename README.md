@@ -26,8 +26,8 @@ uv run assets/robots/so_follower/build_so_follower.py   # the arm's generated fi
 docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu
 ```
 
-In Isaac Lab's environment, install only this project's `env` package, as
-in [src/env/mahjong](src/env/mahjong/README.md#running-a-task):
+In Isaac Lab's environment, install only this project's `mahjong_lab` package, as
+in [src/mahjong_lab](src/mahjong_lab/README.md#running-a-task):
 `uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`.
 `isaaclab list_envs` lists only the mahjong tasks when it runs from this
 directory, since it reads the nearest `pyproject.toml`; from the repository
@@ -52,7 +52,7 @@ runs the tasks, scripted policies and recording, and this uv project runs
 LeRobot's dataset conversion and training. They pass files (recorded
 episodes as HDF5), and for evaluation the task runs as a server in Isaac
 Lab's environment while `lerobot-eval` drives it from this project through
-`src/env/remote/`, sending tensors as safetensors over WebSocket.
+`src/mahjong_lab/remote/`, sending tensors as safetensors over WebSocket.
 
 ## Data collection
 
@@ -63,17 +63,17 @@ dataset while the next one records.
 
 ```sh
 # Reach, 7 tiles of the twos faces, with the start offset and hover perturbations
-python -m env.mahjong.tools.record --num-tiles 7 --faces twos --episodes 1000 \
+python -m mahjong_lab.tools.record --num-tiles 7 --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
   --physics isaacsim_physx --device cuda:0
 # The tray task, Tray7TwosFaces
-python -m env.mahjong.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
 The options, the public datasets and what recording costs are in
-[Recording](src/env/mahjong/docs/recording.md). On a rented GPU, record on
-the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.record ...`)
+[Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record on
+the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`)
 or on a vast.ai community host with `cloud/vast/record_tray.sh`
 ([vast](cloud/vast/README.md#community-hosts)).
 `src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub.
@@ -82,13 +82,13 @@ Files:
 
 | File                                                                                   | Role                                                                                                                       |
 | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/env/mahjong/tasks/`                                                               | the reach, tray and stand tasks: layout, observations, success and failure                                                 |
-| `src/env/mahjong/scripted/`                                                            | the scripted policies that demonstrate them (`reach_policy.py`, `tray_policy.py`) and the hover pushes (`perturbation.py`) |
-| `src/env/mahjong/tools/record.py`                                                      | records episodes in chunks of HDF5 and starts their conversion                                                             |
-| `src/env/mahjong/recording.py`                                                         | what an episode's HDF5 holds                                                                                               |
+| `src/mahjong_lab/tasks/`                                                               | the reach, tray and stand tasks: layout, observations, success and failure                                                 |
+| `src/mahjong_lab/scripted/`                                                            | the scripted policies that demonstrate them (`reach_policy.py`, `tray_policy.py`) and the hover pushes (`perturbation.py`) |
+| `src/mahjong_lab/tools/record.py`                                                      | records episodes in chunks of HDF5 and starts their conversion                                                             |
+| `src/mahjong_lab/recording.py`                                                         | what an episode's HDF5 holds                                                                                               |
 | `src/data/isaaclab_to_lerobot.py`                                                      | converts the HDF5 to a LeRobot dataset, in the uv environment                                                              |
 | `src/data/push_to_hub.py`                                                              | puts a dataset on the Hugging Face Hub                                                                                     |
-| `src/env/mahjong/tools/dagger.py`, `src/env/mahjong/scripted/dagger.py`                | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded            |
+| `src/mahjong_lab/tools/dagger.py`, `src/mahjong_lab/scripted/dagger.py`                | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded            |
 | `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                           | the Isaac Lab cluster on RunPod                                                                                            |
 | `cloud/vast/record_tray.sh`, `check_dataset.py`, `merge_datasets.py`, `dagger_tray.py` | recording, checking, merging and DAgger on a vast.ai host                                                                  |
 
@@ -130,18 +130,18 @@ Files:
 
 ## Evaluation in simulation
 
-`env.mahjong.tools.serve` runs a task in Isaac Lab's environment and
+`mahjong_lab.tools.serve` runs a task in Isaac Lab's environment and
 `lerobot-eval` from the uv environment against it over WebSocket; it starts
 `lerobot-eval` itself and writes each episode's outcome to
 `outputs/eval/<task>_<time>/episodes.jsonl`, or to `--eval-output-dir`.
 
 ```sh
 # Reach, on a GPU pod: 7 tiles, 42 environments, 126 episodes
-python -m env.mahjong.tools.serve --num-tiles 7 --num-envs 42 \
+python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \
   --lerobot-eval <pretrained_model> --n-episodes 126 \
   --physics isaacsim_physx --device cuda:0
 # The tray task with the lone red dragon
-python -m env.mahjong.tools.serve --task tray --faces red --num-envs 25 \
+python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \
   --lerobot-eval <pretrained_model> --n-episodes 100 \
   --physics isaacsim_physx --device cuda:0
 
@@ -150,7 +150,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 Evaluation seeds start at 1,000,000, apart from recording's, and with
 `--stratify`, the default, every face is the target equally often. The
-options are in [`serve.py`](src/env/mahjong/tools/serve.py)'s docstring. A
+options are in [`serve.py`](src/mahjong_lab/tools/serve.py)'s docstring. A
 tray model can also be evaluated on a vast.ai community host with
 `cloud/vast/eval_tray.sh` ([vast](cloud/vast/README.md#evaluating-a-tray-model-on-a-community-host)).
 
@@ -158,10 +158,10 @@ Files:
 
 | File                                                                                 | Role                                                                                         |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `src/env/mahjong/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                    |
-| `src/env/lerobot_plugin/`                                                            | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
-| `src/env/remote/`                                                                    | the WebSocket server and client between the two environments, and their wire format          |
-| `src/env/mahjong/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
+| `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                    |
+| `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
+| `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format          |
+| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
 | `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                             |
 | `src/*_probe.py`                                                                     | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
 | `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |
@@ -220,7 +220,7 @@ Files:
 | `scripts/real/calibrate_camera.py`, `compare_camera.py`, `locate_front_cam.py`        | a webcam's intrinsics; the live frame over the simulated one; where `front_cam` stands |
 | `scripts/real/touch_pad.py`, `hold_pose.py`                                           | where the arm stands against the pad; the arm held at a dataset frame's state          |
 | `scripts/real/rollout_sim_lens.py`                                                    | the rollout                                                                            |
-| `src/models/split_camera.py`, `src/data/lerobot_format.py`, `src/env/mahjong/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
+| `src/models/split_camera.py`, `src/data/lerobot_format.py`, `src/mahjong_lab/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | the calibration, camera and first rollout records (Traditional Chinese only)           |
 
 ## Branches from before the move
@@ -235,18 +235,18 @@ under `mahjong/`.
 
 ## Layout
 
-| Directory                                     | What                                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/env/mahjong/`                            | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                             |
-| `archive/v0/`                                 | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run          |
-| `src/env/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given |
-| `src/analysis/`                               | offline probes of trained policies, and evaluation summaries                                     |
-| `src/vlabench/`                               | evaluating LeRobot checkpoints on VLABench                                                       |
-| `experiments/`                                | experiment records: setup, results, cost and what went wrong; drafts not yet run in `todo/`      |
-| `assets/`                                     | the arm, tiles, trays, rack and scenes as USD and STL                                            |
-| `scripts/`                                    | asset builds, real-arm calibration and rollout, training wrappers                                |
-| `cloud/`                                      | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod               |
-| `tests/`                                      | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
+| Directory                                             | What                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/mahjong_lab/`                                    | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                             |
+| `archive/v0/`                                         | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run          |
+| `src/mahjong_lab/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given |
+| `src/analysis/`                                       | offline probes of trained policies, and evaluation summaries                                     |
+| `src/vlabench/`                                       | evaluating LeRobot checkpoints on VLABench                                                       |
+| `experiments/`                                        | experiment records: setup, results, cost and what went wrong; drafts not yet run in `todo/`      |
+| `assets/`                                             | the arm, tiles, trays, rack and scenes as USD and STL                                            |
+| `scripts/`                                            | asset builds, real-arm calibration and rollout, training wrappers                                |
+| `cloud/`                                              | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod               |
+| `tests/`                                              | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
 
 The Isaac Lab images and the Isaac Lab task on RunPod that the courses share
 stay outside, in [`../docker`](../docker) and [`../skypilot/isaac`](../skypilot/isaac).

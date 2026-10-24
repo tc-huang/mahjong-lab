@@ -47,7 +47,7 @@ if only is None or "accept" in only:
     print("[validate] accept", flush=True)
     with open(out / "accept.log", "w") as log:
         rc = subprocess.run(
-            [sys.executable, "-m", "env.mahjong.tools.run_tray",
+            [sys.executable, "-m", "mahjong_lab.tools.run_tray",
              "--physics", "isaacsim_physx", "--device", "cuda:0",
              "--faces", faces, "--envs", "16", "--episodes", "4",
              "--start-offset-deg", "5", "--detour", "--vary",

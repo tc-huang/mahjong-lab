@@ -55,7 +55,7 @@ collider 網格、停用的 SO-101 固定夾爪和 Menagerie 的相機支架都�
 | max_velocity       | 4.9398 rad/s     | 只在 `customData["servo"]`   | max_velocity                                                           |
 | command_delay      | 0.0041 s         | 只在 `customData["servo"]`   | command_delay                                                          |
 
-kt、R、error_gain_ratio 等是 m1 的擬合值，放在 build script 的 `BAM_M1`；error_gain 0.166 和 max_pwm 0.97 是同一個 commit 裡 `bam/feetech/actuator.py` 的 `STS3215Actuator` 常數。`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/env/mahjong/assets/so101.py` 從手臂的 USD 讀出同一組數值，設定 Isaac Lab 的 PD drive。
+kt、R、error_gain_ratio 等是 m1 的擬合值，放在 build script 的 `BAM_M1`；error_gain 0.166 和 max_pwm 0.97 是同一個 commit 裡 `bam/feetech/actuator.py` 的 `STS3215Actuator` 常數。`newton:damping` 依照轉換器的寫法，填入以「度」為單位的 damping；其他 `newton:` 關節屬性則填入和 `mjc:` 相同的數值。`src/mahjong_lab/assets/so101.py` 從手臂的 USD 讀出同一組數值，設定 Isaac Lab 的 PD drive。
 
 ### 把 m1 對應到 MuJoCo
 
@@ -70,7 +70,7 @@ torque = kt × (12 V × duty − kt × q̇) / R
 
 BAM 自己在 `ca3b3a3` 的 `python -m bam.to_mujoco --kp 16 --vin 12` 會給出 kp 16.94 和 forcerange 6.58，這支手臂之前用的就是這組。它的 `voltage_controlled_to_mujoco` 和上面的控制律有兩處不同：kp 多乘了 max_pwm（這是飽和上限，不是增益），又漏掉 `compute_control` 會乘上的 error_gain_ratio；forcerange 則沒有乘上 max_pwm。它的 damping、armature 和 frictionloss 是一致的。
 
-m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多 max_velocity 的速度移向指令目標，指令也要經過 command_delay 才會送達。v0 的 Newton 場景從 `customData["servo"]` 讀取這兩項並套用：速率限制在每個 substep 套用，延遲則四捨五入成整數個 substep，在 240 Hz 下是一個。v1 的 Isaac Lab drive 兩項都沒有模擬（`src/env/mahjong/assets/so101.py`）。m1 的 q_offset 是被擬合那顆伺服馬達的編碼器偏移，所以沒有採用。
+m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多 max_velocity 的速度移向指令目標，指令也要經過 command_delay 才會送達。v0 的 Newton 場景從 `customData["servo"]` 讀取這兩項並套用：速率限制在每個 substep 套用，延遲則四捨五入成整數個 substep，在 240 Hz 下是一個。v1 的 Isaac Lab drive 兩項都沒有模擬（`src/mahjong_lab/assets/so101.py`）。m1 的 q_offset 是被擬合那顆伺服馬達的編碼器偏移，所以沒有採用。
 
 ### 為什麼選這組
 
@@ -102,7 +102,7 @@ m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多
 
 2026-10-03 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 v0 的 Newton 場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
 
-scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：v0 的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 v0 headless 場景檢查的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕。v1 的 scripted policy 用的是它的後繼 `src/env/mahjong/scripted/feedforward.py`，加上規劃動作的逆動力學，在 Newton 上還會依每個關節上次移動的方向補上摩擦。
+scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：v0 的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 v0 headless 場景檢查的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕。v1 的 scripted policy 用的是它的後繼 `src/mahjong_lab/scripted/feedforward.py`，加上規劃動作的逆動力學，在 Newton 上還會依每個關節上次移動的方向補上摩擦。
 
 作為對照，Menagerie 的 kp 998.22 直接以姿勢本身作為目標，就能把零點姿勢維持在 0.33 mm 以內，這是 P 16 的 STS3215 做不到的（2026-10-01 以 `so101.usda` 的質量量測）。
 
@@ -132,7 +132,7 @@ scripted policy 先規劃想要到達的關節位置，再送出補償這段差�
 
 對任務的影響，Newton benchmark，每個任務 20 回合、seed 0，使用[質量](#質量)一節的慣量、關閉 midphase，並讓夾爪、托盤和牌架使用 [PLA 摩擦](#夾爪摩擦)：ReachSingle、ReachFixed、ReachRandom、TrayRound 和 TrayRect 維持 20/20；Stand 降到 15/20、RackOne 降到 3/20、RackTwo 降到 0/20。這三項修改之前，同樣的範圍是 15/20、3/20 和 0/20，而用 `so101.usda` 的範圍時三者都是 20/20。這幾個 scripted policy 立起牌時，會把手腕轉得很多、手肘彎過 85°：只要 `elbow_flex` 改回 ±96.8° 或 `wrist_roll` 改回 ±157.2° 其中一個，三者就都回到 20/20，所以是兩者同時收窄造成的（這是三項修改之前量的）。失敗訊息是 "no quarter turn brings the grasp within reach" 或 "the tile keeps toppling once stood up"。之前錄的回合在這些地方會超出新範圍：`dataset/sim_raw/pick_place` 的 Newton 回合 `wrist_roll` 到 −153°，`dataset/sim_raw/sequence` 的 `elbow_flex` 到 96.8°、`wrist_roll` 到 157°；ReachSingle 的 pilot 則都在範圍內。
 
-v0 牌架任務共用的立牌動作（v1 的 `src/env/mahjong/scripted/stand_policy.py` 改寫自它）現在已在這些範圍內完成：放開牌後，gripper 不再往手臂方向退出（那會讓 `elbow_flex` 超過 85° 並把牌撞倒），並且先轉到零點姿勢再去預備姿勢，手指就不會往下掃倒立著的牌。2026-10-03 修改後，每個任務（含 Pick、Sequence）在 seed 0 都是 20/20；seed 1 除了 RackTwo 29/30，其餘都是 30/30，那次失敗是牌架旁的一張牌兩次都沒夾到。
+v0 牌架任務共用的立牌動作（v1 的 `src/mahjong_lab/scripted/stand_policy.py` 改寫自它）現在已在這些範圍內完成：放開牌後，gripper 不再往手臂方向退出（那會讓 `elbow_flex` 超過 85° 並把牌撞倒），並且先轉到零點姿勢再去預備姿勢，手指就不會往下掃倒立著的牌。2026-10-03 修改後，每個任務（含 Pick、Sequence）在 seed 0 都是 20/20；seed 1 除了 RackTwo 29/30，其餘都是 30/30，那次失敗是牌架旁的一張牌兩次都沒夾到。
 
 ## 夾爪摩擦
 

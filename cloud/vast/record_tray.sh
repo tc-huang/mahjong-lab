@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
-# tray policy's PhysX acceptance, then src/env/mahjong/tools/record.py with
+# tray policy's PhysX acceptance, then src/mahjong_lab/tools/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
 # and cloud/vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
@@ -54,7 +54,7 @@ if [[ " ${CMD} " == *" --cam-"* ]]; then
 fi
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
-  "${PY}" -m env.mahjong.tools.run_tray --faces twos --envs 16 --episodes 8 \
+  "${PY}" -m mahjong_lab.tools.run_tray --faces twos --envs 16 --episodes 8 \
     --start-offset-deg 5 "${mode[@]}" --physics isaacsim_physx --device cuda:0 \
     2>&1 | quiet | tee ~/acceptance.log
   ended="$(grep -a '^ended:' ~/acceptance.log | tail -1)"
@@ -87,7 +87,7 @@ fi
 echo "[rec] record $(date -u +%T)"
 # CMD is left unquoted on purpose so it splits into flags.
 # shellcheck disable=SC2086
-"${PY}" -m env.mahjong.tools.record ${CMD} --physics isaacsim_physx \
+"${PY}" -m mahjong_lab.tools.record ${CMD} --physics isaacsim_physx \
   --device cuda:0 2>&1 | quiet
 rc="${PIPESTATUS[0]}"
 echo "[rec] record exited ${rc} $(date -u +%T)"

@@ -69,7 +69,7 @@ attributes, but not its masses.
   [Models available](docs/models_and_sources.md#models-available) converts either to USD.
 - **The scene follows NVIDIA's SO-101 workshop.** The light box is modeled
   on [Sim-to-Real-SO-101-Workshop](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop)'s
-  scene; see [the v1 scene](../../../src/env/mahjong/docs/reach.md#scene).
+  scene; see [the v1 scene](../../../src/mahjong_lab/docs/reach.md#scene).
 - **It matches LeRobot's interface.** LeRobot 0.6.1 drives the SO-100 and
   the SO-101 with one `SOFollower` class, whose motors are `shoulder_pan` …
   `gripper`, and with `use_degrees` puts 0 degrees at the middle of each
@@ -124,7 +124,7 @@ joint ranges.
   environment and fixes the root itself (`fix_root_link`). The colliders'
   physics materials, also under `/so101/Physics`, stay, so both simulators
   get the same friction.
-  `src/env/mahjong/assets/so101.py` spawns it with
+  `src/mahjong_lab/assets/so101.py` spawns it with
   `variants={"simulator": "isaaclab"}`. Why: one arm file for both
   simulators, with what differs between them in plain sight.
 - **The jaws' friction**, static 0.25 and dynamic 0.2 in place of 1.0, with

@@ -1,6 +1,6 @@
 """Ask whether pi0.5's vision encoder tells the mahjong faces apart in front_cam.
 
-Reads the frames env.mahjong.tools.capture_faces wrote, has a pi0.5
+Reads the frames mahjong_lab.tools.capture_faces wrote, has a pi0.5
 checkpoint's vision encoder embed them as pi0.5 does (resized with padding to
 224 x 224, in [-1, 1]), and samples its 16 x 16 grid of image tokens at each
 tile's face center. A linear classifier then learns the 42 faces from those
@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from lerobot.policies.common.vla_utils import resize_with_pad_torch
 from lerobot.policies.pi05.modeling_pi05 import PI05Policy
 
-from env.mahjong.faces import faces
+from mahjong_lab.faces import faces
 
 SIZE = 224
 

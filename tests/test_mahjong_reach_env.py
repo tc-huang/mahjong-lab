@@ -8,13 +8,13 @@ pytest.importorskip("isaaclab_newton")
 import numpy as np
 import torch
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import index
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.tasks.common.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import make_env
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import index
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.reach.instruction import instruction
+from mahjong_lab.tasks.reach.spec import ReachSpec
+from mahjong_lab.tools.runtime import make_env
 
 NUM_TILES = 5
 NUM_ENVS = 2

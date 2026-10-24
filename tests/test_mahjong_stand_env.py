@@ -9,12 +9,12 @@ pytest.importorskip("isaaclab_newton")
 import numpy as np
 import torch
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.common.sampling import episode_rng
-from env.mahjong.tasks.stand.instruction import instruction
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.stand.instruction import instruction
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tools.runtime import task_cfg
 
 TASK = "Mahjong-Stand7TwosFaces-SO101-v1"
 NUM_ENVS = 2

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from env.mahjong.faces import MANIFEST, face, faces, index
+from mahjong_lab.faces import MANIFEST, face, faces, index
 
 
 def test_the_set_has_42_faces_and_144_tiles():

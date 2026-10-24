@@ -7,13 +7,13 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.tray_policy import TrayPolicy
-from env.mahjong.tasks.common.sampling import episode_rng
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.tray_policy import TrayPolicy
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 STILL = 10
 LAYOUT = read_layout()

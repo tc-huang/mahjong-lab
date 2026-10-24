@@ -11,15 +11,15 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN, PICK_HOVER
-from env.mahjong.scripted.kinematics import IK_TOLERANCE, ROTATION_TOLERANCE
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.tray_policy import POCKET_RELEASE, TrayPolicy
-from env.mahjong.tasks.common.sampling import episode_rng
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN, PICK_HOVER
+from mahjong_lab.scripted.kinematics import IK_TOLERANCE, ROTATION_TOLERANCE
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.tray_policy import POCKET_RELEASE, TrayPolicy
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 EPISODES = 8
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
@@ -192,7 +192,7 @@ def test_every_episode_is_pushed_off_its_pick_hover_and_held_there(pushed):
 
 
 def test_pushes_stay_within_their_ranges_and_never_go_lower(pushed):
-    from env.mahjong.scripted.tray_policy import PICK_PUSHES, PLACE_PUSHES
+    from mahjong_lab.scripted.tray_policy import PICK_PUSHES, PLACE_PUSHES
 
     policy, plans = pushed
     for plan in plans:
@@ -279,7 +279,7 @@ def test_detours_change_only_the_way_to_each_descent(planned, detoured):
 
 
 def test_a_detour_goes_off_the_hover_within_a_pushs_ranges(planned, detoured):
-    from env.mahjong.scripted.tray_policy import PICK_PUSHES
+    from mahjong_lab.scripted.tray_policy import PICK_PUSHES
 
     policy, plans = planned
     _, detoured_plans = detoured

@@ -66,7 +66,7 @@ USD 使用公尺，`metersPerUnit = 1`，Z 軸朝上。模型原點位於幾何�
 | 托盤與牌架     | 0.25 / 0.2      | `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，由 `bind_pla_physics` 綁定，並和夾爪一樣設 MuJoCo `priority` 1 與 PhysX 的 `min` 合併方式；少了這兩項，牌自己較大的摩擦就會勝出 |
 | 泡棉墊與燈箱   | 無              | 模擬器的預設值                                                                                                                                                                       |
 
-v1 的場景把這些全部拿掉：`scripts/mahjong/scene/` 寫出手臂、牌和托盤時都不帶它們的材質，因為沒有一個是量測值，所以那裡的每個接觸都用模擬器的預設值，PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 μ = 1.0（`src/env/mahjong/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。最先要量的是泡棉墊，用 [experiments/todo/friction](../../../experiments/todo/friction/README_zh_hant.md) 斜面測試的組合 B，不需要列印道具。
+v1 的場景把這些全部拿掉：`scripts/mahjong/scene/` 寫出手臂、牌和托盤時都不帶它們的材質，因為沒有一個是量測值，所以那裡的每個接觸都用模擬器的預設值，PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 μ = 1.0（`src/mahjong_lab/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。最先要量的是泡棉墊，用 [experiments/todo/friction](../../../experiments/todo/friction/README_zh_hant.md) 斜面測試的組合 B，不需要列印道具。
 
 ## Isaac Lab 載入
 
@@ -99,7 +99,7 @@ scripts/mahjong/view_tiles.sh
 
 開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-tile-view`。
 
-這個 viewer（`src/env/mahjong/tools/tile_viewer.py`）另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
+這個 viewer（`src/mahjong_lab/tools/tile_viewer.py`）另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
 
 已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14 與映像自己的套件，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
 

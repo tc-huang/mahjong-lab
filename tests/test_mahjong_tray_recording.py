@@ -15,16 +15,16 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import faces, index
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.recording import describe_files, record_tray_plans, recorder_cfg
-from env.mahjong.scripted.grasp import TILTS
-from env.mahjong.tasks.common.sampling import episode_rng
-from env.mahjong.tasks.tray.instruction import instruction
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import faces, index
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.recording import describe_files, record_tray_plans, recorder_cfg
+from mahjong_lab.scripted.grasp import TILTS
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.instruction import instruction
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
+from mahjong_lab.tools.runtime import task_cfg
 
 TASK = "Mahjong-Tray7TwosFaces-SO101-v1"
 SEED = 5
@@ -36,7 +36,7 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.scripted.tray_bridge import make_policy, rollout
+    from mahjong_lab.scripted.tray_bridge import make_policy, rollout
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
     cfg = task_cfg(TASK, num_envs=1, physics=physics, device=device, seed=SEED)

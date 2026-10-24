@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 from shapely.geometry import Polygon
 
-from env.mahjong.faces import face
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.tasks.common.sampling import Sampler, corners, episode_rng
-from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
-from env.mahjong.tasks.reach.spec import ReachSpec, reach_spec
+from mahjong_lab.faces import face
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.tasks.common.sampling import Sampler, corners, episode_rng
+from mahjong_lab.tasks.common.spec import FACE_SETS, MAX_TILES
+from mahjong_lab.tasks.reach.spec import ReachSpec, reach_spec
 
 SEEDS = range(200)
 

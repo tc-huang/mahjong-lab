@@ -1,6 +1,6 @@
 # v1 Tray7TwosFaces：pi0.5 在修正示範（detour）上接著訓練（2026-10-13，模型和資料集遺失；Multi-Task DiT 0/14）
 
-接續 [pi0.5 DART 接著訓練](v1_pi05_tray07_twos_dart_zh_hant.md)：推動示範讓模型學會停在牌上方，原因整理成 R1 到 R4（[推動資料的檢討](v1_pi05_tray07_twos_dart_zh_hant.md#推動資料的檢討)）。這一輪改用不推動的修正示範（`--detour`，[設計](../../src/env/mahjong/docs/tray_zh_hant.md#托盤的修正示範detour)）重錄 1,000 回合，從 30K 接著訓練 5K 步，再用同樣 28 個擺法評估。
+接續 [pi0.5 DART 接著訓練](v1_pi05_tray07_twos_dart_zh_hant.md)：推動示範讓模型學會停在牌上方，原因整理成 R1 到 R4（[推動資料的檢討](v1_pi05_tray07_twos_dart_zh_hant.md#推動資料的檢討)）。這一輪改用不推動的修正示範（`--detour`，[設計](../../src/mahjong_lab/docs/tray_zh_hant.md#托盤的修正示範detour)）重錄 1,000 回合，從 30K 接著訓練 5K 步，再用同樣 28 個擺法評估。
 
 **後續：** 2026-10-14 重錄同樣的 1,000 回合並從 base 訓練，15K 成功 10/84，見 [detour 從 base 訓練](v1_pi05_tray07_twos_detour_base_zh_hant.md)。
 

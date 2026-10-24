@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.entry-points."isaaclab.tasks"]
-mahjong = "env.mahjong.tasks"
+mahjong = "mahjong_lab.tasks"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13"]
@@ -42,14 +42,14 @@ explicit = true
 torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 
-# The build names env, the package Isaac Lab finds the tasks in through the
-# entry point, and a wheel would hold env alone. No environment here uses a
-# wheel, though: uv sync and the local Isaac Lab image's uv pip install -e
-# install editable, whose .pth puts all of src/ on the import path, and the
-# cloud Isaac Lab task sets PYTHONPATH to src/; so data, models, analysis and
-# vlabench import as well.
+# The build names mahjong_lab, the package Isaac Lab finds the tasks in through
+# the entry point, and a wheel would hold mahjong_lab alone. No environment
+# here uses a wheel, though: uv sync and the local Isaac Lab image's uv pip
+# install -e install editable, whose .pth puts all of src/ on the import path,
+# and the cloud Isaac Lab task sets PYTHONPATH to src/; so data, models,
+# analysis and vlabench import as well.
 [tool.uv.build-backend]
-module-name = "env"
+module-name = "mahjong_lab"
 module-root = "src"
 
 [tool.mypy]

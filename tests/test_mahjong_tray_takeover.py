@@ -7,17 +7,17 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.grasp import GRIPPER_CLOSED
-from env.mahjong.scripted.kinematics import IK_TOLERANCE
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.takeover import TakeoverPolicy
-from env.mahjong.scripted.trajectory import held_direction
-from env.mahjong.scripted.tray_policy import TrayPolicy
-from env.mahjong.tasks.common.sampling import episode_rng
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.scripted.grasp import GRIPPER_CLOSED
+from mahjong_lab.scripted.kinematics import IK_TOLERANCE
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.takeover import TakeoverPolicy
+from mahjong_lab.scripted.trajectory import held_direction
+from mahjong_lab.scripted.tray_policy import TrayPolicy
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 LAYOUT = read_layout()

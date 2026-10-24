@@ -1,11 +1,11 @@
 import numpy as np
 from shapely.geometry import Polygon
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.common.sampling import corners, episode_rng, rectangle
-from env.mahjong.tasks.stand.instruction import instruction
-from env.mahjong.tasks.stand.sampling import rooms, sampler, target_radius
-from env.mahjong.tasks.stand.spec import stand_spec
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.tasks.common.sampling import corners, episode_rng, rectangle
+from mahjong_lab.tasks.stand.instruction import instruction
+from mahjong_lab.tasks.stand.sampling import rooms, sampler, target_radius
+from mahjong_lab.tasks.stand.spec import stand_spec
 
 SEEDS = range(200)
 SPEC = stand_spec(7, "twos")

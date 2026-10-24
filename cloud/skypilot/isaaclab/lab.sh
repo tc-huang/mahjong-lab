@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Develop the mahjong Isaac Lab tasks (src/env/mahjong) on RunPod via SkyPilot.
+# Develop the mahjong Isaac Lab tasks (src/mahjong_lab) on RunPod via SkyPilot.
 # Run from the repository root. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
@@ -13,7 +13,7 @@
 #   cloud/skypilot/isaaclab/lab.sh push <local dir> <remote dir>
 #   cloud/skypilot/isaaclab/lab.sh down
 #
-# e.g. cloud/skypilot/isaaclab/lab.sh run -m env.mahjong.tools.run_scripted \
+# e.g. cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.run_scripted \
 #        --envs 4 --physics isaacsim_physx --device cuda:0
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;

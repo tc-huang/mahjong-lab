@@ -12,7 +12,7 @@
 - tiles/<face>.usda: one rigid tile per face of the set.
 - tray.usda: v0's rectangular pocket tray, which only the tray task
   spawns, so the reach tasks' scene stays as it was.
-- layout.json: where everything is, read by src/env/mahjong. Isaac Lab
+- layout.json: where everything is, read by src/mahjong_lab. Isaac Lab
   builds its configs before it starts, so they cannot read the USD.
 
 Usage:

@@ -4,11 +4,11 @@ import importlib.util
 import gymnasium as gym
 import pytest
 
-import env.mahjong.tasks  # noqa: F401
-from env.mahjong.tasks.common.spec import FACE_SETS, MAX_TILES
-from env.mahjong.tasks.reach.config.so101 import task_id
-from env.mahjong.tasks.stand.config.so101 import TASK_IDS as STAND_TASK_IDS
-from env.mahjong.tasks.tray.config.so101 import TASK_IDS as TRAY_TASK_IDS
+import mahjong_lab.tasks  # noqa: F401
+from mahjong_lab.tasks.common.spec import FACE_SETS, MAX_TILES
+from mahjong_lab.tasks.reach.config.so101 import task_id
+from mahjong_lab.tasks.stand.config.so101 import TASK_IDS as STAND_TASK_IDS
+from mahjong_lab.tasks.tray.config.so101 import TASK_IDS as TRAY_TASK_IDS
 
 NUM_TILES = range(1, MAX_TILES + 1)
 
@@ -16,7 +16,7 @@ NUM_TILES = range(1, MAX_TILES + 1)
 def test_isaac_lab_finds_the_tasks_through_the_entry_point():
     points = importlib.metadata.entry_points(group="isaaclab.tasks")
 
-    assert [p.value for p in points if p.name == "mahjong"] == ["env.mahjong.tasks"]
+    assert [p.value for p in points if p.name == "mahjong"] == ["mahjong_lab.tasks"]
 
 
 @pytest.mark.parametrize("num_tiles", NUM_TILES)
@@ -55,7 +55,7 @@ def test_each_face_set_has_a_task_of_one_tile_per_face(faces):
 
 
 def test_the_tray_task_of_the_twos_set_is_registered():
-    from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
+    from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 
     spec = gym.spec(tray_task_id(7, "twos"))
     module, name = spec.kwargs["env_cfg_entry_point"].split(":")
@@ -80,7 +80,7 @@ def test_the_tray_task_spawns_the_tray_and_ends_as_the_tray_task():
 
 
 def test_the_stand_task_of_the_twos_set_is_registered():
-    from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
+    from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
 
     spec = gym.spec(stand_task_id(7, "twos"))
     module, name = spec.kwargs["env_cfg_entry_point"].split(":")

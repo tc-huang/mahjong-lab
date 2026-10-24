@@ -150,7 +150,7 @@ HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
 
 | Task                | 執行內容                                                            | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                       |
 | ------------------- | ------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
-| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的麻將任務 | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/env/mahjong](../../src/env/mahjong/README_zh_hant.md) |
+| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的麻將任務 | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
 
 `isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
 

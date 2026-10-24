@@ -39,7 +39,7 @@ instead of sliding in: success reflects where the policy let go.
 in place; `tray_kinematic.usda` makes it a kinematic body for an env that
 moves it per episode. Where it sits, what counts as placed and why tiles
 sink on MuJoCo-Warp are in the
-[tray task](../../../src/env/mahjong/docs/tray.md#the-tray).
+[tray task](../../../src/mahjong_lab/docs/tray.md#the-tray).
 
 The trays are static props, not rigid bodies, since v0's Newton loader
 (`UsdPhysics.LoadUsdPhysicsFromRange` in USD 25.05) segfaulted

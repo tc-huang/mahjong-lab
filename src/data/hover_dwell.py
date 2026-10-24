@@ -1,7 +1,7 @@
 """List the training anchors where a perturbed tray demonstration waits at a
 hover before its descent, for lerobot-train to leave out.
 
-The tray pushes (src/env/mahjong/scripted/perturbation.py) hold the arm's
+The tray pushes (src/mahjong_lab/scripted/perturbation.py) hold the arm's
 action at the hover before the pick's and the place's descent while the arm
 is pushed off and comes back, 1 to 4 s; unpushed, the arm goes on down as it
 arrives. How long it waits shows neither in the frame nor in the state, so a

@@ -2,7 +2,7 @@
 
 When it was written, the reach tasks succeeded only once every joint turned
 at most 0.046 rad/s, one encoder count per control step, for 30 steps
-running; they have since dropped the speed (src/env/mahjong/tasks/README.md),
+running; they have since dropped the speed (src/mahjong_lab/tasks/README.md),
 and the hold threshold here is still that one. This
 feeds a checkpoint each frame of some of a dataset's episodes in order, as
 lerobot-eval does, resetting it per episode, and compares its actions with

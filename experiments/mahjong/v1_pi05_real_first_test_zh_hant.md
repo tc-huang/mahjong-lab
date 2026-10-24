@@ -294,7 +294,7 @@
 τ = kp · (q_goal − q) − b · q̇
 ```
 
-kp 約 18.2 N·m/rad，b 約 1.26 N·m·s/rad。出力和「離目標多遠」成正比，停在目標上就不出力。推導和量測見[重力下垂](../../src/env/mahjong/docs/scripted_policy_zh_hant.md#重力下垂)。
+kp 約 18.2 N·m/rad，b 約 1.26 N·m·s/rad。出力和「離目標多遠」成正比，停在目標上就不出力。推導和量測見[重力下垂](../../src/mahjong_lab/docs/scripted_policy_zh_hant.md#重力下垂)。
 
 **「實際減指令」的三個來源。**
 

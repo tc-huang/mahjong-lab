@@ -1,4 +1,4 @@
-"""Run in Isaac Lab's environment, which env.mahjong.tools.record imports:
+"""Run in Isaac Lab's environment, which mahjong_lab.tools.record imports:
 which chunks a dataset still needs, and that a recorded chunk's file is
 closed for the conversion, on pytest's --physics and --device."""
 
@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from env.mahjong.tools.record import Chunk, chunks, record
+from mahjong_lab.tools.record import Chunk, chunks, record
 
 
 def test_another_process_can_open_a_recorded_chunk(physics, device, tmp_path):

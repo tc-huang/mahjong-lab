@@ -1,6 +1,6 @@
 # v1 Tray1RedFaces：ACT 在單張紅中的夾放資料上訓練（2026-10-12）
 
-托盤 task（[env README](../../src/env/mahjong/docs/tray_zh_hant.md)）的第一個學習 policy。墊子上只有一張紅中，指令固定，policy 不必認牌，只要學會夾起來放進托盤。同時期的 pi0.5 見 [v1_pi05_tray07_twos_zh_hant.md](v1_pi05_tray07_twos_zh_hant.md)。
+托盤 task（[env README](../../src/mahjong_lab/docs/tray_zh_hant.md)）的第一個學習 policy。墊子上只有一張紅中，指令固定，policy 不必認牌，只要學會夾起來放進托盤。同時期的 pi0.5 見 [v1_pi05_tray07_twos_zh_hant.md](v1_pi05_tray07_twos_zh_hant.md)。
 
 ## 結論
 

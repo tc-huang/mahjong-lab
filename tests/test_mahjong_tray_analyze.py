@@ -1,4 +1,4 @@
-from env.mahjong.tools.analyze_tray import band, stage
+from mahjong_lab.tools.analyze_tray import band, stage
 
 
 def row(**kw):

@@ -8,9 +8,9 @@ pytest.importorskip("isaaclab")
 
 from isaaclab_tasks.utils.hydra import resolve_presets
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.assets.so101 import SO101_CFG
-from env.mahjong.layout import read_layout
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.assets.so101 import SO101_CFG
+from mahjong_lab.layout import read_layout
 
 
 def test_it_spawns_v1s_arm_wrapper():

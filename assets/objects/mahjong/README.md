@@ -149,7 +149,7 @@ another combine mode. The assets carry these:
 v1's scene drops all of them: `scripts/mahjong/scene/` writes the arm, the
 tiles and the tray without their materials, since none was measured, so
 every contact there takes the simulator's default, 0.5 in PhysX and μ = 1.0
-in Newton's MuJoCo-Warp (`src/env/mahjong/docs/design.md`, "Friction of
+in Newton's MuJoCo-Warp (`src/mahjong_lab/docs/design.md`, "Friction of
 tiles and jaws"). The two disagree and neither has a basis. The pad is the
 contact to measure first, with pair B of the tilt test in
 [experiments/todo/friction](../../../experiments/todo/friction/README.md), which needs
@@ -197,7 +197,7 @@ itself 15 minutes after it starts. It is limited to 2 CPUs / 4 GB RAM and
 mounts the project read-only. To stop it early, run
 `docker stop mahjong-tile-view`.
 
-The viewer, `src/env/mahjong/tools/tile_viewer.py`, also offers
+The viewer, `src/mahjong_lab/tools/tile_viewer.py`, also offers
 `--layout single|catalog|full` and `--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
 is not Isaac Lab task training. The Viser texture materials are explicitly set
 to non-metallic with a white multiplier, and each tile's roughness texture is

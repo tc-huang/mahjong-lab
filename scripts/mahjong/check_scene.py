@@ -111,7 +111,7 @@ def check_layout() -> None:
     reach = json.loads((OUT_DIR / "reach.json").read_text())
     assert reach["tip_in_gripper_m"] == layout["fixed_jaw_tip_in_gripper_m"], (
         "reach.json was measured with another tip; rerun "
-        "env.mahjong.tools.check_reach --write"
+        "mahjong_lab.tools.check_reach --write"
     )
     pan_x, pan_y = layout["pan_axis_xy_m"]
     center_x, center_y = layout["pad"]["center_xy_m"]

@@ -3,7 +3,7 @@
 English | [繁體中文](README_zh_hant.md)
 
 v0, the first light box environment (2026-10-01 to 10-05), archived on
-2026-10-22. [v1](../../src/env/mahjong/README.md) replaces it. The files are
+2026-10-22. [v1](../../src/mahjong_lab/README.md) replaces it. The files are
 kept as they were, so the record stays whole; nothing here runs from `main`.
 
 ## Layout

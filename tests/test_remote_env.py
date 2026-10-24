@@ -6,9 +6,9 @@ import gymnasium as gym
 import numpy as np
 import pytest
 
-from env.remote import protocol
-from env.remote.client import RemoteEnvError, RemoteVectorEnv
-from env.remote.server import EnvServer
+from mahjong_lab.remote import protocol
+from mahjong_lab.remote.client import RemoteEnvError, RemoteVectorEnv
+from mahjong_lab.remote.server import EnvServer
 
 NUM_ENVS = 2
 
@@ -196,7 +196,9 @@ def test_report_every_prints_the_stages(remote, capsys):
 
 def test_report_leaves_out_the_time_between_episodes(remote, capsys, monkeypatch):
     clock = iter(float(t) for t in range(1000))
-    monkeypatch.setattr("env.remote.client.time.perf_counter", lambda: next(clock))
+    monkeypatch.setattr(
+        "mahjong_lab.remote.client.time.perf_counter", lambda: next(clock)
+    )
     remote.report_every = 2
     remote.reset(seed=0)
     remote.step(np.zeros((NUM_ENVS, 2), np.float32))

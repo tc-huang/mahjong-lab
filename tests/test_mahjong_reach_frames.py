@@ -9,7 +9,7 @@ pytest.importorskip("isaaclab_newton")
 import numpy as np
 import torch
 
-from env.mahjong.tools.runtime import reach_cfg
+from mahjong_lab.tools.runtime import reach_cfg
 
 STILL = 5.0
 """The most two front_cam frames of a held arm differ, as the mean absolute

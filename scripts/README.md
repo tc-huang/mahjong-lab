@@ -9,7 +9,7 @@ interpreters. Two import from `src/`:
   project's own environment, through `train_lerobot.sh`, so it may use
   anything that installs.
 - `real/rollout_sim_lens.py` imports `models.split_camera`,
-  `data.lerobot_format` and `env.mahjong.assets` under its own PEP 723
+  `data.lerobot_format` and `mahjong_lab.assets` under its own PEP 723
   header, so those modules must keep to what the header installs.
   `tests/test_script_pins.py` checks that the packages it and
   `pyproject.toml` both pin are at one version.
@@ -75,7 +75,7 @@ other scripts are its steps.
 
 ## Mahjong environment v1: `mahjong/`
 
-Guide: [src/env/mahjong](../src/env/mahjong/README.md).
+Guide: [src/mahjong_lab](../src/mahjong_lab/README.md).
 
 | Script           | Runs on  | Does                                                                                                  |
 | ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |

@@ -4,7 +4,7 @@ out in time."""
 import numpy as np
 import pytest
 
-from env.mahjong.scripted.perturbation import (
+from mahjong_lab.scripted.perturbation import (
     ACROSS_MAX_M,
     CLEARANCE_M,
     LIFT_M,
@@ -16,7 +16,7 @@ from env.mahjong.scripted.perturbation import (
     tangents,
     timeline,
 )
-from env.mahjong.scripted.trajectory import steps_for
+from mahjong_lab.scripted.trajectory import steps_for
 
 UP = np.array([0.0, 0.0, 1.0])
 HZ = 30

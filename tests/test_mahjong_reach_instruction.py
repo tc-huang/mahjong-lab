@@ -1,6 +1,6 @@
 import pytest
 
-from env.mahjong.tasks.reach.instruction import instruction
+from mahjong_lab.tasks.reach.instruction import instruction
 
 
 @pytest.mark.parametrize(

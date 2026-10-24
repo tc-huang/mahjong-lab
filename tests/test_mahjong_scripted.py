@@ -10,12 +10,12 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_layout
-from env.mahjong.scripted.bridge import joint_positions, make_policy
-from env.mahjong.scripted.rollout import rollout
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import make_env, outcome
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_layout
+from mahjong_lab.scripted.bridge import joint_positions, make_policy
+from mahjong_lab.scripted.rollout import rollout
+from mahjong_lab.tasks.reach.spec import ReachSpec
+from mahjong_lab.tools.runtime import make_env, outcome
 
 NUM_TILES = 3
 NUM_ENVS = 2

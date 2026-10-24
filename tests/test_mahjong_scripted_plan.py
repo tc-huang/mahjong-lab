@@ -8,12 +8,12 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
-from env.mahjong.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
-from env.mahjong.tasks.common.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import ReachSpec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
+from mahjong_lab.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.reach.spec import ReachSpec
 
 EPISODES = 8
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
