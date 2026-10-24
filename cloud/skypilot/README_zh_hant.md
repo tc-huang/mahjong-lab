@@ -148,9 +148,9 @@ HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
 
 這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../../../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
 
-| Task                | 執行內容                                                            | Image       | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                       |
-| ------------------- | ------------------------------------------------------------------- | ----------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
-| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `c9f9e22` 上跑這個 repository 的麻將任務 | `3.0.0-rc1` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
+| Task                | 執行內容                                                           | Image   | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                       |
+| ------------------- | ------------------------------------------------------------------ | ------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
+| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | `3.0.0` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
 
 `isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
 
@@ -160,7 +160,7 @@ v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot]
 
 ### Isaac Lab 叢集
 
-開機，安裝 `c9f9e22` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
+開機，安裝 `v3.0.0` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
 
 ```sh
 sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml

@@ -250,9 +250,9 @@ These run on a private copy of NVIDIA's Isaac Lab image, built from
 image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
 graphics libraries.
 
-| Task                | Runs                                                                     | Image       | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                              |
-| ------------------- | ------------------------------------------------------------------------ | ----------- | ---------------------------------- | -------- | --------- | -------------------------- | -------------------------------------------------- |
-| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `c9f9e22`, through `lab.sh` | `3.0.0-rc1` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
+| Task                | Runs                                                                    | Image   | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                              |
+| ------------------- | ----------------------------------------------------------------------- | ------- | ---------------------------------- | -------- | --------- | -------------------------- | -------------------------------------------------- |
+| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | `3.0.0` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
 
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
 Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the
@@ -267,7 +267,7 @@ starts, as `skypilot/isaac/gui.sh` does for the shared task.
 
 ### The Isaac Lab cluster
 
-Start it, installing Isaac Lab and Isaac Sim at `c9f9e22`. `CMD=-V` makes
+Start it, installing Isaac Lab and Isaac Sim at `v3.0.0`. `CMD=-V` makes
 the launch only print the Python version instead of running `lab.yaml`'s
 default `CMD`:
 

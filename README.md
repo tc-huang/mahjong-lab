@@ -23,7 +23,7 @@ uv sync
 uv run pytest
 uv run assets/robots/so_follower/fetch_so_arm.py        # the arm's upstream files, not committed
 uv run assets/robots/so_follower/build_so_follower.py   # the arm's generated files the scene needs
-docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu
+docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 ```
 
 In Isaac Lab's environment, install only this project's `mahjong_lab` package, as
@@ -38,12 +38,12 @@ Cloud GPUs need the one-time setup in
 ### Why two environments
 
 LeRobot and Isaac Lab cannot be installed into the same Python environment:
-LeRobot pins `torch` and `numpy` below the versions Isaac Lab ships with.
+LeRobot pins `numpy` below the version Isaac Lab ships with.
 
-| Package | LeRobot 0.6.1 requires | Isaac Lab venv (`c9f9e22`) |
-| ------- | ---------------------- | -------------------------- |
-| `torch` | `>=2.7,<2.12.0`        | 2.12.0                     |
-| `numpy` | `>=2.0.0,<2.3.0`       | 2.5.1                      |
+| Package | LeRobot 0.6.1 requires | Isaac Lab venv (`v3.0.0`) |
+| ------- | ---------------------- | ------------------------- |
+| `torch` | `>=2.7,<2.12.0`        | 2.11.0                    |
+| `numpy` | `>=2.0.0,<2.3.0`       | 2.5.1                     |
 
 Installing LeRobot with `--no-deps` might run, but untested, so a wrong
 result could look like a policy that is just bad. The project therefore

@@ -10,12 +10,12 @@ copied and rewritten as listed under
 `test_mahjong_isolation.py` guarding it. Each stage is committed once it
 passes its checks.
 
-| Check environment                           | Used for                                                     |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| The uv environment                          | pytest of the pure logic                                     |
-| PEP 723 scripts (`usd-core`)                | building assets                                              |
-| Local Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab, Newton MuJoCo-Warp                                |
-| Cloud PhysX                                 | final acceptance only, as it is billed; check the cost first |
+| Check environment                          | Used for                                                     |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| The uv environment                         | pytest of the pure logic                                     |
+| PEP 723 scripts (`usd-core`)               | building assets                                              |
+| Local Docker `isaaclab3-newton-cpu:v3.0.0` | Isaac Lab, Newton MuJoCo-Warp                                |
+| Cloud PhysX                                | final acceptance only, as it is billed; check the cost first |
 
 | #    | Stage                                                                        | Files                                                                                                                                                                                                                                                                                           | Check                                                                                                                                                                                                                                                                               |
 | ---- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ compensation and motion planning rewritten; another commit removes v0.
 
 ### Acceptance results
 
-On 2026-10-07 in the local Docker image `isaaclab3-newton-cpu:c9f9e22`
+On 2026-10-07 in the local Docker image `isaaclab3-newton-cpu:v3.0.0`
 (aarch64, 10 cores), `physics=newton_mjwarp`, CPU.
 
 **`tools/smoke.py --envs 4`**: N from 1 to 17, 4 envs per N running one

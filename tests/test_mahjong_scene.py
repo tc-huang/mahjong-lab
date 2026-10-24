@@ -111,7 +111,7 @@ def drive_arm(settled: Settled, q: np.ndarray, steps: int = 3) -> None:
     ids = [robot.joint_names.index(j) for j in SO101_JOINTS]
     target = torch.tensor(q, dtype=torch.float32, device=settled.scene.device)
     robot.write_joint_position_to_sim_index(position=target, joint_ids=ids)
-    robot.set_joint_position_target_index(target=target, joint_ids=ids)
+    robot.actuators.target_command.set_position_index(value=target, joint_ids=ids)
     for _ in range(steps):
         settled.scene.write_data_to_sim()
         settled.sim.step(render=True)

@@ -100,7 +100,7 @@ m1 有兩個部分在 MuJoCo 裡沒有對應：韌體會把內部目標以最多
 
 ### 影響
 
-2026-10-03 在 `isaaclab3-newton-cpu:c9f9e22` image 裡，用 v0 的 Newton 場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
+2026-10-03 在 `isaaclab3-newton-cpu:v3.0.0` image 裡，用 v0 的 Newton 場景和[質量](#質量)一節的質量量測。Newton 的 MuJoCo 模型套用了上面所有的數值。以零點姿勢作為目標維持 2 秒後，`shoulder_lift` 下垂 1.77°、`elbow_flex` 1.45°、`wrist_flex` 0.32°，手臂各 body 最多移動 14.5 mm：伺服馬達沒有積分項，所以會停在目標前方，差距是負載除以 kp。在實體手臂上也一樣，目標並不是手臂最後停下的位置。
 
 scripted policy 先規劃想要到達的關節位置，再送出補償這段差距的目標，實體手臂上的 policy 也能這樣做：v0 的 `ServoFeedforward` 在每個目標上加上模型的重力扭矩，以及反電動勢 damping 乘以規劃速度，再除以 kp。加上它之後，手臂維持零點姿勢的誤差是 0.08 mm，低於 v0 headless 場景檢查的 2 mm 上限，跟隨移動目標的誤差約為每個關節 1°。它無法得知的是摩擦的方向（最多 0.2 N m 除以 kp，約每個關節 0.6°）以及接觸負載；policy 為這些留了餘裕。v1 的 scripted policy 用的是它的後繼 `src/mahjong_lab/scripted/feedforward.py`，加上規劃動作的逆動力學，在 Newton 上還會依每個關節上次移動的方向補上摩擦。
 

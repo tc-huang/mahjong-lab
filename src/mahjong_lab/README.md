@@ -54,7 +54,7 @@ Install this project into Isaac Lab's Python environment. Only the
 `mahjong_lab` package goes in, leaving Isaac Lab's dependencies alone; Isaac Lab's CLI finds
 the tasks through the `isaaclab.tasks` entry point. Without CUDA locally, use
 the image from [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README.md)
-(`docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu`),
+(`docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu`),
 with Isaac Lab in `/opt/IsaacLab`.
 
 ```bash
@@ -144,7 +144,7 @@ uv run assets/robots/so_follower/build_so_follower.py
 
 ```bash
 uv run pytest tests/test_mahjong_*.py
-docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:c9f9e22 -c '
+docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:v3.0.0 -c '
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python --no-deps -e /work
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python pytest
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'
@@ -163,7 +163,7 @@ process.
 | Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, and the [stand task](docs/stand.md); the rack later, on the same structure |
 | Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`) or Newton MuJoCo-Warp (`physics=newton_mjwarp`) as the physics engine                  |
 | Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                 |
-| Isaac Lab            | stays at develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                                                  |
+| Isaac Lab            | stays at `v3.0.0` (`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`)                                                                               |
 | Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N, see [Recording](docs/recording.md)                                                 |
 | Evaluation           | not yet, see [Open questions](docs/implementation.md#open-questions)                                                                         |
 | Domain randomization | not yet                                                                                                                                      |

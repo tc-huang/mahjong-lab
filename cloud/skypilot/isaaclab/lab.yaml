@@ -8,12 +8,12 @@
 #   bash cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.smoke --num-tiles 7 \
 #     --physics isaacsim_physx --device cuda:0
 resources:
-  # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 with the ENTRYPOINT
-  # cleared and USER root (docker/isaac-lab/Dockerfile.3.0.0-rc1), used for
+  # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0 with the ENTRYPOINT
+  # cleared and USER root (docker/isaac-lab/Dockerfile.3.0.0), used for
   # what the host needs to expose to it: NVIDIA_DRIVER_CAPABILITIES=all for
   # RTX, and Kit's system libraries. Its own Isaac Lab and Isaac Sim are not
   # used; setup installs the pinned ones below.
-  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0-rc1
+  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
   cpus: 4+
   memory: 24+
   disk_size: 150
@@ -42,10 +42,12 @@ envs:
   # Isaac Sim requires accepting the NVIDIA Isaac Sim Additional Software and
   # Materials License: --env ACCEPT_EULA=Y.
   ACCEPT_EULA: null
-  # Isaac Lab installs PyTorch for CUDA 13.0, and its install guide recommends
-  # this production driver for Isaac Sim 6.1 on Linux.
+  # Isaac Lab installs PyTorch for CUDA 13.0, and its install guide recommended
+  # this production driver for Isaac Sim 6.1 on Linux. Isaac Sim 6.2's
+  # requirements page lists 595.58.03 as the driver it was tested on.
   MIN_DRIVER: "580.95.05"
-  ISAACLAB_REF: c9f9e22c613c3646ba538352de46cbd170560770
+  # The v3.0.0 tag's commit.
+  ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
   # The arguments lab.sh run passes to python, from the repository root.
   CMD: -m mahjong_lab.tools.smoke --num-tiles 7 --physics isaacsim_physx --device cuda:0
 

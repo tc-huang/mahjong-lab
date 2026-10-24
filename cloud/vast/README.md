@@ -77,7 +77,7 @@ instance holds. Nothing secret goes to them:
   public base checkpoint. PaliGemma's tokenizer, gated, loads from the Hub
   cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
   over (5 MB).
-- `--image nvcr.io/nvidia/isaac-lab:3.0.0-rc1` runs
+- `--image nvcr.io/nvidia/isaac-lab:3.0.0` runs
   `cloud/skypilot/isaaclab/lab.yaml` on NVIDIA's public image instead of the
   private copy, which needs the registry token. vast.ai's SSH mode replaces
   the image's entrypoint and logs in as root, and with

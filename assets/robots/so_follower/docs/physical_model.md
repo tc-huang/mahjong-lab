@@ -183,7 +183,7 @@ offset of the fitted servo and is left out.
 
 ### Effect
 
-Measured on 2026-10-03 in the `isaaclab3-newton-cpu:c9f9e22` image, with
+Measured on 2026-10-03 in the `isaaclab3-newton-cpu:v3.0.0` image, with
 v0's Newton scene and the masses in
 [Masses](#masses). Newton's MuJoCo model gets every value above. With the
 zero pose as its goal for 2 s, `shoulder_lift` sags 1.77°, `elbow_flex`
