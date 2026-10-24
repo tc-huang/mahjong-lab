@@ -78,6 +78,7 @@ src/mahjong_lab/
       mdp/
         events.py                      # reset: lay_out's base, sample, place tiles, park the rest; offset_start
         state.py                       # what the terminations read: tiles on the pad, the laid target, gripper points
+        terminations.py                # OutcomeTerm: one judge per step, shared by a task's outcome terms
     reach/
       spec.py                          # pure: ReachSpec
       sampling.py                      # pure: common.sampling with no room kept

@@ -5,15 +5,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import torch
-from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCfg
+from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, laid_target, on_pad
+from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
 from mahjong_lab.tasks.tray.pose import moving_tray_poses
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tasks.tray.success import judge
+from mahjong_lab.tasks.tray.success import Verdict, judge
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -22,13 +23,11 @@ GRIPPER = "gripper"
 """The body the grasp point is on."""
 
 
-class tray_outcome(ManagerTermBase):
+class tray_outcome(OutcomeTerm):
     """One of judge's outcomes, given as params["outcome"]: "success",
-    "pushed" or "dropped". Each outcome's term keeps its own counts; judge
-    gives each the same inputs, so they agree."""
+    "pushed" or "dropped"."""
 
-    def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):
-        super().__init__(cfg, env)
+    def setup(self, env: ManagerBasedRLEnv) -> None:
         self.spec = tray_spec(env.cfg.num_tiles, env.cfg.faces)
         self.layout = read_layout()
         self.robot = SceneEntityCfg("robot", body_names=[GRIPPER])
@@ -43,13 +42,12 @@ class tray_outcome(ManagerTermBase):
         self.loose = torch.zeros(n, dtype=torch.long, device=env.device)
         self.lifted = torch.zeros(n, dtype=torch.bool, device=env.device)
 
-    def reset(self, env_ids=None):
-        ids = slice(None) if env_ids is None else env_ids
+    def clear(self, ids: torch.Tensor | slice) -> None:
         self.seated[ids] = 0
         self.loose[ids] = 0
         self.lifted[ids] = False
 
-    def __call__(self, env: ManagerBasedRLEnv, outcome: str) -> torch.Tensor:
+    def judge(self, env: ManagerBasedRLEnv) -> Verdict:
         robot = env.scene["robot"]
         origins = env.scene.env_origins
         grasp_point = body_points(env, self.robot, self.grasp[None])[:, 0] - origins
@@ -78,4 +76,4 @@ class tray_outcome(ManagerTermBase):
             verdict.loose_steps,
             verdict.lifted,
         )
-        return getattr(verdict, outcome)
+        return verdict
