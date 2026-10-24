@@ -223,12 +223,12 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
 (New York), 16 × 8 episodes, with `--detour --vary --start-still
 --start-offset-deg 5`:
 
-| Task                | PhysX                                                                       | Dataset                                                                                                                                                             |
-| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                          | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                          |
-| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)              | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600         |
-| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`) | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red) (public), 500 episodes, 323,684 frames, seeds from 700 |
-| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`) | not recorded yet                                                                                                                                                    |
+| Task                | PhysX                                                                                                                  | Dataset                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                                                                     | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                              |
+| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)                                                         | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600             |
+| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`)                                            | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red) (public), 500 episodes, 323,684 frames, seeds from 700     |
+| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`); 128/128 again on an RTX 4090 (2026-10-23) | [`tc-huang/mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos) (public), 1,000 episodes, 660,390 frames, seeds from 800 |
 
 - **The let-go threshold (`released_rad`) had to be worked out again for
   PhysX.** On a held tile the gripper reads 0.025 to 0.028 rad on PhysX
@@ -253,6 +253,18 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   planning on the CPU), about $4.1. GPU memory no longer limits it: a
   48 GB card takes more processes, as far as the CPUs (planning) and
   disk (about 30 GB of HDF5 a chunk) go.
+- **Recording StandRack takes CPU and memory, not GPU.** A chunk of 25
+  spends about 77 % of its time planning on the CPU, with the simulation
+  paused, so the GPU sits near 2 % between bursts. With `--parallel 2`
+  each process holds 34 to 40 GB of RAM: a host capped at 62.8 GB lost
+  one process and then the run (2026-10-24), and the 1,000 episodes were
+  recorded on a host with 183 GB. On a host showing more cores than its
+  CPU quota, OpenMP's idle threads ran the recording at a quarter of its
+  pace until `OMP_NUM_THREADS=4` (vast/README.md). Recorded in two
+  stretches: 200 episodes on an RTX 4090 in the Netherlands
+  (2026-10-23), then 800 on an RTX 4090 in Japan at about 120 an hour,
+  planning 680 to 850 s and stepping 210 to 255 s a chunk (2026-10-24,
+  about $4.9). pi0.5 20K on it: [v1_pi05_standrack07_twos](../../../../experiments/mahjong/v1_pi05_standrack07_twos_zh_hant.md).
 - **StandRack waited on the stand task working on PhysX**: see the side
   step in [the stand acceptance results](stand.md#stand-acceptance-results).
 
