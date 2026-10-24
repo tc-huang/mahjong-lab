@@ -3,7 +3,7 @@
 # A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
 # tray policy's PhysX acceptance, then src/mahjong_lab/tools/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
-# and cloud/vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
+# and src/data/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
 # does not live only on the instance. Exits 3 if the acceptance fails,
 # before anything is recorded (128 episodes, at least ACCEPT_MIN of them
@@ -96,7 +96,7 @@ echo "[rec] record exited ${rc} $(date -u +%T)"
 echo "[rec] check ${root}"
 "${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
   --check || exit 4
-"${UV}" run --frozen --no-dev python cloud/vast/check_dataset.py "${root}" \
+"${UV}" run --frozen --no-dev python src/data/check_dataset.py "${root}" \
   "${episodes}" >~/check_dataset.log 2>&1
 rc=$?
 grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
