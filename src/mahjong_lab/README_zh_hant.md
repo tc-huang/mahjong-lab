@@ -62,7 +62,7 @@ env = ManagerBasedRLEnv(cfg)
 obs, extras = env.reset()
 ```
 
-`obs["policy"]` 是六個關節角度，`obs["images"]` 有 `front_cam` 和 `gripper_cam`，`obs["task"]` 是目標牌面的編號；`extras["instruction"]` 是每個 env 的指令。回合怎麼結束，用 `env.termination_manager.get_term(name)` 查 `success`、`pushed`、`wrong_tile`、`time_out`。
+`obs["policy"]` 是六個關節角度，`obs["images"]` 有 `front_cam` 和 `gripper_cam`；`extras["instruction"]` 是每個 env 的指令，也是 policy 得知目標的唯一來源。回合怎麼結束，用 `env.termination_manager.get_term(name)` 查 `success`、`pushed`、`wrong_tile`、`time_out`。
 
 ### 在瀏覽器預覽 task
 

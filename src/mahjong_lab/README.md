@@ -80,9 +80,9 @@ env = ManagerBasedRLEnv(cfg)
 obs, extras = env.reset()
 ```
 
-`obs["policy"]` is the six joint angles, `obs["images"]` holds `front_cam`
-and `gripper_cam`, and `obs["task"]` is the target face's index;
-`extras["instruction"]` is each env's instruction. To see how an episode
+`obs["policy"]` is the six joint angles and `obs["images"]` holds
+`front_cam` and `gripper_cam`; `extras["instruction"]` is each env's
+instruction, the only place the policy learns the target. To see how an episode
 ended, look up `success`, `pushed`, `wrong_tile` or `time_out` with
 `env.termination_manager.get_term(name)`.
 

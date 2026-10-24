@@ -62,7 +62,6 @@ src/mahjong_lab/
       env_cfg.py                       # Isaac Lab: TaskEnvCfg, the SO-101's actions, the observations, no rewards, tiles and rates
       mdp/
         events.py                      # reset: lay_out's base, sample, place tiles, park the rest; offset_start
-        observations.py                # target face ID
         state.py                       # what the terminations read: tiles on the pad, the laid target, gripper points
     reach/
       spec.py                          # pure: ReachSpec

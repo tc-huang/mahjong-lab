@@ -73,7 +73,7 @@ def test_extras_carry_the_instruction_and_the_episode(reach):
     assert extras["episode"].tolist() == [[SEED, e, 0] for e in range(NUM_ENVS)]
 
 
-def test_the_policy_sees_the_joints_the_cameras_and_the_target(reach):
+def test_the_policy_sees_the_joints_and_the_cameras(reach):
     _, obs, _ = reach
     width, height = read_layout().cameras.resolution
 
@@ -81,7 +81,13 @@ def test_the_policy_sees_the_joints_the_cameras_and_the_target(reach):
     for camera in ("front_cam", "gripper_cam"):
         assert obs["images"][camera].shape == (NUM_ENVS, height, width, 3)
         assert obs["images"][camera].dtype == torch.uint8
-    assert obs["task"][:, 0].tolist() == [
+
+
+def test_reset_keeps_each_environments_target_face(reach):
+    env, _, _ = reach
+    target_face = env.event_manager.get_term_cfg("lay_out").func.target_face
+
+    assert target_face.tolist() == [
         index(expected(e, 0).target.face_id) for e in range(NUM_ENVS)
     ]
 

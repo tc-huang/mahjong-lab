@@ -195,7 +195,7 @@ Isaac Lab are marked.
 | `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
 | `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
 | `success.py`  | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
-| `mdp/`        | the reset every task shares, `lay_out` and the arm's start; the `target_face` observation; and what the terminations read of the scene (Isaac Lab)                                  |
+| `mdp/`        | the reset every task shares, `lay_out` and the arm's start; and what the terminations read of the scene (Isaac Lab)                                                                 |
 | `env_cfg.py`  | `TaskEnvCfg`, which every task's config extends: the SO-101's actions, the observations, no rewards, the tiles and the rates (Isaac Lab)                                            |
 
 Each task's directory is laid out alike:

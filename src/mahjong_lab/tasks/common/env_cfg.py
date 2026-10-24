@@ -13,7 +13,6 @@ from isaaclab.utils import configclass
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg, tiles_cfg
-from mahjong_lab.tasks.common.mdp.observations import target_face
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 
@@ -65,17 +64,8 @@ class ObservationsCfg:
             self.enable_corruption = False
             self.concatenate_terms = False
 
-    @configclass
-    class TaskCfg(ObsGroup):
-        target_face = ObsTerm(func=target_face)
-
-        def __post_init__(self):
-            self.enable_corruption = False
-            self.concatenate_terms = True
-
     policy: PolicyCfg = PolicyCfg()
     images: ImagesCfg = ImagesCfg()
-    task: TaskCfg = TaskCfg()
 
 
 @configclass
