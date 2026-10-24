@@ -64,6 +64,19 @@ obs, extras = env.reset()
 
 `obs["policy"]` 是六個關節角度，`obs["images"]` 有 `front_cam` 和 `gripper_cam`，`obs["task"]` 是目標牌面的編號；`extras["instruction"]` 是每個 env 的指令。回合怎麼結束，用 `env.termination_manager.get_term(name)` 查 `success`、`pushed`、`wrong_tile`、`time_out`。
 
+### 在瀏覽器預覽 task
+
+[`docker/mahjong-newton-cpu`](../../../../docker/mahjong-newton-cpu/Dockerfile) 的映像檔在 CPU 映像檔上裝好本專案，Isaac Lab 的 CLI 就能直接跑這些 task。先建好 CPU 映像檔，再在 `mahjong/` 下執行：
+
+```bash
+docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab zero_agent --task Mahjong-Tray7TwosFaces-SO101-v1 --num_envs 1 --device cpu --viz viser presets=newton_mjwarp,newton_renderer
+```
+
+接著打開 http://localhost:8080，按 Ctrl+C 結束。安裝是 editable，執行時掛載的目錄會取代 `/workspace`，所以改程式碼不用重建映像檔；`pyproject.toml` 的 entry point 改了才要重建。第一次啟動要編譯 Warp 的 kernel，約 30 秒；加上 `-v isaaclab-cpu-cache:/root/.cache` 可以在每次執行之間保留。
+
+映像檔裡的 `sitecustomize.py` 修正 Viser 的兩個問題：沒有它的話，牌面會是黑的，因為 glTF 預設的表面是金屬，viewer 又沒有環境貼圖可以反射；而 Isaac Lab 預設的視角在 (4, -4, 3)，只看得到燈箱外側。視角一開始在燈箱的開口前；用 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` 移動，單位是公尺，座標是場景座標系。Viser 只用一盞環境光照亮場景，不理會燈箱的 RectLight，所以只適合在這裡看擺位和動作，不適合判斷打光。
+
 ### 工具
 
 | 用途                 | 指令                                                                                                                                                                                | 環境          |

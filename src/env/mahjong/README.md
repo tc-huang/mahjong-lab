@@ -86,6 +86,31 @@ and `gripper_cam`, and `obs["task"]` is the target face's index;
 ended, look up `success`, `pushed`, `wrong_tile` or `time_out` with
 `env.termination_manager.get_term(name)`.
 
+### Previewing a task in the browser
+
+The image in [`docker/mahjong-newton-cpu`](../../../../docker/mahjong-newton-cpu/Dockerfile)
+adds this project to the CPU image, so Isaac Lab's CLI runs the tasks
+directly. After building the CPU image, from `mahjong/`:
+
+```bash
+docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab zero_agent --task Mahjong-Tray7TwosFaces-SO101-v1 --num_envs 1 --device cpu --viz viser presets=newton_mjwarp,newton_renderer
+```
+
+Then open http://localhost:8080; Ctrl+C stops it. The install is editable
+and the mount replaces `/workspace`, so code changes need no rebuild; a
+changed entry point in `pyproject.toml` does. The first start compiles Warp's
+kernels, about 30 s; `-v isaaclab-cpu-cache:/root/.cache` keeps them between
+runs.
+
+The image's `sitecustomize.py` fixes two things in Viser: without it the tile
+faces render black, as glTF's default surface is metallic and the viewer has
+no environment map to reflect, and Isaac Lab's default camera at (4, -4, 3)
+sees only the outside of the box. The camera starts at the box's open front;
+`-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` moves it, in metres in the scene
+frame. Viser lights the scene with one ambient light and ignores the box's
+RectLight, so judge layouts and motion there, not lighting.
+
 ### Tools
 
 | Use                                   | Command                                                                                                                                                                                                                                          | Environment  |
