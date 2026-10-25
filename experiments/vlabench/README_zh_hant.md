@@ -4,6 +4,8 @@
 
 [VLABench](https://github.com/OpenMOSS/VLABench) 是別人的 benchmark，本身就有麻將任務：`select_mahjong` 從一排牌裡挑出指定的牌，`select_unique_type_mahjong` 挑出花色唯一的那張。這裡拿它當麻將實驗的外部檢驗：官方 pi0.5 在這些任務上是否達到 model card 寫的成功率？同一套訓練方式只給麻將資料，結果又如何？程式碼在 `src/vlabench/`、`scripts/vlabench/` 與 `cloud/skypilot/vlabench_*.yaml`，麻將環境的程式都不依賴它。
 
+這幾份紀錄裡的 **「作者」** 一律是指 VLABench 的作者：做這個 benchmark 的團隊（[OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench)，arXiv 2412.18194），也是 Hugging Face 上 `VLABench/*` checkpoint 與資料集的發布者。所謂作者的流程、設定與 evaluator，指的是他們的 model card 和 openpi fork（[Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi)）用的那一套；評測流程的組成寫在[復現紀錄](pi05_reproduce_zh_hant.md)裡。
+
 ## 紀錄
 
 | 紀錄                                                       | 日期       | 內容                                                                       |

@@ -2,7 +2,7 @@
 
 [English](pi05_mahjong_finetune.md) | 繁體中文
 
-目標：從 `pi05_base` 出發，**只用官方資料集的麻將回合**訓練 pi0.5，訓練設定盡量和作者 openpi 的 `pi05_ft_vlabench_primitive` 一樣，之後只在麻將任務上評測。和作者的差別刻意只留一個：資料從十個任務換成只有麻將。所以結果不該期待和 model card 一樣；它回答的是「同一套訓練方法，只給麻將資料，會怎樣」。
+目標：從 `pi05_base` 出發，**只用官方資料集的麻將回合**訓練 pi0.5，訓練設定盡量和 VLABench 作者 openpi 的 `pi05_ft_vlabench_primitive` 一樣，之後只在麻將任務上評測。和作者的差別刻意只留一個：資料從十個任務換成只有麻將。所以結果不該期待和 model card 一樣；它回答的是「同一套訓練方法，只給麻將資料，會怎樣」。
 
 訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`cloud/skypilot/vlabench_train.yaml`](../../cloud/skypilot/vlabench_train.yaml) 加上 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#用-vlabench-的資料訓練-pi05)。這次訓練當時用的是 `cloud/skypilot/train_pi05.yaml` 的 `VLABENCH_TASK`，步驟相同，之後才拆成獨立的 task。
 

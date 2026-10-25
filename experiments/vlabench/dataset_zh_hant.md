@@ -4,7 +4,7 @@
 
 ## 瀏覽官方資料集的麻將回合
 
-[`VLABench/vlabench_primitive_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_primitive_ft_lerobot_video) 是作者用來 fine-tune [官方 checkpoint](pi05_reproduce_zh_hant.md) 的資料集：5,000 回合、10 fps、3 個相機（`image`、`second_image`、`wrist_image`），LeRobot v3.0 格式。其中 500 回合是麻將，指令都是 "Pick up the mahjong of <數字> <man / pin / sou>"，共 14 種牌，每種 24 到 42 回合；回合編號散在 0 到 4,994 之間，不連續。
+[`VLABench/vlabench_primitive_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_primitive_ft_lerobot_video) 是 VLABench 的作者用來 fine-tune [官方 checkpoint](pi05_reproduce_zh_hant.md) 的資料集：5,000 回合、10 fps、3 個相機（`image`、`second_image`、`wrist_image`），LeRobot v3.0 格式。其中 500 回合是麻將，指令都是 "Pick up the mahjong of <數字> <man / pin / sou>"，共 14 種牌，每種 24 到 42 回合；回合編號散在 0 到 4,994 之間，不連續。
 
 **[mahjong_episodes.md](mahjong_episodes.md)** 依指令列出這 500 回合，每個編號都連到 LeRobot 的線上 dataset visualizer，點開就是那一回合的三個相機畫面、state 與 action 曲線。這份清單由腳本產生，資料集固定在 revision `9846a2f`：
 

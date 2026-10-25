@@ -11,6 +11,14 @@ training recipe give on the mahjong data alone? The code is in
 `src/vlabench/`, `scripts/vlabench/` and `cloud/skypilot/vlabench_*.yaml`;
 nothing of the mahjong environment depends on it.
 
+**The authors** in these records are always VLABench's: the team behind the
+benchmark ([OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench), arXiv
+2412.18194), who also published the `VLABench/*` checkpoints and datasets on
+Hugging Face. Their pipeline, recipe and evaluator are those their model
+cards and their openpi fork
+([Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi)) use; the
+[reproduction record](pi05_reproduce.md) spells the evaluation pipeline out.
+
 ## Records
 
 | Record                                                         | Date       | Contents                                                                                                                |

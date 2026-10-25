@@ -5,7 +5,7 @@ English | [繁體中文](dataset_zh_hant.md)
 ## Browsing the official dataset's mahjong episodes
 
 [`VLABench/vlabench_primitive_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_primitive_ft_lerobot_video)
-is the dataset the authors fine-tuned
+is the dataset VLABench's authors fine-tuned
 [the official checkpoint](pi05_reproduce.md) on: 5,000
 episodes at 10 fps with 3 cameras (`image`, `second_image`, `wrist_image`),
 in LeRobot v3.0 format. 500 of the episodes are mahjong, all with

@@ -2,7 +2,14 @@
 
 [English](pi05_reproduce.md) | 繁體中文
 
-目標：用作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。流程是 [`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml)，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
+目標：用這個 checkpoint 作者自己的評測流程，重跑 [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task) 在五格麻將任務上的成功率，對照 model card 的 Reference Results。不重新訓練。
+
+這裡和下文的 **「作者」** 都是指 VLABench 的作者：做這個 benchmark 的團隊（[OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench)，arXiv 2412.18194），也是這個 checkpoint 和它的 model card 的發布者。他們的評測流程分成兩端，透過 websocket 溝通：
+
+- **Policy 端**：model card 指定的 openpi fork，[Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi) 的 `pi05` 分支，用它的 policy server 以 config `pi05_ft_vlabench_primitive` 載入 checkpoint。
+- **評測端**：同一個 fork 的 `examples/vlabench/eval.py`，在 benchmark 固定的 episode 上執行 VLABench 的 `Evaluator`，每段 action chunk 都向 server 要，最後替每個 episode 計分。
+
+[`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml) 用固定的 commit 把兩端都建起來，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
 
 這是 [VLABench 紀錄](README_zh_hant.md)之一。這些任務的官方訓練資料見[資料集紀錄](dataset_zh_hant.md)；只用其中的麻將資料、照作者設定以 LeRobot 微調 pi0.5，見[微調紀錄](pi05_mahjong_finetune_zh_hant.md)。
 

@@ -3,12 +3,12 @@
 English | [繁體中文](pi05_mahjong_finetune_zh_hant.md)
 
 Goal: train pi0.5 from `pi05_base` on **only the mahjong episodes of the
-official dataset**, set up as close as possible to the authors' openpi config
-`pi05_ft_vlabench_primitive`, and evaluate it on the mahjong tasks only. One
-difference from the authors is kept on purpose: the data is mahjong alone
-instead of ten tasks. The result should therefore not be expected to match the
-model card; it answers what the same training recipe does when given only the
-mahjong data.
+official dataset**, set up as close as possible to the openpi config of
+VLABench's authors, `pi05_ft_vlabench_primitive`, and evaluate it on the
+mahjong tasks only. One difference from the authors is kept on purpose: the
+data is mahjong alone instead of ten tasks. The result should therefore not be
+expected to match the model card; it answers what the same training recipe
+does when given only the mahjong data.
 
 Training uses LeRobot 0.6.1 rather than the authors' openpi fork, so that the
 repository's LeRobot evaluation and analysis tools apply to the result. The

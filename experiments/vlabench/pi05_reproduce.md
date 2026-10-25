@@ -3,10 +3,24 @@
 English | [繁體中文](pi05_reproduce_zh_hant.md)
 
 Goal: rerun [`VLABench/pi05-primitive-10task`](https://huggingface.co/VLABench/pi05-primitive-10task)
-on the five mahjong cells with the authors' own evaluation pipeline, and
-compare it with the model card's Reference Results. Nothing is retrained. The
-pipeline is [`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml);
-see [skypilot](../../cloud/skypilot/README.md#vlabench-evaluation-authors-pipeline)
+on the five mahjong cells with its authors' own evaluation pipeline, and
+compare it with the model card's Reference Results. Nothing is retrained.
+
+**The authors**, here and below, are VLABench's: the team behind the
+benchmark ([OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench), arXiv
+2412.18194), who also published this checkpoint and its model card. Their
+evaluation pipeline has two sides that talk over a websocket:
+
+- **Policy side**: the policy server of the openpi fork the model card
+  names, [Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi) branch
+  `pi05`, serving the checkpoint with the config `pi05_ft_vlabench_primitive`.
+- **Evaluation side**: that fork's `examples/vlabench/eval.py`, which runs
+  VLABench's `Evaluator` on the benchmark's fixed episodes, asks the server
+  for each action chunk, and scores the episodes.
+
+[`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml)
+sets up both sides at pinned commits; see
+[skypilot](../../cloud/skypilot/README.md#vlabench-evaluation-authors-pipeline)
 for how to run it.
 
 This is one of the [VLABench records](README.md). The official dataset
