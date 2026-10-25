@@ -48,7 +48,8 @@ recording and a training instance can run at once.
   hold, go with it, so lab.yaml's setup finds them up to date and makes no
   GitHub API calls: hosts sharing an IP had used up the anonymous limit.
 - Offers: one RTX PRO 6000 (96 GB), a data center, verified, reliability 0.98
-  or more, driver 580.65 or later, at most $2.1 an hour, the cheapest first,
+  or more, a driver no older than the task's `MIN_DRIVER` env (lab.yaml's
+  580.95) or else 580.65, at most $2.1 an hour, the cheapest first,
   and a host's listing lasting at least `--max-hours` and an hour more:
   vast.ai takes the instance back when the listing ends.
   Image `vastai/base-image:cuda-12.8.1-auto`, 220 GB of disk.

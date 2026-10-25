@@ -38,7 +38,7 @@ N_ACTION_STEPS=${N_ACTION_STEPS:-10}
 SERVE_ARGS=${SERVE_ARGS:-}
 MAX_HOURS=${MAX_HOURS:-3}
 STATE=${STATE:-evaltray}
-HOST=${HOST:-vast/eval_tray.py}
+HOST=${HOST:-cloud/vast/eval_tray.py}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
 KEEP=${KEEP:-}
@@ -109,7 +109,7 @@ rsh() {
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
     -o ConnectTimeout=20 -o ServerAliveInterval=15 "root@$host" "$@" </dev/null
 }
-gone() { vt status 2>&1 | grep -qE "^[0-9]+ None|not found|Traceback"; }
+gone() { vt status 2>&1 | grep -qE "^[0-9]+ None"; }
 
 last=""
 while true; do

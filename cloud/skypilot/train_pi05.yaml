@@ -136,6 +136,10 @@ setup: |
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
     exit 1
   fi
+  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
+    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
+    exit 1
+  fi
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
   # These options rest on what this repository's mahjong datasets have:
@@ -264,6 +268,10 @@ run: |
       echo "STATE_NOISE_DEG is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
       exit 1
     fi
+  fi
+  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
+    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
+    exit 1
   fi
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"

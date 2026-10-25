@@ -57,7 +57,7 @@ W=${WORKSPACE:-/workspace}
 for d in sky_workdir datasets pi05_base .cache; do
   mkdir -p "$W/$d"
   if [ -e ~/$d ] && [ ! -L ~/$d ]; then
-    cp -a ~/$d/. "$W/$d/" 2>/dev/null || true
+    cp -a ~/$d/. "$W/$d/"
     rm -rf ~/$d
   fi
   ln -sfn "$W/$d" ~/$d

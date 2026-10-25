@@ -180,3 +180,27 @@ def test_stop_puts_stopped(vast, monkeypatch):
     )
     vast.stop({"id": 7})
     assert calls == [("PUT", "/instances/7/", {"state": "stopped"})]
+
+
+def test_finish_stops_waiting_on_a_stopped_instance(vast, monkeypatch, capsys):
+    """A watchdog-stopped instance stays in the list, but ssh no longer
+    answers it."""
+    monkeypatch.setattr(vast, "load", lambda: {"id": 7})
+    monkeypatch.setattr(
+        vast,
+        "ssh",
+        lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""),
+    )
+    monkeypatch.setattr(vast, "instance", lambda iid: {"actual_status": "exited"})
+    monkeypatch.setattr(
+        vast.time, "sleep", lambda s: pytest.fail("finish kept waiting")
+    )
+    vast.finish("me/model")
+    assert "instance exited" in capsys.readouterr().out
+
+
+def test_driver_floor_follows_the_task(vast, task):
+    assert vast.driver_floor(task, None) == vast.MIN_DRIVER
+    assert vast.driver_floor(task, "590.10") == (590, 10)
+    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
+    assert vast.driver_floor(lab, None) == (580, 95)
