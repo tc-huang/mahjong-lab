@@ -197,6 +197,15 @@ def parse_args() -> argparse.Namespace:
     are those of the tray task --faces picks."""
     parser = build_parser()
     args = parser.parse_args()
+    # A --chunk of 0 divides by zero in chunks_left, and a negative one never
+    # ends it; fail here instead, before Kit starts.
+    for flag, value in (
+        ("--episodes", args.episodes),
+        ("--chunk", args.chunk),
+        ("--envs", args.envs),
+    ):
+        if value < 1:
+            parser.error(f"{flag} takes 1 or more, not {value}")
     if args.task == "tray":
         if args.num_tiles is not None:
             parser.error("the tray task's --faces picks its number of tiles")
