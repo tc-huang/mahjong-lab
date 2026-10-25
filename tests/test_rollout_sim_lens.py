@@ -37,7 +37,7 @@ def step(monkeypatch):
         (rollout_sim_lens.rtc_inference, "_normalize_prev_actions_length"),
     ]:
         monkeypatch.setattr(owner, name, getattr(owner, name))
-    step = rollout_sim_lens.SimLensProcessorStep()
+    step = rollout_sim_lens.StartSnapStep()
     rollout_sim_lens.patch_rtc(step)
     return step
 
@@ -103,3 +103,42 @@ def test_short_prefix_holds_its_last_action():
     assert torch.equal(rollout_sim_lens.hold_last_action(CHUNK, 4), CHUNK[:4])
     with pytest.raises(ValueError):
         rollout_sim_lens.hold_last_action(CHUNK[:0], 4)
+
+
+START = {"shoulder_pan.pos": 0.0, "elbow_flex.pos": 90.0}
+WINDOWS = {"shoulder_pan.pos": (-0.03, 0.04), "elbow_flex.pos": (89.0, 91.0)}
+
+
+def snap_step(**kwargs):
+    return rollout_sim_lens.StartSnapStep(
+        start=dict(START), windows=dict(WINDOWS), snap_next=True, **kwargs
+    )
+
+
+def test_first_frame_near_the_start_reports_it():
+    step = snap_step()
+    frame = step.observation({"shoulder_pan.pos": 0.3, "elbow_flex.pos": 90.5})
+    assert frame == START
+    assert not step.snap_next
+    assert step.observation({"shoulder_pan.pos": 0.3, "elbow_flex.pos": 90.5}) != START
+
+
+def test_first_frame_far_from_the_start_is_left_as_read():
+    step = snap_step()
+    read = {"shoulder_pan.pos": 2.0, "elbow_flex.pos": 90.0}
+    assert step.observation(dict(read)) == read
+
+
+def test_hold_snap_keeps_snapping():
+    step = snap_step(hold_snap=True)
+    for _ in range(3):
+        assert (
+            step.observation({"shoulder_pan.pos": 0.2, "elbow_flex.pos": 90.0}) == START
+        )
+    assert step.snap_next
+
+
+def test_without_a_start_frames_pass_as_read():
+    step = rollout_sim_lens.StartSnapStep(snap_next=True)
+    read = {"shoulder_pan.pos": 0.2}
+    assert step.observation(dict(read)) == read
