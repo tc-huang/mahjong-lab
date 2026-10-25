@@ -803,6 +803,8 @@ def main() -> None:
 
     if args.regrasp and args.task != "tray":
         parser.error("--regrasp is the tray task's")
+    if args.trace_every and args.task != "tray":
+        parser.error("--trace-every is the tray task's")
     if variation(args) != STILL and args.task != "tray":
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.task == "tray":

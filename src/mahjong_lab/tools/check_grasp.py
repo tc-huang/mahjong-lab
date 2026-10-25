@@ -363,8 +363,8 @@ def summarize(
         float(missed.min() - STEP * stride) if len(missed) else float(distance.max())
     )
     bands: dict[str, float | None] = {}
-    for lo in np.arange(0.12, 0.36, 0.02):
-        band = (distance >= lo) & (distance < lo + 0.02)
+    for lo in np.arange(0.0, distance.max() + BAND, BAND):
+        band = (distance >= lo) & (distance < lo + BAND)
         if band.any():
             leans = least[band]
             bands[f"{lo:.2f}"] = (

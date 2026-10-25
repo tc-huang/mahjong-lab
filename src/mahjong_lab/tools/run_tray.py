@@ -140,7 +140,7 @@ def run(
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         laid = np.zeros((envs, 3))
-        shift, local = decoy_state(env, layout)
+        decoy_shift, decoy_local = decoy_state(env, layout)
         frames: dict[int, np.ndarray] = {}
         for step in rollout(env, layout, policy):
             if step.planned:
@@ -193,13 +193,14 @@ def run(
                         phase = "-" if plan is None else plan.phase(steps[e] - 1)
                         result.failures.append(
                             f"env {e} episode {episodes - left[e]}: {ended} at step "
-                            f"{steps[e]}, {phase}" + moved(ended, shift[e], local[e])
+                            f"{steps[e]}, {phase}"
+                            + moved(ended, decoy_shift[e], decoy_local[e])
                         )
                     left[e] -= 1
                 steps[e] = 0
             if not left.any():
                 break
-            shift, local = decoy_state(env, layout)
+            decoy_shift, decoy_local = decoy_state(env, layout)
         if frames_out is not None and frames:
             ids = sorted(frames)
             np.savez_compressed(
