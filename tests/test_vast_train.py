@@ -98,7 +98,7 @@ def test_lab_task_image_and_registry(vast, monkeypatch):
     monkeypatch.setenv("SKYPILOT_DOCKER_PASSWORD", "ghp_x")
     lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
     name, login = vast.image(lab)
-    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0-rc1"
+    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0"
     assert login == "-u tc-huang -p ghp_x ghcr.io"
     files = vast.scripts(lab, {"ACCEPT_EULA": "Y"})
     assert "SKYPILOT_DOCKER" not in files["secrets.sh"] + files["env.sh"]

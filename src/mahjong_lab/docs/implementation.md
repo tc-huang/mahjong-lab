@@ -10,12 +10,12 @@ copied and rewritten as listed under
 `test_mahjong_isolation.py` guarding it. Each stage is committed once it
 passes its checks.
 
-| Check environment                           | Used for                                                     |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| The uv environment                          | pytest of the pure logic                                     |
-| PEP 723 scripts (`usd-core`)                | building assets                                              |
-| Local Docker `isaaclab3-newton-cpu:c9f9e22` | Isaac Lab, Newton MuJoCo-Warp                                |
-| Cloud PhysX                                 | final acceptance only, as it is billed; check the cost first |
+| Check environment                          | Used for                                                     |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| The uv environment                         | pytest of the pure logic                                     |
+| PEP 723 scripts (`usd-core`)               | building assets                                              |
+| Local Docker `isaaclab3-newton-cpu:v3.0.0` | Isaac Lab, Newton MuJoCo-Warp                                |
+| Cloud PhysX                                | final acceptance only, as it is billed; check the cost first |
 
 | #    | Stage                                                                        | Files                                                                                                                                                                                                                                                                                          | Check                                                                                                                                                                                                                                                                               |
 | ---- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

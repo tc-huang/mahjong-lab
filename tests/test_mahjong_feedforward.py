@@ -90,8 +90,8 @@ def errors(physics, device):
                 velocity=torch.zeros(EPISODES, len(ids), device=scene.device),
                 joint_ids=ids,
             )
-            robot.set_joint_position_target_index(
-                target=torch.tensor(goal, device=scene.device), joint_ids=ids
+            robot.actuators.target_command.set_position_index(
+                value=torch.tensor(goal, device=scene.device), joint_ids=ids
             )
             for _ in range(round(SECONDS * PHYSICS_HZ)):
                 scene.write_data_to_sim()

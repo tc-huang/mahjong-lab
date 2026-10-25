@@ -18,19 +18,19 @@ uv sync
 uv run pytest
 uv run assets/robots/so_follower/fetch_so_arm.py        # 手臂的上游檔案，不進版控
 uv run assets/robots/so_follower/build_so_follower.py   # 場景需要的手臂產生檔
-docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu
+docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 ```
 
 在 Isaac Lab 的環境裡只安裝這個專案的 `mahjong_lab` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 repository 根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
 
 ### 為什麼要兩個環境
 
-LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 和 `numpy` 限制在 Isaac Lab 所附版本以下。
+LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 限制在 Isaac Lab 所附版本以下。
 
-| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`c9f9e22`） |
-| ------- | -------------------- | --------------------------------- |
-| `torch` | `>=2.7,<2.12.0`      | 2.12.0                            |
-| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                             |
+| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） |
+| ------- | -------------------- | -------------------------------- |
+| `torch` | `>=2.7,<2.12.0`      | 2.11.0                           |
+| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                            |
 
 用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 

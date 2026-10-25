@@ -32,7 +32,7 @@
    ```sh
    docker run --rm -v "$PWD:/workspace:ro" -v "$PWD/dataset/camera_check_hdf5:/out" \
      -v isaaclab-cpu-cache:/root/.cache -w /workspace -e PYTHONPATH=/workspace/src \
-     isaaclab3-newton-cpu:c9f9e22 /opt/IsaacLab/.venv/bin/python -m mahjong_lab.tools.record \
+     isaaclab3-newton-cpu:v3.0.0 /opt/IsaacLab/.venv/bin/python -m mahjong_lab.tools.record \
      --num-tiles 1 --episodes 1 --envs 1 --chunk 1 --out /out
    PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot \
      dataset/camera_check_hdf5/reach01/seed0.hdf5 \

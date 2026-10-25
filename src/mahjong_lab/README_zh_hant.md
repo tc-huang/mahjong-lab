@@ -39,7 +39,7 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ### 執行 task
 
-在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `mahjong_lab` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README_zh_hant.md) 的映像檔（`docker build -t isaaclab3-newton-cpu:c9f9e22 ../docker/isaaclab-newton-cpu`），Isaac Lab 在 `/opt/IsaacLab`。
+在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `mahjong_lab` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README_zh_hant.md) 的映像檔（`docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu`），Isaac Lab 在 `/opt/IsaacLab`。
 
 ```bash
 uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .
@@ -107,7 +107,7 @@ uv run assets/robots/so_follower/build_so_follower.py
 
 ```bash
 uv run pytest tests/test_mahjong_*.py
-docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:c9f9e22 -c '
+docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:v3.0.0 -c '
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python --no-deps -e /work
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python pytest
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'
@@ -122,7 +122,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 | Task                 | Reach、放進托盤的[托盤 task](docs/tray_zh_hant.md)、[立牌 task](docs/stand_zh_hant.md)；牌架之後再照同一套架構搬過來   |
 | 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`）         |
 | Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                   |
-| Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                                |
+| Isaac Lab            | 維持 `v3.0.0`（`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`）                                                            |
 | 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，Reach 每個 N 一個資料集，托盤 task 每個牌面組一個，見[錄製](docs/recording_zh_hant.md) |
 | 評估                 | `tools/serve.py` 經 WebSocket 交給 lerobot-eval                                                                        |
 | Domain randomization | 只有托盤 task 的場景移動（`tasks/tray/variation.py`）                                                                  |
