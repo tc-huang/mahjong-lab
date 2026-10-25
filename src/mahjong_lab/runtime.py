@@ -1,5 +1,4 @@
-"""Run the reach and tray tasks outside Isaac Lab's CLI, on either physics
-engine.
+"""Run the mahjong tasks outside Isaac Lab's CLI, on either physics engine.
 
 The engine is a preset of scene_cfg.PhysicsCfg, picked with Isaac Lab's
 resolve_presets as the CLI's physics= does, so the presets keep their own
@@ -120,7 +119,7 @@ def make_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
 
 
 OUTCOMES = ("success", "pushed", "wrong_tile", "dropped", "time_out")
-"""The reach and tray tasks' termination terms."""
+"""The mahjong tasks' termination terms: reach, stand and tray."""
 
 
 def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:

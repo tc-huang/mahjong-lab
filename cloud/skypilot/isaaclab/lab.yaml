@@ -1,8 +1,8 @@
 # Isaac Lab with Isaac Sim on a RunPod GPU, for the mahjong tasks in
-# src/mahjong_lab/. Isaac Lab is the commit ../docker/isaaclab-newton-cpu
-# is built from, so the tasks run unchanged on the CPU image (Newton) and here
-# (PhysX or Newton, with Isaac Sim's RTX renderer); this adds only Isaac Lab's
-# `isaacsim` extra.
+# src/mahjong_lab/. Isaac Lab is the commit
+# ../../../../docker/isaaclab-newton-cpu is built from, so the tasks run
+# unchanged on the CPU image (Newton) and here (PhysX or Newton, with Isaac
+# Sim's RTX renderer); this adds only Isaac Lab's `isaacsim` extra.
 # Use cloud/skypilot/isaaclab/lab.sh rather than calling sky directly:
 #   bash cloud/skypilot/isaaclab/lab.sh up
 #   bash cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.smoke --num-tiles 7 \
@@ -108,7 +108,8 @@ setup: |
   git -C ~/IsaacLab fetch -q --depth 1 origin "$ISAACLAB_REF"
   git -C ~/IsaacLab checkout -q FETCH_HEAD
   cd ~/IsaacLab
-  # video: moviepy, which brings imageio-ffmpeg for scripted_rack.py --video_dir.
+  # video: moviepy and imageio-ffmpeg, which v0's scripted_rack.py --video_dir
+  # used (archive/v0); nothing in src/ or scripts/ does now.
   uv sync --managed-python --extra isaacsim --extra viser --extra video
 
 run: |

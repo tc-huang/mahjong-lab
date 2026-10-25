@@ -316,8 +316,8 @@ def main() -> None:
     faces = args.faces
     (num_tiles,) = [n for n, f in TASKS if f == faces]
     spec = tray_spec(num_tiles, faces)
-    # Inside the session: under PhysX, Kit ends the process as it closes.
     moves = variation(args)
+    # Inside the session: under PhysX, Kit ends the process as it closes.
     with session(args.physics, args.device, cameras=moves.moves_front_cam):
         r = run(
             args.envs,

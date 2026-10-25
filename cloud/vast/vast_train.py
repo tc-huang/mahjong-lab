@@ -83,7 +83,9 @@ DISK_GB = 220
 """pi0.5's base checkpoint, the dataset, the environment and two
 checkpoints of 42 GB each."""
 GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
-"""96 GB: pi0.5 in float32 with fused AdamW peaks at 81 GB."""
+"""96 GB: pi0.5 in float32 with fused AdamW peaks at 72 GB at batch 16
+(scripts/train_lerobot.sh); with split front_cam's three images, batch 12
+takes 91.7 GB."""
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30

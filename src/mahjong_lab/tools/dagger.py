@@ -34,8 +34,7 @@ with --settle-steps, serve.py's, which lets them settle before the policy's
 first; each episode's row in dagger.jsonl names its index in the dataset. An
 evaluation's episodes as a dataset, to watch or to learn from.
 
-The takeover writes nothing serve.py's evaluations read, and serve.py is
-left as it is: an evaluation is as before.
+The takeover writes nothing serve.py's evaluations read.
 """
 
 import argparse
@@ -74,8 +73,8 @@ RECORD_SKIP = 10
 antialiasing still shows the last episode's tiles for about that long
 (record.py)."""
 FILE_EPISODES = 25
-"""Episodes per HDF5 file, as record.py's chunks of 25: each episode's
-frames, uncompressed, take about 0.5 GB."""
+"""Episodes per HDF5 file, the chunk size that fit the pod's disk
+(record.py): each episode's frames, uncompressed, take about 0.5 GB."""
 
 
 class DaggerVectorEnv(TrayVectorEnv):

@@ -129,7 +129,9 @@ def in_world(body_q: np.ndarray, body: int, points: np.ndarray) -> np.ndarray:
 
 
 class ArmKinematics:
-    """IK for the tip and the check below it, in batches of problems."""
+    """The arm's IK, for the tip or the gripper's pose, its forward
+    kinematics, and the check that nothing but the tip goes below it, in
+    batches of problems."""
 
     def __init__(self, layout: Layout, batch: int):
         builder = newton.ModelBuilder()

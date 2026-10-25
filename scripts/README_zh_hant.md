@@ -33,7 +33,7 @@ interpreter 有這幾種：
 | `fetch_bambu_pla_colors.py` | uv       | 下載挑渲染顏色時查的 Bambu Lab PLA 色票；因為是 AGPL-3.0，放在不進版控的 `outputs/` |
 | `build_trays.py`            | uv       | 產生放置托盤的 STL 與 USD                                                           |
 | `build_rack.py`             | uv       | 產生麻將牌架的 STL 與 USD                                                           |
-| `build_c920.py`             | uv       | 繪製側邊的 Logitech C920 攝影機                                                     |
+| `build_c920.py`             | uv       | 繪製 front_cam 用的 Logitech C920 攝影機                                            |
 
 ## 麻將牌：`mahjong/`
 
