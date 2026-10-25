@@ -13,7 +13,7 @@ from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, laid_target, on_pad
 from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
 from mahjong_lab.tasks.tray.pose import moving_tray_poses
-from mahjong_lab.tasks.tray.spec import tray_spec
+from mahjong_lab.tasks.tray.spec import TraySpec
 from mahjong_lab.tasks.tray.success import Verdict, judge
 
 if TYPE_CHECKING:
@@ -28,7 +28,9 @@ class tray_outcome(OutcomeTerm):
     "pushed" or "dropped"."""
 
     def setup(self, env: ManagerBasedRLEnv) -> None:
-        self.spec = tray_spec(env.cfg.num_tiles, env.cfg.faces)
+        spec = episode_term(env).spec
+        assert isinstance(spec, TraySpec)
+        self.spec = spec
         self.layout = read_layout()
         self.robot = SceneEntityCfg("robot", body_names=[GRIPPER])
         self.robot.resolve(env.scene)

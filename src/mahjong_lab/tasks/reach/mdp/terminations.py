@@ -12,7 +12,7 @@ from mahjong_lab.layout import read_layout
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, on_pad
 from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
-from mahjong_lab.tasks.reach.spec import reach_spec
+from mahjong_lab.tasks.reach.spec import ReachSpec
 from mahjong_lab.tasks.reach.success import Verdict, judge
 
 if TYPE_CHECKING:
@@ -29,7 +29,9 @@ class reach_outcome(OutcomeTerm):
     """
 
     def setup(self, env: ManagerBasedRLEnv) -> None:
-        self.spec = reach_spec(env.cfg.num_tiles, env.cfg.faces)
+        spec = episode_term(env).spec
+        assert isinstance(spec, ReachSpec)
+        self.spec = spec
         self.layout = read_layout()
         self.robot = SceneEntityCfg("robot", body_names=[GRIPPER])
         self.robot.resolve(env.scene)

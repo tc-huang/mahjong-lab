@@ -13,7 +13,7 @@ from mahjong_lab.layout import read_grasp, read_layout, read_stand
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, laid_target, on_pad
 from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
-from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tasks.stand.spec import StandSpec
 from mahjong_lab.tasks.stand.success import Spot, Verdict, judge
 
 if TYPE_CHECKING:
@@ -28,7 +28,9 @@ class stand_outcome(OutcomeTerm):
     "pushed" or "dropped"."""
 
     def setup(self, env: ManagerBasedRLEnv) -> None:
-        self.spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
+        spec = episode_term(env).spec
+        assert isinstance(spec, StandSpec)
+        self.spec = spec
         self.layout = read_layout()
         stand = read_stand()
         pan = np.array(self.layout.pan_axis_xy)

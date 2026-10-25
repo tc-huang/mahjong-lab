@@ -35,7 +35,8 @@ class OutcomeTerm(ManagerTermBase):
             self.setup(env)
 
     def setup(self, env: ManagerBasedRLEnv) -> None:
-        """The state judge reads and updates, zeroed."""
+        """The state judge reads and updates, zeroed. The env builds its
+        events first, so episode_term, its spec among them, is there."""
         raise NotImplementedError
 
     def clear(self, ids: torch.Tensor | slice) -> None:
