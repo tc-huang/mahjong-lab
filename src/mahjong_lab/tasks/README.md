@@ -40,9 +40,9 @@ The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/
 `red` is the Red Dragon among them. The artwork is CC BY-SA 4.0
 ([attribution](../../../assets/objects/mahjong/ARTWORK_NOTICE.md)).
 
-| Two Characters                                                                                           | Two Dots                                                                                     | Two Bamboo                                                                                       | East Wind                                                                                        | Red Dragon                                                                                         | Green Dragon                                                                                           | White Dragon                                                                                           |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| <img src="../../../../assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="../../../../assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="../../../../assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
+| Two Characters                                                                                        | Two Dots                                                                                  | Two Bamboo                                                                                    | East Wind                                                                                     | Red Dragon                                                                                      | Green Dragon                                                                                        | White Dragon                                                                                        |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="../../../assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="../../../assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="../../../assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
 
 ## Common to every task
 
@@ -64,7 +64,7 @@ The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/
 Point the fixed jaw's tip at the named tile and hold it there
 ([`reach/`](reach/)).
 
-<img src="../../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320">
 
 A scripted demonstration of `Mahjong-Reach7TwosFaces-SO101-v1` from
 `tc-huang/mahjong_v1_reach07_twos_dart`, through `front_cam`, in real time.
@@ -94,17 +94,17 @@ so that the dwell counts only after its pushes end.
 Pick the named tile up off the pad and put it in the tray's pocket
 ([`tray/`](tray/)).
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                           | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the Two Dots tile out of seven and seats it in the tray" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                        | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the Two Dots tile out of seven and seats it in the tray" width="320"> |
 
 Scripted demonstrations from `tc-huang/mahjong_v1_tray01_red` and
 `tc-huang/mahjong_v1_tray07_twos`, through `front_cam`, in real time; the
 tray is at the frame's top right.
 
-| The tray, empty                                                                                                  | The Red Dragon seated in its pocket                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray_empty.webp" alt="The tray with its empty pocket" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray_seated.webp" alt="The Red Dragon seated in the tray" width="320"> |
+| The tray, empty                                                                                               | The Red Dragon seated in its pocket                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray_empty.webp" alt="The tray with its empty pocket" width="320"> | <img src="../../../assets/media/mahjong_v1_tray_seated.webp" alt="The Red Dragon seated in the tray" width="320"> |
 
 Rendered from `front_cam`'s side by Isaac Lab with Newton's renderer, the
 tile written into the pocket and left to settle.

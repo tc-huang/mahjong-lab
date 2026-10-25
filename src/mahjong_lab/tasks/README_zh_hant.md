@@ -30,9 +30,9 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 `twos` 的牌面，也就是牌上印的圖，取自 `assets/objects/mahjong/textures/`；`red` 是其中的紅中。牌面圖以 CC BY-SA 4.0 授權（[出處](../../../assets/objects/mahjong/ARTWORK_NOTICE.md)）。
 
-| 二萬                                                                                           | 二筒                                                                                     | 二索                                                                                       | 東風                                                                                        | 紅中                                                                                         | 青發                                                                                           | 白板                                                                                           |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/objects/mahjong/textures/characters_2.png" alt="二萬" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dots_2.png" alt="二筒" width="56"> | <img src="../../../../assets/objects/mahjong/textures/bamboo_2.png" alt="二索" width="56"> | <img src="../../../../assets/objects/mahjong/textures/wind_east.png" alt="東風" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_red.png" alt="紅中" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_green.png" alt="青發" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_white.png" alt="白板" width="56"> |
+| 二萬                                                                                        | 二筒                                                                                  | 二索                                                                                    | 東風                                                                                     | 紅中                                                                                      | 青發                                                                                        | 白板                                                                                        |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/objects/mahjong/textures/characters_2.png" alt="二萬" width="56"> | <img src="../../../assets/objects/mahjong/textures/dots_2.png" alt="二筒" width="56"> | <img src="../../../assets/objects/mahjong/textures/bamboo_2.png" alt="二索" width="56"> | <img src="../../../assets/objects/mahjong/textures/wind_east.png" alt="東風" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_red.png" alt="紅中" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_green.png" alt="青發" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_white.png" alt="白板" width="56"> |
 
 ## 各任務共通
 
@@ -53,7 +53,7 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 讓固定側夾爪的尖點停在指定的牌上方（[`reach/`](reach/)）。
 
-<img src="../../../../assets/media/mahjong_v1_reach07_twos.webp" alt="七張牌中指向二萬" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="七張牌中指向二萬" width="320">
 
 `Mahjong-Reach7TwosFaces-SO101-v1` 的 scripted 示範，取自 `tc-huang/mahjong_v1_reach07_twos_dart`，`front_cam` 的畫面，實際速度播放。
 
@@ -80,15 +80,15 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 把指定的牌從墊子上拿起來，放進托盤的凹槽（[`tray/`](tray/)）。
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                   | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起二筒放進托盤" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                          |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起二筒放進托盤" width="320"> |
 
 scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_v1_tray07_twos`，`front_cam` 的畫面，實際速度播放；托盤在畫面右上角。
 
-| 空的托盤                                                                                         | 紅中放進凹槽                                                                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray_empty.webp" alt="凹槽是空的托盤" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray_seated.webp" alt="紅中放在托盤的凹槽裡" width="320"> |
+| 空的托盤                                                                                      | 紅中放進凹槽                                                                                         |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray_empty.webp" alt="凹槽是空的托盤" width="320"> | <img src="../../../assets/media/mahjong_v1_tray_seated.webp" alt="紅中放在托盤的凹槽裡" width="320"> |
 
 以 Isaac Lab 的 Newton renderer 從 `front_cam` 那一側渲染；牌是直接寫進凹槽，再讓它自然落定。
 
