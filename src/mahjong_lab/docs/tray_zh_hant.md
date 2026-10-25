@@ -2,7 +2,7 @@
 
 [English](tray.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
-依指令從墊子上夾起指定的牌，放進手臂和墊子之間的方形托盤凹槽。先只做 7 張牌、twos 牌面，和 Reach 的 `reach07_twos` 實驗對齊。實作在 `tasks/tray/`，擺牌、觀測、起始姿勢沿用 Reach。實機上牌可能擺在墊子任何地方，所以遠處的牌讓手指往外傾斜去夾，整塊墊子都夾得到。2026-10-11 在雲端 PhysX 上，目標擺滿整塊墊子時 scripted policy 128 個回合全部成功，見[托盤的驗收結果](#托盤的驗收結果)。
+依指令從墊子上夾起指定的牌，放進手臂和墊子之間的方形托盤凹槽。註冊了兩個 task：7 張牌、twos 牌面，和 Reach 的 `reach07_twos` 實驗對齊；以及只有紅中一張（`Mahjong-Tray1RedFaces-SO101-v1`）。實作在 `tasks/tray/`，擺牌、觀測、起始姿勢沿用 Reach。實機上牌可能擺在墊子任何地方，所以遠處的牌讓手指往外傾斜去夾，整塊墊子都夾得到。2026-10-11 在雲端 PhysX 上，目標擺滿整塊墊子時 scripted policy 128 個回合全部成功，見[托盤的驗收結果](#托盤的驗收結果)。
 
 ## 托盤任務
 
@@ -115,24 +115,33 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 - **沒繞路的回合**和不加任何擾動時完全相同，最常見的仍是直接走到懸停點。
 - **亂數**：繞路從回合的 policy 亂數流 spawn 出的子流抽，同一個 seed 的其他規劃和不繞路時完全相同（`test_mahjong_tray_plan.py` 比對）。
 - **紀錄**：每個回合的 `plan/pick_detour` 記夾取前的偏離（x、y、z [m] 與 wrist_roll [rad]，沒繞路是 0），HDF5 的 `env_args` 記 `detour`。
-- **驗證**：本機 Docker（Newton，CPU）`test_mahjong_tray_plan.py` 15 個測試全過，包括 R1 到 R3 的檢查。`run_tray.py --envs 8 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--detour` 都通過：16/16 夾起、抬升 35.2 到 42.3 mm、牌在手中對規劃的夾取點 x −6.3 到 −5.2 mm，兩者相同；同一個回合（env 2 第 2 回合）兩者都在 transfer 時出事，是那個擺法在 Newton 上的問題（`outputs/v1_tray07/detour_check/`）。放進凹槽要在 PhysX 上驗收，待做。
+- **驗證**：本機 Docker（Newton，CPU）`test_mahjong_tray_plan.py` 15 個測試全過，包括 R1 到 R3 的檢查。`run_tray.py --envs 8 --episodes 2 --start-offset-deg 5 --pick-only` 加不加 `--detour` 都通過：16/16 夾起、抬升 35.2 到 42.3 mm、牌在手中對規劃的夾取點 x −6.3 到 −5.2 mm，兩者相同；同一個回合（env 2 第 2 回合）兩者都在 transfer 時出事，是那個擺法在 Newton 上的問題（`outputs/v1_tray07/detour_check/`）。PhysX 上錄製前的驗收 128/128（[detour 錄製](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_zh_hant.md)）。
 - **資料檢查**：錄好的資料用 `src/data/hover_dwell.py --check` 檢查每回合最長的停留（不算結尾），超過 10 幀就不合格。
 
 ## 托盤的 DAgger（模擬）
 
-`python -m mahjong_lab.tools.dagger`：像 `serve.py` 一樣把托盤 task 交給 lerobot-eval 跑學習的 policy，遇到下面三種情況時改由 scripted policy 接手做完；回合成功的話，只錄接手之後的段落（HG-DAgger 的做法：只收專家介入的部分，不替 learner 走過的每一步都標專家動作，那樣每一步都要重新規劃）。依據是 [pi0.5 續練到 30K](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md) 的失敗分析：碰牌幾乎都是夾錯牌，夾起後的逾時大多是牌斜卡在槽緣；scripted 示範從來沒示範過「走錯了怎麼改」。
+`python -m mahjong_lab.tools.dagger`：像 `serve.py` 一樣把托盤 task 交給 lerobot-eval 跑學習的 policy，遇到下面四種情況時改由 scripted policy 接手做完；回合成功的話，只錄接手之後的段落（HG-DAgger 的做法：只收專家介入的部分，不替 learner 走過的每一步都標專家動作，那樣每一步都要重新規劃）。依據是 [pi0.5 續練到 30K](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md) 的失敗分析：碰牌幾乎都是夾錯牌，夾起後的逾時大多是牌斜卡在槽緣；scripted 示範從來沒示範過「走錯了怎麼改」。
 
-| 規則（`scripted/dagger.py`） | 條件                                                                                                                                 | 依據                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `wrong_tile`                 | 還沒夾起；夾取點最近的牌不是目標，橫向離它中心 15 mm 內（半個牌長）、高度在它中心上方 30 mm 內                                       | 手指尖約在中心上方 9 mm 碰到牌面；夾取從沿手指 40 mm 的懸停點下來，30 mm 時還沒碰到 |
-| `stall`                      | 第 270 步（9 s）還沒夾起                                                                                                             | scripted 夾取加放牌在 PhysX 上花 6.9 到 9.6 s，再加 1 s 停留，回合上限 20 s         |
-| `misplace`                   | 牌夾起、在手中，牌中心橫向離槽中心 30 mm 內，牌最低的角已低於托盤頂面上方 5 mm，而且牌的投影不在槽的輪廓內（照這樣放下會架在槽緣上） | 30K 夾起後逾時的 12 回合有 11 回合斜卡在槽緣                                        |
+| 規則（`scripted/dagger.py`） | 條件                                                                                                                                 | 依據                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `wrong_tile`                 | 還沒夾起；夾取點最近的牌不是目標，橫向離它中心 15 mm 內（半個牌長）、高度在它中心上方 30 mm 內                                       | 手指尖約在中心上方 9 mm 碰到牌面；夾取從沿手指 40 mm 的懸停點下來，30 mm 時還沒碰到                         |
+| `turned`                     | 還沒夾起；夾取點橫向離目標中心 15 mm 內、高度在中心上方 30 mm 內，從上方看夾爪的閉合方向偏離牌的 22 mm 邊超過 45°                    | 這樣夾著，牌 29 mm 的長邊會橫跨 28 mm 的槽；分切 pi0.5 30K 的 84 回合有 24 回合這樣下來，偏約 80°，全部失敗 |
+| `stall`                      | 第 270 步（9 s）還沒夾起                                                                                                             | scripted 夾取加放牌在 PhysX 上花 6.9 到 9.6 s，再加 1 s 停留，回合上限 20 s                                 |
+| `misplace`                   | 牌夾起、在手中，牌中心橫向離槽中心 30 mm 內，牌最低的角已低於托盤頂面上方 5 mm，而且牌的投影不在槽的輪廓內（照這樣放下會架在槽緣上） | 30K 夾起後逾時的 12 回合有 11 回合斜卡在槽緣                                                                |
 
 - **接手的規劃**（`scripted/takeover.py`，`TrayPolicy` 的子類別）：先往上抬，夾取點（放牌時是手中牌的中心）升到懸停點的高度；維持當下手指的傾斜角與夾爪的方向直直往上（`push_path`），做不到時（例如手指往內傾，`push_path` 的傾斜只往外）改解正上方最近的 IK 姿勢，以關節空間的短距離移動上去。抬起之後就是 `TrayPolicy.reset`（夾取）或 `TrayPolicy.place`（放牌）從那個姿勢的規劃，逐步和原本的規劃相同（`test_mahjong_tray_takeover.py` 比對）。抬升的 IK 用自己固定的亂數流，回合的亂數流照原樣交給 `reset`。
 - **舊行為不變**：`TrayPolicy`、`serve.py`、`record.py` 都沒有改；DAgger 是新的子類別和新的工具。同樣 seed 的 plain 與 detour 規劃，改動前後的指紋相同（`outputs/plan_fingerprint.py`，未進版控）。
 - **錄下的內容**：每回合從接手那步到結束，每步的觀測（關節角度、兩台相機）和送出的伺服機目標，格式和 `recording.py` 相同，`env_args` 另記 `dagger`（policy、評估參數、seed）；每個 demo 記 `takeover_rule`、`takeover_step`、`episode`。每 25 回合一個 HDF5 檔，有 `--root` 時邊錄邊用 `data.isaaclab_to_lerobot` 轉成 LeRobot 資料集，`--skip-frames 0`（從回合中間開始，沒有 reset 的殘影）。每個接手的回合在 `dagger.jsonl` 記規則、接手的步數和結果，結束時 `dagger_summary.json` 統計各規則接手、規劃失敗與成功的次數和規劃時間。
 - **seed**：`--seed` 要和錄製（200 起）、評估（1,000,000）分開，例如 2,000,000。
-- **驗證**：本機 Docker（Newton，CPU），`test_mahjong_dagger.py`（uv 環境，規則、寫檔與轉檔）、`test_mahjong_tray_takeover.py`、`test_mahjong_tray_dagger.py` 全過。整合測試裡讓 scripted 夾取去夾一張錯的牌代替 learner：第 67 步、夾取點在錯牌上方約 30 mm 時接手，抬到 40 mm 後改夾目標，夾取點離牌中心 0.1 mm、抬起 47 mm，規劃 2 s。放進凹槽和成功判定要在 PhysX 上驗收，待做。
+- **驗證**：本機 Docker（Newton，CPU），`test_mahjong_dagger.py`（uv 環境，規則、寫檔與轉檔）、`test_mahjong_tray_takeover.py`、`test_mahjong_tray_dagger.py` 全過。整合測試裡讓 scripted 夾取去夾一張錯的牌代替 learner：第 67 步、夾取點在錯牌上方約 30 mm 時接手，抬到 40 mm 後改夾目標，夾取點離牌中心 0.1 mm、抬起 47 mm，規劃 2 s。PhysX 上，第一輪在 GPU 上被接手的 288 回合有 287 回合放好成功（[DAgger 第一輪](../../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md#dagger-第一輪6284)）。
+
+## 托盤的變化示範（vary）
+
+`--vary`（`record.py`、`run_tray.py`、`dagger.py`）每次夾取抽三個值：夾爪張開時牌離固定夾爪多遠（5 到 10 mm，`scripted/grasp.py` 的 `TILE_OFF_FIXED_JAW_RANGE`）、從牌上方多高開始下降（25 到 55 mm，`PICK_HOVER_RANGE`）、下降多快（0.035 到 0.07 m/s，`APPROACH_SPEED_RANGE`）；移動之間不停下，下一段在上一段結束前就開始（`Moves.blend`），合爪後立刻抬起。實機上，用移動之間會停下的示範訓練的 pi0.5，會在示範停下的地方懸停不動（[DAgger 模型的實機測試](../../../experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#示範資料的問題)）。`--vary` 和 `--perturb` 只能二選一，因為推開會停在懸停點。
+
+- **場景移動**（`tasks/tray/variation.py`，`record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用）：`--arm-shift-mm`、`--arm-turn-deg` 每回合移動手臂底座，`--cam-shift-mm`、`--cam-turn-deg` 移動 `front_cam`，`--tray-shift-mm`、`--tray-turn-deg` 移動托盤。scripted policy 依每個環境底座與托盤實際的位置規劃（`TrayPolicy.set_frame`、`set_tray`），錄製檔把每回合抽到的值記在 `plan/` 底下。
+- **`--start-still`**（`record.py`）：第一個動作前讓手臂靜止 `--skip-frames` 步，資料集的第一幀就是手臂在起始姿勢、RTX 反鋸齒裡上一回合的牌已經消失的畫面。
+- **資料集**：[`tc-huang/mahjong_v1_tray07_twos_vary`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary) 的底座移動最多 5 mm、3°，PhysX 驗收三次都是 128/128（[vary 資料的錄製](../../../experiments/mahjong/v1_tray07_twos_vary_record_zh_hant.md)）；[`tc-huang/mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary_nodr) 底座不動、加上 `--start-still`。用 vary_nodr 訓練的 pi0.5 成功 57/84，是只用腳本示範訓練的模型裡最好的；用 vary 時，移動的底座讓它學會推牌（[pi0.5 用 vary_nodr](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)）。
 
 ## 托盤的驗收結果
 

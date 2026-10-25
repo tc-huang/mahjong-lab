@@ -2,7 +2,8 @@
 
 English | [繁體中文](recording_zh_hant.md) · [Mahjong simulation environment v1](../README.md)
 
-The scripted policy records demonstration data, one LeRobot dataset per N.
+The scripted policy records demonstration data: for Reach one LeRobot
+dataset per N, for the tray task one per face set.
 LeRobot 0.6.1 requires `torch<2.12.0` and `numpy<2.3.0`, while Isaac Lab's
 environment has torch 2.12.0 and numpy 2.5.1, so they cannot share an
 environment (see the
@@ -32,7 +33,10 @@ task's sentence as the instruction. On MuJoCo-Warp the tile does not stay in
 the tray and no episode succeeds, so it is recorded on PhysX only. The first
 batch used a 5° start offset, without perturbations or retries (the owner's
 decision): in Reach the perturbations halved the frames spent moving toward
-the target, and whether they help in reading faces is still being measured.
+the target, and at 20K steps the model trained on them read the shared
+faces worse from rest than the older one did (76 % against 90 %), a gap
+10K more steps narrowed to an insignificant one
+([pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#五種共同牌面的比較)).
 
 ```bash
 python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
@@ -78,6 +82,10 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
   (`--perturb --parallel 1 --envs 16 --chunk 25 --skip-frames 10`) and then
   merged, with both halves public too; for the seeds, acceptance and merge
   checks see [the recording record](../../../experiments/mahjong/v1_tray07_twos_dart_record_zh_hant.md).
+- The later tray datasets, with detours, DAgger and
+  [varying demonstrations](tray.md#tray-varying-demonstrations-vary), are
+  listed with their models under
+  [Datasets and models by task](../../../experiments/mahjong/README.md#datasets-and-models-by-task).
 - The first versions (2026-10-11): tray07_twos did not drop the first
   frames, and the red dragon's streaming conversion left 22 episode videos 1
   to 4 frames short, see conversion below. Both have been overwritten.
@@ -115,36 +123,37 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
   would mark where the previous target was, so this was fixed before
   recording it.
 
-| Item                | Decision                                                                                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intermediate format | Isaac Lab recorder's HDF5: it keeps the full scene state of every step, so it can be converted again, replayed, or rendered later; in v0 the export took only about 6 % of a batch, with rendering taking most of the time                                    |
-| Compression         | off: Isaac Lab's gzip uses one core and is slower than the simulation; the files are deleted once converted                                                                                                                                                   |
-| Converter           | `isaaclab_to_lerobot.py` as is, not a new one: v1 writes files in the format it reads, with a stride of 1 at 30 Hz control, and each episode's instruction looked up from `instructions` by `target`                                                          |
-| Datasets            | one per N, `<root>/reach<NN>`, repo id `local/<root name>_reach<NN>`                                                                                                                                                                                          |
-| Chunks              | a file every `--chunk` successful episodes (100 by default, about 15 GB), each chunk rebuilding the env with a seed of `--seed` plus the chunk number; conversion runs while the next chunk records, so the disk holds about two chunks at most               |
-| Resuming            | rerun the same command: it carries on from chunk number `ceil(episodes in the dataset / chunk)`; a chunk interrupted halfway is skipped entirely rather than recorded again from the same seed, to avoid duplicate episodes                                   |
-| Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke |
-| Shared seeds        | every N uses the same seeds, so a seed's target tile and two heights do not change with N; each N is its own dataset, so this does no harm, and merging them would need other seeds                                                                           |
+| Item                | Decision                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intermediate format | Isaac Lab recorder's HDF5: it keeps the full scene state of every step, so it can be converted again, replayed, or rendered later; in v0 the export took only about 6 % of a batch, with rendering taking most of the time                                                                              |
+| Compression         | off: Isaac Lab's gzip uses one core and is slower than the simulation; the files are deleted once converted                                                                                                                                                                                             |
+| Converter           | `isaaclab_to_lerobot.py` as is, not a new one: v1 writes files in the format it reads, with a stride of 1 at 30 Hz control, and each episode's instruction looked up from `instructions` by `target`                                                                                                    |
+| Datasets            | Reach one per N, `<root>/reach<NN>`, or `reach<NN>_<set>` with `--faces`; the tray task one per face set, `<root>/tray<NN>_<set>`; repo id `local/<root name>_<dataset>`                                                                                                                                |
+| Chunks              | a file every `--chunk` successful episodes (100 by default, about 15 GB), each chunk rebuilding the env with a seed of `--seed` plus the chunk number; conversion runs while the next chunks record, so the disk holds up to `--parallel` chunks recording, one waiting and one converting (Disk above) |
+| Resuming            | rerun the same command: it carries on from chunk number `ceil(episodes in the dataset / chunk)`; a chunk interrupted halfway is skipped entirely rather than recorded again from the same seed, to avoid duplicate episodes                                                                             |
+| Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke                                           |
+| Shared seeds        | every N uses the same seeds, so a seed's target tile and two heights do not change with N; each N is its own dataset, so this does no harm, and merging them would need other seeds                                                                                                                     |
 
 What each episode holds in the HDF5 (`recording.py`):
 
-| Field                                       | Per step or episode | Contents                                                                                                                          |
-| ------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `obs/joint_pos`                             | step                | the six joint angles when the action was sent, in `SO101_JOINTS` order                                                            |
-| `obs/front_cam`, `obs/gripper_cam`          | step                | RGB, uint8                                                                                                                        |
-| `actions`                                   | step                | the servo targets sent, with the feedforward compensation, as the real arm would get them; including perturbations when perturbed |
-| `intended_actions`                          | step                | the demonstration's original targets, which are the training labels; the same as `actions` without perturbations                  |
-| `states`, `initial_state`                   | step, episode       | Isaac Lab's scene state                                                                                                           |
-| `target`                                    | episode             | the target face's index in `faces()`, which also indexes `env_args["instructions"]`                                               |
-| `episode`                                   | episode             | `(seed, env, episode)`, the layout's random stream                                                                                |
-| `plan/waypoint_height`, `plan/hover_height` | episode             | the two heights the policy drew [m]                                                                                               |
-| `plan/grasp_tilt`                           | episode             | the tray task: the fingers' tilt at the grasp [rad]                                                                               |
-| attr `success`                              | episode             | from the task's `success` termination                                                                                             |
+| Field                              | Per step or episode | Contents                                                                                                                                                  |
+| ---------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `obs/joint_pos`                    | step                | the six joint angles when the action was sent, in `SO101_JOINTS` order                                                                                    |
+| `obs/front_cam`, `obs/gripper_cam` | step                | RGB, uint8                                                                                                                                                |
+| `actions`                          | step                | the servo targets sent, with the feedforward compensation, as the real arm would get them; including perturbations when perturbed                         |
+| `intended_actions`                 | step                | the demonstration's original targets, which are the training labels; the same as `actions` without perturbations                                          |
+| `states`, `initial_state`          | step, episode       | Isaac Lab's scene state                                                                                                                                   |
+| `target`                           | episode             | the target face's index in `faces()`, which also indexes `env_args["instructions"]`                                                                       |
+| `episode`                          | episode             | `(seed, env, episode)`, the layout's random stream                                                                                                        |
+| `plan/...`                         | episode             | what the policy drew: Reach's two heights, the tray task's grasp tilt, detour, grasp, hover, speed and scene moves; `recording.py`'s docstring lists them |
+| attr `success`                     | episode             | from the task's `success` termination                                                                                                                     |
 
 The file's `env_args` record `sim_args`, `fps`, `joint_names`, `joint_range`
 (for converting the gripper to LeRobot's 0 to 100), `cameras`,
 `instructions`, `num_tiles`, `seed`, `physics`, `start_offset_deg` and
-`perturb`; the tray task also records `target_radius_m`.
+`perturb`; the tray task's also record its target radius, `detour`, `vary`,
+the scene moves' ranges and `start_still_steps` (`record.py`'s
+`tray_file_args`).
 
 For each chunk `record.py` prints where the time went: building the env,
 planning, stepping (simulation, rendering, export) and waiting for the
