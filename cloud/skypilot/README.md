@@ -148,26 +148,6 @@ cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yam
   --env AMP=bf16 --env HUB_REPO=tc-huang/<model repo>
 ```
 
-`VLABENCH_TASK` trains instead on the episodes of VLABench's own fine-tuning
-dataset whose instruction contains it, as close as LeRobot gets to the
-authors' openpi config `pi05_ft_vlabench_primitive`. Setup builds the dataset
-with `scripts/vlabench/finetune_dataset.py` (those episodes' videos,
-LeRobot's feature names, the frame ranges the dataset's episode table gets
-wrong, and the normalization stats of `VLABench/pi05-primitive-10task`); the
-preprocessor writes the prompt without the state and augments the images as
-openpi does (`src/models/openpi_processors.py`); and training predicts
-10-step chunks of actions relative to the state, the gripper absolute, with
-openpi's weight decay and the shape of its learning-rate schedule. 5,800
-steps of 16 see as many mahjong samples as the authors' 30,000 steps of 32
-over ten tasks. Its checkpoints load only with `src/` on `PYTHONPATH`.
-
-```sh
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
-  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
-  --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
-  --env HUB_REPO=tc-huang/<model repo>
-```
-
 ### Dev cluster
 
 `cloud/skypilot/dev.yaml` provisions a GPU box, syncs the repository, and runs
@@ -239,6 +219,29 @@ HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
   cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=<commit> --env PARALLEL=3
+```
+
+### Train pi0.5 on VLABench's data
+
+`vlabench_train.yaml` trains pi0.5 as `train_pi05.yaml` does, but on the
+episodes of VLABench's own fine-tuning dataset whose instruction contains
+`VLABENCH_TASK`, as close as LeRobot gets to the authors' openpi config
+`pi05_ft_vlabench_primitive`. Setup builds the dataset with
+`scripts/vlabench/finetune_dataset.py` (those episodes' videos, LeRobot's
+feature names, the frame ranges the dataset's episode table gets wrong, and
+the normalization stats of `VLABench/pi05-primitive-10task`); the preprocessor
+writes the prompt without the state and augments the images as openpi does
+(`src/models/openpi_processors.py`); and training predicts 10-step chunks of
+actions relative to the state, the gripper absolute, with openpi's weight
+decay and the shape of its learning-rate schedule. 5,800 steps of 16 see as
+many mahjong samples as the authors' 30,000 steps of 32 over ten tasks. Its
+checkpoints load only with `src/` on `PYTHONPATH`.
+
+```sh
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_train.yaml \
+  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
+  --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+  --env HUB_REPO=tc-huang/<model repo>
 ```
 
 ## Isaac Sim and Isaac Lab (private image)

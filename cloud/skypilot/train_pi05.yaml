@@ -7,7 +7,7 @@
 #     --env HUB_REPO=tc-huang/<model repo>
 # DATASET names the dataset's directory on the pod, ~/datasets/$DATASET, and
 # DATASET_REPO the Hub dataset downloaded there; setup stops without them,
-# unless the dataset is there already or VLABENCH_TASK builds it. A dataset
+# unless the dataset is there already. A dataset
 # only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
@@ -58,23 +58,6 @@
 # degrees to each training sample's arm joint states, so the policy cannot
 # go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
 #
-# VLABENCH_TASK trains, instead of on DATASET_REPO, on the episodes of
-# VLABench's own fine-tuning dataset whose instruction contains that text,
-# as close as LeRobot gets to the authors' openpi config
-# pi05_ft_vlabench_primitive (experiments/vlabench):
-#   cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
-#     --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
-#     --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
-#     --env HUB_REPO=tc-huang/<model repo>
-# setup builds the dataset with scripts/vlabench/finetune_dataset.py: those
-# episodes' videos, LeRobot's feature names, and the checkpoint's
-# normalization stats. The preprocessor writes the prompt without the state
-# (discrete_state_input=False) and augments the images as openpi does
-# (src/models/openpi_processors.py), and training predicts 10-step chunks of
-# actions relative to the state except the gripper, with openpi's weight
-# decay and its schedule's shape. 5,800 steps of 16 see as many mahjong
-# samples as the authors' 30,000 of 32 over all ten tasks.
-#
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
@@ -106,7 +89,6 @@ envs:
   POLICY: pi05
   DATASET: ""
   DATASET_REPO: ""
-  VLABENCH_TASK: ""
   TRAIN_ARGS: ""
   BASE_REPO: lerobot/pi05_base
   BASE_REVISION: main
@@ -131,7 +113,7 @@ secrets:
 
 setup: |
   [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
-  if [ -z "$VLABENCH_TASK" ] && [ -z "$DATASET_REPO" ] \
+  if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
     exit 1
@@ -142,22 +124,6 @@ setup: |
   fi
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
-  # These options rest on what this repository's mahjong datasets have:
-  # per-episode quantiles, hover dwells, front_cam and five arm joints. On
-  # VLABench's they would fail, or quietly do the wrong thing: the state
-  # noise would land on the end effector's position.
-  if [ -n "$VLABENCH_TASK" ]; then
-    for opt in GLOBAL_QUANTILES DROP_HOVER_DWELL SPLIT_FRONT_CAM; do
-      if [ "${!opt}" = 1 ]; then
-        echo "$opt=1 is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
-        exit 1
-      fi
-    done
-    if [ -n "$STATE_NOISE_DEG" ]; then
-      echo "STATE_NOISE_DEG is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
-      exit 1
-    fi
-  fi
   sudo apt-get update -qq
   sudo apt-get install -y -qq libgl1 libglib2.0-0
   uv sync --no-dev
@@ -180,22 +146,11 @@ setup: |
   local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
   }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
-  if [ -z "$VLABENCH_TASK" ]; then
-    # The card names a Hub dataset only for one downloaded from it: a
-    # dataset copied here is used as it is, with no .source.
-    if [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
-      fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
-      echo "$DATASET_REPO" > "$HOME/datasets/$DATASET.source"
-    fi
-  else
-    if [ "$CROP_SIDE_CAM" = 1 ]; then
-      echo "VLABench has no side_cam; set CROP_SIDE_CAM=0" >&2
-      exit 1
-    fi
-    timeout 1800 uv run scripts/vlabench/finetune_dataset.py \
-      --task "$VLABENCH_TASK" --raw "$HOME/vlabench_raw" \
-      --out "$HOME/datasets/$DATASET" --summary "$HOME/vlabench_subset.json" \
-      || { echo "Building the VLABench dataset failed or took 30 minutes" >&2; exit 1; }
+  # The card names a Hub dataset only for one downloaded from it: a
+  # dataset copied here is used as it is, with no .source.
+  if [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
+    fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+    echo "$DATASET_REPO" > "$HOME/datasets/$DATASET.source"
   fi
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
@@ -213,11 +168,9 @@ setup: |
 
   path = Path.home() / "pi05_base" / "policy_preprocessor.json"
   pipeline = json.loads(path.read_text())
-  openpi = "models.openpi_processors."
   steps = [
       s for s in pipeline["steps"]
       if s.get("registry_name") != "image_crop_resize_processor"
-      and not s.get("class", "").startswith(openpi)
   ]
   # (top, left, height, width): x 67 to 520, y 30 to 484; the 4 rows past
   # the frame's bottom are padded black.
@@ -233,19 +186,6 @@ setup: |
   for step in steps:
       if step.get("registry_name") == "tokenizer_processor":
           step["config"]["max_length"] = 80
-  if os.environ["VLABENCH_TASK"]:
-      # The prompt step takes the state-prompt step's place, before the
-      # tokenizer; the augmentation runs last, on the GPU. The padding to 80
-      # tokens, not openpi's 200, is masked out and changes no output.
-      prompt = {"class": openpi + "OpenpiPromptProcessorStep", "config": {}}
-      steps = [
-          prompt if s.get("registry_name") == "pi05_prepare_state_tokenizer_processor_step" else s
-          for s in steps
-      ]
-      steps.append({
-          "class": openpi + "OpenpiAugmentProcessorStep",
-          "config": {"geometric_keys": ["observation.images.image"]},
-      })
   pipeline["steps"] = steps
   path.write_text(json.dumps(pipeline, indent=2))
   print([s.get("registry_name") or s["class"] for s in steps])
@@ -257,18 +197,6 @@ setup: |
 run: |
   export PATH="$HOME/.local/bin:$PATH"
   # As in setup, which a launch with --no-setup skips.
-  if [ -n "$VLABENCH_TASK" ]; then
-    for opt in GLOBAL_QUANTILES DROP_HOVER_DWELL SPLIT_FRONT_CAM; do
-      if [ "${!opt}" = 1 ]; then
-        echo "$opt=1 is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
-        exit 1
-      fi
-    done
-    if [ -n "$STATE_NOISE_DEG" ]; then
-      echo "STATE_NOISE_DEG is for this repository's mahjong datasets, not VLABENCH_TASK" >&2
-      exit 1
-    fi
-  fi
   if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
     echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
     exit 1
@@ -303,52 +231,16 @@ run: |
   if [ -n "$STATE_NOISE_DEG" ]; then
     crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."
   fi
-  openpi_args=()
-  openpi_note=""
   dataset_repo="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
-  if [ -n "$VLABENCH_TASK" ]; then
-    # The preprocessor's openpi steps are imported by class path from src/.
-    export PYTHONPATH="$PWD/src"
-    summary="$HOME/vlabench_subset.json"
-    field() {  # field <key>
-      uv run --no-dev python -c "import json, sys; print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]], separators=(',', ':')))" "$summary" "$1" | tr -d '"'
-    }
-    dataset_repo="$(field dataset)"
-    # pi05_ft_vlabench_primitive: action_horizon 10, DeltaActions but for the
-    # gripper, AdamW weight decay 1e-10, and a cosine schedule with 1,000 of
-    # 30,000 steps of warmup, which LeRobot scales to a shorter run.
-    # n_action_steps 5 is eval.py's replan_steps; training ignores it. The
-    # dataset has no image stats for ImageNet's to replace, and PI05 does
-    # not normalize images.
-    openpi_args=(
-      --dataset.episodes="$(field episodes)"
-      --dataset.use_imagenet_stats=false
-      --policy.chunk_size=10
-      --policy.n_action_steps=5
-      --policy.use_relative_actions=true
-      --policy.optimizer_weight_decay=1e-10
-      --policy.scheduler_warmup_steps=1000
-      --policy.scheduler_decay_steps=30000
-    )
-    openpi_note="It trains on the $(field frames) frames of the episodes of revision \`$(field revision)\` whose instruction contains \`${VLABENCH_TASK}\`, set up as the authors' openpi config \`pi05_ft_vlabench_primitive\`: normalized with \`$(field norm_stats)\`, actions relative to the state but for the gripper in 10-step chunks, the prompt without the state, and openpi's image augmentation. Loading its processors needs this repository's \`src/\` on \`PYTHONPATH\` (\`models.openpi_processors\`)."
-  fi
-  # Unless VLABENCH_TASK picks VLABench's, the dataset is taken to be one of
-  # this repository's, whose frames show the tile faces credited below. The
-  # credit goes by that rather than by the repo's name, which a copied
-  # dataset does not have: CC BY-SA needs it on every card for those frames,
-  # and one too many costs nothing.
-  tags="lerobot, pi05"
-  data_note=""
-  if [ -n "$VLABENCH_TASK" ]; then
-    tags="$tags, vlabench"
-  else
-    tags="$tags, mahjong, so101, simulation, isaac-lab"
-    data_note="The training frames show mahjong tile faces adapted from
+  # The dataset is taken to be one of this repository's, whose frames show
+  # the tile faces credited below. The credit goes by that rather than by the
+  # repo's name, which a copied dataset does not have: CC BY-SA needs it on
+  # every card for those frames, and one too many costs nothing.
+  data_note="The training frames show mahjong tile faces adapted from
   [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
   by Cangjie6, licensed under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   No endorsement by the source author is implied."
-  fi
   cat > "$card" <<EOF
   ---
   library_name: lerobot
@@ -356,7 +248,7 @@ run: |
   pipeline_tag: robotics
   base_model: ${BASE_REPO}
   ${dataset_repo:+datasets: [${dataset_repo}]}
-  tags: [${tags}]
+  tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
   ---
 
   # pi0.5 fine-tuned on ${DATASET}
@@ -366,7 +258,6 @@ run: |
   \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   in float32, the vision encoder frozen unless those arguments unfreeze it.
-  ${openpi_note}
   ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
@@ -435,7 +326,6 @@ run: |
     --wandb.enable=true \
     --wandb.disable_artifact=true \
     --num_workers=8 \
-    "${openpi_args[@]}" \
     $TRAIN_ARGS &
   train_pid=$!
   while kill -0 "$train_pid" 2>/dev/null; do

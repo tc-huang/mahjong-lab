@@ -456,9 +456,12 @@ mahjong data.
 
 Training uses LeRobot 0.6.1 rather than the authors' openpi fork, so that the
 repository's LeRobot evaluation and analysis tools apply to the result. The
-pipeline is `VLABENCH_TASK=mahjong` in
-[`cloud/skypilot/train_pi05.yaml`](../../cloud/skypilot/train_pi05.yaml); see
-[skypilot](../../cloud/skypilot/README.md#train-pi05) for how to run it.
+pipeline is
+[`cloud/skypilot/vlabench_train.yaml`](../../cloud/skypilot/vlabench_train.yaml)
+with `VLABENCH_TASK=mahjong`; see
+[skypilot](../../cloud/skypilot/README.md#train-pi05-on-vlabenchs-data) for how
+to run it. This run used the same steps as `VLABENCH_TASK` of
+`cloud/skypilot/train_pi05.yaml`, before they became a task of their own.
 
 ### Setup, and why
 
@@ -779,13 +782,13 @@ that has accepted PaliGemma's license and, to train, can write `HUB_REPO`).
 
 ```sh
 # smoke test: 50 steps, push only the card
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/train_pi05.yaml \
-  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_train.yaml \
+  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=50 --save_freq=50" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0 --env HUB_UPLOAD_CKPTS=0
 # full run on the same cluster, skipping setup
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/train_pi05.yaml \
-  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong --env CROP_SIDE_CAM=0 \
+cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/vlabench_train.yaml \
+  --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0
 ```
@@ -880,7 +883,8 @@ matching's noise, so it should reproduce on the same GPU.
 | `experiments/vlabench/README.md`, `README_zh_hant.md`                        | this record                                                                                                       |
 | `experiments/vlabench/mahjong_episodes.md`                                   | the script-generated list of mahjong episodes                                                                     |
 | `experiments/vlabench/results/...`                                           | this run's small result files                                                                                     |
-| `cloud/skypilot/train_pi05.yaml`                                             | `VLABENCH_TASK` (training as the authors set it up), `HUB_PRIVATE` and Gemma's `NOTICE`                           |
+| `cloud/skypilot/train_pi05.yaml`                                             | `HUB_PRIVATE` and Gemma's `NOTICE`; also `VLABENCH_TASK`, since moved to `vlabench_train.yaml`                    |
+| `cloud/skypilot/vlabench_train.yaml`                                         | training as the authors set it up                                                                                 |
 | `scripts/vlabench/finetune_dataset.py`                                       | builds a local LeRobot dataset of the mahjong subset, fixing the episode table and swapping in the authors' stats |
 | `src/models/openpi_processors.py`, `tests/test_openpi_processors.py`         | openpi's prompt format and image augmentation as LeRobot processor steps                                          |
 | `src/vlabench/openpi_server.py`                                              | serves a LeRobot checkpoint over openpi's websocket protocol, for the authors' `eval.py`                          |

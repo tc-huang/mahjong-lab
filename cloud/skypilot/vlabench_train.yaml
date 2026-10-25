@@ -1,0 +1,280 @@
+# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on the episodes of VLABench's
+# own fine-tuning dataset whose instruction contains VLABENCH_TASK, as close
+# as LeRobot gets to the authors' openpi config pi05_ft_vlabench_primitive
+# (experiments/vlabench), with scripts/train_lerobot.sh, and push each
+# checkpoint to the Hub.
+#   cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_train.yaml \
+#     --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
+#     --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
+#     --env HUB_REPO=tc-huang/<model repo>
+# DATASET names the dataset's directory on the pod, ~/datasets/$DATASET.
+# setup builds it with scripts/vlabench/finetune_dataset.py: those episodes'
+# videos, LeRobot's feature names, and the checkpoint's normalization stats.
+# The preprocessor writes the prompt without the state
+# (discrete_state_input=False) and augments the images as openpi does
+# (src/models/openpi_processors.py), and training predicts 10-step chunks of
+# actions relative to the state except the gripper, with openpi's weight
+# decay and its schedule's shape. 5,800 steps of 16 see as many mahjong
+# samples as the authors' 30,000 of 32 over all ten tasks.
+# cloud/skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
+# account that has accepted the google/paligemma-3b-pt-224 license (the
+# tokenizer) and, with HUB_REPO, that can write that repo.
+#
+# setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
+# the prompt is padded to 80 tokens, not 200, and the openpi steps go in. The
+# edits are saved with each checkpoint, so its evaluation processes alike.
+#
+# BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
+# default; another run's pushed checkpoint, e.g. BASE_REVISION=step-002900,
+# trains on from it. Its processors are edited the same way.
+#
+# Each checkpoint's pretrained_model is pushed, once saved, to the branch
+# step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
+# empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
+# the token can write the repo. HUB_CARD=0 keeps the README a repo already
+# has, e.g. one carrying the terms a public repo's weights are under.
+# HUB_PRIVATE=0 creates the repo public; an existing repo keeps its
+# visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
+# push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
+# a distribution, and the card links the terms.
+resources:
+  cpus: 8+
+  memory: 64+
+  # pi05_base is 16.6 GB in fp32, and each checkpoint about 42 GB: the
+  # weights plus the fp32 optimizer state.
+  disk_size: 400
+  use_spot: false
+  max_hourly_cost: 2.5
+  autostop:
+    idle_minutes: 10
+    down: true
+  # fp32 weights, gradients and AdamW state take about 55 GB before
+  # activations: batch 16 peaks at 72 GB. Vast does not work with SkyPilot 0.13
+  # (README).
+  ordered:
+    - {infra: runpod, accelerators: RTXPRO6000:1}
+    - {infra: runpod, accelerators: RTXPRO6000-WK:1}
+
+envs:
+  POLICY: pi05
+  DATASET: ""
+  VLABENCH_TASK: ""
+  TRAIN_ARGS: ""
+  BASE_REPO: lerobot/pi05_base
+  BASE_REVISION: main
+  HUB_REPO: ""
+  HUB_UPLOAD_CKPTS: "1"
+  HUB_CARD: "1"
+  HUB_PRIVATE: "1"
+  # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
+  AMP: ""
+
+workdir: .
+
+secrets:
+  WANDB_API_KEY: null
+  HF_TOKEN: null
+
+setup: |
+  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  [ -n "$VLABENCH_TASK" ] || { echo "Set VLABENCH_TASK, the text the episodes' instruction contains" >&2; exit 1; }
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq libgl1 libglib2.0-0
+  uv sync --no-dev
+  # gym-pusht's opencv-python and lerobot's opencv-python-headless both
+  # install into cv2/, and how the two land can leave it unimportable
+  # ("partially initialized module 'cv2'"): keep the headless one alone.
+  if ! uv run --no-dev python -c "import cv2" 2>/dev/null; then
+    rm -rf .venv/lib/python3*/site-packages/cv2
+    uv pip install -q --reinstall --no-deps \
+      "$(uv export --frozen --no-dev --no-hashes | grep -o '^opencv-python-headless==[^ ;]*')"
+    uv run --no-dev python -c "import cv2" || exit 1
+  fi
+  # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
+  # the Python API downloads and uploads instead. A download that fails or
+  # stalls past 15 minutes fails the setup, and the idle cluster then tears
+  # itself down instead of billing on.
+  fetch() {  # fetch <repo> <model|dataset> <revision> <dir>
+    timeout 900 uv run --no-dev python -c "from huggingface_hub import \
+  snapshot_download; snapshot_download('$1', repo_type='$2', revision='$3', \
+  local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
+  }
+  fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
+  timeout 1800 uv run scripts/vlabench/finetune_dataset.py \
+    --task "$VLABENCH_TASK" --raw "$HOME/vlabench_raw" \
+    --out "$HOME/datasets/$DATASET" --summary "$HOME/vlabench_subset.json" \
+    || { echo "Building the VLABench dataset failed or took 30 minutes" >&2; exit 1; }
+  uv run --no-dev python - <<'EOF'
+  import json
+  from pathlib import Path
+
+  path = Path.home() / "pi05_base" / "policy_preprocessor.json"
+  pipeline = json.loads(path.read_text())
+  openpi = "models.openpi_processors."
+  # A base checkpoint's crop and openpi steps are dropped, so a run that
+  # trains on from one of these gets each step once.
+  steps = [
+      s for s in pipeline["steps"]
+      if s.get("registry_name") != "image_crop_resize_processor"
+      and not s.get("class", "").startswith(openpi)
+  ]
+  for step in steps:
+      if step.get("registry_name") == "tokenizer_processor":
+          step["config"]["max_length"] = 80
+  # The prompt step takes the state-prompt step's place, before the
+  # tokenizer; the augmentation runs last, on the GPU. The padding to 80
+  # tokens, not openpi's 200, is masked out and changes no output.
+  prompt = {"class": openpi + "OpenpiPromptProcessorStep", "config": {}}
+  steps = [
+      prompt if s.get("registry_name") == "pi05_prepare_state_tokenizer_processor_step" else s
+      for s in steps
+  ]
+  steps.append({
+      "class": openpi + "OpenpiAugmentProcessorStep",
+      "config": {"geometric_keys": ["observation.images.image"]},
+  })
+  pipeline["steps"] = steps
+  path.write_text(json.dumps(pipeline, indent=2))
+  print([s.get("registry_name") or s["class"] for s in steps])
+  EOF
+
+run: |
+  export PATH="$HOME/.local/bin:$PATH"
+  # The preprocessor's openpi steps are imported by class path from src/.
+  export PYTHONPATH="$PWD/src"
+  export DATASET_ROOT="$HOME/datasets/$DATASET"
+  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
+  export PI05_PATH="$HOME/pi05_base"
+  ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
+  mkdir -p outputs/gpu
+  nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
+    --format=csv -l 30 > "outputs/gpu/$JOB_NAME.csv" &
+  # The job stays running while any child holds its output.
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+
+  summary="$HOME/vlabench_subset.json"
+  field() {  # field <key>
+    uv run --no-dev python -c "import json, sys; print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]], separators=(',', ':')))" "$summary" "$1" | tr -d '"'
+  }
+  dataset_repo="$(field dataset)"
+  # pi05_ft_vlabench_primitive: action_horizon 10, DeltaActions but for the
+  # gripper, AdamW weight decay 1e-10, and a cosine schedule with 1,000 of
+  # 30,000 steps of warmup, which LeRobot scales to a shorter run.
+  # n_action_steps 5 is eval.py's replan_steps; training ignores it. The
+  # dataset has no image stats for ImageNet's to replace, and PI05 does
+  # not normalize images.
+  openpi_args=(
+    --dataset.episodes="$(field episodes)"
+    --dataset.use_imagenet_stats=false
+    --policy.chunk_size=10
+    --policy.n_action_steps=5
+    --policy.use_relative_actions=true
+    --policy.optimizer_weight_decay=1e-10
+    --policy.scheduler_warmup_steps=1000
+    --policy.scheduler_decay_steps=30000
+  )
+  openpi_note="It trains on the $(field frames) frames of the episodes of revision \`$(field revision)\` whose instruction contains \`${VLABENCH_TASK}\`, set up as the authors' openpi config \`pi05_ft_vlabench_primitive\`: normalized with \`$(field norm_stats)\`, actions relative to the state but for the gripper in 10-step chunks, the prompt without the state, and openpi's image augmentation. Loading its processors needs this repository's \`src/\` on \`PYTHONPATH\` (\`models.openpi_processors\`)."
+
+  card="$HOME/README_$JOB_NAME.md"
+  cat > "$card" <<EOF
+  ---
+  library_name: lerobot
+  license: gemma
+  pipeline_tag: robotics
+  base_model: ${BASE_REPO}
+  ${dataset_repo:+datasets: [${dataset_repo}]}
+  tags: [lerobot, pi05, vlabench]
+  ---
+
+  # pi0.5 fine-tuned on ${DATASET}
+
+  Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
+  (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
+  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
+  in float32, the vision encoder frozen unless those arguments unfreeze it.
+  ${openpi_note}
+  Its preprocessor does not crop the cameras.
+  \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
+  saved one.
+
+  pi0.5 builds on PaliGemma: Gemma is provided under and subject to the
+  [Gemma Terms of Use](https://ai.google.dev/gemma/terms), which include the
+  [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
+  The weights here are modified from the base model's by fine-tuning.
+  EOF
+
+  push() {  # push <local dir or card> <revision> <message>
+    uv run --no-dev python - "$HUB_REPO" "$1" "$2" "$3" <<'PY'
+  import os
+  import sys
+  from pathlib import Path
+
+  from huggingface_hub import HfApi
+
+  repo, src, revision, message = sys.argv[1:]
+  notice = (
+      b"Gemma is provided under and subject to the Gemma Terms of Use found at "
+      b"ai.google.dev/gemma/terms\n"
+  )
+  api = HfApi()
+  api.create_repo(repo, private=os.environ["HUB_PRIVATE"] == "1", exist_ok=True)
+  if revision != "main":
+      api.create_branch(repo, branch=revision, exist_ok=True)
+  if Path(src).is_dir():
+      api.upload_folder(
+          repo_id=repo, folder_path=src, revision=revision, commit_message=message
+      )
+  else:
+      api.upload_file(
+          path_or_fileobj=src, path_in_repo="README.md", repo_id=repo,
+          revision=revision, commit_message=message,
+      )
+  api.upload_file(
+      path_or_fileobj=notice, path_in_repo="NOTICE", repo_id=repo,
+      revision=revision, commit_message="Add the Gemma notice",
+  )
+  PY
+  }
+  # Pushes each checkpoint lerobot has finished saving: checkpoints/last
+  # moves to a step only once its directory is complete.
+  push_ckpts() {
+    [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ] || return 0
+    local last
+    last=$(basename "$(readlink -f "$ckpts/last")")
+    for dir in "$ckpts"/[0-9]*; do
+      local step
+      step=$(basename "$dir")
+      [ "$step" -le "$last" ] && [ ! -e "$dir/.pushed" ] || continue
+      push "$dir/pretrained_model" "step-$step" "$JOB_NAME step $step" \
+        && touch "$dir/.pushed"
+    done
+  }
+
+  if [ -n "$HUB_REPO" ] && [ "$HUB_CARD" = 1 ]; then
+    push "$card" main "Card for $JOB_NAME" || exit 1
+  fi
+
+  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
+  scripts/train_lerobot.sh "$POLICY" \
+    --wandb.enable=true \
+    --wandb.disable_artifact=true \
+    --num_workers=8 \
+    "${openpi_args[@]}" \
+    $TRAIN_ARGS &
+  train_pid=$!
+  while kill -0 "$train_pid" 2>/dev/null; do
+    push_ckpts
+    sleep 120
+  done
+  wait "$train_pid"
+  train_rc=$?
+  push_ckpts
+  if [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ]; then
+    last=$(readlink -f "$ckpts/last")
+    push "$last/pretrained_model" main "$JOB_NAME step $(basename "$last")" \
+      || train_rc=1
+  fi
+  exit $train_rc
