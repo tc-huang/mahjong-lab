@@ -6,7 +6,7 @@ pickled, so the two sides may run different Python and package versions. Only
 numpy, safetensors and gymnasium are needed, so both sides can import this.
 
 Nested dicts of arrays, such as observations and infos, travel as tensors
-keyed by their path ("obs/pixels/side_cam"), the rest of the dict as JSON.
+keyed by their path ("obs/pixels/front_cam"), the rest of the dict as JSON.
 """
 
 import json

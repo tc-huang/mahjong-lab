@@ -80,7 +80,7 @@ class MahjongEnv(EnvConfig):
     timeout_s: float = 300.0
     # Print where the time per step went every that many steps; 0 never does.
     report_every: int = 0
-    cameras: list[str] = field(default_factory=lambda: ["side_cam", "gripper_cam"])
+    cameras: list[str] = field(default_factory=lambda: ["front_cam", "gripper_cam"])
     image_height: int = 480
     image_width: int = 640
     gripper_range: list[float] | None = None
