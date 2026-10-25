@@ -41,9 +41,7 @@ def embed_at(model, frames: np.ndarray, pixels: np.ndarray, device) -> torch.Ten
     pad_left = (SIZE - int(width / ratio)) // 2
     img = torch.from_numpy(frames).to(device).float() / 255
     img = resize_with_pad_torch(img, SIZE, SIZE)
-    img = img * 2.0 - 1.0
-    if img.shape[-1] == 3:
-        img = img.permute(0, 3, 1, 2)
+    img = (img * 2.0 - 1.0).permute(0, 3, 1, 2)
     emb = model.embed_image(img)
     side = round(emb.shape[1] ** 0.5)
     grid = emb.transpose(1, 2).reshape(len(img), -1, side, side)
@@ -233,7 +231,7 @@ def main() -> None:
         action="store_true",
         help="train the vision encoder with the linear classifier",
     )
-    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--epochs", type=int, default=10, help="--finetune's epochs")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--batch", type=int, default=16)
     args = parser.parse_args()
