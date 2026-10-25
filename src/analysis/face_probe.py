@@ -12,7 +12,7 @@ or cannot see at 224 at all.
 training does with freeze_vision_encoder=false: whether the encoder can learn
 to tell the faces apart that it does not when frozen.
 
-    uv run python -m analysis.face_probe outputs/faces/front_cam.npz \
+    uv run python -m analysis.face_probe outputs/faces/front_cam.npz \\
         --policy ~/pi05_base --out outputs/faces/probe.json
 """
 

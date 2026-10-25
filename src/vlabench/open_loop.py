@@ -20,8 +20,8 @@ summary and the per-chunk numbers to --out as JSON.
 Run with msgpack, src/ on the import path, a GPU and a Hugging Face token
 that can read PaliGemma's tokenizer:
 
-    PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.open_loop \
-        --policy tc-huang/pi05_vlabench_mahjong --revision <commit> \
+    PYTHONPATH=src uv run --no-dev --with msgpack python -m vlabench.open_loop \\
+        --policy tc-huang/pi05_vlabench_mahjong --revision <commit> \\
         --task "Pick up the mahjong of 4 sou" --out open_loop.json
 """
 

@@ -3,10 +3,10 @@ WebSocket, to evaluate a policy.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \
-        --lerobot-eval <pretrained_model> --n-episodes 126 \
+    python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \\
+        --lerobot-eval <pretrained_model> --n-episodes 126 \\
         --physics isaacsim_physx --device cuda:0
-    python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \
+    python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \\
         --lerobot-eval <pretrained_model> --n-episodes 100
 
 lerobot-eval runs in the repository's uv environment, as LeRobot does not

@@ -27,7 +27,7 @@ left as front_cam sees it, the arm's right. Keys: Enter records the target,
 r redoes the last, q stops.
 
 Usage:
-    uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
+    uv run scripts/real/touch_pad.py --port <port> --id so100_sim \\
         --margins-mm 45 40 28 28
 """
 

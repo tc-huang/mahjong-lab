@@ -29,11 +29,11 @@ undistorted into the simulated lens first; without it the real lens is taken
 to be the simulated one. Keys: s saves the view to --snapshots, q quits.
 
 Usage:
-    uv run scripts/real/locate_front_cam.py --camera 0 \
-        --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+    uv run scripts/real/locate_front_cam.py --camera 0 \\
+        --intrinsics outputs/camera_calib/side_cam/intrinsics.json \\
         --margins-mm 45 40 28 28
-    uv run scripts/real/locate_front_cam.py --image frame.png \
-        --intrinsics outputs/camera_calib/side_cam/intrinsics.json \
+    uv run scripts/real/locate_front_cam.py --image frame.png \\
+        --intrinsics outputs/camera_calib/side_cam/intrinsics.json \\
         --margins-mm 45 40 28 28
 """
 

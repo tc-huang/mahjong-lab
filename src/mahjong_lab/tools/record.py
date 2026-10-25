@@ -2,10 +2,10 @@
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.record --num-tiles 1 5 --episodes 1000 \
-        --envs 20 --root dataset/mahjong_v1 \
+    python -m mahjong_lab.tools.record --num-tiles 1 5 --episodes 1000 \\
+        --envs 20 --root dataset/mahjong_v1 \\
         --physics isaacsim_physx --device cuda:0
-    python -m mahjong_lab.tools.record --task tray --faces twos \
+    python -m mahjong_lab.tools.record --task tray --faces twos \\
         --episodes 1000 --root dataset/mahjong_v1
 
 The reach task records one dataset per number of tiles, reach<NN> or

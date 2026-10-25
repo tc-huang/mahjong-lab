@@ -7,8 +7,8 @@ RemoteVectorEnv. Load it into lerobot-eval with --env.discover_packages_path,
 which takes a package, e.g. with the server listening on 8765 with
 --num_envs 2:
 
-    PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
-        --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+    PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \\
+        --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \\
         --eval.batch_size=2 --eval.n_episodes=10
 
 The server observes and acts in radians. The processors here convert to and

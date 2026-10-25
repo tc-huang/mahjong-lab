@@ -15,9 +15,9 @@ DIR/intrinsics.json written. Without --camera, only the calibration runs, for
 example after deleting a bad view.
 
 Usage:
-    uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \
+    uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \\
         --camera 0 --square-mm 20.0
-    uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \
+    uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam \\
         --square-mm 20.0
 """
 

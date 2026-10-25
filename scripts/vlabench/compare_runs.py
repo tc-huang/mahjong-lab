@@ -13,12 +13,12 @@ run, one run per row, at --frames steps: the videos are kept in outputs/,
 not in experiments/.
 
 Usage:
-    uv run scripts/vlabench/compare_runs.py \
-        experiments/vlabench/results/pi05-primitive-10task_20261009_050502 \
+    uv run scripts/vlabench/compare_runs.py \\
+        experiments/vlabench/results/pi05-primitive-10task_20261009_050502 \\
         experiments/vlabench/results/pi05_vlabench_mahjong_20261009_110847
-    uv run scripts/vlabench/compare_runs.py \
-        outputs/vlabench/pi05-primitive-10task_20261009_050502 \
-        outputs/vlabench/pi05_vlabench_mahjong_20261009_110847 \
+    uv run scripts/vlabench/compare_runs.py \\
+        outputs/vlabench/pi05-primitive-10task_20261009_050502 \\
+        outputs/vlabench/pi05_vlabench_mahjong_20261009_110847 \\
         --sheet track_1_in_distribution 0 --out episode0.png
 """
 

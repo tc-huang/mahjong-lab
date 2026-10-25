@@ -54,10 +54,10 @@ steps keeps putting off, is not planned anew each time: set
 --inference.queue_threshold to replan about every 10 steps (e.g. 40).
 
 Usage:
-    uv run scripts/real/rollout_sim_lens.py \
-        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \
-        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
-        --inference.type=sync --policy.n_action_steps=10 \
+    uv run scripts/real/rollout_sim_lens.py \\
+        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \\
+        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \\
+        --inference.type=sync --policy.n_action_steps=10 \\
         --strategy.type=base --policy.path=<checkpoint> ... (lerobot-rollout's)
 """
 

@@ -16,7 +16,7 @@ A chunk starts at every frame and holds that frame's action and the next 9 of
 its episode, fewer at the episode's end. Writes a Markdown table to --out.
 
 Usage:
-    uv run scripts/vlabench/roll_wrap.py \
+    uv run scripts/vlabench/roll_wrap.py \\
         --out experiments/vlabench/results/roll_wrap.md
 """
 
