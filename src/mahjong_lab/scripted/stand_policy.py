@@ -317,7 +317,7 @@ class StandPolicy:
             self.failures[env_index] = why
 
         for _ in range(PICK_TRIES):
-            moves = self.stand_grasp(rng, state, self.pad_clear, lift=True)
+            moves = self.stand_grasp(rng, state, self.pad_clear)
             point = self.held
             if moves is None:
                 moves = self.any_grasp(rng, state, self.pad_clear)
@@ -351,7 +351,7 @@ class StandPolicy:
                 state = yield moves
                 if not self.lies_ready(state):
                     continue
-                moves = self.stand_grasp(rng, state, self.board_clear, lift=True)
+                moves = self.stand_grasp(rng, state, self.board_clear)
                 if moves is not None:
                     break
             else:
@@ -375,10 +375,10 @@ class StandPolicy:
         yield self.leave(goal())
 
     def stand_grasp(
-        self, rng: np.random.Generator, state: State, clear: Clear, lift: bool
+        self, rng: np.random.Generator, state: State, clear: Clear
     ) -> Moves | None:
-        """Approach, grasp along the tile's +x straight down and, if lift,
-        lift; None if no grasp's line holds."""
+        """Approach, grasp along the tile's +x straight down and lift; None
+        if no grasp's line holds."""
         rotation = top_down(yaw_of(state.tile_rot[:, 0]))[0]
         start = state.q.copy()
         start[-1] = GRIPPER_OPEN
@@ -390,7 +390,7 @@ class StandPolicy:
                 break
         if up is None:
             return None
-        return self.grasp_moves(state.q, up, lift)
+        return self.grasp_moves(state.q, up)
 
     def any_grasp(
         self,
@@ -438,12 +438,12 @@ class StandPolicy:
                         clear,
                     )
                     if up is not None:
-                        return self.grasp_moves(state.q, up, lift=True)
+                        return self.grasp_moves(state.q, up)
         return None
 
-    def grasp_moves(self, start: np.ndarray, up: np.ndarray, lift: bool) -> Moves:
-        """Approach the line up's top, come down it, close and, if lift,
-        go back up it."""
+    def grasp_moves(self, start: np.ndarray, up: np.ndarray) -> Moves:
+        """Approach the line up's top, come down it, close and go back up
+        it."""
         down = up[::-1].copy()
         closed = np.r_[down[-1, :-1], GRIPPER_CLOSED]
         parts = [
@@ -454,12 +454,9 @@ class StandPolicy:
                 hold(np.r_[down[-1, :-1], GRIPPER_OPEN], CLOSE_S, GRIPPER_CLOSED),
             ),
             ("grip", hold(closed, GRIP_S)),
+            ("lift", self.straight(up, GRIPPER_CLOSED)),
+            ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
         ]
-        if lift:
-            parts += [
-                ("lift", self.straight(up, GRIPPER_CLOSED)),
-                ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
-            ]
         return Moves.join(parts)
 
     def let_go(self, goal: np.ndarray) -> Moves | None:

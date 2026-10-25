@@ -129,7 +129,7 @@ def test_the_planned_lift_holds_the_tile_where_the_grasp_does(planned):
 
 def test_a_far_tile_is_grasped_with_the_fingers_leaning_out(planned):
     policy, _ = planned
-    pan = policy.pan
+    pan = policy.kinematics.pan
     center_z = LAYOUT.pad.top_z + LAYOUT.tile_size[2] / 2 - LAYOUT.arm.pos[2]
     center = np.array([pan[0] + 0.30, pan[1], center_z])
     plan = policy.reset(0, policy_rng(0, 0, 99), REST, center, math.radians(45))

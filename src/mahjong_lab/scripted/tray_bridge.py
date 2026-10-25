@@ -152,15 +152,13 @@ def replan(
         policy.reset(env_id, rng, starts[row], centers[row], float(yaws[row]))
 
 
-def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> list[int]:
-    """Plan the places of the environments whose tiles are lifted; returns
-    them."""
+def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> None:
+    """Plan the places of the environments whose tiles are lifted."""
     lifted = [e for e in range(env.num_envs) if policy.lifted(e)]
     if lifted:
         local, turn = in_hand(env, layout, lifted)
         for row, env_id in enumerate(lifted):
             policy.place(env_id, local[row], float(turn[row]))
-    return lifted
 
 
 def rollout(
