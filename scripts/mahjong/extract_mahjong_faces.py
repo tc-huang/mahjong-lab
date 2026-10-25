@@ -147,8 +147,7 @@ def main():
     source = Image.open(io.BytesIO(source_bytes)).convert("RGB")
     assert source.size == (2811, 2109), "Use the original Wikimedia photograph"
     source_hash = hashlib.sha256(source_bytes).hexdigest()
-    if SOURCE_SHA256 is not None:
-        assert source_hash == SOURCE_SHA256, "Unexpected source image content"
+    assert source_hash == SOURCE_SHA256, "Unexpected source image content"
     output = args.output
     for name in ("textures", "roughness", "ink_masks"):
         (output / name).mkdir(parents=True, exist_ok=True)

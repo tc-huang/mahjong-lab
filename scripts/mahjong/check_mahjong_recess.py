@@ -11,7 +11,6 @@ from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--output",
         type=Path,

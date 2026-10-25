@@ -122,7 +122,6 @@ def surface(glyph):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, default=ROOT)
     parser.add_argument("--mesh-dir", type=Path, default=RECESS_CACHE)
     args = parser.parse_args()
