@@ -83,6 +83,10 @@ from lerobot.processor.converters import (
     transition_to_observation,
 )
 from lerobot.processor.pipeline import ObservationProcessorStep
+from lerobot.rollout.inference.rtc import RTCInferenceEngine
+from lerobot.rollout.inference.sync import SyncInferenceEngine
+from lerobot.rollout.strategies.core import RolloutStrategy
+from lerobot.scripts import lerobot_rollout
 from safetensors.numpy import load_file
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -457,11 +461,6 @@ def main():
     if not options.lenses:
         raise SystemExit("name each camera with --lens NAME=INTRINSICS[,rotate180]")
     processor, step = sim_lens_processor(options.lenses)
-
-    from lerobot.rollout.inference.rtc import RTCInferenceEngine
-    from lerobot.rollout.inference.sync import SyncInferenceEngine
-    from lerobot.rollout.strategies.core import RolloutStrategy
-    from lerobot.scripts import lerobot_rollout
 
     start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
     if "--inference.type=rtc" in rest:
