@@ -75,14 +75,17 @@ os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")
 
 import cv2
 import numpy as np
+import torch
 from calibrate_camera import HEIGHT, WIDTH
 from compare_camera import KEYS, ROOT, lens_matrix, rotated_180
+from lerobot.policies.rtc import ActionQueue, LatencyTracker
 from lerobot.processor import RobotProcessorPipeline
 from lerobot.processor.converters import (
     observation_to_transition,
     transition_to_observation,
 )
 from lerobot.processor.pipeline import ObservationProcessorStep
+from lerobot.rollout.inference import rtc as rtc_inference
 from lerobot.rollout.inference.rtc import RTCInferenceEngine
 from lerobot.rollout.inference.sync import SyncInferenceEngine
 from lerobot.rollout.strategies.core import RolloutStrategy
@@ -397,36 +400,79 @@ def snapping_reset(reset, step: SimLensProcessorStep):
     return wrapped
 
 
+def hold_last_action(prev_actions: torch.Tensor, target_steps: int) -> torch.Tensor:
+    """Pad (holding the last action) or truncate an RTC prefix to target_steps.
+
+    LeRobot 0.6.1 pads with zeros, which decode to the dataset's mean inside
+    the guided region. This is huggingface/lerobot#4454's
+    _normalize_prev_actions_length."""
+    if prev_actions.ndim != 2:
+        raise ValueError(
+            f"Expected 2D [T, A] tensor, got shape={tuple(prev_actions.shape)}"
+        )
+    steps = prev_actions.shape[0]
+    if steps >= target_steps:
+        return prev_actions[:target_steps]
+    if steps == 0:
+        raise ValueError("Cannot pad an empty prefix: no last action to hold.")
+    hold = prev_actions[-1:].expand(target_steps - steps, -1)
+    return torch.cat([prev_actions, hold], dim=0)
+
+
 def patch_rtc(step: SimLensProcessorStep) -> None:
     """Fit LeRobot 0.6.1's RTC engine to episodes that start from rest.
 
-    - A chunk that lands on an empty queue (an episode's first) drops none
-      of its actions: the arm stood still while it was planned. Any other
-      drops as many as the arm actually ran meanwhile, not as many as the
-      inference's duration in control steps, which counts the queue's
-      stalls too.
+    The first four follow fixes LeRobot made after 0.6.1, as its main
+    branch has them; drop each once the pinned release has it.
+
+    - A chunk drops no more of its actions than the arm ran while it was
+      planned: none at an episode's first, when the arm stood still,
+      rather than as many as the inference took control steps.
+      huggingface/lerobot#4454, in _check_and_resolve_delays.
+    - The first inference is left out of the latency the next delays are
+      sized from: on MPS it is slow, and the tracker's running maximum
+      would hold it for the rest of the run. #4454.
+    - A prefix shorter than the execution horizon holds its last action
+      instead of padding with zeros (hold_last_action); an empty one, from
+      a drained queue, goes to the policy as no prefix. #4454.
     - The engine is never paused between episodes, so its thread may still
       be planning from the previous episode's last frame when the next one
-      resets the queue; a chunk planned before a reset is dropped, and the
-      reset forgets that frame.
-    - The prefix guidance's frozen steps come from the 90th percentile of
-      the inferences' durations, not their maximum, which the first, slow
-      inference on MPS would hold high for the rest of the run.
+      resets the queue: the reset forgets that frame, and a chunk planned
+      before it is dropped. #4380's reset epoch, counted in the queue, as
+      0.6.1's loop cannot be reached: a chunk is dated when its leftover
+      is taken, a moment after its frame.
     - Frames snap to the start pose until the first chunk arrives
       (SimLensProcessorStep.hold_snap)."""
-    from lerobot.policies.rtc import ActionQueue, LatencyTracker
-    from lerobot.rollout.inference.rtc import RTCInferenceEngine
-
     step.hold_snap = True
-    clear, left_over = ActionQueue.clear, ActionQueue.get_left_over
+    add, reset = LatencyTracker.add, RTCInferenceEngine.reset
+
+    def check_and_resolve_delays(self, real_delay, action_index_before_inference=None):
+        delay = max(0, real_delay)
+        if action_index_before_inference is None:
+            return delay
+        ran = max(0, self.last_index - action_index_before_inference)
+        if ran != delay:
+            logger.info(
+                "Indexes diff is not equal to real delay. indexes_diff=%d, real_delay=%d",
+                ran,
+                delay,
+            )
+        return min(delay, ran)
 
     def cleared(self):
-        clear(self)
-        self.generation = getattr(self, "generation", 0) + 1
+        with self.lock:
+            self.queue = None
+            self.original_queue = None
+            self.last_index = 0
+            self.generation = getattr(self, "generation", 0) + 1
 
     def planned_from(self):
-        self.planned_generation = getattr(self, "generation", 0)
-        return left_over(self)
+        with self.lock:
+            self.planned_generation = getattr(self, "generation", 0)
+            if self.original_queue is None:
+                return None
+            left = self.original_queue[self.last_index :].clone()
+        return left if len(left) else None
 
     def merge(self, original, processed, real_delay, index_before=None):
         with self.lock:
@@ -434,26 +480,34 @@ def patch_rtc(step: SimLensProcessorStep) -> None:
                 logger.info("dropped a chunk planned before the episode reset")
                 return
             first = self.queue is None
-            if first or index_before is None:
-                ran = 0
+            delay = self._check_and_resolve_delays(real_delay, index_before)
+            if self.cfg.enabled:
+                self._replace_actions_queue(original, processed, delay)
             else:
-                ran = max(0, self.last_index - index_before)
-            self._replace_actions_queue(original, processed, ran)
+                self._append_actions_queue(original, processed)
         if first:
             step.snap_next = False
 
-    reset = RTCInferenceEngine.reset
+    def add_after_first(self, latency):
+        # Under torch.compile 0.6.1 already resets the tracker over its
+        # warmup, so this leaves out one more, ordinary, inference.
+        if not getattr(self, "first_left_out", False):
+            self.first_left_out = True
+            return
+        add(self, latency)
 
     def forget_frame(self):
-        reset(self)
         with self._obs_lock:
+            reset(self)
             self._obs_holder["obs"] = None
 
+    ActionQueue._check_and_resolve_delays = check_and_resolve_delays
     ActionQueue.clear = cleared
     ActionQueue.get_left_over = planned_from
     ActionQueue.merge = merge
+    LatencyTracker.add = add_after_first
     RTCInferenceEngine.reset = forget_frame
-    LatencyTracker.max = lambda self: self.percentile(0.9) if len(self) else None
+    rtc_inference._normalize_prev_actions_length = hold_last_action
 
 
 def main():
