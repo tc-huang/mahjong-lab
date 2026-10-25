@@ -81,6 +81,12 @@ from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
 from mahjong_lab.tasks.tray.spec import tray_spec
+from mahjong_lab.tasks.tray.variation import (
+    STILL,
+    TrayVariation,
+    add_variation_args,
+    variation,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
@@ -144,13 +150,8 @@ def record(
     target_radius: float | None = None,
     detour: bool = False,
     vary: bool = False,
-    arm_shift_m: float = 0.0,
-    arm_turn_rad: float = 0.0,
     start_still_steps: int = 0,
-    cam_shift_m: float = 0.0,
-    cam_turn_rad: float = 0.0,
-    tray_shift_m: float = 0.0,
-    tray_turn_rad: float = 0.0,
+    variation: TrayVariation = STILL,
 ) -> Recorded:
     """Record chunk's episodes into path."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -175,13 +176,8 @@ def record(
             device=device,
             seed=chunk.seed,
             start_offset_deg=start_offset_deg,
-            arm_shift_m=arm_shift_m,
-            arm_turn_rad=arm_turn_rad,
             vary=vary,
-            cam_shift_m=cam_shift_m,
-            cam_turn_rad=cam_turn_rad,
-            tray_shift_m=tray_shift_m,
-            tray_turn_rad=tray_turn_rad,
+            variation=variation,
         )
         cfg.target_radius_m = target_radius
     else:
@@ -374,42 +370,7 @@ def main() -> None:
         action="store_true",
         help="tray only: draw each pick's grasp, hover and speed; never stop",
     )
-    parser.add_argument(
-        "--arm-shift-mm",
-        type=float,
-        default=0.0,
-        help="tray only: move the arm's base up to this far along each axis",
-    )
-    parser.add_argument(
-        "--arm-turn-deg",
-        type=float,
-        default=0.0,
-        help="tray only: turn the arm's base up to this far about the vertical",
-    )
-    parser.add_argument(
-        "--cam-shift-mm",
-        type=float,
-        default=0.0,
-        help="tray only: move front_cam up to this far along each axis",
-    )
-    parser.add_argument(
-        "--cam-turn-deg",
-        type=float,
-        default=0.0,
-        help="tray only: turn front_cam up to this far about each of its axes",
-    )
-    parser.add_argument(
-        "--tray-shift-mm",
-        type=float,
-        default=0.0,
-        help="tray only: move the tray up to this far along x and y",
-    )
-    parser.add_argument(
-        "--tray-turn-deg",
-        type=float,
-        default=0.0,
-        help="tray only: turn the tray up to this far about the vertical",
-    )
+    add_variation_args(parser)
     parser.add_argument(
         "--start-still",
         action="store_true",
@@ -447,9 +408,8 @@ def main() -> None:
     elif args.target_radius is not None:
         parser.error("--target-radius is the tray task's")
     elif (
-        args.detour or args.vary or args.arm_shift_mm or args.arm_turn_deg
-        or args.start_still or args.cam_shift_mm or args.cam_turn_deg
-        or args.tray_shift_mm or args.tray_turn_deg
+        args.detour or args.vary or args.start_still
+        or variation(args) != STILL
     ):  # fmt: skip
         parser.error(
             "--detour, --vary, --start-still and the arm's, front_cam's and"
@@ -483,13 +443,8 @@ def main() -> None:
                 args.target_radius,
                 args.detour,
                 args.vary,
-                args.arm_shift_mm / 1000,
-                math.radians(args.arm_turn_deg),
                 args.skip_frames if args.start_still else 0,
-                args.cam_shift_mm / 1000,
-                math.radians(args.cam_turn_deg),
-                args.tray_shift_mm / 1000,
-                math.radians(args.tray_turn_deg),
+                variation(args),
             )
             result_path(path).write_text(json.dumps(asdict(r)))
         return

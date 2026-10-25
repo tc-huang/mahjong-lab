@@ -42,7 +42,6 @@ import argparse
 import contextlib
 import io
 import json
-import math
 import os
 import sys
 import threading
@@ -57,6 +56,7 @@ import torch
 from mahjong_lab.runtime import PHYSICS, session, task_cfg
 from mahjong_lab.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
 from mahjong_lab.tasks.common.spec import FACE_SETS
+from mahjong_lab.tasks.tray.variation import add_variation_args, variation
 from mahjong_lab.tools.serve import (
     ATTRS,
     CALLS,
@@ -324,12 +324,7 @@ def main() -> None:
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--vary", action="store_true")
-    parser.add_argument("--arm-shift-mm", type=float, default=0.0)
-    parser.add_argument("--arm-turn-deg", type=float, default=0.0)
-    parser.add_argument("--cam-shift-mm", type=float, default=0.0)
-    parser.add_argument("--cam-turn-deg", type=float, default=0.0)
-    parser.add_argument("--tray-shift-mm", type=float, default=0.0)
-    parser.add_argument("--tray-turn-deg", type=float, default=0.0)
+    add_variation_args(parser)
     parser.add_argument("--record-policy", action="store_true")
     parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
@@ -403,13 +398,8 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             start_offset_deg=args.start_offset_deg,
-            arm_shift_m=args.arm_shift_mm / 1000,
-            arm_turn_rad=math.radians(args.arm_turn_deg),
             vary=args.vary,
-            cam_shift_m=args.cam_shift_mm / 1000,
-            cam_turn_rad=math.radians(args.cam_turn_deg),
-            tray_shift_m=args.tray_shift_mm / 1000,
-            tray_turn_rad=math.radians(args.tray_turn_deg),
+            variation=variation(args),
         )
         if args.settle_steps:
             from mahjong_lab.tasks.common.spec import CONTROL_HZ

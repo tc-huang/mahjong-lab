@@ -200,16 +200,17 @@ Isaac Lab are marked.
 
 Each task's directory is laid out alike:
 
-| File             | Contents                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`        | what the task asks and its thresholds                                                                                                                                            |
-| `instruction.py` | the instruction sentence                                                                                                                                                         |
-| `sampling.py`    | how the task lays its tiles out, configuring `common/sampling.py`                                                                                                                |
-| `success.py`     | the judge, one control step at a time, batched over environments                                                                                                                 |
-| `tray/pose.py`   | where each environment's tray stands, moved or not (Isaac Lab)                                                                                                                   |
-| `*_env_cfg.py`   | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                                                                             |
-| `mdp/`           | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                                                                                       |
-| `config/so101/`  | the task's variants, `TASKS`, each registered with gymnasium here, and a config class each (Isaac Lab); Reach registers its 21 in a loop, Tray and Stand one `gym.register` each |
+| File                | Contents                                                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`           | what the task asks and its thresholds                                                                                                                                            |
+| `instruction.py`    | the instruction sentence                                                                                                                                                         |
+| `sampling.py`       | how the task lays its tiles out, configuring `common/sampling.py`                                                                                                                |
+| `success.py`        | the judge, one control step at a time, batched over environments                                                                                                                 |
+| `tray/pose.py`      | where each environment's tray stands, moved or not (Isaac Lab)                                                                                                                   |
+| `tray/variation.py` | the tray task's scene moves, `TrayVariation`, and the flags `record.py`, `run_tray.py`, `dagger.py` and `serve.py` share                                                         |
+| `*_env_cfg.py`      | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                                                                             |
+| `mdp/`              | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                                                                                       |
+| `config/so101/`     | the task's variants, `TASKS`, each registered with gymnasium here, and a config class each (Isaac Lab); Reach registers its 21 in a loop, Tray and Stand one `gym.register` each |
 
 `spec.py`, `instruction.py`, `sampling.py` and `success.py`, in `common/` and
 in each task, import no simulator, so they run and are tested in the uv

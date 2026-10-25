@@ -36,6 +36,7 @@ PURE = [
     "mahjong_lab.tasks.tray.sampling",
     "mahjong_lab.tasks.tray.spec",
     "mahjong_lab.tasks.tray.success",
+    "mahjong_lab.tasks.tray.variation",
 ]
 FORBIDDEN = ["isaaclab", "isaacsim", "pxr", "newton", "warp", "env.lightbox"]
 

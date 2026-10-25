@@ -24,6 +24,7 @@ from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 import mahjong_lab.tasks  # noqa: F401
 from mahjong_lab.tasks.common.scene_cfg import PhysicsCfg
 from mahjong_lab.tasks.reach.config.so101 import task_id
+from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -76,22 +77,12 @@ def task_cfg(
     seed: int | None = None,
     cameras: bool = True,
     start_offset_deg: float = 0.0,
-    arm_shift_m: float = 0.0,
-    arm_turn_rad: float = 0.0,
     vary: bool = False,
-    cam_shift_m: float = 0.0,
-    cam_turn_rad: float = 0.0,
-    tray_shift_m: float = 0.0,
-    tray_turn_rad: float = 0.0,
+    variation: TrayVariation = STILL,
 ):
     """The registered task's config on physics, as reach_cfg's; a tray
-    task's arm base moves per episode by up to arm_shift_m along each axis
-    and arm_turn_rad about the vertical (TrayEnvCfg.arm_pose_range), its
-    front_cam by up to cam_shift_m along each axis and cam_turn_rad about
-    each (TrayEnvCfg.front_cam_jitter), its tray by up to tray_shift_m
-    along x and y and tray_turn_rad about the vertical
-    (TrayEnvCfg.tray_pose_range), and with vary its tiles keep room for a
-    varying policy's grasps."""
+    task's arm base, front_cam and tray move per episode as variation says,
+    and with vary its tiles keep room for a varying policy's grasps."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
@@ -105,13 +96,14 @@ def task_cfg(
         )
 
         cfg.grasp_spread_m = TILE_OFF_FIXED_JAW_RANGE[1] - TILE_OFF_FIXED_JAW
-    if arm_shift_m or arm_turn_rad:
+    v = variation
+    if v.arm_shift_m or v.arm_turn_rad:
         from isaaclab.envs.mdp import reset_root_state_uniform
         from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
         cfg.arm_pose_range = {
-            **{axis: (-arm_shift_m, arm_shift_m) for axis in ("x", "y", "z")},
-            "yaw": (-arm_turn_rad, arm_turn_rad),
+            **{axis: (-v.arm_shift_m, v.arm_shift_m) for axis in ("x", "y", "z")},
+            "yaw": (-v.arm_turn_rad, v.arm_turn_rad),
         }
         cfg.events.move_arm = EventTermCfg(
             func=reset_root_state_uniform,
@@ -122,7 +114,7 @@ def task_cfg(
                 "asset_cfg": SceneEntityCfg("robot"),
             },
         )
-    if tray_shift_m or tray_turn_rad:
+    if v.tray_shift_m or v.tray_turn_rad:
         from isaaclab.envs.mdp import reset_root_state_uniform
         from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
@@ -131,14 +123,14 @@ def task_cfg(
 
         cfg.scene.tray = tray_cfg(movable=True)
         cfg.tray_pose_range = {
-            "x": (-tray_shift_m, tray_shift_m),
-            "y": (-tray_shift_m, tray_shift_m),
-            "yaw": (-tray_turn_rad, tray_turn_rad),
+            "x": (-v.tray_shift_m, v.tray_shift_m),
+            "y": (-v.tray_shift_m, v.tray_shift_m),
+            "yaw": (-v.tray_turn_rad, v.tray_turn_rad),
         }
         # Turned by t, the footprint's half size along x grows by at most
         # sy / 2 sin t, along y sx / 2 sin t.
         sx, sy, _ = read_layout().tray.size
-        cfg.tray_spread_m = tray_shift_m + max(sx, sy) / 2 * math.sin(tray_turn_rad)
+        cfg.tray_spread_m = v.tray_shift_m + max(sx, sy) / 2 * math.sin(v.tray_turn_rad)
         cfg.events.move_tray = EventTermCfg(
             func=reset_root_state_uniform,
             mode="reset",
@@ -148,18 +140,18 @@ def task_cfg(
                 "asset_cfg": SceneEntityCfg("tray"),
             },
         )
-    if (cam_shift_m or cam_turn_rad) and not cameras:
+    if v.moves_front_cam and not cameras:
         raise ValueError("front_cam cannot move without the cameras")
-    if cam_shift_m or cam_turn_rad:
+    if v.moves_front_cam:
         from isaaclab.managers import EventTermCfg
 
         from mahjong_lab.tasks.tray.mdp import move_front_cam
 
-        cfg.front_cam_jitter = (cam_shift_m, cam_turn_rad)
+        cfg.front_cam_jitter = (v.cam_shift_m, v.cam_turn_rad)
         cfg.events.move_front_cam = EventTermCfg(
             func=move_front_cam,
             mode="reset",
-            params={"shift_m": cam_shift_m, "turn_rad": cam_turn_rad},
+            params={"shift_m": v.cam_shift_m, "turn_rad": v.cam_turn_rad},
         )
         # Newton's renderer otherwise keeps rendering from where it started.
         cfg.scene.front_cam = cfg.scene.front_cam.replace(
