@@ -157,15 +157,15 @@ tray model can also be evaluated on a vast.ai community host with
 
 Files:
 
-| File                                                                                 | Role                                                                                         |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                    |
-| `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives            |
-| `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format          |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                   |
-| `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                             |
-| `src/analysis/*_probe.py`                                                            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on |
-| `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                      |
+| File                                                                                 | Role                                                                                                                                 |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
+| `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
+| `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |
+| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                                                           |
+| `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
+| `src/analysis/*_probe.py`                                                            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |
+| `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                                                              |
 
 ## Hardware
 

@@ -115,15 +115,15 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 相關檔案：
 
-| 檔案                                                                                 | 用途                                                          |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`            |
-| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong` |
-| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式            |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
-| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                            |
-| `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
-| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |
+| 檔案                                                                                 | 用途                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
+| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
+| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
+| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                                                      |
+| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
+| `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
+| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |
 
 ## 硬體
 
