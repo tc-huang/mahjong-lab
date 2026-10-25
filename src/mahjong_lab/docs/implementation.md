@@ -77,7 +77,8 @@ passes its checks.
 `top_cam`'s place is not settled yet, so stages 3 and 9 leave it out, and
 the `images` group has only `front_cam` (`side_cam` before stage 28) and
 `gripper_cam`. The scripted policy is done, with v0's feedforward
-compensation and motion planning rewritten; another commit removes v0.
+compensation and motion planning rewritten; v0 is kept as it was in
+`archive/v0/`.
 
 ### Acceptance results
 
@@ -195,18 +196,11 @@ from start to teardown, about $0.6.
   light, against a color chart, for their color and roughness.
 - `top_cam`: the C910's place and calibration. `front_cam` cannot see the
   whole arm, so `top_cam` could take that on.
-- The real `front_cam`: once placed per `placement_in_box` in `layout.json`,
-  compare its images with the simulation's; the pad's two corners nearest
-  the lens are only about 5 px from the frame's edges, so a slightly crooked
-  camera cuts them off.
-- Domain randomization.
+- Domain randomization beyond the tray task's arm, `front_cam` and tray
+  moves (`tasks/tray/variation.py`).
 - Recording: choose the envs and chunk size for real recording from the
   measurements under [Recording](recording.md); do not merge real datasets
   with measurement datasets such as `mahjong_v1_probe`, which start from the
   same seeds and would duplicate episodes.
-- Evaluation: splitting datasets (by the seeds in `episode`), stratifying
-  evaluation by target tile, metrics, uploading to the Hub, real-robot
-  evaluation.
+- Evaluation: splitting datasets (by the seeds in `episode`), and metrics.
 - Actually checking a shared Python environment.
-- The tile set previewer `mahjong_viewer.py` goes when v0 is deleted; whether
-  to keep it as a standalone tool then.

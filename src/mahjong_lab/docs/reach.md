@@ -140,8 +140,8 @@ tiles (uniform in position and yaw) within the pad's reachable area:
 - The pad's two corners nearest the lens are only about 5 px from the
   frame's left and right edges, and the bottom panel along the bottom edge is
   about 17 px (0.7 cm). Placing the real camera slightly off could cut the
-  pad's corners, so check it with the [camera comparison](implementation.md#open-questions)
-  once placed.
+  pad's corners, so check it with the [camera comparison](../../../scripts/real/README.md#comparing-the-real-cameras)
+  once placed, as [the real front_cam's placement](../../../experiments/mahjong/real_robot_zh_hant.md#front_cam-擺放結果2026-10-10) did.
 - The cost: when the arm reaches toward the lens, the forearm, wrist and
   wrist camera hide about a third of the middle of the pad; at rest only the
   gripper's tip shows.
@@ -190,8 +190,8 @@ Docker, Newton, 2026-10-12):
 An initial spin about the vertical axis (0.5 and 2 rad/s) stops quickly
 under every setting; sliding sideways at 0.02 m/s, the chosen setting spends
 its last 3 s at -0.29 to -0.04 mm, the default at -0.61 to -0.09 mm. A
-prototype of the stand task's scripted policy (not yet in the repository) on
-Newton, from 16 starting poses with the tile stood at the same point:
+prototype of the stand task's scripted policy, before
+`scripted/stand_policy.py`, on Newton, from 16 starting poses with the tile stood at the same point:
 
 | Setting       | Stood | Face heading error               | Height over 3 s with the arm still                |
 | ------------- | ----- | -------------------------------- | ------------------------------------------------- |

@@ -190,27 +190,29 @@ What the three tasks share is in [`common/`](common/); `reach/`, `tray/`
 and `stand/` import from it and never from each other. The files that need
 Isaac Lab are marked.
 
-| `common/`     | Contents                                                                                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
-| `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
-| `success.py`  | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
-| `mdp/`        | the reset every task shares, `lay_out` and the arm's start; and what the terminations read of the scene (Isaac Lab)                                                                 |
-| `env_cfg.py`  | `TaskEnvCfg`, which every task's config extends: the SO-101's actions, the observations, no rewards, the tiles and the rates (Isaac Lab)                                            |
+| `common/`         | Contents                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`         | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
+| `sampling.py`     | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
+| `success.py`      | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
+| `mdp/`            | the reset every task shares, `lay_out` and the arm's start; and what the terminations read of the scene (Isaac Lab)                                                                 |
+| `registration.py` | each variant's gymnasium ID and config class name, from its (tiles, face set), and registering them                                                                                 |
+| `scene_cfg.py`    | the v1 scene in Isaac Lab and the physics presets it runs on (Isaac Lab)                                                                                                            |
+| `env_cfg.py`      | `TaskEnvCfg`, which every task's config extends: the SO-101's actions, the observations, no rewards, the tiles and the rates (Isaac Lab)                                            |
 
 Each task's directory is laid out alike:
 
-| File                | Contents                                                                                                                                                                         |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`           | what the task asks and its thresholds                                                                                                                                            |
-| `instruction.py`    | the instruction sentence                                                                                                                                                         |
-| `sampling.py`       | how the task lays its tiles out, configuring `common/sampling.py`                                                                                                                |
-| `success.py`        | the judge, one control step at a time, batched over environments                                                                                                                 |
-| `tray/pose.py`      | where each environment's tray stands, moved or not (Isaac Lab)                                                                                                                   |
-| `tray/variation.py` | the tray task's scene moves, `TrayVariation`, and the flags `record.py`, `run_tray.py`, `dagger.py` and `serve.py` share                                                         |
-| `*_env_cfg.py`      | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                                                                             |
-| `mdp/`              | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                                                                                       |
-| `config/so101/`     | the task's variants, `TASKS`, each registered with gymnasium here, and a config class each (Isaac Lab); Reach registers its 21 in a loop, Tray and Stand one `gym.register` each |
+| File                | Contents                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `spec.py`           | what the task asks and its thresholds                                                                                    |
+| `instruction.py`    | the instruction sentence                                                                                                 |
+| `sampling.py`       | how the task lays its tiles out, configuring `common/sampling.py`                                                        |
+| `success.py`        | the judge, one control step at a time, batched over environments                                                         |
+| `tray/pose.py`      | where each environment's tray stands, moved or not (Isaac Lab)                                                           |
+| `tray/variation.py` | the tray task's scene moves, `TrayVariation`, and the flags `record.py`, `run_tray.py`, `dagger.py` and `serve.py` share |
+| `*_env_cfg.py`      | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                     |
+| `mdp/`              | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                               |
+| `config/so101/`     | the task's variants, `TASKS`, registered with gymnasium by `common/registration.py`, and a config class each (Isaac Lab) |
 
 `spec.py`, `instruction.py`, `sampling.py` and `success.py`, in `common/` and
 in each task, import no simulator, so they run and are tested in the uv

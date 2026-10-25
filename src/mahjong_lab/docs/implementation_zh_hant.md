@@ -70,7 +70,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 | 52   | 托盤的懸停擾動                                             | `scripted/perturbation.py` 的 `PushRanges`、`tray_policy.py` 的 `perturb`、`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--perturb`；`test_mahjong_tray_plan.py`、`test_mahjong_perturbation.py`                                                    | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--perturb` 都通過；PhysX：128/128                                                                                                                                 |
 | 53   | 托盤的修正示範                                             | `tray_policy.py` 的 `detour`、`PICK_DETOUR_P`、`PLACE_DETOUR_P`，`tray_bridge.py`、`record.py`、`run_tray.py` 的 `--detour`，`recording.py` 的 `pick_detour`；`test_mahjong_tray_plan.py`                                                              | Docker（Newton）：測試全過，`run_tray.py --pick-only` 加不加 `--detour` 都通過；PhysX 驗收待做                                                                                                                                  |
 
-`top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；另一個 commit 刪除 v0。
+`top_cam` 的位置還沒定，第 3、9 階段先不放，`images` 組先只有 `front_cam`（第 28 階段前是 `side_cam`）和 `gripper_cam`。Scripted policy 已經完成，v0 的前饋補償與動作規劃都改寫過來了；v0 原樣保留在 `archive/v0/`。
 
 ### 驗收結果
 
@@ -129,9 +129,7 @@ CPU 上多個 env 不會平行，吞吐量不隨 env 數增加；不開相機時
 - Scripted policy：實機支架的避讓，見[Scripted policy](scripted_policy_zh_hant.md)的「待實測」。
 - 量測標成「估計」的材質：在燈管下用 C920 拍實物（泡棉墊、燈箱 PP 板、燈管），對照色卡取得顏色與粗糙度。
 - `top_cam`：C910 的位置與校正。`front_cam` 拍不到整支手臂，要拍手臂可以交給它。
-- 實機 `front_cam`：照 `layout.json` 的 `placement_in_box` 擺好後，用實機畫面和模擬對照；墊子靠鏡頭的兩個角離畫面邊只有約 5 px，擺歪就會切掉。
-- Domain randomization。
+- Domain randomization：托盤 task 已有手臂、`front_cam`、托盤的移動（`tasks/tray/variation.py`），其他的還沒有。
 - 錄製：依[錄製](recording_zh_hant.md)的量測決定正式錄製的 env 數與 chunk 大小；正式資料集不要和 `mahjong_v1_probe` 這類量測用的資料集合併，兩者從同樣的 seed 開始，回合會重複。
-- 評估：資料集切分（依 `episode` 的 seed）、評估的目標牌分層、指標、上傳 Hub、實機評估。
+- 評估：資料集切分（依 `episode` 的 seed）、指標。
 - 共用 Python 環境的實際驗證。
-- 牌組預覽工具 `mahjong_viewer.py` 會隨 v0 一起刪除，屆時要不要保留成獨立工具。

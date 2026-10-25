@@ -34,7 +34,13 @@ src/mahjong_lab/
     so101.py                           # SO101_CFG: our arm USD, wrist camera, servo-fitted drives, damping once per engine
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
+  lerobot_plugin/                      # uv environment: LeRobot's --env.type=mahjong, a RemoteVectorEnv on serve.py
+    mahjong_env.py                     # MahjongEnv and the processors to and from the datasets' units
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
+  remote/                              # a vector env over WebSocket, numpy and safetensors on the wire
+    protocol.py                        # pure: the messages, spaces and versions both sides import
+    server.py                          # EnvServer: serves a vector env, as tools/serve.py does the tasks
+    client.py                          # RemoteVectorEnv: the served env as a gymnasium vector env
   runtime.py                           # pick the engine, start Kit when PhysX needs it
   scripted/
     __init__.py
@@ -198,7 +204,7 @@ tests/
 
 | 參數                                                                 | 位置                                                                               |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`，Python                                                                |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`、`TraySpec`、`StandSpec`，Python                                       |
 | 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                               |
 | 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                         |
 | 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出                               |

@@ -166,26 +166,28 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 
 三個任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。需要 Isaac Lab 的檔案會另外標示。
 
-| `common/`     | 內容                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`     | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                                                                           |
-| `sampling.py` | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定；需要夾牌的任務在每張牌周圍保留的空間 `grasp_rooms`，以及目標的範圍 `grasp_radius` |
-| `success.py`  | `face_corners`，以及 `tiles_pushed`：每個判定都用它判斷牌有沒有被推動                                                              |
-| `mdp/`        | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢；以及終止條件從場景讀取的資料（Isaac Lab）                                          |
-| `env_cfg.py`  | `TaskEnvCfg`，每個任務的 config 都繼承它：SO-101 的動作設定、觀測、空的 reward、牌與各頻率（Isaac Lab）                            |
+| `common/`         | 內容                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`         | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                                                                           |
+| `sampling.py`     | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定；需要夾牌的任務在每張牌周圍保留的空間 `grasp_rooms`，以及目標的範圍 `grasp_radius` |
+| `success.py`      | `face_corners`，以及 `tiles_pushed`：每個判定都用它判斷牌有沒有被推動                                                              |
+| `mdp/`            | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢；以及終止條件從場景讀取的資料（Isaac Lab）                                          |
+| `registration.py` | 依（牌數、牌面組）給每個變體的 gymnasium ID 與 config class 名稱，並註冊                                                           |
+| `scene_cfg.py`    | Isaac Lab 裡的 v1 場景，以及它用的物理設定（Isaac Lab）                                                                            |
+| `env_cfg.py`      | `TaskEnvCfg`，每個任務的 config 都繼承它：SO-101 的動作設定、觀測、空的 reward、牌與各頻率（Isaac Lab）                            |
 
 每個任務的資料夾結構相同：
 
-| 檔案                | 內容                                                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`           | 任務要求什麼，以及各個門檻                                                                                                                               |
-| `instruction.py`    | 指令句子                                                                                                                                                 |
-| `sampling.py`       | 這個任務怎麼擺牌，設定 `common/sampling.py`                                                                                                              |
-| `success.py`        | 判定，每次一個控制步，對所有環境批次計算                                                                                                                 |
-| `tray/pose.py`      | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                                                                                          |
-| `tray/variation.py` | 托盤任務每回合的場景移動 `TrayVariation`，以及 `record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用的旗標                                            |
-| `*_env_cfg.py`      | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）                                                                                                 |
-| `mdp/`              | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab）                                                                                                |
-| `config/so101/`     | 這個任務的變體 `TASKS`，在這裡向 gymnasium 註冊，每個一個 config class（Isaac Lab）；Reach 的 21 個用迴圈註冊，Tray 和 Stand 每個各寫一次 `gym.register` |
+| 檔案                | 內容                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `spec.py`           | 任務要求什麼，以及各個門檻                                                                                    |
+| `instruction.py`    | 指令句子                                                                                                      |
+| `sampling.py`       | 這個任務怎麼擺牌，設定 `common/sampling.py`                                                                   |
+| `success.py`        | 判定，每次一個控制步，對所有環境批次計算                                                                      |
+| `tray/pose.py`      | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                                               |
+| `tray/variation.py` | 托盤任務每回合的場景移動 `TrayVariation`，以及 `record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用的旗標 |
+| `*_env_cfg.py`      | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）                                                      |
+| `mdp/`              | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab）                                                     |
+| `config/so101/`     | 這個任務的變體 `TASKS`，由 `common/registration.py` 向 gymnasium 註冊，每個一個 config class（Isaac Lab）     |
 
 `common/` 和各任務裡的 `spec.py`、`instruction.py`、`sampling.py`、`success.py` 都不會 import 任何模擬器，所以也能在 uv 環境裡執行和測試（`tests/test_mahjong_isolation.py`）。

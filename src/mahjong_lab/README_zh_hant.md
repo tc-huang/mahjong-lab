@@ -21,17 +21,19 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ## 狀態
 
-| 項目                                  | 狀態                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段                       | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                                             |
-| PhysX（Isaac Sim）                    | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                          |
-| GPU 效能                              | 還沒量；每種牌面的張數等它決定                                                                                                                                                                                                                                                                                                                        |
-| Scripted policy                       | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                               |
-| 錄製                                  | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](docs/recording_zh_hant.md)                                                                                                                                                                                                                                                      |
-| 托盤 task                             | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](docs/recording_zh_hant.md) |
-| 立牌 task                             | 2026-10-12：Stand7TwosFaces 的 task 與 scripted policy；目標擺滿整塊墊子、任何朝向，本機 Newton 上 78/80 成功；PhysX 與錄製還沒做，見[立牌 task](docs/stand_zh_hant.md)                                                                                                                                                                               |
-| `top_cam`、評估、domain randomization | 還沒開始，見[待討論](docs/implementation_zh_hant.md#待討論)                                                                                                                                                                                                                                                                                           |
-| v0                                    | 已封存在 `archive/v0/`                                                                                                                                                                                                                                                                                                                                |
+| 項目                 | 狀態                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 到 11 階段      | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                                             |
+| PhysX（Isaac Sim）   | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                          |
+| GPU 效能             | 錄製時在雲端 A40 上量過，見[錄製](docs/recording_zh_hant.md)                                                                                                                                                                                                                                                                                          |
+| Scripted policy      | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                               |
+| 錄製                 | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](docs/recording_zh_hant.md)                                                                                                                                                                                                                                                      |
+| 托盤 task            | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](docs/recording_zh_hant.md) |
+| 立牌 task            | 2026-10-12：Stand7TwosFaces 的 task 與 scripted policy；目標擺滿整塊墊子、任何朝向，本機 Newton 上 78/80 成功；PhysX 與錄製還沒做，見[立牌 task](docs/stand_zh_hant.md)                                                                                                                                                                               |
+| 評估                 | `tools/serve.py` 把 reach 與托盤 task 交給 lerobot-eval（`lerobot_plugin/`、`remote/`），`--stratify` 讓每種牌面一樣多                                                                                                                                                                                                                                |
+| Domain randomization | 托盤 task 的手臂、`front_cam`、托盤移動（`tasks/tray/variation.py`），其他的還沒有                                                                                                                                                                                                                                                                    |
+| `top_cam`            | 還沒開始，見[待討論](docs/implementation_zh_hant.md#待討論)                                                                                                                                                                                                                                                                                           |
+| v0                   | 已封存在 `archive/v0/`                                                                                                                                                                                                                                                                                                                                |
 
 ## 使用方式
 
@@ -41,7 +43,7 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ```bash
 uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .
-isaaclab list_envs   # Mahjong-Reach1-SO101-v1 to Mahjong-Reach17-SO101-v1
+isaaclab list_envs   # 21 Mahjong-Reach, 2 Mahjong-Tray and 1 Mahjong-Stand tasks
 isaaclab zero_agent --task Mahjong-Reach5-SO101-v1 --num_envs 2 --device cpu physics=newton_mjwarp
 ```
 
@@ -115,16 +117,16 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 ## 範圍
 
-| 項目                 | 決定                                                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Task                 | Reach、放進托盤的[托盤 task](docs/tray_zh_hant.md)、[立牌 task](docs/stand_zh_hant.md)；牌架之後再照同一套架構搬過來 |
-| 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`）       |
-| Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                 |
-| Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                              |
-| 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，每個 N 一個資料集，見[錄製](docs/recording_zh_hant.md)                               |
-| 評估                 | 先不做，見[待討論](docs/implementation_zh_hant.md#待討論)                                                            |
-| Domain randomization | 先不做                                                                                                               |
-| Reward               | 不做                                                                                                                 |
+| 項目                 | 決定                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Task                 | Reach、放進托盤的[托盤 task](docs/tray_zh_hant.md)、[立牌 task](docs/stand_zh_hant.md)；牌架之後再照同一套架構搬過來   |
+| 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`）         |
+| Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                   |
+| Isaac Lab            | 維持 develop `c9f9e22c613c3646ba538352de46cbd170560770`                                                                |
+| 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，Reach 每個 N 一個資料集，托盤 task 每個牌面組一個，見[錄製](docs/recording_zh_hant.md) |
+| 評估                 | `tools/serve.py` 經 WebSocket 交給 lerobot-eval                                                                        |
+| Domain randomization | 只有托盤 task 的場景移動（`tasks/tray/variation.py`）                                                                  |
+| Reward               | 不做                                                                                                                   |
 
 ## 文件
 
