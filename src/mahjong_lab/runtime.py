@@ -27,16 +27,15 @@ from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-PHYSICS = ("newton_mjwarp", "isaacsim_physx")
 RENDERER = {"newton_mjwarp": "newton_renderer", "isaacsim_physx": "isaacsim_rtx"}
 """The cameras' renderer per engine. Under PhysX, Newton's renderer left
 gripper_cam where it started: the links' poses only reach a camera prim
 riding them through Kit's own cameras."""
+PHYSICS = tuple(RENDERER)
 
 
 def presets(physics: str) -> tuple[str, str]:
     """The presets to resolve for physics: the engine and its renderer."""
-    assert physics in PHYSICS, physics
     return physics, RENDERER[physics]
 
 

@@ -68,11 +68,11 @@ def join(rest: dict, tensors: dict[str, np.ndarray], prefix: str) -> dict:
     return tree
 
 
-def pack_values(values: tuple, key: str) -> tuple[Any, dict[str, np.ndarray]]:
+def pack_values(values: tuple) -> tuple[Any, dict[str, np.ndarray]]:
     """Per-environment results of VectorEnv.call() or get_attr(): arrays of
     one shape stacked into a tensor, anything else as JSON."""
     if values and all(isinstance(v, np.ndarray) for v in values):
-        return {"stacked": key}, {key: np.stack(values)}
+        return {"stacked": "values"}, {"values": np.stack(values)}
     return list(values), {}
 
 

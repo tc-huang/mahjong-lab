@@ -27,7 +27,7 @@ class Spot:
     """The shoulder_pan axis, which the face turns toward [m]."""
     floor_z: float
     """The top of what the tile stands on [m]."""
-    room: tuple[Vec2, ...] = ()
+    room: tuple[Vec2, ...]
     """The stand spot's room (stand.json), where a tile set down out of the
     hand is not dropped: the scripted policy sets a tile down there to take
     it again."""

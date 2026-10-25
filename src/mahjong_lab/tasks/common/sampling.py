@@ -113,15 +113,11 @@ class Sampler:
         spec: LayoutSpec,
         layout: Layout,
         reach: Reach,
-        max_draws: int = MAX_DRAWS,
-        max_restarts: int = MAX_RESTARTS,
         clearance: Clearance | None = None,
     ):
         assert 1 <= spec.num_tiles <= MAX_TILES, spec.num_tiles
         self.spec = spec
         self.layout = layout
-        self.max_draws = max_draws
-        self.max_restarts = max_restarts
         center = np.array(layout.pad.center_xy)
         half = np.array(layout.pad.size_xy) / 2
         self.pad = (center - half, center + half)
@@ -137,20 +133,19 @@ class Sampler:
 
     def sample(self, rng: np.random.Generator) -> Episode:
         target_face = self.faces[rng.integers(len(self.faces))]
-        target = self._pose(rng, [], [], self.clearance, target=True)
+        target = self._pose(rng, [], [], target=True)
         assert target is not None, "no pose on the pad within reach"
         pool = [
             f for f in self.faces if f != target_face for _ in range(self.copies[f])
         ]
         decoy_faces = rng.choice(pool, size=self.spec.num_tiles - 1, replace=False)
-        for _ in range(self.max_restarts + 1):
+        for _ in range(MAX_RESTARTS + 1):
             laid = [target]
             for _ in decoy_faces:
                 pose = self._pose(
                     rng,
                     [polygon for _, _, polygon, _ in laid],
                     [room for _, _, _, room in laid if room is not None],
-                    self.clearance,
                 )
                 if pose is None:
                     break
@@ -171,17 +166,17 @@ class Sampler:
         rng: np.random.Generator,
         tiles: list[Polygon],
         rooms: list[Polygon],
-        clearance: Clearance | None = None,
         target: bool = False,
     ):
         """A pose on the pad within reach and clear of tiles and rooms, its
-        tile's outline and room, or None after max_draws tries. The target,
+        tile's outline and room, or None after MAX_DRAWS tries. The target,
         given a clearance, lies within its radius, and keeps its room clear
         of the fixed outlines; a decoy does so too where every tile keeps
         room, its room clear of tiles as well."""
+        clearance = self.clearance
         radius = clearance.radius if clearance is not None and target else self.radius
         keeps = clearance is not None and (target or clearance.every_tile)
-        for _ in range(self.max_draws):
+        for _ in range(MAX_DRAWS):
             xy = rng.uniform(*self.pad)
             yaw = rng.uniform(-np.pi, np.pi)
             points = corners(self.layout, xy, yaw)

@@ -143,6 +143,14 @@ def describe_files(
     env.cfg.get_ep_meta = lambda: args
 
 
+def planned[P](plans: Sequence[P | None], env_ids: list[int]) -> list[P]:
+    """The plans of env_ids, which must all be planned."""
+    chosen = [plans[e] for e in env_ids]
+    if any(plan is None for plan in chosen):
+        raise RuntimeError(f"environments {env_ids} are not all planned")
+    return [plan for plan in chosen if plan is not None]
+
+
 def record_plans(
     env: ManagerBasedRLEnv, policy: ReachPolicy, env_ids: list[int]
 ) -> None:
@@ -150,12 +158,8 @@ def record_plans(
     episodes."""
     if not env_ids:
         return
-    plans = [policy.plans[e] for e in env_ids]
-    if any(plan is None for plan in plans):
-        raise RuntimeError(f"environments {env_ids} are not all planned")
-    heights = torch.tensor(
-        [[p.waypoint_height, p.hover_height] for p in plans if p is not None]
-    )
+    plans = planned(policy.plans, env_ids)
+    heights = torch.tensor([[p.waypoint_height, p.hover_height] for p in plans])
     env.recorder_manager.add_to_episodes(
         "plan",
         {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]},
@@ -172,16 +176,14 @@ def record_tray_plans(
     where each arm's base stands, to their episodes."""
     if not env_ids:
         return
-    plans = [policy.plans[e] for e in env_ids]
-    if any(plan is None for plan in plans):
-        raise RuntimeError(f"environments {env_ids} are not all planned")
-    tilts = torch.tensor([[p.grasp_tilt] for p in plans if p is not None])
+    plans = planned(policy.plans, env_ids)
+    tilts = torch.tensor([[p.grasp_tilt] for p in plans])
     detours = torch.tensor(
-        np.array([p.detours.get("pick", np.zeros(4)) for p in plans if p is not None]),
+        np.array([p.detours.get("pick", np.zeros(4)) for p in plans]),
         dtype=torch.float32,
     )
     drawn = torch.tensor(
-        [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans if p is not None],
+        [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans],
         dtype=torch.float32,
     )
     frames = [policy.frames[e] for e in env_ids]

@@ -17,6 +17,8 @@ from websockets.sync.client import ClientConnection, connect
 
 from mahjong_lab.remote import protocol
 
+# Raised again as themselves; LeRobot falls back on them. Any other error the
+# server forwards comes as RemoteEnvError.
 _ERRORS: dict[str, type[Exception]] = {
     "AttributeError": AttributeError,
     "NotImplementedError": NotImplementedError,
