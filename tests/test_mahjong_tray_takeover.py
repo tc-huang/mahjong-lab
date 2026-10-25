@@ -140,6 +140,7 @@ def test_a_place_taken_over_lifts_the_tile_then_places_it(policy):
         0, np.random.default_rng(3), low, policy.hold.point, 0.0
     )
     assert taken is not None
+    np.testing.assert_array_equal(taken.grasp_point, policy.hold.point)
     names = [n for n, _ in taken.place.phases]
     assert names == ["transfer", "lower", "settle", "release", "released", "retreat"]
     centers = grasp_points(policy, taken.pick.q)

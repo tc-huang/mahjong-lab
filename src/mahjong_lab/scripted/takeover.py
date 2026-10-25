@@ -153,6 +153,7 @@ class TakeoverPolicy(TrayPolicy):
             grasp_rotation=rotation.as_quat()[0],
             grasp_tilt=0.0,
             lifted=up.q[-1].copy(),
+            grasp_point=in_hand,
         )
         self.rngs[env_index] = rng
         self.push_rngs[env_index] = rng.spawn(1)[0] if self.detours else None
