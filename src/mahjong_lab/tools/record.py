@@ -43,6 +43,8 @@ waiting for the previous chunk's conversion. Fails if the dataset falls
 short.
 """
 
+from __future__ import annotations
+
 import argparse
 import gc
 import json
@@ -57,6 +59,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch
 
@@ -73,6 +76,13 @@ from mahjong_lab.tasks.tray.variation import (
     add_variation_args,
     variation,
 )
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    from mahjong_lab.scripted.rollout import Step
+    from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
+    from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
 ROOT = Path(__file__).resolve().parents[3]
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
@@ -274,7 +284,7 @@ class RecordOptions:
     variation: TrayVariation = STILL
 
     @classmethod
-    def from_args(cls, args: argparse.Namespace) -> "RecordOptions":
+    def from_args(cls, args: argparse.Namespace) -> RecordOptions:
         return cls(
             task=args.task,
             faces=args.faces,
@@ -307,7 +317,7 @@ def create_env_cfg(
     device: str,
     seed: int,
     options: RecordOptions = DEFAULTS,
-):
+) -> TaskEnvCfg:
     """The task's config, seeded with seed, recording nothing until
     record_chunk gives it recorders."""
     if options.task == "tray":
@@ -334,7 +344,7 @@ def create_env_cfg(
     )
 
 
-def tray_file_args(num_tiles: int, cfg, options: RecordOptions) -> dict:
+def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> dict:
     """What the tray task's files record of how they were recorded, beyond
     recording.file_args."""
     spec = tray_spec(num_tiles, options.faces)
@@ -352,8 +362,8 @@ def tray_file_args(num_tiles: int, cfg, options: RecordOptions) -> dict:
 
 
 def start_rollout(
-    env, num_tiles: int, physics: str, options: RecordOptions
-) -> tuple[Iterator, Callable[[list[int]], None]]:
+    env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
+) -> tuple[Iterator[Step], Callable[[list[int]], None]]:
     """Describe env's files and make the scripted policy; the steps it takes
     in env, and what adds the plans of the episodes a step began to them."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
@@ -387,7 +397,7 @@ def start_rollout(
 
 
 @contextmanager
-def chunk_recorder(env, seed: int, path: Path) -> Generator[None]:
+def chunk_recorder(env: ManagerBasedRLEnv, seed: int, path: Path) -> Generator[None]:
     """Have env record into path, drawing its episodes from seed as a new env
     seeded with it would, until the block ends."""
     from isaaclab.managers import RecorderManager
@@ -413,7 +423,7 @@ def chunk_recorder(env, seed: int, path: Path) -> Generator[None]:
 
 
 def record_chunk(
-    env,
+    env: ManagerBasedRLEnv,
     num_tiles: int,
     chunk: Chunk,
     path: Path,
@@ -503,56 +513,61 @@ class ShortOfEpisodes(RuntimeError):
 
 
 def record_dataset(args: argparse.Namespace) -> None:
-    """Record the chunks the dataset still needs, converting each once
-    recorded; raises ShortOfEpisodes if it ends up short."""
-    from isaaclab.envs import ManagerBasedRLEnv
-
+    """Record the chunks the dataset still needs; raises ShortOfEpisodes if
+    it ends up short."""
     name = dataset_name(args.num_tiles, args.faces, args.task)
     root = args.root.resolve() / name if args.root else None
     left = chunks(
         dataset_episodes(root) if root else 0, args.episodes, args.chunk, args.seed
     )
     if left:
-        options = RecordOptions.from_args(args)
-        start = time.perf_counter()
-        cfg = create_env_cfg(
-            args.num_tiles, args.envs, args.physics, args.device, left[0].seed, options
-        )
-        env = ManagerBasedRLEnv(cfg)
-        print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
-        conversion: Conversion | None = None
-        try:
-            for chunk in left:
-                path = chunk_path(args.out.resolve(), name, chunk)
-                r = record_chunk(
-                    env, args.num_tiles, chunk, path, args.physics, options
-                )
-                size = path.stat().st_size / 1e9
-                waiting_s = conversion.wait() if conversion else 0.0
-                if root is not None:
-                    conversion = Conversion(
-                        path,
-                        root,
-                        f"local/{root.parent.name}_{name}",
-                        args.episodes,
-                        args.skip_frames,
-                    )
-                print(
-                    f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                    f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
-                    f"planning {r.planning_s:.0f} s, "
-                    f"stepping {r.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
-                    flush=True,
-                )
-        finally:
-            env.close()
-        if conversion is not None:
-            conversion.wait()
+        record_chunks(args, name, root, left)
     if root is not None:
         held = dataset_episodes(root)
         print(f"[record] {root}: {held}/{args.episodes} episodes")
         if held < args.episodes:
             raise ShortOfEpisodes(f"{root} holds {held} of {args.episodes} episodes")
+
+
+def record_chunks(
+    args: argparse.Namespace, name: str, root: Path | None, left: list[Chunk]
+) -> None:
+    """Record the chunks left of dataset name, one after another in one env;
+    with root, append each to the LeRobot dataset there while the next
+    records."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    options = RecordOptions.from_args(args)
+    start = time.perf_counter()
+    env = ManagerBasedRLEnv(
+        create_env_cfg(
+            args.num_tiles, args.envs, args.physics, args.device, left[0].seed, options
+        )
+    )
+    print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
+    conversion: Conversion | None = None
+    try:
+        for chunk in left:
+            path = chunk_path(args.out.resolve(), name, chunk)
+            r = record_chunk(env, args.num_tiles, chunk, path, args.physics, options)
+            size = path.stat().st_size / 1e9
+            waiting_s = conversion.wait() if conversion else 0.0
+            if root is not None:
+                repo_id = f"local/{root.parent.name}_{name}"
+                conversion = Conversion(
+                    path, root, repo_id, args.episodes, args.skip_frames
+                )
+            print(
+                f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+                f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
+                f"planning {r.planning_s:.0f} s, "
+                f"stepping {r.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
+                flush=True,
+            )
+    finally:
+        env.close()
+    if conversion is not None:
+        conversion.wait()
 
 
 def main() -> None:
