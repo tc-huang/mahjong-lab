@@ -166,10 +166,14 @@ def test_resume_waits_from_now(vast, monkeypatch, tmp_path):
     assert calls[0] == "true" and "main.sh" in calls[-1]
 
 
-def test_watchdog_stops_by_default(vast):
-    """The watchdog keeps the instance's disk unless told to destroy it."""
-    parser_default = vast.watchdog(7, 1.0, "stop")
-    assert parser_default[2:] == ["stop", "--id", "7", "--after", "3600.0"]
+def test_watchdog_runs_the_given_action(vast):
+    assert vast.watchdog(7, 1.0, "stop")[2:] == [
+        "stop",
+        "--id",
+        "7",
+        "--after",
+        "3600.0",
+    ]
     assert vast.watchdog(7, 0.5, "destroy")[2] == "destroy"
 
 
