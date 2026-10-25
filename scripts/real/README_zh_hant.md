@@ -44,6 +44,6 @@ uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
   --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame <frame>
 ```
 
-`hold_pose` 以每秒 15 度移動目標，再依量到的誤差逐步修正每個目標（離狀態最多 5 度），直到每個關節的誤差都在 0.3 以內，然後印出剩下的誤差和用上的修正量。按 Enter 會讓手臂回到起始位置並釋放力矩。它還沒在實體手臂上跑過；測試是讓它控制一個模擬會下垂的 follower。
+`hold_pose` 以每秒 15 度移動目標，再依量到的誤差逐步修正每個目標（離狀態最多 5 度），直到每個關節的誤差都在 0.3 以內，然後印出剩下的誤差和用上的修正量。按 Enter 會讓手臂回到起始位置並釋放力矩。在實體手臂上用它停在錄下的懸停姿勢量過尖點高度（[第一次實機測試](../../experiments/mahjong/v1_pi05_real_first_test_zh_hant.md)）；測試是讓它控制一個模擬會下垂的 follower。
 
 要用這樣的畫面擬合腕部支架的角度，見[腕部相機](../../assets/robots/so_follower/docs/wrist_camera_zh_hant.md)。

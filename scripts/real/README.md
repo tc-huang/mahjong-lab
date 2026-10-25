@@ -76,8 +76,10 @@ uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
 `hold_pose` ramps the goal at 15 degrees a second, then nudges each goal by
 the measured error, at most 5 degrees from the state, until every joint is
 within 0.3; it prints the remaining errors and the offsets that took. Enter
-moves the arm back to where it started and releases torque. It has not yet run
-on the real arm; its tests run it against a simulated sagging follower.
+moves the arm back to where it started and releases torque. On the real arm
+it held a recorded hover to measure the tip's height
+([the first real-arm test](../../experiments/mahjong/v1_pi05_real_first_test_zh_hant.md)); its tests run it against a simulated
+sagging follower.
 
 To fit the wrist mount's angles to such a frame, see
 [the wrist camera](../../assets/robots/so_follower/docs/wrist_camera.md).

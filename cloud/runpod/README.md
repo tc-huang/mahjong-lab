@@ -24,8 +24,8 @@ training is the same as on SkyPilot.
 ```bash
 uv run python cloud/runpod/runpod_train.py offers      # GPUs with 90 GB or more, and their prices
 uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \
-  --env DATASET=... --env TRAIN_ARGS="..." \
-  --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # scripts to outputs/runpod/preview_*
+  --env DATASET=... --env TRAIN_ARGS="... --wandb.enable=false" \
+  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # scripts to outputs/runpod/preview_*
 uv run python cloud/runpod/runpod_train.py --state NAME launch ... --yes   # rents it and starts
 uv run python cloud/runpod/runpod_train.py --state NAME status | stop | terminate
 uv run python cloud/runpod/runpod_train.py --state NAME exec '<command>' < input
