@@ -56,7 +56,9 @@ class Result:
 
 def shift(env: "ManagerBasedRLEnv") -> torch.Tensor:
     """Each environment's largest corner shift of a tile on the pad [m]."""
-    episode = env.event_manager.get_term_cfg("lay_out").func
+    from mahjong_lab.tasks.common.mdp.events import episode_term
+
+    episode = episode_term(env)
     data = env.scene["tiles"].data
     on_pad = episode.on_pad
     pos = torch.gather(

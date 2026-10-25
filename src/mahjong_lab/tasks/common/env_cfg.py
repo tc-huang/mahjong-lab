@@ -12,6 +12,7 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
 from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.tasks.common.mdp.events import LAY_OUT, lay_out
 from mahjong_lab.tasks.common.scene_cfg import (
     PHYSICS_HZ,
     MahjongSceneCfg,
@@ -107,6 +108,11 @@ class TaskEnvCfg(ManagerBasedRLEnvCfg):
 
     def apply_spec(self, spec: EpisodeSpec) -> None:
         """The tiles spec spawns, its time limit, and the rates."""
+        term = getattr(self.events, LAY_OUT, None)
+        assert term is not None and issubclass(term.func, lay_out), (
+            f"events.{LAY_OUT} has to be a common.mdp lay_out: episode_term "
+            "finds the episode there"
+        )
         self.scene.tiles = tiles_cfg(spec.copies_per_face)
         self.episode_length_s = spec.episode_length_s
         self.decimation = PHYSICS_HZ // CONTROL_HZ

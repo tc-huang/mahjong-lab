@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 START_STREAM = 2
 """The spawn key of the arm's start within an episode's SeedSequence; the
 scripted policy's is 1."""
+LAY_OUT = "lay_out"
+"""The name of the lay_out term in every task's events, which episode_term
+looks up and TaskEnvCfg checks."""
 
 
 def env_indices(
@@ -194,4 +197,4 @@ def step_physics_once(env: ManagerBasedRLEnv, env_ids: torch.Tensor | None):
 
 def episode_term(env: ManagerBasedRLEnv) -> lay_out:
     """The lay_out term of env's reset events."""
-    return env.event_manager.get_term_cfg("lay_out").func
+    return env.event_manager.get_term_cfg(LAY_OUT).func

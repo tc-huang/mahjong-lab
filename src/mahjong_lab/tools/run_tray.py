@@ -224,9 +224,10 @@ def decoy_state(env, layout):
     (envs, decoys, 2), the target as it is now."""
     from isaaclab.utils.math import matrix_from_quat
 
+    from mahjong_lab.tasks.common.mdp.events import episode_term
     from mahjong_lab.tasks.common.success import face_corners
 
-    lay_out = env.event_manager.get_term_cfg("lay_out").func
+    lay_out = episode_term(env)
     tiles = env.scene["tiles"].data
     on_pad = lay_out.on_pad
     pos = torch.gather(
