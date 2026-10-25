@@ -43,11 +43,10 @@ class lay_out(ManagerTermBase):
     lays the episode's on the pad; keeps what the other terms need of it.
 
     An environment's episodes draw from episode_rng(seed, its index, its
-    count of episodes so far), seed being cfg.seed, or 0 when it is None. env.extras gets "instruction", a sentence per
-    environment, and "episode", its (seed, environment, episode) rows.
-    Each episode is judged from its start, until whoever runs it sets
-    judged_from. Each task's lay_out gives make_spec, make_sampler and
-    instruction.
+    count of episodes so far), seed being cfg.seed, or 0 when it is None.
+    env.extras gets "instruction", a sentence per environment, and
+    "episode", its (seed, environment, episode) rows. Each task's lay_out
+    gives make_spec, make_sampler and instruction.
     """
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
@@ -72,8 +71,10 @@ class lay_out(ManagerTermBase):
         """Where the corners of their faces were laid, in the world frame."""
         self.judged_from = torch.zeros(n, dtype=torch.long, device=device)
         """The step from which each episode's success is judged, its dwell
-        over the target counting only from then: a scripted policy's
-        pushes end there."""
+        over the target counting only from then: the scripted reach
+        policy's pushes end there (scripted.bridge.replan). Zero, judging
+        from the start, until whoever runs the episode sets it; only the
+        reach task's terminations read it."""
         self.instructions = [""] * n
 
     def make_spec(self, env: ManagerBasedRLEnv) -> LayoutSpec:
