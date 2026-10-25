@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from mahjong_lab.runtime import PHYSICS, reach_cfg, session
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, reach_cfg, session
 
 
 def as_torch(data) -> torch.Tensor:

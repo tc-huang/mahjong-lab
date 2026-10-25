@@ -17,7 +17,7 @@ class EventCfg:
     # The arm to its default pose; the tiles, a collection, are lay_out's.
     reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
     # Isaac Lab's reset_root_state_uniform on the arm's base, set with the
-    # env's arm_pose_range (tools.runtime.task_cfg); none keeps it put.
+    # env's arm_pose_range (runtime.task_cfg); none keeps it put.
     move_arm: EventTerm | None = None
     # mdp.move_front_cam, set with the env's front_cam_jitter.
     move_front_cam: EventTerm | None = None
@@ -43,7 +43,7 @@ class TrayEnvCfg(TaskEnvCfg):
     """How far from the pan axis the target may lie, in place of TraySpec's,
     to lay targets nearer; None keeps the spec's."""
     grasp_spread_m: float = 0.0
-    """TraySpec's, for a varying policy's grasps (tools.runtime.task_cfg's
+    """TraySpec's, for a varying policy's grasps (runtime.task_cfg's
     vary)."""
     arm_pose_range: dict[str, tuple[float, float]] | None = None
     """How far the arm's base may stand off where layout.json puts it, drawn

@@ -45,10 +45,10 @@ import numpy as np
 import torch
 
 from mahjong_lab.layout import read_layout
+from mahjong_lab.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.tray.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 
 FRAME_STEP = 15
 """Of an episode, when --frames-out takes front_cam's frame: after the

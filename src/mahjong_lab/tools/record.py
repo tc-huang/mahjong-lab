@@ -75,12 +75,12 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from mahjong_lab.layout import read_grasp, read_layout
+from mahjong_lab.runtime import PHYSICS, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS, MAX_TILES
 from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tools.runtime import PHYSICS, reach_cfg, session, task_cfg
 
 ROOT = Path(__file__).resolve().parents[3]
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")

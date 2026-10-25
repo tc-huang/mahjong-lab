@@ -54,9 +54,9 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import torch
 
+from mahjong_lab.runtime import PHYSICS, session, task_cfg
 from mahjong_lab.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, session, task_cfg
 from mahjong_lab.tools.serve import (
     ATTRS,
     CALLS,

@@ -5,8 +5,8 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
+from mahjong_lab.runtime import make_env
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import make_env
 
 NUM_ENVS = 2
 

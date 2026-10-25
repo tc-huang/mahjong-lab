@@ -23,8 +23,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from mahjong_lab.runtime import PHYSICS, outcome, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, outcome, session, task_cfg
 
 
 def first_episodes(path: Path) -> tuple[dict, dict[int, dict]]:

@@ -94,8 +94,8 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from mahjong_lab.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv

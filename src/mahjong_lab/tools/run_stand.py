@@ -24,10 +24,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from mahjong_lab.layout import read_layout
+from mahjong_lab.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.stand.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.stand.spec import stand_spec
-from mahjong_lab.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 
 
 @dataclass
