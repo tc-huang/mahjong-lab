@@ -6,10 +6,11 @@
 
 [`VLABench/vlabench_primitive_ft_lerobot_video`](https://huggingface.co/datasets/VLABench/vlabench_primitive_ft_lerobot_video) 是 VLABench 的作者用來 fine-tune [官方 checkpoint](pi05_reproduce_zh_hant.md) 的資料集：5,000 回合、10 fps、3 個相機（`image`、`second_image`、`wrist_image`），LeRobot v3.0 格式。其中 500 回合是麻將，指令都是 "Pick up the mahjong of <數字> <man / pin / sou>"，共 14 種牌，每種 24 到 42 回合；回合編號散在 0 到 4,994 之間，不連續。
 
-**[mahjong_episodes.md](mahjong_episodes.md)** 依指令列出這 500 回合，每個編號都連到 LeRobot 的線上 dataset visualizer，點開就是那一回合的三個相機畫面、state 與 action 曲線。這份清單由腳本產生，資料集固定在 revision `9846a2f`：
+**[mahjong_episodes.md](mahjong_episodes.md)** 依指令列出這 500 回合並附上合計，每個編號都連到 LeRobot 的線上 dataset visualizer，點開就是那一回合的三個相機畫面、state 與 action 曲線。清單開頭是 episode 0（"Pick up the mahjong of 1 pin"）的動態 WebP：三個相機並排，上方標出 episode 編號與指令；選 episode 0 是因為資料集的 episode 表只有這一列完全正確（見 [episode 表](pi05_mahjong_finetune_zh_hant.md#官方資料集的-episode-表有錯)）。清單由腳本產生，加上 `--webp` 也會產生動圖，資料集固定在 revision `9846a2f`：
 
 ```sh
 uv run scripts/vlabench/mahjong_episodes.py
+uv run scripts/vlabench/mahjong_episodes.py --webp
 ```
 
 - 線上 visualizer 可用：回合列表、指令、三個相機的影片、state 與 action 曲線都正常（2026-10-09 在瀏覽器前景分頁確認；自動化用的背景分頁不會載入影片）。

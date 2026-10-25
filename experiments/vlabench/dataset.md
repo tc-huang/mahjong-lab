@@ -14,12 +14,19 @@ tiles with 24 to 42 episodes each; their indices are scattered from 0 to
 4,994.
 
 **[mahjong_episodes.md](mahjong_episodes.md)** lists the 500 episodes by
-instruction, each index linking to LeRobot's online dataset visualizer,
-which opens that episode's three cameras and its state and action curves. A
-script generates the list, with the dataset pinned at revision `9846a2f`:
+instruction, with their total, each index linking to LeRobot's online dataset
+visualizer, which opens that episode's three cameras and its state and action
+curves. It opens with episode 0 ("Pick up the mahjong of 1 pin") as an
+animated WebP, its three cameras side by side under a band naming the
+episode; episode 0 is the one row of the dataset's episode table that is
+right throughout (see
+[the episode table](pi05_mahjong_finetune.md#the-official-datasets-episode-table-is-wrong)).
+A script generates the list and, with `--webp`, the animation, with the
+dataset pinned at revision `9846a2f`:
 
 ```sh
 uv run scripts/vlabench/mahjong_episodes.py
+uv run scripts/vlabench/mahjong_episodes.py --webp
 ```
 
 - The online visualizer works: the episode list, the instructions, the three
