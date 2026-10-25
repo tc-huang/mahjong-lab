@@ -888,7 +888,6 @@ def main() -> None:
                 extra={
                     "task": task,
                     "physics": args.physics,
-                    "instruction": None,
                     "joint_names": served.joint_names,
                     "joint_range": served.joint_range.tolist(),
                     "fps": served.fps,

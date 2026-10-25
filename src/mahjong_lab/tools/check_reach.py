@@ -92,11 +92,11 @@ def reach_grid(
             return ok
 
 
-def unreached(seeds: int = SEEDS, batch: int = 8192, stride: int = 1) -> np.ndarray:
+def unreached(seeds: int = SEEDS, stride: int = 1) -> np.ndarray:
     """The pad points, (n, 2) in the scene's frame, the tip does not reach."""
     layout = read_layout()
     assert layout.arm.rot == (0.0, 0.0, 0.0, 1.0), "the arm must not be turned"
-    reach = ArmKinematics(layout, batch)
+    reach = ArmKinematics(layout, batch=8192)
     assert reach.tip_is_lowest(), "a collider of Newton's gripper sits below the tip"
     x, y, face_z = pad_grid(layout, stride)
     xy = np.stack(np.meshgrid(x, y, indexing="ij"), -1).reshape(-1, 2)

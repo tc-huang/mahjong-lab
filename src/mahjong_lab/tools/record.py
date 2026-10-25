@@ -248,7 +248,7 @@ def chunks(done: int, episodes: int, size: int, seed: int) -> list[Chunk]:
     return left
 
 
-def dataset_name(num_tiles: int, faces: str | None, task: str = "reach") -> str:
+def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
     """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; tray<NN>_<set>
     for the tray task."""
     return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
