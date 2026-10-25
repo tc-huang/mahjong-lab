@@ -2,8 +2,8 @@
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.capture_faces --num-tiles 17 --num-envs 32 \
-        --resets 20 --out outputs/faces/front_cam.npz \
+    python -m mahjong_lab.tools.capture_faces --num-tiles 17 --num-envs 32 \\
+        --resets 20 --out outputs/faces/front_cam.npz \\
         --physics isaacsim_physx --device cuda:0
 
 Each reset lays every environment's pad out as the task does, from
@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from mahjong_lab.runtime import PHYSICS, reach_cfg, session
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, reach_cfg, session
 
 
 def as_torch(data) -> torch.Tensor:

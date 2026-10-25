@@ -29,7 +29,7 @@ uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目
 
 - `--env` 和 `sky launch --env` 一樣覆蓋 task 的 `envs`，task 沒有的 key 會被拒絕。
 - 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。2026-10-23 以前的 commit 釘了一個 submodule，會依釘住的版本從本機的 checkout 一起打包（先 `git submodule update --init`）：`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。本機用 `fetch_so_arm.py` 抓好的手臂 mesh 不在 git 裡，會跟程式碼一起上傳，lab.yaml 的 setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
-- 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。
+- 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 不舊於 task 的 `MIN_DRIVER` env（lab.yaml 是 580.95），沒有的話 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。
 - 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
 - `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時暫停它。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
 - 狀態、看門狗的 log、訓練 log 的結尾存在 `outputs/vast/`。
@@ -40,7 +40,7 @@ uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目
 
 - `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
 - `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
-- `--run cloud/vast/record_tray.sh` 取代 task 的 run 來錄製：先做托盤策略的 PhysX 驗收，通過才錄，錄完跑 `hover_dwell.py --check`。
+- `--run cloud/vast/record_tray.sh` 取代 task 的 run 來錄製：先做托盤策略的 PhysX 驗收，通過才錄，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`；設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續。結束碼 3 到 7 見腳本開頭。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 

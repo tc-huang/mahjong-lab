@@ -40,9 +40,9 @@ The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/
 `red` is the Red Dragon among them. The artwork is CC BY-SA 4.0
 ([attribution](../../../assets/objects/mahjong/ARTWORK_NOTICE.md)).
 
-| Two Characters                                                                                           | Two Dots                                                                                     | Two Bamboo                                                                                       | East Wind                                                                                        | Red Dragon                                                                                         | Green Dragon                                                                                           | White Dragon                                                                                           |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| <img src="../../../../assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="../../../../assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="../../../../assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
+| Two Characters                                                                                        | Two Dots                                                                                  | Two Bamboo                                                                                    | East Wind                                                                                     | Red Dragon                                                                                      | Green Dragon                                                                                        | White Dragon                                                                                        |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="../../../assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="../../../assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="../../../assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
 
 ## Common to every task
 
@@ -64,7 +64,7 @@ The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/
 Point the fixed jaw's tip at the named tile and hold it there
 ([`reach/`](reach/)).
 
-<img src="../../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320">
 
 A scripted demonstration of `Mahjong-Reach7TwosFaces-SO101-v1` from
 `tc-huang/mahjong_v1_reach07_twos_dart`, through `front_cam`, in real time.
@@ -94,17 +94,17 @@ so that the dwell counts only after its pushes end.
 Pick the named tile up off the pad and put it in the tray's pocket
 ([`tray/`](tray/)).
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                           | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the Two Dots tile out of seven and seats it in the tray" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                        | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the Two Dots tile out of seven and seats it in the tray" width="320"> |
 
 Scripted demonstrations from `tc-huang/mahjong_v1_tray01_red` and
 `tc-huang/mahjong_v1_tray07_twos`, through `front_cam`, in real time; the
 tray is at the frame's top right.
 
-| The tray, empty                                                                                                  | The Red Dragon seated in its pocket                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray_empty.webp" alt="The tray with its empty pocket" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray_seated.webp" alt="The Red Dragon seated in the tray" width="320"> |
+| The tray, empty                                                                                               | The Red Dragon seated in its pocket                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray_empty.webp" alt="The tray with its empty pocket" width="320"> | <img src="../../../assets/media/mahjong_v1_tray_seated.webp" alt="The Red Dragon seated in the tray" width="320"> |
 
 Rendered from `front_cam`'s side by Isaac Lab with Newton's renderer, the
 tile written into the pocket and left to settle.
@@ -190,26 +190,29 @@ What the three tasks share is in [`common/`](common/); `reach/`, `tray/`
 and `stand/` import from it and never from each other. The files that need
 Isaac Lab are marked.
 
-| `common/`     | Contents                                                                                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`     | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
-| `sampling.py` | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
-| `success.py`  | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
-| `mdp/`        | the reset every task shares, `lay_out` and the arm's start; and what the terminations read of the scene (Isaac Lab)                                                                 |
-| `env_cfg.py`  | `TaskEnvCfg`, which every task's config extends: the SO-101's actions, the observations, no rewards, the tiles and the rates (Isaac Lab)                                            |
+| `common/`         | Contents                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`         | `CONTROL_HZ`, `MAX_TILES` and `FACE_SETS`                                                                                                                                           |
+| `sampling.py`     | how an episode lays its tiles out, which each task's `sampling.py` configures; the room a picking task keeps around each tile, `grasp_rooms`, and its target radius, `grasp_radius` |
+| `success.py`      | `face_corners`, and `tiles_pushed`, the push every judge fails an episode on                                                                                                        |
+| `mdp/`            | the reset every task shares, `lay_out` and the arm's start; and what the terminations read of the scene (Isaac Lab)                                                                 |
+| `registration.py` | each variant's gymnasium ID and config class name, from its (tiles, face set), and registering them                                                                                 |
+| `scene_cfg.py`    | the v1 scene in Isaac Lab and the physics presets it runs on (Isaac Lab)                                                                                                            |
+| `env_cfg.py`      | `TaskEnvCfg`, which every task's config extends: the SO-101's actions, the observations, no rewards, the tiles and the rates (Isaac Lab)                                            |
 
 Each task's directory is laid out alike:
 
-| File             | Contents                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`        | what the task asks and its thresholds                                                                                                                                            |
-| `instruction.py` | the instruction sentence                                                                                                                                                         |
-| `sampling.py`    | how the task lays its tiles out, configuring `common/sampling.py`                                                                                                                |
-| `success.py`     | the judge, one control step at a time, batched over environments                                                                                                                 |
-| `tray/pose.py`   | where each environment's tray stands, moved or not (Isaac Lab)                                                                                                                   |
-| `*_env_cfg.py`   | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                                                                             |
-| `mdp/`           | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                                                                                       |
-| `config/so101/`  | the task's variants, `TASKS`, each registered with gymnasium here, and a config class each (Isaac Lab); Reach registers its 21 in a loop, Tray and Stand one `gym.register` each |
+| File                | Contents                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `spec.py`           | what the task asks and its thresholds                                                                                    |
+| `instruction.py`    | the instruction sentence                                                                                                 |
+| `sampling.py`       | how the task lays its tiles out, configuring `common/sampling.py`                                                        |
+| `success.py`        | the judge, one control step at a time, batched over environments                                                         |
+| `tray/pose.py`      | where each environment's tray stands, moved or not (Isaac Lab)                                                           |
+| `tray/variation.py` | the tray task's scene moves, `TrayVariation`, and the flags `record.py`, `run_tray.py`, `dagger.py` and `serve.py` share |
+| `*_env_cfg.py`      | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                     |
+| `mdp/`              | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                               |
+| `config/so101/`     | the task's variants, `TASKS`, registered with gymnasium by `common/registration.py`, and a config class each (Isaac Lab) |
 
 `spec.py`, `instruction.py`, `sampling.py` and `success.py`, in `common/` and
 in each task, import no simulator, so they run and are tested in the uv

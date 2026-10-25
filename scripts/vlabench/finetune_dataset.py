@@ -28,7 +28,7 @@ pi05_ft_vlabench_primitive does:
 --summary gets the episodes, their frames and the revisions used.
 
 Usage:
-    uv run scripts/vlabench/finetune_dataset.py --task mahjong \
+    uv run scripts/vlabench/finetune_dataset.py --task mahjong \\
         --out ~/datasets/vlabench_mahjong --summary ~/vlabench_mahjong.json
 """
 

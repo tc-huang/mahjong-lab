@@ -153,4 +153,3 @@ def edit_checkpoint(path: Path) -> list[str]:
 
 if __name__ == "__main__":
     print(edit_checkpoint(Path(sys.argv[1])))
-    sys.exit(0)

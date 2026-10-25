@@ -1,10 +1,10 @@
 # Fine-tune LeRobot PI0 (lerobot/pi0_base) on a LeRobot dataset from the
 # Hugging Face Hub with scripts/train_lerobot.sh:
-#   sky launch --secret-file .env -r cloud/skypilot/train_pi0.yaml \
+#   cloud/skypilot/launch.sh -r cloud/skypilot/train_pi0.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_act.yaml
 # does, and setup stops without either.
-# .env must also define HF_TOKEN for an account that has accepted the
+# HF_TOKEN must be an account's that has accepted the
 # google/paligemma-3b-pt-224 license; PI0 loads its tokenizer from there.
 # The preset (bfloat16, gradient checkpointing, batch 32) needs 48 GB+ VRAM.
 resources:
@@ -33,8 +33,7 @@ envs:
 
 workdir: .
 
-# From .env, or from the shell with --secret WANDB_API_KEY in place of
-# --secret-file .env (see the README).
+# launch.sh passes these from the shell, .env or ~/.netrc (see the README).
 secrets:
   WANDB_API_KEY: null
   HF_TOKEN: null

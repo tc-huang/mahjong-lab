@@ -5,8 +5,9 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
+from mahjong_lab.runtime import make_env
+from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import make_env
 
 NUM_ENVS = 2
 
@@ -25,7 +26,7 @@ def reach(physics, device):
 
 def test_it_lays_one_tile_of_each_of_its_faces(reach):
     tiles = reach.scene["tiles"]
-    on_pad = reach.event_manager.get_term_cfg("lay_out").func.on_pad
+    on_pad = episode_term(reach).on_pad
 
     for e in range(NUM_ENVS):
         laid = [tiles.body_names[i].rsplit("_", 1)[0] for i in on_pad[e].tolist()]

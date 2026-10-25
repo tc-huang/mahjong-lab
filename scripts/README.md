@@ -47,7 +47,7 @@ Guides: [placement trays](../assets/objects/tray/README.md),
 | `fetch_bambu_pla_colors.py` | uv      | fetches Bambu Lab PLA colors to choose render colors by, into `outputs/` for their AGPL-3.0 |
 | `build_trays.py`            | uv      | builds the placement trays as STL and USD                                                   |
 | `build_rack.py`             | uv      | builds the mahjong rack as STL and USD                                                      |
-| `build_c920.py`             | uv      | draws the Logitech C920 side camera                                                         |
+| `build_c920.py`             | uv      | draws the Logitech C920, front_cam's camera                                                 |
 
 ## Mahjong tiles: `mahjong/`
 
@@ -123,11 +123,11 @@ Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#r
 
 ## VLABench: `vlabench/`
 
-Guide: [experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合).
+Guide: [experiments/vlabench](../experiments/vlabench/dataset.md#browsing-the-official-datasets-mahjong-episodes).
 
 | Script                | Runs on | Does                                                                                                                                                                                                               |
 | --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links, and downloads chosen ones' videos                                                                                                      |
+| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links and their total, downloads chosen ones' videos, and renders one as a WebP                                                               |
 | `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `cloud/skypilot/train_pi05.yaml` |
 | `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                               |
 | `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                               |

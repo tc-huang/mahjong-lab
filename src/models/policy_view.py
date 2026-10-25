@@ -11,7 +11,7 @@ to try a crop before building it into a dataset. Each output is written at
 the policy's resolution and, with --zoom, enlarged by nearest neighbour for
 viewing.
 
-    uv run python -m models.policy_view frame.png --policy pi05 \
+    uv run python -m models.policy_view frame.png --policy pi05 \\
         --out outputs/policy_view
 """
 

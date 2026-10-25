@@ -7,7 +7,7 @@
 # Usage:
 #   scripts/mahjong/view_tiles.sh [--layout single|catalog|full] [--headless]
 #
-# Build the image as in ../../docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
+# Build the image as in ../../../docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
 
 set -euo pipefail
 

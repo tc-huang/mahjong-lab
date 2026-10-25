@@ -5,7 +5,7 @@ whether it starts from the recorded pose and succeeds again.
 
 Runs in Isaac Lab's environment, on an HDF5 file of record.py --task tray:
 
-    python -m mahjong_lab.tools.replay_tray outputs/<run>/chunk_000.hdf5 \\
+    python -m mahjong_lab.tools.replay_tray dataset/mahjong_v1_hdf5/tray01_red/seed<S>.hdf5 \\
         --faces red --physics isaacsim_physx --device cuda:0
 
 An evaluation whose policies all fail could otherwise be the env's fault:
@@ -23,8 +23,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from mahjong_lab.runtime import PHYSICS, outcome, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.runtime import PHYSICS, outcome, session, task_cfg
 
 
 def first_episodes(path: Path) -> tuple[dict, dict[int, dict]]:

@@ -14,6 +14,12 @@ BACK = "#6A8F50"
 RED = "#A12A33"
 GREEN = "#354F30"
 BLACK = "#171D1B"
+# The tile's size, 29 x 22 x 17 mm (assets/objects/mahjong/README.md): a 5 mm
+# white face layer on a 12 mm green back. The recess pipeline is fixed at it.
+WIDTH_MM = 22.0
+HEIGHT_MM = 29.0
+WHITE_MM = 5.0
+GREEN_MM = 12.0
 NUMBERS = "一二三四五六七八九"
 
 # Coordinates use the 1824 x 1368 inspection view, ordered UL, LL, LR, UR.

@@ -263,8 +263,8 @@ limit. `preview.png` and `preview_all.jpg` are Workbench images; for material
 gloss, see `gloss_preview.jpg`.
 
 The whole recess pipeline is fixed at this 29 × 22 × 17 mm size. To change the
-size, change the recess domain, UVs and checks together; adjusting the base
-model's CLI arguments alone is not enough.
+size, change the recess domain, UVs and checks together with the constants in
+`scripts/mahjong/mahjong_config.py`; those alone are not enough.
 
 `check_mahjong.py`, `check_mahjong_set.py` and `check_mahjong_recess.py` need a
 Python with `pxr`. `check_mahjong_textures.py` uses Pillow and NumPy and keeps

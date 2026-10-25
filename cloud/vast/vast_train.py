@@ -11,8 +11,9 @@ repository's .env or, for WANDB_API_KEY, ~/.netrc, as cloud/skypilot/launch.sh
 takes them.
 
 Offers are filtered to one GPU in a verified data center (vast.ai's secure
-cloud), reliability 0.98 or more, a driver of 580.65 or later, and no more
-than MAX_DPH an hour; --community drops the data center and verification,
+cloud), reliability 0.98 or more, a driver no older than the task's
+MIN_DRIVER env, which its setup checks, or else 580.65, and no more than
+MAX_DPH an hour; --community drops the data center and verification,
 for hosts run by individuals, which see what the instance holds: leave
 secrets out of it with --no-secret. A task whose resources name an
 image_id, as cloud/skypilot/isaaclab/lab.yaml does, runs on that image, pulled
@@ -82,7 +83,9 @@ DISK_GB = 220
 """pi0.5's base checkpoint, the dataset, the environment and two
 checkpoints of 42 GB each."""
 GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
-"""96 GB: pi0.5 in float32 with fused AdamW peaks at 81 GB."""
+"""96 GB: pi0.5 in float32 with fused AdamW peaks at 72 GB at batch 16
+(scripts/train_lerobot.sh); with split front_cam's three images, batch 12
+takes 91.7 GB."""
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
@@ -128,6 +131,17 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
         raise SystemExit(
             f"{method} {path}: {e.code} {e.read().decode(errors='replace')[:500]}"
         ) from e
+
+
+def driver_floor(task_path: Path, given: str | None) -> tuple[int, int]:
+    """The oldest driver to rent: given, else the task's MIN_DRIVER env, else
+    MIN_DRIVER."""
+    task = yaml.safe_load(task_path.read_text())
+    version = given or (task.get("envs") or {}).get("MIN_DRIVER")
+    if not version:
+        return MIN_DRIVER
+    major, minor = str(version).split(".")[:2]
+    return int(major), int(minor)
 
 
 def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
@@ -438,11 +452,12 @@ def watchdog(iid: int, hours: float, action: str) -> list[str]:
 
 def hub_has_weights(repo: str, revision: str) -> bool:
     from huggingface_hub import HfApi
-    from huggingface_hub.errors import HfHubHTTPError
+    from huggingface_hub.errors import RepositoryNotFoundError, RevisionNotFoundError
 
+    # Any other error, such as a refused token, is not "no weights yet".
     try:
         return "model.safetensors" in HfApi().list_repo_files(repo, revision=revision)
-    except HfHubHTTPError:
+    except (RepositoryNotFoundError, RevisionNotFoundError):
         return False
 
 
@@ -550,7 +565,7 @@ def launch(args) -> None:
         args.disk,
         args.ram,
         args.cpus,
-        (int(args.min_driver.split(".")[0]), int(args.min_driver.split(".")[1])),
+        driver_floor(args.task, args.min_driver),
         args.max_hours + LISTED_MARGIN_HOURS,
     )
     if not found:
@@ -658,15 +673,18 @@ def copy(src: dict, path: str, dst: dict, dest: str) -> None:
 
 def finish(repo: str) -> None:
     """Wait for main.sh to end; destroy the instance once repo's main holds
-    the weights, and leave a failed run's instance up for a look."""
+    the weights, and leave a failed run's instance up for a look. Stop
+    waiting once the instance is gone or no longer running, e.g. stopped by
+    its watchdog."""
     state = load()
     while True:
         r = ssh(state, "cat ~/DONE 2>/dev/null", check=False)
         rc = r.stdout.decode().strip()
         if r.returncode == 0 and rc:
             break
-        if not instance(state["id"]):
-            print(time.strftime("%H:%M:%S"), "instance gone")
+        status = instance(state["id"]).get("actual_status")
+        if status != "running":
+            print(time.strftime("%H:%M:%S"), f"instance {status or 'gone'}")
             return
         time.sleep(60)
     print(time.strftime("%H:%M:%S"), f"run ended with {rc}")
@@ -674,7 +692,7 @@ def finish(repo: str) -> None:
         ssh(state, "tail -c 5000 ~/train.log", check=False).stdout
     )
     if rc != "0":
-        print("left up for a look; the watchdog still destroys it")
+        print("left up for a look; the watchdog still bounds it")
         return
     for _ in range(10):
         if hub_has_weights(repo, "main"):
@@ -697,7 +715,9 @@ def main() -> None:
     p.add_argument("--disk", type=int, default=DISK_GB)
     p.add_argument("--ram", type=int, default=64, help="GB")
     p.add_argument("--cpus", type=int, default=8)
-    p.add_argument("--min-driver", default="580.65")
+    p.add_argument(
+        "--min-driver", help="default: the task's MIN_DRIVER env, else 580.65"
+    )
     p.add_argument("--no-secret", action="append", default=[], metavar="NAME")
     p.add_argument(
         "--secret",

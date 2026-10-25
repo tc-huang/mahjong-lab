@@ -4,7 +4,7 @@ its episode, and sampled frames of six episodes not blank and in their
 episode; prints the episode lengths. Exits 1 on the first failure. Run in
 the repository's uv environment, PYTHONPATH=src:
 
-    check_dataset.py ROOT EPISODES
+    uv run python src/data/check_dataset.py ROOT EPISODES
 """
 
 import json

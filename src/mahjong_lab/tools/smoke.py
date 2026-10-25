@@ -26,16 +26,16 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import read_layout
-from mahjong_lab.scene_cfg import PhysicsCfg
-from mahjong_lab.tasks.common.spec import MAX_TILES
-from mahjong_lab.tasks.common.success import face_corners
-from mahjong_lab.tools.runtime import (
+from mahjong_lab.runtime import (
     PHYSICS,
     SolverUse,
     make_env,
     outcome,
     session,
 )
+from mahjong_lab.tasks.common.scene_cfg import PhysicsCfg
+from mahjong_lab.tasks.common.spec import MAX_TILES
+from mahjong_lab.tasks.common.success import face_corners
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -56,7 +56,9 @@ class Result:
 
 def shift(env: "ManagerBasedRLEnv") -> torch.Tensor:
     """Each environment's largest corner shift of a tile on the pad [m]."""
-    episode = env.event_manager.get_term_cfg("lay_out").func
+    from mahjong_lab.tasks.common.mdp.events import episode_term
+
+    episode = episode_term(env)
     data = env.scene["tiles"].data
     on_pad = episode.on_pad
     pos = torch.gather(

@@ -244,10 +244,10 @@ class TrayPlan:
     """(4,): the gripper's rotation at the grasp, (x, y, z, w)."""
     grasp_tilt: float
     """How far the fingers lean from straight down at the grasp [rad]."""
+    lifted: np.ndarray
+    """(joints,): where the pick leaves the arm, the tile in its hand."""
     place: Moves | None = None
     place_rotation: np.ndarray | None = None
-    lifted: np.ndarray = field(default_factory=lambda: np.zeros(0))
-    """(joints,): where the pick leaves the arm, the tile in its hand."""
     perturbations: list[Perturbation] = field(default_factory=list)
     """The pushes off the hovers, their starts counted from the pick's."""
     detours: dict[str, np.ndarray] = field(default_factory=dict)
@@ -342,7 +342,6 @@ class TrayPolicy:
         self.hold: Grasp = grasp(layout, self.kinematics)
         self.feedforward = ServoFeedforward(self.kinematics, coulomb)
         self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
-        self.pan = np.array(layout.pan_axis_xy) - np.array(layout.arm.pos[:2])
         tray = layout.tray
         self.seated_nominal = (
             np.array(tray.pose.pos)

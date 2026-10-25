@@ -1,6 +1,6 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
 # scripts/train_lerobot.sh:
-#   sky launch --secret-file .env -r cloud/skypilot/train_act.yaml \
+#   cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
 # does, and setup stops without either; a dataset only on this machine goes
@@ -8,7 +8,7 @@
 # connection took over 45 minutes per GB, and dataset/ is gitignored, so the
 # workdir sync skips it.
 # Extra lerobot-train flags go through TRAIN_ARGS:
-#   sky launch --secret-file .env --env TRAIN_ARGS="--steps=50000" -r ...
+#   cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=50000" -r ...
 # With HUB_REPO, each checkpoint's pretrained_model is pushed after training
 # to its branch step-<step> of that private model repo, for an Isaac Lab pod
 # to evaluate without passing through this machine.
@@ -37,9 +37,8 @@ envs:
 
 workdir: .
 
-# From .env, or from the shell with --secret WANDB_API_KEY in place of
-# --secret-file .env (see the README). HF_TOKEN reads a private
-# DATASET_REPO and writes HUB_REPO.
+# launch.sh passes these from the shell, .env or ~/.netrc (see the README).
+# HF_TOKEN reads a private DATASET_REPO and writes HUB_REPO.
 secrets:
   WANDB_API_KEY: null
   HF_TOKEN: null

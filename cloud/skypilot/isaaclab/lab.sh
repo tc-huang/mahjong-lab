@@ -50,7 +50,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,32p' "$0" >&2
+  sed -n '3,/^$/p' "$0" >&2
   exit 64
 }
 
@@ -120,7 +120,11 @@ up() {
       return "${status}"
     fi
     err "${CLUSTER}: the host is at fault; down, then another host."
-    sky down -y "${CLUSTER}" || true
+    if ! sky down -y "${CLUSTER}"; then
+      rm -f "${log}"
+      err "${CLUSTER}: could not take it down; relaunching would reuse it."
+      return 1
+    fi
   done
   rm -f "${log}"
   err "${CLUSTER}: no working host in ${UP_TRIES} launches."

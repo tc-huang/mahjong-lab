@@ -6,14 +6,15 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
-from isaaclab.managers import ManagerTermBase, SceneEntityCfg, TerminationTermCfg
+from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import read_grasp, read_layout, read_stand
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, laid_target, on_pad
-from mahjong_lab.tasks.stand.spec import stand_spec
-from mahjong_lab.tasks.stand.success import Spot, judge
+from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
+from mahjong_lab.tasks.stand.spec import StandSpec
+from mahjong_lab.tasks.stand.success import Spot, Verdict, judge
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -22,14 +23,14 @@ GRIPPER = "gripper"
 """The body the grasps' held centers are on."""
 
 
-class stand_outcome(ManagerTermBase):
+class stand_outcome(OutcomeTerm):
     """One of judge's outcomes, given as params["outcome"]: "success",
-    "pushed" or "dropped". Each outcome's term keeps its own counts; judge
-    gives each the same inputs, so they agree."""
+    "pushed" or "dropped"."""
 
-    def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):
-        super().__init__(cfg, env)
-        self.spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
+    def setup(self, env: ManagerBasedRLEnv) -> None:
+        spec = episode_term(env).spec
+        assert isinstance(spec, StandSpec)
+        self.spec = spec
         self.layout = read_layout()
         stand = read_stand()
         pan = np.array(self.layout.pan_axis_xy)
@@ -55,13 +56,12 @@ class stand_outcome(ManagerTermBase):
         self.loose = torch.zeros(n, dtype=torch.long, device=env.device)
         self.lifted = torch.zeros(n, dtype=torch.bool, device=env.device)
 
-    def reset(self, env_ids=None):
-        ids = slice(None) if env_ids is None else env_ids
+    def clear(self, ids: torch.Tensor | slice) -> None:
         self.standing[ids] = 0
         self.loose[ids] = 0
         self.lifted[ids] = False
 
-    def __call__(self, env: ManagerBasedRLEnv, outcome: str) -> torch.Tensor:
+    def judge(self, env: ManagerBasedRLEnv) -> Verdict:
         origins = env.scene.env_origins
         held_center = body_points(env, self.robot, self.held) - origins[:, None]
         episode = episode_term(env)
@@ -85,4 +85,4 @@ class stand_outcome(ManagerTermBase):
             verdict.loose_steps,
             verdict.lifted,
         )
-        return getattr(verdict, outcome)
+        return verdict

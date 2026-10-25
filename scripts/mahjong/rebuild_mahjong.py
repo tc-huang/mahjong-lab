@@ -80,7 +80,7 @@ def main():
                 cache,
             ]
         )
-        render("build_mahjong_set.py", "--mesh-dir", cache, "--preview")
+        render("build_mahjong_set.py", "--mesh-dir", cache)
         render("render_mahjong_gloss.py")
     run([sys.executable, SCRIPTS / "check_mahjong_textures.py", "--output", output])
     for script in (

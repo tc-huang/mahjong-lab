@@ -30,9 +30,9 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 `twos` 的牌面，也就是牌上印的圖，取自 `assets/objects/mahjong/textures/`；`red` 是其中的紅中。牌面圖以 CC BY-SA 4.0 授權（[出處](../../../assets/objects/mahjong/ARTWORK_NOTICE.md)）。
 
-| 二萬                                                                                           | 二筒                                                                                     | 二索                                                                                       | 東風                                                                                        | 紅中                                                                                         | 青發                                                                                           | 白板                                                                                           |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/objects/mahjong/textures/characters_2.png" alt="二萬" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dots_2.png" alt="二筒" width="56"> | <img src="../../../../assets/objects/mahjong/textures/bamboo_2.png" alt="二索" width="56"> | <img src="../../../../assets/objects/mahjong/textures/wind_east.png" alt="東風" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_red.png" alt="紅中" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_green.png" alt="青發" width="56"> | <img src="../../../../assets/objects/mahjong/textures/dragon_white.png" alt="白板" width="56"> |
+| 二萬                                                                                        | 二筒                                                                                  | 二索                                                                                    | 東風                                                                                     | 紅中                                                                                      | 青發                                                                                        | 白板                                                                                        |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/objects/mahjong/textures/characters_2.png" alt="二萬" width="56"> | <img src="../../../assets/objects/mahjong/textures/dots_2.png" alt="二筒" width="56"> | <img src="../../../assets/objects/mahjong/textures/bamboo_2.png" alt="二索" width="56"> | <img src="../../../assets/objects/mahjong/textures/wind_east.png" alt="東風" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_red.png" alt="紅中" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_green.png" alt="青發" width="56"> | <img src="../../../assets/objects/mahjong/textures/dragon_white.png" alt="白板" width="56"> |
 
 ## 各任務共通
 
@@ -53,7 +53,7 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 讓固定側夾爪的尖點停在指定的牌上方（[`reach/`](reach/)）。
 
-<img src="../../../../assets/media/mahjong_v1_reach07_twos.webp" alt="七張牌中指向二萬" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="七張牌中指向二萬" width="320">
 
 `Mahjong-Reach7TwosFaces-SO101-v1` 的 scripted 示範，取自 `tc-huang/mahjong_v1_reach07_twos_dart`，`front_cam` 的畫面，實際速度播放。
 
@@ -80,15 +80,15 @@ v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程
 
 把指定的牌從墊子上拿起來，放進托盤的凹槽（[`tray/`](tray/)）。
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                   | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起二筒放進托盤" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                          |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起二筒放進托盤" width="320"> |
 
 scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_v1_tray07_twos`，`front_cam` 的畫面，實際速度播放；托盤在畫面右上角。
 
-| 空的托盤                                                                                         | 紅中放進凹槽                                                                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| <img src="../../../../assets/media/mahjong_v1_tray_empty.webp" alt="凹槽是空的托盤" width="320"> | <img src="../../../../assets/media/mahjong_v1_tray_seated.webp" alt="紅中放在托盤的凹槽裡" width="320"> |
+| 空的托盤                                                                                      | 紅中放進凹槽                                                                                         |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray_empty.webp" alt="凹槽是空的托盤" width="320"> | <img src="../../../assets/media/mahjong_v1_tray_seated.webp" alt="紅中放在托盤的凹槽裡" width="320"> |
 
 以 Isaac Lab 的 Newton renderer 從 `front_cam` 那一側渲染；牌是直接寫進凹槽，再讓它自然落定。
 
@@ -166,25 +166,28 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 
 三個任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。需要 Isaac Lab 的檔案會另外標示。
 
-| `common/`     | 內容                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`     | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                                                                           |
-| `sampling.py` | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定；需要夾牌的任務在每張牌周圍保留的空間 `grasp_rooms`，以及目標的範圍 `grasp_radius` |
-| `success.py`  | `face_corners`，以及 `tiles_pushed`：每個判定都用它判斷牌有沒有被推動                                                              |
-| `mdp/`        | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢；以及終止條件從場景讀取的資料（Isaac Lab）                                          |
-| `env_cfg.py`  | `TaskEnvCfg`，每個任務的 config 都繼承它：SO-101 的動作設定、觀測、空的 reward、牌與各頻率（Isaac Lab）                            |
+| `common/`         | 內容                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.py`         | `CONTROL_HZ`、`MAX_TILES` 與 `FACE_SETS`                                                                                           |
+| `sampling.py`     | 一個回合怎麼擺牌，由各任務的 `sampling.py` 設定；需要夾牌的任務在每張牌周圍保留的空間 `grasp_rooms`，以及目標的範圍 `grasp_radius` |
+| `success.py`      | `face_corners`，以及 `tiles_pushed`：每個判定都用它判斷牌有沒有被推動                                                              |
+| `mdp/`            | 各任務共用的 reset：`lay_out` 與手臂的起始姿勢；以及終止條件從場景讀取的資料（Isaac Lab）                                          |
+| `registration.py` | 依（牌數、牌面組）給每個變體的 gymnasium ID 與 config class 名稱，並註冊                                                           |
+| `scene_cfg.py`    | Isaac Lab 裡的 v1 場景，以及它用的物理設定（Isaac Lab）                                                                            |
+| `env_cfg.py`      | `TaskEnvCfg`，每個任務的 config 都繼承它：SO-101 的動作設定、觀測、空的 reward、牌與各頻率（Isaac Lab）                            |
 
 每個任務的資料夾結構相同：
 
-| 檔案             | 內容                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.py`        | 任務要求什麼，以及各個門檻                                                                                                                               |
-| `instruction.py` | 指令句子                                                                                                                                                 |
-| `sampling.py`    | 這個任務怎麼擺牌，設定 `common/sampling.py`                                                                                                              |
-| `success.py`     | 判定，每次一個控制步，對所有環境批次計算                                                                                                                 |
-| `tray/pose.py`   | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                                                                                          |
-| `*_env_cfg.py`   | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）                                                                                                 |
-| `mdp/`           | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab）                                                                                                |
-| `config/so101/`  | 這個任務的變體 `TASKS`，在這裡向 gymnasium 註冊，每個一個 config class（Isaac Lab）；Reach 的 21 個用迴圈註冊，Tray 和 Stand 每個各寫一次 `gym.register` |
+| 檔案                | 內容                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `spec.py`           | 任務要求什麼，以及各個門檻                                                                                    |
+| `instruction.py`    | 指令句子                                                                                                      |
+| `sampling.py`       | 這個任務怎麼擺牌，設定 `common/sampling.py`                                                                   |
+| `success.py`        | 判定，每次一個控制步，對所有環境批次計算                                                                      |
+| `tray/pose.py`      | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                                               |
+| `tray/variation.py` | 托盤任務每回合的場景移動 `TrayVariation`，以及 `record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用的旗標 |
+| `*_env_cfg.py`      | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）                                                      |
+| `mdp/`              | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab）                                                     |
+| `config/so101/`     | 這個任務的變體 `TASKS`，由 `common/registration.py` 向 gymnasium 註冊，每個一個 config class（Isaac Lab）     |
 
 `common/` 和各任務裡的 `spec.py`、`instruction.py`、`sampling.py`、`success.py` 都不會 import 任何模擬器，所以也能在 uv 環境裡執行和測試（`tests/test_mahjong_isolation.py`）。

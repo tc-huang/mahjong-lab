@@ -38,7 +38,7 @@ off ignored its cameras and instruction. So, before the first episode and in
 place of the return above, the arm is brought to that pose and nudged, as
 hold_pose.py does, until every joint reads a value pi0.5 tokenizes as the
 pose's own (StartPose); and each episode's first frame then reports the pose
-itself when the arm reads within --snap-within (0.5) of it.
+itself when the arm reads within --snap-within (0.5) of it (StartSnapStep).
 
 Use --inference.type=sync with the policy's evaluation n_action_steps (10 for
 the mahjong pi0.5 checkpoints), or --inference.type=rtc. As LeRobot ships
@@ -54,10 +54,10 @@ steps keeps putting off, is not planned anew each time: set
 --inference.queue_threshold to replan about every 10 steps (e.g. 40).
 
 Usage:
-    uv run scripts/real/rollout_sim_lens.py \
-        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \
-        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
-        --inference.type=sync --policy.n_action_steps=10 \
+    uv run scripts/real/rollout_sim_lens.py \\
+        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \\
+        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \\
+        --inference.type=sync --policy.n_action_steps=10 \\
         --strategy.type=base --policy.path=<checkpoint> ... (lerobot-rollout's)
 """
 
@@ -75,14 +75,22 @@ os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")
 
 import cv2
 import numpy as np
+import torch
 from calibrate_camera import HEIGHT, WIDTH
 from compare_camera import KEYS, ROOT, lens_matrix, rotated_180
+from huggingface_hub import snapshot_download
+from lerobot.policies.rtc import ActionQueue, LatencyTracker
 from lerobot.processor import RobotProcessorPipeline
 from lerobot.processor.converters import (
     observation_to_transition,
     transition_to_observation,
 )
 from lerobot.processor.pipeline import ObservationProcessorStep
+from lerobot.rollout.inference import rtc as rtc_inference
+from lerobot.rollout.inference.rtc import RTCInferenceEngine
+from lerobot.rollout.inference.sync import SyncInferenceEngine
+from lerobot.rollout.strategies.core import RolloutStrategy
+from lerobot.scripts import lerobot_rollout
 from safetensors.numpy import load_file
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -94,18 +102,114 @@ RETURN_DEG_PER_S = 30.0
 """Joint units per second: degrees, and the gripper's 0 to 100."""
 RETURN_TOLERANCE = 2.0
 RETURN_TIMEOUT_S = 6.0
+GRIPPER = "gripper.pos"
+RELEASE_GRIPPER = 27.0
+"""How far the jaws open to let a tile go: as far as the tray policy opens
+them before a grasp, about 27 on the gripper's 0 to 100."""
+RELEASE_WAIT_S = 0.3
 # hold_pose.py's settling: each step moves the goal by GAIN times the error,
 # at most MAX_OFFSET from the target.
 SETTLE_GAIN = 0.1
 SETTLE_MAX_OFFSET = 5.0
 SETTLE_TIMEOUT_S = 8.0
 GRIPPER_RANGE_DEG = (-10.0, 100.0)
-GRIPPER = "gripper.pos"
-RELEASE_GRIPPER = 27.0
-"""How far the jaws open to let a tile go: as far as the tray policy opens
-them before a grasp, about 27 on the gripper's 0 to 100."""
-RELEASE_WAIT_S = 0.3
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Options:
+    lenses: dict[str, tuple[Path, bool]] = field(default_factory=dict)
+    sim_start: bool = False
+    snap_within: float = 0.5
+
+
+def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
+    """This script's own arguments, and the rest for lerobot-rollout."""
+    options, rest = Options(), []
+    args = iter(argv)
+    for arg in args:
+        name, _, value = arg.partition("=")
+        if name == "--lens":
+            value = value or next(args)
+            camera, _, spec = value.partition("=")
+            path, _, flag = spec.partition(",")
+            if not camera or not path or flag not in ("", "rotate180"):
+                raise SystemExit(f"--lens {value}: want NAME=INTRINSICS[,rotate180]")
+            options.lenses[camera] = (Path(path), flag == "rotate180")
+        elif name == "--sim-start":
+            options.sim_start = True
+        elif name == "--snap-within":
+            options.snap_within = float(value or next(args))
+        else:
+            rest.append(arg)
+    if not options.lenses:
+        raise SystemExit("name each camera with --lens NAME=INTRINSICS[,rotate180]")
+    return options, rest
+
+
+def rollout_arg(rest: list[str], name: str) -> str | None:
+    """The value of lerobot-rollout's option name in rest, given as
+    name=VALUE or name VALUE; None without it."""
+    for i, arg in enumerate(rest):
+        key, eq, value = arg.partition("=")
+        if key == name:
+            return value if eq else rest[i + 1]
+    return None
+
+
+def checkpoint_dir(rest: list[str]) -> Path:
+    """The local directory of --policy.path, downloading a Hub id if needed."""
+    value = rollout_arg(rest, "--policy.path")
+    if value is None:
+        raise SystemExit("--sim-start needs --policy.path")
+    if Path(value).is_dir():
+        return Path(value)
+    return Path(snapshot_download(value))
+
+
+def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
+    """cv2.remap's maps from the real lens to camera's simulated lens."""
+    calib = json.loads(intrinsics.read_text())
+    if calib["image_size"] != [WIDTH, HEIGHT]:
+        raise SystemExit(f"{intrinsics} is for {calib['image_size']}")
+    K_real, dist = np.array(calib["camera_matrix"]), np.array(calib["dist_coeffs"])
+    if rotate180:
+        K_real, dist = rotated_180(K_real, dist)
+    if camera not in KEYS:
+        raise SystemExit(f"no simulated lens for {camera}; have {', '.join(KEYS)}")
+    K_sim = lens_matrix(camera)
+    print(
+        f"{camera}: principal point ({K_real[0, 2]:.0f}, {K_real[1, 2]:.0f}) px -> "
+        f"({K_sim[0, 2]:.0f}, {K_sim[1, 2]:.0f}), fy {K_real[1, 1]:.0f} -> "
+        f"{K_sim[1, 1]:.0f}, k1 {dist[0]:.3f} -> 0"
+    )
+    return cv2.initUndistortRectifyMap(
+        K_real, dist, None, K_sim, (WIDTH, HEIGHT), cv2.CV_16SC2
+    )
+
+
+@dataclass
+class SimLensProcessorStep(ObservationProcessorStep):
+    """Remaps each camera in maps through its maps, and refuses frames of a
+    camera it has no maps for, which would reach the policy unmapped."""
+
+    maps: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
+
+    def observation(self, observation):
+        frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
+        if frames != set(self.maps):
+            raise ValueError(
+                f"cameras {sorted(frames)} but --lens for {sorted(self.maps)}"
+            )
+        for name, (map1, map2) in self.maps.items():
+            frame = observation[name]
+            if frame.shape[:2] != (HEIGHT, WIDTH):
+                raise ValueError(f"{name} gives {frame.shape[1]} x {frame.shape[0]}")
+            observation[name] = cv2.remap(frame, map1, map2, cv2.INTER_LINEAR)
+        return observation
+
+    def transform_features(self, features):
+        return features
 
 
 def ramp(robot, target: dict, fps: int) -> None:
@@ -207,180 +311,89 @@ class StartPose:
             if not low <= observation[k] < high
         }
 
-    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
+    def bring(self, robot, fps: int = 30) -> None:
         """Bring the arm to the start pose, nudging each goal by the error as
-        hold_pose.py does, until every joint reads inside its window; in place
-        of RolloutStrategy._return_to_initial_position, whatever duration_s."""
-        robot = hw.robot_wrapper
+        hold_pose.py does, until every joint reads inside its window."""
+        let_go(robot, fps)
+        ramp(robot, self.targets, fps)
+        goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
+        while time.monotonic() < deadline:
+            observation = robot.get_observation()
+            if not self.outside(observation):
+                logger.info("the arm stands at the start pose")
+                return
+            for k, target in self.targets.items():
+                goal[k] = min(
+                    max(
+                        goal[k] + SETTLE_GAIN * (target - observation[k]),
+                        target - SETTLE_MAX_OFFSET,
+                    ),
+                    target + SETTLE_MAX_OFFSET,
+                )
+            robot.send_action(goal)
+            time.sleep(1 / fps)
+        logger.warning(
+            "joints outside the start pose's windows: %s",
+            self.outside(robot.get_observation()),
+        )
+
+    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
+        """bring, in place of RolloutStrategy._return_to_initial_position,
+        whatever duration_s; a failure is logged, as LeRobot's is."""
         try:
-            let_go(robot, fps)
-            ramp(robot, self.targets, fps)
-            goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
-            while time.monotonic() < deadline:
-                observation = robot.get_observation()
-                if not self.outside(observation):
-                    logger.info("the arm stands at the start pose")
-                    return
-                for k, target in self.targets.items():
-                    goal[k] = min(
-                        max(
-                            goal[k] + SETTLE_GAIN * (target - observation[k]),
-                            target - SETTLE_MAX_OFFSET,
-                        ),
-                        target + SETTLE_MAX_OFFSET,
-                    )
-                robot.send_action(goal)
-                time.sleep(1 / fps)
-            logger.warning(
-                "joints outside the start pose's windows: %s",
-                self.outside(robot.get_observation()),
-            )
+            self.bring(hw.robot_wrapper, fps)
         except (OSError, RuntimeError, KeyError) as e:
             logger.warning("Could not bring the arm to the start pose: %s", e)
 
 
-def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
-    """cv2.remap's maps from the real lens to camera's simulated lens."""
-    calib = json.loads(intrinsics.read_text())
-    if calib["image_size"] != [WIDTH, HEIGHT]:
-        raise SystemExit(f"{intrinsics} is for {calib['image_size']}")
-    K_real, dist = np.array(calib["camera_matrix"]), np.array(calib["dist_coeffs"])
-    if rotate180:
-        K_real, dist = rotated_180(K_real, dist)
-    if camera not in KEYS:
-        raise SystemExit(f"no simulated lens for {camera}; have {', '.join(KEYS)}")
-    K_sim = lens_matrix(camera)
-    print(
-        f"{camera}: principal point ({K_real[0, 2]:.0f}, {K_real[1, 2]:.0f}) px -> "
-        f"({K_sim[0, 2]:.0f}, {K_sim[1, 2]:.0f}), fy {K_real[1, 1]:.0f} -> "
-        f"{K_sim[1, 1]:.0f}, k1 {dist[0]:.3f} -> 0"
-    )
-    return cv2.initUndistortRectifyMap(
-        K_real, dist, None, K_sim, (WIDTH, HEIGHT), cv2.CV_16SC2
-    )
-
-
 @dataclass
-class SimLensProcessorStep(ObservationProcessorStep):
-    """Remaps each camera in maps through its maps, and refuses frames of a
-    camera it has no maps for, which would reach the policy unmapped.
-
-    With start, an episode's first frame (snap_next, set when the inference
-    engine resets) reports the start pose itself when every joint reads
-    inside its token window or within snap_within of the pose, the reading's
-    last fraction of a degree being what no settling can remove; the dataset
+class StartSnapStep(ObservationProcessorStep):
+    """With start, reports an episode's first frame (snap_next, set when the
+    inference engine resets) at the start pose itself when every joint reads
+    inside its token window or no further than within from the pose, the last
+    fraction of a degree being what no settling can remove; the dataset
     records it so too. With hold_snap, under RTC, whose background thread
     may plan the first chunk from any frame before the arm moves, every
-    frame snaps until the first chunk arrives (patch_rtc clears snap_next)."""
+    frame snaps until the first chunk arrives (patch_rtc clears snap_next).
+    Without start it passes every frame on as it is."""
 
-    maps: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     start: dict[str, float] | None = None
     windows: dict[str, tuple[float, float]] = field(default_factory=dict)
-    snap_within: float = 0.5
+    within: float = 0.5
     snap_next: bool = False
     hold_snap: bool = False
-    snap_logged: bool = False
+    logged: bool = False
+
+    def near(self, key: str, value: float) -> bool:
+        low, high = self.windows.get(key, (math.inf, -math.inf))
+        return abs(value - self.start[key]) <= self.within or low <= value < high
 
     def observation(self, observation):
-        frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
-        if frames != set(self.maps):
-            raise ValueError(
-                f"cameras {sorted(frames)} but --lens for {sorted(self.maps)}"
-            )
-        for name, (map1, map2) in self.maps.items():
-            frame = observation[name]
-            if frame.shape[:2] != (HEIGHT, WIDTH):
-                raise ValueError(f"{name} gives {frame.shape[1]} x {frame.shape[0]}")
-            observation[name] = cv2.remap(frame, map1, map2, cv2.INTER_LINEAR)
-        if self.snap_next and self.start:
-            if not self.hold_snap:
-                self.snap_next = False
-            off = {k: observation[k] - v for k, v in self.start.items()}
-            near = {
-                k: abs(d) <= self.snap_within
-                or self.windows.get(k, (math.inf, 0))[0]
-                <= observation[k]
-                < self.windows.get(k, (0, -math.inf))[1]
-                for k, d in off.items()
-            }
-            if all(near.values()):
-                observation.update(self.start)
-            if not self.snap_logged:
-                self.snap_logged = True
-                if all(near.values()):
-                    logger.info(
-                        "first frame reported at the start pose (was off by %s)",
-                        {k: round(d, 2) for k, d in off.items()},
-                    )
-                else:
-                    logger.warning(
-                        "first frame left as read, off the start pose by %s",
-                        {k: round(d, 2) for k, d in off.items()},
-                    )
+        if not (self.snap_next and self.start):
+            return observation
+        if not self.hold_snap:
+            self.snap_next = False
+        off = {k: round(observation[k] - v, 2) for k, v in self.start.items()}
+        snapped = all(self.near(k, observation[k]) for k in self.start)
+        if snapped:
+            observation.update(self.start)
+        if not self.logged:
+            self.logged = True
+            if snapped:
+                logger.info(
+                    "first frame reported at the start pose (was off by %s)", off
+                )
+            else:
+                logger.warning(
+                    "first frame left as read, off the start pose by %s", off
+                )
         return observation
 
     def transform_features(self, features):
         return features
 
 
-@dataclass
-class Options:
-    lenses: dict = field(default_factory=dict)
-    sim_start: bool = False
-    snap_within: float = 0.5
-
-
-def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
-    """This script's own arguments, and the rest for lerobot-rollout."""
-    options, rest = Options(), []
-    args = iter(argv)
-    for arg in args:
-        name, _, value = arg.partition("=")
-        if name == "--lens":
-            value = value or next(args)
-            camera, _, spec = value.partition("=")
-            path, _, flag = spec.partition(",")
-            if not camera or not path or flag not in ("", "rotate180"):
-                raise SystemExit(f"--lens {value}: want NAME=INTRINSICS[,rotate180]")
-            options.lenses[camera] = (Path(path), flag == "rotate180")
-        elif name == "--sim-start":
-            options.sim_start = True
-        elif name == "--snap-within":
-            options.snap_within = float(value or next(args))
-        else:
-            rest.append(arg)
-    return options, rest
-
-
-def checkpoint_dir(rest: list[str]) -> Path:
-    """The local directory of --policy.path, downloading a Hub id if needed."""
-    for i, arg in enumerate(rest):
-        name, _, value = arg.partition("=")
-        if name == "--policy.path":
-            value = value or rest[i + 1]
-            if Path(value).is_dir():
-                return Path(value)
-            from huggingface_hub import snapshot_download
-
-            return Path(snapshot_download(value))
-    raise SystemExit("--sim-start needs --policy.path")
-
-
-def sim_lens_processor(lenses: dict):
-    maps = {
-        camera: lens_maps(path, camera, rotate180)
-        for camera, (path, rotate180) in lenses.items()
-    }
-    step = SimLensProcessorStep(maps=maps)
-    pipeline = RobotProcessorPipeline(
-        steps=[step],
-        to_transition=observation_to_transition,
-        to_output=transition_to_observation,
-    )
-    return pipeline, step
-
-
-def snapping_reset(reset, step: SimLensProcessorStep):
+def snapping_reset(reset, step: StartSnapStep):
     """An inference engine's reset that also marks the next frame as an
     episode's first."""
 
@@ -388,41 +401,97 @@ def snapping_reset(reset, step: SimLensProcessorStep):
     def wrapped(self, *args, **kwargs):
         reset(self, *args, **kwargs)
         step.snap_next = True
-        step.snap_logged = False
+        step.logged = False
 
     return wrapped
 
 
-def patch_rtc(step: SimLensProcessorStep) -> None:
+def hold_last_action(prev_actions: torch.Tensor, target_steps: int) -> torch.Tensor:
+    """Pad (holding the last action) or truncate an RTC prefix to target_steps.
+
+    LeRobot 0.6.1 pads with zeros, which decode to the dataset's mean inside
+    the guided region. This is huggingface/lerobot#4454's
+    _normalize_prev_actions_length."""
+    if prev_actions.ndim != 2:
+        raise ValueError(
+            f"Expected 2D [T, A] tensor, got shape={tuple(prev_actions.shape)}"
+        )
+    steps = prev_actions.shape[0]
+    if steps >= target_steps:
+        return prev_actions[:target_steps]
+    if steps == 0:
+        raise ValueError("Cannot pad an empty prefix: no last action to hold.")
+    hold = prev_actions[-1:].expand(target_steps - steps, -1)
+    return torch.cat([prev_actions, hold], dim=0)
+
+
+def patch_rtc(step: StartSnapStep) -> None:
     """Fit LeRobot 0.6.1's RTC engine to episodes that start from rest.
 
-    - A chunk that lands on an empty queue (an episode's first) drops none
-      of its actions: the arm stood still while it was planned. Any other
-      drops as many as the arm actually ran meanwhile, not as many as the
-      inference's duration in control steps, which counts the queue's
-      stalls too.
+    The first four follow fixes LeRobot made after 0.6.1, as its main
+    branch has them; drop each once the pinned release has it.
+
+    - A chunk drops no more of its actions than the arm ran while it was
+      planned: none at an episode's first, when the arm stood still,
+      rather than as many as the inference took control steps.
+      huggingface/lerobot#4454, in _check_and_resolve_delays.
+    - The first inference is left out of the latency the next delays are
+      sized from: on MPS it is slow, and the tracker's running maximum
+      would hold it for the rest of the run. #4454.
+    - A prefix shorter than the execution horizon holds its last action
+      instead of padding with zeros (hold_last_action); an empty one, from
+      a drained queue, goes to the policy as no prefix. #4454.
     - The engine is never paused between episodes, so its thread may still
       be planning from the previous episode's last frame when the next one
-      resets the queue; a chunk planned before a reset is dropped, and the
-      reset forgets that frame.
-    - The prefix guidance's frozen steps come from the 90th percentile of
-      the inferences' durations, not their maximum, which the first, slow
-      inference on MPS would hold high for the rest of the run.
+      resets the queue: the reset forgets that frame, and a chunk planned
+      before it is dropped. #4380's reset epoch, counted in the queue, as
+      0.6.1's loop cannot be reached: a chunk is dated when its leftover
+      is taken, a moment after its frame.
     - Frames snap to the start pose until the first chunk arrives
-      (SimLensProcessorStep.hold_snap)."""
-    from lerobot.policies.rtc import ActionQueue, LatencyTracker
-    from lerobot.rollout.inference.rtc import RTCInferenceEngine
-
+      (StartSnapStep.hold_snap)."""
     step.hold_snap = True
-    clear, left_over = ActionQueue.clear, ActionQueue.get_left_over
+    add, reset = LatencyTracker.add, RTCInferenceEngine.reset
 
-    def cleared(self):
-        clear(self)
-        self.generation = getattr(self, "generation", 0) + 1
+    def check_and_resolve_delays(self, real_delay, action_index_before_inference=None):
+        delay = max(0, real_delay)
+        if action_index_before_inference is None:
+            return delay
+        ran = max(0, self.last_index - action_index_before_inference)
+        if ran != delay:
+            logger.info(
+                "Indexes diff is not equal to real delay. indexes_diff=%d, real_delay=%d",
+                ran,
+                delay,
+            )
+        return min(delay, ran)
+
+    def add_after_first(self, latency):
+        # Under torch.compile 0.6.1 already resets the tracker over its
+        # warmup, so this leaves out one more, ordinary, inference.
+        if not getattr(self, "first_left_out", False):
+            self.first_left_out = True
+            return
+        add(self, latency)
 
     def planned_from(self):
-        self.planned_generation = getattr(self, "generation", 0)
-        return left_over(self)
+        with self.lock:
+            self.planned_generation = getattr(self, "generation", 0)
+            if self.original_queue is None:
+                return None
+            left = self.original_queue[self.last_index :].clone()
+        return left if len(left) else None
+
+    def cleared(self):
+        with self.lock:
+            self.queue = None
+            self.original_queue = None
+            self.last_index = 0
+            self.generation = getattr(self, "generation", 0) + 1
+
+    def forget_frame(self):
+        with self._obs_lock:
+            reset(self)
+            self._obs_holder["obs"] = None
 
     def merge(self, original, processed, real_delay, index_before=None):
         with self.lock:
@@ -430,52 +499,32 @@ def patch_rtc(step: SimLensProcessorStep) -> None:
                 logger.info("dropped a chunk planned before the episode reset")
                 return
             first = self.queue is None
-            if first or index_before is None:
-                ran = 0
+            delay = self._check_and_resolve_delays(real_delay, index_before)
+            if self.cfg.enabled:
+                self._replace_actions_queue(original, processed, delay)
             else:
-                ran = max(0, self.last_index - index_before)
-            self._replace_actions_queue(original, processed, ran)
+                self._append_actions_queue(original, processed)
         if first:
             step.snap_next = False
 
-    reset = RTCInferenceEngine.reset
-
-    def forget_frame(self):
-        reset(self)
-        with self._obs_lock:
-            self._obs_holder["obs"] = None
-
-    ActionQueue.clear = cleared
+    ActionQueue._check_and_resolve_delays = check_and_resolve_delays
+    LatencyTracker.add = add_after_first
+    rtc_inference._normalize_prev_actions_length = hold_last_action
     ActionQueue.get_left_over = planned_from
-    ActionQueue.merge = merge
+    ActionQueue.clear = cleared
     RTCInferenceEngine.reset = forget_frame
-    LatencyTracker.max = lambda self: self.percentile(0.9) if len(self) else None
+    ActionQueue.merge = merge
 
 
-def main():
-    options, rest = parse_args(sys.argv[1:])
-    if not options.lenses:
-        raise SystemExit("name each camera with --lens NAME=INTRINSICS[,rotate180]")
-    processor, step = sim_lens_processor(options.lenses)
-
-    from lerobot.rollout.inference.rtc import RTCInferenceEngine
-    from lerobot.rollout.inference.sync import SyncInferenceEngine
-    from lerobot.rollout.strategies.core import RolloutStrategy
-    from lerobot.scripts import lerobot_rollout
-
-    start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
-    if "--inference.type=rtc" in rest:
-        patch_rtc(step)
-    if start:
-        step.start, step.windows = start.pose, start.windows
-        step.snap_within = options.snap_within
-        RolloutStrategy._return_to_initial_position = staticmethod(start.settle)
-        for engine in (SyncInferenceEngine, RTCInferenceEngine):
-            engine.reset = snapping_reset(engine.reset, step)
-    else:
-        RolloutStrategy._return_to_initial_position = staticmethod(
-            return_to_initial_position
-        )
+def patch_rollout_context(lens: SimLensProcessorStep, snap: StartSnapStep, start):
+    """Hand lerobot-rollout the observation processor, which its command line
+    cannot name, and with start bring the arm to it before the first
+    episode, stopping the run if that fails."""
+    processor = RobotProcessorPipeline(
+        steps=[lens, snap],
+        to_transition=observation_to_transition,
+        to_output=transition_to_observation,
+    )
     build = lerobot_rollout.build_rollout_context
 
     def build_rollout_context(cfg, shutdown_event, **kwargs):
@@ -483,10 +532,37 @@ def main():
             cfg, shutdown_event, robot_observation_processor=processor, **kwargs
         )
         if start:
-            start.settle(ctx.hardware)
+            start.bring(ctx.hardware.robot_wrapper)
         return ctx
 
     lerobot_rollout.build_rollout_context = build_rollout_context
+
+
+def main():
+    options, rest = parse_args(sys.argv[1:])
+    lens = SimLensProcessorStep(
+        maps={
+            camera: lens_maps(path, camera, rotate180)
+            for camera, (path, rotate180) in options.lenses.items()
+        }
+    )
+    snap = StartSnapStep(within=options.snap_within)
+    start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
+    if start:
+        snap.start, snap.windows = start.pose, start.windows
+
+    if rollout_arg(rest, "--inference.type") == "rtc":
+        patch_rtc(snap)
+    if start:
+        RolloutStrategy._return_to_initial_position = staticmethod(start.settle)
+        for engine in (SyncInferenceEngine, RTCInferenceEngine):
+            engine.reset = snapping_reset(engine.reset, snap)
+    else:
+        RolloutStrategy._return_to_initial_position = staticmethod(
+            return_to_initial_position
+        )
+    patch_rollout_context(lens, snap, start)
+
     sys.argv = [sys.argv[0], *rest]
     lerobot_rollout.main()
 

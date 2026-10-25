@@ -15,8 +15,8 @@
 ```bash
 uv run python cloud/runpod/runpod_train.py offers      # 90 GB 以上的 GPU 和價格
 uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \
-  --env DATASET=... --env TRAIN_ARGS="..." \
-  --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # 腳本寫到 outputs/runpod/preview_*
+  --env DATASET=... --env TRAIN_ARGS="... --wandb.enable=false" \
+  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # 腳本寫到 outputs/runpod/preview_*
 uv run python cloud/runpod/runpod_train.py --state NAME launch ... --yes   # 租機器並開始
 uv run python cloud/runpod/runpod_train.py --state NAME status | stop | terminate
 uv run python cloud/runpod/runpod_train.py --state NAME exec '<指令>' < input

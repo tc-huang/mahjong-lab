@@ -45,10 +45,16 @@ import numpy as np
 import torch
 
 from mahjong_lab.layout import read_layout
+from mahjong_lab.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.tray.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tools.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
+from mahjong_lab.tasks.tray.variation import (
+    STILL,
+    TrayVariation,
+    add_variation_args,
+    variation,
+)
 
 FRAME_STEP = 15
 """Of an episode, when --frames-out takes front_cam's frame: after the
@@ -102,14 +108,9 @@ def run(
     perturb: bool = False,
     detour: bool = False,
     vary: bool = False,
-    arm_shift_m: float = 0.0,
-    arm_turn_rad: float = 0.0,
     start_still_steps: int = 0,
-    cam_shift_m: float = 0.0,
-    cam_turn_rad: float = 0.0,
     frames_out: Path | None = None,
-    tray_shift_m: float = 0.0,
-    tray_turn_rad: float = 0.0,
+    variation: TrayVariation = STILL,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
@@ -124,15 +125,10 @@ def run(
         physics=physics,
         device=device,
         seed=seed,
-        cameras=bool(cam_shift_m or cam_turn_rad),
+        cameras=variation.moves_front_cam,
         start_offset_deg=start_offset_deg,
-        arm_shift_m=arm_shift_m,
-        arm_turn_rad=arm_turn_rad,
         vary=vary,
-        cam_shift_m=cam_shift_m,
-        cam_turn_rad=cam_turn_rad,
-        tray_shift_m=tray_shift_m,
-        tray_turn_rad=tray_turn_rad,
+        variation=variation,
     )
     cfg.target_radius_m = target_radius
     env = ManagerBasedRLEnv(cfg)
@@ -144,7 +140,7 @@ def run(
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         laid = np.zeros((envs, 3))
-        shift, local = decoy_state(env, layout)
+        decoy_shift, decoy_local = decoy_state(env, layout)
         frames: dict[int, np.ndarray] = {}
         for step in rollout(env, layout, policy):
             if step.planned:
@@ -197,13 +193,14 @@ def run(
                         phase = "-" if plan is None else plan.phase(steps[e] - 1)
                         result.failures.append(
                             f"env {e} episode {episodes - left[e]}: {ended} at step "
-                            f"{steps[e]}, {phase}" + moved(ended, shift[e], local[e])
+                            f"{steps[e]}, {phase}"
+                            + moved(ended, decoy_shift[e], decoy_local[e])
                         )
                     left[e] -= 1
                 steps[e] = 0
             if not left.any():
                 break
-            shift, local = decoy_state(env, layout)
+            decoy_shift, decoy_local = decoy_state(env, layout)
         if frames_out is not None and frames:
             ids = sorted(frames)
             np.savez_compressed(
@@ -224,9 +221,10 @@ def decoy_state(env, layout):
     (envs, decoys, 2), the target as it is now."""
     from isaaclab.utils.math import matrix_from_quat
 
+    from mahjong_lab.tasks.common.mdp.events import episode_term
     from mahjong_lab.tasks.common.success import face_corners
 
-    lay_out = env.event_manager.get_term_cfg("lay_out").func
+    lay_out = episode_term(env)
     tiles = env.scene["tiles"].data
     on_pad = lay_out.on_pad
     pos = torch.gather(
@@ -297,42 +295,7 @@ def main() -> None:
         action="store_true",
         help="draw each pick's grasp, hover and speed; never stop between moves",
     )
-    parser.add_argument(
-        "--arm-shift-mm",
-        type=float,
-        default=0.0,
-        help="move the arm's base up to this far along each axis, per episode",
-    )
-    parser.add_argument(
-        "--arm-turn-deg",
-        type=float,
-        default=0.0,
-        help="turn the arm's base up to this far about the vertical, per episode",
-    )
-    parser.add_argument(
-        "--cam-shift-mm",
-        type=float,
-        default=0.0,
-        help="move front_cam up to this far along each axis, per episode",
-    )
-    parser.add_argument(
-        "--cam-turn-deg",
-        type=float,
-        default=0.0,
-        help="turn front_cam up to this far about each of its axes, per episode",
-    )
-    parser.add_argument(
-        "--tray-shift-mm",
-        type=float,
-        default=0.0,
-        help="move the tray up to this far along x and y, per episode",
-    )
-    parser.add_argument(
-        "--tray-turn-deg",
-        type=float,
-        default=0.0,
-        help="turn the tray up to this far about the vertical, per episode",
-    )
+    add_variation_args(parser)
     parser.add_argument(
         "--frames-out",
         type=Path,
@@ -353,9 +316,9 @@ def main() -> None:
     faces = args.faces
     (num_tiles,) = [n for n, f in TASKS if f == faces]
     spec = tray_spec(num_tiles, faces)
+    moves = variation(args)
     # Inside the session: under PhysX, Kit ends the process as it closes.
-    cameras = bool(args.cam_shift_mm or args.cam_turn_deg)
-    with session(args.physics, args.device, cameras=cameras):
+    with session(args.physics, args.device, cameras=moves.moves_front_cam):
         r = run(
             args.envs,
             args.episodes,
@@ -369,14 +332,9 @@ def main() -> None:
             args.perturb,
             args.detour,
             args.vary,
-            args.arm_shift_mm / 1000,
-            math.radians(args.arm_turn_deg),
             args.start_still_steps,
-            args.cam_shift_mm / 1000,
-            math.radians(args.cam_turn_deg),
             args.frames_out,
-            args.tray_shift_mm / 1000,
-            math.radians(args.tray_turn_deg),
+            moves,
         )
         ok = report(r, args, spec, num_tiles, faces)
     sys.exit(0 if ok else 1)

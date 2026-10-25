@@ -1,7 +1,8 @@
 """LeRobot processor steps that reproduce what openpi does around pi0.5.
 
-They let LeRobot's PI05 policy train as VLABench's pi05_ft_vlabench_primitive
-config does in the authors' openpi fork (Shiduo-zh/openpi, branch pi05):
+They let LeRobot's PI05 policy train as an openpi config does, such as
+VLABench's pi05_ft_vlabench_primitive in the authors' openpi fork
+(Shiduo-zh/openpi, branch pi05):
 
 - OpenpiPromptProcessorStep formats the prompt without the state, as openpi's
   PaligemmaTokenizer does with discrete_state_input=False. LeRobot's

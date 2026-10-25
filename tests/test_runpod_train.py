@@ -45,6 +45,23 @@ def test_prepare_moves_work_onto_the_volume(runpod, tmp_path):
     assert (ws / ".cache/uv/x").read_text() == "kept"
 
 
+def test_prepare_keeps_what_it_could_not_copy(runpod, tmp_path):
+    home, ws = tmp_path / "home", tmp_path / "ws"
+    (home / ".cache").mkdir(parents=True)
+    (home / ".cache/x").write_text("kept")
+    (ws / ".cache").mkdir(parents=True)
+    (ws / ".cache").chmod(0o555)
+    try:
+        r = subprocess.run(
+            ["bash", "-s"], input=runpod.PREPARE, text=True, check=False,
+            env={**os.environ, "HOME": str(home), "WORKSPACE": str(ws)}, capture_output=True,
+        )  # fmt: skip
+    finally:
+        (ws / ".cache").chmod(0o755)
+    assert r.returncode != 0
+    assert (home / ".cache/x").read_text() == "kept"
+
+
 def test_ssh_address_and_watchdog(runpod):
     info = {"runtime": {"ports": [
         {"ip": "10.0.0.1", "publicPort": 1, "privatePort": 22, "isIpPublic": False},

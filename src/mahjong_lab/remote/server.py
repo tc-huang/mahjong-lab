@@ -21,9 +21,6 @@ from websockets.sync.server import ServerConnection, serve
 
 from mahjong_lab.remote import protocol
 
-# Raised again as themselves on the client; LeRobot falls back on them.
-FORWARDED_ERRORS = ("AttributeError", "NotImplementedError", "ValueError")
-
 
 class EnvServer:
     def __init__(
@@ -84,7 +81,7 @@ class EnvServer:
                 )
             else:
                 values = self.env.get_attr(name)
-            packed, arrays = protocol.pack_values(tuple(values), "values")
+            packed, arrays = protocol.pack_values(tuple(values))
             return {"values": packed}, arrays
         if kind == "close":
             return {"type": "closed"}, {}

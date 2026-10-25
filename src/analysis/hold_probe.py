@@ -11,9 +11,7 @@ the recorded ones:
 - the error over each episode, per joint;
 - over each episode's last 30 frames, where the scripted demonstrations hold
   still, how far the predicted action moves from one step to the next, as a
-  speed, and the share of those steps within the hold threshold;
-- the same step-to-step speed at the steps where a recurrent policy resets
-  its state (every rnn_horizon steps), against the others.
+  speed, and the share of those steps within the hold threshold.
 
 The frames are the recorded ones, so the policy never drifts: a policy that
 cannot keep its action still here cannot hold still in closed loop either,
@@ -67,11 +65,11 @@ def step_speed(actions: np.ndarray) -> np.ndarray:
     return np.abs(np.diff(actions[:, :-1], axis=0)).max(axis=1) * math.pi / 180 * FPS
 
 
-def summarize(runs: list[dict], horizon: int | None) -> dict:
+def summarize(runs: list[dict]) -> dict:
     errors = np.concatenate([np.abs(r["predicted"] - r["recorded"]) for r in runs])
     hold_pred = np.concatenate([step_speed(r["predicted"][-HOLD_STEPS:]) for r in runs])
     hold_rec = np.concatenate([step_speed(r["recorded"][-HOLD_STEPS:]) for r in runs])
-    result = {
+    return {
         "episodes": len(runs),
         "error_deg_per_joint": errors.mean(axis=0).round(3).tolist(),
         "hold_threshold_rad_s": round(HOLD_RAD_S, 4),
@@ -84,39 +82,6 @@ def summarize(runs: list[dict], horizon: int | None) -> dict:
             "recorded": round(float((hold_rec <= HOLD_RAD_S).mean()), 3),
         },
     }
-    if horizon:
-        speeds = [step_speed(r["predicted"]) for r in runs]
-        # Step i of step_speed() goes from action i to i + 1; the state resets
-        # before actions horizon, 2 * horizon, ...
-        at_reset = np.concatenate([s[horizon - 1 :: horizon] for s in speeds])
-        mask = [np.ones(len(s), bool) for s in speeds]
-        for m in mask:
-            m[horizon - 1 :: horizon] = False
-        others = np.concatenate([s[m] for s, m in zip(speeds, mask, strict=True)])
-        result["speed_rad_s_median"] = {
-            "at_state_reset": round(float(np.median(at_reset)), 4),
-            "other_steps": round(float(np.median(others)), 4),
-        }
-        # The hold window's steps are the last HOLD_STEPS - 1 of each episode's.
-        window = HOLD_STEPS - 1
-        hold_other, hold_at_reset, still = [], [], []
-        for s, m in zip(speeds, mask, strict=True):
-            s_hold, m_hold = s[-window:], m[-window:]
-            hold_other.append(s_hold[m_hold])
-            hold_at_reset.append(s_hold[~m_hold])
-            still.append(bool((s_hold[m_hold] <= HOLD_RAD_S).all()))
-        hold_reset = np.concatenate(hold_at_reset)
-        result["hold_steps_within_threshold_split"] = {
-            "at_state_reset": round(float((hold_reset <= HOLD_RAD_S).mean()), 3),
-            "other_steps": round(
-                float((np.concatenate(hold_other) <= HOLD_RAD_S).mean()), 3
-            ),
-        }
-        result["hold_windows_still_but_for_resets"] = round(float(np.mean(still)), 3)
-        result["hold_windows_still"] = round(
-            float(np.mean([(s[-window:] <= HOLD_RAD_S).all() for s in speeds])), 3
-        )
-    return result
 
 
 def main() -> None:
@@ -151,7 +116,7 @@ def main() -> None:
     )
     torch.manual_seed(0)
     runs = [run_episode(policy, pre, post, dataset, int(e)) for e in episodes]
-    print(json.dumps(summarize(runs, getattr(config, "rnn_horizon", None)), indent=2))
+    print(json.dumps(summarize(runs), indent=2))
 
 
 if __name__ == "__main__":

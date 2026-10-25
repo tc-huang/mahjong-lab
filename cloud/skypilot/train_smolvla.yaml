@@ -1,8 +1,7 @@
 # Fine-tune LeRobot SmolVLA (lerobot/smolvla_base) on a LeRobot dataset from
 # the Hugging Face Hub with scripts/train_lerobot.sh:
-#   sky launch --secret WANDB_API_KEY --secret HF_TOKEN \
-#     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red \
-#     -i 60 --down cloud/skypilot/train_smolvla.yaml
+#   cloud/skypilot/launch.sh -i 60 --down cloud/skypilot/train_smolvla.yaml \
+#     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_act.yaml
 # does, and setup stops without either. smolvla_base and its SmolVLM2
 # backbone are public; HF_TOKEN reads a private DATASET_REPO. The preset
@@ -33,8 +32,7 @@ envs:
 
 workdir: .
 
-# From the shell with --secret WANDB_API_KEY and --secret HF_TOKEN (see the
-# README).
+# launch.sh passes these from the shell, .env or ~/.netrc (see the README).
 secrets:
   WANDB_API_KEY: null
   HF_TOKEN: null

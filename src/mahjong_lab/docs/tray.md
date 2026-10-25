@@ -3,9 +3,10 @@
 English | [繁體中文](tray_zh_hant.md) · [Mahjong simulation environment v1](../README.md)
 
 Following an instruction, pick the named tile up off the pad and seat it in
-the pocket of the rectangular tray between the arm and the pad. Only 7 tiles
-of the twos faces for now, to line up with Reach's `reach07_twos`
-experiments. It lives in `tasks/tray/`, and keeps Reach's layout,
+the pocket of the rectangular tray between the arm and the pad. Two tasks
+are registered: 7 tiles of the twos faces, to line up with Reach's
+`reach07_twos` experiments, and the Red Dragon alone
+(`Mahjong-Tray1RedFaces-SO101-v1`). It lives in `tasks/tray/`, and keeps Reach's layout,
 observations and start pose. On the real arm a tile could be anywhere on the
 pad, so far tiles are grasped with the fingers tilted outward, which reaches
 the whole pad. On cloud PhysX on 2026-10-11, with targets over the whole pad,
@@ -262,8 +263,8 @@ How:
   tile in hand x −6.3 to −5.2 mm from the planned grasp point, the same for
   both; the same episode (env 2, episode 2) went wrong during the transfer
   in both, a problem of that layout on Newton
-  (`outputs/v1_tray07/detour_check/`). Seating in the pocket still has to be
-  checked on PhysX.
+  (`outputs/v1_tray07/detour_check/`). On PhysX the recording's acceptance
+  passed 128/128 ([detour recording](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_zh_hant.md)).
 - **Data check**: `src/data/hover_dwell.py --check` checks each recorded
   episode's longest hold (not counting the end), failing anything over 10
   frames.
@@ -271,7 +272,7 @@ How:
 ## Tray DAgger (simulated)
 
 `python -m mahjong_lab.tools.dagger`: like `serve.py`, it hands the tray task
-to lerobot-eval to run a learned policy, and in the three situations below
+to lerobot-eval to run a learned policy, and in the four situations below
 the scripted policy takes over and finishes; if the episode succeeds, only
 the part after the takeover is recorded (as HG-DAgger does: collect only
 the expert's interventions, rather than labeling every step the learner took
@@ -284,6 +285,7 @@ demonstrations never showed how to recover from a wrong move.
 | Rule (`scripted/dagger.py`) | Condition                                                                                                                                                                                                                                                        | Basis                                                                                                                                                              |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `wrong_tile`                | not yet picked up; the tile nearest the grasp point is not the target, and the grasp point is within 15 mm (half a tile's length) of its center sideways and within 30 mm above its center                                                                       | the fingertips touch the face about 9 mm above the center, and the grasp comes down from a hover 40 mm along the fingers, so at 30 mm they have not touched it yet |
+| `turned`                    | not yet picked up; the grasp point within 15 mm of the target's center sideways and within 30 mm above it, with the jaws' closing axis more than 45° off the target's 22 mm side as seen from above                                                              | held so, the tile's 29 mm length lies across the 28 mm pocket; the split pi0.5 at 30K came down so in 24 of its 84 episodes, about 80° off, and none succeeded     |
 | `stall`                     | not picked up by step 270 (9 s)                                                                                                                                                                                                                                  | the scripted grasp and place take 6.9 to 9.6 s on PhysX, plus the 1 s dwell, within the episode's 20 s                                                             |
 | `misplace`                  | picked up and in hand, the tile's center within 30 mm of the pocket's center sideways, its lowest corner already less than 5 mm above the top of the tray, and the tile's projection outside the pocket's outline (set down like that, it would rest on the rim) | 11 of the 12 episodes that timed out after the pick at 30K were stuck tilted on the rim                                                                            |
 
@@ -321,8 +323,41 @@ demonstrations never showed how to recover from a wrong move.
   scripted grasp of the wrong tile stands in for the learner: the takeover
   comes at step 67, with the grasp point about 30 mm above the wrong tile,
   lifts to 40 mm and grasps the target instead, the grasp point 0.1 mm from
-  the tile's center, lifted 47 mm, with 2 s of planning. Seating in the
-  pocket and the success check still have to be checked on PhysX.
+  the tile's center, lifted 47 mm, with 2 s of planning. On PhysX, in
+  round 1 on a GPU, 287 of the 288 episodes taken over were placed and
+  succeeded ([DAgger round 1](../../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md#dagger-第一輪6284)).
+
+## Tray varying demonstrations (vary)
+
+`--vary` (`record.py`, `run_tray.py`, `dagger.py`) draws, per pick, how far
+from the fixed jaw the tile lies as the jaws open around it (5 to 10 mm,
+`TILE_OFF_FIXED_JAW_RANGE` in `scripted/grasp.py`), how high over the tile
+the descent starts (25 to 55 mm, `PICK_HOVER_RANGE`) and how fast it goes
+(0.035 to 0.07 m/s, `APPROACH_SPEED_RANGE`), and never stops between moves:
+each move starts before the one before it ends (`Moves.blend`), and the
+closed jaws lift at once. On the real arm, pi0.5 trained on demonstrations
+that stopped between moves hovered and held still where they had stopped
+([the DAgger model on the real arm](../../../experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#示範資料的問題)).
+`--vary` and `--perturb` are either-or, as the pushes hold the hovers.
+
+- **Scene moves** (`tasks/tray/variation.py`, which `record.py`,
+  `run_tray.py`, `dagger.py` and `serve.py` share): `--arm-shift-mm` and
+  `--arm-turn-deg` move the arm's base each episode, `--cam-shift-mm` and
+  `--cam-turn-deg` move `front_cam`, and `--tray-shift-mm` and
+  `--tray-turn-deg` move the tray. The scripted policy plans from each
+  environment's base and tray as they stand (`TrayPolicy.set_frame`,
+  `set_tray`), and the recording keeps each episode's draws under `plan/`.
+- **`--start-still`** (`record.py`) holds the arm still for `--skip-frames`
+  steps before the first move, so a dataset's first frame shows the arm at
+  its start, the last episode's tiles gone from RTX's antialiasing.
+- **Datasets**: [`tc-huang/mahjong_v1_tray07_twos_vary`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary),
+  with the base moved up to 5 mm and 3°, passed PhysX acceptance at 128/128
+  three times ([recording the vary data](../../../experiments/mahjong/v1_tray07_twos_vary_record_zh_hant.md));
+  [`tc-huang/mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary_nodr)
+  keeps the base still and adds `--start-still`. pi0.5 on vary_nodr
+  succeeded in 57/84 episodes, the best of the models trained on scripted
+  demonstrations alone, while on vary the moving base taught it to push
+  tiles ([pi0.5 on vary_nodr](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)).
 
 ## Tray acceptance results
 

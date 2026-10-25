@@ -11,7 +11,7 @@ ffmpeg decodes and scales the clip; Pillow encodes, as Homebrew's ffmpeg has
 no libwebp.
 
 Usage:
-    uv run scripts/media/to_webp.py INPUT OUTPUT.webp [--start S] [--duration S] \
+    uv run scripts/media/to_webp.py INPUT OUTPUT.webp [--start S] [--duration S] \\
         [--width PX] [--fps N] [--speed X] [--quality Q] [--crop W:H:X:Y]
 
 --speed plays the clip that many times faster; --start and --duration are of

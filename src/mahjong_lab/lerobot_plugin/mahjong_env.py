@@ -7,8 +7,8 @@ RemoteVectorEnv. Load it into lerobot-eval with --env.discover_packages_path,
 which takes a package, e.g. with the server listening on 8765 with
 --num_envs 2:
 
-    PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \
-        --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+    PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \\
+        --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \\
         --eval.batch_size=2 --eval.n_episodes=10
 
 The server observes and acts in radians. The processors here convert to and
@@ -80,7 +80,7 @@ class MahjongEnv(EnvConfig):
     timeout_s: float = 300.0
     # Print where the time per step went every that many steps; 0 never does.
     report_every: int = 0
-    cameras: list[str] = field(default_factory=lambda: ["side_cam", "gripper_cam"])
+    cameras: list[str] = field(default_factory=lambda: ["front_cam", "gripper_cam"])
     image_height: int = 480
     image_width: int = 640
     gripper_range: list[float] | None = None

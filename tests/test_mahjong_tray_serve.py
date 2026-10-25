@@ -12,7 +12,7 @@ pytest.importorskip("isaaclab_newton")
 
 import numpy as np
 
-from mahjong_lab.tools.runtime import task_cfg
+from mahjong_lab.runtime import task_cfg
 
 TASK = "Mahjong-Tray1RedFaces-SO101-v1"
 STEPS = 150

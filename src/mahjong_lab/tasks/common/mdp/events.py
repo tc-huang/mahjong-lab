@@ -14,8 +14,8 @@ from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout
-from mahjong_lab.scene_cfg import tile_names
 from mahjong_lab.tasks.common.sampling import LayoutSpec, Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import tile_names
 from mahjong_lab.tasks.common.success import face_corners
 
 if TYPE_CHECKING:
@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 START_STREAM = 2
 """The spawn key of the arm's start within an episode's SeedSequence; the
 scripted policy's is 1."""
+LAY_OUT = "lay_out"
+"""The name of the lay_out term in every task's events, which episode_term
+looks up and TaskEnvCfg checks."""
 
 
 def env_indices(
@@ -43,11 +46,11 @@ class lay_out(ManagerTermBase):
     lays the episode's on the pad; keeps what the other terms need of it.
 
     An environment's episodes draw from episode_rng(seed, its index, its
-    count of episodes so far), seed being cfg.seed, or 0 when it is None. env.extras gets "instruction", a sentence per
-    environment, and "episode", its (seed, environment, episode) rows.
-    Each episode is judged from its start, until whoever runs it sets
-    judged_from. Each task's lay_out gives make_spec, make_sampler and
-    instruction.
+    count of episodes so far), seed being cfg.seed, or 0 when it is None,
+    until reseed changes it.
+    env.extras gets "instruction", a sentence per environment, and
+    "episode", its (seed, environment, episode) rows. Each task's lay_out
+    gives make_spec, make_sampler and instruction.
     """
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedRLEnv):
@@ -72,9 +75,17 @@ class lay_out(ManagerTermBase):
         """Where the corners of their faces were laid, in the world frame."""
         self.judged_from = torch.zeros(n, dtype=torch.long, device=device)
         """The step from which each episode's success is judged, its dwell
-        over the target counting only from then: a scripted policy's
-        pushes end there."""
+        over the target counting only from then: the scripted reach
+        policy's pushes end there (scripted.bridge.replan). Zero, judging
+        from the start, until whoever runs the episode sets it; only the
+        reach task's terminations read it."""
         self.instructions = [""] * n
+
+    def reseed(self, seed: int) -> None:
+        """Draw the episodes from now on as a new env seeded with seed would:
+        from seed, each environment's count starting over."""
+        self.seed = seed
+        self.episodes.zero_()
 
     def make_spec(self, env: ManagerBasedRLEnv) -> LayoutSpec:
         """The task's spec, from env.cfg."""
@@ -193,4 +204,4 @@ def step_physics_once(env: ManagerBasedRLEnv, env_ids: torch.Tensor | None):
 
 def episode_term(env: ManagerBasedRLEnv) -> lay_out:
     """The lay_out term of env's reset events."""
-    return env.event_manager.get_term_cfg("lay_out").func
+    return env.event_manager.get_term_cfg(LAY_OUT).func

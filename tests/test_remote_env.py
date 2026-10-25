@@ -61,14 +61,8 @@ def free_port():
         return s.getsockname()[1]
 
 
-@pytest.fixture
-def remote():
-    server = EnvServer(
-        make_vector_env(),
-        calls=("render", "task_description"),
-        attrs=("task_description",),
-        extra={"task": "Toy-v0"},
-    )
+def start(server: EnvServer) -> tuple[int, threading.Thread]:
+    """Serve one session in a thread; returns the port and the thread."""
     port, ready = free_port(), threading.Event()
     thread = threading.Thread(
         target=server.serve,
@@ -78,6 +72,18 @@ def remote():
     )
     thread.start()
     ready.wait(10)
+    return port, thread
+
+
+@pytest.fixture
+def remote():
+    server = EnvServer(
+        make_vector_env(),
+        calls=("render", "task_description"),
+        attrs=("task_description",),
+        extra={"task": "Toy-v0"},
+    )
+    port, thread = start(server)
     env = RemoteVectorEnv(f"ws://127.0.0.1:{port}", connect_timeout=10, timeout=10)
     yield env
     env.close()
@@ -179,6 +185,15 @@ def test_server_errors_reach_the_client(remote):
         remote.step(np.zeros((NUM_ENVS, 5), np.float32))
     # The session survives a failed request.
     assert remote.call("task_description")[0] == "Move the point."
+
+
+def test_another_protocol_closes_the_connection():
+    port, thread = start(EnvServer(make_vector_env(), extra={"protocol": 0}))
+    with pytest.raises(RemoteEnvError, match="protocol 0"):
+        RemoteVectorEnv(f"ws://127.0.0.1:{port}", connect_timeout=10, timeout=10)
+    # The server ends its one session only once the client has disconnected.
+    thread.join(10)
+    assert not thread.is_alive()
 
 
 def test_report_every_prints_the_stages(remote, capsys):

@@ -17,6 +17,8 @@ from websockets.sync.client import ClientConnection, connect
 
 from mahjong_lab.remote import protocol
 
+# Raised again as themselves; LeRobot falls back on them. Any other error the
+# server forwards comes as RemoteEnvError.
 _ERRORS: dict[str, type[Exception]] = {
     "AttributeError": AttributeError,
     "NotImplementedError": NotImplementedError,
@@ -74,22 +76,22 @@ class RemoteVectorEnv(gym.vector.VectorEnv):
         )
         try:
             header, _ = self._request({"type": "describe"})
+            if header["protocol"] != protocol.PROTOCOL_VERSION:
+                raise RemoteEnvError(
+                    f"the server speaks protocol {header['protocol']}, "
+                    f"this client {protocol.PROTOCOL_VERSION}"
+                )
+            self.description = header
+            self.num_envs = header["num_envs"]
+            self.metadata = header["metadata"]
+            self.render_mode = self.metadata.get("render_mode")
+            self.single_observation_space = protocol.space_from_json(
+                header["observation_space"]
+            )
+            self.single_action_space = protocol.space_from_json(header["action_space"])
         except BaseException:
             self._stack.close()
             raise
-        if header["protocol"] != protocol.PROTOCOL_VERSION:
-            raise RemoteEnvError(
-                f"the server speaks protocol {header['protocol']}, "
-                f"this client {protocol.PROTOCOL_VERSION}"
-            )
-        self.description = header
-        self.num_envs = header["num_envs"]
-        self.metadata = header["metadata"]
-        self.render_mode = self.metadata.get("render_mode")
-        self.single_observation_space = protocol.space_from_json(
-            header["observation_space"]
-        )
-        self.single_action_space = protocol.space_from_json(header["action_space"])
         self.observation_space = batch_space(
             self.single_observation_space, self.num_envs
         )

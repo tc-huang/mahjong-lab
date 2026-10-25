@@ -3,7 +3,7 @@ with the target, and with --faces also by how far out the target lay.
 
 Runs in the repository's uv environment, on serve.py's episodes.jsonl:
 
-    uv run python -m mahjong_lab.tools.analyze_tray \\
+    uv run python -m analysis.analyze_tray \\
         outputs/eval/<run>/episodes.jsonl --faces red
 
 An episode that lifted the tile (by LIFT_MM) is told apart by where it

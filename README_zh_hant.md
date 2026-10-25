@@ -21,7 +21,7 @@ uv run assets/robots/so_follower/build_so_follower.py   # 場景需要的手臂�
 docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 ```
 
-在 Isaac Lab 的環境裡只安裝這個專案的 `env` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 repository 根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
+在 Isaac Lab 的環境裡只安裝這個專案的 `mahjong_lab` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 repository 根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
 
 ### 為什麼要兩個環境
 
@@ -52,17 +52,18 @@ python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-de
 
 相關檔案：
 
-| 檔案                                                                                   | 用途                                                                                                     |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/tasks/`                                                               | reach、托盤、立牌任務：擺牌、觀測、成功與失敗                                                            |
-| `src/mahjong_lab/scripted/`                                                            | 示範這些任務的 scripted policy（`reach_policy.py`、`tray_policy.py`），以及懸停擾動（`perturbation.py`） |
-| `src/mahjong_lab/tools/record.py`                                                      | 把回合分批錄成 HDF5，並啟動轉換                                                                          |
-| `src/mahjong_lab/recording.py`                                                         | 一個回合的 HDF5 裡有什麼                                                                                 |
-| `src/data/isaaclab_to_lerobot.py`                                                      | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                    |
-| `src/data/push_to_hub.py`                                                              | 把資料集上傳到 Hugging Face Hub                                                                          |
-| `src/mahjong_lab/tools/dagger.py`、`src/mahjong_lab/scripted/dagger.py`                | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
-| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                           | RunPod 上的 Isaac Lab 叢集                                                                               |
-| `cloud/vast/record_tray.sh`、`check_dataset.py`、`merge_datasets.py`、`dagger_tray.py` | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                       |
+| 檔案                                                                    | 用途                                                                                                     |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tasks/`                                                | reach、托盤、立牌任務：擺牌、觀測、成功與失敗                                                            |
+| `src/mahjong_lab/scripted/`                                             | 示範這些任務的 scripted policy（`reach_policy.py`、`tray_policy.py`），以及懸停擾動（`perturbation.py`） |
+| `src/mahjong_lab/tools/record.py`                                       | 把回合分批錄成 HDF5，並啟動轉換                                                                          |
+| `src/mahjong_lab/recording.py`                                          | 一個回合的 HDF5 裡有什麼                                                                                 |
+| `src/data/isaaclab_to_lerobot.py`                                       | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                    |
+| `src/data/check_dataset.py`                                             | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                             |
+| `src/data/push_to_hub.py`                                               | 把資料集上傳到 Hugging Face Hub                                                                          |
+| `src/mahjong_lab/tools/dagger.py`、`src/mahjong_lab/scripted/dagger.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
+| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                            | RunPod 上的 Isaac Lab 叢集                                                                               |
+| `cloud/vast/record_tray.sh`、`merge_datasets.py`、`dagger_tray.py`      | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                       |
 
 ## 模型訓練
 
@@ -114,15 +115,15 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 相關檔案：
 
-| 檔案                                                                                 | 用途                                                          |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`            |
-| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong` |
-| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式            |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                 |
-| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                            |
-| `src/*_probe.py`                                                                     | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等      |
-| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                 |
+| 檔案                                                                                 | 用途                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
+| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
+| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
+| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                                                      |
+| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
+| `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
+| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |
 
 ## 硬體
 
@@ -173,6 +174,8 @@ uv run scripts/real/rollout_sim_lens.py \
 ## 搬移以前的 branch
 
 2026-10-22 起，repository 根目錄裡屬於這個專案的東西，都以相同的相對路徑搬到這裡；從頭實作的 PushT 實驗搬到 [`../scratch`](../scratch)。合併還是舊結構的 branch 時，原本就有的目錄裡的檔案會跟著搬過來，但 branch 自己新建的目錄裡的檔案會留在舊路徑。這時 pre-commit 的 `check-layout` hook 會讓 merge commit 失敗並列出這些檔案；用 `git mv` 把它們逐一搬到 `mahjong/` 底下即可。
+
+2026-10-25 套件也改名了：`src/env/mahjong/` 變成 `src/mahjong_lab/`，`env.mahjong`、`env.remote`、`env.lerobot_plugin` 這些模組變成 `mahjong_lab`、`mahjong_lab.remote`、`mahjong_lab.lerobot_plugin`。所以 hook 列出的 `src/env/mahjong/` 底下的檔案要搬到 `mahjong/src/mahjong_lab/`，不是 `mahjong/src/env/mahjong/`（那樣 hook 也會放行），再改寫它們的 import。`feat/mahjong-rack` 的 `tasks/rack/` 就是這種目錄。
 
 ## 目錄
 

@@ -15,8 +15,8 @@ the pose until Enter, then moves back to where it started and releases torque,
 as LeRobot does on disconnect: start with the arm in a rest pose it can drop
 into.
 
-    uv run scripts/real/hold_pose.py \
-        --port /dev/tty.usbmodem58760431541 --id so100_sim \
+    uv run scripts/real/hold_pose.py \\
+        --port /dev/tty.usbmodem58760431541 --id so100_sim \\
         --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 
 States are in the datasets' units, which are LeRobot's: degrees, and the

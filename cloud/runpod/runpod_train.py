@@ -57,7 +57,7 @@ W=${WORKSPACE:-/workspace}
 for d in sky_workdir datasets pi05_base .cache; do
   mkdir -p "$W/$d"
   if [ -e ~/$d ] && [ ! -L ~/$d ]; then
-    cp -a ~/$d/. "$W/$d/" 2>/dev/null || true
+    cp -a ~/$d/. "$W/$d/"
     rm -rf ~/$d
   fi
   ln -sfn "$W/$d" ~/$d
@@ -258,7 +258,7 @@ def launch(args) -> None:
         args.run,
         dict(e.split("=", 1) for e in args.secret),
     )
-    # The log goes to the volume too, so a stopped pod keeps it.
+    # DONE goes to the volume beside train.log, so a stopped pod keeps both.
     files["main.sh"] = files["main.sh"].replace("~/DONE", "~/sky_workdir/DONE")
     archive = subprocess.run(
         ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],

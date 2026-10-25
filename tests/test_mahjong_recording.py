@@ -15,13 +15,13 @@ from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
 from mahjong_lab.recording import describe_files, record_plans, recorder_cfg
+from mahjong_lab.runtime import reach_cfg
 from mahjong_lab.scripted.bridge import make_policy
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
 from mahjong_lab.scripted.rollout import rollout
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
-from mahjong_lab.tools.runtime import reach_cfg
 
 NUM_TILES = 1
 SEED = 3

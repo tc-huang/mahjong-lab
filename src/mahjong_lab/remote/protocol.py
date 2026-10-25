@@ -6,7 +6,7 @@ pickled, so the two sides may run different Python and package versions. Only
 numpy, safetensors and gymnasium are needed, so both sides can import this.
 
 Nested dicts of arrays, such as observations and infos, travel as tensors
-keyed by their path ("obs/pixels/side_cam"), the rest of the dict as JSON.
+keyed by their path ("obs/pixels/front_cam"), the rest of the dict as JSON.
 """
 
 import json
@@ -68,11 +68,11 @@ def join(rest: dict, tensors: dict[str, np.ndarray], prefix: str) -> dict:
     return tree
 
 
-def pack_values(values: tuple, key: str) -> tuple[Any, dict[str, np.ndarray]]:
+def pack_values(values: tuple) -> tuple[Any, dict[str, np.ndarray]]:
     """Per-environment results of VectorEnv.call() or get_attr(): arrays of
     one shape stacked into a tensor, anything else as JSON."""
     if values and all(isinstance(v, np.ndarray) for v in values):
-        return {"stacked": key}, {key: np.stack(values)}
+        return {"stacked": "values"}, {"values": np.stack(values)}
     return list(values), {}
 
 

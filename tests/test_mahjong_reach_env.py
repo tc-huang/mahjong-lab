@@ -11,10 +11,11 @@ import torch
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import index
 from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.runtime import make_env
+from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
-from mahjong_lab.tools.runtime import make_env
 
 NUM_TILES = 5
 NUM_ENVS = 2
@@ -41,7 +42,7 @@ def expected(env_index: int, episode: int):
 def test_reset_lays_each_environments_episode_out(reach):
     env, _, _ = reach
     tiles = env.scene["tiles"]
-    on_pad = env.event_manager.get_term_cfg("lay_out").func.on_pad
+    on_pad = episode_term(env).on_pad
     pos = (tiles.data.body_link_pos_w.torch - env.scene.env_origins[:, None]).cpu()
 
     for e in range(NUM_ENVS):
@@ -55,7 +56,7 @@ def test_reset_lays_each_environments_episode_out(reach):
 def test_the_tiles_left_over_stay_parked(reach):
     env, _, _ = reach
     tiles = env.scene["tiles"]
-    on_pad = env.event_manager.get_term_cfg("lay_out").func.on_pad
+    on_pad = episode_term(env).on_pad
     z = tiles.data.body_link_pos_w.torch[..., 2].cpu()
     roof = read_layout().parking_slots[0][2]
 
@@ -85,7 +86,7 @@ def test_the_policy_sees_the_joints_and_the_cameras(reach):
 
 def test_reset_keeps_each_environments_target_face(reach):
     env, _, _ = reach
-    target_face = env.event_manager.get_term_cfg("lay_out").func.target_face
+    target_face = episode_term(env).target_face
 
     assert target_face.tolist() == [
         index(expected(e, 0).target.face_id) for e in range(NUM_ENVS)
@@ -116,7 +117,7 @@ def test_nudging_a_laid_tile_fails_only_its_environment(reach):
     env, _, _ = reach
     env.reset()
     tiles = env.scene["tiles"]
-    body = int(env.event_manager.get_term_cfg("lay_out").func.on_pad[0, -1])
+    body = int(episode_term(env).on_pad[0, -1])
     pose = torch.cat(
         [tiles.data.body_link_pos_w.torch, tiles.data.body_link_quat_w.torch], dim=-1
     )[0, body].clone()

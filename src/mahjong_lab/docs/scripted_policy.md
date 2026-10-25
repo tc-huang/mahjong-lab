@@ -80,10 +80,12 @@ showed pulling back.
 | Success             | success needs a full 1 s within range after the perturbation ends (where judging starts, under [Success and failure](../tasks/README.md#reach))                                                                                                                                                                                              |
 | Random draws        | drawn after the policy's own random stream, so a seed plans the same as without perturbations                                                                                                                                                                                                                                                |
 
-The ranges are a starting point inferred from the real arm's drift, not yet
-checked. As DART does, the next model should be left hovering for a long
-time in the simulation (`serve.py --full-length`) to measure how far it
-actually drifts, and the ranges adjusted from there.
+The ranges are a starting point inferred from the real arm's drift. As DART
+does, the model trained on them was then left hovering in the simulation
+(`serve.py --full-length`): of its 52 successful episodes, none drifted off
+to another tile once settled, all ending with the tip over the target
+([pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#停住之後不會漂走)). Whether the real arm stops drifting too is
+still to be measured on it.
 
 A trial run in the local Docker image (Newton, CPU) on 2026-10-10,
 `run_scripted.py --num-tiles 7 --faces twos --envs 8 --episodes 4 --start-offset-deg 5`:

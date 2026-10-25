@@ -33,7 +33,7 @@ interpreter 有這幾種：
 | `fetch_bambu_pla_colors.py` | uv       | 下載挑渲染顏色時查的 Bambu Lab PLA 色票；因為是 AGPL-3.0，放在不進版控的 `outputs/` |
 | `build_trays.py`            | uv       | 產生放置托盤的 STL 與 USD                                                           |
 | `build_rack.py`             | uv       | 產生麻將牌架的 STL 與 USD                                                           |
-| `build_c920.py`             | uv       | 繪製側邊的 Logitech C920 攝影機                                                     |
+| `build_c920.py`             | uv       | 繪製 front_cam 用的 Logitech C920 攝影機                                            |
 
 ## 麻將牌：`mahjong/`
 
@@ -105,11 +105,11 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 
 ## VLABench：`vlabench/`
 
-說明文件：[experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合)。
+說明文件：[experiments/vlabench](../experiments/vlabench/dataset_zh_hant.md#瀏覽官方資料集的麻將回合)。
 
 | 腳本                  | 執行環境 | 用途                                                                                                                                                   |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mahjong_episodes.py` | uv       | 列出 VLABench LeRobot 資料集的麻將回合與 viewer 連結，下載指定回合的影片                                                                               |
+| `mahjong_episodes.py` | uv       | 列出 VLABench LeRobot 資料集的麻將回合、viewer 連結與合計，下載指定回合的影片，並把一個回合做成 WebP                                                   |
 | `finetune_dataset.py` | uv       | 把指令含 `--task` 的回合建成本機 LeRobot 資料集：改成 LeRobot 的名稱、修正 frame 範圍、換上作者 pi0.5 的 stats，給 `cloud/skypilot/train_pi05.yaml` 用 |
 | `roll_wrap.py`        | uv       | 依任務統計 action chunk 的 euler 角 delta 跨過 π 的比例，產生 `experiments/vlabench/results/roll_wrap.md`                                              |
 | `compare_runs.py`     | uv       | 依 track 比較幾次評估的結果，並把同一回合的影片並排成圖                                                                                                |

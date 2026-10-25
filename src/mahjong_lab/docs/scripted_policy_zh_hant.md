@@ -49,7 +49,7 @@ DART 式的示範（[Laskey 等人，CoRL 2017](https://arxiv.org/abs/1703.09327
 | 成功判定 | 擾動結束後，在成功範圍內停滿 1 s 才算成功（[成功與失敗](../tasks/README_zh_hant.md#reach)的判定起點）                                                                                                                            |
 | 亂數     | 接在 policy 原本的亂數流之後抽，同一個 seed 的規劃和不加擾動時一樣                                                                                                                                                               |
 
-範圍是依實機的漂移推出來的起點，還沒驗證。照 DART 的作法，之後要用新模型在模擬裡長時間懸停（`serve.py --full-length`）量它實際漂多遠，再回頭調整。
+範圍是依實機的漂移推出來的起點。照 DART 的作法，用它訓練的模型之後在模擬裡長時間懸停（`serve.py --full-length`）：成功的 52 回合沒有一回合在停住之後漂到別張牌，結束時尖點都還在目標上方（[pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#停住之後不會漂走)）。實機上會不會一樣不漂，還要在實機上量。
 
 2026-10-10 在本機 Docker（Newton，CPU）試跑，`run_scripted.py --num-tiles 7 --faces twos --envs 8 --episodes 4 --start-offset-deg 5`：
 

@@ -161,9 +161,9 @@ class Grasps:
         tilt: float,
         flip: bool,
         starts: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """For each problem, n at most the batch: whether it is grasped, the
-        pose and the rotation."""
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """For each problem, n at most the batch: whether it is grasped, and
+        the pose."""
         k = self.kinematics
         tilts = np.full(len(targets), tilt)
         q, rotations, ok = k.solve_tilted(
@@ -182,7 +182,7 @@ class Grasps:
                 -PICK_HOVER * fingers,
                 self.clear,
             )
-        return ok, q, rotations
+        return ok, q
 
     def solve(
         self, targets: np.ndarray, across: np.ndarray
@@ -199,7 +199,7 @@ class Grasps:
                     left = np.flatnonzero(np.isnan(least))
                     for s in range(0, len(left), k.batch):
                         chunk = left[s : s + k.batch]
-                        ok, q, _ = self.attempt(
+                        ok, q = self.attempt(
                             targets[chunk],
                             across[chunk],
                             tilt,
@@ -214,7 +214,7 @@ class Grasps:
                 for s in range(0, len(left), per_batch):
                     chunk = left[s : s + per_batch]
                     index = np.repeat(chunk, SEEDS)
-                    ok, q, _ = self.attempt(
+                    ok, q = self.attempt(
                         targets[index],
                         across[index],
                         tilt,
@@ -363,8 +363,8 @@ def summarize(
         float(missed.min() - STEP * stride) if len(missed) else float(distance.max())
     )
     bands: dict[str, float | None] = {}
-    for lo in np.arange(0.12, 0.36, 0.02):
-        band = (distance >= lo) & (distance < lo + 0.02)
+    for lo in np.arange(0.0, distance.max() + BAND, BAND):
+        band = (distance >= lo) & (distance < lo + BAND)
         if band.any():
             leans = least[band]
             bands[f"{lo:.2f}"] = (

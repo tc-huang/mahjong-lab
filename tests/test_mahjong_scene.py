@@ -20,13 +20,7 @@ from scipy.spatial.transform import Rotation
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.scene_cfg import (
-    PHYSICS_HZ,
-    MahjongSceneCfg,
-    PhysicsCfg,
-    tile_names,
-    tiles_cfg,
-)
+from mahjong_lab.runtime import presets
 from mahjong_lab.scripted.kinematics import (
     DEVICE,
     FLOAT_TOLERANCE,
@@ -34,10 +28,16 @@ from mahjong_lab.scripted.kinematics import (
     ArmKinematics,
 )
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import (
+    PHYSICS_HZ,
+    MahjongSceneCfg,
+    PhysicsCfg,
+    tile_names,
+    tiles_cfg,
+)
 from mahjong_lab.tasks.common.spec import MAX_TILES
 from mahjong_lab.tasks.common.success import face_corners
 from mahjong_lab.tasks.reach.spec import ReachSpec
-from mahjong_lab.tools.runtime import presets
 
 NUM_ENVS = 2
 SECONDS = 2

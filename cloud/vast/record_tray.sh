@@ -3,7 +3,7 @@
 # A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
 # tray policy's PhysX acceptance, then src/mahjong_lab/tools/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
-# and cloud/vast/check_dataset.py's count and videos; then, with HUB_DATASET set,
+# and src/data/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
 # does not live only on the instance. Exits 3 if the acceptance fails,
 # before anything is recorded (128 episodes, at least ACCEPT_MIN of them
@@ -33,10 +33,13 @@ quiet() {
   grep --line-buffered -v 'Failed to find rigid body at'
 }
 
-# The acceptance takes the policy's flags from CMD: --detour or --perturb,
+# The acceptance takes the policy's flags from CMD: --faces (twos when not
+# given, as record.py), --detour or --perturb,
 # --vary, the arm's, front_cam's and tray's moves, and --start-still, as many steps
 # as --skip-frames; front_cam moving, it keeps a frame per environment in
 # ~/acceptance_frames.npz to look at.
+faces="$(sed -nE 's/.*--faces ([^ ]+).*/\1/p' <<<"${CMD}")"
+faces="${faces:-twos}"
 mode=()
 [[ " ${CMD} " == *" --detour "* ]] && mode=(--detour)
 [[ " ${CMD} " == *" --perturb "* ]] && mode=(--perturb)
@@ -54,7 +57,7 @@ if [[ " ${CMD} " == *" --cam-"* ]]; then
 fi
 if [[ ! -e ~/ACCEPTED ]]; then
   echo "[rec] acceptance $(date -u +%T)"
-  "${PY}" -m mahjong_lab.tools.run_tray --faces twos --envs 16 --episodes 8 \
+  "${PY}" -m mahjong_lab.tools.run_tray --faces "${faces}" --envs 16 --episodes 8 \
     --start-offset-deg 5 "${mode[@]}" --physics isaacsim_physx --device cuda:0 \
     2>&1 | quiet | tee ~/acceptance.log
   ended="$(grep -a '^ended:' ~/acceptance.log | tail -1)"
@@ -68,7 +71,11 @@ if [[ ! -e ~/ACCEPTED ]]; then
   touch ~/ACCEPTED
 fi
 
-root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/tray07_twos"
+# record.py's dataset_name: tray<NN>_<set>.
+dataset="$("${PY}" -c "import sys
+from mahjong_lab.tasks.tray.config.so101 import TASKS
+print('tray%02d_%s' % next((n, f) for n, f in TASKS if f == sys.argv[1]))" "${faces}")" || exit 1
+root="$(sed -nE 's/.*--root ([^ ]+).*/\1/p' <<<"${CMD}")/${dataset}"
 episodes="$(sed -nE 's/.*--episodes ([0-9]+).*/\1/p' <<<"${CMD}")"
 # A recording begun elsewhere and pushed resumes from the Hub's copy.
 if [[ -n "${HUB_DATASET:-}" && ! -f "${root}/meta/info.json" ]]; then
@@ -96,7 +103,7 @@ echo "[rec] record exited ${rc} $(date -u +%T)"
 echo "[rec] check ${root}"
 "${UV}" run --frozen --no-dev python src/data/hover_dwell.py "${root}" \
   --check || exit 4
-"${UV}" run --frozen --no-dev python cloud/vast/check_dataset.py "${root}" \
+"${UV}" run --frozen --no-dev python src/data/check_dataset.py "${root}" \
   "${episodes}" >~/check_dataset.log 2>&1
 rc=$?
 grep -aE "^(episodes|videos|length|sampled|\[check\])|Error" ~/check_dataset.log
