@@ -57,6 +57,7 @@ src/mahjong_lab/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     common/                            # what the tasks share; reach/, tray/ and stand/ import from here, never from each other
       spec.py                          # pure: CONTROL_HZ, MAX_TILES, FACE_SETS
+      registration.py                  # task IDs and config class names from (tiles, face set); gym.register for each
       sampling.py                      # pure: target first, then decoys; Clearance; grasp_rooms and grasp_radius for picking tasks
       success.py                       # pure torch: face_corners, tiles_pushed
       scene_cfg.py                     # Isaac Lab: env.usda, arm, front_cam, gripper_cam, tiles; physics presets
@@ -77,7 +78,7 @@ src/mahjong_lab/
         events.py                      # lay_out with the reach spec, sampler and instruction
         terminations.py                # success and failure, wrapping success.py
       config/so101/
-        __init__.py                    # TASKS, task IDs and config class names, gym.register in a loop: Mahjong-Reach{N}-SO101-v1 and one per face set
+        __init__.py                    # TASKS, registered by common.registration: Mahjong-Reach{N}-SO101-v1 and one per face set
         joint_pos_env_cfg.py           # a config class per variant, made by with_tiles
     tray/
       spec.py                          # pure: TraySpec
@@ -87,7 +88,7 @@ src/mahjong_lab/
       pose.py                          # Isaac Lab: each environment's tray, moved or not
       tray_env_cfg.py                  # Isaac Lab: TaskEnvCfg with the tray, its events and terminations
       mdp/                             # lay_out with the tray's sampler, move_front_cam, tray_outcome
-      config/so101/                    # TASKS, one gym.register and config class each: Mahjong-Tray7TwosFaces-SO101-v1 and Tray1RedFaces
+      config/so101/                    # TASKS, registered by common.registration, a config class each: Mahjong-Tray7TwosFaces-SO101-v1 and Tray1RedFaces
     stand/
       spec.py                          # pure: StandSpec, the stand spot
       sampling.py                      # pure: common.sampling with room kept around every tile and the stand spot
@@ -95,7 +96,7 @@ src/mahjong_lab/
       instruction.py                   # pure: "Stand the {name} tile up."
       stand_env_cfg.py                 # Isaac Lab: TaskEnvCfg, no tray, its events and terminations
       mdp/                             # lay_out with the stand sampler, stand_outcome
-      config/so101/                    # TASKS, one gym.register and config class: Mahjong-Stand7TwosFaces-SO101-v1
+      config/so101/                    # TASKS, registered by common.registration, a config class: Mahjong-Stand7TwosFaces-SO101-v1
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
