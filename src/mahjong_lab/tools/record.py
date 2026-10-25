@@ -34,7 +34,7 @@ converted: a tray chunk of 50 episodes is about 22 GB. Without --root, the
 files are kept and nothing is converted.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
-which chunks are done; a chunk cut short by a crash is skipped, with its
+which chunks are left; a chunk cut short by a crash is skipped, with its
 seed, rather than recorded again, so no episode is recorded twice.
 
 Prints how long building the env took, then, per chunk, where its wall
@@ -84,7 +84,8 @@ if TYPE_CHECKING:
     from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
     from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
-ROOT = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[3]
+"""mahjong/, the uv project the conversion runs in."""
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 MAX_FAILED_FRACTION = 0.1
 """Of a chunk's episodes, the failures that stop the run: the policy
@@ -95,6 +96,7 @@ succeeds in every acceptance episode, so more means something broke."""
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """record.py's flags; parse_args checks how they combine."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -121,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     dataset.add_argument(
         "--out",
         type=Path,
-        default=ROOT / "dataset/mahjong_v1_hdf5",
+        default=REPO / "dataset/mahjong_v1_hdf5",
         help="the chunks' HDF5 files",
     )
     dataset.add_argument(
@@ -199,10 +201,11 @@ def parse_args() -> argparse.Namespace:
         if args.num_tiles is not None:
             parser.error("the tray task's --faces picks its number of tiles")
         faces = args.faces or TRAY_TASKS[0][1]
-        tray = [n for n, f in TRAY_TASKS if f == faces]
-        if not tray:
+        # TASKS registers one tray task per face set.
+        tiles = [n for n, f in TRAY_TASKS if f == faces]
+        if not tiles:
             parser.error(f"no tray task lays out the {faces} set")
-        (args.num_tiles,), args.faces = tray, faces
+        args.num_tiles, args.faces = tiles[0], faces
     elif args.num_tiles is None:
         parser.error("the reach task needs --num-tiles")
     elif args.target_radius is not None:
@@ -226,23 +229,35 @@ def parse_args() -> argparse.Namespace:
 
 @dataclass(frozen=True)
 class Chunk:
+    """One HDF5 file's share of the dataset."""
+
     index: int
+    """Its place among the dataset's chunks, from 0."""
     seed: int
-    episodes: int
-    """Successful episodes to record."""
+    """What its episodes draw from: --seed plus index."""
+    successes: int
+    """The successful episodes it records at least: a step that ends it may
+    end another episode or two successfully as well."""
 
 
-def chunks(done: int, episodes: int, size: int, seed: int) -> list[Chunk]:
-    """The chunks left once a dataset holds done of its episodes. Chunks
-    before ceil(done / size) are done or were cut short, and are skipped."""
-    left = []
-    index = math.ceil(done / size)
-    remaining = episodes - done
-    while remaining > 0:
-        left.append(Chunk(index, seed + index, min(size, remaining)))
-        remaining -= size
+def chunks_left(held: int, total: int, chunk_size: int, first_seed: int) -> list[Chunk]:
+    """The chunks a dataset of total episodes still needs once it holds held
+    of them: chunks of chunk_size successful episodes, the last of what is
+    left, chunk i drawing from first_seed + i."""
+    todo = []
+    # The first chunk with none of its episodes in the dataset, as far as
+    # held tells. A chunk cut short by a crash has some: recording it again
+    # would draw the same episodes from its seed, so it is skipped and one
+    # more chunk at the end makes up its share. A chunk that added a success
+    # or two over chunk_size can make this skip a chunk never recorded, which
+    # costs a seed but repeats nothing.
+    index = math.ceil(held / chunk_size)
+    still_needed = total - held
+    while still_needed > 0:
+        todo.append(Chunk(index, first_seed + index, min(chunk_size, still_needed)))
+        still_needed -= chunk_size
         index += 1
-    return left
+    return todo
 
 
 def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
@@ -251,12 +266,16 @@ def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
     return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
 
 
-def dataset_episodes(root: Path) -> int:
-    info = root / "meta" / "info.json"
+def episodes_held(dataset_dir: Path) -> int:
+    """How many episodes the LeRobot dataset at dataset_dir holds; 0 before
+    it exists."""
+    info = dataset_dir / "meta" / "info.json"
     return json.loads(info.read_text())["total_episodes"] if info.exists() else 0
 
 
 def chunk_path(out: Path, name: str, chunk: Chunk) -> Path:
+    """The HDF5 file chunk of the dataset name records into, under out, the
+    directory of every dataset's files (--out)."""
     return out / name / f"seed{chunk.seed}.hdf5"
 
 
@@ -271,7 +290,8 @@ def failed_path(path: Path) -> Path:
 @dataclass(frozen=True)
 class RecordOptions:
     """What the task and the scripted policy do, as the flags of the same
-    names say."""
+    names say; start_still_steps is --skip-frames with --start-still, else
+    0."""
 
     task: str = "reach"
     faces: str | None = None
@@ -298,16 +318,22 @@ class RecordOptions:
         )
 
 
-DEFAULTS = RecordOptions()
+DEFAULT_OPTIONS = RecordOptions()
 """The reach task's scripted policy, as the flags' defaults have it."""
 
 
 @dataclass
-class Recorded:
+class ChunkResult:
+    """What recording a chunk came to."""
+
     succeeded: int = 0
+    """Episodes exported to the chunk's file."""
     failed: int = 0
+    """Episodes exported to its failed file."""
     planning_s: float = 0.0
+    """Time the scripted policy spent planning [s], the GPU idle meanwhile."""
     stepping_s: float = 0.0
+    """Time the env spent stepping: simulating, rendering and exporting [s]."""
 
 
 def create_env_cfg(
@@ -316,10 +342,12 @@ def create_env_cfg(
     physics: str,
     device: str,
     seed: int,
-    options: RecordOptions = DEFAULTS,
+    options: RecordOptions = DEFAULT_OPTIONS,
 ) -> TaskEnvCfg:
-    """The task's config, seeded with seed, recording nothing until
-    record_chunk gives it recorders."""
+    """The config of the task options names, with num_tiles tiles and envs
+    environments simulated at once, on physics, one of PHYSICS, and device,
+    seeded with seed. It records nothing until record_chunk gives it
+    recorders."""
     if options.task == "tray":
         cfg = task_cfg(
             tray_task_id(num_tiles, options.faces),
@@ -346,7 +374,8 @@ def create_env_cfg(
 
 def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> dict:
     """What the tray task's files record of how they were recorded, beyond
-    recording.file_args."""
+    recording.file_args: cfg's ranges the arm, front_cam and tray move
+    within, and how options laid the targets out and moved the arm."""
     spec = tray_spec(num_tiles, options.faces)
     if options.target_radius is not None:
         spec = replace(spec, target_radius_m=options.target_radius)
@@ -364,8 +393,10 @@ def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> d
 def start_rollout(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
 ) -> tuple[Iterator[Step], Callable[[list[int]], None]]:
-    """Describe env's files and make the scripted policy; the steps it takes
-    in env, and what adds the plans of the episodes a step began to them."""
+    """Have env's files say how they were recorded, num_tiles and physics
+    among it, and make the scripted policy options asks for. Returns the
+    steps the policy takes in env, and what adds the plans of the episodes a
+    step began, by environment index, to those episodes."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from mahjong_lab.recording import describe_files, record_plans, record_tray_plans
     from mahjong_lab.scripted import bridge, tray_bridge
@@ -397,7 +428,7 @@ def start_rollout(
 
 
 @contextmanager
-def chunk_recorder(env: ManagerBasedRLEnv, seed: int, path: Path) -> Generator[None]:
+def recording_chunk(env: ManagerBasedRLEnv, seed: int, path: Path) -> Generator[None]:
     """Have env record into path, drawing its episodes from seed as a new env
     seeded with it would, until the block ends."""
     from isaaclab.managers import RecorderManager
@@ -428,19 +459,20 @@ def record_chunk(
     chunk: Chunk,
     path: Path,
     physics: str,
-    options: RecordOptions = DEFAULTS,
-) -> Recorded:
-    """Record chunk's episodes into path with env, made by create_env_cfg's
-    config."""
-    with chunk_recorder(env, chunk.seed, path):
-        steps, record_plans = start_rollout(env, num_tiles, physics, options)
+    options: RecordOptions = DEFAULT_OPTIONS,
+) -> ChunkResult:
+    """Record chunk's episodes into path with env, made from
+    create_env_cfg's config for num_tiles and options; physics, the preset
+    env runs on, goes into the files' description."""
+    with recording_chunk(env, chunk.seed, path):
+        steps, add_plans = start_rollout(env, num_tiles, physics, options)
         recorder = env.recorder_manager
-        max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.episodes)
-        result = Recorded()
+        max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
+        result = ChunkResult()
         start = time.perf_counter()
         for step in steps:
             result.planning_s += step.planning_s
-            record_plans(step.planned)
+            add_plans(step.planned)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
@@ -448,7 +480,9 @@ def record_chunk(
                     f"{result.failed} episodes failed in {path}; see "
                     f"{failed_path(path).name}"
                 )
-            if result.succeeded >= chunk.episodes:
+            if result.succeeded >= chunk.successes:
+                # The episodes the other environments are midway through
+                # are dropped with the recorder.
                 break
         result.stepping_s = time.perf_counter() - start - result.planning_s
     if not result.failed:
@@ -460,16 +494,20 @@ def record_chunk(
 
 
 class Conversion:
-    """Appending a file's successful episodes to a dataset, in the
-    repository's uv environment, in the background, then deleting it."""
+    """Appending the successful episodes of the HDF5 file at path to the
+    LeRobot dataset at dataset_dir, as repo_id, in the repository's uv
+    environment, in the background, then deleting the file. max_episodes
+    caps the dataset's episodes, not the file's, 0 for no cap; skip_frames
+    frames are dropped at each episode's start; include_failed converts the
+    failed episodes too."""
 
     def __init__(
         self,
         path: Path,
-        root: Path,
+        dataset_dir: Path,
         repo_id: str,
         max_episodes: int,
-        skip: int,
+        skip_frames: int,
         include_failed: bool = False,
     ):
         self.path = path
@@ -478,15 +516,17 @@ class Conversion:
             [
                 UV, "run", "--frozen", "--no-dev", "python",
                 "-m", "data.isaaclab_to_lerobot", str(path),
-                "--repo-id", repo_id, "--root", str(root),
+                "--repo-id", repo_id, "--root", str(dataset_dir),
                 "--max-episodes", str(max_episodes),
-                "--skip-frames", str(skip),
+                "--skip-frames", str(skip_frames),
                 *(["--include-failed"] if include_failed else []),
             ],
-            cwd=ROOT,
-            env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+            cwd=REPO,
+            env={**os.environ, "PYTHONPATH": str(REPO / "src")},
         )
         # fmt: on
+        # Deletes the file as soon as the conversion succeeds, rather than
+        # when someone waits for it, to free the disk sooner.
         self.deleting = threading.Thread(target=self._delete)
         self.deleting.start()
 
@@ -513,55 +553,61 @@ class ShortOfEpisodes(RuntimeError):
 
 
 def record_dataset(args: argparse.Namespace) -> None:
-    """Record the chunks the dataset still needs; raises ShortOfEpisodes if
-    it ends up short."""
+    """Record the chunks the dataset args names still needs; raises
+    ShortOfEpisodes if it ends up short of --episodes."""
     name = dataset_name(args.num_tiles, args.faces, args.task)
-    root = args.root.resolve() / name if args.root else None
-    left = chunks(
-        dataset_episodes(root) if root else 0, args.episodes, args.chunk, args.seed
-    )
-    if left:
-        record_chunks(args, name, root, left)
-    if root is not None:
-        held = dataset_episodes(root)
-        print(f"[record] {root}: {held}/{args.episodes} episodes")
+    dataset_dir = args.root.resolve() / name if args.root else None
+    held = episodes_held(dataset_dir) if dataset_dir else 0
+    todo = chunks_left(held, args.episodes, args.chunk, args.seed)
+    if todo:
+        record_chunks(args, name, dataset_dir, todo)
+    if dataset_dir is not None:
+        held = episodes_held(dataset_dir)
+        print(f"[record] {dataset_dir}: {held}/{args.episodes} episodes")
         if held < args.episodes:
-            raise ShortOfEpisodes(f"{root} holds {held} of {args.episodes} episodes")
+            raise ShortOfEpisodes(
+                f"{dataset_dir} holds {held} of {args.episodes} episodes"
+            )
 
 
 def record_chunks(
-    args: argparse.Namespace, name: str, root: Path | None, left: list[Chunk]
+    args: argparse.Namespace, name: str, dataset_dir: Path | None, todo: list[Chunk]
 ) -> None:
-    """Record the chunks left of dataset name, one after another in one env;
-    with root, append each to the LeRobot dataset there while the next
-    records."""
+    """Record todo, chunks of the dataset name, one after another in one env
+    as args sets it up; with dataset_dir, convert each into the LeRobot
+    dataset there while the next records."""
     from isaaclab.envs import ManagerBasedRLEnv
 
     options = RecordOptions.from_args(args)
     start = time.perf_counter()
+    # Every chunk reseeds the env; the first chunk's seed only starts it.
     env = ManagerBasedRLEnv(
         create_env_cfg(
-            args.num_tiles, args.envs, args.physics, args.device, left[0].seed, options
+            args.num_tiles, args.envs, args.physics, args.device, todo[0].seed, options
         )
     )
     print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
     conversion: Conversion | None = None
     try:
-        for chunk in left:
+        for chunk in todo:
             path = chunk_path(args.out.resolve(), name, chunk)
-            r = record_chunk(env, args.num_tiles, chunk, path, args.physics, options)
-            size = path.stat().st_size / 1e9
+            recorded = record_chunk(
+                env, args.num_tiles, chunk, path, args.physics, options
+            )
+            size_gb = path.stat().st_size / 1e9
+            # One conversion at a time: the disk holds the file being
+            # recorded and the one being converted, no more.
             waiting_s = conversion.wait() if conversion else 0.0
-            if root is not None:
-                repo_id = f"local/{root.parent.name}_{name}"
+            if dataset_dir is not None:
+                repo_id = f"local/{dataset_dir.parent.name}_{name}"
                 conversion = Conversion(
-                    path, root, repo_id, args.episodes, args.skip_frames
+                    path, dataset_dir, repo_id, args.episodes, args.skip_frames
                 )
             print(
                 f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                f"{r.succeeded} succeeded, {r.failed} failed, {size:.1f} GB; "
-                f"planning {r.planning_s:.0f} s, "
-                f"stepping {r.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
+                f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
+                f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
+                f"stepping {recorded.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
                 flush=True,
             )
     finally:
