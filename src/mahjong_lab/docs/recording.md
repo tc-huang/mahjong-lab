@@ -12,9 +12,13 @@ and recording takes two steps: Isaac Lab's recorder writes HDF5, and the
 repository's uv environment converts it to LeRobot with
 `src/data/isaaclab_to_lerobot.py`.
 
+A run records one dataset; for several N, run it once per N:
+
 ```bash
-python -m mahjong_lab.tools.record --num-tiles 1 5 17 --episodes 1000 --chunk 100 \
-  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+for n in 1 5 17; do
+  python -m mahjong_lab.tools.record --num-tiles "$n" --episodes 1000 --chunk 100 \
+    --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+done
 ```
 
 The start offset and hover perturbations are off by default;
@@ -91,19 +95,31 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
   to 4 frames short, see conversion below. Both have been overwritten.
 - **GPU memory**: recording a second 40-env chunk in the same Kit session
   used up the A40's 44 GB, as the previous env's memory was not given back
-  when it closed. So `record.py` records each chunk in a process of its own.
+  when it closed. `record.py` once recorded each chunk in a process of its
+  own for this; it now records every chunk in one env, changing only the
+  recorders and the seed between chunks, and so records one dataset a run.
+  Checked on 2026-10-25 on a vast.ai RTX 3090 (24 GB, PhysX, 16 tray envs,
+  8 episodes a chunk): a new env per chunk in one process kept about 11 GB
+  of each closed env and ran out in the second chunk, while one env held
+  16 GB at the end of every chunk. That needs the old recorder's buffered
+  episodes dropped between chunks: the recorder keeps every step's images
+  on the GPU until an episode is exported, and those of the episodes still
+  running at a chunk's end, 6 GB here, stayed until the recorder was
+  collected, a chunk later, which took the second chunk to 23 GB.
 - **Disk**: a 50-episode chunk of the tray task is about 22 GB. Converted
   files used to wait until the next chunk was recorded before being deleted,
-  and are now deleted once converted. With `--parallel 2` the disk holds two
-  files being recorded, one recorded and waiting, and one being converted;
-  Isaac Lab and the uv cache already take 57 GB, and 50-episode chunks would
-  fill 150 GB, so the red dragon used 25. Running `uv cache clean` after boot
+  and are now deleted once converted, so the disk holds one file being
+  recorded and one being converted. With `--parallel 2`, since removed, it
+  held two being recorded, one waiting and one being converted; Isaac Lab
+  and the uv cache already take 57 GB, and 50-episode chunks would fill
+  150 GB, so the red dragon used 25. Running `uv cache clean` after boot
   frees about 37 GB more.
-- **`--parallel 2`**: one process plans while the other simulates. On the
-  A40, two processes of 20 envs each use 45 of 46 GB of GPU memory, and more
-  would run out. Once conversion went back to PNG, it became the bottleneck
-  (4 to 5 minutes per 25 episodes), and the whole is about as fast as one
-  process on an RTX 3090.
+- **`--parallel 2`** (since removed): one process planned while the other
+  simulated. On the A40, two processes of 20 envs each used 45 of 46 GB of
+  GPU memory, and more would run out. Once conversion went back to PNG, it
+  became the bottleneck (4 to 5 minutes per 25 episodes), and the whole was
+  about as fast as one process on an RTX 3090. It went with the process per
+  chunk.
 - **Conversion**: it was once changed to feed frames straight into the video
   encoder (LeRobot's `streaming_encoding`), 2.4 times faster per episode,
   with 1 episode's images compared and found identical. But its queue drops
@@ -123,16 +139,16 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
   would mark where the previous target was, so this was fixed before
   recording it.
 
-| Item                | Decision                                                                                                                                                                                                                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intermediate format | Isaac Lab recorder's HDF5: it keeps the full scene state of every step, so it can be converted again, replayed, or rendered later; in v0 the export took only about 6 % of a batch, with rendering taking most of the time                                                                              |
-| Compression         | off: Isaac Lab's gzip uses one core and is slower than the simulation; the files are deleted once converted                                                                                                                                                                                             |
-| Converter           | `isaaclab_to_lerobot.py` as is, not a new one: v1 writes files in the format it reads, with a stride of 1 at 30 Hz control, and each episode's instruction looked up from `instructions` by `target`                                                                                                    |
-| Datasets            | Reach one per N, `<root>/reach<NN>`, or `reach<NN>_<set>` with `--faces`; the tray task one per face set, `<root>/tray<NN>_<set>`; repo id `local/<root name>_<dataset>`                                                                                                                                |
-| Chunks              | a file every `--chunk` successful episodes (100 by default, about 15 GB), each chunk rebuilding the env with a seed of `--seed` plus the chunk number; conversion runs while the next chunks record, so the disk holds up to `--parallel` chunks recording, one waiting and one converting (Disk above) |
-| Resuming            | rerun the same command: it carries on from chunk number `ceil(episodes in the dataset / chunk)`; a chunk interrupted halfway is skipped entirely rather than recorded again from the same seed, to avoid duplicate episodes                                                                             |
-| Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke                                           |
-| Shared seeds        | every N uses the same seeds, so a seed's target tile and two heights do not change with N; each N is its own dataset, so this does no harm, and merging them would need other seeds                                                                                                                     |
+| Item                | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intermediate format | Isaac Lab recorder's HDF5: it keeps the full scene state of every step, so it can be converted again, replayed, or rendered later; in v0 the export took only about 6 % of a batch, with rendering taking most of the time                                                                                                                                                                                                                                              |
+| Compression         | off: Isaac Lab's gzip uses one core and is slower than the simulation; the files are deleted once converted                                                                                                                                                                                                                                                                                                                                                             |
+| Converter           | `isaaclab_to_lerobot.py` as is, not a new one: v1 writes files in the format it reads, with a stride of 1 at 30 Hz control, and each episode's instruction looked up from `instructions` by `target`                                                                                                                                                                                                                                                                    |
+| Datasets            | Reach one per N, `<root>/reach<NN>`, or `reach<NN>_<set>` with `--faces`; the tray task one per face set, `<root>/tray<NN>_<set>`; repo id `local/<root name>_<dataset>`                                                                                                                                                                                                                                                                                                |
+| Chunks              | a file every `--chunk` successful episodes (100 by default, about 15 GB), all in one env; each chunk draws its episodes from a seed of `--seed` plus the chunk number, as a new env seeded with it would (the same layouts, scene moves and plans; on PhysX the motions differ slightly from a new env's, and RTX's images differ from run to run); conversion runs while the next chunk records, so the disk holds one chunk recording and one converting (Disk above) |
+| Resuming            | rerun the same command: it carries on from chunk number `ceil(episodes in the dataset / chunk)`; a chunk interrupted halfway is skipped entirely rather than recorded again from the same seed, to avoid duplicate episodes                                                                                                                                                                                                                                             |
+| Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke                                                                                                                                                                                                           |
+| Shared seeds        | every N uses the same seeds, so a seed's target tile and two heights do not change with N; each N is its own dataset, so this does no harm, and merging them would need other seeds                                                                                                                                                                                                                                                                                     |
 
 What each episode holds in the HDF5 (`recording.py`):
 
@@ -155,10 +171,11 @@ The file's `env_args` record `sim_args`, `fps`, `joint_names`, `joint_range`
 the scene moves' ranges and `start_still_steps` (`record.py`'s
 `tray_file_args`).
 
-For each chunk `record.py` prints where the time went: building the env,
-planning, stepping (simulation, rendering, export) and waiting for the
-previous conversion. On 2026-10-07 on a RunPod A40 (PhysX, RTX), 20 episodes
-per chunk:
+`record.py` prints how long building the env took, once, and for each
+chunk where the time went: planning, stepping (simulation, rendering,
+export) and waiting for the previous conversion. On 2026-10-07 on a RunPod
+A40 (PhysX, RTX), 20 episodes per chunk, each chunk then building its own
+env:
 
 | Setting                                              | Build env  | Plan         | Step       | Wait for conversion |
 | ---------------------------------------------------- | ---------- | ------------ | ---------- | ------------------- |

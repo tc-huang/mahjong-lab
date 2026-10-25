@@ -89,7 +89,7 @@ docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cp
 | 驗收                 | `python -m mahjong_lab.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                   | Isaac Lab     |
 | Scripted policy 驗收 | `python -m mahjong_lab.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
 | 效能                 | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                     | Isaac Lab     |
-| 錄製資料集           | `python -m mahjong_lab.tools.record --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                                 | Isaac Lab     |
+| 錄製資料集           | `python -m mahjong_lab.tools.record --num-tiles 7 --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                   | Isaac Lab     |
 | 驗證夾取搆得到的範圍 | `python -m mahjong_lab.tools.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                        | Isaac Lab     |
 | 托盤 task 驗收       | `python -m mahjong_lab.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                           | Isaac Lab     |
 | 驗證立牌點           | `python -m mahjong_lab.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                                | Isaac Lab     |

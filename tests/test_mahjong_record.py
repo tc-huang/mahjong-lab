@@ -1,7 +1,9 @@
 """Run in Isaac Lab's environment, which mahjong_lab.tools.record imports:
-which chunks a dataset still needs, and that a recorded chunk's file is
-closed for the conversion, on pytest's --physics and --device."""
+which chunks a dataset still needs, that a recorded chunk's file is closed
+for the conversion, and that chunks recorded one after another in one env
+are those an env of their own records, on pytest's --physics and --device."""
 
+import hashlib
 import subprocess
 import sys
 
@@ -9,14 +11,38 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from mahjong_lab.tools.record import Chunk, chunks, record
+from mahjong_lab.tools.record import Chunk, chunks, create_env_cfg, record_chunk
 
 
-def test_another_process_can_open_a_recorded_chunk(physics, device, tmp_path):
+@pytest.fixture
+def make_env(physics, device):
+    """Builds the reach task with one tile and envs environments, seeded with
+    seed, first closing the one built before: a process holds one env at a
+    time. The last is closed once the test ends."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    made = []
+
+    def make(envs: int, seed: int):
+        if made:
+            made.pop().close()
+        made.append(ManagerBasedRLEnv(create_env_cfg(1, envs, physics, device, seed)))
+        return made[-1]
+
+    yield make
+    if made:
+        made.pop().close()
+
+
+def digest(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_another_process_can_open_a_recorded_chunk(make_env, physics, tmp_path):
     """The conversion opens the file from another process, which HDF5's file
     lock refuses while the recording process still has it open."""
     path = tmp_path / "seed0.hdf5"
-    recorded = record(1, Chunk(0, 0, 1), path, 1, physics, device)
+    recorded = record_chunk(make_env(1, 0), 1, Chunk(0, 0, 1), path, physics)
 
     assert recorded.succeeded == 1
     opened = subprocess.run(
@@ -26,6 +52,20 @@ def test_another_process_can_open_a_recorded_chunk(physics, device, tmp_path):
         check=False,
     )
     assert opened.returncode == 0, opened.stderr
+
+
+def test_a_chunk_after_another_in_one_env_is_the_chunk_of_a_new_env(
+    make_env, physics, tmp_path
+):
+    """With two environments, one is still mid-episode when the first chunk
+    ends, so the second chunk starts from a reseeded, reset env."""
+    shared, own = tmp_path / "shared", tmp_path / "own"
+    env = make_env(2, 0)
+    record_chunk(env, 1, Chunk(0, 0, 1), shared / "seed0.hdf5", physics)
+    record_chunk(env, 1, Chunk(1, 1, 1), shared / "seed1.hdf5", physics)
+    record_chunk(make_env(2, 1), 1, Chunk(1, 1, 1), own / "seed1.hdf5", physics)
+
+    assert digest(shared / "seed1.hdf5") == digest(own / "seed1.hdf5")
 
 
 def test_a_new_dataset_needs_every_chunk():

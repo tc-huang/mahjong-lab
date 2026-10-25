@@ -46,7 +46,8 @@ class lay_out(ManagerTermBase):
     lays the episode's on the pad; keeps what the other terms need of it.
 
     An environment's episodes draw from episode_rng(seed, its index, its
-    count of episodes so far), seed being cfg.seed, or 0 when it is None.
+    count of episodes so far), seed being cfg.seed, or 0 when it is None,
+    until reseed changes it.
     env.extras gets "instruction", a sentence per environment, and
     "episode", its (seed, environment, episode) rows. Each task's lay_out
     gives make_spec, make_sampler and instruction.
@@ -79,6 +80,12 @@ class lay_out(ManagerTermBase):
         from the start, until whoever runs the episode sets it; only the
         reach task's terminations read it."""
         self.instructions = [""] * n
+
+    def reseed(self, seed: int) -> None:
+        """Draw the episodes from now on as a new env seeded with seed would:
+        from seed, each environment's count starting over."""
+        self.seed = seed
+        self.episodes.zero_()
 
     def make_spec(self, env: ManagerBasedRLEnv) -> LayoutSpec:
         """The task's spec, from env.cfg."""
