@@ -137,7 +137,7 @@ python scripts/mahjong/rebuild_mahjong.py \
 較大的 Blender 庫用 zstd 無損壓縮，維持 repository 單檔 1 MiB 限制。
 `preview.png` 與 `preview_all.jpg` 是 Workbench 圖，材質光澤請看 `gloss_preview.jpg`。
 
-全套凹刻流程固定使用本次 29 × 22 × 17 mm。若改尺寸，必須同步修改凹刻域、UV 與驗證程式，不能只調整基礎模型的 CLI 參數。
+全套凹刻流程固定使用本次 29 × 22 × 17 mm。若改尺寸，必須連同 `scripts/mahjong/mahjong_config.py` 的常數，同步修改凹刻域、UV 與驗證程式，不能只改那些常數。
 
 `check_mahjong.py`、`check_mahjong_set.py`、`check_mahjong_recess.py` 使用具備 `pxr` 的 Python。
 `check_mahjong_textures.py` 使用 Pillow、NumPy，保留四張核准輪廓的 IoU 測試。

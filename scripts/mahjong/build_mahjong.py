@@ -12,7 +12,14 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mahjong_config import BACK, RECESS_CACHE
+from mahjong_config import (
+    BACK,
+    GREEN_MM,
+    HEIGHT_MM,
+    RECESS_CACHE,
+    WHITE_MM,
+    WIDTH_MM,
+)
 from mathutils import Vector
 from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
@@ -35,29 +42,16 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("assets/objects/mahjong"))
     parser.add_argument("--mesh-dir", type=Path, default=RECESS_CACHE)
-    parser.add_argument("--height-mm", type=float, default=29.0)
-    parser.add_argument("--width-mm", type=float, default=22.0)
-    parser.add_argument("--white-mm", type=float, default=5.0)
-    parser.add_argument("--green-mm", type=float, default=12.0)
     parser.add_argument("--radius-mm", type=float, default=1.0)
     parser.add_argument("--mass-g", type=float, default=20.0)
     parser.add_argument("--preview", action="store_true")
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     args = parser.parse_args(argv)
     values = vars(args)
-    for name in (
-        "height_mm",
-        "width_mm",
-        "white_mm",
-        "green_mm",
-        "radius_mm",
-        "mass_g",
-    ):
+    for name in ("radius_mm", "mass_g"):
         if not math.isfinite(values[name]) or values[name] <= 0:
             parser.error(f"{name} must be finite and positive")
-    if args.radius_mm >= min(
-        args.width_mm / 2, args.height_mm / 2, args.white_mm, args.green_mm
-    ):
+    if args.radius_mm >= min(WIDTH_MM / 2, HEIGHT_MM / 2, WHITE_MM, GREEN_MM):
         parser.error("Radius must fit within both layers and half the face dimensions")
     return args
 
@@ -262,7 +256,7 @@ def setup_preview(visual, args):
     camera = bpy.context.object
     camera.rotation_euler = (-camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = max(args.height_mm, args.width_mm) / 1000 * 1.8
+    camera.data.ortho_scale = max(HEIGHT_MM, WIDTH_MM) / 1000 * 1.8
     camera.data.clip_start = 0.001
     scene.camera = camera
     bpy.context.view_layer.objects.active = visual
@@ -289,11 +283,11 @@ def main():
     bpy.context.scene.unit_settings.length_unit = "MILLIMETERS"
     bpy.context.scene.unit_settings.scale_length = 1.0
     dimensions = (
-        args.width_mm / 1000,
-        args.height_mm / 1000,
-        (args.white_mm + args.green_mm) / 1000,
+        WIDTH_MM / 1000,
+        HEIGHT_MM / 1000,
+        (WHITE_MM + GREEN_MM) / 1000,
     )
-    split_z = dimensions[2] / 2 - args.white_mm / 1000
+    split_z = dimensions[2] / 2 - WHITE_MM / 1000
     image = make_texture(output)
     visual = rounded_mesh("Visual", dimensions, args.radius_mm / 1000, 8, split_z)
     for mat in (
@@ -341,8 +335,8 @@ def main():
         bpy.ops.render.render(write_still=True)
     metadata = {
         "dimensions_mm_xyz": [v * 1000 for v in dimensions],
-        "white_mm": args.white_mm,
-        "green_mm": args.green_mm,
+        "white_mm": WHITE_MM,
+        "green_mm": GREEN_MM,
         "radius_mm": args.radius_mm,
         "face_direction": "+Z",
         "origin": "geometric center",

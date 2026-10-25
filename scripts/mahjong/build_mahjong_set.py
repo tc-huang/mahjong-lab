@@ -12,6 +12,7 @@ from pxr import Usd, UsdGeom
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_mahjong as tile_builder
+from mahjong_config import GREEN_MM, HEIGHT_MM, WHITE_MM, WIDTH_MM
 from mahjong_recess_mesh import export_tile, recessed_mesh
 
 
@@ -109,8 +110,8 @@ def main():
     compress_library(output / "red_zhong.blend")
     bpy.context.scene.render.filepath = str(output / "preview.png")
     bpy.ops.render.render(write_still=True)
-    dx, dy = (args.width_mm + 6) / 1000, (args.height_mm + 7) / 1000
-    z = (args.white_mm + args.green_mm) / 2000
+    dx, dy = (WIDTH_MM + 6) / 1000, (HEIGHT_MM + 7) / 1000
+    z = (WHITE_MM + GREEN_MM) / 2000
     full = scene_stage(output / "mahjong_144.usda")
     unique = scene_stage(output / "mahjong_42.usda")
     layout = []
