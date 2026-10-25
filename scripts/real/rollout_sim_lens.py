@@ -147,16 +147,24 @@ def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
     return options, rest
 
 
+def rollout_arg(rest: list[str], name: str) -> str | None:
+    """The value of lerobot-rollout's option name in rest, given as
+    name=VALUE or name VALUE; None without it."""
+    for i, arg in enumerate(rest):
+        key, eq, value = arg.partition("=")
+        if key == name:
+            return value if eq else rest[i + 1]
+    return None
+
+
 def checkpoint_dir(rest: list[str]) -> Path:
     """The local directory of --policy.path, downloading a Hub id if needed."""
-    for i, arg in enumerate(rest):
-        name, _, value = arg.partition("=")
-        if name == "--policy.path":
-            value = value or rest[i + 1]
-            if Path(value).is_dir():
-                return Path(value)
-            return Path(snapshot_download(value))
-    raise SystemExit("--sim-start needs --policy.path")
+    value = rollout_arg(rest, "--policy.path")
+    if value is None:
+        raise SystemExit("--sim-start needs --policy.path")
+    if Path(value).is_dir():
+        return Path(value)
+    return Path(snapshot_download(value))
 
 
 def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
@@ -303,34 +311,37 @@ class StartPose:
             if not low <= observation[k] < high
         }
 
-    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
+    def bring(self, robot, fps: int = 30) -> None:
         """Bring the arm to the start pose, nudging each goal by the error as
-        hold_pose.py does, until every joint reads inside its window; in place
-        of RolloutStrategy._return_to_initial_position, whatever duration_s."""
-        robot = hw.robot_wrapper
+        hold_pose.py does, until every joint reads inside its window."""
+        let_go(robot, fps)
+        ramp(robot, self.targets, fps)
+        goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
+        while time.monotonic() < deadline:
+            observation = robot.get_observation()
+            if not self.outside(observation):
+                logger.info("the arm stands at the start pose")
+                return
+            for k, target in self.targets.items():
+                goal[k] = min(
+                    max(
+                        goal[k] + SETTLE_GAIN * (target - observation[k]),
+                        target - SETTLE_MAX_OFFSET,
+                    ),
+                    target + SETTLE_MAX_OFFSET,
+                )
+            robot.send_action(goal)
+            time.sleep(1 / fps)
+        logger.warning(
+            "joints outside the start pose's windows: %s",
+            self.outside(robot.get_observation()),
+        )
+
+    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
+        """bring, in place of RolloutStrategy._return_to_initial_position,
+        whatever duration_s; a failure is logged, as LeRobot's is."""
         try:
-            let_go(robot, fps)
-            ramp(robot, self.targets, fps)
-            goal, deadline = dict(self.targets), time.monotonic() + SETTLE_TIMEOUT_S
-            while time.monotonic() < deadline:
-                observation = robot.get_observation()
-                if not self.outside(observation):
-                    logger.info("the arm stands at the start pose")
-                    return
-                for k, target in self.targets.items():
-                    goal[k] = min(
-                        max(
-                            goal[k] + SETTLE_GAIN * (target - observation[k]),
-                            target - SETTLE_MAX_OFFSET,
-                        ),
-                        target + SETTLE_MAX_OFFSET,
-                    )
-                robot.send_action(goal)
-                time.sleep(1 / fps)
-            logger.warning(
-                "joints outside the start pose's windows: %s",
-                self.outside(robot.get_observation()),
-            )
+            self.bring(hw.robot_wrapper, fps)
         except (OSError, RuntimeError, KeyError) as e:
             logger.warning("Could not bring the arm to the start pose: %s", e)
 
@@ -508,7 +519,7 @@ def patch_rtc(step: StartSnapStep) -> None:
 def patch_rollout_context(lens: SimLensProcessorStep, snap: StartSnapStep, start):
     """Hand lerobot-rollout the observation processor, which its command line
     cannot name, and with start bring the arm to it before the first
-    episode."""
+    episode, stopping the run if that fails."""
     processor = RobotProcessorPipeline(
         steps=[lens, snap],
         to_transition=observation_to_transition,
@@ -521,7 +532,7 @@ def patch_rollout_context(lens: SimLensProcessorStep, snap: StartSnapStep, start
             cfg, shutdown_event, robot_observation_processor=processor, **kwargs
         )
         if start:
-            start.settle(ctx.hardware)
+            start.bring(ctx.hardware.robot_wrapper)
         return ctx
 
     lerobot_rollout.build_rollout_context = build_rollout_context
@@ -540,7 +551,7 @@ def main():
     if start:
         snap.start, snap.windows = start.pose, start.windows
 
-    if "--inference.type=rtc" in rest:
+    if rollout_arg(rest, "--inference.type") == "rtc":
         patch_rtc(snap)
     if start:
         RolloutStrategy._return_to_initial_position = staticmethod(start.settle)

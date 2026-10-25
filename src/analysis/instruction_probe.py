@@ -1,7 +1,7 @@
 """Probe whether a language-conditioned LeRobot policy reads its instruction.
 
-On the first frame of some of a dataset's episodes, a checkpoint predicts an
-action chunk three ways:
+On one frame of some of a dataset's episodes, the first or --frame's, a
+checkpoint predicts an action chunk three ways:
 
 - as recorded, to compare with the recorded actions (open loop): a large
   error means the policy has not learned even its training data;
@@ -176,11 +176,14 @@ def probe(
     return rows
 
 
-def controls(dataset: LeRobotDataset, episodes: list[int], steps: int) -> dict:
+def controls(
+    dataset: LeRobotDataset, episodes: list[int], steps: int, frame_offset: int = 0
+) -> dict:
     """What the predictions are measured against: how far the recorded
-    endpoints lie apart between the episodes, and how far their first
-    states do, which the probe leaves as they are."""
-    starts = first_frames(dataset, episodes)
+    endpoints lie apart between the episodes, and how far their states do,
+    which the probe leaves as they are; from the frame the probe predicts
+    on."""
+    starts = first_frames(dataset, episodes, frame_offset)
     chunks = [recorded_chunk(dataset, starts[e], steps) for e in episodes]
     states = np.stack(
         [
@@ -245,7 +248,7 @@ def main() -> None:
         results[str(checkpoint)] = {
             "rows": rows,
             "summary": summary(rows),
-            "controls": controls(dataset, episodes, steps),
+            "controls": controls(dataset, episodes, steps, args.frame),
             "steps": steps,
         }
         print(f"== {checkpoint}")

@@ -142,3 +142,16 @@ def test_without_a_start_frames_pass_as_read():
     step = rollout_sim_lens.StartSnapStep(snap_next=True)
     read = {"shoulder_pan.pos": 0.2}
     assert step.observation(dict(read)) == read
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        ["--inference.type=rtc", "--policy.path=x"],
+        ["--inference.type", "rtc", "--policy.path", "x"],
+    ],
+)
+def test_rollout_arg_reads_either_form(rest):
+    assert rollout_sim_lens.rollout_arg(rest, "--inference.type") == "rtc"
+    assert rollout_sim_lens.rollout_arg(rest, "--policy.path") == "x"
+    assert rollout_sim_lens.rollout_arg(rest, "--strategy.type") is None
