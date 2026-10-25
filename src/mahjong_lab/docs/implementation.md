@@ -82,7 +82,7 @@ compensation and motion planning rewritten; v0 is kept as it was in
 
 ### Acceptance results
 
-On 2026-10-07 in the local Docker image `isaaclab3-newton-cpu:v3.0.0`
+On 2026-10-07 in the local Docker image `isaaclab3-newton-cpu:c9f9e22`
 (aarch64, 10 cores), `physics=newton_mjwarp`, CPU.
 
 **`tools/smoke.py --envs 4`**: N from 1 to 17, 4 envs per N running one

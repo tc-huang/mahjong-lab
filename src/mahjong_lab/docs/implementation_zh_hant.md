@@ -74,7 +74,7 @@ From scratch：新程式不 import `env.lightbox`，沿用的部分照[從 v0 �
 
 ### 驗收結果
 
-2026-10-07 在本機 Docker `isaaclab3-newton-cpu:v3.0.0`（aarch64，10 核）上，`physics=newton_mjwarp`、CPU。
+2026-10-07 在本機 Docker `isaaclab3-newton-cpu:c9f9e22`（aarch64，10 核）上，`physics=newton_mjwarp`、CPU。
 
 **`tools/smoke.py --envs 4`**：N 從 1 到 17，每個 N 4 個 env 各跑一個 30 s 回合（seed 0），手臂停在休息姿勢、不碰牌，不開相機。68 個回合都以 `time_out` 結束。
 
