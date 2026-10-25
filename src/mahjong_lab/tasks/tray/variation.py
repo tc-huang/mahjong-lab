@@ -1,8 +1,8 @@
 """How far a tray task's scene moves per episode, and the flags that set it,
 which record.py, run_tray.py, dagger.py and serve.py share: the arm's base
 (TrayEnvCfg.arm_pose_range), front_cam (TrayEnvCfg.front_cam_jitter) and
-the tray (TrayEnvCfg.tray_pose_range). runtime.task_cfg turns it into the
-env's reset events."""
+the tray (TrayEnvCfg.tray_pose_range). TrayEnvCfg.apply_variation turns it
+into the env's reset events."""
 
 import argparse
 import math
