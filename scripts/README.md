@@ -123,7 +123,7 @@ Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#r
 
 ## VLABench: `vlabench/`
 
-Guide: [experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合).
+Guide: [experiments/vlabench](../experiments/vlabench/dataset.md#browsing-the-official-datasets-mahjong-episodes).
 
 | Script                | Runs on | Does                                                                                                                                                                                                               |
 | --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

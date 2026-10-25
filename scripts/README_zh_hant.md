@@ -105,7 +105,7 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 
 ## VLABench：`vlabench/`
 
-說明文件：[experiments/vlabench](../experiments/vlabench/README_zh_hant.md#瀏覽官方資料集的麻將回合)。
+說明文件：[experiments/vlabench](../experiments/vlabench/dataset_zh_hant.md#瀏覽官方資料集的麻將回合)。
 
 | 腳本                  | 執行環境 | 用途                                                                                                                                                   |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
