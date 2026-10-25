@@ -186,8 +186,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_variation_args(parser)
 
-    # A chunk's index, seed and episodes, for the process recording it.
-    parser.add_argument("--only", type=int, nargs=3, help=argparse.SUPPRESS)
+    # Set by Recording on the process it starts to record one chunk.
+    parser.add_argument(
+        "--worker",
+        type=int,
+        nargs=3,
+        metavar=("INDEX", "SEED", "EPISODES"),
+        help=argparse.SUPPRESS,
+    )
     return parser
 
 
@@ -447,10 +453,11 @@ def record(
     return result
 
 
-def record_only(args: argparse.Namespace) -> None:
-    """Record the chunk --only names, as a process Recording started."""
+def run_worker(args: argparse.Namespace) -> None:
+    """Record the one chunk --worker names, as the process a Recording
+    started, and leave what it recorded in its result file."""
     (n,) = args.num_tiles
-    chunk = Chunk(*args.only)
+    chunk = Chunk(*args.worker)
     path = chunk_path(args.out.resolve(), dataset_name(n, args.faces, args.task), chunk)
     with session(args.physics, args.device):
         recorded = record(
@@ -462,7 +469,9 @@ def record_only(args: argparse.Namespace) -> None:
             args.device,
             RecordOptions.from_args(args),
         )
-        # Inside the session: Kit's shutdown ends the process.
+        # Written before the session ends: Kit's shutdown ends the process,
+        # so nothing after the with block runs, and with exit code 0 even
+        # after a failure, so Recording.wait goes by this file instead.
         result_path(path).write_text(json.dumps(asdict(recorded)))
 
 
@@ -483,7 +492,7 @@ class Recording:
             [
                 sys.executable, "-m", "mahjong_lab.tools.record", *argv,
                 "--num-tiles", str(n),
-                "--only", str(chunk.index), str(chunk.seed), str(chunk.episodes),
+                "--worker", str(chunk.index), str(chunk.seed), str(chunk.episodes),
             ]
         )
         # fmt: on
@@ -638,8 +647,8 @@ def short_of(datasets: Path, args: argparse.Namespace) -> bool:
 
 def main() -> None:
     args = parse_args()
-    if args.only is not None:
-        record_only(args)
+    if args.worker is not None:
+        run_worker(args)
         return
     record_datasets(args)
     if args.root is not None and short_of(args.root.resolve(), args):
