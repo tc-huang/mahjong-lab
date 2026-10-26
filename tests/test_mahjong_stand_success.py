@@ -1,4 +1,5 @@
 import math
+from dataclasses import replace
 
 import numpy as np
 import torch
@@ -42,11 +43,16 @@ def upright(turn_deg: float = 0.0, lean_deg: float = 0.0) -> np.ndarray:
     return lean @ turn @ rot
 
 
-def stands(center=STANDS, matrix=None) -> bool:
+UPSIDE_DOWN = np.diag([-1.0, -1.0, 1.0])
+"""Half a turn about the face's normal, in the tile's frame: the top of the
+glyph down."""
+
+
+def stands(center=STANDS, matrix=None, spec=SPEC) -> bool:
     rot = upright() if matrix is None else matrix
     return bool(
         standing(
-            SPEC,
+            spec,
             SIZE,
             SPOT,
             torch.tensor([center], dtype=torch.float32),
@@ -122,6 +128,19 @@ def test_a_tile_off_the_spot_or_off_the_floor_does_not_stand():
 def test_a_tile_lying_flat_at_the_spot_does_not_stand():
     x, y, _ = STANDS
     assert not stands((x, y, LAYOUT.table_top_z + T / 2), np.eye(3))
+
+
+def test_a_tile_on_its_other_end_stands_unless_its_glyph_must_be_upright():
+    other_end = upright() @ UPSIDE_DOWN
+
+    assert other_end[2, 1] < -0.99
+    assert stands(matrix=other_end)
+    assert not stands(matrix=other_end, spec=replace(SPEC, either_end_up=False))
+
+
+def test_a_tile_on_its_other_end_leaning_past_the_tilt_limit_does_not_stand():
+    assert stands(matrix=upright(lean_deg=SPEC.max_tilt_deg - 1) @ UPSIDE_DOWN)
+    assert not stands(matrix=upright(lean_deg=SPEC.max_tilt_deg + 1) @ UPSIDE_DOWN)
 
 
 def test_standing_out_of_the_hand_for_the_dwell_succeeds():

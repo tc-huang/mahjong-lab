@@ -220,14 +220,22 @@ class RackPolicy(StandPolicy):
         vary: bool = False,
         start_still_steps: int = 0,
         rack: Groove | None = None,
+        either_end_up: bool = False,
     ):
         """standing: whether the tile starts standing at the stand spot, as
         the Rack tasks lay it out, or face up on the pad, to be stood up
         first, as the StandRack tasks do. detour, vary, start_still_steps:
         as the tray policy's. rack: the groove, by default where
-        layout.json puts the rack."""
+        layout.json puts the rack. either_end_up: as the stand policy's."""
         super().__init__(
-            layout, spot_from_pan, num_envs, coulomb, detour, vary, start_still_steps
+            layout,
+            spot_from_pan,
+            num_envs,
+            coulomb,
+            detour,
+            vary,
+            start_still_steps,
+            either_end_up,
         )
         self.standing = standing
         self.groove = groove(layout) if rack is None else rack

@@ -1,4 +1,5 @@
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -82,11 +83,16 @@ def in_rack(
 SEATED, SEATED_ROT = in_rack()
 
 
-def sits(pose=None) -> bool:
+UPSIDE_DOWN = np.diag([-1.0, -1.0, 1.0])
+"""Half a turn about the face's normal, in the tile's frame: the top of the
+glyph down."""
+
+
+def sits(pose=None, spec=SPEC) -> bool:
     center, rot = in_rack() if pose is None else pose
     return bool(
         seated(
-            SPEC,
+            spec,
             SIZE,
             RACK,
             torch.tensor([center], dtype=torch.float32),
@@ -155,6 +161,22 @@ def test_the_same_tile_facing_the_arm_does_not_sit():
 
     assert (half_turn @ SEATED_ROT)[0, 2] < -0.95
     assert not sits((SEATED, half_turn @ SEATED_ROT))
+
+
+def test_a_tile_on_its_other_end_sits_unless_its_glyph_must_be_upright():
+    other_end = SEATED_ROT @ UPSIDE_DOWN
+
+    assert other_end[2, 1] < 0.0
+    assert sits((SEATED, other_end))
+    assert not sits((SEATED, other_end), spec=replace(SPEC, either_end_up=False))
+
+
+def test_a_tile_on_its_other_end_leaning_off_the_slope_does_not_sit():
+    limit = SPEC.max_lean_error_deg
+    center, rot = in_rack(lean_deg=limit - 1)
+    assert sits((center, rot @ UPSIDE_DOWN))
+    center, rot = in_rack(lean_deg=limit + 1)
+    assert not sits((center, rot @ UPSIDE_DOWN))
 
 
 def test_the_seat_of_a_seated_tile_is_v0s():

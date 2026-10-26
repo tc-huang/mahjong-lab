@@ -771,6 +771,7 @@ class RackVectorEnv(TrayVectorEnv):
         from isaaclab.utils.math import matrix_from_quat, quat_apply
 
         from env.mahjong.tasks.rack.success import seat, seated
+        from env.mahjong.tasks.stand.success import either_end
 
         robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
         origins = self.env.scene.env_origins
@@ -784,6 +785,8 @@ class RackVectorEnv(TrayVectorEnv):
         tile_rot = matrix_from_quat(tiles.data.body_link_quat_w.torch[rows, target])
         start_z = self.term.start_pos[:, 2] - origins[:, 2]
         size, rack = self.layout.tile_size, self.layout.rack
+        if self.rack_spec.either_end_up:
+            tile_rot = either_end(tile_rot)
         at = seat(rack, size, tile_pos, tile_rot)
         half = size[2] / 2
         in_groove = (

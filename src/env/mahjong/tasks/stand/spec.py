@@ -60,6 +60,14 @@ class StandSpec:
     inside front_cam's frame. stand.json records the room it keeps."""
     max_tilt_deg: float = 10.0
     """v0's tile_standing: how far the glyph's up may lean from vertical."""
+    either_end_up: bool = True
+    """Whether a tile stood on either end counts, the top of its glyph up or
+    down. front_cam barely tells the ends of the white dragon, two dots, two
+    bamboo and red dragon apart, and pi0.5 learned which way no glyph
+    points (experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md);
+    the scripted policies take the tile by the end that needs the wrist
+    turned least. The datasets recorded before 2026-10-26 stood every glyph
+    upright."""
     max_face_error_deg: float = 20.0
     """v0's: how far the face may turn from the pan axis, about vertical."""
     max_position_error_m: float = 0.02

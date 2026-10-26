@@ -10,7 +10,7 @@ from env.mahjong.layout import Layout
 from env.mahjong.scripted.bridge import coulomb
 from env.mahjong.scripted.rack_policy import RackPolicy
 from env.mahjong.scripted.stand_bridge import rollout, start, state
-from env.mahjong.tasks.stand.spec import StandSpec
+from env.mahjong.tasks.rack.spec import rack_spec
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -28,13 +28,15 @@ def make_policy(
 ) -> RackPolicy:
     """standing: whether env's tile starts standing at the stand spot, as
     the Rack tasks lay it out, rather than face up on the pad."""
+    spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, standing)
     return RackPolicy(
         layout,
-        StandSpec(num_tiles=1).spot_from_pan_m,
+        spec.spot_from_pan_m,
         env.num_envs,
         coulomb(env),
         standing,
         detour=detour,
         vary=vary,
         start_still_steps=start_still_steps,
+        either_end_up=spec.either_end_up,
     )

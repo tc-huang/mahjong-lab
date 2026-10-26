@@ -87,7 +87,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Generator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -340,6 +340,7 @@ class StandPolicy:
         detour: bool = False,
         vary: bool = False,
         start_still_steps: int = 0,
+        either_end_up: bool = False,
     ):
         """spot_from_pan: the standing tile's center from the pan axis [m].
         coulomb: whether the engine running the scene has the servo's
@@ -347,7 +348,12 @@ class StandPolicy:
         to approach the first pick off its hover at times and come back
         through it. vary: whether to draw the first pick's grasp, hover and
         speed and never stop between moves. start_still_steps: how long to
-        hold the arm still where it starts before the first move."""
+        hold the arm still where it starts before the first move.
+        either_end_up: whether the tile may stand on either end, as
+        StandSpec.either_end_up judges it; the episode then takes it as
+        turned half a turn where that needs the wrist turned less
+        (turned_back)."""
+        self.either_end_up = either_end_up
         self.detours = detour
         self.vary = vary
         self.start_still_steps = start_still_steps
@@ -377,6 +383,9 @@ class StandPolicy:
         not."""
         self.goal = np.tile(REST, (num_envs, 1))
         """Each environment's last goal, held when it has no move."""
+        self.flipped = np.zeros(num_envs, dtype=bool)
+        """Whether each environment's episode takes its tile as turned half
+        a turn about its face's normal, its glyph's top for its bottom."""
         self.direction = np.zeros((num_envs, len(REST)))
         self.picks: list[Pick | None] = [None] * num_envs
         """How each environment's episode's first pick off the pad goes,
@@ -384,12 +393,34 @@ class StandPolicy:
 
     def start(self, env_index: int, rng: np.random.Generator, state: State) -> None:
         """Plan env_index's episode's first segment from state."""
+        self.flipped[env_index] = self.either_end_up and self.turned_back(state)
+        state = self.oriented(env_index, state)
         self.failures[env_index] = None
         self.picks[env_index] = None
         self.goal[env_index] = state.q
         self.steps[env_index] = 0
         episode = self.episodes[env_index] = self.episode(env_index, rng, state)
         self.moves[env_index] = next(episode, None)
+
+    def turned_back(self, state: State) -> bool:
+        """Whether the flat tile's +x turns more than a quarter turn from
+        the pan axis's bearing to it. The stand grasp lines the gripper's +y
+        up with the glyph's top, so such a tile needs the wrist turned the
+        most; taken by its other end, the least. Of 640 layouts of
+        Mahjong-StandRack7TwosFaces, the stand grasp took the target
+        straight off the pad on 294; with such tiles taken by their other
+        end, on 372, every one of the 319 within 0.24 m of the pan axis
+        among them. Past about 0.25 m the grasp, straight down, does not
+        reach."""
+        bearing = yaw_of(state.tile_pos[:2] - self.kinematics.pan)
+        return abs(turn_between(bearing, yaw_of(state.tile_rot[:, 0]))) > math.pi / 2
+
+    def oriented(self, env_index: int, state: State) -> State:
+        """state, its tile turned half a turn about its face's normal if
+        env_index's episode takes it so."""
+        if not self.flipped[env_index]:
+            return state
+        return replace(state, tile_rot=state.tile_rot * np.array([-1.0, -1.0, 1.0]))
 
     def phase(self, env_index: int) -> str:
         """The name of the part of the segment env_index is in."""
@@ -412,7 +443,9 @@ class StandPolicy:
                 moves = self.moves[e] = None
                 if episode is not None:
                     try:
-                        moves = self.moves[e] = episode.send(observe(e))
+                        moves = self.moves[e] = episode.send(
+                            self.oriented(e, observe(e))
+                        )
                     except StopIteration:
                         self.episodes[e] = None
                 self.steps[e] = 0

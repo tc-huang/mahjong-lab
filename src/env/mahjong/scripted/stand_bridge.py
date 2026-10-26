@@ -40,6 +40,7 @@ def make_policy(
         detour,
         vary,
         start_still_steps,
+        either_end_up=spec.either_end_up,
     )
 
 

@@ -21,7 +21,7 @@ import torch
 from env.mahjong.layout import Rack, Vec2, Vec3
 from env.mahjong.tasks.rack.spec import RackSpec
 from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tasks.stand.success import Spot, inside, standing
+from env.mahjong.tasks.stand.success import Spot, either_end, inside, standing
 
 
 @dataclass(frozen=True)
@@ -100,7 +100,10 @@ def seated(
     tile_rot: torch.Tensor,
 ) -> torch.Tensor:
     """v0's tiles_in_rack for one tile: in the groove, on its floor, leaning
-    back with it, its face square to the lip, against the stop; (envs,)."""
+    back with it, glyph upright or, if spec.either_end_up, on either end, its
+    face square to the lip, against the stop; (envs,)."""
+    if spec.either_end_up:
+        tile_rot = either_end(tile_rot)
     at = seat(rack, tile_size, tile_pos, tile_rot)
     half = tile_size[2] / 2
     return (
