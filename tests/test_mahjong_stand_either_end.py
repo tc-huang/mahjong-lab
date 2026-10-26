@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 
 from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
 from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.stand_policy import REST, StandPolicy, State
+from env.mahjong.scripted.stand_policy import END_FOR_END, REST, StandPolicy, State
 from env.mahjong.tasks.reach.sampling import episode_rng
 from env.mahjong.tasks.stand.sampling import sampler
 from env.mahjong.tasks.stand.spec import stand_spec
@@ -53,7 +53,9 @@ def policy(either_end_up: bool) -> StandPolicy:
 def test_a_tile_turned_back_is_taken_by_its_other_end(starts):
     p = policy(either_end_up=True)
     turned = 0
-    for e, state, _ in starts:
+    for e, state, radius in starts:
+        if radius > WITHIN_M:
+            continue
         p.start(0, policy_rng(0, 0, e), state)
         assert p.flipped[0] == p.turned_back(state)
         taken = p.oriented(0, state).tile_rot
@@ -61,7 +63,7 @@ def test_a_tile_turned_back_is_taken_by_its_other_end(starts):
         assert np.allclose(taken, expected if p.flipped[0] else state.tile_rot)
         assert not p.turned_back(p.oriented(0, state))
         turned += int(p.flipped[0])
-    assert 0 < turned < EPISODES
+    assert 0 < turned
 
 
 def test_without_either_end_up_no_tile_is_turned(starts):
@@ -78,6 +80,20 @@ def test_within_reach_every_target_is_taken_straight_off_the_pad(starts):
     for e, state in near:
         p.start(0, policy_rng(0, 0, e), state)
         assert p.picks[0] is not None and p.picks[0].stand_grasp, e
+
+
+def test_a_far_target_either_end_reaches_is_taken_straight_off_the_pad(starts):
+    p = policy(either_end_up=True)
+    far = [(e, state) for e, state, radius in starts if radius > WITHIN_M]
+    assert far
+    for e, state in far:
+        ends = [state, State(state.q, state.tile_pos, state.tile_rot * END_FOR_END)]
+        reach = any(
+            p.stand_grasp(policy_rng(0, 0, e), end, p.pad_clear, lift=True) is not None
+            for end in ends
+        )
+        p.start(0, policy_rng(0, 0, e), state)
+        assert p.picks[0] is not None and p.picks[0].stand_grasp == reach, e
 
 
 def test_a_tile_taken_by_its_other_end_is_stood_to_the_end(starts):

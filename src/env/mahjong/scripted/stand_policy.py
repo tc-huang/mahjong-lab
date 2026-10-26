@@ -325,6 +325,11 @@ def yaw_of(x: np.ndarray) -> float:
     return math.atan2(float(x[1]), float(x[0]))
 
 
+END_FOR_END = np.array([-1.0, -1.0, 1.0])
+"""Scales a tile's rotation's columns to turn it half a turn about its
+face's normal: the same tile taken by its other end."""
+
+
 def turn_between(a: float, b: float) -> float:
     """b - a wrapped into [-pi, pi]."""
     return math.remainder(b - a, 2 * math.pi)
@@ -410,7 +415,8 @@ class StandPolicy:
         Mahjong-StandRack7TwosFaces, the stand grasp took the target
         straight off the pad on 294; with such tiles taken by their other
         end, on 372, every one of the 319 within 0.24 m of the pan axis
-        among them. Past about 0.25 m the grasp, straight down, does not
+        among them; trying the other end where that one is out of reach, on
+        379. Past about 0.25 m the grasp, straight down, mostly does not
         reach."""
         bearing = yaw_of(state.tile_pos[:2] - self.kinematics.pan)
         return abs(turn_between(bearing, yaw_of(state.tile_rot[:, 0]))) > math.pi / 2
@@ -420,7 +426,7 @@ class StandPolicy:
         env_index's episode takes it so."""
         if not self.flipped[env_index]:
             return state
-        return replace(state, tile_rot=state.tile_rot * np.array([-1.0, -1.0, 1.0]))
+        return replace(state, tile_rot=state.tile_rot * END_FOR_END)
 
     def phase(self, env_index: int) -> str:
         """The name of the part of the segment env_index is in."""
@@ -483,6 +489,16 @@ class StandPolicy:
                 pick.hover = draws.uniform(*PICK_HOVER_RANGE)
                 pick.speed = draws.uniform(*APPROACH_SPEED_RANGE)
             moves = self.stand_grasp(rng, state, self.pad_clear, lift=True, pick=pick)
+            if moves is None and self.either_end_up and not attempt:
+                # The end turned_back chose is out of reach: the other may
+                # not be, 2 of 40 targets past 0.24 m of the pan axis.
+                other = replace(state, tile_rot=state.tile_rot * END_FOR_END)
+                moves = self.stand_grasp(
+                    rng, other, self.pad_clear, lift=True, pick=pick
+                )
+                if moves is not None:
+                    self.flipped[env_index] = not self.flipped[env_index]
+                    state = other
             # Against where the closed jaws hold the tile, pushed onto the
             # fixed jaw however far off it the jaws opened.
             point, stood = self.held, True

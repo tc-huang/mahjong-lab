@@ -301,7 +301,8 @@ points
 ([pi0.5 on the straight-standing episodes](../../../../experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md)).
 The scripted policy takes a tile by the end that needs the wrist turned
 least, which made 372 of 640 Mahjong-StandRack7TwosFaces layouts stand
-straight off the pad, against 294.
+straight off the pad, against 294; trying the other end where that one is
+out of reach, 379.
 
 ## Later extensions
 
