@@ -36,7 +36,8 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.tray_bridge import make_policy, rollout
+    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
+    from mahjong_lab.scripted.tray_bridge import make_policy, plan
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
     cfg = task_cfg(TASK, num_envs=1, physics=physics, device=device, seed=SEED)
@@ -47,15 +48,20 @@ def recorded(physics, device, tmp_path_factory):
         describe_files(env, physics, False, instruction, {"target_radius_m": 0.2})
         layout = read_layout()
         policy = make_policy(env, layout)
-        for step in rollout(env, layout, policy):
-            record_tray_plans(env, policy, step.planned)
-            recorder = env.recorder_manager
-            done = (
-                recorder.exported_successful_episode_count
-                + recorder.exported_failed_episode_count
-            )
-            if done >= 1:
-                break
+        recorder = env.recorder_manager
+        env.reset()
+        began = list(range(env.num_envs))
+        while (
+            recorder.exported_successful_episode_count
+            + recorder.exported_failed_episode_count
+            < 1
+        ):
+            plan(env, layout, policy, began)
+            intended, taken = env_actions(env, policy.select_action())
+            recorder.add_to_episodes("intended_actions", intended)
+            _, _, terminated, truncated, _ = env.step(taken)
+            record_tray_plans(env, policy, began)
+            began = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()
         env.close()

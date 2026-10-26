@@ -50,15 +50,14 @@ src/mahjong_lab/
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
     reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
-    bridge.py                          # Isaac Lab: what the policy reads of an episode, replanning
-    rollout.py                         # Isaac Lab: steps an env with the policy, episode after episode
+    bridge.py                          # Isaac Lab: what the reach policy reads of an episode, its plan
     tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
-    tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans, its rollout
+    tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans
     takeover.py                        # the tray policy taking over from wherever a learned one left the arm
     dagger.py                          # when the scripted policy takes a tray episode over; writing what it did
     regrasp.py                         # around a learned policy: grasping again a tile its jaws closed on turned
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
-    stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment, its rollout
+    stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     common/                            # what the tasks share; reach/, tray/ and stand/ import from here, never from each other

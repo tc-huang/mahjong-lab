@@ -48,7 +48,7 @@ def run(policy: ReachPolicy, layout) -> list[tuple[np.ndarray, np.ndarray]]:
     runs = []
     for e, face in enumerate(faces(layout)):
         policy.reset(0, policy_rng(0, 0, e), REST, face, UP)
-        acted = [policy.act() for _ in range(STEPS)]
+        acted = [policy.select_action() for _ in range(STEPS)]
         runs.append(
             (
                 np.array([g.intended[0] for g in acted]),

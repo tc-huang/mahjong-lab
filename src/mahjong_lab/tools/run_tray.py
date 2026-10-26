@@ -116,7 +116,8 @@ def run(
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.recording import front_cam_draws
-    from mahjong_lab.scripted.tray_bridge import in_hand, make_policy, rollout, targets
+    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
+    from mahjong_lab.scripted.tray_bridge import in_hand, make_policy, plan, targets
 
     layout = read_layout()
     cfg = task_cfg(
@@ -142,23 +143,28 @@ def run(
         laid = np.zeros((envs, 3))
         decoy_shift, decoy_local = decoy_state(env, layout)
         frames: dict[int, np.ndarray] = {}
-        for step in rollout(env, layout, policy):
-            if step.planned:
-                laid[step.planned] = targets(env, layout, step.planned)[0]
-                for e in step.planned:
-                    plan = policy.plans[e]
-                    if left[e] and plan is not None:
-                        result.tilts.append(plan.grasp_tilt)
-                        result.grasp_x.append(float(plan.grasp_point[0]))
-                        result.hovers.append(plan.hover)
+        env.reset()
+        began = list(range(envs))
+        while left.any():
+            plan(env, layout, policy, began)
+            _, taken = env_actions(env, policy.select_action())
+            _, _, terminated, truncated, _ = env.step(taken)
+            if began:
+                laid[began] = targets(env, layout, began)[0]
+                for e in began:
+                    new_plan = policy.plans[e]
+                    if left[e] and new_plan is not None:
+                        result.tilts.append(new_plan.grasp_tilt)
+                        result.grasp_x.append(float(new_plan.grasp_point[0]))
+                        result.hovers.append(new_plan.hover)
                         turn, shift = policy.frames[e]
                         result.arm_shifts.append(shift)
                         result.arm_yaws.append(math.atan2(turn[1, 0], turn[0, 0]))
                         tray_yaw, tray_shift = policy.trays[e]
                         result.tray_shifts.append(tray_shift)
                         result.tray_yaws.append(tray_yaw)
-                cam_shift, cam_turn = front_cam_draws(env, step.planned)
-                for row, e in enumerate(step.planned):
+                cam_shift, cam_turn = front_cam_draws(env, began)
+                for row, e in enumerate(began):
                     if left[e] and policy.plans[e] is not None:
                         result.cam_shifts.append(cam_shift[row].numpy())
                         result.cam_turns.append(cam_turn[row].numpy())
@@ -182,25 +188,25 @@ def run(
                     result.rises.append(float(centers[row, 2] - laid[e, 2]))
                     planned = policy.plans[e].grasp_point  # type: ignore[union-attr]
                     result.in_hand.append(local[row] - planned)
-            for e in step.ended:
+            ended = episodes_ended(terminated, truncated)
+            for e in ended:
                 if left[e]:
-                    ended = outcome(env, e)
-                    result.ended[ended] += 1
-                    if ended == "success":
+                    how = outcome(env, e)
+                    result.ended[how] += 1
+                    if how == "success":
                         result.seconds.append(steps[e] / CONTROL_HZ)
                     else:
-                        plan = policy.plans[e]
-                        phase = "-" if plan is None else plan.phase(steps[e] - 1)
+                        failed = policy.plans[e]
+                        phase = "-" if failed is None else failed.phase(steps[e] - 1)
                         result.failures.append(
-                            f"env {e} episode {episodes - left[e]}: {ended} at step "
+                            f"env {e} episode {episodes - left[e]}: {how} at step "
                             f"{steps[e]}, {phase}"
-                            + moved(ended, decoy_shift[e], decoy_local[e])
+                            + moved(how, decoy_shift[e], decoy_local[e])
                         )
                     left[e] -= 1
                 steps[e] = 0
-            if not left.any():
-                break
             decoy_shift, decoy_local = decoy_state(env, layout)
+            began = ended
         if frames_out is not None and frames:
             ids = sorted(frames)
             np.savez_compressed(

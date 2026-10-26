@@ -1,21 +1,16 @@
 """Between the stand env and its scripted policy: what the policy reads of
-each episode, which is the env's own state, as each segment is planned.
-Steps the env episode after episode, as the tray policy's rollout does."""
+each episode, which is the env's own state, as each segment is planned."""
 
 from __future__ import annotations
 
-import time
-from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import numpy as np
-import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import coulomb, joint_positions
 from mahjong_lab.scripted.reach_policy import policy_rng
-from mahjong_lab.scripted.rollout import Step
 from mahjong_lab.scripted.stand_policy import StandPolicy, State
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.stand.spec import stand_spec
@@ -43,32 +38,12 @@ def state(env: ManagerBasedRLEnv, layout: Layout, env_index: int) -> State:
     )
 
 
-def start(
+def plan(
     env: ManagerBasedRLEnv, layout: Layout, policy: StandPolicy, env_ids: list[int]
 ) -> None:
-    """Plan the first segments of the episodes env_ids have just started."""
+    """Plan the first segments of the episodes env_ids have just begun; the
+    policy plans each later one from state as the one before ends."""
     episode = episode_term(env)
     for env_id in env_ids:
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
         policy.start(env_id, rng, state(env, layout, env_id))
-
-
-def rollout(
-    env: ManagerBasedRLEnv, layout: Layout, policy: StandPolicy
-) -> Iterator[Step]:
-    """Reset env, then step it with policy for as long as the caller
-    iterates; each step is yielded before the episodes it ended are
-    started again."""
-    env.reset()
-    planned = list(range(env.num_envs))
-    while True:
-        begin = time.perf_counter()
-        start(env, layout, policy, planned)
-        goals = policy.act(lambda e: state(env, layout, e))
-        planning_s = time.perf_counter() - begin
-        goals_t = torch.tensor(goals, dtype=torch.float32, device=env.device)
-        env.recorder_manager.add_to_episodes("intended_actions", goals_t)
-        _, _, terminated, truncated, _ = env.step(goals_t)
-        ended = (terminated | truncated).cpu().nonzero().flatten().tolist()
-        yield Step(planned, ended, planning_s)
-        planned = ended

@@ -65,8 +65,14 @@ def run(
     perturb: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.bridge import clearances, make_policy, tip_errors
-    from mahjong_lab.scripted.rollout import rollout
+    from mahjong_lab.scripted.bridge import (
+        clearances,
+        env_actions,
+        episodes_ended,
+        make_policy,
+        plan,
+        tip_errors,
+    )
 
     layout = read_layout()
     env = make_env(
@@ -88,21 +94,27 @@ def run(
         steps = np.zeros(envs, dtype=int)
         last = np.zeros((envs, 3))
         least = np.full(envs, np.inf)
-        for step in rollout(env, layout, policy):
-            for e in step.planned:
-                plan = policy.plans[e]
-                if left[e] and plan is not None:
-                    result.waypoints.append(plan.waypoint_height)
-                    result.hovers.append(plan.hover_height)
+        env.reset()
+        began = list(range(envs))
+        while left.any():
+            plan(env, layout, policy, began)
+            _, taken = env_actions(env, policy.select_action())
+            _, _, terminated, truncated, _ = env.step(taken)
+            for e in began:
+                planned = policy.plans[e]
+                if left[e] and planned is not None:
+                    result.waypoints.append(planned.waypoint_height)
+                    result.hovers.append(planned.hover_height)
             solver.update()
             steps += 1
             running = tip_errors(env, layout, policy)
             clearance = clearances(env, policy)
-            for e in step.ended:
+            ended = episodes_ended(terminated, truncated)
+            for e in ended:
                 if left[e]:
-                    ended = outcome(env, e)
-                    result.ended[ended] += 1
-                    if ended == "success":
+                    how = outcome(env, e)
+                    result.ended[how] += 1
+                    if how == "success":
                         result.seconds.append(steps[e] / CONTROL_HZ)
                         result.errors.append(last[e].copy())
                         result.clearances.append(float(least[e]))
@@ -111,8 +123,7 @@ def run(
                 least[e] = np.inf
             last = running
             least = np.minimum(least, clearance)
-            if not left.any():
-                break
+            began = ended
     finally:
         env.close()
     result.wall = time.time() - start

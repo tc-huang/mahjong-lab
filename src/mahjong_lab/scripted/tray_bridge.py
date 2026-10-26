@@ -1,12 +1,9 @@
 """Between the tray env and its scripted policy: what the policy reads of
 each episode, which is the env's own state, and its plans, the pick's as
-each episode starts and the place's once its tile is lifted. Steps the env
-episode after episode, as the reach policy's rollout does."""
+each episode begins and the place's once its tile is lifted."""
 
 from __future__ import annotations
 
-import time
-from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -16,7 +13,6 @@ from isaaclab.utils.math import matrix_from_quat
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import coulomb, joint_positions
 from mahjong_lab.scripted.reach_policy import policy_rng
-from mahjong_lab.scripted.rollout import Step
 from mahjong_lab.scripted.tray_policy import TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.tray.pose import tray_poses
@@ -161,26 +157,10 @@ def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> None:
             policy.place(env_id, local[row], float(turn[row]))
 
 
-def rollout(
-    env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy
-) -> Iterator[Step]:
-    """Reset env, then step it with policy for as long as the caller
-    iterates; each step is yielded before the episodes it ended are
-    replanned. Each step adds the goals the policy intended to the env's
-    recorded episodes as intended_actions, apart from the pushed ones it
-    took."""
-    env.reset()
-    planned = list(range(env.num_envs))
-    while True:
-        start = time.perf_counter()
-        replan(env, layout, policy, planned)
-        place(env, layout, policy)
-        planning_s = time.perf_counter() - start
-        goals = policy.act()
-        intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
-        taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
-        env.recorder_manager.add_to_episodes("intended_actions", intended)
-        _, _, terminated, truncated, _ = env.step(taken)
-        ended = (terminated | truncated).cpu().nonzero().flatten().tolist()
-        yield Step(planned, ended, planning_s)
-        planned = ended
+def plan(
+    env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
+) -> None:
+    """Plan the picks of the episodes the environments env_ids have just
+    begun, and the places of every environment whose tile is lifted."""
+    replan(env, layout, policy, env_ids)
+    place(env, layout, policy)

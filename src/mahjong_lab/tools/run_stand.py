@@ -22,6 +22,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
+import torch
 
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
@@ -83,7 +84,8 @@ def run(
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.stand_bridge import make_policy, rollout
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.stand_bridge import make_policy, plan, state
 
     layout = read_layout()
     spec = stand_spec(num_tiles, faces)
@@ -108,21 +110,29 @@ def run(
         steps = np.zeros(envs, dtype=int)
         before = stance(env, layout, spot)
         phases = [policy.phase(e) for e in range(envs)]
-        for step in rollout(env, layout, policy):
+        env.reset()
+        began = list(range(envs))
+        while left.any():
+            plan(env, layout, policy, began)
+            goals = policy.select_action(lambda e: state(env, layout, e))
+            _, _, terminated, truncated, _ = env.step(
+                torch.tensor(goals, dtype=torch.float32, device=env.device)
+            )
             solver.update()
             steps += 1
-            for e in step.ended:
+            ended = episodes_ended(terminated, truncated)
+            for e in ended:
                 if left[e]:
-                    ended = outcome(env, e)
-                    result.ended[ended] += 1
-                    if ended == "success":
+                    how = outcome(env, e)
+                    result.ended[how] += 1
+                    if how == "success":
                         result.seconds.append(steps[e] / CONTROL_HZ)
                         result.stood.append(before[e])
                     else:
                         why = policy.failures[e]
                         tilt, turn, off, height = before[e]
                         result.failures.append(
-                            f"env {e} episode {episodes - left[e]}: {ended} at step "
+                            f"env {e} episode {episodes - left[e]}: {how} at step "
                             f"{steps[e]}, {phases[e]}"
                             + (f" ({why})" if why else "")
                             + f"; tile tilt {tilt:.1f} deg, face turn {turn:+.1f} deg, "
@@ -130,10 +140,9 @@ def run(
                         )
                     left[e] -= 1
                 steps[e] = 0
-            if not left.any():
-                break
             before = stance(env, layout, spot)
             phases = [policy.phase(e) for e in range(envs)]
+            began = ended
     finally:
         env.close()
     result.wall = time.time() - start

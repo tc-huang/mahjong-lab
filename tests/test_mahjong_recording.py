@@ -16,9 +16,8 @@ from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
 from mahjong_lab.recording import describe_files, record_plans, recorder_cfg
 from mahjong_lab.runtime import reach_cfg
-from mahjong_lab.scripted.bridge import make_policy
+from mahjong_lab.scripted.bridge import env_actions, episodes_ended, make_policy, plan
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
-from mahjong_lab.scripted.rollout import rollout
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
@@ -40,10 +39,16 @@ def recorded(physics, device, tmp_path_factory):
         describe_files(env, physics, perturb=False)
         layout = read_layout()
         policy = make_policy(env, layout)
-        for step in rollout(env, layout, policy):
-            record_plans(env, policy, step.planned)
-            if env.recorder_manager.exported_successful_episode_count >= 1:
-                break
+        recorder = env.recorder_manager
+        env.reset()
+        began = list(range(env.num_envs))
+        while recorder.exported_successful_episode_count < 1:
+            plan(env, layout, policy, began)
+            intended, taken = env_actions(env, policy.select_action())
+            recorder.add_to_episodes("intended_actions", intended)
+            _, _, terminated, truncated, _ = env.step(taken)
+            record_plans(env, policy, began)
+            began = episodes_ended(terminated, truncated)
     finally:
         env.close()
     with h5py.File(path, "r") as file:

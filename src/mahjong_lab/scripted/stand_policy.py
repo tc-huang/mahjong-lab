@@ -274,7 +274,7 @@ class StandPolicy:
         step = int(self.steps[env_index])
         return next((name for name, end in moves.phases if step < end), "-")
 
-    def act(self, observe: Callable[[int], State]) -> np.ndarray:
+    def select_action(self, observe: Callable[[int], State]) -> np.ndarray:
         """Every environment's servo goals for this control step, (envs,
         joints); a segment that has ended has the next planned from
         observe(env_index) first."""

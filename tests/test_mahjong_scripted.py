@@ -13,8 +13,13 @@ pytest.importorskip("isaaclab_newton")
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import make_env, outcome
-from mahjong_lab.scripted.bridge import joint_positions, make_policy
-from mahjong_lab.scripted.rollout import rollout
+from mahjong_lab.scripted.bridge import (
+    env_actions,
+    episodes_ended,
+    joint_positions,
+    make_policy,
+    plan,
+)
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
 NUM_TILES = 3
@@ -37,13 +42,18 @@ def outcomes(physics, device):
         cameras=False,
     )
     try:
+        policy = make_policy(env, layout)
         ended: list[str | None] = [None] * NUM_ENVS
-        for step in rollout(env, layout, make_policy(env, layout)):
-            for e in step.ended:
+        env.reset()
+        began = list(range(NUM_ENVS))
+        while None in ended:
+            plan(env, layout, policy, began)
+            _, taken = env_actions(env, policy.select_action())
+            _, _, terminated, truncated, _ = env.step(taken)
+            began = episodes_ended(terminated, truncated)
+            for e in began:
                 if ended[e] is None:
                     ended[e] = outcome(env, e)
-            if None not in ended:
-                break
         return ended
     finally:
         env.close()
@@ -74,14 +84,20 @@ def varied(physics, device):
         policy = make_policy(env, layout, perturb=True)
         ended: list[tuple[str, int, int] | None] = [None] * NUM_ENVS
         judged = [0] * NUM_ENVS
-        for steps, step in enumerate(rollout(env, layout, policy), start=1):
+        env.reset()
+        began = list(range(NUM_ENVS))
+        steps = 0
+        while None in ended:
+            plan(env, layout, policy, began)
+            _, taken = env_actions(env, policy.select_action())
+            _, _, terminated, truncated, _ = env.step(taken)
+            steps += 1
             if steps == 1:
-                judged = [plan.judged_from for plan in policy.plans]
-            for e in step.ended:
+                judged = [planned.judged_from for planned in policy.plans]
+            began = episodes_ended(terminated, truncated)
+            for e in began:
                 if ended[e] is None:
                     ended[e] = (outcome(env, e), steps, judged[e])
-            if None not in ended:
-                break
         return starts, ended
     finally:
         env.close()

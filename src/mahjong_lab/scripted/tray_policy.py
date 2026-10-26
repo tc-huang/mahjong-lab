@@ -825,7 +825,7 @@ class TrayPolicy:
         plan.place_rotation = rotation
         return plan
 
-    def act(self) -> Goals:
+    def select_action(self) -> Goals:
         """Every environment's servo goals for this control step; an
         environment waiting for its place holds its lift, and one being
         pushed is sent the push's."""

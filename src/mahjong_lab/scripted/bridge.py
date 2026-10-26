@@ -13,7 +13,7 @@ from isaaclab_newton.physics import NewtonCfg
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.reach_policy import ReachPolicy, policy_rng
+from mahjong_lab.scripted.reach_policy import Goals, ReachPolicy, policy_rng
 from mahjong_lab.tasks.common.mdp.events import episode_term
 
 if TYPE_CHECKING:
@@ -82,11 +82,11 @@ def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
     return lowest - faces
 
 
-def replan(
+def plan(
     env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy, env_ids: list[int]
 ) -> None:
-    """Plan the episodes the environments env_ids have just started, and
-    have the env judge each one's success from its plan's judged_from."""
+    """Plan the episodes the environments env_ids have just begun, and have
+    the env judge each one's success from its plan's judged_from."""
     if not env_ids:
         return
     episode = episode_term(env)
@@ -94,17 +94,23 @@ def replan(
     starts = joint_positions(env, env_ids)
     for row, env_id in enumerate(env_ids):
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
-        plan = policy.reset(env_id, rng, starts[row], faces[row], normals[row])
-        episode.judged_from[env_id] = plan.judged_from
+        planned = policy.reset(env_id, rng, starts[row], faces[row], normals[row])
+        episode.judged_from[env_id] = planned.judged_from
 
 
-def actions(
-    env: ManagerBasedRLEnv, policy: ReachPolicy
+def env_actions(
+    env: ManagerBasedRLEnv, goals: Goals
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """The policy's goals as the env's actions, absolute joint positions in
+    """A policy's goals as env's actions, absolute joint positions in
     SO101_JOINTS' order: those it intends, which label the step, and those
     the env is to take."""
-    goals = policy.act()
     intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
     taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
     return intended, taken
+
+
+def episodes_ended(terminated: torch.Tensor, truncated: torch.Tensor) -> list[int]:
+    """The environments whose episode a step ended, from env.step's
+    terminated and truncated; the env has reset them, so their next
+    episodes have just begun."""
+    return (terminated | truncated).cpu().nonzero().flatten().tolist()

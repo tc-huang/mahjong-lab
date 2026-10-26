@@ -78,7 +78,7 @@ def served(physics, device, tmp_path_factory):
         replan(env, layout, learner, [1])
         taken_at = None
         for step in range(STEPS):
-            vector.step(learner.act().taken)
+            vector.step(learner.select_action().taken)
             if taken_at is None and vector.taken[0] is not None:
                 taken_at = step
         diag = {k: v.copy() for k, v in vector.diag.items()}

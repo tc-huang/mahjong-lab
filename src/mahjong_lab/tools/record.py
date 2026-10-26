@@ -54,7 +54,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -80,7 +80,8 @@ from mahjong_lab.tasks.tray.variation import (
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.rollout import Step
+    from mahjong_lab.scripted.reach_policy import ReachPolicy
+    from mahjong_lab.scripted.tray_policy import TrayPolicy
     from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
     from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
@@ -399,17 +400,19 @@ def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> d
     }
 
 
-def start_rollout(
+def scripted_policy(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
-) -> tuple[Iterator[Step], Callable[[list[int]], None]]:
+) -> tuple[
+    ReachPolicy | TrayPolicy, Callable[[list[int]], None], Callable[[list[int]], None]
+]:
     """Have env's files say how they were recorded, num_tiles and physics
     among it, and make the scripted policy options asks for. Returns the
-    steps the policy takes in env, and what adds the plans of the episodes a
-    step began, by environment index, to those episodes."""
+    policy; what plans, from env's state, the episodes the environments it
+    is given, by index, have just begun; and what adds those plans to their
+    recorded episodes."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from mahjong_lab.recording import describe_files, record_plans, record_tray_plans
     from mahjong_lab.scripted import bridge, tray_bridge
-    from mahjong_lab.scripted.rollout import rollout
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
     layout = read_layout()
@@ -429,11 +432,18 @@ def start_rollout(
             options.vary,
             options.start_still_steps,
         )
-        steps = tray_bridge.rollout(env, layout, tray_policy)
-        return steps, partial(record_tray_plans, env, tray_policy)
+        return (
+            tray_policy,
+            partial(tray_bridge.plan, env, layout, tray_policy),
+            partial(record_tray_plans, env, tray_policy),
+        )
     describe_files(env, physics, options.perturb)
     reach_policy = bridge.make_policy(env, layout, options.perturb)
-    return rollout(env, layout, reach_policy), partial(record_plans, env, reach_policy)
+    return (
+        reach_policy,
+        partial(bridge.plan, env, layout, reach_policy),
+        partial(record_plans, env, reach_policy),
+    )
 
 
 @contextmanager
@@ -473,15 +483,26 @@ def record_chunk(
     """Record chunk's episodes into path with env, made from
     create_env_cfg's config for num_tiles and options; physics, the preset
     env runs on, goes into the files' description."""
+    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
+
     with recording_chunk(env, chunk.seed, path):
-        steps, add_plans = start_rollout(env, num_tiles, physics, options)
+        policy, plan, record_plans = scripted_policy(env, num_tiles, physics, options)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
         result = ChunkResult()
         start = time.perf_counter()
-        for step in steps:
-            result.planning_s += step.planning_s
-            add_plans(step.planned)
+        env.reset()
+        # Every environment begins an episode at the reset; after that, those
+        # a step ends begin their next, the env having reset them.
+        began = list(range(env.num_envs))
+        while result.succeeded < chunk.successes:
+            planning = time.perf_counter()
+            plan(began)
+            result.planning_s += time.perf_counter() - planning
+            intended, taken = env_actions(env, policy.select_action())
+            recorder.add_to_episodes("intended_actions", intended)
+            _, _, terminated, truncated, _ = env.step(taken)
+            record_plans(began)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
@@ -489,10 +510,9 @@ def record_chunk(
                     f"{result.failed} episodes failed in {path}; see "
                     f"{failed_path(path).name}"
                 )
-            if result.succeeded >= chunk.successes:
-                # The episodes the other environments are midway through
-                # are dropped with the recorder.
-                break
+            began = episodes_ended(terminated, truncated)
+        # The episodes the other environments are midway through are
+        # dropped with the recorder.
         result.stepping_s = time.perf_counter() - start - result.planning_s
     if not result.failed:
         failed_path(path).unlink(missing_ok=True)

@@ -338,7 +338,7 @@ def test_a_detouring_policy_labels_each_step_with_the_goals_it_sends(detoured):
     policy, _ = detoured
     policy.steps[0] = 0
     for _ in range(len(policy.plans[0].pick.q)):
-        goals = policy.act()
+        goals = policy.select_action()
         np.testing.assert_array_equal(goals.intended, goals.taken)
 
 

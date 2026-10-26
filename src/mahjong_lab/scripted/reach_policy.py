@@ -285,7 +285,7 @@ class ReachPolicy:
         )
         return path if within and lowest.min() >= hover[2] - FLOAT_TOLERANCE else None
 
-    def act(self) -> Goals:
+    def select_action(self) -> Goals:
         """Every environment's servo goals for this control step; after its
         moves, an environment holds the last pose, but where it is pushed."""
         n, joints = self.direction.shape
