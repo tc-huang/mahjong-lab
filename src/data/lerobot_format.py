@@ -6,8 +6,8 @@ default since LeRobot v0.5.0: the five arm joints in degrees and the gripper
 on 0 to 100 across its joint range. The simulator's zero pose need not match
 the real arm's calibrated zero, which is the middle of each joint's range.
 
-isaaclab_to_lerobot.py writes datasets with these, and mahjong_lab.lerobot_plugin
-converts between the server's radians and a policy's units with them.
+isaaclab_to_lerobot.py writes datasets with these, and mahjong_lab.lerobot_sim
+serves the tasks to a policy in them.
 scripts/real/rollout_sim_lens.py imports this in its own PEP 723
 environment, so keep its imports to what that header installs.
 """

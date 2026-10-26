@@ -155,6 +155,14 @@ options are in [`serve.py`](src/mahjong_lab/tools/serve.py)'s docstring. A
 tray model can also be evaluated on a vast.ai community host with
 `cloud/vast/eval_tray.sh` ([vast](cloud/vast/README.md#evaluating-a-tray-model-on-a-community-host)).
 
+The task is served in LeRobot's conventions, as its simulator server
+([huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888))
+serves a simulator: the joints observed and commanded in the SO-101
+datasets' units, and an ended episode frozen until the batch resets
+([`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)). Before the rollout,
+the plugin refuses a server that describes other conventions, such as one
+from before them, which took radians.
+
 Files:
 
 | File                                                                                 | Role                                                                                                                                 |
@@ -162,6 +170,7 @@ Files:
 | `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
 | `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
 | `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |
+| `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them         |
 | `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                                                           |
 | `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
 | `src/analysis/*_probe.py`                                                            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |

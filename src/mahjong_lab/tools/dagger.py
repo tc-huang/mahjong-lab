@@ -57,10 +57,9 @@ from mahjong_lab.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.tray.variation import add_variation_args, variation
 from mahjong_lab.tools.serve import (
-    ATTRS,
-    CALLS,
     REPO,
     TrayVectorEnv,
+    lerobot_sim_server,
     start_lerobot_eval,
     stop_serving_when_done,
 )
@@ -362,8 +361,6 @@ def main() -> None:
     client = start_lerobot_eval(args, task)
     stop_serving_when_done(client, serving, done)
 
-    from mahjong_lab.remote.server import EnvServer
-
     converter = Converter()
 
     def convert(path: Path) -> None:
@@ -436,18 +433,7 @@ def main() -> None:
                 settle_steps=args.settle_steps,
             )
             print(f"[dagger] {task} on {args.physics}, {args.num_envs} environments")
-            server = EnvServer(
-                served,
-                calls=CALLS,
-                attrs=ATTRS,
-                extra={
-                    "task": task,
-                    "physics": args.physics,
-                    "joint_names": served.joint_names,
-                    "joint_range": served.joint_range.tolist(),
-                    "fps": served.fps,
-                },
-            )
+            server = lerobot_sim_server(served, task, args.physics)
             serving.set()
             with contextlib.suppress(KeyboardInterrupt):
                 server.serve(args.host, args.port, once=True)

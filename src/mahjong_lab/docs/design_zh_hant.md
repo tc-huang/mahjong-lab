@@ -35,7 +35,8 @@ src/mahjong_lab/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   lerobot_plugin/                      # uv environment: LeRobot's --env.type=mahjong, a RemoteVectorEnv on serve.py
-    mahjong_env.py                     # MahjongEnv and the processors to and from the datasets' units
+    mahjong_env.py                     # MahjongEnv: checks the server's conventions before the rollout
+  lerobot_sim.py                       # both environments: LeRobot's simulator conventions, the datasets' units, frozen ended episodes
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
   remote/                              # a vector env over WebSocket, numpy and safetensors on the wire
     protocol.py                        # pure: the messages, spaces and versions both sides import
