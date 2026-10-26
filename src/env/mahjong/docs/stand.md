@@ -4,8 +4,15 @@ English | [繁體中文](stand_zh_hant.md) · [Mahjong simulation environment v1
 
 Following an instruction, pick the named tile up off the pad and stand it on
 its short side at the stand point beyond the pad's +y side (the arm's left,
-the right of `front_cam`'s frame), the glyph upright and facing the arm. The
-motion follows v0's `stand_tile`: lay it flat first, then tip it up about
+the right of `front_cam`'s frame), facing the arm, on either end: the glyph
+up or down (`StandSpec.either_end_up`, the default since 2026-10-26; the
+datasets recorded before it stood every glyph upright). The scripted policy
+takes a tile whose +x turns more than a quarter turn from the pan axis's
+bearing to it by its other end, which needs the wrist turned least
+(`StandPolicy.turned_back`): front_cam barely tells four of the twos faces'
+ends apart, and pi0.5 learned which way no glyph points
+([pi0.5 on the straight-standing episodes](../../../../experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md)).
+The motion follows v0's `stand_tile`: lay it flat first, then tip it up about
 its bottom edge nearest the arm until it leans 20° from upright, let go, and
 let it rock upright by itself. There are two versions, 7 tiles of the
 twos faces and the red dragon alone, as for the tray task; the scene is Reach's, with no tray

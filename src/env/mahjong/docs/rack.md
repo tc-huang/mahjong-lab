@@ -285,15 +285,23 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
 - **Physics engine.** On MuJoCo-Warp, a set-down tile the jaws touch sinks
   (what keeps the tray's tiles out of its pocket), which will likely affect
   placing in the groove; acceptance is to be on PhysX.
-- **Faces that look the same upside down.** The stand grasp and the judge
-  both take a tile's +y, its glyph's top, as its way up, but the white
-  dragon is the same turned 180 degrees, two dots and two bamboo differ only
-  in which end is black and which dark green, and the red dragon only in
-  where its box sits; front_cam cannot tell their ends apart, so the
-  demonstrations' wrist turn is a coin toss to the policy, and one stood
-  upside down fails. Whether the planner should take the smaller turn for
-  them and the judge accept them upside down: see
-  [pi0.5 on the straight-standing episodes](../../../../experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md).
+- **Reaching the far tiles straight off the pad.** With a tile taken by
+  either end, the stand grasp takes every target within 0.24 m of the pan
+  axis straight off the pad, but past about 0.25 m none: it grasps
+  straight down, where the tray grasp leans up to 30°. Whether the stand
+  grasp should lean too, so no episode sets the tile down to grasp it
+  again: being tried.
+
+Decided: a tile sits in the rack, and stands at the spot, on either end
+(`StandSpec.either_end_up`, the default since 2026-10-26). The white dragon
+is the same turned 180°, two dots and two bamboo differ only in which end is
+black and which dark green, and the red dragon only in where its box sits;
+front_cam cannot tell their ends apart, and pi0.5 learned which way no glyph
+points
+([pi0.5 on the straight-standing episodes](../../../../experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md)).
+The scripted policy takes a tile by the end that needs the wrist turned
+least, which made 372 of 640 Mahjong-StandRack7TwosFaces layouts stand
+straight off the pad, against 294.
 
 ## Later extensions
 
