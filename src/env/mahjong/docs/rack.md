@@ -287,10 +287,22 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   placing in the groove; acceptance is to be on PhysX.
 - **Reaching the far tiles straight off the pad.** With a tile taken by
   either end, the stand grasp takes every target within 0.24 m of the pan
-  axis straight off the pad, but past about 0.25 m none: it grasps
-  straight down, where the tray grasp leans up to 30°. Whether the stand
-  grasp should lean too, so no episode sets the tile down to grasp it
-  again: being tried.
+  axis straight off the pad, but past about 0.25 m few: it grasps straight
+  down, where the tray grasp leans up to 30°. A leaning stand grasp was
+  tried on 2026-10-26, on Newton's kinematics, for far tiles whose x lies
+  within 15° of square to the arm's plane (the arm leans its fingers only
+  in its own plane, so only there do the jaws close level): it took 17 of
+  20 off the pad, leaning 3° to 21°, the tile within 1° of square to the
+  jaws, but no episode was planned to its end. The tile then leans in the
+  hand by the grasp's lean, d. Taken with its glyph's top away from the
+  arm, it lays down flat, but the tip-up needs the fingers at 70° + d by
+  its end, past wrist_flex's reach; taken the other way round, the tip-up
+  needs 70° − d, but the lay-down cannot lean the fingers in to lay it
+  flat. Left there: far tiles take the tray grasp, set the tile down and
+  grasp it again. The attempt is kept outside version control
+  (`outputs/v1_standrack07/analysis/b2_wip.patch`); undoing the lean in
+  the air, or letting go of the tile at another lean, are what is left to
+  try.
 
 Decided: a tile sits in the rack, and stands at the spot, on either end
 (`StandSpec.either_end_up`, the default since 2026-10-26). The white dragon
