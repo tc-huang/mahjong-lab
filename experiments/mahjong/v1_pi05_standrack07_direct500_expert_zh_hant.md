@@ -162,3 +162,10 @@ SigLIP 原始輸出（`embed`）的 probe 連位置都預測不好（和猜平�
 1. **對稱的牌面**：規劃器對白板、二筒、二條、中先把牌的朝向換成腕轉較小的那個（必要時 tile_rot 繞 z 轉 180°），評分對這幾張接受倒著立（`lean_error` 取 +y 與 -y 較小者）。這樣示範由看得到的幾何決定，也有不少 B 擺法會變成 A。要算哪幾張對稱還沒定；改了之後要重錄。
 2. **讓字頭方向能看清楚再決定**：示範先把牌夾起或移到手腕鏡頭前，近距離看清字頭，再轉、再立；現在的示範一開始就轉好手腕，只能靠遠處的前鏡頭。要改規劃器、重錄。
 3. **評估按路線分開統計**：已加 `src/env/mahjong/tools/eval_routes.py`（10-26）。
+
+## 後續（10-27）
+
+- **不分上下在 PhysX 上通過驗收。** 加上 main 在 10-26 升級的 Isaac Lab v3，StandRack7TwosFaces 的 scripted policy 在 vast.ai 的 RTX 4090 上跑 16 × 8 回合，128/128；坐上牌架時傾斜只有 0° 或 -180°，有的牌倒著立。接著錄 16 回合的測試資料集，轉換和兩項檢查都通過，新的錄製路徑（`StandExpert`）錄得出來。費用 $1.25（vast 餘額 $4.04 → $2.79）。細節與錄製時的記憶體見 [`rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md) 的「PhysX 驗收與資料集」。
+- **併回 main。** `feat/mahjong-rack` 與 `feat/mahjong-rack-v3` 在 10-27 併回 main（`ff77ff1`），tag 是 `feat-mahjong-rack-2026-10-26` 與 `feat-mahjong-rack-v3-2026-10-27`。驗收做在 `005e9f2` 上；併回前又接上 main 的 14 個 commit（`be96996`），stand 與 rack 的 expert 改成自己建立 policy，這部分只在 Newton 上測過，重錄前要再驗收一次，不能用 `SKIP_ACCEPTANCE=1`。
+- **上面「下一步」的第 1、2 項不做了。** 所有牌都不分上下，不必再挑哪幾張對稱，也不必讓 policy 看清字頭方向。
+- **接下來**：用不分上下的規則重錄 1,000 回合 StandRack7TwosFaces（預估 $5 到 $7，要先儲值；主機挑 96 GB 記憶體以上），練 pi0.5，評估時用 [`eval_routes.py`](../../src/mahjong_lab/tools/eval_routes.py) 按路線分開統計。
