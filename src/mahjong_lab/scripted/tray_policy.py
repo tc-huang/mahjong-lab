@@ -82,7 +82,6 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.grasp import (
     GRIPPER_CLOSED,
     GRIPPER_OPEN,
@@ -95,7 +94,7 @@ from mahjong_lab.scripted.grasp import (
     Grasp,
     grasp,
 )
-from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics
+from mahjong_lab.scripted.kinematics import SEEDS
 from mahjong_lab.scripted.moves import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
@@ -123,9 +122,8 @@ from mahjong_lab.scripted.perturbation import (
 from mahjong_lab.scripted.planning import (
     JUMP_RAD,
     PUSH_DRAWS,
-    SPEED_FRACTION,
 )
-from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
+from mahjong_lab.scripted.policy import PlannedPolicy
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 SETTLE_S = 0.2
@@ -194,7 +192,9 @@ class TrayPlan:
         return self.at(step)
 
 
-class TrayPolicy:
+class TrayPolicy(PlannedPolicy[TrayPlan]):
+    widen = False
+
     def __init__(
         self,
         layout: Layout,
@@ -216,15 +216,11 @@ class TrayPolicy:
             raise ValueError("a policy either pushes or detours")
         if perturb and vary:
             raise ValueError("a pushing policy holds its hovers; it cannot vary")
-        self.perturb = perturb
+        super().__init__(layout, num_envs, coulomb, perturb)
         self.detours = detour
         self.vary = vary
         self.start_still_steps = start_still_steps
-        self.layout = layout
-        self.kinematics = ArmKinematics(layout, batch=SEEDS)
         self.hold: Grasp = grasp(layout, self.kinematics)
-        self.feedforward = ServoFeedforward(self.kinematics, coulomb)
-        self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
         tray = layout.tray
         self.seated_nominal = (
             np.array(tray.pose.pos)
@@ -245,14 +241,10 @@ class TrayPolicy:
         where layout.json puts it (set_tray)."""
         self.pocket_yaw = 0.0
         """The pocket's long axis, the tray's x, from the arm frame's x."""
-        self.plans: list[TrayPlan | None] = [None] * num_envs
         self.rngs: list[np.random.Generator | None] = [None] * num_envs
         """Each environment's episode's stream, the place drawing after the
         pick."""
         self.push_rngs: list[np.random.Generator | None] = [None] * num_envs
-        self.steps = np.zeros(num_envs, dtype=int)
-        self.direction = np.zeros((num_envs, len(self.kinematics.lower)))
-        self.pushed_direction = np.zeros_like(self.direction)
 
     def set_frame(self, env_index: int, turn: np.ndarray, shift: np.ndarray) -> None:
         """env_index's arm base turned by turn, (3, 3) about +z, and shifted
@@ -370,28 +362,6 @@ class TrayPolicy:
                 if path is not None:
                     return tilt, rotations[i], path
         raise RuntimeError(f"no line backs out from {np.round(bottom, 4)}")
-
-    def free(self, start: np.ndarray, goal: np.ndarray, gripper: float) -> Moves:
-        """A straight move in joint space, the gripper turning to gripper on
-        the same profile."""
-        path = np.stack([start, goal])
-        path[1, -1] = gripper
-        return Moves(
-            *min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
-        )
-
-    def straight(
-        self, path: np.ndarray, gripper: float, speed: float = APPROACH_SPEED
-    ) -> Moves:
-        """Along path, a straight line, its gripper held at gripper, no
-        joint faster than the free moves and speed on average."""
-        path = path.copy()
-        path[:, -1] = gripper
-        steps = max(
-            steps_for(path, self.peak_speed, CONTROL_HZ),
-            math.ceil(LINE_STEP * (len(path) - 1) / speed * CONTROL_HZ),
-        )
-        return Moves(*min_jerk(path, steps, CONTROL_HZ))
 
     def push_path(
         self,
@@ -575,12 +545,8 @@ class TrayPolicy:
             hover=hover,
             approach_speed=speed,
         )
-        self.plans[env_index] = plan
         self.rngs[env_index] = rng
-        self.steps[env_index] = 0
-        self.direction[env_index] = 0
-        self.pushed_direction[env_index] = 0
-        return plan
+        return self.begin(env_index, plan)
 
     def lifted(self, env_index: int) -> bool:
         """Whether env_index has lifted its tile and waits for its place."""
@@ -667,37 +633,3 @@ class TrayPolicy:
         )
         plan.place_rotation = rotation
         return plan
-
-    def select_action(self) -> np.ndarray:
-        """Every environment's servo goals for this control step, (envs,
-        joints): the demonstration's own, which label the step; an
-        environment waiting for its place holds its lift. pushed gives what
-        the servos are sent."""
-        n, joints = self.direction.shape
-        planned = np.zeros((3, n, joints))
-        for env, plan in enumerate(self.plans):
-            if plan is None:
-                raise RuntimeError(f"environment {env} has no plan")
-            planned[:, env] = plan.at(self.steps[env])
-        self.direction = held_direction(planned[1], self.direction)
-        self.steps += 1
-        q, qd, qdd = planned
-        return self.feedforward(q, qd, qdd, direction=self.direction)
-
-    def pushed(self) -> np.ndarray:
-        """The servo goals, (envs, joints), to send for the step
-        select_action has just given: a push's while one is under way.
-        When the policy perturbs, they follow the pushes' own direction of
-        motion, so they may differ from the step's goals after a push and
-        are to be asked for every step; else they are the step's goals."""
-        n, joints = self.direction.shape
-        taken = np.zeros((3, n, joints))
-        for env, plan in enumerate(self.plans):
-            if plan is None:
-                raise RuntimeError(f"environment {env} has no plan")
-            taken[:, env] = plan.pushed_at(self.steps[env] - 1)
-        q, qd, qdd = taken
-        if not self.perturb:
-            return self.feedforward(q, qd, qdd, direction=self.direction)
-        self.pushed_direction = held_direction(qd, self.pushed_direction)
-        return self.feedforward(q, qd, qdd, direction=self.pushed_direction)

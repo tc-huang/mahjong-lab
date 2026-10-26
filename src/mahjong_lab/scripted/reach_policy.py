@@ -21,8 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.feedforward import ServoFeedforward
-from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, SEEDS, ArmKinematics
+from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, SEEDS
 from mahjong_lab.scripted.perturbation import (
     PUSHES,
     Perturbation,
@@ -34,9 +33,9 @@ from mahjong_lab.scripted.planning import (
     JUMP_RAD,
     PUSH_DRAWS,
     ROLL,
-    SPEED_FRACTION,
 )
-from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
+from mahjong_lab.scripted.policy import PlannedPolicy
+from mahjong_lab.scripted.trajectory import min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 WAYPOINT_HEIGHT_M = (0.05, 0.10)
@@ -87,22 +86,14 @@ class Plan:
         return 0 if self.perturbation is None else self.perturbation.end
 
 
-class ReachPolicy:
+class ReachPolicy(PlannedPolicy[Plan]):
     def __init__(
         self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
     ):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction, as Newton has and PhysX has not. perturb: whether
         to push the arm off each hover and back."""
-        self.kinematics = ArmKinematics(layout, batch=SEEDS)
-        self.feedforward = ServoFeedforward(self.kinematics, coulomb)
-        self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
-        self.perturb = perturb
-        joints = len(self.kinematics.lower)
-        self.plans: list[Plan | None] = [None] * num_envs
-        self.steps = np.zeros(num_envs, dtype=int)
-        self.direction = np.zeros((num_envs, joints))
-        self.pushed_direction = np.zeros((num_envs, joints))
+        super().__init__(layout, num_envs, coulomb, perturb)
 
     def hovers(
         self, target: np.ndarray, rng: np.random.Generator, start: np.ndarray
@@ -176,11 +167,7 @@ class ReachPolicy:
         plan = self.plan(rng, start, face, normal, waypoint_height, hover_height)
         if self.perturb:
             plan.perturbation = self.perturbation(rng, plan, normal)
-        self.plans[env_index] = plan
-        self.steps[env_index] = 0
-        self.direction[env_index] = 0
-        self.pushed_direction[env_index] = 0
-        return plan
+        return self.begin(env_index, plan)
 
     def plan(
         self,
@@ -258,37 +245,3 @@ class ReachPolicy:
             & (path <= self.kinematics.upper + FLOAT_TOLERANCE)
         )
         return path if within and lowest.min() >= hover[2] - FLOAT_TOLERANCE else None
-
-    def select_action(self) -> np.ndarray:
-        """Every environment's servo goals for this control step, (envs,
-        joints): the demonstration's own, which label the step; after its
-        moves, an environment holds the last pose. pushed gives what the
-        servos are sent."""
-        n, joints = self.direction.shape
-        intended = np.zeros((3, n, joints))
-        for env, plan in enumerate(self.plans):
-            if plan is None:
-                raise RuntimeError(f"environment {env} has no plan")
-            intended[:, env] = plan.at(self.steps[env])
-        self.direction = held_direction(intended[1], self.direction)
-        self.steps += 1
-        q, qd, qdd = intended
-        return self.feedforward(q, qd, qdd, direction=self.direction)
-
-    def pushed(self) -> np.ndarray:
-        """The servo goals, (envs, joints), to send for the step
-        select_action has just given: a push's while one is under way.
-        When the policy perturbs, they follow the pushes' own direction of
-        motion, so they may differ from the step's goals after a push and
-        are to be asked for every step; else they are the step's goals."""
-        n, joints = self.direction.shape
-        taken = np.zeros((3, n, joints))
-        for env, plan in enumerate(self.plans):
-            if plan is None:
-                raise RuntimeError(f"environment {env} has no plan")
-            taken[:, env] = plan.pushed_at(self.steps[env] - 1)
-        q, qd, qdd = taken
-        if not self.perturb:
-            return self.feedforward(q, qd, qdd, direction=self.direction)
-        self.pushed_direction = held_direction(qd, self.pushed_direction)
-        return self.feedforward(q, qd, qdd, direction=self.pushed_direction)

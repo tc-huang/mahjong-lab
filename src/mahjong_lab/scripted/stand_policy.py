@@ -94,7 +94,6 @@ from scipy.spatial.transform import Rotation
 
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import Layout, Vec2
-from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.grasp import (
     GRIPPER_CLOSED,
     GRIPPER_OPEN,
@@ -123,8 +122,8 @@ from mahjong_lab.scripted.moves import (
     distinct,
     hold,
 )
-from mahjong_lab.scripted.planning import SPEED_FRACTION
-from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
+from mahjong_lab.scripted.policy import ScriptedPolicy
+from mahjong_lab.scripted.trajectory import held_direction, min_jerk
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 GRASP_ALONG = 0.007
@@ -335,7 +334,7 @@ def turn_between(a: float, b: float) -> float:
     return math.remainder(b - a, 2 * math.pi)
 
 
-class StandPolicy:
+class StandPolicy(ScriptedPolicy):
     def __init__(
         self,
         layout: Layout,
@@ -362,12 +361,10 @@ class StandPolicy:
         self.detours = detour
         self.vary = vary
         self.start_still_steps = start_still_steps
-        self.layout = layout
-        self.kinematics = k = ArmKinematics(layout, batch=SEEDS)
+        super().__init__(layout, num_envs, coulomb)
+        k = self.kinematics
         self.held = held_center(layout, k)
         self.tray_point = grasp(layout, k).point
-        self.feedforward = ServoFeedforward(k, coulomb)
-        self.peak_speed = SPEED_FRACTION * layout.arm_servo.max_velocity
         arm_z = layout.arm.pos[2]
         self.spot = k.pan + np.array(spot_from_pan)
         self.floor = layout.table_top_z - arm_z
@@ -382,7 +379,6 @@ class StandPolicy:
         self.board_clear = BoardClear(layout, k)
         self.episodes: list[Generator[Moves, State, None] | None] = [None] * num_envs
         self.moves: list[Moves | None] = [None] * num_envs
-        self.steps = np.zeros(num_envs, dtype=int)
         self.failures: list[str | None] = [None] * num_envs
         """Why each environment's episode stopped short, None while it has
         not."""
@@ -391,7 +387,6 @@ class StandPolicy:
         self.flipped = np.zeros(num_envs, dtype=bool)
         """Whether each environment's episode takes its tile as turned half
         a turn about its face's normal, its glyph's top for its bottom."""
-        self.direction = np.zeros((num_envs, len(REST)))
         self.picks: list[Pick | None] = [None] * num_envs
         """How each environment's episode's first pick off the pad goes,
         once planned."""
@@ -1090,29 +1085,6 @@ class StandPolicy:
                 return None
             path.append(nxt[0])
         return np.array(path)
-
-    def free(self, start: np.ndarray, goal: np.ndarray, gripper: float) -> Moves:
-        """A straight move in joint space, the gripper turning to gripper on
-        the same profile; as the tray policy's."""
-        path = np.stack([start, goal]).astype(float)
-        path[1, -1] = gripper
-        return Moves(
-            *min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
-        )
-
-    def straight(
-        self, path: np.ndarray, gripper: float, speed: float = APPROACH_SPEED
-    ) -> Moves:
-        """Along path, a straight line, its gripper held at gripper, no
-        joint faster than the free moves and speed on average; as the tray
-        policy's."""
-        path = path.astype(float)
-        path[:, -1] = gripper
-        steps = max(
-            steps_for(path, self.peak_speed, CONTROL_HZ),
-            math.ceil(LINE_STEP * (len(path) - 1) / speed * CONTROL_HZ),
-        )
-        return Moves(*min_jerk(path, steps, CONTROL_HZ))
 
     def timed(self, path: np.ndarray, seconds: float) -> Moves:
         """Along path over seconds, on a minimum-jerk profile."""

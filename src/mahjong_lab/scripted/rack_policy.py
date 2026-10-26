@@ -87,7 +87,7 @@ from mahjong_lab.scripted.stand_policy import (
     segment,
     yaw_of,
 )
-from mahjong_lab.scripted.trajectory import min_jerk, steps_for
+from mahjong_lab.scripted.trajectory import min_jerk
 from mahjong_lab.tasks.reach.spec import CONTROL_HZ
 
 GRIP_DEPTH = 0.007
@@ -509,15 +509,3 @@ class RackPolicy(StandPolicy):
                 ("home", home),
             ]
         )
-
-    def straight(
-        self, path: np.ndarray, gripper: float, speed: float = APPROACH_SPEED
-    ) -> Moves:
-        """StandPolicy's straight move, at speed on average."""
-        path = path.astype(float)
-        path[:, -1] = gripper
-        steps = max(
-            steps_for(path, self.peak_speed, CONTROL_HZ),
-            math.ceil(LINE_STEP * (len(path) - 1) / speed * CONTROL_HZ),
-        )
-        return Moves(*min_jerk(path, steps, CONTROL_HZ))

@@ -16,13 +16,14 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 import torch
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import env_action
+from mahjong_lab.scripted.policy import PlannedPolicy
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -59,21 +60,11 @@ class Expert[P](ABC):
         be empty."""
 
 
-class PlanningPolicy(Protocol):
-    """What a PlannedExpert asks of its policy."""
-
-    perturb: bool
-
-    def select_action(self) -> np.ndarray: ...
-
-    def pushed(self) -> np.ndarray: ...
-
-
 class PlannedExpert[P](Expert[P]):
     """An expert whose policy plans each episode as a timetable as it
     begins, and, made to perturb, pushes the arm off its hovers."""
 
-    policy: PlanningPolicy
+    policy: PlannedPolicy[Any]
 
     def select_action(self) -> torch.Tensor:
         """The policy's goals for this control step, the demonstration's
