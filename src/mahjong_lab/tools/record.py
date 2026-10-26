@@ -401,24 +401,14 @@ def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> d
     }
 
 
-def scripted_policy(
+def describe_chunk_files(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
-) -> tuple[
-    ReachPolicy | TrayPolicy,
-    Callable[[list[int]], dict[int, Any]],
-    Callable[[dict[int, Any]], None],
-]:
-    """Have env's files say how they were recorded, num_tiles and physics
-    among it, and make the scripted policy options asks for. Returns the
-    policy; what plans, from env's state, the episodes the environments it
-    is given, by index, have just begun, returning the plans by
-    environment; and what adds such plans to their recorded episodes."""
-    # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.recording import describe_files, record_plans, record_tray_plans
-    from mahjong_lab.scripted import bridge, tray_bridge
+) -> None:
+    """Have env's files say how they were recorded: num_tiles, physics and
+    options among it, and the seed env's episodes draw from."""
+    from mahjong_lab.recording import describe_files
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
-    layout = read_layout()
     if options.task == "tray":
         describe_files(
             env,
@@ -427,6 +417,27 @@ def scripted_policy(
             tray_instruction,
             tray_file_args(num_tiles, env.cfg, options),
         )
+    else:
+        describe_files(env, physics, options.perturb)
+
+
+def scripted_policy(
+    env: ManagerBasedRLEnv, options: RecordOptions
+) -> tuple[
+    ReachPolicy | TrayPolicy,
+    Callable[[list[int]], dict[int, Any]],
+    Callable[[dict[int, Any]], None],
+]:
+    """Make the scripted policy options asks for. Returns the policy; what
+    plans, from env's state, the episodes the environments it is given, by
+    index, have just begun, returning the plans by environment; and what
+    adds such plans to their recorded episodes."""
+    # The policy's Newton imports pxr, which must wait for the session's Kit.
+    from mahjong_lab.recording import record_plans, record_tray_plans
+    from mahjong_lab.scripted import bridge, tray_bridge
+
+    layout = read_layout()
+    if options.task == "tray":
         tray_policy = tray_bridge.make_policy(
             env,
             layout,
@@ -440,7 +451,6 @@ def scripted_policy(
             partial(tray_bridge.plan, env, layout, tray_policy),
             partial(record_tray_plans, env),
         )
-    describe_files(env, physics, options.perturb)
     reach_policy = bridge.make_policy(env, layout, options.perturb)
     return (
         reach_policy,
@@ -450,9 +460,17 @@ def scripted_policy(
 
 
 @contextmanager
-def recording_chunk(env: ManagerBasedRLEnv, seed: int, path: Path) -> Generator[None]:
+def recording_chunk(
+    env: ManagerBasedRLEnv,
+    seed: int,
+    path: Path,
+    num_tiles: int,
+    physics: str,
+    options: RecordOptions = DEFAULT_OPTIONS,
+) -> Generator[None]:
     """Have env record into path, drawing its episodes from seed as a new env
-    seeded with it would, until the block ends."""
+    seeded with it would, until the block ends; the file says how, as
+    describe_chunk_files has it."""
     from isaaclab.managers import RecorderManager
 
     from mahjong_lab.recording import recorder_cfg
@@ -460,6 +478,9 @@ def recording_chunk(env: ManagerBasedRLEnv, seed: int, path: Path) -> Generator[
 
     env.cfg.seed = env.seed(seed)
     episode_term(env).reseed(seed)
+    # After the reseed, whose seed the description names, and before the
+    # first episode is exported, which writes the description.
+    describe_chunk_files(env, num_tiles, physics, options)
     env.recorder_manager = RecorderManager(recorder_cfg(path), env)
     try:
         yield
@@ -488,8 +509,8 @@ def record_chunk(
     env runs on, goes into the files' description."""
     from mahjong_lab.scripted.bridge import env_actions, episodes_ended
 
-    with recording_chunk(env, chunk.seed, path):
-        policy, plan, record_plans = scripted_policy(env, num_tiles, physics, options)
+    with recording_chunk(env, chunk.seed, path, num_tiles, physics, options):
+        policy, plan, record_plans = scripted_policy(env, options)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
         result = ChunkResult()
