@@ -14,6 +14,8 @@
 # over ssh, and once ~/DONE is there copies outputs/eval/NAME home,
 # retrying, checks the file count, then destroys the instance.
 # vast_train.py's watchdog destroys it after MAX_HOURS whatever happens.
+# Exits 0 once the results are home, an EARLY_STOP's included, whether or
+# not vast.ai still lists the instance; 1 if the run or the copy failed.
 #
 # Required: REPO, REV, NAME (the output directory's name under outputs/eval),
 # and OFFER (an offer id) or MACHINE (a machine id, whose offer id is read
@@ -118,6 +120,7 @@ rsh() {
 gone() { vt status 2>&1 | grep -qE "^[0-9]+ None|not found|Traceback"; }
 
 last=""
+stopped_early=""
 while true; do
   if rsh 'grep -a "\[serve\] {\|\[vast\]\|\[eval\]\|\[regrasp\]\|\[dagger\]" ~/train.log' >"$LOG.tmp" 2>/dev/null; then
     mv "$LOG.tmp" "$LOG"
@@ -137,6 +140,7 @@ EOF
         say "at most $most successes after $ended episodes: stopping the evaluation"
         rsh 'pkill -f env.mahjong.tools.serve'
         EARLY_STOP=""
+        stopped_early="$ended episodes, $wins successes"
       fi
     fi
   elif gone; then
@@ -173,8 +177,10 @@ if [ -z "$fetched" ]; then
 fi
 if [ -f "$R/outputs/eval/$NAME/eval_info.json" ]; then
   python3 -c "import json;o=json.load(open('$R/outputs/eval/$NAME/eval_info.json'))['overall'];print('$(date +%H:%M:%S) [result] success', o['pc_success'], '% of', o['n_episodes'])"
+elif [ -n "$stopped_early" ]; then
+  say "[result] stopped early by EARLY_STOP after $stopped_early; the episodes are home"
 else
-  say "[result] stopped early or failed; what there was is home"
+  say "[result] the run ended without eval_info.json; what there was is home"
 fi
 if [ -n "$KEEP" ]; then
   say "instance kept (KEEP=1): vast_train.py --state $STATE status | destroy"
@@ -187,3 +193,4 @@ for _ in 1 2 3 4 5 6; do
   gone && { say "instance destroyed"; exit 0; }
 done
 say "instance still listed: vast_train.py --state $STATE status"
+exit 0
