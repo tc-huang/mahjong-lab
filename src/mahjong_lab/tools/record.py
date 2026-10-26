@@ -30,8 +30,9 @@ appends it to the dataset at <root>/<dataset> with
 src/data/isaaclab_to_lerobot.py, as LeRobot does not install into Isaac
 Lab's environment, while the next chunk records; the file is deleted once
 converted. The disk thus holds one chunk being recorded and one being
-converted: a tray chunk of 50 episodes is about 22 GB. Without --root, the
-files are kept and nothing is converted.
+converted: a tray chunk of 50 episodes is about 22 GB. A run that fails
+still waits for the chunk being converted, which is then in the dataset and
+off the disk. Without --root, the files are kept and nothing is converted.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
@@ -52,14 +53,14 @@ import math
 import os
 import shutil
 import subprocess
-import threading
 import time
 from collections.abc import Callable, Generator
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import torch
 
@@ -522,55 +523,82 @@ def record_chunk(
 # Conversion, in the background.
 
 
-class Conversion:
-    """Appending the successful episodes of the HDF5 file at path to the
+def conversion_command(
+    path: Path,
+    dataset_dir: Path,
+    repo_id: str,
+    max_episodes: int,
+    skip_frames: int,
+    include_failed: bool = False,
+) -> list[str]:
+    """What appends the successful episodes of the HDF5 file at path to the
     LeRobot dataset at dataset_dir, as repo_id, in the repository's uv
-    environment, in the background, then deleting the file. max_episodes
-    caps the dataset's episodes, not the file's, 0 for no cap; skip_frames
-    frames are dropped at each episode's start; include_failed converts the
-    failed episodes too."""
+    environment. max_episodes caps the dataset's episodes, not the file's,
+    0 for no cap; skip_frames frames are dropped at each episode's start;
+    include_failed converts the failed episodes too."""
+    # fmt: off
+    return [
+        UV, "run", "--frozen", "--no-dev", "python",
+        "-m", "data.isaaclab_to_lerobot", str(path),
+        "--repo-id", repo_id, "--root", str(dataset_dir),
+        "--max-episodes", str(max_episodes),
+        "--skip-frames", str(skip_frames),
+        *(["--include-failed"] if include_failed else []),
+    ]
+    # fmt: on
 
-    def __init__(
-        self,
-        path: Path,
-        dataset_dir: Path,
-        repo_id: str,
-        max_episodes: int,
-        skip_frames: int,
-        include_failed: bool = False,
-    ):
-        self.path = path
-        # fmt: off
-        self.process = subprocess.Popen(
-            [
-                UV, "run", "--frozen", "--no-dev", "python",
-                "-m", "data.isaaclab_to_lerobot", str(path),
-                "--repo-id", repo_id, "--root", str(dataset_dir),
-                "--max-episodes", str(max_episodes),
-                "--skip-frames", str(skip_frames),
-                *(["--include-failed"] if include_failed else []),
-            ],
-            cwd=REPO,
-            env={**os.environ, "PYTHONPATH": str(REPO / "src")},
-        )
-        # fmt: on
-        # Deletes the file as soon as the conversion succeeds, rather than
-        # when someone waits for it, to free the disk sooner.
-        self.deleting = threading.Thread(target=self._delete)
-        self.deleting.start()
 
-    def _delete(self) -> None:
-        if self.process.wait() == 0:
-            self.path.unlink()
+def convert(command: list[str], path: Path) -> None:
+    """Run command, the conversion of the file at path, in REPO, then delete
+    the file: as soon as it succeeds, rather than when someone waits for it,
+    to free the disk sooner."""
+    subprocess.run(
+        command,
+        cwd=REPO,
+        env={**os.environ, "PYTHONPATH": str(REPO / "src")},
+        check=True,
+    )
+    path.unlink()
+
+
+class Converter:
+    """Runs conversions, conversion_command's or another, in the
+    background, one at a time: the disk holds the file being converted and
+    the one being written, no more. Leaving its block waits for the
+    conversion still running, on an error too: Kit's shutdown ends the
+    process, which would leave the conversion running on its own, writing
+    the dataset, and its file on the disk once converted."""
+
+    def __init__(self) -> None:
+        self._executor = ThreadPoolExecutor(max_workers=1)
+        self._running: Future[None] | None = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, error_type, error, traceback) -> None:
+        try:
+            if error_type is None:
+                self.wait()
+        finally:
+            # Waits for the conversion; with an error already on its way, the
+            # conversion's own goes no further than its output.
+            self._executor.shutdown()
+
+    def submit(self, command: list[str], path: Path) -> float:
+        """Wait for the conversion running, then convert the file at path
+        with command and delete it; returns how long it waited [s]."""
+        waited_s = self.wait()
+        self._running = self._executor.submit(convert, command, path)
+        return waited_s
 
     def wait(self) -> float:
-        """Wait for it to finish; returns how long it waited [s]."""
+        """Wait for the conversion running, if any, raising what it raised;
+        returns how long it waited [s]."""
         start = time.perf_counter()
-        self.deleting.join()
-        if self.process.returncode:
-            raise subprocess.CalledProcessError(
-                self.process.returncode, self.process.args
-            )
+        running, self._running = self._running, None
+        if running is not None:
+            running.result()
         return time.perf_counter() - start
 
 
@@ -616,33 +644,33 @@ def record_chunks(
         )
     )
     print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
-    conversion: Conversion | None = None
-    try:
-        for chunk in todo:
-            path = chunk_path(args.out.resolve(), name, chunk)
-            recorded = record_chunk(
-                env, args.num_tiles, chunk, path, args.physics, options
-            )
-            size_gb = path.stat().st_size / 1e9
-            # One conversion at a time: the disk holds the file being
-            # recorded and the one being converted, no more.
-            waiting_s = conversion.wait() if conversion else 0.0
-            if dataset_dir is not None:
-                repo_id = f"local/{dataset_dir.parent.name}_{name}"
-                conversion = Conversion(
-                    path, dataset_dir, repo_id, args.episodes, args.skip_frames
+    with Converter() as converter:
+        try:
+            for chunk in todo:
+                path = chunk_path(args.out.resolve(), name, chunk)
+                recorded = record_chunk(
+                    env, args.num_tiles, chunk, path, args.physics, options
                 )
-            print(
-                f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
-                f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
-                f"stepping {recorded.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
-                flush=True,
-            )
-    finally:
-        env.close()
-    if conversion is not None:
-        conversion.wait()
+                size_gb = path.stat().st_size / 1e9
+                waiting_s = 0.0
+                if dataset_dir is not None:
+                    repo_id = f"local/{dataset_dir.parent.name}_{name}"
+                    waiting_s = converter.submit(
+                        conversion_command(
+                            path, dataset_dir, repo_id, args.episodes, args.skip_frames
+                        ),
+                        path,
+                    )
+                print(
+                    f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+                    f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
+                    f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
+                    f"stepping {recorded.stepping_s:.0f} s, "
+                    f"waiting {waiting_s:.0f} s",
+                    flush=True,
+                )
+        finally:
+            env.close()
 
 
 def main() -> None:

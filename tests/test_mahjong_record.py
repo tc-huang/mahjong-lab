@@ -1,7 +1,8 @@
 """Run in Isaac Lab's environment, which mahjong_lab.tools.record imports:
 which chunks a dataset still needs, that a recorded chunk's file is closed
-for the conversion, and that chunks recorded one after another in one env
-are those an env of their own records, on pytest's --physics and --device."""
+for the conversion, that chunks recorded one after another in one env are
+those an env of their own records, on pytest's --physics and --device, and
+how the converter runs conversions, here commands standing in for them."""
 
 import hashlib
 import subprocess
@@ -11,7 +12,17 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from mahjong_lab.tools.record import Chunk, chunks_left, create_env_cfg, record_chunk
+from mahjong_lab.tools.record import (
+    Chunk,
+    Converter,
+    chunks_left,
+    create_env_cfg,
+    record_chunk,
+)
+
+SUCCEEDS = [sys.executable, "-c", "pass"]
+FAILS = [sys.executable, "-c", "raise SystemExit(1)"]
+TAKES_A_SECOND = [sys.executable, "-c", "import time; time.sleep(1)"]
 
 
 @pytest.fixture
@@ -89,3 +100,50 @@ def test_skips_a_chunk_cut_short_rather_than_record_its_seed_again():
 
 def test_a_full_dataset_needs_none():
     assert chunks_left(250, 250, 100, first_seed=0) == []
+
+
+def recorded_file(tmp_path, name: str = "seed0.hdf5"):
+    path = tmp_path / name
+    path.touch()
+    return path
+
+
+def test_a_converted_file_is_deleted(tmp_path):
+    path = recorded_file(tmp_path)
+    with Converter() as converter:
+        converter.submit(SUCCEEDS, path)
+
+    assert not path.exists()
+
+
+def test_a_failed_conversion_raises_and_keeps_its_file(tmp_path):
+    path = recorded_file(tmp_path)
+    with pytest.raises(subprocess.CalledProcessError), Converter() as converter:
+        converter.submit(FAILS, path)
+
+    assert path.exists()
+
+
+def test_converts_one_file_at_a_time(tmp_path):
+    """The disk holds the file being converted and the one being written."""
+    first, second = (
+        recorded_file(tmp_path, "seed0.hdf5"),
+        recorded_file(tmp_path, "seed1.hdf5"),
+    )
+    with Converter() as converter:
+        converter.submit(TAKES_A_SECOND, first)
+        waited_s = converter.submit(SUCCEEDS, second)
+
+        assert not first.exists()
+        assert waited_s > 0.5
+
+
+def test_an_error_waits_for_the_conversion_running(tmp_path):
+    """Kit's shutdown, which the error goes on to, ends the process: the
+    conversion must be done before, its file deleted."""
+    path = recorded_file(tmp_path)
+    with pytest.raises(RuntimeError, match="recording"), Converter() as converter:
+        converter.submit(TAKES_A_SECOND, path)
+        raise RuntimeError("recording failed")
+
+    assert not path.exists()

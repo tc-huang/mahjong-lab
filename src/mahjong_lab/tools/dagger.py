@@ -344,7 +344,7 @@ def main() -> None:
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
-    from mahjong_lab.tools.record import Conversion
+    from mahjong_lab.tools.record import Converter, conversion_command
 
     args.faces = args.faces or TRAY_TASKS[0][1]
     tray = [n for n, f in TRAY_TASKS if f == args.faces]
@@ -364,30 +364,29 @@ def main() -> None:
 
     from mahjong_lab.remote.server import EnvServer
 
-    conversions: list[Conversion] = []
+    converter = Converter()
 
     def convert(path: Path) -> None:
         print(f"[dagger] filled {path}")
         if args.root is None:
             return
-        if conversions:
-            conversions[-1].wait()
         root = args.root.resolve()
         # A takeover starts mid-episode, with nothing of a reset's left on
         # screen; a recorded episode starts at the reset.
         skip = RECORD_SKIP if args.record_policy and not args.settle_steps else 0
-        conversions.append(
-            Conversion(
-                path,
-                root,
-                f"local/{root.name}",
-                0,
-                skip,
-                include_failed=args.record_policy,
-            )
+        command = conversion_command(
+            path,
+            root,
+            f"local/{root.name}",
+            0,
+            skip,
+            include_failed=args.record_policy,
         )
+        converter.submit(command, path)
 
-    with session(args.physics, args.device):
+    # The converter's block ends first, waiting for its conversion before
+    # Kit's shutdown ends the process.
+    with session(args.physics, args.device), converter:
         from isaaclab.envs import ManagerBasedRLEnv
 
         cfg = task_cfg(
@@ -461,8 +460,7 @@ def main() -> None:
             (args.eval_output_dir / "dagger_summary.json").write_text(
                 json.dumps(summary, indent=2)
             )
-            for conversion in conversions[-1:]:
-                conversion.wait()
+            converter.wait()
             code = client.wait()
             print(f"[dagger] lerobot-eval exited with {code}: {args.eval_output_dir}")
             if code:
