@@ -18,7 +18,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_grasp, read_layout, read_reach
-from mahjong_lab.recording import describe_files, record_tray_plans, recorder_cfg
+from mahjong_lab.recording import describe_files, recorder_cfg, tray_plan_fields
 from mahjong_lab.runtime import task_cfg
 from mahjong_lab.scripted.grasp import TILTS
 from mahjong_lab.tasks.common.sampling import episode_rng
@@ -60,7 +60,10 @@ def recorded(physics, device, tmp_path_factory):
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_tray_plans(env, picks)
+            if picks:
+                recorder.add_to_episodes(
+                    "plan", tray_plan_fields(env, picks), list(picks)
+                )
             began = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()

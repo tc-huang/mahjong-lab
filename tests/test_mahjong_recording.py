@@ -14,7 +14,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.recording import describe_files, record_plans, recorder_cfg
+from mahjong_lab.recording import describe_files, plan_fields, recorder_cfg
 from mahjong_lab.runtime import reach_cfg
 from mahjong_lab.scripted.bridge import env_actions, episodes_ended, make_policy, plan
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
@@ -47,7 +47,8 @@ def recorded(physics, device, tmp_path_factory):
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_plans(env, planned)
+            if planned:
+                recorder.add_to_episodes("plan", plan_fields(planned), list(planned))
             began = episodes_ended(terminated, truncated)
     finally:
         env.close()

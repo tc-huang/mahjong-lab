@@ -143,30 +143,25 @@ def describe_files(
     env.cfg.get_ep_meta = lambda: args
 
 
-def record_plans(env: ManagerBasedRLEnv, plans: dict[int, Plan]) -> None:
-    """Add plans, by environment, those of episodes that have just started,
-    as bridge.plan returns them, to their episodes."""
-    if not plans:
-        return
-    env_ids = list(plans)
+def plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
+    """What to record of plans, by environment, those of episodes that have
+    just started, as bridge.plan returns them: each field one row per plan,
+    in plans' order. plans must not be empty."""
     heights = torch.tensor(
         [[p.waypoint_height, p.hover_height] for p in plans.values()]
     )
-    env.recorder_manager.add_to_episodes(
-        "plan",
-        {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]},
-        env_ids,
-    )
+    return {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]}
 
 
-def record_tray_plans(env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]) -> None:
-    """Add picks, by environment, those of episodes that have just started,
-    as tray_bridge.plan returns them, to their episodes: how far the tray
-    policy leans the fingers to grasp, how far off the hover the approach
-    goes, zeros for none, the grasp, hover and speed it drew, and where the
-    arm's base and the tray stand."""
-    if not picks:
-        return
+def tray_plan_fields(
+    env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]
+) -> dict[str, torch.Tensor]:
+    """What to record of picks, by environment, those of episodes that have
+    just started, as tray_bridge.plan returns them, each field one row per
+    pick, in picks' order: how far the tray policy leans the fingers to
+    grasp, how far off the hover the approach goes, zeros for none, the
+    grasp, hover and speed it drew, and where the arm's base, front_cam and
+    the tray stand, front_cam's as env drew it. picks must not be empty."""
     env_ids = list(picks)
     plans = [pick.plan for pick in picks.values()]
     tilts = torch.tensor([[p.grasp_tilt] for p in plans])
@@ -192,23 +187,19 @@ def record_tray_plans(env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]) -> 
     tray_yaws = torch.tensor(
         [[pick.tray_yaw] for pick in picks.values()], dtype=torch.float32
     )
-    env.recorder_manager.add_to_episodes(
-        "plan",
-        {
-            "grasp_tilt": tilts,
-            "pick_detour": detours,
-            "grasp_x": drawn[:, :1],
-            "hover": drawn[:, 1:2],
-            "approach_speed": drawn[:, 2:],
-            "arm_shift": shifts,
-            "arm_yaw": yaws,
-            "cam_shift": cam_shift,
-            "cam_turn": cam_turn,
-            "tray_shift": tray_shifts,
-            "tray_yaw": tray_yaws,
-        },
-        env_ids,
-    )
+    return {
+        "grasp_tilt": tilts,
+        "pick_detour": detours,
+        "grasp_x": drawn[:, :1],
+        "hover": drawn[:, 1:2],
+        "approach_speed": drawn[:, 2:],
+        "arm_shift": shifts,
+        "arm_yaw": yaws,
+        "cam_shift": cam_shift,
+        "cam_turn": cam_turn,
+        "tray_shift": tray_shifts,
+        "tray_yaw": tray_yaws,
+    }
 
 
 def front_cam_draws(

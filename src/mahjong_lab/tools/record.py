@@ -426,14 +426,14 @@ def scripted_policy(
 ) -> tuple[
     ReachPolicy | TrayPolicy,
     Callable[[list[int]], dict[int, Any]],
-    Callable[[dict[int, Any]], None],
+    Callable[[dict[int, Any]], dict[str, torch.Tensor]],
 ]:
     """Make the scripted policy options asks for. Returns the policy; what
     plans, from env's state, the episodes the environments it is given, by
     index, have just begun, returning the plans by environment; and what
-    adds such plans to their recorded episodes."""
+    of such plans their recorded episodes take, field by field."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.recording import record_plans, record_tray_plans
+    from mahjong_lab.recording import plan_fields, tray_plan_fields
     from mahjong_lab.scripted import bridge, tray_bridge
 
     layout = read_layout()
@@ -449,13 +449,13 @@ def scripted_policy(
         return (
             tray_policy,
             partial(tray_bridge.plan, env, layout, tray_policy),
-            partial(record_tray_plans, env),
+            partial(tray_plan_fields, env),
         )
     reach_policy = bridge.make_policy(env, layout, options.perturb)
     return (
         reach_policy,
         partial(bridge.plan, env, layout, reach_policy),
-        partial(record_plans, env),
+        plan_fields,
     )
 
 
@@ -510,7 +510,7 @@ def record_chunk(
     from mahjong_lab.scripted.bridge import env_actions, episodes_ended
 
     with recording_chunk(env, chunk.seed, path, num_tiles, physics, options):
-        policy, plan, record_plans = scripted_policy(env, options)
+        policy, plan, plan_fields = scripted_policy(env, options)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
         result = ChunkResult()
@@ -526,7 +526,8 @@ def record_chunk(
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_plans(planned)
+            if planned:
+                recorder.add_to_episodes("plan", plan_fields(planned), list(planned))
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
