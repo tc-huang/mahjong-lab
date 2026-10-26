@@ -25,7 +25,10 @@ everything but starts nothing, for what has to reach the instance first;
 it is created: the account's key alone was refused. Once ssh answers, a new
 instance's downloads are timed (download_mbps) and it is destroyed under
 --min-down-mbps: an offer's listed bandwidth was no guide, one host fetching
-setup's packages at 1 MB/s. A watchdog started with
+setup's packages at 1 MB/s. One whose container runs SSH_MINUTES with ssh
+refused, or that shows no status for STATUS_MINUTES, is destroyed too, and
+an offer costing more over --max-hours than the account's credit is not
+rented. A watchdog started with
 the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed); an offer whose host's
@@ -89,6 +92,21 @@ takes 91.7 GB."""
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
+SSH_MINUTES = 8
+"""A new instance whose container has run this long with ssh refused is
+destroyed: on 2026-10-23 the hosts that answered did within a minute of
+running, and three that had not after 5 minutes never did, in 12 to 20.
+Eight leaves slower hosts some room for 3 minutes more of rent."""
+STATUS_MINUTES = 10
+"""A new instance with no status at all this long is destroyed: hosts that
+started showed loading or running within a minute; one showed nothing for
+20 minutes and never started."""
+RATE_LIMIT_TRIES = 6
+"""Tries of an API call answered 429, each after its retry_after."""
+ERROR_MINUTES = 3
+"""A new instance whose status message reports an error this long is
+destroyed: one host repeated "docker_build() error writing dockerfile" for
+16 minutes."""
 MIN_DOWN_MBPS = 20.0
 """[MB/s] Setup fetches about 15 GB, Isaac Sim's and PyTorch's wheels and
 pi0.5's checkpoint: some 13 minutes at this, where good hosts did 80 to 90."""
@@ -124,13 +142,24 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
             "Content-Type": "application/json",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        raise SystemExit(
-            f"{method} {path}: {e.code} {e.read().decode(errors='replace')[:500]}"
-        ) from e
+    # Two launches polling at once ran past vast.ai's rate limit, and a
+    # launch that exited on it left its new instance billing with nothing
+    # watching it: wait out a 429 instead.
+    for attempt in range(RATE_LIMIT_TRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            text = e.read().decode(errors="replace")
+            if e.code == 429 and attempt < RATE_LIMIT_TRIES - 1:
+                try:
+                    wait = float(json.loads(text).get("retry_after", 10))
+                except ValueError:
+                    wait = 10.0
+                time.sleep(wait + attempt * 5)
+                continue
+            raise SystemExit(f"{method} {path}: {e.code} {text[:500]}") from e
+    raise AssertionError("unreachable")
 
 
 def driver_floor(task_path: Path, given: str | None) -> tuple[int, int]:
@@ -191,6 +220,11 @@ def offers(
         if driver_ok(o.get("driver_version"), driver)
         and (not min_listed_hours or (o.get("end_date") or 0) >= until)
     ]
+
+
+def hourly(o: dict, disk: int = DISK_GB) -> float:
+    """The offer's price an hour [$], its disk's included."""
+    return o["dph_total"] + disk * o.get("storage_cost", 0) / 730
 
 
 def describe(o: dict, disk: int = DISK_GB) -> str:
@@ -483,6 +517,22 @@ def download_mbps(state: dict, seconds: int = 8) -> float | None:
     return min(speeds) / 1e6
 
 
+def cpu_quota(state: dict) -> tuple[int, float | None] | None:
+    """The cores the instance's container sees, and the cores its cgroup's
+    quota allows, None without a quota; None if they cannot be read."""
+    script = (
+        "nproc; cat /sys/fs/cgroup/cpu.max 2>/dev/null || "
+        "echo $(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us) "
+        "$(cat /sys/fs/cgroup/cpu/cpu.cfs_period_us)"
+    )
+    words = ssh(state, script, check=False).stdout.decode().split()
+    try:
+        seen, quota, period = int(words[0]), words[1], int(words[2])
+        return seen, None if quota in ("max", "-1") else int(quota) / period
+    except (IndexError, ValueError):
+        return None
+
+
 def bring_up(
     state: dict,
     files: dict[str, str],
@@ -498,6 +548,7 @@ def bring_up(
     gets BOOT_MINUTES from now and is never destroyed here, as it may hold
     what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
+    running_since = error_since = None
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
@@ -510,8 +561,27 @@ def bring_up(
             save(state)
             if ssh(state, "true", check=False).returncode == 0:
                 break
+            running_since = running_since or time.time()
+        if "error" in (info.get("status_msg") or "").lower():
+            error_since = error_since or time.time()
+        else:
+            error_since = None
+        if not resume:
+            if error_since and time.time() - error_since > ERROR_MINUTES * 60:
+                destroy(state)
+                sys.exit(f"an error status for {ERROR_MINUTES} minutes; destroyed")
+            if running_since and time.time() - running_since > SSH_MINUTES * 60:
+                destroy(state)
+                sys.exit(f"ssh refused {SSH_MINUTES} minutes after running; destroyed")
+            if (
+                not status
+                and not info.get("status_msg")
+                and time.time() - state["created"] > STATUS_MINUTES * 60
+            ):
+                destroy(state)
+                sys.exit(f"no status after {STATUS_MINUTES} minutes; destroyed")
         print(
-            f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:80]}"
+            f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:300]}"
         )
         time.sleep(20)
     else:
@@ -531,16 +601,37 @@ def bring_up(
             sys.exit(f"downloads at {mbps:.1f} MB/s, under {min_down_mbps}; destroyed")
         else:
             print(f"{time.strftime('%H:%M:%S')} downloads at {mbps:.1f} MB/s")
+    cores = cpu_quota(state)
+    if cores is None:
+        print("cores: not read")
+    else:
+        seen, quota = cores
+        print(
+            f"cores: {seen} seen, "
+            + ("no quota" if quota is None else f"quota {quota:.1f}")
+        )
+        if quota is not None and quota < seen / 2:
+            # OpenMP sizes its pools by the cores seen, and the idle threads
+            # spin through the quota: on 2026-10-23 a recording ran a quarter
+            # as fast.
+            print("cores: the quota is under the cores seen; set OMP_NUM_THREADS")
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
     if hold:
         print(f"{time.strftime('%H:%M:%S')} uploaded; held: launch --resume starts it")
         return
-    ssh(
-        state,
-        "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &",
-    )
+    # A dropped connection here once cost a host that had passed every check:
+    # retry, but only once main.sh is seen not running, or it would run twice.
+    start = "rm -f ~/DONE; setsid nohup bash ~/main.sh > ~/train.log 2>&1 < /dev/null &"
+    for attempt in range(3):
+        if ssh(state, start, check=False).returncode == 0:
+            break
+        time.sleep(10)
+        if ssh(state, "pgrep -f 'bash .*main[.]sh'", check=False).returncode == 0:
+            break
+    else:
+        sys.exit("main.sh did not start")
     print(f"{time.strftime('%H:%M:%S')} started; logs: vast_train.py logs")
 
 
@@ -570,17 +661,29 @@ def launch(args) -> None:
     )
     if not found:
         sys.exit("no offer passes the filters")
-    chosen = (
-        next((o for o in found if o["id"] == args.offer), None)
-        if args.offer
-        else found[0]
-    )
+    # A machine's offer is looked up here, just before renting: some hosts
+    # renumber their offers every few seconds, faster than the code above
+    # packs, so an id read before it is often gone by now.
+    if args.machine:
+        chosen = next((o for o in found if o["machine_id"] == args.machine), None)
+    elif args.offer:
+        chosen = next((o for o in found if o["id"] == args.offer), None)
+    else:
+        chosen = found[0]
     if chosen is None:
         sys.exit(
-            f"offer {args.offer} is gone or fails the filters; offers now:\n"
+            f"{f'machine {args.machine}' if args.machine else f'offer {args.offer}'}"
+            " is gone or fails the filters; offers now:\n"
             + "\n".join(describe(o, args.disk) for o in found)
         )
     print("offer:", describe(chosen, args.disk))
+    # vast.ai stops an account's instances when its credit runs out, a run
+    # cut short with whatever it had not pushed.
+    need = hourly(chosen, args.disk) * args.max_hours
+    credit = api("GET", "/users/current/").get("credit", 0)
+    print(f"credit ${credit:.2f}; --max-hours {args.max_hours} takes up to ${need:.2f}")
+    if credit < need and args.yes:
+        sys.exit("credit short of --max-hours: add credit or lower --max-hours")
     if not args.yes:
         OUT.mkdir(parents=True, exist_ok=True)
         for name, text in files.items():
@@ -733,6 +836,7 @@ def main() -> None:
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--offer", type=int)
+    p.add_argument("--machine", type=int, help="rent this machine's offer")
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
     p.add_argument(

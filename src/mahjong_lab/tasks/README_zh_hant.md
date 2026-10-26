@@ -2,22 +2,22 @@
 
 [English](README.md) | 繁體中文
 
-v1 的三個任務：reach、托盤與立牌，內容以這個資料夾裡的程式碼為準。Isaac Lab 透過 `isaaclab.tasks` entry point 找到它們：import [`__init__.py`](__init__.py) 時，就會註冊下面所有的 task ID。各預設值的出處見[參數來源](../docs/design_zh_hant.md#參數來源)；scripted policy、錄製與驗收的過程見 [docs](../docs/)。
+v1 的任務：reach、托盤、立牌與牌架，內容以這個資料夾裡的程式碼為準。Isaac Lab 透過 `isaaclab.tasks` entry point 找到它們：import [`__init__.py`](__init__.py) 時，就會註冊下面所有的 task ID。各預設值的出處見[參數來源](../docs/design_zh_hant.md#參數來源)；scripted policy、錄製與驗收的過程見 [docs](../docs/)。
 
 ## Task ID
 
-| 任務      | Task ID                                                                                                                              | 墊子上的牌數 | 牌面              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ----------------- |
-| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`                                                                                                   | 7            | `twos`，每種 1 張 |
-| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`                                                                                                    | 1            | `red`             |
-| 托盤      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                    | 7            | `twos`，每種 1 張 |
-| 托盤      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                     | 1            | `red`             |
-| 立牌      | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                   | 7            | `twos`，每種 1 張 |
-| 立牌      | `Mahjong-Stand1RedFaces-SO101-v1`：**TODO**，在尚未 merge 的 `feat/mahjong-rack` 上，`main` 還沒有；merge 後補上成功、失敗條件與場景 | 1            | `red`             |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`：**TODO**，同上；`Put the {name} tile in the rack.`，牌從墊子上開始（`tasks/rack/`）          | 7            | `twos`，每種 1 張 |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`：**TODO**，同上                                                                                | 1            | `red`             |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`：**TODO**，同上；回合開始時牌已經立在立牌點                                                        | 7            | `twos`，每種 1 張 |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`：**TODO**，同上                                                                                     | 1            | `red`             |
+| 任務      | Task ID                                | 墊子上的牌數 | 牌面              |
+| --------- | -------------------------------------- | ------------ | ----------------- |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7            | `twos`，每種 1 張 |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1            | `red`             |
+| 托盤      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7            | `twos`，每種 1 張 |
+| 托盤      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1            | `red`             |
+| 立牌      | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7            | `twos`，每種 1 張 |
+| 立牌      | `Mahjong-Stand1RedFaces-SO101-v1`      | 1            | `red`             |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7            | `twos`，每種 1 張 |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1            | `red`             |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7            | `twos`，每種 1 張 |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1            | `red`             |
 
 在這些 task 上錄的資料集與訓練的模型，見 [experiments/mahjong](../../../experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。
 
@@ -125,7 +125,7 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 
 ## 立牌
 
-把指定的牌從墊子上拿起來，在立牌點以短邊立起，字樣正立並朝向手臂（[`stand/`](stand/)）。
+把指定的牌從墊子上拿起來，在立牌點以短邊立起並朝向手臂；字樣朝上或朝下都算（`either_end_up`，預設開啟；[`stand/`](stand/)）。
 
 | 設定             | 定義                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -137,20 +137,47 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 | 牌周圍的保留空間 | 和托盤任務相同，但改成避開立牌點的淨空區（`stand.json`），而不是托盤                                                           |
 | 隨機化           | 手臂的起始姿勢（`start_offset_deg`），預設關閉                                                                                 |
 
-| 判定       | 條件                                                                                  | 參數                    |
-| ---------- | ------------------------------------------------------------------------------------- | ----------------------- |
-| 在手中     | 目標的中心離 policy 兩種夾法其中之一的夾持中心 11 mm 以內：立牌的夾法或托盤任務的夾法 | `in_hand_m`             |
-| 拿起過     | 和托盤任務相同，10 mm                                                                 | `lift_m`                |
-| 立好：傾斜 | 字樣的上方和鉛直方向的夾角在 10° 以內                                                 | `max_tilt_deg`          |
-| 立好：朝向 | 繞鉛直軸看，牌面朝向和 `shoulder_pan` 轉軸的夾角在 20° 以內                           | `max_face_error_deg`    |
-| 立好：位置 | 中心離立牌點 20 mm 以內                                                               | `max_position_error_m`  |
-| 立好：高度 | 中心高度和以短邊立著時的高度差在 2 mm 以內                                            | `height_tolerance_m`    |
-| `success`  | 四項「立好」都成立且不在手中，連續 1 s，且沒有任何失敗                                | `dwell_s`               |
-| `pushed`   | 和托盤任務相同：其他牌的牌面角移動超過 1 mm                                           | `max_corner_shift_m`    |
-| `dropped`  | 拿起過之後，連續 1 s 不在手中、沒有立好，而且在立牌點的淨空區之外                     | `dwell_s`、`stand.json` |
-| `time_out` | 45 s 內以上都沒發生                                                                   | `episode_length_s`      |
+| 判定       | 條件                                                                                  | 參數                            |
+| ---------- | ------------------------------------------------------------------------------------- | ------------------------------- |
+| 在手中     | 目標的中心離 policy 兩種夾法其中之一的夾持中心 11 mm 以內：立牌的夾法或托盤任務的夾法 | `in_hand_m`                     |
+| 拿起過     | 和托盤任務相同，10 mm                                                                 | `lift_m`                        |
+| 立好：傾斜 | 字樣的上方，或在 `either_end_up` 下字樣的下方，和鉛直方向的夾角在 10° 以內            | `max_tilt_deg`、`either_end_up` |
+| 立好：朝向 | 繞鉛直軸看，牌面朝向和 `shoulder_pan` 轉軸的夾角在 20° 以內                           | `max_face_error_deg`            |
+| 立好：位置 | 中心離立牌點 20 mm 以內                                                               | `max_position_error_m`          |
+| 立好：高度 | 中心高度和以短邊立著時的高度差在 2 mm 以內                                            | `height_tolerance_m`            |
+| `success`  | 四項「立好」都成立且不在手中，連續 1 s，且沒有任何失敗                                | `dwell_s`                       |
+| `pushed`   | 和托盤任務相同：其他牌的牌面角移動超過 1 mm                                           | `max_corner_shift_m`            |
+| `dropped`  | 拿起過之後，連續 1 s 不在手中、沒有立好，而且在立牌點的淨空區之外                     | `dwell_s`、`stand.json`         |
+| `time_out` | 45 s 內以上都沒發生                                                                   | `episode_length_s`              |
 
 放在淨空區裡的牌不算掉落，因為 scripted policy 會把牌放在那裡再重新夾；倒在那裡的牌則會一直跑到時限。
+
+## 牌架
+
+先照立牌任務把指定的牌立在立牌點，再從上方夾起，放進牌架靠端擋的那一格，牌面朝 `front_cam`，字樣朝上或朝下都算，和立牌任務相同（[`rack/`](rack/)）。StandRack 回合開始時牌平放在墊子上；Rack 回合從立牌任務結束的地方開始，目標已經立在立牌點。
+
+| 設定             | 定義                                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 指令             | `Put the {name} tile in the rack.`                                                                                                                    |
+| 時限             | StandRack 70 s；Rack 25 s                                                                                                                             |
+| 場景             | 共用場景加上墊子 -y 側外的 7 槽牌架（`rack.usda`），轉向讓靠在後牆的牌面朝 `front_cam`；沒有托盤                                                      |
+| 目標可以擺在哪裡 | StandRack：和立牌任務相同。Rack：立在立牌點，中心沿 x、y 各最多偏 5 mm，牌面和 `shoulder_pan` 轉軸的夾角最多 10°（`start_offset_m`、`start_yaw_deg`） |
+| 牌周圍的保留空間 | 和立牌任務相同                                                                                                                                        |
+| 隨機化           | 手臂的起始姿勢（`start_offset_deg`），預設關閉                                                                                                        |
+
+| 判定       | 條件                                                                                                | 參數                                  |
+| ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 在手中     | 目標的中心離 policy 任一種夾法的夾持中心 11 mm 以內：立牌的夾法、托盤任務的夾法，或牌架從上方的夾法 | `in_hand_m`、`rack.json`              |
+| 放開       | 不在手中，或夾爪張開超過 `released_rad`                                                             | `rack.json`                           |
+| 放好：橫向 | 中心在凹槽兩壁之間，容許 0.5 mm                                                                     | `groove_slack_m`                      |
+| 放好：高度 | 中心離「靠在槽底」的高度 1.5 mm 以內                                                                | `seat_height_tolerance_m`             |
+| 放好：傾斜 | 順著槽底的斜度往後靠，誤差 4° 以內；字樣的上方，或在 `either_end_up` 下字樣的下方                   | `max_lean_error_deg`、`either_end_up` |
+| 放好：朝向 | 牌面和牌架前緣垂直、朝 `front_cam`，誤差 10° 以內                                                   | `max_face_yaw_error_deg`              |
+| 放好：端擋 | 牌的側面在端擋面往外 1 mm 到往內 2 mm 之間                                                          | `min_stop_gap_m`、`max_stop_gap_m`    |
+| `success`  | 放好且放開，連續 1 s，且沒有任何失敗                                                                | `dwell_s`                             |
+| `pushed`   | 和立牌任務相同                                                                                      | `max_corner_shift_m`                  |
+| `dropped`  | 拿起過之後，連續 1 s 不在手中、沒有立在立牌點，而且在立牌點與牌架的淨空區之外                       | `dwell_s`、`stand.json`、`rack.json`  |
+| `time_out` | 時限內以上都沒發生                                                                                  | `episode_length_s`                    |
 
 ## 其他註冊的任務
 
@@ -164,7 +191,7 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 
 ## 檔案
 
-三個任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。需要 Isaac Lab 的檔案會另外標示。
+任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。`rack/` 是唯一的例外：StandRack 的回合先是一個立牌回合，所以它建立在 `stand/` 的 spec、擺牌、判定與 policy 上。需要 Isaac Lab 的檔案會另外標示。
 
 | `common/`         | 內容                                                                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

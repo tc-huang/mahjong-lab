@@ -1,5 +1,6 @@
-"""Serve a reach task, or with --task tray a tray task, to lerobot-eval over
-WebSocket, to evaluate a policy.
+"""Serve a reach task, or with --task tray a tray task, with --task rack or
+stand_rack a rack task, to lerobot-eval over WebSocket, to evaluate a
+policy.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
@@ -74,7 +75,10 @@ over the last second; the longest it held over the target's face and how
 exactly; and which tile it pointed at, step by step. A tray episode's says
 how far it got: how near the grasp point came to the target's center, how
 long the target was in the hand and how high it rose, how near the pocket it
-came and whether it sat in it, and where it ended.
+came and whether it sat in it, and where it ended. A rack episode's says
+the same of the rack's stop slot, where the target is to sit, and how it
+sat at the end against the rack's judge: its gap to the stop, its height
+off the groove's floor, its lean and its face's turn.
 """
 
 import _thread
@@ -118,6 +122,13 @@ to its center, about half the face's diagonal, and this high above its
 face: which tile the policy chose, however still or exact."""
 SETTLED_STEPS = 15
 """Steps in a row, 0.5 s, pointing at one tile that count as settling on it."""
+RACKS = {"rack": "Rack", "stand_rack": "StandRack"}
+"""--task's rack tasks and the kind each is (tasks.rack.config.so101)."""
+
+
+def mm(value) -> float | None:
+    """value rounded to a tenth, None if it is not finite."""
+    return None if not np.isfinite(value) else round(float(value), 1)
 
 
 class ReachVectorEnv:
@@ -553,6 +564,8 @@ class TrayVectorEnv(ReachVectorEnv):
 
         cfg = self.env.cfg
         self.spec = tray_spec(cfg.num_tiles, cfg.faces)
+        self.in_hand_mm = self.spec.in_hand_m * 1000
+        self.lift_mm = self.spec.lift_m * 1000
         self.layout = read_layout()
         self.grasp_point = torch.tensor(
             read_grasp().grasp_point_in_gripper, device=self.device
@@ -618,11 +631,11 @@ class TrayVectorEnv(ReachVectorEnv):
             self.last[key][going] = m[key][going]
         d["min_grasp_mm"][going] = np.minimum(d["min_grasp_mm"], m["grasp_mm"])[going]
         d["max_lift_mm"][going] = np.maximum(d["max_lift_mm"], m["lift_mm"])[going]
-        in_hand = m["grasp_mm"] <= self.spec.in_hand_m * 1000
+        in_hand = m["grasp_mm"] <= self.in_hand_mm
         d["in_hand_steps"][going & in_hand] += 1
         first = going & in_hand & (d["first_in_hand_step"] < 0)
         d["first_in_hand_step"][first] = self.elapsed
-        lifted = m["lift_mm"] >= self.spec.lift_m * 1000
+        lifted = m["lift_mm"] >= self.lift_mm
         d["min_pocket_mm_lifted"][going & lifted] = np.minimum(
             d["min_pocket_mm_lifted"], m["pocket_mm"]
         )[going & lifted]
@@ -688,11 +701,15 @@ class TrayVectorEnv(ReachVectorEnv):
         )
 
     def _write(self, env_id: int, how: str) -> None:
+        row = self._row(env_id, how)
+        print(f"[serve] {json.dumps(row)}")
+        if self.log is not None:
+            with self.log.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+    def _row(self, env_id: int, how: str) -> dict:
+        """The episode's row in episodes.jsonl."""
         d, last = self.diag, self.last
-
-        def mm(value) -> float | None:
-            return None if not np.isfinite(value) else round(float(value), 1)
-
         row = {
             "batch": self.batch - 1,
             "episode": self.episode_rows[env_id],
@@ -716,10 +733,107 @@ class TrayVectorEnv(ReachVectorEnv):
         }
         if self.regrasp is not None:
             row["regrasps"] = int(self.regrasp.done[env_id])
-        print(f"[serve] {json.dumps(row)}")
-        if self.log is not None:
-            with self.log.open("a") as f:
-                f.write(json.dumps(row) + "\n")
+        return row
+
+
+class RackVectorEnv(TrayVectorEnv):
+    """A rack env as EnvServer serves it, its episodes logged as the tray's,
+    the pocket being the rack's stop slot, where a tile seated against the
+    stop has its center, and the grasp the rack's top grasp's held center;
+    the row adds how the target sat at the end."""
+
+    def _setup_metrics(self) -> None:
+        from isaaclab.managers import SceneEntityCfg
+
+        from mahjong_lab.layout import read_layout, read_rack
+        from mahjong_lab.tasks.rack.spec import rack_spec
+        from mahjong_lab.tasks.rack.success import rotation
+
+        cfg = self.env.cfg
+        self.rack_spec = rack_spec(cfg.num_tiles, cfg.faces, cfg.start_standing)
+        self.in_hand_mm = self.rack_spec.in_hand_m * 1000
+        self.lift_mm = self.rack_spec.lift_m * 1000
+        self.layout = read_layout()
+        self.grasp_point = torch.tensor(
+            read_rack().held_center_in_gripper, device=self.device
+        )
+        self.gripper = SceneEntityCfg("robot", body_names=["gripper"])
+        self.gripper.resolve(self.env.scene)
+        self.gripper_joint = self.joint_names.index("gripper")
+        rack = self.layout.rack
+        width, height, _ = self.layout.tile_size
+        (x0, z0), (ax, az) = rack.floor_origin_xz, rack.floor_along_xz
+        nx, nz = rack.floor_normal_xz
+        across = rack.groove_width / 2
+        slot = np.array(
+            [
+                x0 + across * ax + height / 2 * nx,
+                rack.stop_face_y - width / 2,
+                z0 + across * az + height / 2 * nz,
+            ]
+        )
+        slot = np.array(rack.pose.pos) + rotation(rack.pose.rot).numpy() @ slot
+        self.pocket_xy = torch.tensor(slot[:2], dtype=torch.float32, device=self.device)
+
+    def _metrics(self) -> dict[str, np.ndarray]:
+        from isaaclab.utils.math import matrix_from_quat, quat_apply
+
+        from mahjong_lab.tasks.rack.success import seat, seated
+        from mahjong_lab.tasks.stand.success import either_end
+
+        robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
+        origins = self.env.scene.env_origins
+        body = self.gripper.body_ids[0]
+        pos = robot.data.body_link_pos_w.torch[:, body]
+        quat = robot.data.body_link_quat_w.torch[:, body]
+        grasp = pos + quat_apply(quat, self.grasp_point.expand_as(pos)) - origins
+        target = self.term.on_pad[:, 0]
+        rows = torch.arange(self.num_envs, device=self.device)
+        tile_pos = tiles.data.body_link_pos_w.torch[rows, target] - origins
+        tile_rot = matrix_from_quat(tiles.data.body_link_quat_w.torch[rows, target])
+        start_z = self.term.start_pos[:, 2] - origins[:, 2]
+        size, rack = self.layout.tile_size, self.layout.rack
+        if self.rack_spec.either_end_up:
+            tile_rot = either_end(tile_rot)
+        at = seat(rack, size, tile_pos, tile_rot)
+        half = size[2] / 2
+        in_groove = (
+            (at.across >= half - self.rack_spec.groove_slack_m)
+            & (at.across <= rack.groove_width - half + self.rack_spec.groove_slack_m)
+            & (at.height_error.abs() <= self.rack_spec.seat_height_tolerance_m)
+        )
+        joints = robot.data.joint_pos.torch[:, self.robot.joint_ids]
+        values = {
+            "grasp_mm": (grasp - tile_pos).norm(dim=1) * 1000,
+            "lift_mm": (tile_pos[:, 2] - start_z) * 1000,
+            "pocket_mm": (tile_pos[:, :2] - self.pocket_xy).norm(dim=1) * 1000,
+            # From standing: the glyph's up off the vertical.
+            "tilt_deg": torch.rad2deg(torch.arccos(tile_rot[:, 2, 1].clamp(-1.0, 1.0))),
+            "gripper_rad": joints[:, self.gripper_joint],
+            "in_pocket": in_groove,
+            "seated": seated(self.rack_spec, size, rack, tile_pos, tile_rot),
+            "stop_gap_mm": at.stop_gap * 1000,
+            "height_error_mm": at.height_error * 1000,
+            "lean_error_deg": at.lean_error,
+            "face_error_deg": at.face_error,
+        }
+        return {k: v.cpu().numpy() for k, v in values.items()}
+
+    def _row(self, env_id: int, how: str) -> dict:
+        row = {
+            key.replace("pocket", "slot"): value
+            for key, value in super()._row(env_id, how).items()
+        }
+        row["final_in_groove"] = row.pop("final_in_slot")
+        row["in_groove_steps"] = row.pop("in_slot_steps")
+        for key in (
+            "stop_gap_mm",
+            "height_error_mm",
+            "lean_error_deg",
+            "face_error_deg",
+        ):
+            row[f"final_{key}"] = mm(self.last[key][env_id])
+        return row
 
 
 def lerobot_sim_server(vector: ReachVectorEnv, task: str, physics: str) -> EnvServer:
@@ -781,7 +895,7 @@ def stop_serving_when_done(
 def main() -> None:
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", choices=("reach", "tray"), default="reach")
+    parser.add_argument("--task", choices=("reach", "tray", *RACKS), default="reach")
     parser.add_argument(
         "--num-tiles", type=int, default=None, help="reach only; tray: by --faces"
     )
@@ -814,6 +928,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
+    from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
     from mahjong_lab.tasks.reach.config.so101 import task_id
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
@@ -824,7 +940,17 @@ def main() -> None:
         parser.error("--trace-every is the tray task's")
     if variation(args) != STILL and args.task != "tray":
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
-    if args.task == "tray":
+    if args.task in RACKS:
+        if args.full_length:
+            parser.error("--full-length is the reach task's")
+        kind = RACKS[args.task]
+        args.faces = args.faces or "red"
+        racks = [n for k, n, f in RACK_TASKS if k == kind and f == args.faces]
+        if not racks:
+            parser.error(f"no {kind} task lays out the {args.faces} set")
+        args.num_tiles = racks[0]
+        task = rack_task_id(kind, args.num_tiles, args.faces)
+    elif args.task == "tray":
         if args.full_length:
             parser.error("--full-length is the reach task's")
         args.faces = args.faces or TRAY_TASKS[0][1]
@@ -861,6 +987,18 @@ def main() -> None:
                 start_offset_deg=args.start_offset_deg,
                 variation=variation(args),
             )
+        elif args.task in RACKS:
+            # The rack datasets were recorded with --vary, whose grasps
+            # the layout keeps room for.
+            cfg = task_cfg(
+                task,
+                num_envs=args.num_envs,
+                physics=args.physics,
+                device=args.device,
+                seed=args.seed,
+                start_offset_deg=args.start_offset_deg,
+                vary=True,
+            )
         else:
             cfg = reach_cfg(
                 args.num_tiles,
@@ -877,7 +1015,9 @@ def main() -> None:
             from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
             cfg.episode_length_s += args.settle_steps / CONTROL_HZ
-        vector = TrayVectorEnv if args.task == "tray" else ReachVectorEnv
+        vector = {"tray": TrayVectorEnv, **dict.fromkeys(RACKS, RackVectorEnv)}.get(
+            args.task, ReachVectorEnv
+        )
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             served = vector(
                 env,

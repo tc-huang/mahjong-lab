@@ -1,4 +1,4 @@
-"""What a recorded reach or tray episode holds, in the HDF5 layout of Isaac
+"""What a recorded reach, tray or stand episode holds, in the HDF5 layout of Isaac
 Lab's recorders, and what its file's env_args say: the format
 src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
 
@@ -18,8 +18,9 @@ gripper's x as the pick planned it, plan/hover [m], plan/approach_speed
 base stood off where layout.json puts it, and plan/cam_shift (3,) [m] and
 plan/cam_turn (3,) [rad], how far front_cam stood off the scene's pose
 (tasks.tray.mdp.move_front_cam), zeros where it stays, and plan/tray_shift
-(3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's.
-Its success attribute is the task's success termination. Successful
+(3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's;
+a stand episode's plan/ has the first pick's of these, grasp_tilt,
+pick_detour, grasp_x, hover and approach_speed. Its success attribute is the task's success termination. Successful
 episodes go to the file, the others beside it, to <name>_failed.hdf5.
 """
 
@@ -49,17 +50,23 @@ if TYPE_CHECKING:
 
     from isaaclab.envs import ManagerBasedRLEnv
 
+    from mahjong_lab.scripted.rack_policy import RackDraws
     from mahjong_lab.scripted.reach_policy import Plan
+    from mahjong_lab.scripted.stand_policy import Pick
     from mahjong_lab.scripted.tray_bridge import PlannedPick
 
 
 class ObservationsRecorder(RecorderTerm):
     """The observations each step acts on: the joint positions and every
-    camera's RGB."""
+    camera's RGB, moved to the CPU as they are taken: Isaac Lab keeps an
+    episode's steps until it ends, and on the GPU the frames of StandRack's
+    long episodes, 1.8 MB a step for each environment's two cameras, ran a
+    48 GB GPU out of memory with 16 environments recording."""
 
     def record_pre_step(self):
         obs = self._env.obs_buf
-        return "obs", {"joint_pos": obs["policy"], **obs["images"]}
+        images = {name: rgb.cpu() for name, rgb in obs["images"].items()}
+        return "obs", {"joint_pos": obs["policy"], **images}
 
 
 class TargetRecorder(RecorderTerm):
@@ -198,6 +205,61 @@ def tray_plan_fields(
         "cam_turn": cam_turn,
         "tray_shift": tray_shifts,
         "tray_yaw": tray_yaws,
+    }
+
+
+def stand_plan_fields(picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
+    """What to record of picks, by environment, the stand policy's first
+    picks off the pad in episodes that have just started, as
+    StandExpert.reset returns them, each field one row per pick, in picks'
+    order, as tray_plan_fields names them: how far the fingers lean, how far
+    off the hover the approach goes, zeros for none, and the grasp, hover
+    and speed drawn. An episode stopped before its first pick was planned,
+    None, records zeros. picks must not be empty."""
+    rows = np.array(
+        [
+            [p.grasp_tilt, *p.detour, p.grasp_point[0], p.hover, p.speed]
+            if p is not None
+            else np.zeros(8)
+            for p in picks.values()
+        ]
+    )
+    plan = torch.tensor(rows, dtype=torch.float32)
+    return {
+        "grasp_tilt": plan[:, :1],
+        "pick_detour": plan[:, 1:5],
+        "grasp_x": plan[:, 5:6],
+        "hover": plan[:, 6:7],
+        "approach_speed": plan[:, 7:],
+    }
+
+
+def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
+    """What to record of draws, by environment, how the rack policy's pick
+    of the standing tile goes in Rack episodes that have just started, as
+    RackExpert.reset returns them, each field one row per draw, in draws'
+    order, as stand_plan_fields names a pick's: how far off the hover the
+    approach goes, zeros for none, and the fixed jaw's gap, hover and speed
+    drawn. A StandRack episode plans its rack pick only once the tile
+    stands, mid-episode, so it records the stand's first pick instead
+    (stand_plan_fields). draws must not be empty."""
+    rows = np.array(
+        [
+            [
+                *(np.zeros(4) if d.pick_detour is None else d.pick_detour),
+                d.fixed_jaw_gap,
+                d.hover,
+                d.approach_speed,
+            ]
+            for d in draws.values()
+        ]
+    )
+    plan = torch.tensor(rows, dtype=torch.float32)
+    return {
+        "pick_detour": plan[:, :4],
+        "fixed_jaw_gap": plan[:, 4:5],
+        "hover": plan[:, 5:6],
+        "approach_speed": plan[:, 6:],
     }
 
 

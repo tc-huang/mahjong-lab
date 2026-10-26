@@ -33,6 +33,14 @@ before ends:
 4. Let go and leave: the jaws open slowly to GRIPPER_RELEASE, and the tile
    rocks back onto its end, glyph facing the arm; the arm turns to the
    zero pose, the fingers sweeping out and up over the tile, then rests.
+   The jaws part to parted_rad(state): RELEASE_SPARE past where they
+   stop on the held tile, GRIPPER_RELEASE at least.
+   What follows the tip-up is after_stand(env_index, rng, state, goal)'s,
+   a generator of segments as episode is. A policy chaining a task onto
+   the stand, as the rack's is to, overrides it: it may keep leave(state,
+   goal, then), the release and the turn clear of the still rocking tile,
+   and go on from the zero pose, cleared(goal, parted_rad(state)), with
+   then, a move of its own in place of the rest, while the tile settles.
 
 v0 backed the gripper out sideways off the fixed jaw before rising. Here,
 with the jaws parted only GRIPPER_RELEASE, the moving jaw dragged the tile
@@ -42,13 +50,44 @@ could not grasp a quarter turn where it lay; here every regrasp happens at
 the lay-down's place, off the pad, which the stand spot's room keeps clear.
 Moves switch on time, as the tray policy's; the goals carry the servo
 feedforward. Points are in the arm's frame.
+
+The tray policy's demonstrations that trained its best learned policy
+(experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md) took four
+options, which this policy takes too, all off by default, where it plans
+as it did before them. A varying policy never stops between moves: within
+a segment each move starts while the one before it ends (Moves.blend);
+a learned policy replanning every 10 steps hovered where the tray's
+demonstrations had stopped. No pose is held for more than 9 steps:
+segments end in holds of LIFTED_S at most, as the next is planned from
+the env's state, the parted jaws wait VARY_SETTLE_S, not SETTLE_S, for
+the tile to rock onto its end, and the closed jaws still grip GRIP_S, 6
+steps, before they lift; lifted at once, as the tray policy's are, tiles slipped
+in the jaws on Newton and the set-downs after them failed. Where the stand
+grasp takes the tile off the pad, the episode's first pick, it draws per
+pick, as the tray policy's does, how far from the fixed jaw the tile lies
+as the jaws open around it, how high over the tile the descent starts and
+how fast it goes. A tray grasp off the pad leads into the set-downs and
+regrasps, which are not varied, and is not either: drawn, it left tiles
+skewed in the hand, and far ones, leaning 15 degrees and descended onto
+fast, missed, on Newton. The lay-down and the tip-up, which is precise,
+are not varied. A detouring policy approaches the first pick, on
+PICK_DETOUR_P of episodes, off its hover, drawn by PICK_PUSHES, and comes
+back through the hover in one move and on down, as the tray policy's
+(tray_policy.detour). The draws and the detours come from streams of
+their own spawned from the episode's, as the tray policy's, so the
+episode's other draws are the same either way. Whether a pick off the pad
+holds the tile is judged against where the closed jaws hold it, pushed
+onto the fixed jaw, however far off it the jaws opened. A policy made to
+start still holds the arm where the episode starts it for
+start_still_steps first. Pick records how the first pick went, for the
+recording.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Generator
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -61,6 +100,8 @@ from mahjong_lab.scripted.grasp import (
     GRIPPER_OPEN,
     PICK_HOVER,
     PLACE_HOVER,
+    TILE_OFF_FIXED_JAW,
+    TILE_OFF_FIXED_JAW_RANGE,
     TILTS,
     Clear,
     grasp,
@@ -70,12 +111,17 @@ from mahjong_lab.scripted.planning import SPEED_FRACTION
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.scripted.tray_policy import (
     APPROACH_SPEED,
+    APPROACH_SPEED_RANGE,
     CLOSE_S,
     GRIP_S,
     LIFTED_S,
     LINE_STEP,
+    PICK_DETOUR_P,
+    PICK_HOVER_RANGE,
+    PICK_PUSHES,
     POCKET_RELEASE,
     Moves,
+    detour,
     distinct,
     hold,
 )
@@ -113,13 +159,38 @@ LAID_S = 0.1
 """v0's: how long the laid-down tile is held still before the tip-up."""
 GRIPPER_RELEASE = 0.10
 """v0's [rad]: the jaws part about 3 mm from the tile: opened wider or
-faster, the moving jaw drags it along and can tip it over."""
+faster, the moving jaw drags it along and can tip it over. The least they
+part to (parted_rad)."""
+STOOD_LEAN = math.radians(8.0)
+"""A tile leaning more than this from upright once the parted jaws have
+waited has not rocked onto its end."""
+SIDE_STEP = 0.0015
+"""How far the hand moves off the fixed jaw [m] when the tile has not
+rocked onto its end, along the gripper's -x: short of the moving jaw's
+gap, RELEASE_SPARE's. On PhysX a quarter of the tiles stayed leaning
+against the fixed jaw, which the jaws had pushed them onto, and went over
+with the fingers as they turned to the zero pose; v0 always moved 5 mm off
+it, which on Newton dragged tiles with the moving jaw."""
+SIDE_STEP_S = 0.2
+"""How long the step off the fixed jaw takes."""
+RELEASE_SPARE = 0.05
+"""How far past where they stop on the held tile the jaws part [rad], about
+2.6 mm: on Newton they stop at 0.040 to 0.045 and GRIPPER_RELEASE is
+further; on PhysX they stop at 0.094, and parted only to GRIPPER_RELEASE
+they still held a quarter of the tiles, which went over with the fingers
+as they turned to the zero pose (2026-10-21, 7 of 32 episodes)."""
 RELEASE_S = 0.6
 """v0's: how long the jaws take to part."""
 SETTLE_S = 0.5
 """How long the parted jaws hold still while the tile rocks back onto its
 end: on Newton it stood within 4 to 10 degrees of upright as the jaws
 finished parting."""
+VARY_SETTLE_S = 0.3
+"""How long a varying policy's parted jaws hold still, the longest hold
+under the 10 steps a learned policy runs between predictions. Turning to
+the zero pose as soon as the jaws had parted, the fingers going out and
+up as the tile rocked back toward the arm, left 1 tile of 64 lying flat
+on Newton; 0.3 s later it stood."""
 LET_GO_S = 0.3
 """The tray policy's RELEASE_S: how long the jaws take to open on a tile set
 down flat."""
@@ -180,11 +251,40 @@ class Pivot:
     """The edge's height."""
 
 
-def held_center(layout: Layout, kinematics: ArmKinematics) -> np.ndarray:
+@dataclass
+class Pick:
+    """How a pick off the pad is to go, and, once planned, how it goes."""
+
+    off_fixed_jaw: float = TILE_OFF_FIXED_JAW
+    """How far from the fixed jaw's inner face the tile lies as the jaws
+    open around it."""
+    hover: float = PICK_HOVER
+    """How far back along the fingers from the grasp the descent starts;
+    once planned, on a step of the line."""
+    speed: float = APPROACH_SPEED
+    """The descent's mean speed [m/s]."""
+    detours: np.random.Generator | None = None
+    """The stream the approach's detour draws from; None for no detour."""
+    grasp_point: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    """(3,): the tile's center in the gripper's frame, as the pick plans
+    it."""
+    grasp_tilt: float = 0.0
+    """How far the fingers lean from straight down at the grasp [rad]."""
+    stand_grasp: bool = False
+    """Whether the stand grasp took the tile, not the tray policy's."""
+    detour: np.ndarray = field(default_factory=lambda: np.zeros(4))
+    """How far off the hover the approach went, (3,) [m], and how far
+    wrist_roll turned [rad]; zeros for none."""
+
+
+def held_center(
+    layout: Layout, kinematics: ArmKinematics, off_fixed_jaw: float = TILE_OFF_FIXED_JAW
+) -> np.ndarray:
     """(3,): where the stand grasp holds a tile's center, in the gripper's
-    frame: the tray policy's across the jaws, GRASP_ALONG off it along the
-    gripper's y, FINGERTIPS_ABOVE_BOTTOM deep."""
-    point = grasp(layout, kinematics).point
+    frame: the tray policy's across the jaws, the tile off_fixed_jaw from
+    the fixed jaw, GRASP_ALONG off it along the gripper's y,
+    FINGERTIPS_ABOVE_BOTTOM deep."""
+    point = grasp(layout, kinematics, off_fixed_jaw).point
     thickness = layout.tile_size[2]
     return np.array(
         [
@@ -213,9 +313,21 @@ def segment(a: np.ndarray, b: np.ndarray, step: float = LINE_STEP) -> np.ndarray
     return a + (b - a) * (np.arange(1, m + 1) / m)[:, None]
 
 
+def line_length(hover: float) -> float:
+    """How far a grasp's line runs back along the fingers for a descent
+    from hover and the lift to PICK_HOVER: a whole number of LINE_STEPs,
+    so both end on a step, as the tray policy's."""
+    return math.ceil(round(max(hover, PICK_HOVER) / LINE_STEP, 6)) * LINE_STEP
+
+
 def yaw_of(x: np.ndarray) -> float:
     """The turn about +z of a vector's horizontal part [rad]."""
     return math.atan2(float(x[1]), float(x[0]))
+
+
+END_FOR_END = np.array([-1.0, -1.0, 1.0])
+"""Scales a tile's rotation's columns to turn it half a turn about its
+face's normal: the same tile taken by its other end."""
 
 
 def turn_between(a: float, b: float) -> float:
@@ -225,11 +337,31 @@ def turn_between(a: float, b: float) -> float:
 
 class StandPolicy:
     def __init__(
-        self, layout: Layout, spot_from_pan: Vec2, num_envs: int, coulomb: bool
+        self,
+        layout: Layout,
+        spot_from_pan: Vec2,
+        num_envs: int,
+        coulomb: bool,
+        detour: bool = False,
+        vary: bool = False,
+        start_still_steps: int = 0,
+        either_end_up: bool = False,
     ):
         """spot_from_pan: the standing tile's center from the pan axis [m].
         coulomb: whether the engine running the scene has the servo's
-        Coulomb friction, as Newton has and PhysX has not."""
+        Coulomb friction, as Newton has and PhysX has not. detour: whether
+        to approach the first pick off its hover at times and come back
+        through it. vary: whether to draw the first pick's grasp, hover and
+        speed and never stop between moves. start_still_steps: how long to
+        hold the arm still where it starts before the first move.
+        either_end_up: whether the tile may stand on either end, as
+        StandSpec.either_end_up judges it; the episode then takes it as
+        turned half a turn where that needs the wrist turned less
+        (turned_back)."""
+        self.either_end_up = either_end_up
+        self.detours = detour
+        self.vary = vary
+        self.start_still_steps = start_still_steps
         self.layout = layout
         self.kinematics = k = ArmKinematics(layout, batch=SEEDS)
         self.held = held_center(layout, k)
@@ -256,15 +388,45 @@ class StandPolicy:
         not."""
         self.goal = np.tile(REST, (num_envs, 1))
         """Each environment's last goal, held when it has no move."""
+        self.flipped = np.zeros(num_envs, dtype=bool)
+        """Whether each environment's episode takes its tile as turned half
+        a turn about its face's normal, its glyph's top for its bottom."""
         self.direction = np.zeros((num_envs, len(REST)))
+        self.picks: list[Pick | None] = [None] * num_envs
+        """How each environment's episode's first pick off the pad goes,
+        once planned."""
 
     def start(self, env_index: int, rng: np.random.Generator, state: State) -> None:
         """Plan env_index's episode's first segment from state."""
+        self.flipped[env_index] = self.either_end_up and self.turned_back(state)
+        state = self.oriented(env_index, state)
         self.failures[env_index] = None
+        self.picks[env_index] = None
         self.goal[env_index] = state.q
         self.steps[env_index] = 0
         episode = self.episodes[env_index] = self.episode(env_index, rng, state)
         self.moves[env_index] = next(episode, None)
+
+    def turned_back(self, state: State) -> bool:
+        """Whether the flat tile's +x turns more than a quarter turn from
+        the pan axis's bearing to it. The stand grasp lines the gripper's +y
+        up with the glyph's top, so such a tile needs the wrist turned the
+        most; taken by its other end, the least. Of 640 layouts of
+        Mahjong-StandRack7TwosFaces, the stand grasp took the target
+        straight off the pad on 294; with such tiles taken by their other
+        end, on 372, every one of the 319 within 0.24 m of the pan axis
+        among them; trying the other end where that one is out of reach, on
+        379. Past about 0.25 m the grasp, straight down, mostly does not
+        reach."""
+        bearing = yaw_of(state.tile_pos[:2] - self.kinematics.pan)
+        return abs(turn_between(bearing, yaw_of(state.tile_rot[:, 0]))) > math.pi / 2
+
+    def oriented(self, env_index: int, state: State) -> State:
+        """state, its tile turned half a turn about its face's normal if
+        env_index's episode takes it so."""
+        if not self.flipped[env_index]:
+            return state
+        return replace(state, tile_rot=state.tile_rot * END_FOR_END)
 
     def phase(self, env_index: int) -> str:
         """The name of the part of the segment env_index is in."""
@@ -287,7 +449,9 @@ class StandPolicy:
                 moves = self.moves[e] = None
                 if episode is not None:
                     try:
-                        moves = self.moves[e] = episode.send(observe(e))
+                        moves = self.moves[e] = episode.send(
+                            self.oriented(e, observe(e))
+                        )
                     except StopIteration:
                         self.episodes[e] = None
                 self.steps[e] = 0
@@ -316,14 +480,38 @@ class StandPolicy:
         def stop(why: str) -> None:
             self.failures[env_index] = why
 
-        for _ in range(PICK_TRIES):
-            moves = self.stand_grasp(rng, state, self.pad_clear)
-            point = self.held
+        draws = rng.spawn(1)[0] if self.vary else None
+        detours = rng.spawn(1)[0] if self.detours else None
+        for attempt in range(PICK_TRIES):
+            pick = Pick(detours=None if attempt else detours)
+            if draws is not None:
+                pick.off_fixed_jaw = draws.uniform(*TILE_OFF_FIXED_JAW_RANGE)
+                pick.hover = draws.uniform(*PICK_HOVER_RANGE)
+                pick.speed = draws.uniform(*APPROACH_SPEED_RANGE)
+            moves = self.stand_grasp(rng, state, self.pad_clear, pick=pick)
+            if moves is None and self.either_end_up and not attempt:
+                # The end turned_back chose is out of reach: the other may
+                # not be, 2 of 40 targets past 0.24 m of the pan axis.
+                other = replace(state, tile_rot=state.tile_rot * END_FOR_END)
+                moves = self.stand_grasp(rng, other, self.pad_clear, pick=pick)
+                if moves is not None:
+                    self.flipped[env_index] = not self.flipped[env_index]
+                    state = other
+            # Against where the closed jaws hold the tile, pushed onto the
+            # fixed jaw however far off it the jaws opened.
+            point, stood = self.held, True
             if moves is None:
-                moves = self.any_grasp(rng, state, self.pad_clear)
-                point = self.tray_point
+                # Not varied: the set-down and regrasps it leads to are not.
+                pick = Pick(detours=pick.detours)
+                moves = self.any_grasp(rng, state, self.pad_clear, pick=pick)
+                point, stood = self.tray_point, False
             if moves is None:
                 return stop("no grasp off the pad")
+            if not attempt:
+                self.picks[env_index] = pick
+                if self.start_still_steps:
+                    still = hold(state.q, self.start_still_steps / CONTROL_HZ)
+                    moves = Moves.join([("start", still), (None, moves)])
             state = yield moves
             if np.linalg.norm(self.in_hand(state) - point) < GRASP_TOLERANCE:
                 break
@@ -333,7 +521,7 @@ class StandPolicy:
             state = yield let_go
         else:
             return stop("the tile keeps slipping out of the jaws")
-        if point is self.held:
+        if stood:
             moves = self.lay_down(rng, state, goal())
             if moves is None:
                 return stop("no carry over the stand spot")
@@ -372,25 +560,52 @@ class StandPolicy:
             moves = self.tip_up(state, goal(), pivot, STAND_TILT, lean, TIP_ON_S)
             if moves is not None:
                 state = yield moves
-        yield self.leave(goal())
+        yield from self.after_stand(env_index, rng, state, goal())
+
+    def after_stand(
+        self, env_index: int, rng: np.random.Generator, state: State, goal: np.ndarray
+    ) -> Generator[Moves, State, None]:
+        """The episode's segments once the tile is tipped up and held
+        leaning STAND_TILT, planned from state, the arm's goal at goal, as
+        episode's: by default, let go of it, turn clear of it and rest. A
+        policy chaining a task onto the stand overrides it, and may yield
+        from self.leave(state, goal, then), then a move of its own from
+        self.cleared(goal, self.parted_rad(state)) in place of the rest; a
+        failure is set in self.failures[env_index] before returning."""
+        cleared = self.cleared(goal, self.parted_rad(state))
+        home = Moves.join([("home", self.free(cleared, REST, REST[-1]))])
+        yield from self.leave(state, goal, home)
 
     def stand_grasp(
-        self, rng: np.random.Generator, state: State, clear: Clear
+        self,
+        rng: np.random.Generator,
+        state: State,
+        clear: Clear,
+        pick: Pick | None = None,
     ) -> Moves | None:
         """Approach, grasp along the tile's +x straight down and lift; None
-        if no grasp's line holds."""
-        rotation = top_down(yaw_of(state.tile_rot[:, 0]))[0]
+        if no grasp's line holds. A pick off the pad goes as pick says,
+        which records how it went."""
+        x = state.tile_rot[:, 0]
+        rotation = top_down(yaw_of(x))[0]
         start = state.q.copy()
         start[-1] = GRIPPER_OPEN
-        top = state.tile_pos + [0.0, 0.0, PICK_HOVER]
+        held, length = self.held, PICK_HOVER
+        if pick is not None:
+            held = held_center(self.layout, self.kinematics, pick.off_fixed_jaw)
+            length = line_length(pick.hover)
+        top = state.tile_pos + [0.0, 0.0, length]
         up = None
-        for q in self.poses(self.held, state.tile_pos, rotation, start, rng, clear):
-            up = self.line(self.held, q, segment(state.tile_pos, top), rotation, clear)
+        for q in self.poses(held, state.tile_pos, rotation, start, rng, clear):
+            up = self.line(held, q, segment(state.tile_pos, top), rotation, clear)
             if up is not None:
                 break
         if up is None:
             return None
-        return self.grasp_moves(state.q, up)
+        if pick is not None:
+            pick.grasp_point, pick.grasp_tilt, pick.stand_grasp = held, 0.0, True
+        across = np.array([x[0], x[1], 0.0]) / math.hypot(x[0], x[1])
+        return self.grasp_moves(state.q, up, pick, held, 0.0, across, clear)
 
     def any_grasp(
         self,
@@ -398,10 +613,12 @@ class StandPolicy:
         state: State,
         clear: Clear,
         tilts: tuple[float, ...] | np.ndarray = TILTS,
+        pick: Pick | None = None,
     ) -> Moves | None:
         """The tray policy's grasp: the least lean of tilts whose line back
         along the fingers holds, the jaws either way round, the wrist
-        camera up first; approach, grasp and lift. None if none holds."""
+        camera up first; approach, grasp and lift. None if none holds. A
+        pick off the pad goes as pick says, which records how it went."""
         k = self.kinematics
         x = state.tile_rot[:, 0].copy()
         x[2] = 0.0
@@ -409,13 +626,17 @@ class StandPolicy:
         start = state.q.copy()
         start[-1] = GRIPPER_OPEN
         targets = np.tile(state.tile_pos, (SEEDS, 1))
+        point, length = self.tray_point, PICK_HOVER
+        if pick is not None:
+            point = grasp(self.layout, k, pick.off_fixed_jaw).point
+            length = line_length(pick.hover)
         for tilt in tilts:
             for flip in (False, True):
                 starts = k.random_starts(rng, SEEDS)
                 starts[0] = start
                 starts[:, -1] = GRIPPER_OPEN
                 q, rotations, ok = k.solve_tilted(
-                    self.tray_point,
+                    point,
                     targets,
                     np.full(SEEDS, tilt),
                     np.tile(across, (SEEDS, 1)),
@@ -429,30 +650,77 @@ class StandPolicy:
                 ]
                 for i in distinct(q[order, :-1], order):
                     fingers = -Rotation.from_quat(rotations[i]).apply(UP)
-                    back = state.tile_pos - PICK_HOVER * fingers
+                    back = state.tile_pos - length * fingers
                     up = self.line(
-                        self.tray_point,
+                        point,
                         q[i],
                         segment(state.tile_pos, back),
                         rotations[i],
                         clear,
                     )
                     if up is not None:
-                        return self.grasp_moves(state.q, up)
+                        if pick is not None:
+                            pick.grasp_point, pick.grasp_tilt = point, float(tilt)
+                        return self.grasp_moves(
+                            state.q, up, pick, point, float(tilt), across, clear
+                        )
         return None
 
-    def grasp_moves(self, start: np.ndarray, up: np.ndarray) -> Moves:
+    def grasp_moves(
+        self,
+        start: np.ndarray,
+        up: np.ndarray,
+        pick: Pick | None = None,
+        point: np.ndarray | None = None,
+        tilt: float = 0.0,
+        across: np.ndarray | None = None,
+        clear: Clear | None = None,
+    ) -> Moves:
         """Approach the line up's top, come down it, close and go back up
-        it."""
-        down = up[::-1].copy()
+        it. A pick off the pad comes down from pick's hover at
+        its speed, approached off the hover on a detour if it has one: the
+        detour holds point, in the gripper's frame, the fingers leaning
+        tilt, the jaws across across, clear; the lift ends PICK_HOVER up.
+        A varying policy blends the approach into the descent."""
+        speed = APPROACH_SPEED
+        if pick is not None:
+            # The line's points lie LINE_STEP apart, as line_length has it.
+            down = up[: round(pick.hover / LINE_STEP) + 1][::-1].copy()
+            pick.hover = (len(down) - 1) * LINE_STEP
+            up = up[: round(PICK_HOVER / LINE_STEP) + 1]
+            speed = pick.speed
+        else:
+            down = up[::-1].copy()
+        down[:, -1] = GRIPPER_OPEN
+        goal, descent = down[0], down
+        if pick is not None and pick.detours is not None:
+            assert point is not None and across is not None and clear is not None
+            origin, rotation = self.kinematics.gripper_pose(down[:1])
+            at = origin[0] + rotation[0].apply(point)
+            out = detour(
+                self.kinematics,
+                clear,
+                pick.detours,
+                PICK_DETOUR_P,
+                PICK_PUSHES,
+                point,
+                down[0],
+                at,
+                tilt,
+                across,
+            )
+            if out is not None:
+                path, pick.detour = out
+                # Back through the hover and on down in one move: the way
+                # out reversed, then the descent.
+                goal, descent = path[-1], np.concatenate([path[::-1], down[1:]])
+        approach = self.free(start, goal, GRIPPER_OPEN)
+        descend = self.straight(descent, GRIPPER_OPEN, speed)
+        close = hold(np.r_[down[-1, :-1], GRIPPER_OPEN], CLOSE_S, GRIPPER_CLOSED)
         closed = np.r_[down[-1, :-1], GRIPPER_CLOSED]
         parts = [
-            ("approach", self.free(start, down[0], GRIPPER_OPEN)),
-            ("descend", self.straight(down, GRIPPER_OPEN)),
-            (
-                "close",
-                hold(np.r_[down[-1, :-1], GRIPPER_OPEN], CLOSE_S, GRIPPER_CLOSED),
-            ),
+            *self.blended(("approach", approach), ("descend", descend)),
+            ("close", close),
             ("grip", hold(closed, GRIP_S)),
             ("lift", self.straight(up, GRIPPER_CLOSED)),
             ("lifted", hold(np.r_[up[-1, :-1], GRIPPER_CLOSED], LIFTED_S)),
@@ -512,8 +780,10 @@ class StandPolicy:
                     continue
                 return Moves.join(
                     [
-                        ("carry", self.free(goal, path[0], GRIPPER_CLOSED)),
-                        ("lay down", self.straight(path, GRIPPER_CLOSED)),
+                        *self.blended(
+                            ("carry", self.free(goal, path[0], GRIPPER_CLOSED)),
+                            ("lay down", self.straight(path, GRIPPER_CLOSED)),
+                        ),
                         ("laid", hold(np.r_[path[-1, :-1], GRIPPER_CLOSED], LAID_S)),
                     ]
                 )
@@ -593,8 +863,10 @@ class StandPolicy:
             back = down[::-1]
         return Moves.join(
             [
-                ("carry", self.free(goal, down[0], GRIPPER_CLOSED)),
-                ("lower", self.straight(down, GRIPPER_CLOSED)),
+                *self.blended(
+                    ("carry", self.free(goal, down[0], GRIPPER_CLOSED)),
+                    ("lower", self.straight(down, GRIPPER_CLOSED)),
+                ),
                 (
                     "let go",
                     hold(
@@ -668,20 +940,84 @@ class StandPolicy:
             ]
         )
 
-    def leave(self, goal: np.ndarray) -> Moves:
-        """From goal, part the jaws, wait for the tile to rock onto its end,
-        turn to the zero pose and rest."""
+    def parted_rad(self, state: State) -> float:
+        """How far the jaws part to let the tipped-up tile go [rad], from
+        state, the tile held: RELEASE_SPARE past where they stopped on it,
+        GRIPPER_RELEASE at least."""
+        return max(GRIPPER_RELEASE, float(state.q[-1]) + RELEASE_SPARE)
+
+    def leave(
+        self, state: State, goal: np.ndarray, then: Moves
+    ) -> Generator[Moves, State, State]:
+        """From goal, the tile tipped up in the jaws as state has it, part
+        them to parted_rad(state) and wait for the tile to rock onto its
+        end; if it has not, step SIDE_STEP off the fixed jaw and wait
+        again. Then turn to the zero pose, cleared(goal, parted_rad(state)),
+        the fingers going out and up over the tile, and on to then, which
+        starts there, its parts named as they are. Segments as episode's;
+        returns the state as then ends."""
+        width = self.parted_rad(state)
         held = np.r_[goal[:-1], GRIPPER_CLOSED]
-        parted = np.r_[goal[:-1], GRIPPER_RELEASE]
-        zero = np.r_[goal[0], np.zeros(len(REST) - 2), GRIPPER_RELEASE]
-        return Moves.join(
+        parted = np.r_[goal[:-1], width]
+        settle = VARY_SETTLE_S if self.vary else SETTLE_S
+        state = yield Moves.join(
             [
-                ("release", hold(held, RELEASE_S, GRIPPER_RELEASE)),
-                ("settle", hold(parted, SETTLE_S)),
-                ("to zero", self.free(parted, zero, GRIPPER_RELEASE)),
-                ("home", self.free(zero, REST, REST[-1])),
+                ("release", hold(held, RELEASE_S, width)),
+                ("settle", hold(parted, settle)),
             ]
         )
+        if self.lean_of(state) > STOOD_LEAN:
+            step = self.side_step(parted)
+            if step is not None:
+                state = yield Moves.join(
+                    [
+                        ("side step", self.timed(step, SIDE_STEP_S)),
+                        ("settle", hold(step[-1], settle)),
+                    ]
+                )
+                parted = step[-1]
+        to_zero = self.free(parted, self.cleared(goal, width), width)
+        return (yield Moves.join(self.blended(("to zero", to_zero), (None, then))))
+
+    def side_step(self, parted: np.ndarray) -> np.ndarray | None:
+        """Poses, (n, joints), moving the hand SIDE_STEP along the gripper's
+        -x from parted, off the fixed jaw, the fingers tilted and turned
+        across as they are (solve_tilted: the arm has five joints, so its
+        plane follows the hand); None if the line does not hold."""
+        k = self.kinematics
+        origin, turned = k.gripper_pose(parted[None].astype(np.float32))
+        x = turned[0].apply(np.array([1.0, 0.0, 0.0]))
+        z = turned[0].apply(UP)
+        tilt = np.array([math.acos(float(np.clip(z[2], -1.0, 1.0)))])
+        path = [parted.astype(np.float32)]
+        for target in segment(origin[0], origin[0] - SIDE_STEP * x, SIDE_STEP / 3):
+            q, _, ok = k.solve_tilted(
+                np.zeros(3), target[None], tilt, x[None], path[-1][None]
+            )
+            q[0, -1] = parted[-1]
+            if not (
+                ok[0]
+                and self.board_clear(q)[0]
+                and np.abs(q[0, :-1] - path[-1][:-1]).max() < BRANCH_JUMP_RAD
+            ):
+                return None
+            path.append(q[0])
+        return np.array(path)
+
+    def cleared(self, goal: np.ndarray, width: float = GRIPPER_RELEASE) -> np.ndarray:
+        """(joints,): where leave turns the arm from goal, clear of the
+        standing tile: the zero pose, panned as at goal, the jaws parted to
+        width, leave's parted_rad."""
+        return np.r_[goal[0], np.zeros(len(REST) - 2), width]
+
+    def blended(
+        self, first: tuple[str | None, Moves], then: tuple[str | None, Moves]
+    ) -> list[tuple[str | None, Moves]]:
+        """Two moves, then starting where first ends, for Moves.join: one
+        after the other, or, varying, blended into one."""
+        if not self.vary:
+            return [first, then]
+        return [(None, Moves.blend(Moves.join([first]), Moves.join([then])))]
 
     def lean_pose(
         self, lean: float, pivot: Pivot
@@ -764,15 +1100,17 @@ class StandPolicy:
             *min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
         )
 
-    def straight(self, path: np.ndarray, gripper: float) -> Moves:
+    def straight(
+        self, path: np.ndarray, gripper: float, speed: float = APPROACH_SPEED
+    ) -> Moves:
         """Along path, a straight line, its gripper held at gripper, no
-        joint faster than the free moves and APPROACH_SPEED on average; as
-        the tray policy's."""
+        joint faster than the free moves and speed on average; as the tray
+        policy's."""
         path = path.astype(float)
         path[:, -1] = gripper
         steps = max(
             steps_for(path, self.peak_speed, CONTROL_HZ),
-            math.ceil(LINE_STEP * (len(path) - 1) / APPROACH_SPEED * CONTROL_HZ),
+            math.ceil(LINE_STEP * (len(path) - 1) / speed * CONTROL_HZ),
         )
         return Moves(*min_jerk(path, steps, CONTROL_HZ))
 

@@ -27,7 +27,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from mahjong_lab.layout import read_layout
-from mahjong_lab.runtime import PHYSICS, SolverUse, make_reach_env, outcome, session
+from mahjong_lab.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    make_reach_env,
+    outcome,
+    session,
+)
 from mahjong_lab.tasks.common.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
 
 
@@ -181,6 +188,7 @@ def main() -> None:
                 f"{used}  {r.wall:6.0f}  {'ok' if r.ok else 'FAIL'}",
                 flush=True,
             )
+        fail_inside(all(r.ok for r in results))
     sys.exit(0 if all(r.ok for r in results) else 1)
 
 

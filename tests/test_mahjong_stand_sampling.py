@@ -1,3 +1,6 @@
+import math
+from dataclasses import replace
+
 import numpy as np
 from shapely.geometry import Polygon
 
@@ -55,3 +58,22 @@ def test_no_tile_or_room_reaches_into_the_spots_room():
 
 def test_the_instruction_names_the_target():
     assert instruction("dots_2") == "Stand the Two Dots tile up."
+
+
+def test_a_varying_grasps_spread_grows_the_room_along_the_tile():
+    spread = replace(SPEC, grasp_spread_m=0.006)
+    for (far, x, y), (far2, x2, y2) in zip(
+        rooms(SPEC, LAYOUT, GRASP), rooms(spread, LAYOUT, GRASP), strict=True
+    ):
+        assert far == far2 and y == y2
+        assert math.isclose(x2 - x, 0.006, abs_tol=1e-9)
+
+
+def test_the_red_dragon_alone_lies_clear_of_the_spots_room():
+    laying = sampler(stand_spec(1, "red"), LAYOUT, read_reach(), GRASP, STAND)
+    for s in range(50):
+        episode = laying.sample(episode_rng(s, 0, 0))
+        (tile,) = episode.tiles
+        assert tile.face_id == episode.target.face_id == "dragon_red"
+        outline = Polygon(corners(LAYOUT, np.array(tile.xy), tile.yaw))
+        assert not outline.relate_pattern(ROOM, "2********")

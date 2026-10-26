@@ -11,6 +11,8 @@ anything imports pxr, which Kit's USD extensions cannot load after:
         env = make_reach_env(5, num_envs=2, physics="isaacsim_physx", device="cuda:0")
 """
 
+import os
+import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -79,7 +81,8 @@ def task_cfg(
 ):
     """The registered task's config on physics, as reach_cfg's; a tray
     task's arm base, front_cam and tray move per episode as variation says,
-    and with vary its tiles keep room for a varying policy's grasps."""
+    and with vary a tray or stand task's tiles keep room for a varying
+    policy's grasps."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
@@ -109,6 +112,16 @@ def session(physics: str, device: str, cameras: bool = True) -> Generator[None]:
     cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
     with launch_simulation(cfg, {"headless": True, "device": device}):
         yield
+
+
+def fail_inside(ok: bool) -> None:
+    """Ends the process with 1 unless ok, called inside session: under
+    PhysX, Kit ends the process with 0 as the session closes, whatever
+    sys.exit is called with after it."""
+    if not ok:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
 
 
 def make_reach_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":

@@ -2,7 +2,7 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-The three v1 tasks, reach, tray and stand, as the code in this directory
+The v1 tasks, reach, tray, stand and rack, as the code in this directory
 defines them. Isaac Lab finds them through the `isaaclab.tasks` entry point,
 which imports [`__init__.py`](__init__.py) and so registers every task ID
 below. Where each default value comes from is in
@@ -11,18 +11,18 @@ policies, recording and acceptance went is in [docs](../docs/).
 
 ## Task IDs
 
-| Task      | Task ID                                                                                                                                             | Tiles on the pad | Faces                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------ |
-| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`                                                                                                                  | 7                | `twos`, one tile of each |
-| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`                                                                                                                   | 1                | `red`                    |
-| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                   | 7                | `twos`, one tile of each |
-| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                                    | 1                | `red`                    |
-| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`                                                                                                                  | 7                | `twos`, one tile of each |
-| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`: **TODO**, on the unmerged `feat/mahjong-rack`, not on `main` yet; add its success, failure and scene once merged | 1                | `red`                    |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1`: **TODO**, as above; `Put the {name} tile in the rack.`, from the tile on the pad (`tasks/rack/`)            | 7                | `twos`, one tile of each |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`: **TODO**, as above                                                                                           | 1                | `red`                    |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`: **TODO**, as above; starts with the tile already standing at the stand spot                                      | 7                | `twos`, one tile of each |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`: **TODO**, as above                                                                                                | 1                | `red`                    |
+| Task      | Task ID                                | Tiles on the pad | Faces                    |
+| --------- | -------------------------------------- | ---------------- | ------------------------ |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7                | `twos`, one tile of each |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1                | `red`                    |
+| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7                | `twos`, one tile of each |
+| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1                | `red`                    |
+| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7                | `twos`, one tile of each |
+| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1                | `red`                    |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7                | `twos`, one tile of each |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1                | `red`                    |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7                | `twos`, one tile of each |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1                | `red`                    |
 
 The datasets recorded on these tasks and the models trained on them are
 listed in
@@ -143,7 +143,8 @@ A tray moved per episode is judged in its own frame.
 ## Stand
 
 Pick the named tile up off the pad and stand it on its end at the stand
-spot, glyph upright and facing the arm ([`stand/`](stand/)).
+spot, facing the arm, on either end: the glyph up or down
+(`either_end_up`, on by default; [`stand/`](stand/)).
 
 | Setup                 | Definition                                                                                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -155,22 +156,54 @@ spot, glyph upright and facing the arm ([`stand/`](stand/)).
 | Room around the tiles | as in the tray task, kept clear of the stand spot's room (`stand.json`) instead of the tray                                                                  |
 | Randomization         | the arm's start (`start_offset_deg`), off by default                                                                                                         |
 
-| Judging           | Condition                                                                                                                  | Parameter               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| in the hand       | the target's center within 11 mm of where either of the policy's grasps holds a tile, the stand grasp's or the tray task's | `in_hand_m`             |
-| lifted            | as in the tray task, 10 mm                                                                                                 | `lift_m`                |
-| standing: tilt    | the glyph's up within 10° of vertical                                                                                      | `max_tilt_deg`          |
-| standing: heading | the face turned within 20° of the `shoulder_pan` axis, about the vertical                                                  | `max_face_error_deg`    |
-| standing: place   | the center within 20 mm of the stand spot                                                                                  | `max_position_error_m`  |
-| standing: height  | the center within 2 mm of the height a tile standing on its end has                                                        | `height_tolerance_m`    |
-| `success`         | all four standing conditions and out of the hand, for 1 s in a row, with no failure                                        | `dwell_s`               |
-| `pushed`          | as in the tray task: another tile's corner moved more than 1 mm                                                            | `max_corner_shift_m`    |
-| `dropped`         | lifted, then for 1 s in a row out of the hand, not standing, and outside the stand spot's room                             | `dwell_s`, `stand.json` |
-| `time_out`        | 45 s without any of the above                                                                                              | `episode_length_s`      |
+| Judging           | Condition                                                                                                                  | Parameter                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| in the hand       | the target's center within 11 mm of where either of the policy's grasps holds a tile, the stand grasp's or the tray task's | `in_hand_m`                     |
+| lifted            | as in the tray task, 10 mm                                                                                                 | `lift_m`                        |
+| standing: tilt    | the glyph's up, or with `either_end_up` its down, within 10° of vertical                                                   | `max_tilt_deg`, `either_end_up` |
+| standing: heading | the face turned within 20° of the `shoulder_pan` axis, about the vertical                                                  | `max_face_error_deg`            |
+| standing: place   | the center within 20 mm of the stand spot                                                                                  | `max_position_error_m`          |
+| standing: height  | the center within 2 mm of the height a tile standing on its end has                                                        | `height_tolerance_m`            |
+| `success`         | all four standing conditions and out of the hand, for 1 s in a row, with no failure                                        | `dwell_s`                       |
+| `pushed`          | as in the tray task: another tile's corner moved more than 1 mm                                                            | `max_corner_shift_m`            |
+| `dropped`         | lifted, then for 1 s in a row out of the hand, not standing, and outside the stand spot's room                             | `dwell_s`, `stand.json`         |
+| `time_out`        | 45 s without any of the above                                                                                              | `episode_length_s`              |
 
 A tile set down in the stand spot's room, which the scripted policy does to
 grasp it again, is not dropped; one fallen over there runs to the time
 limit.
+
+## Rack
+
+Stand the named tile up at the stand spot as the stand task does, then take
+it from above and put it in the rack's slot against the stop, its face
+toward `front_cam`, on either end as the stand task allows
+([`rack/`](rack/)). A StandRack task starts with the tiles laid on the pad;
+a Rack task starts where the stand task ends, the target already standing
+at the spot.
+
+| Setup                 | Definition                                                                                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instruction           | `Put the {name} tile in the rack.`                                                                                                                                                                |
+| Time limit            | 70 s for StandRack; 25 s for Rack                                                                                                                                                                 |
+| Scene                 | the shared scene with the 7-slot rack (`rack.usda`) off the pad's -y side, turned so a tile leaning on its back wall faces `front_cam`, and no tray                                               |
+| Where the target lies | StandRack: as in the stand task. Rack: standing at the stand spot, its center up to 5 mm off along x and y and its face up to 10° off the `shoulder_pan` axis (`start_offset_m`, `start_yaw_deg`) |
+| Room around the tiles | as in the stand task                                                                                                                                                                              |
+| Randomization         | the arm's start (`start_offset_deg`), off by default                                                                                                                                              |
+
+| Judging         | Condition                                                                                                                                       | Parameter                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| in the hand     | the target's center within 11 mm of where any of the policy's grasps holds a tile: the stand grasp's, the tray task's, or the rack's from above | `in_hand_m`, `rack.json`              |
+| let go          | out of the hand, or the jaws open past `released_rad`                                                                                           | `rack.json`                           |
+| seated: across  | the center between the groove's walls, 0.5 mm slack                                                                                             | `groove_slack_m`                      |
+| seated: height  | the center within 1.5 mm of resting on the groove's floor                                                                                       | `seat_height_tolerance_m`             |
+| seated: lean    | leaning back with the floor's slope within 4°, the glyph's up or, with `either_end_up`, its down                                                | `max_lean_error_deg`, `either_end_up` |
+| seated: heading | the face square to the rack's lip within 10°, toward `front_cam`                                                                                | `max_face_yaw_error_deg`              |
+| seated: stop    | the tile's side 1 mm past to 2 mm short of the stop's face                                                                                      | `min_stop_gap_m`, `max_stop_gap_m`    |
+| `success`       | seated and let go, for 1 s in a row, with no failure                                                                                            | `dwell_s`                             |
+| `pushed`        | as in the stand task                                                                                                                            | `max_corner_shift_m`                  |
+| `dropped`       | lifted, then for 1 s in a row out of the hand, neither standing at the spot nor inside the stand spot's or the rack's room                      | `dwell_s`, `stand.json`, `rack.json`  |
+| `time_out`      | the time limit without any of the above                                                                                                         | `episode_length_s`                    |
 
 ## Other registered tasks
 
@@ -186,8 +219,10 @@ earlier results.
 
 ## Files
 
-What the three tasks share is in [`common/`](common/); `reach/`, `tray/`
-and `stand/` import from it and never from each other. The files that need
+What the tasks share is in [`common/`](common/); `reach/`, `tray/` and
+`stand/` import from it and never from each other. `rack/` is the one that
+does: a StandRack episode is a stand episode first, so it builds on
+`stand/`'s spec, layout, judge and policy. The files that need
 Isaac Lab are marked.
 
 | `common/`         | Contents                                                                                                                                                                            |

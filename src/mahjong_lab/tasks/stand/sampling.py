@@ -20,10 +20,11 @@ from mahjong_lab.tasks.stand.spec import StandSpec
 def rooms(
     spec: StandSpec, layout: Layout, grasp: GraspReach
 ) -> tuple[tuple[float, float, float], ...]:
-    """The room kept around a tile, as the tray task's. The stand grasp
-    holds the tile 5 mm deeper and 7 mm off its center along y, which the
-    rectangle's half height, the tile's own plus the margin, still covers."""
-    return grasp_rooms(layout, grasp, spec.keep_out_margin_m)
+    """The room kept around a tile, as the tray task's, a varying grasp's
+    spread included. The stand grasp holds the tile 5 mm deeper and 7 mm off
+    its center along y, which the rectangle's half height, the tile's own
+    plus the margin, still covers."""
+    return grasp_rooms(layout, grasp, spec.keep_out_margin_m, spec.grasp_spread_m)
 
 
 def target_radius(spec: StandSpec, grasp: GraspReach) -> float:

@@ -10,8 +10,12 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
 A run records one dataset of --episodes successful episodes: for the reach
 task, of --num-tiles tiles, reach<NN> or reach<NN>_<set> with --faces; for
-the tray task, of the registered tray task laying out --faces, e.g.
-tray07_twos. Run with --help for what each option does.
+the tray, stand, stand_rack and rack tasks, of the registered task laying
+out --faces, e.g. tray07_twos, stand_rack07_twos. Run with --help for what
+each option does. The stand and rack tasks take --detour, --vary,
+--start-still and --target-radius, which their policy applies to the first
+pick off the pad, or, in a Rack task, to the pick of the standing tile
+(scripted.stand_policy, scripted.rack_policy).
 
 Chunks: the dataset records in chunks of --chunk successful episodes, all
 in one env. Chunk i draws its episodes from seed --seed + i, as a new env
@@ -66,6 +70,10 @@ import torch
 from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.runtime import PHYSICS, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
+from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
+from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
+from mahjong_lab.tasks.stand.config.so101 import TASKS as STAND_TASKS
+from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
 from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
@@ -86,6 +94,17 @@ if TYPE_CHECKING:
 REPO = Path(__file__).resolve().parents[3]
 """mahjong/, the uv project the conversion runs in."""
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
+"""--task's rack tasks, and the kind each registers (tasks.rack.config)."""
+REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
+    "tray": TRAY_TASKS,
+    "stand": STAND_TASKS,
+    **{
+        name: tuple((n, faces) for k, n, faces in RACK_TASKS if k == kind)
+        for name, kind in RACK_KINDS.items()
+    },
+}
+"""The registered tasks, (tiles, face set), of each --task but reach."""
 MAX_FAILED_FRACTION = 0.1
 """Of a chunk's episodes, the failures that stop the run: the policy
 succeeds in every acceptance episode, so more means something broke."""
@@ -101,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     dataset = parser.add_argument_group("the dataset")
-    dataset.add_argument("--task", choices=("reach", "tray"), default="reach")
+    dataset.add_argument("--task", choices=("reach", *REGISTERED), default="reach")
     dataset.add_argument(
         "--num-tiles",
         type=int,
@@ -113,7 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=FACE_SETS,
         default=None,
         help="lay out one tile of each face of this set, into <dataset>_<set>;"
-        " for the tray task, the set picks the task, the first registered's"
+        " for a task but reach, the set picks the task, the first registered's"
         " if none",
     )
     dataset.add_argument(
@@ -163,20 +182,20 @@ def build_parser() -> argparse.ArgumentParser:
     policy.add_argument(
         "--detour",
         action="store_true",
-        help="tray only: approach the hovers off them at times and come back"
+        help="tray, stand and rack: approach the hovers off them at times and come back"
         " through them without a stop, each step labeled with the goal the"
         " servos were sent",
     )
     policy.add_argument(
         "--vary",
         action="store_true",
-        help="tray only: draw each pick's grasp, hover and descent speed; never"
+        help="tray, stand and rack: draw each pick's grasp, hover and descent speed; never"
         " stop between moves",
     )
     policy.add_argument(
         "--start-still",
         action="store_true",
-        help="tray only: hold the arm still for --skip-frames steps before the"
+        help="tray, stand and rack: hold the arm still for --skip-frames steps before the"
         " first move, so the dataset's first frame shows the arm at its start"
         " with the last episode's tiles gone from RTX's antialiasing",
     )
@@ -184,7 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--target-radius",
         type=float,
         default=None,
-        help="tray only: lay targets out to this far from the pan axis [m],"
+        help="tray, stand and rack: lay targets out to this far from the pan axis [m],"
         " short of where the arm grasps (grasp.json)",
     )
     add_variation_args(parser)
@@ -192,8 +211,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_args() -> argparse.Namespace:
-    """The command line, checked; for the tray task, --num-tiles and --faces
-    are those of the tray task --faces picks."""
+    """The command line, checked; for a task but reach, --num-tiles and
+    --faces are those of the registered task --faces picks."""
     parser = build_parser()
     args = parser.parse_args()
     # A --chunk of 0 divides by zero in chunks_left, and a negative one never
@@ -205,23 +224,28 @@ def parse_args() -> argparse.Namespace:
     ):
         if value < 1:
             parser.error(f"{flag} takes 1 or more, not {value}")
-    if args.task == "tray":
+    if args.task in REGISTERED:
+        registered = REGISTERED[args.task]
         if args.num_tiles is not None:
-            parser.error("the tray task's --faces picks its number of tiles")
-        faces = args.faces or TRAY_TASKS[0][1]
-        # TASKS registers one tray task per face set.
-        tiles = [n for n, f in TRAY_TASKS if f == faces]
+            parser.error(f"the {args.task} task's --faces picks its number of tiles")
+        faces = args.faces or registered[0][1]
+        # Each task registers one per face set.
+        tiles = [n for n, f in registered if f == faces]
         if not tiles:
-            parser.error(f"no tray task lays out the {faces} set")
+            parser.error(f"no {args.task} task lays out the {faces} set")
         args.num_tiles, args.faces = tiles[0], faces
+        if args.task != "tray" and variation(args) != STILL:
+            parser.error("the arm's, front_cam's and tray's moves are the tray task's")
+        if args.task != "tray" and args.perturb:
+            parser.error("--perturb is the reach and tray tasks'")
     elif args.num_tiles is None:
         parser.error("the reach task needs --num-tiles")
     elif args.target_radius is not None:
-        parser.error("--target-radius is the tray task's")
+        parser.error("--target-radius is not the reach task's")
     elif args.detour or args.vary or args.start_still or variation(args) != STILL:
         parser.error(
             "--detour, --vary, --start-still and the arm's, front_cam's and"
-            " tray's moves are the tray task's"
+            " tray's moves are not the reach task's"
         )
     if args.start_still and not args.skip_frames:
         parser.error("--start-still holds the arm for --skip-frames steps: give some")
@@ -269,8 +293,8 @@ def chunks_left(held: int, total: int, chunk_size: int, first_seed: int) -> list
 
 
 def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
-    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; tray<NN>_<set>
-    for the tray task."""
+    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; <task><NN>_<set>
+    for another task, e.g. tray07_twos, stand_rack07_twos."""
     return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
 
 
@@ -358,9 +382,9 @@ def create_env_cfg(
     environments simulated at once, on physics, one of PHYSICS, and device,
     seeded with seed. It records nothing until record_chunk gives it
     recorders."""
-    if options.task == "tray":
+    if options.task in REGISTERED:
         cfg = task_cfg(
-            tray_task_id(num_tiles, options.faces),
+            registered_task_id(options.task, num_tiles, options.faces),
             num_envs=envs,
             physics=physics,
             device=device,
@@ -382,6 +406,16 @@ def create_env_cfg(
     )
 
 
+def registered_task_id(task: str, num_tiles: int, faces: str | None) -> str:
+    """The gymnasium ID of --task task's registered task with num_tiles
+    tiles of faces."""
+    if task == "tray":
+        return tray_task_id(num_tiles, faces)
+    if task == "stand":
+        return stand_task_id(num_tiles, faces)
+    return rack_task_id(RACK_KINDS[task], num_tiles, faces)
+
+
 def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> dict:
     """What the tray task's files record of how they were recorded, beyond
     recording.file_args: cfg's ranges the arm, front_cam and tray move
@@ -400,13 +434,42 @@ def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> d
     }
 
 
+def stand_file_args(num_tiles: int, options: RecordOptions) -> dict:
+    """What the stand and rack tasks' files record of how they were
+    recorded, beyond recording.file_args: how options laid the targets out
+    and moved the arm, and for a rack task where its episodes start."""
+    from mahjong_lab.tasks.rack.spec import rack_spec
+    from mahjong_lab.tasks.stand.sampling import target_radius
+    from mahjong_lab.tasks.stand.spec import stand_spec
+
+    standing = options.task == "rack"
+    spec = (
+        stand_spec(num_tiles, options.faces)
+        if options.task == "stand"
+        else rack_spec(num_tiles, options.faces, standing)
+    )
+    if options.target_radius is not None:
+        spec = replace(spec, target_radius_m=options.target_radius)
+    args = {
+        "target_radius_m": target_radius(spec, read_grasp()),
+        "detour": options.detour,
+        "vary": options.vary,
+        "start_still_steps": options.start_still_steps,
+    }
+    if options.task in RACK_KINDS:
+        args["start_standing"] = standing
+    return args
+
+
 def describe_chunk_files(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
 ) -> None:
     """Have env's files say how they were recorded: num_tiles, physics and
     options among it, and the seed env's episodes draw from."""
     from mahjong_lab.recording import describe_files
+    from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
     from mahjong_lab.tasks.reach.instruction import instruction as reach_instruction
+    from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
     if options.task == "tray":
@@ -417,13 +480,22 @@ def describe_chunk_files(
             tray_instruction,
             tray_file_args(num_tiles, env.cfg, options),
         )
+    elif options.task in REGISTERED:
+        describe_files(
+            env,
+            physics,
+            options.perturb,
+            stand_instruction if options.task == "stand" else rack_instruction,
+            stand_file_args(num_tiles, options),
+        )
     else:
         describe_files(env, physics, options.perturb, reach_instruction)
 
 
 class Expert[P](Protocol):
-    """What record_chunk asks of ReachExpert and TrayExpert: the plans reset
-    returns are the plans plan_fields takes."""
+    """What record_chunk asks of the scripted policies' experts, ReachExpert,
+    TrayExpert, StandExpert and RackExpert: the plans reset returns are the
+    plans plan_fields takes."""
 
     def reset(self, env_ids: list[int]) -> dict[int, P]: ...
 
@@ -437,7 +509,9 @@ class Expert[P](Protocol):
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
     """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
+    from mahjong_lab.scripted.rack_bridge import RackExpert
     from mahjong_lab.scripted.reach_bridge import ReachExpert
+    from mahjong_lab.scripted.stand_bridge import StandExpert
     from mahjong_lab.scripted.tray_bridge import TrayExpert
 
     layout = read_layout()
@@ -446,6 +520,19 @@ def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[An
             env,
             layout,
             options.perturb,
+            options.detour,
+            options.vary,
+            options.start_still_steps,
+        )
+    if options.task == "stand":
+        return StandExpert(
+            env, layout, options.detour, options.vary, options.start_still_steps
+        )
+    if options.task in RACK_KINDS:
+        return RackExpert(
+            env,
+            layout,
+            options.task == "rack",
             options.detour,
             options.vary,
             options.start_still_steps,

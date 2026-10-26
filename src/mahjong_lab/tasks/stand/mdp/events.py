@@ -23,7 +23,7 @@ class lay_out(common.lay_out):
         spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
         if env.cfg.target_radius_m is not None:
             spec = replace(spec, target_radius_m=env.cfg.target_radius_m)
-        return spec
+        return replace(spec, grasp_spread_m=env.cfg.grasp_spread_m)
 
     def make_sampler(self) -> Sampler:
         assert isinstance(self.spec, StandSpec)

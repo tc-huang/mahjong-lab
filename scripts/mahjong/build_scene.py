@@ -12,6 +12,8 @@
 - tiles/<face>.usda: one rigid tile per face of the set.
 - tray.usda: v0's rectangular pocket tray, which only the tray task
   spawns, so the reach tasks' scene stays as it was.
+- rack.usda: v0's rack with seven slots, off the pad's -y side, which only
+  the rack tasks spawn.
 - layout.json: where everything is, read by src/mahjong_lab. Isaac Lab
   builds its configs before it starts, so they cannot read the USD.
 
@@ -22,7 +24,7 @@ Usage:
 
 import json
 
-from scene import arm, front_camera, light_box, pad, parking, tiles, tray
+from scene import arm, front_camera, light_box, pad, parking, rack, tiles, tray
 from scene.usd import OUT_DIR, new_stage, save
 
 ENV_ROOT = "Env"
@@ -39,7 +41,7 @@ def build_env(placements: dict) -> None:
 
 
 def place(so101) -> dict:
-    """Where the arm, the pad and front_cam go."""
+    """Where the arm, the pad, front_cam, the tray and the rack go."""
     box_front_x = -light_box.DEPTH / 2
     arm_position = arm.arm_position(so101, box_front_x, light_box.TABLE_TOP)
     pan_axis = arm.pan_axis_xy(so101, arm_position)
@@ -52,6 +54,7 @@ def place(so101) -> dict:
         "pad_center": pad_center,
         "front_cam": front_camera.pose(pan_axis, light_box.TABLE_TOP),
         "tray": tray.tray_position(pad_center, pad.SIZE, light_box.TABLE_TOP),
+        "rack": rack.rack_position(pan_axis, light_box.TABLE_TOP),
     }
 
 
@@ -83,6 +86,7 @@ def layout(so101, placements: dict) -> dict:
             "y_range_m": [pad_center[1] - pad_y / 2, pad_center[1] + pad_y / 2],
         },
         "tray": tray.layout(placements["tray"]),
+        "rack": rack.layout(placements["rack"]),
         "parking_slots_m": [
             list(slot)
             for slot in parking.slots((0.0, 0.0), light_box.ROOF_TOP, tile_size[2])
@@ -122,12 +126,14 @@ def main() -> None:
         tiles.write_tile(OUT_DIR / "tiles" / f"{f['id']}.usda", f["id"])
     tray_unbound = tray.write_tray(OUT_DIR / "tray.usda")
     tray.write_kinematic_tray(OUT_DIR / "tray_kinematic.usda", OUT_DIR / "tray.usda")
+    rack_unbound = rack.write_rack(OUT_DIR / "rack.usda")
     path = OUT_DIR / "layout.json"
     path.write_text(json.dumps(layout(so101, placements), indent=2) + "\n")
     print(
         f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound, "
         f"{len(markers)} frame markers deactivated), {len(faces)} tiles, tray.usda "
-        f"({tray_unbound} colliders unbound), tray_kinematic.usda, layout.json"
+        f"({tray_unbound} colliders unbound), tray_kinematic.usda, rack.usda "
+        f"({rack_unbound} colliders unbound), layout.json"
     )
 
 

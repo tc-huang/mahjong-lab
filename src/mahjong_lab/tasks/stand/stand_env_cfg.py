@@ -33,6 +33,9 @@ class StandEnvCfg(TaskEnvCfg):
     target_radius_m: float | None = None
     """How far from the pan axis the target may lie, in place of
     StandSpec's; None keeps the spec's."""
+    grasp_spread_m: float = 0.0
+    """StandSpec's, for a varying policy's grasps (runtime.task_cfg's
+    vary)."""
     events: EventCfg = EventCfg()
     terminations: TerminationsCfg = TerminationsCfg()
 

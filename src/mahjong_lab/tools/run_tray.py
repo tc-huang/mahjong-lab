@@ -45,7 +45,14 @@ import numpy as np
 import torch
 
 from mahjong_lab.layout import read_layout
-from mahjong_lab.runtime import PHYSICS, SolverUse, outcome, session, task_cfg
+from mahjong_lab.runtime import (
+    PHYSICS,
+    SolverUse,
+    fail_inside,
+    outcome,
+    session,
+    task_cfg,
+)
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.tray.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.tray.spec import tray_spec
@@ -342,6 +349,7 @@ def main() -> None:
             moves,
         )
         ok = report(r, args, spec, num_tiles, faces)
+        fail_inside(ok)
     sys.exit(0 if ok else 1)
 
 

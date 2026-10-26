@@ -11,7 +11,7 @@ Usage:
 import json
 
 from pxr import Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
-from scene import arm, light_box, pad, parking, tiles
+from scene import arm, light_box, pad, parking, rack, tiles
 from scene.usd import OUT_DIR
 
 TOLERANCE = 1e-6
@@ -105,6 +105,42 @@ def check_tray() -> None:
     assert backing.HasAPI(UsdPhysics.CollisionAPI), "the pocket floor has no backing"
 
 
+def check_rack() -> None:
+    path = OUT_DIR / "rack.usda"
+    check_resolves(path)
+    stage = Usd.Stage.Open(str(path))
+    assert not stage.GetDefaultPrim().HasAPI(UsdPhysics.RigidBodyAPI), "rack moves"
+    found = colliders(stage)
+    assert found, "the rack does not collide"
+    for collider in found:
+        assert physics_material(collider) is None, (
+            f"{collider.GetPath()} has a material"
+        )
+    groove = stage.GetDefaultPrim().GetCustomDataByKey("tile_rack")
+    assert groove["slots"] == 7, f"{groove['slots']} slots"
+
+
+def check_rack_layout(layout: dict) -> None:
+    """The rack where the owner placed it: off the pad's -y side, square to
+    front_cam, turned half a turn, its lip toward the pad."""
+    entry = layout["rack"]
+    assert entry["groove"] == rack.spec(), "the rack's groove is stale"
+    assert entry["size_m"] == list(rack.outer_size()), "the rack's size is stale"
+    assert entry["rot"] == list(rack.ROT)
+    pan_x, _ = layout["pan_axis_xy_m"]
+    x, y, z = entry["pos"]
+    size_x, size_y, _ = entry["size_m"]
+    assert abs(x - pan_x - rack.CENTER_FROM_PAN_X) < TOLERANCE
+    assert abs(z - light_box.TABLE_TOP) < TOLERANCE
+    # Turned, the rack's +y, the stop's end, is the scene's -y.
+    inner, outer = y + size_y / 2, y - size_y / 2
+    assert abs(inner - rack.INNER_END_Y) < TOLERANCE, f"inner end at {inner}"
+    center_x, _ = layout["pad"]["center_xy_m"]
+    pad_x, _ = layout["pad"]["size_xy_m"]
+    assert x + size_x / 2 < center_x - pad_x / 2, "the rack's lip reaches the pad"
+    assert abs(outer) < light_box.LENGTH / 2 - light_box.BOARD, "it leaves the box"
+
+
 def check_layout() -> None:
     layout = json.loads((OUT_DIR / "layout.json").read_text())
     assert layout["arm_servo"] == arm.servo(arm.open_arm()), "arm_servo is stale"
@@ -137,6 +173,7 @@ def check_layout() -> None:
     )
     y0, y1 = layout["tray_zone"]["y_range_m"]
     assert y0 <= tray_y - tray_dy / 2 and tray_y + tray_dy / 2 <= y1
+    check_rack_layout(layout)
     slots = layout["parking_slots_m"]
     assert (
         len(slots)
@@ -156,6 +193,7 @@ def main() -> None:
     check_arm()
     check_tiles()
     check_tray()
+    check_rack()
     check_layout()
     print("scene ok")
 

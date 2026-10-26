@@ -1,6 +1,7 @@
 #!/bin/bash
 # Evaluate a pi0.5 tray model from a public Hub repo on a vast.ai community
-# host with no secret on it, and bring the results home.
+# host with no secret on it, and bring the results home; a private repo's
+# with HF_SECRET, and a rack model's with SERVE_ARGS="--task rack".
 #
 # The task is cloud/skypilot/isaaclab/lab.yaml made fit for such a host, written
 # to outputs/vast/lab_community.yaml: on vast_train.py's public base image
@@ -13,6 +14,8 @@
 # over ssh, and once ~/DONE is there copies outputs/eval/NAME home,
 # retrying, checks the file count, then destroys the instance.
 # vast_train.py's watchdog destroys it after MAX_HOURS whatever happens.
+# Exits 0 once the results are home, an EARLY_STOP's included, whether or
+# not vast.ai still lists the instance; 1 if the run or the copy failed.
 #
 # Required: REPO, REV, NAME (the output directory's name under outputs/eval),
 # and OFFER (an offer id) or MACHINE (a machine id, whose offer id is read
@@ -25,7 +28,9 @@
 # ("MIN MOST": stop once at least MIN episodes ended with at most MOST
 # successes), KEEP=1 (keep the instance at the end, its watchdog stopping
 # rather than destroying it, and bring home only the logs, not lerobot/ or
-# videos/, for what is to run there next), DISK (150 GB), ATTACH=1
+# videos/, for what is to run there next), DISK (150 GB), RAM (64 GB),
+# HF_SECRET (the name in .env of a token scoped to the model's repo, put
+# on the host as HF_TOKEN, for a private repo), ATTACH=1
 # (watch the run already started on STATE's instance, rent nothing).
 # Usage: REPO=... REV=... NAME=... MACHINE=... cloud/vast/eval_tray.sh
 set -uo pipefail
@@ -41,8 +46,10 @@ STATE=${STATE:-evaltray}
 HOST=${HOST:-cloud/vast/eval_tray.py}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
+HF_SECRET=${HF_SECRET:-}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
+RAM=${RAM:-64}
 OUT=$R/outputs/vast
 TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
@@ -80,19 +87,20 @@ head = "# Written by cloud/vast/eval_tray.sh from cloud/skypilot/isaaclab/lab.ya
 open(sys.argv[2], "w").write(head + src)
 EOF
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=Y --env "CMD=$CMD")
+[ -n "$HF_SECRET" ] && args+=(--secret "HF_TOKEN=$HF_SECRET")
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
-    OFFER=$(cd "$R" && uv run -q python -c "
-import importlib.util
-s = importlib.util.spec_from_file_location('v', 'cloud/vast/vast_train.py'); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
-print(next((o['id'] for o in v.offers(gpus=['$GPUS'], community=True, max_dph=$MAX_DPH, disk=$DISK, driver=(580, 95)) if o['machine_id'] == $MACHINE), ''))")
-    [ -n "$OFFER" ] || { say "machine $MACHINE not offered"; exit 1; }
+    # Looked up by vast_train.py just before renting: some hosts renumber
+    # their offers faster than the code is packed.
+    pick=(--machine "$MACHINE")
+    OFFER="of machine $MACHINE"
+  else
+    pick=(--offer "${OFFER:?an offer id or a machine id}")
   fi
-  OFFER=${OFFER:?an offer id or a machine id}
   say "renting offer $OFFER ($GPUS) for $REPO@$REV"
-  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" \
-    --min-driver 580.95 --offer "$OFFER" --label tray-eval --max-hours "$MAX_HOURS" \
+  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" --ram "$RAM" \
+    --min-driver 580.95 "${pick[@]}" --label tray-eval --max-hours "$MAX_HOURS" \
     --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" --hold --yes ||
     { say "launch failed"; exit 1; }
   # PaliGemma's tokenizer is gated and the host has no token: its files go
@@ -112,6 +120,7 @@ rsh() {
 gone() { vt status 2>&1 | grep -qE "^[0-9]+ None"; }
 
 last=""
+stopped_early=""
 while true; do
   if rsh 'grep -a "\[serve\] {\|\[vast\]\|\[eval\]\|\[regrasp\]\|\[dagger\]" ~/train.log' >"$LOG.tmp" 2>/dev/null; then
     mv "$LOG.tmp" "$LOG"
@@ -131,6 +140,7 @@ EOF
         say "at most $most successes after $ended episodes: stopping the evaluation"
         rsh 'pkill -f mahjong_lab.tools.serve'
         EARLY_STOP=""
+        stopped_early="$ended episodes, $wins successes"
       fi
     fi
   elif gone; then
@@ -167,8 +177,10 @@ if [ -z "$fetched" ]; then
 fi
 if [ -f "$R/outputs/eval/$NAME/eval_info.json" ]; then
   python3 -c "import json;o=json.load(open('$R/outputs/eval/$NAME/eval_info.json'))['overall'];print('$(date +%H:%M:%S) [result] success', o['pc_success'], '% of', o['n_episodes'])"
+elif [ -n "$stopped_early" ]; then
+  say "[result] stopped early by EARLY_STOP after $stopped_early; the episodes are home"
 else
-  say "[result] stopped early or failed; what there was is home"
+  say "[result] the run ended without eval_info.json; what there was is home"
 fi
 if [ -n "$KEEP" ]; then
   say "instance kept (KEEP=1): vast_train.py --state $STATE status | destroy"
@@ -181,3 +193,4 @@ for _ in 1 2 3 4 5 6; do
   gone && { say "instance destroyed"; exit 0; }
 done
 say "instance still listed: vast_train.py --state $STATE status"
+exit 0

@@ -73,6 +73,16 @@ def inside(points: torch.Tensor, outline: tuple[Vec2, ...]) -> torch.Tensor:
     return ((straddles & (x < cross_x)).sum(dim=1) % 2) == 1
 
 
+def either_end(tile_rot: torch.Tensor) -> torch.Tensor:
+    """tile_rot, (envs, 3, 3), each turned half a turn about its face's
+    normal where its glyph's up points down: the same tile on its other
+    end, judged as if it stood glyph upright."""
+    down = tile_rot[:, 2, 1] < 0.0
+    return torch.where(
+        down[:, None, None], tile_rot * tile_rot.new_tensor([-1.0, -1.0, 1.0]), tile_rot
+    )
+
+
 def standing(
     spec: StandSpec,
     tile_size: Vec3,
@@ -80,9 +90,11 @@ def standing(
     tile_pos: torch.Tensor,
     tile_rot: torch.Tensor,
 ) -> torch.Tensor:
-    """v0's tile_standing: on its end at the spot, glyph upright and facing
-    the pan axis; (envs,) from the tiles' centers, (envs, 3), and rotations,
-    (envs, 3, 3)."""
+    """v0's tile_standing: on its end at the spot, glyph upright, or on
+    either end if spec.either_end_up, and facing the pan axis; (envs,) from
+    the tiles' centers, (envs, 3), and rotations, (envs, 3, 3)."""
+    if spec.either_end_up:
+        tile_rot = either_end(tile_rot)
     up_z = tile_rot[:, 2, 1].clamp(-1.0, 1.0)
     tilt = torch.rad2deg(torch.arccos(up_z))
     face = tile_rot[:, :2, 2]
