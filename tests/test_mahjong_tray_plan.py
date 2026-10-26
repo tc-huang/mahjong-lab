@@ -15,7 +15,7 @@ from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_grasp, read_layout, read_reach
 from mahjong_lab.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN, PICK_HOVER
 from mahjong_lab.scripted.kinematics import IK_TOLERANCE, ROTATION_TOLERANCE
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.tray_policy import POCKET_RELEASE, TrayPolicy
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.tray.sampling import sampler

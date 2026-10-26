@@ -20,7 +20,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, SEEDS, ArmKinematics
@@ -31,6 +30,12 @@ from mahjong_lab.scripted.perturbation import (
     draw_push,
     timeline,
 )
+from mahjong_lab.scripted.planning import (
+    JUMP_RAD,
+    PUSH_DRAWS,
+    ROLL,
+    SPEED_FRACTION,
+)
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
@@ -40,30 +45,9 @@ WAYPOINT_HEIGHT_M = (0.05, 0.10)
 HOVER_HEIGHT_M = (0.003, 0.008)
 """Over the face, inside the height band by the tip's measured error after
 the feedforward."""
-SPEED_FRACTION = 0.5
-"""Of the servos' top speed, at which the fastest joint of a move peaks."""
 DESCENT_STEP_M = 0.001
 """How far apart the descent's IK points are on its line: the task's
 tolerances' resolution, as check_reach's grid."""
-JUMP_RAD = math.radians(2)
-"""Most a joint may turn between neighboring points of a descent solved in
-one batch, as MoveIt's Cartesian paths bound theirs: about five times the
-largest turn of descents solved point by point, 0.38 deg, and far short of
-a change of configuration, tens of degrees."""
-POLICY_STREAM = 1
-"""The spawn key of the policy's stream within an episode's SeedSequence."""
-PUSH_DRAWS = 16
-"""Draws of a push before it is left out, each failing when its line leaves
-the arm's reach or limits or puts anything below the hover."""
-ROLL = SO101_JOINTS.index("wrist_roll")
-
-
-def policy_rng(seed: int, env_index: int, episode_index: int) -> np.random.Generator:
-    """The policy's own stream for an episode, apart from the layout's."""
-    sequence = np.random.SeedSequence(
-        [seed, env_index, episode_index], spawn_key=(POLICY_STREAM,)
-    )
-    return np.random.default_rng(sequence)
 
 
 @dataclass

@@ -47,7 +47,7 @@ def served(physics, device, tmp_path_factory):
     from mahjong_lab.recording import file_args
     from mahjong_lab.scripted.bridge import coulomb, joint_positions
     from mahjong_lab.scripted.dagger import DemoWriter
-    from mahjong_lab.scripted.reach_policy import policy_rng
+    from mahjong_lab.scripted.planning import policy_rng
     from mahjong_lab.scripted.tray_bridge import replan
     from mahjong_lab.scripted.tray_policy import TrayPolicy
     from mahjong_lab.tasks.tray.instruction import instruction

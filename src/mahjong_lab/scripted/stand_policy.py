@@ -66,7 +66,7 @@ from mahjong_lab.scripted.grasp import (
     grasp,
 )
 from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics, top_down
-from mahjong_lab.scripted.reach_policy import SPEED_FRACTION
+from mahjong_lab.scripted.planning import SPEED_FRACTION
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.scripted.tray_policy import (
     APPROACH_SPEED,

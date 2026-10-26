@@ -10,7 +10,7 @@ from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import coulomb, joint_positions
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import StandPolicy, State
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.stand.spec import stand_spec

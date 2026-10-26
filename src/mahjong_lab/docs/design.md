@@ -65,6 +65,7 @@ src/mahjong_lab/
     feedforward.py                     # servo goals that add the planned move's inverse dynamics and friction back
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
+    planning.py                        # pure: what the scripted policies share: move speed, joint jump, push draws, each episode's stream
     reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
     bridge.py                          # Isaac Lab: what the tasks' bridges share: the engine, joint positions, goals as actions
     reach_bridge.py                    # Isaac Lab: what the reach policy reads of an episode, its plan

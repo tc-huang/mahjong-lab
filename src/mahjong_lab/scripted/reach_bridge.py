@@ -15,7 +15,8 @@ from isaaclab.utils.math import matrix_from_quat, quat_apply
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
-from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy, policy_rng
+from mahjong_lab.scripted.planning import policy_rng
+from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
 
 if TYPE_CHECKING:

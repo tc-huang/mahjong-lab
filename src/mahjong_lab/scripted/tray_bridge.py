@@ -16,7 +16,7 @@ from isaaclab.utils.math import matrix_from_quat
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import tray_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.tray.pose import tray_poses
