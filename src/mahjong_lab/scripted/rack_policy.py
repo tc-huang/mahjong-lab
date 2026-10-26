@@ -1,7 +1,9 @@
-"""The rack tasks' scripted policy: take the tile standing at the stand spot
-from above and set it in the rack, glyph toward front_cam, against the
-stop; adapted from v0's RackPolicy._into_rack
-(src/env/lightbox/newton/rack.py) onto the stand policy's tools.
+"""The rack tasks' scripted policies, RackPolicy for the Rack tasks and
+StandRackPolicy, which stands the tile up first, for the StandRack ones:
+take the tile standing at the stand spot from above and set it in the
+rack, glyph toward front_cam, against the stop; adapted from v0's
+RackPolicy._into_rack (src/env/lightbox/newton/rack.py) onto the stand
+policy's tools, which RackingPolicy, the two's base, holds them with.
 
 Two segments, each planned from the env's state as the one before ends:
 
@@ -208,25 +210,27 @@ class RackDraws:
     fixed_jaw_gap: float = FIXED_JAW_GAP
 
 
-class RackPolicy(StandPolicy):
+class RackingPolicy(StandPolicy):
+    """What the rack tasks' policies share: the groove, the rack grasp,
+    what each episode drew, and the segments that take a standing tile into
+    the rack (racking), on the stand policy's tools. RackPolicy starts its
+    episodes at them; StandRackPolicy stands the tile up first."""
+
     def __init__(
         self,
         layout: Layout,
         spot_from_pan: Vec2,
         num_envs: int,
         coulomb: bool,
-        standing: bool,
         detour: bool = False,
         vary: bool = False,
         start_still_steps: int = 0,
         rack: Groove | None = None,
         either_end_up: bool = False,
     ):
-        """standing: whether the tile starts standing at the stand spot, as
-        the Rack tasks lay it out, or face up on the pad, to be stood up
-        first, as the StandRack tasks do. detour, vary, start_still_steps:
-        as the tray policy's. rack: the groove, by default where
-        layout.json puts the rack. either_end_up: as the stand policy's."""
+        """detour, vary, start_still_steps: as the tray policy's. rack: the
+        groove, by default where layout.json puts the rack. either_end_up:
+        as the stand policy's."""
         super().__init__(
             layout,
             spot_from_pan,
@@ -237,36 +241,16 @@ class RackPolicy(StandPolicy):
             start_still_steps,
             either_end_up,
         )
-        self.standing = standing
         self.groove = groove(layout) if rack is None else rack
         self.rack_held = held_center(layout, self.kinematics, FIXED_JAW_GAP)
         """Where the rack grasp holds the tile planned without variation;
         rack.json records it for the env to judge the tile in the hand."""
         self.draws: list[RackDraws] = [RackDraws() for _ in range(num_envs)]
 
-    def episode(
-        self, env_index: int, rng: np.random.Generator, state: State
-    ) -> Generator[Moves, State, None]:
-        """The episode's segments: the rack's from the tile standing, or the
-        stand policy's first, which hand on to the rack's in after_stand."""
+    def start(self, env_index: int, rng: np.random.Generator, state: State) -> None:
+        """As StandPolicy's, the episode's draws cleared first."""
         self.draws[env_index] = RackDraws()
-        if not self.standing:
-            yield from super().episode(env_index, rng, state)
-            return
-        start = state.q.copy()
-        yield from self.racking(env_index, rng, state, start, self.start_still_steps)
-
-    def after_stand(
-        self, env_index: int, rng: np.random.Generator, state: State, goal: np.ndarray
-    ) -> Generator[Moves, State, None]:
-        """Let go of the tipped-up tile and turn clear of it as the stand
-        policy does, then take it into the rack from there: the way over to
-        it gives the tile the time to rock onto its end."""
-        cleared = self.cleared(goal, self.parted_rad(state))
-        state = yield from self.leave(
-            state, goal, Moves.join([("cleared", hold(cleared, 0))])
-        )
-        yield from self.racking(env_index, rng, state, self.goal[env_index].copy(), 0)
+        super().start(env_index, rng, state)
 
     def racking(
         self,
@@ -509,3 +493,32 @@ class RackPolicy(StandPolicy):
                 ("home", home),
             ]
         )
+
+
+class RackPolicy(RackingPolicy):
+    """The Rack tasks' policy: its episodes start with the tile standing at
+    the stand spot, and take it into the rack."""
+
+    def episode(
+        self, env_index: int, rng: np.random.Generator, state: State
+    ) -> Generator[Moves, State, None]:
+        """The rack's segments, from the tile standing (racking)."""
+        start = state.q.copy()
+        yield from self.racking(env_index, rng, state, start, self.start_still_steps)
+
+
+class StandRackPolicy(RackingPolicy):
+    """The StandRack tasks' policy: the stand policy's episode, the tile
+    face up on the pad stood up, then taken into the rack."""
+
+    def after_stand(
+        self, env_index: int, rng: np.random.Generator, state: State, goal: np.ndarray
+    ) -> Generator[Moves, State, None]:
+        """Let go of the tipped-up tile and turn clear of it as the stand
+        policy does, then take it into the rack from there: the way over to
+        it gives the tile the time to rock onto its end."""
+        cleared = self.cleared(goal, self.parted_rad(state))
+        state = yield from self.leave(
+            state, goal, Moves.join([("cleared", hold(cleared, 0))])
+        )
+        yield from self.racking(env_index, rng, state, self.goal[env_index].copy(), 0)

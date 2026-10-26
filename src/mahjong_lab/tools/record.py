@@ -496,7 +496,7 @@ def describe_chunk_files(
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
     """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.rack_bridge import RackExpert
+    from mahjong_lab.scripted.rack_bridge import RackExpert, StandRackExpert
     from mahjong_lab.scripted.reach_bridge import ReachExpert
     from mahjong_lab.scripted.stand_bridge import StandExpert
     from mahjong_lab.scripted.tray_bridge import TrayExpert
@@ -516,13 +516,9 @@ def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[An
             env, layout, options.detour, options.vary, options.start_still_steps
         )
     if options.task in RACK_KINDS:
-        return RackExpert(
-            env,
-            layout,
-            options.task == "rack",
-            options.detour,
-            options.vary,
-            options.start_still_steps,
+        rack_expert = RackExpert if options.task == "rack" else StandRackExpert
+        return rack_expert(
+            env, layout, options.detour, options.vary, options.start_still_steps
         )
     return ReachExpert(env, layout, options.perturb)
 

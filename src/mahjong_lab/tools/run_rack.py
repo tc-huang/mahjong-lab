@@ -130,7 +130,7 @@ def run(args) -> Result:
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
-    from mahjong_lab.scripted.rack_bridge import RackExpert
+    from mahjong_lab.scripted.rack_bridge import RackExpert, StandRackExpert
 
     layout = read_layout()
     cfg = task_cfg(
@@ -148,10 +148,10 @@ def run(args) -> Result:
     start = time.time()
     still = START_STILL_STEPS if args.start_still else 0
     try:
-        expert = RackExpert(
+        rack_expert = RackExpert if args.task == "rack" else StandRackExpert
+        expert = rack_expert(
             env,
             layout,
-            standing=args.task == "rack",
             detour=args.detour,
             vary=args.vary,
             start_still_steps=still,

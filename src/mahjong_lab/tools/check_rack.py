@@ -129,7 +129,6 @@ def plan(mode: str) -> tuple[list[float], list[str], int]:
         StandSpec(num_tiles=1).spot_from_pan_m,
         1,
         coulomb=True,
-        standing=True,
         detour=detour,
         vary=vary,
     )

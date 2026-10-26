@@ -65,8 +65,8 @@ src/mahjong_lab/
     regrasp.py                         # around a learned policy: grasping again a tile its jaws closed on turned
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment
-    rack_policy.py                     # the rack plan: the standing tile taken from above and set in the rack against the stop
-    rack_bridge.py                     # Isaac Lab: the stand bridge's state and plan, RackExpert
+    rack_policy.py                     # the rack plans: the standing tile taken from above and set in the rack, RackPolicy and StandRackPolicy
+    rack_bridge.py                     # Isaac Lab: the stand bridge's state and plan, RackExpert and StandRackExpert
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
     common/                            # what the tasks share; the tasks import from here, never from each other, but rack/ from stand/ (tasks/README.md)

@@ -29,14 +29,14 @@ from scipy.spatial.transform import Rotation
 
 from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
 from mahjong_lab.scripted.planning import policy_rng
-from mahjong_lab.scripted.rack_policy import RackPolicy
+from mahjong_lab.scripted.rack_policy import StandRackPolicy
 from mahjong_lab.scripted.stand_policy import REST, State
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.rack.spec import rack_spec
 from mahjong_lab.tasks.stand.sampling import sampler
 
 
-def route(policy: RackPolicy) -> str:
+def route(policy: StandRackPolicy) -> str:
     """The route of the episode policy has just started."""
     pick = policy.picks[0]
     if pick is None:
@@ -58,12 +58,11 @@ def main() -> None:
     arm = np.array(layout.arm.pos)
     z = layout.pad.top_z + layout.tile_size[2] / 2
     either = spec.either_end_up and not args.glyph_upright
-    policy = RackPolicy(
+    policy = StandRackPolicy(
         layout,
         spec.spot_from_pan_m,
         1,
         coulomb=False,
-        standing=False,
         either_end_up=either,
     )
     rows = [
