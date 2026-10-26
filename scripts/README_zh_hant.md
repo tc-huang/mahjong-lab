@@ -79,6 +79,14 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 | `train_lerobot.sh`     | host                                             | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 | `lerobot_train_amp.py` | host，由 `train_lerobot.sh` 在 `AMP=bf16` 時呼叫 | 在 bf16 autocast 下執行 lerobot-train，權重維持 float32                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
 
+## 在 Newton CPU 上評估：`eval/`
+
+說明文件：腳本的 docstring。
+
+| 腳本                 | 執行環境              | 用途                                                                                                       |
+| -------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `newton_parallel.py` | uv，有 Docker 的 host | 平行開多個各跑一個環境的 CPU image container，各配一個 lerobot-eval 評估 policy，最後合併 `episodes.jsonl` |
+
 ## 實機手臂與相機：`real/`
 
 | 腳本                       | 執行環境 | 用途                                                                                     | 說明文件                                                                                |

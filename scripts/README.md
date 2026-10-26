@@ -97,6 +97,14 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 | `train_lerobot.sh`     | host                                             | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
 | `lerobot_train_amp.py` | host, through `train_lerobot.sh` with `AMP=bf16` | runs lerobot-train under bf16 autocast, the weights kept in float32                                            | [README](../cloud/skypilot/README.md#train-pi05)               |
 
+## Evaluation on Newton CPU: `eval/`
+
+Guide: the script's docstring.
+
+| Script               | Runs on              | Does                                                                                                                                        |
+| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `newton_parallel.py` | uv, host with Docker | evaluates a policy in parallel CPU-image containers of one environment each, a lerobot-eval against each, and merges their `episodes.jsonl` |
+
 ## Real arm and cameras: `real/`
 
 | Script                     | Runs on | Does                                                                                                               | Guide                                                                                                              |

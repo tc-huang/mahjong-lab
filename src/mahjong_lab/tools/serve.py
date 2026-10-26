@@ -26,8 +26,11 @@ Episodes draw from episode_rng(--seed, environment, episode), --seed being
 the task's i % F-th face, of its F (42, or those of --faces): each reset,
 the batch, moves every environment on to its next episode whose target is
 that face, so with a multiple of F environments a batch holds every face
-alike. --first-batch skips that many batches, to resume. --faces names a
-set in FACE_SETS, whose task lays out one tile of each of its faces.
+alike. --face-offset N makes it the (i + N) % F-th face, so servers of one
+environment each, at seeds of their own, share the faces out between them
+(scripts/eval/newton_parallel.py). --first-batch skips that many batches,
+to resume. --faces names a set in FACE_SETS, whose task lays out one tile
+of each of its faces.
 
 --start-offset-deg starts each episode's arm off its rest pose by up to
 that much per joint, as record.py's does, drawn from the episode's own
@@ -152,6 +155,7 @@ class ReachVectorEnv:
         action_ema: float | None = None,
         trace_every: int = 0,
         settle_steps: int = 0,
+        face_offset: int = 0,
     ):
         from isaaclab.managers import SceneEntityCfg
 
@@ -167,6 +171,7 @@ class ReachVectorEnv:
         self.term = episode_term(env)
         self.faces = [f.id for f in faces()]
         self.stratify = stratify
+        self.face_offset = face_offset
         self.batch = first_batch
         self.log = log
         self.action_ema = action_ema
@@ -246,7 +251,7 @@ class ReachVectorEnv:
         from mahjong_lab.tasks.common.sampling import episode_rng
 
         drawn = self.term.sampler.faces
-        want = drawn[env_id % len(drawn)]
+        want = drawn[(env_id + self.face_offset) % len(drawn)]
         found = self.matches[env_id]
         while len(found) <= batch:
             k = self.searched[env_id]
@@ -929,6 +934,7 @@ def main() -> None:
     parser.add_argument(
         "--stratify", action=argparse.BooleanOptionalAction, default=True
     )
+    parser.add_argument("--face-offset", type=int, default=0, metavar="N")
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     add_variation_args(parser)
@@ -1052,6 +1058,7 @@ def main() -> None:
                 action_ema=args.action_ema,
                 trace_every=args.trace_every,
                 settle_steps=args.settle_steps,
+                face_offset=args.face_offset,
             )
             if args.regrasp:
                 from mahjong_lab.layout import read_layout
