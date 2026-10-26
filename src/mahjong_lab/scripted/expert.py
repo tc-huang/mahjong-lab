@@ -15,15 +15,13 @@ task's expert is in its bridge."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
-import numpy as np
 import torch
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import env_action
-from mahjong_lab.scripted.policy import PlannedPolicy
+from mahjong_lab.scripted.policy import PlannedPolicy, SegmentedPolicy, SegmentState
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -80,18 +78,12 @@ class PlannedExpert[P](Expert[P]):
         return env_action(self.env, self.policy.pushed())
 
 
-class SegmentingPolicy[O](Protocol):
-    """What a SegmentedExpert asks of its policy."""
-
-    def select_action(self, observe: Callable[[int], O]) -> np.ndarray: ...
-
-
-class SegmentedExpert[P, O](Expert[P]):
+class SegmentedExpert[P, O: SegmentState](Expert[P]):
     """An expert whose policy plans each episode a segment at a time, each
     from what observe gives, O, as the one before ends; it pushes
     nothing."""
 
-    policy: SegmentingPolicy[O]
+    policy: SegmentedPolicy[O]
 
     @abstractmethod
     def observe(self, env_index: int) -> O:

@@ -92,7 +92,6 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import Layout, Vec2
 from mahjong_lab.scripted.grasp import (
     GRIPPER_CLOSED,
@@ -122,8 +121,8 @@ from mahjong_lab.scripted.moves import (
     distinct,
     hold,
 )
-from mahjong_lab.scripted.policy import ScriptedPolicy
-from mahjong_lab.scripted.trajectory import held_direction, min_jerk
+from mahjong_lab.scripted.policy import REST, SegmentedPolicy
+from mahjong_lab.scripted.trajectory import min_jerk
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 GRASP_ALONG = 0.007
@@ -221,7 +220,6 @@ poses of a path left the arm's branch for another."""
 CARRY_TRIES = 16
 """Of the carry's poses over the stand spot, nearest first, how many have
 the lay-down's line tried."""
-REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 UP = np.array([0.0, 0.0, 1.0])
 
 
@@ -334,7 +332,7 @@ def turn_between(a: float, b: float) -> float:
     return math.remainder(b - a, 2 * math.pi)
 
 
-class StandPolicy(ScriptedPolicy):
+class StandPolicy(SegmentedPolicy[State]):
     def __init__(
         self,
         layout: Layout,
@@ -377,13 +375,6 @@ class StandPolicy(ScriptedPolicy):
         """The laid-down tile's turn: its +x across the arm's radial."""
         self.pad_clear = Clear(layout, k)
         self.board_clear = BoardClear(layout, k)
-        self.episodes: list[Generator[Moves, State, None] | None] = [None] * num_envs
-        self.moves: list[Moves | None] = [None] * num_envs
-        self.failures: list[str | None] = [None] * num_envs
-        """Why each environment's episode stopped short, None while it has
-        not."""
-        self.goal = np.tile(REST, (num_envs, 1))
-        """Each environment's last goal, held when it has no move."""
         self.flipped = np.zeros(num_envs, dtype=bool)
         """Whether each environment's episode takes its tile as turned half
         a turn about its face's normal, its glyph's top for its bottom."""
@@ -392,15 +383,12 @@ class StandPolicy(ScriptedPolicy):
         once planned."""
 
     def start(self, env_index: int, rng: np.random.Generator, state: State) -> None:
-        """Plan env_index's episode's first segment from state."""
+        """Plan env_index's episode's first segment from state, its tile
+        taken by its other end where either_end_up lets that turn the wrist
+        less (turned_back)."""
         self.flipped[env_index] = self.either_end_up and self.turned_back(state)
-        state = self.oriented(env_index, state)
-        self.failures[env_index] = None
         self.picks[env_index] = None
-        self.goal[env_index] = state.q
-        self.steps[env_index] = 0
-        episode = self.episodes[env_index] = self.episode(env_index, rng, state)
-        self.moves[env_index] = next(episode, None)
+        super().start(env_index, rng, self.oriented(env_index, state))
 
     def turned_back(self, state: State) -> bool:
         """Whether the flat tile's +x turns more than a quarter turn from
@@ -423,43 +411,10 @@ class StandPolicy(ScriptedPolicy):
             return state
         return replace(state, tile_rot=state.tile_rot * END_FOR_END)
 
-    def phase(self, env_index: int) -> str:
-        """The name of the part of the segment env_index is in."""
-        moves = self.moves[env_index]
-        if moves is None:
-            return "done" if self.failures[env_index] is None else "stopped"
-        step = int(self.steps[env_index])
-        return next((name for name, end in moves.phases if step < end), "-")
-
     def select_action(self, observe: Callable[[int], State]) -> np.ndarray:
-        """Every environment's servo goals for this control step, (envs,
-        joints); a segment that has ended has the next planned from
-        observe(env_index) first."""
-        n, joints = self.direction.shape
-        planned = np.zeros((3, n, joints))
-        for e in range(n):
-            moves = self.moves[e]
-            if moves is not None and self.steps[e] >= len(moves.q):
-                episode = self.episodes[e]
-                moves = self.moves[e] = None
-                if episode is not None:
-                    try:
-                        moves = self.moves[e] = episode.send(
-                            self.oriented(e, observe(e))
-                        )
-                    except StopIteration:
-                        self.episodes[e] = None
-                self.steps[e] = 0
-            if moves is None:
-                planned[0, e] = self.goal[e]
-                continue
-            i = int(self.steps[e])
-            planned[:, e] = moves.q[i], moves.qd[i], moves.qdd[i]
-            self.goal[e] = moves.q[i]
-            self.steps[e] += 1
-        self.direction = held_direction(planned[1], self.direction)
-        q, qd, qdd = planned
-        return self.feedforward(q, qd, qdd, direction=self.direction)
+        """As SegmentedPolicy's, each segment planned from observe's state
+        as this episode takes its tile (oriented)."""
+        return super().select_action(lambda e: self.oriented(e, observe(e)))
 
     def episode(
         self, env_index: int, rng: np.random.Generator, state: State

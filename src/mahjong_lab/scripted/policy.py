@@ -4,20 +4,25 @@ feedforward, the free moves' peak speed, each environment's step and
 direction of motion, and the free and straight moves. PlannedPolicy is a
 ScriptedPolicy that plans each episode as a timetable as it begins, a
 StepPlan, and acts by stepping along it; made to perturb, it pushes the arm
-off the plan's hovers (scripted.perturbation). The reach and tray policies
-are PlannedPolicies; the stand policy plans segment by segment instead.
+off the plan's hovers (scripted.perturbation). SegmentedPolicy is a
+ScriptedPolicy that plans an episode a segment at a time, each from the
+env's state as the one before ends, as its episode, which each such policy
+writes, yields them. The reach and tray policies are PlannedPolicies; the
+stand and rack policies are SegmentedPolicies.
 
-Neither class names reset or select_action as abstract: what an episode is
-planned from differs by task, and a segmented policy's select_action needs
-the env observed, so neither has one signature every policy could take.
-Points are in the arm's frame."""
+Neither ScriptedPolicy nor PlannedPolicy names reset or select_action as
+abstract: what an episode is planned from differs by task, and a
+SegmentedPolicy's select_action needs the env observed, so no one
+signature fits every policy. Points are in the arm's frame."""
 
 import math
-from abc import ABC
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Generator
 from typing import Protocol
 
 import numpy as np
 
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics
@@ -25,6 +30,9 @@ from mahjong_lab.scripted.moves import APPROACH_SPEED, LINE_STEP, Moves
 from mahjong_lab.scripted.planning import SPEED_FRACTION
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
+
+REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
+"""The arm's rest pose, in SO101_JOINTS' order."""
 
 
 class ScriptedPolicy(ABC):
@@ -136,3 +144,76 @@ class PlannedPolicy[P: StepPlan](ScriptedPolicy):
             return self.feedforward(q, qd, qdd, direction=self.direction)
         self.pushed_direction = held_direction(qd, self.pushed_direction)
         return self.feedforward(q, qd, qdd, direction=self.pushed_direction)
+
+
+class SegmentState(Protocol):
+    """What a SegmentedPolicy's segment is planned from."""
+
+    @property
+    def q(self) -> np.ndarray:
+        """(joints,): the arm's joint positions, in SO101_JOINTS' order."""
+        ...
+
+
+class SegmentedPolicy[S: SegmentState](ScriptedPolicy):
+    def __init__(self, layout: Layout, num_envs: int, coulomb: bool):
+        super().__init__(layout, num_envs, coulomb)
+        self.episodes: list[Generator[Moves, S, None] | None] = [None] * num_envs
+        self.moves: list[Moves | None] = [None] * num_envs
+        self.failures: list[str | None] = [None] * num_envs
+        """Why each environment's episode stopped short, None while it has
+        not."""
+        self.goal = np.tile(REST, (num_envs, 1))
+        """Each environment's last goal, held when it has no move."""
+
+    @abstractmethod
+    def episode(
+        self, env_index: int, rng: np.random.Generator, state: S
+    ) -> Generator[Moves, S, None]:
+        """env_index's episode's segments, each yielded as the one before
+        ends and sent the state it is planned from, the first from state;
+        a failure is set in self.failures[env_index] before returning."""
+
+    def start(self, env_index: int, rng: np.random.Generator, state: S) -> None:
+        """Plan env_index's episode's first segment from state."""
+        self.failures[env_index] = None
+        self.goal[env_index] = state.q
+        self.steps[env_index] = 0
+        episode = self.episodes[env_index] = self.episode(env_index, rng, state)
+        self.moves[env_index] = next(episode, None)
+
+    def phase(self, env_index: int) -> str:
+        """The name of the part of the segment env_index is in."""
+        moves = self.moves[env_index]
+        if moves is None:
+            return "done" if self.failures[env_index] is None else "stopped"
+        step = int(self.steps[env_index])
+        return next((name for name, end in moves.phases if step < end), "-")
+
+    def select_action(self, observe: Callable[[int], S]) -> np.ndarray:
+        """Every environment's servo goals for this control step, (envs,
+        joints); a segment that has ended has the next planned from
+        observe(env_index) first."""
+        n, joints = self.direction.shape
+        planned = np.zeros((3, n, joints))
+        for e in range(n):
+            moves = self.moves[e]
+            if moves is not None and self.steps[e] >= len(moves.q):
+                episode = self.episodes[e]
+                moves = self.moves[e] = None
+                if episode is not None:
+                    try:
+                        moves = self.moves[e] = episode.send(observe(e))
+                    except StopIteration:
+                        self.episodes[e] = None
+                self.steps[e] = 0
+            if moves is None:
+                planned[0, e] = self.goal[e]
+                continue
+            i = int(self.steps[e])
+            planned[:, e] = moves.q[i], moves.qd[i], moves.qdd[i]
+            self.goal[e] = moves.q[i]
+            self.steps[e] += 1
+        self.direction = held_direction(planned[1], self.direction)
+        q, qd, qdd = planned
+        return self.feedforward(q, qd, qdd, direction=self.direction)
