@@ -16,7 +16,9 @@ served in LeRobot's conventions (mahjong_lab.lerobot_sim): the action the six
 joints' absolute targets and the observation their positions (agent_pos), in
 the SO-101 follower's dataset units, and front_cam and gripper_cam (pixels).
 The task's own reset lays each episode out and its terminations end it; an
-ended environment then stays frozen until the batch resets.
+ended environment then stays frozen until the batch resets. Without
+--lerobot-eval, the server waits for a lerobot-eval started elsewhere, e.g.
+on the host of a Docker container that serves with --host 0.0.0.0.
 
 Episodes draw from episode_rng(--seed, environment, episode), --seed being
 1,000,000 or more for evaluation. With --stratify, environment i's target is
@@ -899,7 +901,10 @@ def main() -> None:
             with contextlib.suppress(KeyboardInterrupt):
                 server.serve(args.host, args.port, once=True)
             done.set()
-            code = client.wait() if client is not None else 0
+            if client is None:
+                print(f"[serve] the client disconnected: {args.eval_output_dir}")
+                return
+            code = client.wait()
             print(f"[serve] lerobot-eval exited with {code}: {args.eval_output_dir}")
             # Kit's shutdown ends the process with 0 itself, so a failure has
             # to skip it to reach the job's status.
