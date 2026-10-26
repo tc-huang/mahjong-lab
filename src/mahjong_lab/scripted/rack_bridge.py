@@ -4,17 +4,18 @@ policy made for a rack task bound to an env."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted import stand_bridge
-from mahjong_lab.scripted.bridge import coulomb, env_action
+from mahjong_lab.scripted.bridge import coulomb
+from mahjong_lab.scripted.expert import SegmentedExpert
 from mahjong_lab.scripted.rack_policy import RackDraws, RackPolicy
 from mahjong_lab.scripted.stand_bridge import stand_plan_fields, state
-from mahjong_lab.scripted.stand_policy import Pick
+from mahjong_lab.scripted.stand_policy import Pick, State
 from mahjong_lab.tasks.rack.spec import rack_spec
 
 if TYPE_CHECKING:
@@ -65,11 +66,13 @@ def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
     }
 
 
-class RackExpert:
-    """A rack task's scripted policy bound to env: what reads env for it
-    and gives its goals to env, as StandExpert does the stand policy's.
-    standing: whether env's tile starts standing at the stand spot, as the
-    Rack tasks lay it out, rather than face up on the pad."""
+class RackExpert(SegmentedExpert[Any, State]):
+    """A rack task's scripted policy bound to env. standing: whether env's
+    tile starts standing at the stand spot, as the Rack tasks lay it out,
+    rather than face up on the pad. Its plans are the rack's draws or the
+    stand's first picks as standing has it, so they are typed Any."""
+
+    policy: RackPolicy
 
     def __init__(
         self,
@@ -80,8 +83,7 @@ class RackExpert:
         vary: bool = False,
         start_still_steps: int = 0,
     ) -> None:
-        self.env = env
-        self.layout = layout
+        super().__init__(env, layout)
         spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, standing)
         self.policy = RackPolicy(
             layout,
@@ -102,17 +104,10 @@ class RackExpert:
         returns what plan does."""
         return plan(self.env, self.layout, self.policy, env_ids)
 
-    def select_action(self) -> torch.Tensor:
-        """The policy's goals for this control step as env's action, as
-        StandExpert.select_action gives them."""
-        return env_action(
-            self.env,
-            self.policy.select_action(lambda e: state(self.env, self.layout, e)),
-        )
-
-    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
-        """intended_action: the rack policy pushes nothing."""
-        return intended_action
+    def observe(self, env_index: int) -> State:
+        """env_index's joint positions and target, as stand_bridge.state
+        reads them."""
+        return state(self.env, self.layout, env_index)
 
     def plan_fields(
         self, plans: dict[int, Pick | None] | dict[int, RackDraws]

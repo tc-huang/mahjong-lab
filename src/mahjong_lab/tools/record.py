@@ -63,7 +63,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Self
 
 import torch
 
@@ -88,6 +88,7 @@ from mahjong_lab.tasks.tray.variation import (
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
+    from mahjong_lab.scripted.expert import Expert
     from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
     from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
@@ -490,20 +491,6 @@ def describe_chunk_files(
         )
     else:
         describe_files(env, physics, options.perturb, reach_instruction)
-
-
-class Expert[P](Protocol):
-    """What record_chunk asks of the scripted policies' experts, ReachExpert,
-    TrayExpert, StandExpert and RackExpert: the plans reset returns are the
-    plans plan_fields takes."""
-
-    def reset(self, env_ids: list[int]) -> dict[int, P]: ...
-
-    def select_action(self) -> torch.Tensor: ...
-
-    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor: ...
-
-    def plan_fields(self, plans: dict[int, P]) -> dict[str, torch.Tensor]: ...
 
 
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:

@@ -13,7 +13,8 @@ import torch
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
+from mahjong_lab.scripted.bridge import coulomb, joint_positions
+from mahjong_lab.scripted.expert import PlannedExpert
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
@@ -75,15 +76,15 @@ def reach_plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
     return {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]}
 
 
-class ReachExpert:
-    """The reach task's scripted policy bound to env: what reads env for
-    it and gives its goals to env."""
+class ReachExpert(PlannedExpert[Plan]):
+    """The reach task's scripted policy bound to env."""
+
+    policy: ReachPolicy
 
     def __init__(
         self, env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
     ) -> None:
-        self.env = env
-        self.layout = layout
+        super().__init__(env, layout)
         self.policy = ReachPolicy(layout, env.num_envs, coulomb(env), perturb)
 
     def reset(self, env_ids: list[int]) -> dict[int, Plan]:
@@ -104,19 +105,6 @@ class ReachExpert:
             episode.judged_from[env_id] = new_plan.judged_from
             plans[env_id] = new_plan
         return plans
-
-    def select_action(self) -> torch.Tensor:
-        """The policy's goals for this control step, the demonstration's
-        own, which label the step, as env's action."""
-        return env_action(self.env, self.policy.select_action())
-
-    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
-        """What env is to take for the step select_action has just given
-        intended_action for: intended_action, or, when the policy perturbs,
-        the goals its pushes send (ReachPolicy.pushed)."""
-        if not self.policy.perturb:
-            return intended_action
-        return env_action(self.env, self.policy.pushed())
 
     def plan_fields(self, plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of plans, as reset returns them,

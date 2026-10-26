@@ -12,7 +12,8 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
+from mahjong_lab.scripted.bridge import coulomb, joint_positions
+from mahjong_lab.scripted.expert import SegmentedExpert
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import Pick, StandPolicy, State
 from mahjong_lab.tasks.common.mdp.events import episode_term
@@ -76,9 +77,10 @@ def stand_plan_fields(picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
     }
 
 
-class StandExpert:
-    """The stand task's scripted policy bound to env: what reads env for it
-    and gives its goals to env."""
+class StandExpert(SegmentedExpert[Pick | None, State]):
+    """The stand task's scripted policy bound to env."""
+
+    policy: StandPolicy
 
     def __init__(
         self,
@@ -88,8 +90,7 @@ class StandExpert:
         vary: bool = False,
         start_still_steps: int = 0,
     ) -> None:
-        self.env = env
-        self.layout = layout
+        super().__init__(env, layout)
         spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
         self.policy = StandPolicy(
             layout,
@@ -107,18 +108,9 @@ class StandExpert:
         returns their first picks off the pad, as plan does."""
         return plan(self.env, self.layout, self.policy, env_ids)
 
-    def select_action(self) -> torch.Tensor:
-        """The policy's goals for this control step as env's action, each
-        environment's next segment planned from env's state as the one
-        before ends."""
-        return env_action(
-            self.env,
-            self.policy.select_action(lambda e: state(self.env, self.layout, e)),
-        )
-
-    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
-        """intended_action: the stand policy pushes nothing."""
-        return intended_action
+    def observe(self, env_index: int) -> State:
+        """env_index's joint positions and target, as state reads them."""
+        return state(self.env, self.layout, env_index)
 
     def plan_fields(self, picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of picks, as reset returns them,

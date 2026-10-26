@@ -14,7 +14,8 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
+from mahjong_lab.scripted.bridge import coulomb, joint_positions
+from mahjong_lab.scripted.expert import PlannedExpert
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
@@ -238,9 +239,10 @@ def tray_plan_fields(
     }
 
 
-class TrayExpert:
-    """The tray task's scripted policy bound to env: what reads env for it
-    and gives its goals to env."""
+class TrayExpert(PlannedExpert[PlannedPick]):
+    """The tray task's scripted policy bound to env."""
+
+    policy: TrayPolicy
 
     def __init__(
         self,
@@ -251,8 +253,7 @@ class TrayExpert:
         vary: bool = False,
         start_still_steps: int = 0,
     ) -> None:
-        self.env = env
-        self.layout = layout
+        super().__init__(env, layout)
         self.policy = TrayPolicy(
             layout, env.num_envs, coulomb(env), perturb, detour, vary, start_still_steps
         )
@@ -268,15 +269,7 @@ class TrayExpert:
         environments whose tiles are lifted are planned. The places stay
         the policy's own: nothing records them."""
         place(self.env, self.layout, self.policy)
-        return env_action(self.env, self.policy.select_action())
-
-    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
-        """What env is to take for the step select_action has just given
-        intended_action for: intended_action, or, when the policy perturbs,
-        the goals its pushes send (TrayPolicy.pushed)."""
-        if not self.policy.perturb:
-            return intended_action
-        return env_action(self.env, self.policy.pushed())
+        return super().select_action()
 
     def plan_fields(self, picks: dict[int, PlannedPick]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of picks, as reset returns them,
