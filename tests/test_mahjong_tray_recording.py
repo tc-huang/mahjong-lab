@@ -56,11 +56,11 @@ def recorded(physics, device, tmp_path_factory):
             + recorder.exported_failed_episode_count
             < 1
         ):
-            plan(env, layout, policy, began)
+            picks = plan(env, layout, policy, began)
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_tray_plans(env, policy, began)
+            record_tray_plans(env, picks)
             began = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()

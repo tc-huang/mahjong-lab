@@ -97,14 +97,13 @@ def run(
         env.reset()
         began = list(range(envs))
         while left.any():
-            plan(env, layout, policy, began)
+            planned = plan(env, layout, policy, began)
             _, taken = env_actions(env, policy.select_action())
             _, _, terminated, truncated, _ = env.step(taken)
-            for e in began:
-                planned = policy.plans[e]
-                if left[e] and planned is not None:
-                    result.waypoints.append(planned.waypoint_height)
-                    result.hovers.append(planned.hover_height)
+            for e, new_plan in planned.items():
+                if left[e]:
+                    result.waypoints.append(new_plan.waypoint_height)
+                    result.hovers.append(new_plan.hover_height)
             solver.update()
             steps += 1
             running = tip_errors(env, layout, policy)

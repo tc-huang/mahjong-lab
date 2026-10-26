@@ -146,26 +146,24 @@ def run(
         env.reset()
         began = list(range(envs))
         while left.any():
-            plan(env, layout, policy, began)
+            picks = plan(env, layout, policy, began)
             _, taken = env_actions(env, policy.select_action())
             _, _, terminated, truncated, _ = env.step(taken)
             if began:
                 laid[began] = targets(env, layout, began)[0]
-                for e in began:
-                    new_plan = policy.plans[e]
-                    if left[e] and new_plan is not None:
-                        result.tilts.append(new_plan.grasp_tilt)
-                        result.grasp_x.append(float(new_plan.grasp_point[0]))
-                        result.hovers.append(new_plan.hover)
-                        turn, shift = policy.frames[e]
-                        result.arm_shifts.append(shift)
+                for e, pick in picks.items():
+                    if left[e]:
+                        result.tilts.append(pick.plan.grasp_tilt)
+                        result.grasp_x.append(float(pick.plan.grasp_point[0]))
+                        result.hovers.append(pick.plan.hover)
+                        result.arm_shifts.append(pick.arm_shift)
+                        turn = pick.arm_turn
                         result.arm_yaws.append(math.atan2(turn[1, 0], turn[0, 0]))
-                        tray_yaw, tray_shift = policy.trays[e]
-                        result.tray_shifts.append(tray_shift)
-                        result.tray_yaws.append(tray_yaw)
+                        result.tray_shifts.append(pick.tray_shift)
+                        result.tray_yaws.append(pick.tray_yaw)
                 cam_shift, cam_turn = front_cam_draws(env, began)
                 for row, e in enumerate(began):
-                    if left[e] and policy.plans[e] is not None:
+                    if left[e]:
                         result.cam_shifts.append(cam_shift[row].numpy())
                         result.cam_turns.append(cam_turn[row].numpy())
             solver.update()

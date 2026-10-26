@@ -60,7 +60,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Any, Self
 
 import torch
 
@@ -404,13 +404,15 @@ def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> d
 def scripted_policy(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
 ) -> tuple[
-    ReachPolicy | TrayPolicy, Callable[[list[int]], None], Callable[[list[int]], None]
+    ReachPolicy | TrayPolicy,
+    Callable[[list[int]], dict[int, Any]],
+    Callable[[dict[int, Any]], None],
 ]:
     """Have env's files say how they were recorded, num_tiles and physics
     among it, and make the scripted policy options asks for. Returns the
     policy; what plans, from env's state, the episodes the environments it
-    is given, by index, have just begun; and what adds those plans to their
-    recorded episodes."""
+    is given, by index, have just begun, returning the plans by
+    environment; and what adds such plans to their recorded episodes."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from mahjong_lab.recording import describe_files, record_plans, record_tray_plans
     from mahjong_lab.scripted import bridge, tray_bridge
@@ -436,14 +438,14 @@ def scripted_policy(
         return (
             tray_policy,
             partial(tray_bridge.plan, env, layout, tray_policy),
-            partial(record_tray_plans, env, tray_policy),
+            partial(record_tray_plans, env),
         )
     describe_files(env, physics, options.perturb)
     reach_policy = bridge.make_policy(env, layout, options.perturb)
     return (
         reach_policy,
         partial(bridge.plan, env, layout, reach_policy),
-        partial(record_plans, env, reach_policy),
+        partial(record_plans, env),
     )
 
 
@@ -498,12 +500,12 @@ def record_chunk(
         began = list(range(env.num_envs))
         while result.succeeded < chunk.successes:
             planning = time.perf_counter()
-            plan(began)
+            planned = plan(began)
             result.planning_s += time.perf_counter() - planning
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_plans(began)
+            record_plans(planned)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:

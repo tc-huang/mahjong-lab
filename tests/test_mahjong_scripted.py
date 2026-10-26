@@ -88,12 +88,12 @@ def varied(physics, device):
         began = list(range(NUM_ENVS))
         steps = 0
         while None in ended:
-            plan(env, layout, policy, began)
+            planned = plan(env, layout, policy, began)
             _, taken = env_actions(env, policy.select_action())
             _, _, terminated, truncated, _ = env.step(taken)
             steps += 1
             if steps == 1:
-                judged = [planned.judged_from for planned in policy.plans]
+                judged = [planned[e].judged_from for e in range(NUM_ENVS)]
             began = episodes_ended(terminated, truncated)
             for e in began:
                 if ended[e] is None:

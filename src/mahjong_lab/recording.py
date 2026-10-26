@@ -50,8 +50,8 @@ if TYPE_CHECKING:
 
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.reach_policy import ReachPolicy
-    from mahjong_lab.scripted.tray_policy import TrayPolicy
+    from mahjong_lab.scripted.reach_policy import Plan
+    from mahjong_lab.scripted.tray_bridge import PlannedPick
 
 
 class ObservationsRecorder(RecorderTerm):
@@ -143,23 +143,15 @@ def describe_files(
     env.cfg.get_ep_meta = lambda: args
 
 
-def planned[P](plans: Sequence[P | None], env_ids: list[int]) -> list[P]:
-    """The plans of env_ids, which must all be planned."""
-    chosen = [plans[e] for e in env_ids]
-    if any(plan is None for plan in chosen):
-        raise RuntimeError(f"environments {env_ids} are not all planned")
-    return [plan for plan in chosen if plan is not None]
-
-
-def record_plans(
-    env: ManagerBasedRLEnv, policy: ReachPolicy, env_ids: list[int]
-) -> None:
-    """Add the plans of env_ids' episodes, which have just started, to their
-    episodes."""
-    if not env_ids:
+def record_plans(env: ManagerBasedRLEnv, plans: dict[int, Plan]) -> None:
+    """Add plans, by environment, those of episodes that have just started,
+    as bridge.plan returns them, to their episodes."""
+    if not plans:
         return
-    plans = planned(policy.plans, env_ids)
-    heights = torch.tensor([[p.waypoint_height, p.hover_height] for p in plans])
+    env_ids = list(plans)
+    heights = torch.tensor(
+        [[p.waypoint_height, p.hover_height] for p in plans.values()]
+    )
     env.recorder_manager.add_to_episodes(
         "plan",
         {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]},
@@ -167,16 +159,16 @@ def record_plans(
     )
 
 
-def record_tray_plans(
-    env: ManagerBasedRLEnv, policy: TrayPolicy, env_ids: list[int]
-) -> None:
-    """Add how far the tray policy leans the fingers to grasp in env_ids'
-    episodes, which have just started, how far off the hover their
-    approaches go, zeros for none, the grasp, hover and speed it drew, and
-    where each arm's base stands, to their episodes."""
-    if not env_ids:
+def record_tray_plans(env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]) -> None:
+    """Add picks, by environment, those of episodes that have just started,
+    as tray_bridge.plan returns them, to their episodes: how far the tray
+    policy leans the fingers to grasp, how far off the hover the approach
+    goes, zeros for none, the grasp, hover and speed it drew, and where the
+    arm's base and the tray stand."""
+    if not picks:
         return
-    plans = planned(policy.plans, env_ids)
+    env_ids = list(picks)
+    plans = [pick.plan for pick in picks.values()]
     tilts = torch.tensor([[p.grasp_tilt] for p in plans])
     detours = torch.tensor(
         np.array([p.detours.get("pick", np.zeros(4)) for p in plans]),
@@ -186,15 +178,20 @@ def record_tray_plans(
         [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans],
         dtype=torch.float32,
     )
-    frames = [policy.frames[e] for e in env_ids]
-    shifts = torch.tensor(np.array([s for _, s in frames]), dtype=torch.float32)
+    shifts = torch.tensor(
+        np.array([pick.arm_shift for pick in picks.values()]), dtype=torch.float32
+    )
     yaws = torch.tensor(
-        [[np.arctan2(t[1, 0], t[0, 0])] for t, _ in frames], dtype=torch.float32
+        [[np.arctan2(p.arm_turn[1, 0], p.arm_turn[0, 0])] for p in picks.values()],
+        dtype=torch.float32,
     )
     cam_shift, cam_turn = front_cam_draws(env, env_ids)
-    trays = [policy.trays[e] for e in env_ids]
-    tray_shifts = torch.tensor(np.array([s for _, s in trays]), dtype=torch.float32)
-    tray_yaws = torch.tensor([[y] for y, _ in trays], dtype=torch.float32)
+    tray_shifts = torch.tensor(
+        np.array([pick.tray_shift for pick in picks.values()]), dtype=torch.float32
+    )
+    tray_yaws = torch.tensor(
+        [[pick.tray_yaw] for pick in picks.values()], dtype=torch.float32
+    )
     env.recorder_manager.add_to_episodes(
         "plan",
         {

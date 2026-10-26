@@ -13,7 +13,7 @@ from isaaclab_newton.physics import NewtonCfg
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.reach_policy import Goals, ReachPolicy, policy_rng
+from mahjong_lab.scripted.reach_policy import Goals, Plan, ReachPolicy, policy_rng
 from mahjong_lab.tasks.common.mdp.events import episode_term
 
 if TYPE_CHECKING:
@@ -84,18 +84,22 @@ def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
 
 def plan(
     env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy, env_ids: list[int]
-) -> None:
+) -> dict[int, Plan]:
     """Plan the episodes the environments env_ids have just begun, and have
-    the env judge each one's success from its plan's judged_from."""
+    the env judge each one's success from its plan's judged_from; returns
+    the plans, by environment."""
     if not env_ids:
-        return
+        return {}
     episode = episode_term(env)
     faces, normals = target_faces(env, layout, env_ids)
     starts = joint_positions(env, env_ids)
+    plans = {}
     for row, env_id in enumerate(env_ids):
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
         planned = policy.reset(env_id, rng, starts[row], faces[row], normals[row])
         episode.judged_from[env_id] = planned.judged_from
+        plans[env_id] = planned
+    return plans
 
 
 def env_actions(

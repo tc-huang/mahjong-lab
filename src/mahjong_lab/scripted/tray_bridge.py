@@ -4,6 +4,7 @@ each episode begins and the place's once its tile is lifted."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -13,7 +14,7 @@ from isaaclab.utils.math import matrix_from_quat
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.bridge import coulomb, joint_positions
 from mahjong_lab.scripted.reach_policy import policy_rng
-from mahjong_lab.scripted.tray_policy import TrayPolicy
+from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.tray.pose import tray_poses
 
@@ -123,29 +124,56 @@ def tray_frames(
 
 def sync_frames(
     env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
-) -> None:
-    """Give policy where the arm bases and trays of env_ids stand."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Give policy where the arm bases and trays of env_ids stand; returns
+    them, as arm_frames and tray_frames do: the arm bases' turns and
+    shifts, then the trays'."""
     turn, shift = arm_frames(env, layout, env_ids)
     tray_yaw, tray_shift = tray_frames(env, layout, env_ids)
     for row, env_id in enumerate(env_ids):
         policy.set_frame(env_id, turn[row], shift[row])
         policy.set_tray(env_id, float(tray_yaw[row]), tray_shift[row])
+    return turn, shift, tray_yaw, tray_shift
+
+
+@dataclass(frozen=True)
+class PlannedPick:
+    """An episode's pick as replan planned it, and where the episode's arm
+    base and tray stood for it."""
+
+    plan: TrayPlan
+    arm_turn: np.ndarray
+    """(3, 3): the arm base's turn about +z from where layout.json puts it."""
+    arm_shift: np.ndarray
+    """(3,): the arm base's shift from there [m]."""
+    tray_yaw: float
+    """The tray's turn about +z from where layout.json puts it [rad]."""
+    tray_shift: np.ndarray
+    """(3,): the tray's shift from there [m]."""
 
 
 def replan(
     env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
-) -> None:
+) -> dict[int, PlannedPick]:
     """Plan the picks of the episodes the environments env_ids have just
-    started."""
+    started; returns them, by environment."""
     if not env_ids:
-        return
+        return {}
     episode = episode_term(env)
-    sync_frames(env, layout, policy, env_ids)
+    turn, shift, tray_yaw, tray_shift = sync_frames(env, layout, policy, env_ids)
     centers, _, yaws = targets(env, layout, env_ids)
     starts = joint_positions(env, env_ids)
+    picks = {}
     for row, env_id in enumerate(env_ids):
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
-        policy.reset(env_id, rng, starts[row], centers[row], float(yaws[row]))
+        picks[env_id] = PlannedPick(
+            policy.reset(env_id, rng, starts[row], centers[row], float(yaws[row])),
+            turn[row],
+            shift[row],
+            float(tray_yaw[row]),
+            tray_shift[row],
+        )
+    return picks
 
 
 def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> None:
@@ -159,8 +187,11 @@ def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> None:
 
 def plan(
     env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
-) -> None:
+) -> dict[int, PlannedPick]:
     """Plan the picks of the episodes the environments env_ids have just
-    begun, and the places of every environment whose tile is lifted."""
-    replan(env, layout, policy, env_ids)
+    begun, and the places of every environment whose tile is lifted;
+    returns the picks, by environment. The places stay the policy's own:
+    nothing records them."""
+    picks = replan(env, layout, policy, env_ids)
     place(env, layout, policy)
+    return picks

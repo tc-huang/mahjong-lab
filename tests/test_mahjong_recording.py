@@ -43,11 +43,11 @@ def recorded(physics, device, tmp_path_factory):
         env.reset()
         began = list(range(env.num_envs))
         while recorder.exported_successful_episode_count < 1:
-            plan(env, layout, policy, began)
+            planned = plan(env, layout, policy, began)
             intended, taken = env_actions(env, policy.select_action())
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            record_plans(env, policy, began)
+            record_plans(env, planned)
             began = episodes_ended(terminated, truncated)
     finally:
         env.close()
