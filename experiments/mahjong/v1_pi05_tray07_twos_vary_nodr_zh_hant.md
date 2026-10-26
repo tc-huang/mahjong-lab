@@ -114,15 +114,15 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 
 設定同 [DAgger 模型的實機測試](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#設定)，只換模型：
 
-| 項目 | 值                                                                                                                                              |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 模型 | `tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr` `step-030000`（下載到 `outputs/hub/`，`model.safetensors` 的 sha256 和 Hub 上的相同）          |
-| 推論 | MacBook Pro（M5 Max）MPS，bf16，`scripts/real/rollout_sim_lens.py`，`--inference.type=sync`、`--policy.n_action_steps=10`、`--sim-start`        |
-| 手臂 | SO-100 follower，`--robot.max_relative_target=15`，`use_degrees=true`                                                                           |
-| 相機 | front_cam index 0（C920）、gripper_cam index 1（`rotation: 180`），兩者都換算到模擬的鏡頭；開始前各拍一張確認對應，沒有和之前的畫面疊圖檢查位置 |
-| 指令 | "Pick up the Two Dots tile and place it in the tray."                                                                                           |
-| 回合 | 45 s；第一次 3 回合、回合間 45 s 重擺，第二次 10 回合、回合間 25 s 重擺；每回合由使用者重擺七張牌，二筒的位置每回合不同                         |
-| 資料 | `outputs/real_eval/tray07_vary_nodr/`（`dots2_n10`、`dots2_n10_x10`），畫面在 `analysis/`，不進版控                                             |
+| 項目 | 值                                                                                                                                                                                                                                                                                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 模型 | `tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr` `step-030000`（下載到 `outputs/hub/`，`model.safetensors` 的 sha256 和 Hub 上的相同）                                                                                                                                                                                                           |
+| 推論 | MacBook Pro（M5 Max）MPS，bf16，`scripts/real/rollout_sim_lens.py`，`--inference.type=sync`、`--policy.n_action_steps=10`、`--sim-start`                                                                                                                                                                                                         |
+| 手臂 | SO-100 follower，`--robot.max_relative_target=15`，`use_degrees=true`                                                                                                                                                                                                                                                                            |
+| 相機 | front_cam index 0（C920）、gripper_cam index 1（`rotation: 180`），兩者都換算到模擬的鏡頭；開始前各拍一張確認對應，沒有和之前的畫面疊圖檢查位置                                                                                                                                                                                                  |
+| 指令 | "Pick up the Two Dots tile and place it in the tray."                                                                                                                                                                                                                                                                                            |
+| 回合 | 45 s；第一次 3 回合、回合間 45 s 重擺，第二次 10 回合、回合間 25 s 重擺；每回合由使用者重擺七張牌，二筒的位置每回合不同                                                                                                                                                                                                                          |
+| 資料 | 公開在 Hub：[`eval_real_mahjong_v1_tray07_twos_vary_nodr_n10`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)（Apache-2.0，13 回合：第 0 到 2 回合是 `dots2_n10`、3 到 12 是 `dots2_n10_x10`），說明頁有逐回合結果；本機原始資料在 `outputs/real_eval/tray07_vary_nodr/`，畫面在 `analysis/`，不進版控 |
 
 每回合第一幀，各關節離模擬的起始姿勢都在 0.3° 內。結果由關節讀值（`grasp_events.py`、`height_timeline.py`，以正向運動學算夾取點）和每回合開始、夾著牌、結束的畫面判斷：
 

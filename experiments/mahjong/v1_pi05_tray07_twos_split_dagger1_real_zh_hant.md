@@ -22,7 +22,7 @@
 | 相機 | front_cam index 0（C920）、gripper_cam index 1（`rotation: 180`），兩者都換算到模擬的鏡頭                                                          |
 | 指令 | "Pick up the Two Dots tile and place it in the tray."                                                                                              |
 | 回合 | 45 s，回合間 45 s 重擺；同步推論下約 17.8 Hz，45 s 錄到約 800 幀（25 步時約 1,050 幀）                                                             |
-| 資料 | `outputs/real_eval/tray07_split_dagger1/`（`dots2`、`dots2_x3`、`dots2_n25`）、`outputs/real_eval/tray07_split_cont30k/dots2_x3`，不進版控         |
+| 資料 | 公開在 Hub，見[資料集](#資料集)；本機原始資料在 `outputs/real_eval/tray07_split_dagger1/`、`outputs/real_eval/tray07_split_cont30k/`，不進版控     |
 
 重接手臂與相機後，以早上的畫面疊圖檢查：front_cam 的泡棉墊與托盤輪廓偏移約 1.5、2.4 px，旋轉 0.1°；gripper_cam 的固定夾爪輪廓完全重合。
 
@@ -118,6 +118,20 @@ DAgger 模型在同樣 84 個擺法（seed 1,000,000）上，以每次重新規�
 4. 夾爪：模擬夾爪的柔順度，或對夾爪的 state 加雜訊或隨機偏移。
 5. 恢復示範：固定夾爪壓到牌面時抬起、往外移、再下降；夾空時重夾。
 6. 實機先用 `touch_pad.py` 量手臂相對墊子的旋轉、平移與高度，修好擺放。
+
+## 資料集
+
+實機錄下的回合都公開在 Hugging Face Hub（Apache-2.0，含失敗的回合）。同一個模型、同樣設定分兩次錄的輪次合成一個資料集（LeRobot 0.6.1 的 `aggregate_datasets`，影片沒有重新編碼），每個資料集的說明頁有逐回合結果。
+
+| 資料集                                                                                                                                                            | 本機輪次（`outputs/real_eval/`）                                                        | 回合 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---- |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_n10`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_n10)               | `tray07_split_dagger1/dots2`（第 0 回合）、`tray07_split_dagger1/dots2_x3`（1 到 3）    | 4    |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_n20`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_n20)               | `tray07_split_dagger1/dots2_n20`（0 到 2）、`tray07_split_dagger1/dots2_n20b`（3）      | 4    |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_n25`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_n25)               | `tray07_split_dagger1/dots2_n25`                                                        | 3    |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_rtc`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_rtc) | `tray07_split_dagger1/dots2_rtc`（0 到 2）、`tray07_split_dagger1/dots2_rtc6`（3 到 8） | 9    |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_n10`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_n10) | `tray07_split_dagger1/dots2_raised_n10`                                                 | 3    |
+| [`eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_n20`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_dagger1_raised_n20) | `tray07_split_dagger1/dots2_raised_n20`                                                 | 3    |
+| [`eval_real_mahjong_v1_tray07_twos_split_cont_n10`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_split_cont_n10)                     | `tray07_split_cont30k/dots2_x3`                                                         | 3    |
 
 ## 下一步
 

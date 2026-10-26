@@ -79,6 +79,8 @@
 | `Mahjong-StandRack7TwosFaces-SO101-v1` | [`mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos)                                             | [`pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)                             | 20K 0/19                      | [v1_pi05_standrack07_twos](v1_pi05_standrack07_twos_zh_hant.md)                             |
 |                                        | 其中直接立起的 500 回合，沒有上傳                                                                                                                 | [`pi05_mahjong_v1_standrack07_direct500_expert`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_direct500_expert)     | 30K 0/14                      | [v1_pi05_standrack07_direct500_expert](v1_pi05_standrack07_direct500_expert_zh_hant.md)     |
 
+實機（SO-100）上跑 policy 的錄影另外公開在 `tc-huang/eval_real_mahjong_v1_*`（17 個資料集，Apache-2.0，含失敗的回合），各資料集對應的輪次與結果見[第一次實機測試](v1_pi05_real_first_test_zh_hant.md#檔案)、[DAgger 模型的實機測試](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#資料集)、[detour 30K](v1_pi05_tray07_twos_detour_30k_zh_hant.md#實機錄影10-14)與[vary 不加 DR](v1_pi05_tray07_twos_vary_nodr_zh_hant.md#實機測試)。
+
 ## 主要發現
 
 1. **認牌是主要瓶頸，而且卡在細節。** pi0.5 的 224 × 224 輸入裡一張牌約 18 像素寬。萬子的數字最難：模擬裡第一次停下就選對的只有 29 % 到 42 %，實機 2/9，和三選一亂猜差不多；VLABench 官方模型也是萬子最差。凍結的 SigLIP 加線性分類器分萬子 57 % 到 78 %，解凍後 87 % 到 95 %。把 `front_cam` 切成兩半各一張 224，離線認牌的上限從 81 % 升到 93 % 到 98 %，閉環夾錯牌從 30 回合降到 5 回合。

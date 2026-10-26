@@ -110,6 +110,17 @@ B、C 等於把任務改成「放到托盤附近」，沒有採用。要降低�
 
 分切的實作已經做好（`32fdc60`，`src/models/split_camera.py`，訓練設定 `SPLIT_FRONT_CAM=1`，預設關閉）：前處理把 front_cam 裁成上面那兩個重疊的半張，各以抗鋸齒縮成 224，第二張是新的影像 key，存進 checkpoint，評估時照樣裁。在一份真的 pi0.5 checkpoint 的複本上確認過推論和訓練的 forward 都收到三張 224 × 224 的影像；還沒在 GPU 上訓練過，每步慢多少也還沒量。
 
+## 實機錄影（10-14）
+
+10-14 在實體 SO-100 上跑過 30K（分支 `step-015000`），錄下的回合公開在 Hugging Face Hub（Apache-2.0）。這幾輪沒有寫評估紀錄，rollout 的參數也沒記進 log，結果還沒逐回合檢查，說明頁也這樣註明。從 log 看得出是同步推論、`--sim-start`，有設 `max_relative_target`（值沒記下）。本機原始資料與 `analysis/` 在 `outputs/real_eval/tray07_detour30k/`，不進版控。
+
+| 資料集                                                                                                                                            | 本機輪次    | 回合 | 已知設定             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---- | -------------------- |
+| [`eval_real_mahjong_v1_tray07_twos_detour_30k_first`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_detour_30k_first) | `dots2`     | 1    | 約 30 s              |
+| [`eval_real_mahjong_v1_tray07_twos_detour_30k_30s`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_detour_30k_30s)     | `dots2_x3`  | 3    | 30 s                 |
+| [`eval_real_mahjong_v1_tray07_twos_detour_30k_45s`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_detour_30k_45s)     | `dots2_45s` | 3    | 45 s                 |
+| [`eval_real_mahjong_v1_tray07_twos_detour_30k_n20`](https://huggingface.co/datasets/tc-huang/eval_real_mahjong_v1_tray07_twos_detour_30k_n20)     | `dots2_n20` | 3    | 45 s，每次執行 20 步 |
+
 ## 機器與費用
 
 | 機器                                                                      | 用途          | 類型      | 價格                          | 時間           | 費用    |

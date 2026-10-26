@@ -106,6 +106,14 @@ the steps the record evaluated; a blank cell has nothing to put there yet.
 | `Mahjong-StandRack7TwosFaces-SO101-v1` | [`mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos)                                                      | [`pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)                             | 0/19 at 20K                     | [v1_pi05_standrack07_twos](v1_pi05_standrack07_twos_zh_hant.md)                             |
 |                                        | its 500 straight-standing episodes, not uploaded                                                                                                           | [`pi05_mahjong_v1_standrack07_direct500_expert`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_direct500_expert)     | 0/14 at 30K                     | [v1_pi05_standrack07_direct500_expert](v1_pi05_standrack07_direct500_expert_zh_hant.md)     |
 
+Rollouts of these policies on the real SO-100 arm are public as well, as
+`tc-huang/eval_real_mahjong_v1_*` (17 datasets, Apache-2.0, failed episodes
+included). Which runs each one holds and how they went is in the records:
+[first real test](v1_pi05_real_first_test_zh_hant.md#檔案),
+[DAgger model on the real arm](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#資料集),
+[detour 30K](v1_pi05_tray07_twos_detour_30k_zh_hant.md#實機錄影10-14) and
+[vary without DR](v1_pi05_tray07_twos_vary_nodr_zh_hant.md#實機測試).
+
 ## What was learned
 
 1. **Reading the tiles is the main bottleneck, down to the strokes.** In
