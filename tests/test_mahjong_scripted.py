@@ -12,7 +12,7 @@ pytest.importorskip("isaaclab_newton")
 
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_layout
-from mahjong_lab.runtime import make_env, outcome
+from mahjong_lab.runtime import make_reach_env, outcome
 from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
 from mahjong_lab.scripted.reach_bridge import ReachExpert
 from mahjong_lab.tasks.reach.spec import ReachSpec
@@ -28,7 +28,7 @@ REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 def outcomes(physics, device):
     """How each environment's first episode ended."""
     layout = read_layout()
-    env = make_env(
+    env = make_reach_env(
         NUM_TILES,
         num_envs=NUM_ENVS,
         physics=physics,
@@ -64,7 +64,7 @@ def varied(physics, device):
     episode, pushed off its hover, ended: its outcome, its steps and the
     step its success was judged from."""
     layout = read_layout()
-    env = make_env(
+    env = make_reach_env(
         NUM_TILES,
         num_envs=NUM_ENVS,
         physics=physics,

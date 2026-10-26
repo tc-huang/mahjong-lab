@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from mahjong_lab.layout import read_layout
-from mahjong_lab.runtime import PHYSICS, SolverUse, make_env, outcome, session
+from mahjong_lab.runtime import PHYSICS, SolverUse, make_reach_env, outcome, session
 from mahjong_lab.tasks.common.spec import CONTROL_HZ, FACE_SETS, MAX_TILES
 
 
@@ -69,7 +69,7 @@ def run(
     from mahjong_lab.scripted.reach_bridge import ReachExpert, clearances, tip_errors
 
     layout = read_layout()
-    env = make_env(
+    env = make_reach_env(
         num_tiles,
         num_envs=envs,
         physics=physics,

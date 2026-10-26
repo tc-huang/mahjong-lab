@@ -11,7 +11,7 @@ import torch
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import index
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.runtime import make_env
+from mahjong_lab.runtime import make_reach_env
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
@@ -24,7 +24,7 @@ SEED = 7
 
 @pytest.fixture(scope="module")
 def reach(physics, device):
-    env = make_env(
+    env = make_reach_env(
         NUM_TILES, num_envs=NUM_ENVS, physics=physics, device=device, seed=SEED
     )
     try:
