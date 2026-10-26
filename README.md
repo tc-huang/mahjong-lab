@@ -172,7 +172,13 @@ recorded on, so this checks a policy's plumbing, not its success rate; two
 environments take about 0.8 s a step. With `--viz viser` and port 8080,
 http://localhost:8080 shows the arm move live, lit as the stage is
 ([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser));
-the view appears once `lerobot-eval` starts stepping.
+the view appears once `lerobot-eval` starts stepping. Its sidebar adds
+environment 0's task instruction and how its episode ended, preset views
+(front_cam's among them), and the `front_cam` and `gripper_cam` frames the
+policy gets, at half size and before its processors; the target tile is
+outlined in orange under an arrow. All of it is Viser's only, not on the
+USD stage, so no camera sees it
+([`viser_view.py`](src/mahjong_lab/viser_view.py)).
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \

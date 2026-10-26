@@ -58,6 +58,8 @@ transfer.
 --viz does: --viz viser serves a 3D view at http://localhost:8080, which
 the CPU image (docker/mahjong-newton-cpu) lights as the stage is lit. It
 shows the physics, not what the policy sees, which is the cameras' frames.
+Its sidebar adds environment 0's task, preset views and camera frames, and
+its target tile is marked, in Viser only (mahjong_lab.viser_view).
 
 --settle-steps N holds each batch's arms where the reset starts them for N
 control steps before the policy's first observation, so RTX's temporal
@@ -109,13 +111,13 @@ from mahjong_lab.remote.server import EnvServer
 from mahjong_lab.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.tray.variation import STILL, add_variation_args, variation
+from mahjong_lab.viser_view import CAMERAS, ServeView, viser_server
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.scripted.regrasp import Regrasp
 
-CAMERAS = ("front_cam", "gripper_cam")
 CALLS = ("task_description", "task", "_max_episode_steps", "render")
 ATTRS = ("task_description", "task", "_max_episode_steps")
 REPO = Path(__file__).resolve().parents[3]
@@ -216,6 +218,7 @@ class ReachVectorEnv:
         self.instructions = [""] * self.num_envs
         self.targets = [""] * self.num_envs
         self.frames: dict[str, np.ndarray] = {}
+        self.view: ServeView | None = None
         self.active = np.zeros(self.num_envs, bool)
         self.elapsed = 0
         self.episode_rows: list[list[int]] = []
@@ -259,7 +262,21 @@ class ReachVectorEnv:
             self.frames[name] = (
                 obs["images"][name][..., :3].cpu().numpy().astype(np.uint8)
             )
+        if self.view is not None:
+            if self.elapsed == 0:
+                self.view.show_task(self.instructions[0], self.targets[0], self.batch)
+            tiles, body = self.env.scene["tiles"], self.term.on_pad[0, 0]
+            self.view.show(
+                self.frames,
+                tiles.data.body_link_pos_w.torch[0, body].cpu().numpy(),
+                tiles.data.body_link_quat_w.torch[0, body].cpu().numpy(),
+            )
         return {"agent_pos": q, "pixels": dict(self.frames)}
+
+    def _show_outcome(self, done: np.ndarray) -> None:
+        """How environment 0's episode ended, if it ended this step."""
+        if self.view is not None and self.active[0] and done[0]:
+            self.view.show_outcome(outcome(self.env, 0))
 
     def _settle(self, obs):
         """obs after settle_steps steps holding every arm where it is."""
@@ -388,6 +405,7 @@ class ReachVectorEnv:
             success = np.array([len(run) >= self.dwell_steps for run in self.best_run])
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
+        self._show_outcome(done)
         self.active &= ~done
         return (
             self._observe(obs),
@@ -694,6 +712,7 @@ class TrayVectorEnv(ReachVectorEnv):
         success = manager.get_term("success").cpu().numpy().astype(bool)
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
+        self._show_outcome(done)
         self.active &= ~done
         observed = self._observe(obs)
         self._trace_step(target, obs)
@@ -1041,6 +1060,10 @@ def main() -> None:
 
                 assert isinstance(served, TrayVectorEnv)
                 served.regrasp = Regrasp(read_layout(), env.num_envs, coulomb(env))
+            if args.viz and (viewer := viser_server()) is not None:
+                from mahjong_lab.layout import read_layout
+
+                served.view = ServeView(viewer, env, read_layout().tile_size)
             print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
             server = lerobot_sim_server(served, task, args.physics)
             serving.set()
