@@ -285,6 +285,15 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
 - **Physics engine.** On MuJoCo-Warp, a set-down tile the jaws touch sinks
   (what keeps the tray's tiles out of its pocket), which will likely affect
   placing in the groove; acceptance is to be on PhysX.
+- **Faces that look the same upside down.** The stand grasp and the judge
+  both take a tile's +y, its glyph's top, as its way up, but the white
+  dragon is the same turned 180 degrees, two dots and two bamboo differ only
+  in which end is black and which dark green, and the red dragon only in
+  where its box sits; front_cam cannot tell their ends apart, so the
+  demonstrations' wrist turn is a coin toss to the policy, and one stood
+  upside down fails. Whether the planner should take the smaller turn for
+  them and the judge accept them upside down: see
+  [pi0.5 on the straight-standing episodes](../../../../experiments/mahjong/v1_pi05_standrack07_direct500_expert_zh_hant.md).
 
 ## Later extensions
 
