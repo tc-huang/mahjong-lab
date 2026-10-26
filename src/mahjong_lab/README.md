@@ -108,13 +108,33 @@ changed entry point in `pyproject.toml` does. The first start compiles Warp's
 kernels, about 30 s; `-v isaaclab-cpu-cache:/root/.cache` keeps them between
 runs.
 
-The image's `sitecustomize.py` fixes two things in Viser: without it the tile
-faces render black, as glTF's default surface is metallic and the viewer has
-no environment map to reflect, and Isaac Lab's default camera at (4, -4, 3)
-sees only the outside of the box. The camera starts at the box's open front;
+The image's `sitecustomize.py` lights Viser's scene as the stage lights it,
+as near Isaac Sim as a rasterizer gets:
+
+- Viser's own lights, environment map and white background are off: Isaac
+  Sim has only the stage's lights, and no dome light.
+- Each `RectLight` on the stage becomes a rect area light of its size, pose,
+  color temperature and luminance.
+- Newton's colors reach Viser in the right color space (the black pad showed
+  grey), and the tile faces have the white face's roughness, 0.16.
+
+Where rasterizing cannot follow ray tracing, it approximates:
+
+- A rect area light casts no shadow, so a quarter of its intensity moves to
+  a shadow-casting spot light in its place.
+- An ambient fill stands in for the light the white walls bounce (RTX's
+  indirect diffuse).
+- The exposure and fill match front_cam's RTX frame of the first evaluation
+  episode: the box floor and the tiles' sides come within 5 of 255, the
+  tiles' faces about 20 darker. The pad stays darker than RTX's, which
+  reflects the white walls.
+
+So judge layouts and motion there, and show it to people, but not what the
+policy sees: that is the cameras' Newton renderer frames.
+
+The camera starts inside the box, on the arm's left;
 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` moves it, in metres in the scene
-frame. Viser lights the scene with one ambient light and ignores the box's
-RectLight, so judge layouts and motion there, not lighting.
+frame, and `-e VISER_FOV_DEG=` sets its vertical field of view.
 
 ### Tools
 

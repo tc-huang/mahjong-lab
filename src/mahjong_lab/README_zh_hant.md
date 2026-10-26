@@ -79,7 +79,21 @@ docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cp
 
 接著打開 http://localhost:8080，按 Ctrl+C 結束。安裝是 editable，執行時掛載的目錄會取代 `/workspace`，所以改程式碼不用重建映像檔；`pyproject.toml` 的 entry point 改了才要重建。第一次啟動要編譯 Warp 的 kernel，約 30 秒；加上 `-v isaaclab-cpu-cache:/root/.cache` 可以在每次執行之間保留。
 
-映像檔裡的 `sitecustomize.py` 修正 Viser 的兩個問題：沒有它的話，牌面會是黑的，因為 glTF 預設的表面是金屬，viewer 又沒有環境貼圖可以反射；而 Isaac Lab 預設的視角在 (4, -4, 3)，只看得到燈箱外側。視角一開始在燈箱的開口前；用 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` 移動，單位是公尺，座標是場景座標系。Viser 只用一盞環境光照亮場景，不理會燈箱的 RectLight，所以只適合在這裡看擺位和動作，不適合判斷打光。
+映像檔裡的 `sitecustomize.py` 讓 Viser 照 stage 的方式打光，盡量接近 Isaac Sim：
+
+- 關掉 Viser 自己的燈、環境貼圖和白色背景（Isaac Sim 只有 stage 上的燈，也沒有 dome light）。
+- 把 stage 上每盞 `RectLight` 依尺寸、位置、色溫、亮度放成面光源。
+- 修正 Newton 傳給 Viser 的顏色色彩空間（原本黑色墊子會顯示成灰色），牌面用白色牌面的 roughness 0.16。
+
+Viser 是光柵化，所以用近似補上光柵化做不到的部分：
+
+- 面光源不能投影，四分之一的亮度移到同位置、會投影的 spot light。
+- 白色箱壁的反光（RTX 的 indirect diffuse）用 ambient 補光代替。
+- 曝光和補光量是對著第一個評估回合 `front_cam` 的 RTX 畫面調的，箱底和牌的側面亮度差在 255 分之 5 以內，牌面暗約 20；墊子仍比 RTX 黑，因為它反射白色箱壁的光做不出來。
+
+所以這裡適合看擺位和動作，也可以拿來展示，但不能拿來判斷 policy 看到的畫面：policy 看的是相機的 Newton renderer 影像。
+
+視角一開始在燈箱裡、手臂的左側；用 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` 移動，單位是公尺，座標是場景座標系，`-e VISER_FOV_DEG=` 改垂直視角。
 
 ### 工具
 
