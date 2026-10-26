@@ -20,8 +20,13 @@ records it.
 
 Name each camera with --lens NAME=INTRINSICS, its key in --robot.cameras; add
 ,rotate180 when that camera's config turns its frames upside down (rotation:
-180), as the intrinsics are measured on unrotated frames. A camera without
---lens, or a --lens without a camera, stops the run.
+180), as the intrinsics are measured on unrotated frames. --lens NAME=raw
+passes that camera's frames on as the camera gives them, to try a policy on
+the real lens; the remap leaves black where the real lens sees nothing of
+the simulated lens's view (on the wrist webcam about 55 px on the left and
+29 px at the bottom), which raw frames do not have. A camera without --lens,
+or a --lens without a camera, stops the run, so no camera goes unremapped
+unless it is named raw.
 
 It also replaces how the rollout returns the arm to where it started, between
 episodes and at the end. LeRobot ramps there over a fixed time, 1 s between
@@ -118,7 +123,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Options:
-    lenses: dict[str, tuple[Path, bool]] = field(default_factory=dict)
+    lenses: dict[str, tuple[Path, bool] | None] = field(default_factory=dict)
+    """Each camera's intrinsics and rotate180, or None for raw."""
     sim_start: bool = False
     snap_within: float = 0.5
 
@@ -134,8 +140,14 @@ def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
             camera, _, spec = value.partition("=")
             path, _, flag = spec.partition(",")
             if not camera or not path or flag not in ("", "rotate180"):
-                raise SystemExit(f"--lens {value}: want NAME=INTRINSICS[,rotate180]")
-            options.lenses[camera] = (Path(path), flag == "rotate180")
+                raise SystemExit(
+                    f"--lens {value}: want NAME=INTRINSICS[,rotate180] or NAME=raw"
+                )
+            if path == "raw" and flag:
+                raise SystemExit(f"--lens {value}: raw frames are not remapped")
+            options.lenses[camera] = (
+                None if path == "raw" else (Path(path), flag == "rotate180")
+            )
         elif name == "--sim-start":
             options.sim_start = True
         elif name == "--snap-within":
@@ -143,7 +155,9 @@ def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
         else:
             rest.append(arg)
     if not options.lenses:
-        raise SystemExit("name each camera with --lens NAME=INTRINSICS[,rotate180]")
+        raise SystemExit(
+            "name each camera with --lens NAME=INTRINSICS[,rotate180] or NAME=raw"
+        )
     return options, rest
 
 
@@ -190,10 +204,11 @@ def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
 
 @dataclass
 class SimLensProcessorStep(ObservationProcessorStep):
-    """Remaps each camera in maps through its maps, and refuses frames of a
-    camera it has no maps for, which would reach the policy unmapped."""
+    """Remaps each camera in maps through its maps, passes a camera whose maps
+    are None as read, and refuses frames of a camera not in maps, which would
+    reach the policy unmapped."""
 
-    maps: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
+    maps: dict[str, tuple[np.ndarray, np.ndarray] | None] = field(default_factory=dict)
 
     def observation(self, observation):
         frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
@@ -201,7 +216,10 @@ class SimLensProcessorStep(ObservationProcessorStep):
             raise ValueError(
                 f"cameras {sorted(frames)} but --lens for {sorted(self.maps)}"
             )
-        for name, (map1, map2) in self.maps.items():
+        for name, maps in self.maps.items():
+            if maps is None:
+                continue
+            map1, map2 = maps
             frame = observation[name]
             if frame.shape[:2] != (HEIGHT, WIDTH):
                 raise ValueError(f"{name} gives {frame.shape[1]} x {frame.shape[0]}")
@@ -542,10 +560,13 @@ def main():
     options, rest = parse_args(sys.argv[1:])
     lens = SimLensProcessorStep(
         maps={
-            camera: lens_maps(path, camera, rotate180)
-            for camera, (path, rotate180) in options.lenses.items()
+            camera: None if spec is None else lens_maps(spec[0], camera, spec[1])
+            for camera, spec in options.lenses.items()
         }
     )
+    for camera, spec in options.lenses.items():
+        if spec is None:
+            print(f"{camera}: raw, frames not remapped")
     snap = StartSnapStep(within=options.snap_within)
     start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
     if start:

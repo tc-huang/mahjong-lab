@@ -2,6 +2,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 
@@ -155,3 +156,53 @@ def test_rollout_arg_reads_either_form(rest):
     assert rollout_sim_lens.rollout_arg(rest, "--inference.type") == "rtc"
     assert rollout_sim_lens.rollout_arg(rest, "--policy.path") == "x"
     assert rollout_sim_lens.rollout_arg(rest, "--strategy.type") is None
+
+
+def test_lens_raw_names_a_camera_left_as_read():
+    options, rest = rollout_sim_lens.parse_args(
+        ["--lens", "front_cam=intrinsics.json", "--lens=gripper_cam=raw", "--x=1"]
+    )
+    assert options.lenses == {
+        "front_cam": (Path("intrinsics.json"), False),
+        "gripper_cam": None,
+    }
+    assert rest == ["--x=1"]
+
+
+@pytest.mark.parametrize("spec", ["gripper_cam=raw,rotate180", "gripper_cam="])
+def test_lens_rejects_a_bad_spec(spec):
+    with pytest.raises(SystemExit):
+        rollout_sim_lens.parse_args(["--lens", spec])
+
+
+def lens_step():
+    """front_cam remapped by a shift of one column, gripper_cam raw."""
+    height, width = rollout_sim_lens.HEIGHT, rollout_sim_lens.WIDTH
+    map_x, map_y = np.meshgrid(
+        np.arange(width, dtype=np.float32) + 1, np.arange(height, dtype=np.float32)
+    )
+    return rollout_sim_lens.SimLensProcessorStep(
+        maps={"front_cam": (map_x, map_y), "gripper_cam": None}
+    )
+
+
+def frame(value):
+    image = np.zeros((rollout_sim_lens.HEIGHT, rollout_sim_lens.WIDTH, 3), np.uint8)
+    image[:, ::2] = value
+    return image
+
+
+def test_raw_camera_passes_as_read_beside_a_remapped_one():
+    raw = frame(200)
+    observation = lens_step().observation(
+        {"front_cam": frame(100), "gripper_cam": raw, "shoulder_pan.pos": 0.0}
+    )
+    assert observation["gripper_cam"] is raw
+    assert (observation["front_cam"][:, :-1] == frame(100)[:, 1:]).all()
+
+
+def test_raw_camera_still_has_to_be_named():
+    step = lens_step()
+    step.maps.pop("gripper_cam")
+    with pytest.raises(ValueError):
+        step.observation({"front_cam": frame(100), "gripper_cam": frame(200)})

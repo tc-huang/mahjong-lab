@@ -218,7 +218,7 @@ uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
 
 pi0.5 在本機 MacBook Pro（MPS）上用兩個視角推一個 chunk，bf16 約 189 ms、fp32 約 376 ms；見 [v1_pi05_mac_inference_zh_hant.md](v1_pi05_mac_inference_zh_hant.md)。2026-10-10 第一次實機測試（二筒）的經過、問題的診斷方式與修法見 [v1_pi05_real_first_test_zh_hant.md](v1_pi05_real_first_test_zh_hant.md)：實機改用同步推論，並以 `--sim-start` 讓每回合從模擬的起始姿勢開始後，3 回合都先去了二筒，剩下的失敗是撞牌。針對那次的問題 4、問題 5，錄了每回合起始姿勢偏移、懸停時推開再帶回的 twos 資料集（[錄製紀錄](v1_reach07_twos_dart_record_zh_hant.md)），並從 `pi05_base` 訓練 20,000 步（[訓練與評估紀錄](v1_pi05_reach07_twos_dart_zh_hant.md)）：模擬裡起始偏移 5° 時成功 52/84，停住之後沒有漂走，失敗都是認錯牌面。
 
-模擬的相機是沒有畸變、主點在中央的針孔，實機 webcam 兩者都有，同一個場景在畫面上的位置不同（腕部相機的夾爪差約 50 px，見[`gripper_cam` 比對結果](#gripper_cam-比對結果2026-10-10)）。所以實機跑 policy 要用 `scripts/real/rollout_sim_lens.py`：它照原樣執行 `lerobot-rollout`、接受它所有的參數，只在 robot 的 observation 交給 policy 與錄進資料集之前，用各相機的內參把畫面換算到模擬的鏡頭，和 `compare_camera.py` 的換算相同（2026-10-10 用存下的腕部相機畫面比對，逐像素相同）。`--lens NAME=INTRINSICS` 的 `NAME` 是 `--robot.cameras` 裡的 key；相機設定了 `rotation: 180` 的，後面加 `,rotate180`。少了任一台相機的 `--lens`，或多了沒有畫面的 `--lens`，都會停下來。
+模擬的相機是沒有畸變、主點在中央的針孔，實機 webcam 兩者都有，同一個場景在畫面上的位置不同（腕部相機的夾爪差約 50 px，見[`gripper_cam` 比對結果](#gripper_cam-比對結果2026-10-10)）。所以實機跑 policy 要用 `scripts/real/rollout_sim_lens.py`：它照原樣執行 `lerobot-rollout`、接受它所有的參數，只在 robot 的 observation 交給 policy 與錄進資料集之前，用各相機的內參把畫面換算到模擬的鏡頭，和 `compare_camera.py` 的換算相同（2026-10-10 用存下的腕部相機畫面比對，逐像素相同）。`--lens NAME=INTRINSICS` 的 `NAME` 是 `--robot.cameras` 裡的 key；相機設定了 `rotation: 180` 的，後面加 `,rotate180`。要讓某台相機的畫面不換算、照實機鏡頭原樣送給 policy 並錄進資料集，用 `--lens NAME=raw`：換算會在模擬鏡頭看得到、實機鏡頭沒拍到的地方補黑（腕部相機左側約 55 px、下方約 29 px，`front_cam` 右側約 15 px、下方約 7 px），原樣的畫面沒有黑邊，但鏡頭的主點與畸變和模擬不同。少了任一台相機的 `--lens`，或多了沒有畫面的 `--lens`，都會停下來，所以只有明確寫了 `raw` 的相機會不換算。
 
 ```sh
 uv run scripts/real/rollout_sim_lens.py \
@@ -236,7 +236,7 @@ uv run scripts/real/rollout_sim_lens.py \
 
 **相關檔案**
 
-- `scripts/real/rollout_sim_lens.py`：照原樣執行 `lerobot-rollout`，只把每台相機的畫面換算到模擬的鏡頭。依 PEP 723 標頭用 `uv run` 執行。
+- `scripts/real/rollout_sim_lens.py`：照原樣執行 `lerobot-rollout`，只把每台相機的畫面換算到模擬的鏡頭（`--lens NAME=raw` 的相機原樣送出）。依 PEP 723 標頭用 `uv run` 執行。
 - `courses/sim-to-real-so-101/mac/so_eval_remote.py`：可以參考的實機評估程式。它在實體 SO-100 或 SO-101 上評估遠端的 GR00T policy，policy 和連線方式跟麻將不同，但以下安全機制應該沿用：
   - 沒有 `--dry_run` 時，必須設定每步的移動上限 `--robot.max_relative_target`；
   - `--dry_run` 只查詢 policy、記錄規劃的動作，手臂不動；
