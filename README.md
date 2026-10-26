@@ -236,8 +236,8 @@ starts every episode from the simulator's rest pose, which pi0.5 needs:
 
 ```sh
 uv run scripts/real/rollout_sim_lens.py \
-  --lens front_cam=outputs/camera_calib/front_cam/intrinsics.json \
-  --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
+  --lens front_cam=experiments/mahjong/results/camera_calib/front_cam/intrinsics.json \
+  --lens gripper_cam=experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json,rotate180 \
   --sim-start \
   --robot.type=so100_follower --robot.port=<port> --robot.id=so100_sim \
   --robot.cameras="{front_cam: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30}, gripper_cam: {type: opencv, index_or_path: 1, width: 640, height: 480, fps: 30, rotation: 180}}" \
