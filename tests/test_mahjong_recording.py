@@ -14,9 +14,9 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.recording import describe_files, plan_fields, recorder_cfg
+from mahjong_lab.recording import describe_files, recorder_cfg
 from mahjong_lab.runtime import reach_cfg
-from mahjong_lab.scripted.bridge import env_actions, episodes_ended, make_policy, plan
+from mahjong_lab.scripted.bridge import ReachExpert, episodes_ended
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
@@ -38,18 +38,20 @@ def recorded(physics, device, tmp_path_factory):
     try:
         describe_files(env, physics, perturb=False)
         layout = read_layout()
-        policy = make_policy(env, layout)
+        expert = ReachExpert(env, layout)
         recorder = env.recorder_manager
         env.reset()
-        began = list(range(env.num_envs))
+        started_env_ids = list(range(env.num_envs))
         while recorder.exported_successful_episode_count < 1:
-            planned = plan(env, layout, policy, began)
-            intended, taken = env_actions(env, policy.select_action())
+            new_plans = expert.reset(started_env_ids)
+            intended, taken = expert.select_action()
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            if planned:
-                recorder.add_to_episodes("plan", plan_fields(planned), list(planned))
-            began = episodes_ended(terminated, truncated)
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
+            started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.close()
     with h5py.File(path, "r") as file:

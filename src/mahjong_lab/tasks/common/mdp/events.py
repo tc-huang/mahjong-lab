@@ -76,7 +76,7 @@ class lay_out(ManagerTermBase):
         self.judged_from = torch.zeros(n, dtype=torch.long, device=device)
         """The step from which each episode's success is judged, its dwell
         over the target counting only from then: the scripted reach
-        policy's pushes end there (scripted.bridge.plan). Zero, judging
+        policy's pushes end there (scripted.bridge.ReachExpert.reset). Zero, judging
         from the start, until whoever runs the episode sets it; only the
         reach task's terminations read it."""
         self.instructions = [""] * n

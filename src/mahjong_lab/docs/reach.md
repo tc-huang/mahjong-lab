@@ -23,7 +23,7 @@ say:
   0.8 rad/s while hovering, could not pass even with the tip on the face.
 - **Judged from.** When the scripted policy pushes the arm off its hover
   ([Hover perturbations](scripted_policy.md#hover-perturbations)),
-  `bridge.plan` writes the step the push ends into `lay_out.judged_from`,
+  `ReachExpert.reset` writes the step the push ends into `lay_out.judged_from`,
   so the whole 1 s dwell falls after it.
 - **Pushed.** Tiles parked on the top panel do not count. Displacement
   counts from where a tile was laid: the 0.05 to 0.11 mm a tile moves as it

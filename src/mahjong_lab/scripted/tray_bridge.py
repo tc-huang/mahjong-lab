@@ -1,6 +1,8 @@
 """Between the tray env and its scripted policy: what the policy reads of
-each episode, which is the env's own state, and its plans, the pick's as
-each episode begins and the place's once its tile is lifted."""
+each episode, which is the env's own state, its plans, the pick's as each
+episode begins and the place's once its tile is lifted, and TrayExpert,
+the policy bound to an env, which makes those plans and gives the
+policy's goals as the env's actions."""
 
 from __future__ import annotations
 
@@ -12,7 +14,8 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.scripted.bridge import coulomb, joint_positions
+from mahjong_lab.recording import tray_plan_fields
+from mahjong_lab.scripted.bridge import coulomb, env_actions, joint_positions
 from mahjong_lab.scripted.reach_policy import policy_rng
 from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
@@ -138,7 +141,7 @@ def sync_frames(
 
 @dataclass(frozen=True)
 class PlannedPick:
-    """An episode's pick as replan planned it, and where the episode's arm
+    """An episode's pick as replan plans it, and where the episode's arm
     base and tray stood for it."""
 
     plan: TrayPlan
@@ -185,13 +188,37 @@ def place(env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy) -> None:
             policy.place(env_id, local[row], float(turn[row]))
 
 
-def plan(
-    env: ManagerBasedRLEnv, layout: Layout, policy: TrayPolicy, env_ids: list[int]
-) -> dict[int, PlannedPick]:
-    """Plan the picks of the episodes the environments env_ids have just
-    begun, and the places of every environment whose tile is lifted;
-    returns the picks, by environment. The places stay the policy's own:
-    nothing records them."""
-    picks = replan(env, layout, policy, env_ids)
-    place(env, layout, policy)
-    return picks
+class TrayExpert:
+    """The tray task's scripted policy bound to env: what reads env for it
+    and gives its goals to env."""
+
+    def __init__(
+        self,
+        env: ManagerBasedRLEnv,
+        layout: Layout,
+        perturb: bool = False,
+        detour: bool = False,
+        vary: bool = False,
+        start_still_steps: int = 0,
+    ) -> None:
+        self.env = env
+        self.layout = layout
+        self.policy = make_policy(env, layout, perturb, detour, vary, start_still_steps)
+
+    def reset(self, env_ids: list[int]) -> dict[int, PlannedPick]:
+        """Plan the picks of the episodes the environments env_ids have just
+        begun; returns them, by environment."""
+        return replan(self.env, self.layout, self.policy, env_ids)
+
+    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """The policy's goals for this control step as env's actions, as
+        env_actions gives them, once the places of the environments whose
+        tiles are lifted are planned. The places stay the policy's own:
+        nothing records them."""
+        place(self.env, self.layout, self.policy)
+        return env_actions(self.env, self.policy.select_action())
+
+    def plan_fields(self, picks: dict[int, PlannedPick]) -> dict[str, torch.Tensor]:
+        """What the recorded episodes take of picks, as reset returns them,
+        field by field (recording.tray_plan_fields)."""
+        return tray_plan_fields(self.env, picks)

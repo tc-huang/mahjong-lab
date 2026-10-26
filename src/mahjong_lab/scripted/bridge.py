@@ -1,6 +1,8 @@
 """Between the reach env and its scripted policy: what the policy reads of
-each episode, which is the env's own state, and its plan as each episode
-starts. The policy itself needs no Isaac Lab."""
+each episode, which is the env's own state, and ReachExpert, the policy
+bound to an env, which plans each episode as it starts and gives the
+policy's goals as the env's actions. The policy itself needs no Isaac
+Lab."""
 
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from isaaclab_newton.physics import NewtonCfg
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import Layout
+from mahjong_lab.recording import plan_fields
 from mahjong_lab.scripted.reach_policy import Goals, Plan, ReachPolicy, policy_rng
 from mahjong_lab.tasks.common.mdp.events import episode_term
 
@@ -82,26 +85,6 @@ def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
     return lowest - faces
 
 
-def plan(
-    env: ManagerBasedRLEnv, layout: Layout, policy: ReachPolicy, env_ids: list[int]
-) -> dict[int, Plan]:
-    """Plan the episodes the environments env_ids have just begun, and have
-    the env judge each one's success from its plan's judged_from; returns
-    the plans, by environment."""
-    if not env_ids:
-        return {}
-    episode = episode_term(env)
-    faces, normals = target_faces(env, layout, env_ids)
-    starts = joint_positions(env, env_ids)
-    plans = {}
-    for row, env_id in enumerate(env_ids):
-        rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
-        planned = policy.reset(env_id, rng, starts[row], faces[row], normals[row])
-        episode.judged_from[env_id] = planned.judged_from
-        plans[env_id] = planned
-    return plans
-
-
 def env_actions(
     env: ManagerBasedRLEnv, goals: Goals
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -111,6 +94,47 @@ def env_actions(
     intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
     taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
     return intended, taken
+
+
+class ReachExpert:
+    """The reach task's scripted policy bound to env: what reads env for
+    it and gives its goals to env."""
+
+    def __init__(
+        self, env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
+    ) -> None:
+        self.env = env
+        self.layout = layout
+        self.policy = make_policy(env, layout, perturb)
+
+    def reset(self, env_ids: list[int]) -> dict[int, Plan]:
+        """Plan the episodes the environments env_ids have just begun, and
+        have the env judge each one's success from its plan's judged_from;
+        returns the plans, by environment."""
+        if not env_ids:
+            return {}
+        episode = episode_term(self.env)
+        faces, normals = target_faces(self.env, self.layout, env_ids)
+        starts = joint_positions(self.env, env_ids)
+        plans = {}
+        for row, env_id in enumerate(env_ids):
+            rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
+            new_plan = self.policy.reset(
+                env_id, rng, starts[row], faces[row], normals[row]
+            )
+            episode.judged_from[env_id] = new_plan.judged_from
+            plans[env_id] = new_plan
+        return plans
+
+    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """The policy's goals for this control step as env's actions, as
+        env_actions gives them."""
+        return env_actions(self.env, self.policy.select_action())
+
+    def plan_fields(self, plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
+        """What the recorded episodes take of plans, as reset returns them,
+        field by field (recording.plan_fields)."""
+        return plan_fields(plans)
 
 
 def episodes_ended(terminated: torch.Tensor, truncated: torch.Tensor) -> list[int]:

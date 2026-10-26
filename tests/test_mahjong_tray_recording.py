@@ -18,7 +18,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_grasp, read_layout, read_reach
-from mahjong_lab.recording import describe_files, recorder_cfg, tray_plan_fields
+from mahjong_lab.recording import describe_files, recorder_cfg
 from mahjong_lab.runtime import task_cfg
 from mahjong_lab.scripted.grasp import TILTS
 from mahjong_lab.tasks.common.sampling import episode_rng
@@ -36,8 +36,8 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
-    from mahjong_lab.scripted.tray_bridge import make_policy, plan
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.tray_bridge import TrayExpert
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
     cfg = task_cfg(TASK, num_envs=1, physics=physics, device=device, seed=SEED)
@@ -47,24 +47,24 @@ def recorded(physics, device, tmp_path_factory):
     try:
         describe_files(env, physics, False, instruction, {"target_radius_m": 0.2})
         layout = read_layout()
-        policy = make_policy(env, layout)
+        expert = TrayExpert(env, layout)
         recorder = env.recorder_manager
         env.reset()
-        began = list(range(env.num_envs))
+        started_env_ids = list(range(env.num_envs))
         while (
             recorder.exported_successful_episode_count
             + recorder.exported_failed_episode_count
             < 1
         ):
-            picks = plan(env, layout, policy, began)
-            intended, taken = env_actions(env, policy.select_action())
+            new_plans = expert.reset(started_env_ids)
+            intended, taken = expert.select_action()
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            if picks:
+            if new_plans:
                 recorder.add_to_episodes(
-                    "plan", tray_plan_fields(env, picks), list(picks)
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
                 )
-            began = episodes_ended(terminated, truncated)
+            started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()
         env.close()

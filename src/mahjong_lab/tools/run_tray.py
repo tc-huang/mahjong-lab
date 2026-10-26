@@ -116,8 +116,8 @@ def run(
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.recording import front_cam_draws
-    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
-    from mahjong_lab.scripted.tray_bridge import in_hand, make_policy, plan, targets
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.tray_bridge import TrayExpert, in_hand, targets
 
     layout = read_layout()
     cfg = task_cfg(
@@ -136,7 +136,8 @@ def run(
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout, perturb, detour, vary, start_still_steps)
+        expert = TrayExpert(env, layout, perturb, detour, vary, start_still_steps)
+        policy = expert.policy
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -144,14 +145,14 @@ def run(
         decoy_shift, decoy_local = decoy_state(env, layout)
         frames: dict[int, np.ndarray] = {}
         env.reset()
-        began = list(range(envs))
+        started_env_ids = list(range(envs))
         while left.any():
-            picks = plan(env, layout, policy, began)
-            _, taken = env_actions(env, policy.select_action())
+            new_plans = expert.reset(started_env_ids)
+            _, taken = expert.select_action()
             _, _, terminated, truncated, _ = env.step(taken)
-            if began:
-                laid[began] = targets(env, layout, began)[0]
-                for e, pick in picks.items():
+            if started_env_ids:
+                laid[started_env_ids] = targets(env, layout, started_env_ids)[0]
+                for e, pick in new_plans.items():
                     if left[e]:
                         result.tilts.append(pick.plan.grasp_tilt)
                         result.grasp_x.append(float(pick.plan.grasp_point[0]))
@@ -161,8 +162,8 @@ def run(
                         result.arm_yaws.append(math.atan2(turn[1, 0], turn[0, 0]))
                         result.tray_shifts.append(pick.tray_shift)
                         result.tray_yaws.append(pick.tray_yaw)
-                cam_shift, cam_turn = front_cam_draws(env, began)
-                for row, e in enumerate(began):
+                cam_shift, cam_turn = front_cam_draws(env, started_env_ids)
+                for row, e in enumerate(started_env_ids):
                     if left[e]:
                         result.cam_shifts.append(cam_shift[row].numpy())
                         result.cam_turns.append(cam_turn[row].numpy())
@@ -204,7 +205,7 @@ def run(
                     left[e] -= 1
                 steps[e] = 0
             decoy_shift, decoy_local = decoy_state(env, layout)
-            began = ended
+            started_env_ids = ended
         if frames_out is not None and frames:
             ids = sorted(frames)
             np.savez_compressed(

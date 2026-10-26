@@ -111,9 +111,9 @@ def run(
         before = stance(env, layout, spot)
         phases = [policy.phase(e) for e in range(envs)]
         env.reset()
-        began = list(range(envs))
+        started_env_ids = list(range(envs))
         while left.any():
-            plan(env, layout, policy, began)
+            plan(env, layout, policy, started_env_ids)
             goals = policy.select_action(lambda e: state(env, layout, e))
             _, _, terminated, truncated, _ = env.step(
                 torch.tensor(goals, dtype=torch.float32, device=env.device)
@@ -142,7 +142,7 @@ def run(
                 steps[e] = 0
             before = stance(env, layout, spot)
             phases = [policy.phase(e) for e in range(envs)]
-            began = ended
+            started_env_ids = ended
     finally:
         env.close()
     result.wall = time.time() - start

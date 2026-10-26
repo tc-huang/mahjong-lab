@@ -54,13 +54,12 @@ import os
 import shutil
 import subprocess
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 import torch
 
@@ -81,8 +80,6 @@ from mahjong_lab.tasks.tray.variation import (
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.scripted.reach_policy import ReachPolicy
-    from mahjong_lab.scripted.tray_policy import TrayPolicy
     from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
     from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
@@ -342,7 +339,9 @@ class ChunkResult:
     failed: int = 0
     """Episodes exported to its failed file."""
     planning_s: float = 0.0
-    """Time the scripted policy spent planning [s], the GPU idle meanwhile."""
+    """Time the scripted policy spent planning episodes as they began [s],
+    the GPU idle meanwhile; the tray's places, planned as each step's
+    action is, count as stepping."""
     stepping_s: float = 0.0
     """Time the env spent stepping: simulating, rendering and exporting [s]."""
 
@@ -421,24 +420,26 @@ def describe_chunk_files(
         describe_files(env, physics, options.perturb)
 
 
-def scripted_policy(
-    env: ManagerBasedRLEnv, options: RecordOptions
-) -> tuple[
-    ReachPolicy | TrayPolicy,
-    Callable[[list[int]], dict[int, Any]],
-    Callable[[dict[int, Any]], dict[str, torch.Tensor]],
-]:
-    """Make the scripted policy options asks for. Returns the policy; what
-    plans, from env's state, the episodes the environments it is given, by
-    index, have just begun, returning the plans by environment; and what
-    of such plans their recorded episodes take, field by field."""
+class Expert[P](Protocol):
+    """What record_chunk asks of ReachExpert and TrayExpert: the plans reset
+    returns are the plans plan_fields takes."""
+
+    def reset(self, env_ids: list[int]) -> dict[int, P]: ...
+
+    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]: ...
+
+    def plan_fields(self, plans: dict[int, P]) -> dict[str, torch.Tensor]: ...
+
+
+def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
+    """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.recording import plan_fields, tray_plan_fields
-    from mahjong_lab.scripted import bridge, tray_bridge
+    from mahjong_lab.scripted.bridge import ReachExpert
+    from mahjong_lab.scripted.tray_bridge import TrayExpert
 
     layout = read_layout()
     if options.task == "tray":
-        tray_policy = tray_bridge.make_policy(
+        return TrayExpert(
             env,
             layout,
             options.perturb,
@@ -446,17 +447,7 @@ def scripted_policy(
             options.vary,
             options.start_still_steps,
         )
-        return (
-            tray_policy,
-            partial(tray_bridge.plan, env, layout, tray_policy),
-            partial(tray_plan_fields, env),
-        )
-    reach_policy = bridge.make_policy(env, layout, options.perturb)
-    return (
-        reach_policy,
-        partial(bridge.plan, env, layout, reach_policy),
-        plan_fields,
-    )
+    return ReachExpert(env, layout, options.perturb)
 
 
 @contextmanager
@@ -507,10 +498,10 @@ def record_chunk(
     """Record chunk's episodes into path with env, made from
     create_env_cfg's config for num_tiles and options; physics, the preset
     env runs on, goes into the files' description."""
-    from mahjong_lab.scripted.bridge import env_actions, episodes_ended
+    from mahjong_lab.scripted.bridge import episodes_ended
 
     with recording_chunk(env, chunk.seed, path, num_tiles, physics, options):
-        policy, plan, plan_fields = scripted_policy(env, options)
+        expert = scripted_expert(env, options)
         recorder = env.recorder_manager
         max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
         result = ChunkResult()
@@ -518,16 +509,18 @@ def record_chunk(
         env.reset()
         # Every environment begins an episode at the reset; after that, those
         # a step ends begin their next, the env having reset them.
-        began = list(range(env.num_envs))
+        started_env_ids = list(range(env.num_envs))
         while result.succeeded < chunk.successes:
-            planning = time.perf_counter()
-            planned = plan(began)
-            result.planning_s += time.perf_counter() - planning
-            intended, taken = env_actions(env, policy.select_action())
+            plan_start = time.perf_counter()
+            new_plans = expert.reset(started_env_ids)
+            result.planning_s += time.perf_counter() - plan_start
+            intended, taken = expert.select_action()
             recorder.add_to_episodes("intended_actions", intended)
             _, _, terminated, truncated, _ = env.step(taken)
-            if planned:
-                recorder.add_to_episodes("plan", plan_fields(planned), list(planned))
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
@@ -535,7 +528,7 @@ def record_chunk(
                     f"{result.failed} episodes failed in {path}; see "
                     f"{failed_path(path).name}"
                 )
-            began = episodes_ended(terminated, truncated)
+            started_env_ids = episodes_ended(terminated, truncated)
         # The episodes the other environments are midway through are
         # dropped with the recorder.
         result.stepping_s = time.perf_counter() - start - result.planning_s

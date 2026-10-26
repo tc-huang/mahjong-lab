@@ -66,11 +66,9 @@ def run(
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from mahjong_lab.scripted.bridge import (
+        ReachExpert,
         clearances,
-        env_actions,
         episodes_ended,
-        make_policy,
-        plan,
         tip_errors,
     )
 
@@ -88,19 +86,20 @@ def run(
     result = Result(num_tiles)
     start = time.time()
     try:
-        policy = make_policy(env, layout, perturb)
+        expert = ReachExpert(env, layout, perturb)
+        policy = expert.policy
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
         last = np.zeros((envs, 3))
         least = np.full(envs, np.inf)
         env.reset()
-        began = list(range(envs))
+        started_env_ids = list(range(envs))
         while left.any():
-            planned = plan(env, layout, policy, began)
-            _, taken = env_actions(env, policy.select_action())
+            new_plans = expert.reset(started_env_ids)
+            _, taken = expert.select_action()
             _, _, terminated, truncated, _ = env.step(taken)
-            for e, new_plan in planned.items():
+            for e, new_plan in new_plans.items():
                 if left[e]:
                     result.waypoints.append(new_plan.waypoint_height)
                     result.hovers.append(new_plan.hover_height)
@@ -122,7 +121,7 @@ def run(
                 least[e] = np.inf
             last = running
             least = np.minimum(least, clearance)
-            began = ended
+            started_env_ids = ended
     finally:
         env.close()
     result.wall = time.time() - start

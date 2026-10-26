@@ -145,7 +145,7 @@ def describe_files(
 
 def plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
     """What to record of plans, by environment, those of episodes that have
-    just started, as bridge.plan returns them: each field one row per plan,
+    just started, as ReachExpert.reset returns them: each field one row per plan,
     in plans' order. plans must not be empty."""
     heights = torch.tensor(
         [[p.waypoint_height, p.hover_height] for p in plans.values()]
@@ -157,7 +157,7 @@ def tray_plan_fields(
     env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]
 ) -> dict[str, torch.Tensor]:
     """What to record of picks, by environment, those of episodes that have
-    just started, as tray_bridge.plan returns them, each field one row per
+    just started, as TrayExpert.reset returns them, each field one row per
     pick, in picks' order: how far the tray policy leans the fingers to
     grasp, how far off the hover the approach goes, zeros for none, the
     grasp, hover and speed it drew, and where the arm's base, front_cam and
