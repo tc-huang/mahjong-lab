@@ -11,12 +11,14 @@ Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
 lerobot-eval runs in the repository's uv environment, as LeRobot does not
 install into Isaac Lab's, and drives the task through
-mahjong_lab.lerobot_plugin: each client step is one
-control step, the action the six joints' absolute targets in radians, the
-observation the joint positions (agent_pos) and front_cam and gripper_cam
-(pixels). The task's own reset lays each episode out and its terminations end
-it; the client takes an environment's first ending and ignores the episode
-Isaac Lab then resets it into.
+mahjong_lab.lerobot_plugin: each client step is one control step. The task is
+served in LeRobot's conventions (mahjong_lab.lerobot_sim): the action the six
+joints' absolute targets and the observation their positions (agent_pos), in
+the SO-101 follower's dataset units, and front_cam and gripper_cam (pixels).
+The task's own reset lays each episode out and its terminations end it; an
+ended environment then stays frozen until the batch resets. Without
+--lerobot-eval, the server waits for a lerobot-eval started elsewhere, e.g.
+on the host of a Docker container that serves with --host 0.0.0.0.
 
 Episodes draw from episode_rng(--seed, environment, episode), --seed being
 1,000,000 or more for evaluation. With --stratify, environment i's target is
@@ -93,6 +95,8 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, LeRobotSimEnv
+from mahjong_lab.remote.server import EnvServer
 from mahjong_lab.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.tray.variation import STILL, add_variation_args, variation
@@ -117,7 +121,8 @@ SETTLED_STEPS = 15
 
 
 class ReachVectorEnv:
-    """A reach env as the vector env mahjong_lab.remote.server.EnvServer serves."""
+    """A reach env as a vector env in the simulator's units, radians, that
+    lerobot_sim_server serves in LeRobot's."""
 
     def __init__(
         self,
@@ -535,8 +540,8 @@ class ReachVectorEnv:
 
 
 class TrayVectorEnv(ReachVectorEnv):
-    """A tray env as EnvServer serves it, its episodes logged by how far the
-    policy got with the target."""
+    """A tray env as ReachVectorEnv is one, its episodes logged by how far
+    the policy got with the target."""
 
     regrasp: "Regrasp | None" = None
 
@@ -717,6 +722,18 @@ class TrayVectorEnv(ReachVectorEnv):
                 f.write(json.dumps(row) + "\n")
 
 
+def lerobot_sim_server(vector: ReachVectorEnv, task: str, physics: str) -> EnvServer:
+    """A server of vector to lerobot-eval, in LeRobot's conventions and
+    describing them."""
+    served = LeRobotSimEnv(vector)
+    return EnvServer(
+        served,
+        calls=CALLS,
+        attrs=ATTRS,
+        extra={"task": task, "physics": physics, DESCRIPTION_KEY: served.description},
+    )
+
+
 def start_lerobot_eval(args, task: str) -> subprocess.Popen:
     """lerobot-eval of args.lerobot_eval against this server, in the
     repository's uv environment."""
@@ -831,8 +848,6 @@ def main() -> None:
         client = start_lerobot_eval(args, task)
         stop_serving_when_done(client, serving, done)
 
-    from mahjong_lab.remote.server import EnvServer
-
     with session(args.physics, args.device):
         from isaaclab.envs import ManagerBasedRLEnv
 
@@ -881,23 +896,15 @@ def main() -> None:
                 assert isinstance(served, TrayVectorEnv)
                 served.regrasp = Regrasp(read_layout(), env.num_envs, coulomb(env))
             print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
-            server = EnvServer(
-                served,
-                calls=CALLS,
-                attrs=ATTRS,
-                extra={
-                    "task": task,
-                    "physics": args.physics,
-                    "joint_names": served.joint_names,
-                    "joint_range": served.joint_range.tolist(),
-                    "fps": served.fps,
-                },
-            )
+            server = lerobot_sim_server(served, task, args.physics)
             serving.set()
             with contextlib.suppress(KeyboardInterrupt):
                 server.serve(args.host, args.port, once=True)
             done.set()
-            code = client.wait() if client is not None else 0
+            if client is None:
+                print(f"[serve] the client disconnected: {args.eval_output_dir}")
+                return
+            code = client.wait()
             print(f"[serve] lerobot-eval exited with {code}: {args.eval_output_dir}")
             # Kit's shutdown ends the process with 0 itself, so a failure has
             # to skip it to reach the job's status.
