@@ -106,11 +106,17 @@ def task_cfg(
 
 
 @contextmanager
-def session(physics: str, device: str, cameras: bool = True) -> Generator[None]:
+def session(
+    physics: str, device: str, cameras: bool = True, viz: str | None = None
+) -> Generator[None]:
     """Starts what physics needs, Kit for PhysX, for any mahjong task, from
-    the reach task's config."""
+    the reach task's config. viz names Isaac Lab visualizers to watch it in,
+    as its CLI's --viz does, e.g. "viser"."""
     cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
-    with launch_simulation(cfg, {"headless": True, "device": device}):
+    launcher = {"headless": True, "device": device}
+    if viz:
+        launcher["visualizer"] = viz
+    with launch_simulation(cfg, launcher):
         yield
 
 

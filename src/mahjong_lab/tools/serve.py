@@ -54,6 +54,11 @@ render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
 
+--viz names Isaac Lab visualizers to watch the run in, as Isaac Lab's CLI's
+--viz does: --viz viser serves a 3D view at http://localhost:8080, which
+the CPU image (docker/mahjong-newton-cpu) lights as the stage is lit. It
+shows the physics, not what the policy sees, which is the cameras' frames.
+
 --settle-steps N holds each batch's arms where the reset starts them for N
 control steps before the policy's first observation, so RTX's temporal
 antialiasing lets go of the last episode's tiles: a reset's first frames
@@ -915,6 +920,7 @@ def main() -> None:
     parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--viz", default=None, metavar="NAMES")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--lerobot-eval", type=Path, default=None, metavar="CHECKPOINT")
@@ -974,7 +980,7 @@ def main() -> None:
         client = start_lerobot_eval(args, task)
         stop_serving_when_done(client, serving, done)
 
-    with session(args.physics, args.device):
+    with session(args.physics, args.device, viz=args.viz):
         from isaaclab.envs import ManagerBasedRLEnv
 
         if args.task == "tray":

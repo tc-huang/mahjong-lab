@@ -169,13 +169,16 @@ serves a task to a policy in the uv environment: without `--lerobot-eval`,
 `serve.py` waits for a `lerobot-eval` started on the host. MuJoCo-Warp and
 Newton's renderer differ from the PhysX and RTX every dataset so far was
 recorded on, so this checks a policy's plumbing, not its success rate; two
-environments take about 0.8 s a step.
+environments take about 0.8 s a step. With `--viz viser` and port 8080,
+http://localhost:8080 shows the arm move live, lit as the stage is
+([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser));
+the view appears once `lerobot-eval` starts stepping.
 
 ```sh
-docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD":/workspace:ro \
+docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
   -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
   python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 2 \
-  --physics newton_mjwarp --device cpu --host 0.0.0.0 \
+  --physics newton_mjwarp --device cpu --host 0.0.0.0 --viz viser \
   --eval-output-dir /workspace/outputs/eval/<run>
 # In another terminal, on the host
 PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.device=mps \
