@@ -1,0 +1,54 @@
+"""Run where Newton is: eval_routes splits a StandRack evaluation by the
+route the scripted policy takes on each episode's layout."""
+
+import csv
+import json
+import sys
+
+import pytest
+
+pytest.importorskip("newton")
+
+from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
+from env.mahjong.tasks.rack.spec import rack_spec
+from env.mahjong.tasks.reach.sampling import episode_rng
+from env.mahjong.tasks.stand.sampling import sampler
+from env.mahjong.tools import eval_routes
+
+SEED = 1_000_000
+"""serve.py's evaluation seed."""
+EPISODES = [(SEED, env, 0) for env in range(4)]
+
+
+def target(episode):
+    lay = sampler(
+        rack_spec(7, "twos"), read_layout(), read_reach(), read_grasp(), read_stand()
+    )
+    return lay.sample(episode_rng(*episode)).target.face_id
+
+
+def run(tmp_path, monkeypatch, rows, *flags):
+    (tmp_path / "episodes.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n"
+    )
+    monkeypatch.setattr(sys, "argv", ["eval_routes", str(tmp_path), *flags])
+    eval_routes.main()
+    with open(tmp_path / "routes.csv") as f:
+        return list(csv.DictReader(f))
+
+
+def test_every_episode_gets_a_route_and_keeps_its_outcome(tmp_path, monkeypatch):
+    rows = [
+        {"episode": list(e), "target": target(e), "outcome": o}
+        for e, o in zip(EPISODES, ("success", "pushed", "time_out", "dropped"))
+    ]
+    out = run(tmp_path, monkeypatch, rows)
+    assert [r["outcome"] for r in out] == [r["outcome"] for r in rows]
+    assert {r["route"] for r in out} <= {"A", "B"}
+
+
+def test_a_target_the_layout_does_not_lay_out_is_refused(tmp_path, monkeypatch):
+    wrong = "dots_2" if target(EPISODES[0]) != "dots_2" else "bamboo_2"
+    rows = [{"episode": list(EPISODES[0]), "target": wrong, "outcome": "pushed"}]
+    with pytest.raises(SystemExit, match="laid out"):
+        run(tmp_path, monkeypatch, rows)
