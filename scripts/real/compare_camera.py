@@ -31,10 +31,10 @@ scripts/real/hold_pose.py, whose command this prints.
 
 Usage:
     uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \\
-        --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json \\
+        --intrinsics experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json \\
         --rotate-180 --dataset dataset/camera_check --episode 0 --frame 0
     uv run scripts/real/compare_camera.py --camera 0 --key front_cam \\
-        --intrinsics outputs/camera_calib/front_cam/intrinsics.json \\
+        --intrinsics experiments/mahjong/results/camera_calib/front_cam/intrinsics.json \\
         --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 
 Keys: 1 blend, 2 sim edges on the live frame, 3 flicker between the two;

@@ -43,7 +43,7 @@
 
    ```sh
    uv run scripts/real/compare_camera.py --camera <index> --key gripper_cam \
-     --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
+     --intrinsics experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
      --dataset dataset/camera_check --episode 0 --frame 0
    ```
 

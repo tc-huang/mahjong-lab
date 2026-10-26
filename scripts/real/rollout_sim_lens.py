@@ -55,8 +55,8 @@ steps keeps putting off, is not planned anew each time: set
 
 Usage:
     uv run scripts/real/rollout_sim_lens.py \\
-        --lens front_cam=outputs/camera_calib/side_cam/intrinsics.json \\
-        --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \\
+        --lens front_cam=experiments/mahjong/results/camera_calib/side_cam/intrinsics.json \\
+        --lens gripper_cam=experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json,rotate180 \\
         --inference.type=sync --policy.n_action_steps=10 \\
         --strategy.type=base --policy.path=<checkpoint> ... (lerobot-rollout's)
 """

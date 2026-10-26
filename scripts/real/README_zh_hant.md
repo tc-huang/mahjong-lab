@@ -27,7 +27,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ```sh
 uv run scripts/real/compare_camera.py --camera 0 --key front_cam \
-  --intrinsics outputs/camera_calib/front_cam/intrinsics.json \
+  --intrinsics experiments/mahjong/results/camera_calib/front_cam/intrinsics.json \
   --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 ```
 
@@ -40,7 +40,7 @@ uv run scripts/real/hold_pose.py \
   --port <port> --id <robot id> \
   --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame <frame>
 uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
-  --intrinsics outputs/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
+  --intrinsics experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
   --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame <frame>
 ```
 
