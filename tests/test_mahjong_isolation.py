@@ -14,6 +14,7 @@ PURE = [
     "mahjong_lab.assets",
     "mahjong_lab.faces",
     "mahjong_lab.layout",
+    "mahjong_lab.lerobot_sim",
     "mahjong_lab.remote",
     "mahjong_lab.remote.client",
     "mahjong_lab.remote.protocol",

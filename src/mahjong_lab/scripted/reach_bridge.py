@@ -13,7 +13,7 @@ import torch
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.recording import plan_fields
+from mahjong_lab.recording import reach_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy
@@ -111,5 +111,5 @@ class ReachExpert:
 
     def plan_fields(self, plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of plans, as reset returns them,
-        field by field (recording.plan_fields)."""
-        return plan_fields(plans)
+        field by field (recording.reach_plan_fields)."""
+        return reach_plan_fields(plans)

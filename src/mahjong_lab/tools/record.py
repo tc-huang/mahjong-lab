@@ -406,6 +406,7 @@ def describe_chunk_files(
     """Have env's files say how they were recorded: num_tiles, physics and
     options among it, and the seed env's episodes draw from."""
     from mahjong_lab.recording import describe_files
+    from mahjong_lab.tasks.reach.instruction import instruction as reach_instruction
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
     if options.task == "tray":
@@ -417,7 +418,7 @@ def describe_chunk_files(
             tray_file_args(num_tiles, env.cfg, options),
         )
     else:
-        describe_files(env, physics, options.perturb)
+        describe_files(env, physics, options.perturb, reach_instruction)
 
 
 class Expert[P](Protocol):

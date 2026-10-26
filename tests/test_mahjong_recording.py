@@ -37,7 +37,7 @@ def recorded(physics, device, tmp_path_factory):
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        describe_files(env, physics, perturb=False)
+        describe_files(env, physics, perturb=False, instruct=instruction)
         layout = read_layout()
         expert = ReachExpert(env, layout)
         recorder = env.recorder_manager
