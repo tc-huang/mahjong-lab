@@ -1,39 +1,131 @@
-# hands-on-robot-learning
+# mahjong
 
 [English](README.md) | 繁體中文
 
-**不只是 robot learning，而是和機器人一起學習。**
+SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 LeRobot 資料集、用這些資料訓練的 policy，以及實機測試。[最上層的 README](../README_zh_hant.md) 整理了結果；產生這些結果的東西都在這個資料夾裡。
 
-受 Andrej Karpathy 的 [Neural Networks: Zero to Hero](https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ) 系列啟發，我想建立一個能自己動手嘗試、摸索各種技術和有趣想法的 playground，而不只是照著文件執行現成的指令。
+## 安裝
 
-目前大部分的工作是同一個專案：讓 SO-101 手臂在燈箱裡操作麻將牌。我在 Isaac Lab 裡建了模擬環境，用 scripted policy 錄示範資料，拿來訓練 ACT、SmolVLA 和 pi0.5，再把最好的 checkpoint 放到實體的 SO-100 上跑。
+LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[為什麼要兩個環境](#為什麼要兩個環境)），所以專案用兩個 Python 環境：
 
-|                     ReachRandom：停在指定的牌上方                     |                    TrayRound：把紅中放進托盤                    |                    RackTwo：把兩張三元牌立進牌架                    |
-| :-------------------------------------------------------------------: | :-------------------------------------------------------------: | :-----------------------------------------------------------------: |
-| ![七張牌中停在二萬上方](assets/media/mahjong_reach_random_isaac.webp) | ![紅中放進圓形托盤](assets/media/mahjong_tray_round_isaac.webp) | ![紅中、青發依序立進牌架](assets/media/mahjong_rack_two_isaac.webp) |
+| 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                                     |
+| -------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 這個資料夾的 uv 專案 | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                                                                                                                                                                  |
+| Isaac Lab            | 任務、錄製、評估用的 server                         | 有 Isaac Sim 的雲端 GPU，見 [`cloud/skypilot`](cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)；本機跑測試用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image |
 
-<sub>第一版燈箱環境的 scripted 示範，Isaac Lab（PhysX、RTX 渲染）；TrayRound 以模擬時間的 1.75 倍、RackTwo 以 10 倍播放。學習的 policy 做到什麼程度，見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。</sub>
+```sh
+uv sync
+uv run pytest
+uv run assets/robots/so_follower/fetch_so_arm.py        # 手臂的上游檔案，不進版控
+uv run assets/robots/so_follower/build_so_follower.py   # 場景需要的手臂產生檔
+docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
+```
 
-## 目前的結果
+在 Isaac Lab 的環境裡只安裝這個專案的 `mahjong_lab` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 repository 根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
 
-- **Reach**：在模擬裡，pi0.5 在沒看過的擺法裡，從七張牌中停到指定的牌上方 60/84（71 %）；起始姿勢偏 5° 時仍然有效，兩份資料共同的牌面 69/90，沒加起始偏移前訓練的模型只有 19/90。
-- **托盤**：在模擬裡，只有一張牌時，ACT 把牌放進每邊只剩約 3 mm 的凹槽 31/50（62 %）。要從七張相似的牌裡選一張時，pi0.5 加上修正示範後 22/84（26 %），最常見的失敗是夾錯牌（62 回合失敗中的 30 回合）。
-- **實機**：第一次在 SO-100 上測試，找出失敗的原因在關節狀態而不在畫面：模型只有在完全等於模擬起始姿勢時才讀指令。從那個姿勢出發後，3 回合都去了對的牌；剩下的失敗是尖點撞到牌，因為實機的牌面相對於手臂比模擬高約 4 到 6 mm。
-- **別人的 benchmark**：在 VLABench 的麻將任務上重跑官方 pi0.5，結果和 model card 的差異在抽樣誤差內。
+### 為什麼要兩個環境
 
-這些數字和公開結果怎麼比、為什麼牌面是最難的部分，見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#和公開結果的對照)。
+LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 限制在 Isaac Lab 所附版本以下。
 
-## 內容
+| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） |
+| ------- | -------------------- | -------------------------------- |
+| `torch` | `>=2.7,<2.12.0`      | 2.11.0                           |
+| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                            |
 
-| 部分          | 內容                                                                                                               | 位置                                                                                                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 麻將模擬環境  | Isaac Lab 的 task：指出、夾放、立起指定的牌；補償伺服下垂的 scripted policy；公開的 LeRobot 資料集                 | [src/env/mahjong](src/env/mahjong/README_zh_hant.md)                                                                                                                                             |
-| 麻將實驗      | 用這些示範訓練 ACT、SmolVLA、pi0.5 和 robomimic，在模擬與實機上評估，附上費用                                      | [experiments/mahjong](experiments/mahjong/README_zh_hant.md)                                                                                                                                     |
-| VLABench 復現 | 用作者的流程評測官方 pi0.5 在 VLABench 麻將任務上的成功率                                                          | [experiments/vlabench](experiments/vlabench/README_zh_hant.md)                                                                                                                                   |
-| 課程          | 用 SO-100、Mac 和雲端 GPU 從頭做完 NVIDIA 的 Sim-to-Real SO-101 課程；Isaac Sim 基礎；在 CPU 上跑 Isaac Lab how-to | [sim-to-real-so-101](courses/sim-to-real-so-101/README_zh_hant.md)、[isaac-sim-basics](courses/isaac-sim-basics/README_zh_hant.md)、[isaac-lab-howto](courses/isaac-lab-howto/README_zh_hant.md) |
-| 雲端工具      | SkyPilot task；在社群主機上不帶帳號金鑰執行的 vast.ai 與 RunPod 啟動器；只用 CPU 的 Isaac Lab image                | [skypilot](skypilot/README_zh_hant.md)、[vast](vast/README_zh_hant.md)、[runpod](runpod/README_zh_hant.md)、[docker](docker/isaaclab-newton-cpu/README_zh_hant.md)                               |
+用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
-## 機器人與設備
+## 資料蒐集
+
+示範資料由任務的 scripted policy 在 GPU 上用 PhysX 錄製，目前所有的資料集都是這樣錄的。Isaac Lab 的 recorder 分批寫出 HDF5；加上 `--root` 時，uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。
+
+```sh
+# Reach：twos 牌面的 7 張牌，加上起始姿勢偏移與懸停擾動
+python -m mahjong_lab.tools.record --num-tiles 7 --faces twos --episodes 1000 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --physics isaacsim_physx --device cuda:0
+# 托盤任務，Tray7TwosFaces
+python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+```
+
+各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
+
+相關檔案：
+
+| 檔案                                                                    | 用途                                                                                                     |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tasks/`                                                | reach、托盤、立牌任務：擺牌、觀測、成功與失敗                                                            |
+| `src/mahjong_lab/scripted/`                                             | 示範這些任務的 scripted policy（`reach_policy.py`、`tray_policy.py`），以及懸停擾動（`perturbation.py`） |
+| `src/mahjong_lab/tools/record.py`                                       | 把回合分批錄成 HDF5，並啟動轉換                                                                          |
+| `src/mahjong_lab/recording.py`                                          | 一個回合的 HDF5 裡有什麼                                                                                 |
+| `src/data/isaaclab_to_lerobot.py`                                       | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                    |
+| `src/data/check_dataset.py`                                             | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                             |
+| `src/data/push_to_hub.py`                                               | 把資料集上傳到 Hugging Face Hub                                                                          |
+| `src/mahjong_lab/tools/dagger.py`、`src/mahjong_lab/scripted/dagger.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                        |
+| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                            | RunPod 上的 Isaac Lab 叢集                                                                               |
+| `cloud/vast/record_tray.sh`、`merge_datasets.py`、`dagger_tray.py`      | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                       |
+
+## 模型訓練
+
+policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以在 Hub 上。ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。
+
+```sh
+# 本機
+DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
+
+# 在 96 GB 的雲端 GPU 上訓練 pi0.5，每個 checkpoint 推到 Hub
+cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yaml \
+  --env DATASET=mahjong_v1_reach07_twos_dart \
+  --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
+  --env AMP=bf16 \
+  --env HUB_REPO=tc-huang/<model repo>
+```
+
+雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast_train.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod_train.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+相關檔案：
+
+| 檔案                                                       | 用途                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                 | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/lerobot_train_amp.py`                             | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
+| `src/models/split_camera.py`                               | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
+| `src/data/global_quantiles.py`、`src/data/hover_dwell.py`  | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
+| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`  | SkyPilot 上的訓練 task                                                          |
+| `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py` | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
+
+## 在模擬中評估
+
+`mahjong_lab.tools.serve` 在 Isaac Lab 的環境裡執行任務，uv 環境的 `lerobot-eval` 透過 WebSocket 連過來評估；`serve` 會自己啟動 `lerobot-eval`，並把每個回合的結果寫進 `outputs/eval/<task>_<時間>/episodes.jsonl`，或 `--eval-output-dir` 指定的位置。
+
+```sh
+# Reach，在 GPU pod 上：7 張牌、42 個環境、126 回合
+python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \
+  --lerobot-eval <pretrained_model> --n-episodes 126 \
+  --physics isaacsim_physx --device cuda:0
+# 只有一張紅中的托盤任務
+python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \
+  --lerobot-eval <pretrained_model> --n-episodes 100 \
+  --physics isaacsim_physx --device cuda:0
+
+uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+```
+
+評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/mahjong_lab/tools/serve.py) 的 docstring。托盤模型也可以用 `cloud/vast/eval_tray.sh` 在 vast.ai 的 community 主機上評估（[vast](cloud/vast/README_zh_hant.md#在-community-主機上評估托盤模型)）。
+
+相關檔案：
+
+| 檔案                                                                                 | 用途                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
+| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
+| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
+| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                                                      |
+| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
+| `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
+| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |
+
+## 硬體
 
 | 項目     | 內容                                                                                                                 |
 | -------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -43,60 +135,61 @@
 | 工作區   | A4 黑色泡棉墊，以及自己設計的托盤和牌架                                                                              |
 | 3D 列印  | Bambu Lab A1，標準 PLA，印托盤、牌架和相機支架                                                                       |
 
-## 運算資源
+模擬用的是 SO-101，和實體 SO-100 的落差還沒量過。
 
-**本機**：日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上，包括寫程式、建立 3D 資產、處理資料，以及操作 SO-100 手臂；只要 policy 沒有限定 CUDA，推論也能直接在本機執行。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑；速度不快，但足以先驗證想法。
+## 實機 rollout
 
-**雲端**：需要 NVIDIA GPU 的工作，例如高畫質渲染和模型訓練，才租用雲端 GPU。租用交給 SkyPilot 管理：只要寫好需要的 GPU、價格上限和閒置多久自動關機，它就會挑有貨又便宜的機器，用完自動刪除，不會因為忘了關機而一直計費，也不綁定單一雲端供應商。
+policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。第一次 rollout 之前：
+
+1. 校正手臂，讓 LeRobot 讀到的角度和模擬一致：把手臂放在零點治具上，以取代 `lerobot-calibrate`：`uv run scripts/real/so_follower_home.py --port <port> --id so100_sim`（[experiments/mahjong](experiments/mahjong/real_robot_zh_hant.md#41-關節校正)）。
+2. 校正兩台相機的內參，並把 `front_cam` 擺到模擬裡那台相機的位置（[scripts/real](scripts/real/README_zh_hant.md#對照實機相機)）。
+
+接著用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：每台相機的畫面先換算到模擬的鏡頭，加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
+
+```sh
+uv run scripts/real/rollout_sim_lens.py \
+  --lens front_cam=outputs/camera_calib/front_cam/intrinsics.json \
+  --lens gripper_cam=outputs/camera_calib/gripper_cam/intrinsics.json,rotate180 \
+  --sim-start \
+  --robot.type=so100_follower --robot.port=<port> --robot.id=so100_sim \
+  --robot.cameras="{front_cam: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30}, gripper_cam: {type: opencv, index_or_path: 1, width: 640, height: 480, fps: 30, rotation: 180}}" \
+  --policy.path=<checkpoint> --inference.type=sync --policy.n_action_steps=10 \
+  --strategy.type=base --task="Point at the Two Dots tile." --duration=10
+```
+
+除了 `--lens` 和 `--sim-start`，其他參數都是 `lerobot-rollout` 的；RTC 等其他選項見這支腳本的 docstring。目前為止的實機測試和遇到的問題記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+相關檔案：
+
+| 檔案                                                                                  | 用途                                                               |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `assets/robots/so_follower/build_zero_jig.py`                                         | 把手臂固定在模擬零點姿勢的列印治具                                 |
+| `scripts/real/so_follower_zero_pose.py`、`so_follower_home.py`、`so_follower_read.py` | 印出模擬的零點姿勢；依它校正手臂；讀回手臂的角度                   |
+| `scripts/real/calibrate_camera.py`、`compare_camera.py`、`locate_front_cam.py`        | webcam 內參；把即時畫面疊在模擬畫面上；量出 `front_cam` 的位置     |
+| `scripts/real/touch_pad.py`、`hold_pose.py`                                           | 手臂相對墊子的位置；讓手臂停在資料集某一幀的狀態                   |
+| `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
+| `src/models/split_camera.py`、`src/data/lerobot_format.py`、`src/mahjong_lab/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
+| `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
+
+## 搬移以前的 branch
+
+2026-10-22 起，repository 根目錄裡屬於這個專案的東西，都以相同的相對路徑搬到這裡；從頭實作的 PushT 實驗搬到 [`../scratch`](../scratch)。合併還是舊結構的 branch 時，原本就有的目錄裡的檔案會跟著搬過來，但 branch 自己新建的目錄裡的檔案會留在舊路徑。這時 pre-commit 的 `check-layout` hook 會讓 merge commit 失敗並列出這些檔案；用 `git mv` 把它們逐一搬到 `mahjong/` 底下即可。
+
+2026-10-25 套件也改名了：`src/env/mahjong/` 變成 `src/mahjong_lab/`，`env.mahjong`、`env.remote`、`env.lerobot_plugin` 這些模組變成 `mahjong_lab`、`mahjong_lab.remote`、`mahjong_lab.lerobot_plugin`。所以 hook 列出的 `src/env/mahjong/` 底下的檔案要搬到 `mahjong/src/mahjong_lab/`，不是 `mahjong/src/env/mahjong/`（那樣 hook 也會放行），再改寫它們的 import。`feat/mahjong-rack` 的 `tasks/rack/` 就是這種目錄。
 
 ## 目錄
 
-| 路徑                                                    | 內容                                                                                                     |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `src/env/mahjong/`                                      | v1 麻將 task、scripted policy 與錄製，給 Isaac Lab 用                                                    |
-| `src/env/lightbox/`                                     | v0，第一版的燈箱環境（Newton 與 Isaac Lab），之後會移除                                                  |
-| `src/env/remote/`、`src/data/`、`src/train.py`、`conf/` | LeRobot 這一側：經 WebSocket 評估、轉換資料集、訓練                                                      |
-| `src/*_probe.py`、`src/reach_eval_summary.py`           | 訓練好的 policy 的離線檢查，以及評估結果的統計                                                           |
-| `experiments/`                                          | 實驗紀錄：設定、結果、費用和遇到的問題                                                                   |
-| `assets/`                                               | 手臂、牌、托盤、牌架與場景的 USD 和 STL；上游的手臂模型由腳本下載，不放進 repo                           |
-| `scripts/`                                              | 資產建置、實機校正與 rollout、訓練的包裝腳本，見 [scripts](scripts/README_zh_hant.md)                    |
-| `courses/`                                              | 課程，各自有自己的環境                                                                                   |
-| `skypilot/`、`vast/`、`runpod/`、`docker/`              | 雲端 GPU 與 container image                                                                              |
-| `tests/`                                                | pytest；需要 Isaac Lab 的測試在沒有 Isaac Lab 的環境會自動跳過                                           |
-| `third_party/`                                          | LeRobot 外掛 [lerobot-policy-robomimic](https://github.com/tc-huang/lerobot-policy-robomimic)，submodule |
+| 目錄                                                  | 內容                                                                   |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `src/mahjong_lab/`                                    | v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用                   |
+| `archive/v0/`                                         | v0，第一版燈箱環境，跑在 Newton 與 Isaac Lab 上，已封存、不再執行      |
+| `src/mahjong_lab/remote/`、`src/data/`、`src/models/` | LeRobot 這一側：透過 WebSocket 評估、資料集轉換、VLA policy 的輸入處理 |
+| `src/analysis/`                                       | 訓練好的 policy 的離線 probe，以及評估結果的整理                       |
+| `src/vlabench/`                                       | 在 VLABench 上評估 LeRobot checkpoint                                  |
+| `experiments/`                                        | 實驗紀錄：設定、結果、費用與出過的問題；還沒做的草稿在 `todo/`         |
+| `assets/`                                             | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                |
+| `scripts/`                                            | 素材建置、實機校正與 rollout、訓練的包裝腳本                           |
+| `cloud/`                                              | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod        |
+| `tests/`                                              | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過               |
 
-## 開始使用
-
-```sh
-git clone --recurse-submodules https://github.com/tc-huang/hands-on-robot-learning.git
-cd hands-on-robot-learning
-uv sync
-uv run pytest
-```
-
-模擬在 Isaac Lab 自己的環境裡執行。沒有 NVIDIA GPU 時，建置只用 CPU 的 image 並跑 smoke test，見 [docker/isaaclab-newton-cpu](docker/isaaclab-newton-cpu/README_zh_hant.md)：
-
-```sh
-docker build -t isaaclab3-newton-cpu:c9f9e22 docker/isaaclab-newton-cpu
-docker run --rm isaaclab3-newton-cpu:c9f9e22
-```
-
-雲端 GPU 的設定見 [skypilot](skypilot/README_zh_hant.md#一次性設定)。除非另外註明，repository 裡的指令都在根目錄執行。
-
-## LeRobot 與 Isaac Lab 的依賴衝突
-
-LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `torch` 和 `numpy` 限制在 Isaac Lab 所附版本以下。
-
-| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`c9f9e22`） |
-| ------- | -------------------- | --------------------------------- |
-| `torch` | `>=2.7,<2.12.0`      | 2.12.0                            |
-| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                             |
-
-用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以 repository 維持兩個 uv 環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，根目錄的專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，根目錄專案的 `lerobot-eval` 透過 `src/env/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
-
-## 授權
-
-- 程式碼採用 [Apache License 2.0](LICENSE)。
-- 麻將牌面圖案改作自 Cangjie6 以 CC BY-SA 4.0 授權的 [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)，改作的圖案與由它衍生的檔案同樣採用 CC BY-SA 4.0，見 [ARTWORK_NOTICE.md](assets/objects/mahjong/ARTWORK_NOTICE.md)。Hugging Face Hub 上的資料集含有渲染出的牌面，也採用 CC BY-SA 4.0。
-- SO-100 與 SO-101 的模型來自 TheRobotStudio 的 SO-ARM100 與 newton-assets（Apache-2.0），由 `assets/robots/so_follower/fetch_so_arm.py` 下載，這個 repository 不重新散布。
-- 執行 Isaac Sim 需要接受 NVIDIA 的授權（`ACCEPT_EULA=Y`）。
+courses 共用的 Isaac Lab 映像檔，以及 RunPod 上的 Isaac Lab task，留在外面的 [`../docker`](../docker) 與 [`../skypilot/isaac`](../skypilot/isaac)。

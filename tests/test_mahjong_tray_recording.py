@@ -15,16 +15,16 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import faces, index
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.recording import describe_files, record_tray_plans, recorder_cfg
-from env.mahjong.scripted.grasp import TILTS
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.tray.instruction import instruction
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import faces, index
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.recording import describe_files, recorder_cfg
+from mahjong_lab.runtime import task_cfg
+from mahjong_lab.scripted.grasp import TILTS
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.instruction import instruction
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 TASK = "Mahjong-Tray7TwosFaces-SO101-v1"
 SEED = 5
@@ -36,7 +36,8 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.scripted.tray_bridge import make_policy, rollout
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.tray_bridge import TrayExpert
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
     cfg = task_cfg(TASK, num_envs=1, physics=physics, device=device, seed=SEED)
@@ -46,16 +47,25 @@ def recorded(physics, device, tmp_path_factory):
     try:
         describe_files(env, physics, False, instruction, {"target_radius_m": 0.2})
         layout = read_layout()
-        policy = make_policy(env, layout)
-        for step in rollout(env, layout, policy):
-            record_tray_plans(env, policy, step.planned)
-            recorder = env.recorder_manager
-            done = (
-                recorder.exported_successful_episode_count
-                + recorder.exported_failed_episode_count
-            )
-            if done >= 1:
-                break
+        expert = TrayExpert(env, layout)
+        recorder = env.recorder_manager
+        env.reset()
+        started_env_ids = list(range(env.num_envs))
+        while (
+            recorder.exported_successful_episode_count
+            + recorder.exported_failed_episode_count
+            < 1
+        ):
+            new_plans = expert.reset(started_env_ids)
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
+            started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()
         env.close()

@@ -1,0 +1,1195 @@
+{
+  "tile_names": {
+    "/Scene/Mahjong": "dragon_red",
+    "/Scene/Mahjong2": "dragon_green",
+    "/Scene/Tiles/characters_1": "characters_1",
+    "/Scene/Tiles/characters_2": "characters_2",
+    "/Scene/Tiles/characters_3": "characters_3",
+    "/Scene/Tiles/dots_2": "dots_2",
+    "/Scene/Tiles/bamboo_2": "bamboo_2",
+    "/Scene/Tiles/dragon_red": "dragon_red",
+    "/Scene/Tiles/dragon_green": "dragon_green"
+  },
+  "cameras": {
+    "resolution": [
+      640,
+      480
+    ],
+    "clipping_range": [
+      0.01,
+      10.0
+    ],
+    "side_cam": {
+      "prim": "Env/side_cam"
+    },
+    "gripper_cam": {
+      "prim": "Robot/Geometry/base/shoulder/upper_arm/lower_arm/wrist/gripper/camera_mount/webcam/optics/gripper_cam",
+      "focal_length": 3.6,
+      "horizontal_aperture": 2.71,
+      "vertical_aperture": 2.0324999999999998
+    }
+  },
+  "tray_round": {
+    "scene": "scene.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "tray": {
+      "variant": "round_5mm",
+      "pos": [
+        -0.1326349992400408,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "randomization": {
+        "x_range_m": [
+          -0.1426349992400408,
+          -0.1226349992400408
+        ],
+        "y_range_m": [
+          -0.08,
+          0.08
+        ],
+        "yaw": "fixed at 0; the tray stays square to the box"
+      }
+    },
+    "task": {
+      "floor_m": 0.003,
+      "mass_kg": 0.024538325695250798,
+      "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+      "max_tilt_deg": 5.0,
+      "pocket": {
+        "clearance_m": [
+          0.005,
+          0.005
+        ],
+        "diameter_m": 0.046400549446402595,
+        "shape": "circle"
+      },
+      "pocket_depth_m": 0.008,
+      "seated_height_tolerance_m": 0.001,
+      "seated_tile_center_z_m": 0.0115,
+      "stl": "tray_round_5mm.stl",
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "tray_rect": {
+    "scene": "scene.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "tray": {
+      "variant": "rect_5x3mm",
+      "pos": [
+        -0.1326349992400408,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "randomization": {
+        "x_range_m": [
+          -0.1426349992400408,
+          -0.1226349992400408
+        ],
+        "y_range_m": [
+          -0.08,
+          0.08
+        ],
+        "yaw": "fixed at 0; the tray stays square to the box"
+      }
+    },
+    "task": {
+      "floor_m": 0.003,
+      "mass_kg": 0.023747249482795572,
+      "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+      "max_tilt_deg": 5.0,
+      "pocket": {
+        "clearance_m": [
+          0.005,
+          0.003
+        ],
+        "shape": "rectangle",
+        "size_m": [
+          0.039,
+          0.028
+        ]
+      },
+      "pocket_depth_m": 0.008,
+      "seated_height_tolerance_m": 0.001,
+      "seated_tile_center_z_m": 0.0115,
+      "stl": "tray_rect_5x3mm.stl",
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "stand": {
+    "scene": "scene_stand.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "height_tolerance_m": 0.002,
+      "max_face_yaw_error_deg": 20.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "rack_one": {
+    "scene": "scene_rack_one.usda",
+    "env": "env_rack.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "rack": {
+      "pos": [
+        -0.10588297412753107,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "spec": {
+        "back_wall_height_m": 0.012,
+        "clearance_m": 0.002,
+        "floor_along_xz": [
+          0.984807753012208,
+          -0.17364817766693033
+        ],
+        "floor_normal_xz": [
+          0.17364817766693033,
+          0.984807753012208
+        ],
+        "floor_origin_xz_m": [
+          -0.01231649091679709,
+          0.006646611731005537
+        ],
+        "groove_width_m": 0.021,
+        "groove_y_range_m": [
+          -0.0705,
+          0.0655
+        ],
+        "height_m": 0.014817693036146495,
+        "lean_deg": 10.0,
+        "lip_height_m": 0.005,
+        "mass_kg": 0.03778734617948048,
+        "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+        "slots": 6,
+        "stl": "rack.stl",
+        "stop_face_y_m": 0.0655,
+        "stop_height_m": 0.022,
+        "tile_size_m": [
+          0.029,
+          0.022,
+          0.017
+        ]
+      }
+    },
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Mahjong"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "rack": {
+    "scene": "scene_rack.usda",
+    "env": "env_rack.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "rack": {
+      "pos": [
+        -0.10588297412753107,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "spec": {
+        "back_wall_height_m": 0.012,
+        "clearance_m": 0.002,
+        "floor_along_xz": [
+          0.984807753012208,
+          -0.17364817766693033
+        ],
+        "floor_normal_xz": [
+          0.17364817766693033,
+          0.984807753012208
+        ],
+        "floor_origin_xz_m": [
+          -0.01231649091679709,
+          0.006646611731005537
+        ],
+        "groove_width_m": 0.021,
+        "groove_y_range_m": [
+          -0.0705,
+          0.0655
+        ],
+        "height_m": 0.014817693036146495,
+        "lean_deg": 10.0,
+        "lip_height_m": 0.005,
+        "mass_kg": 0.03778734617948048,
+        "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+        "slots": 6,
+        "stl": "rack.stl",
+        "stop_face_y_m": 0.0655,
+        "stop_height_m": 0.022,
+        "tile_size_m": [
+          0.029,
+          0.022,
+          0.017
+        ]
+      }
+    },
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Mahjong",
+        "/Scene/Mahjong2"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ]
+    },
+    "tiles": {
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "pick": {
+    "scene": "scene_pick.usda",
+    "env": "env_rack.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "rack": {
+      "pos": [
+        -0.10588297412753107,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "spec": {
+        "back_wall_height_m": 0.012,
+        "clearance_m": 0.002,
+        "floor_along_xz": [
+          0.984807753012208,
+          -0.17364817766693033
+        ],
+        "floor_normal_xz": [
+          0.17364817766693033,
+          0.984807753012208
+        ],
+        "floor_origin_xz_m": [
+          -0.01231649091679709,
+          0.006646611731005537
+        ],
+        "groove_width_m": 0.021,
+        "groove_y_range_m": [
+          -0.0705,
+          0.0655
+        ],
+        "height_m": 0.014817693036146495,
+        "lean_deg": 10.0,
+        "lip_height_m": 0.005,
+        "mass_kg": 0.03778734617948048,
+        "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+        "slots": 6,
+        "stl": "rack.stl",
+        "stop_face_y_m": 0.0655,
+        "stop_height_m": 0.022,
+        "tile_size_m": [
+          0.029,
+          0.022,
+          0.017
+        ]
+      }
+    },
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Tiles/characters_2"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "sequence": {
+    "scene": "scene_sequence.usda",
+    "env": "env_rack.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "rack": {
+      "pos": [
+        -0.10588297412753107,
+        0.0,
+        0.605
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "spec": {
+        "back_wall_height_m": 0.012,
+        "clearance_m": 0.002,
+        "floor_along_xz": [
+          0.984807753012208,
+          -0.17364817766693033
+        ],
+        "floor_normal_xz": [
+          0.17364817766693033,
+          0.984807753012208
+        ],
+        "floor_origin_xz_m": [
+          -0.01231649091679709,
+          0.006646611731005537
+        ],
+        "groove_width_m": 0.021,
+        "groove_y_range_m": [
+          -0.0705,
+          0.0655
+        ],
+        "height_m": 0.014817693036146495,
+        "lean_deg": 10.0,
+        "lip_height_m": 0.005,
+        "mass_kg": 0.03778734617948048,
+        "material": "Bambu Lab PLA Basic Black (10101); sRGB #262626 is an estimate",
+        "slots": 6,
+        "stl": "rack.stl",
+        "stop_face_y_m": 0.0655,
+        "stop_height_m": 0.022,
+        "tile_size_m": [
+          0.029,
+          0.022,
+          0.017
+        ]
+      }
+    },
+    "task": {
+      "height_tolerance_m": 0.0015,
+      "max_face_yaw_error_deg": 10.0,
+      "max_gap_m": 0.002,
+      "max_lean_error_deg": 4.0,
+      "max_position_error_m": 0.02,
+      "max_tilt_deg": 10.0,
+      "order": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3"
+      ],
+      "rack": "/Scene/Rack",
+      "standing_tile_center_z_m": 0.6214999999999999,
+      "target_xy_m": [
+        -0.0037996992400407825,
+        0.0
+      ],
+      "tile_size_m": [
+        0.029,
+        0.022,
+        0.017
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.05,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.1,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_single": {
+    "scene": "scene_reach_single.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/dots_2"
+      ],
+      "tiles": [
+        "/Scene/Tiles/dots_2"
+      ]
+    },
+    "tiles": {
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_fixed": {
+    "scene": "scene_reach.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/dots_2"
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          -0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  },
+  "reach_random": {
+    "scene": "scene_reach.usda",
+    "env": "env_open.usda",
+    "table_top_z_m": 0.605,
+    "pan_axis_xy_m": [
+      -0.21379969924004077,
+      0.0
+    ],
+    "arm": {
+      "pos": [
+        -0.2526349992400408,
+        0.0,
+        0.6073999999999997
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "task": {
+      "hover_band_m": [
+        0.02,
+        0.05
+      ],
+      "layout": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "max_joint_speed_rad_s": 0.1,
+      "max_tile_shift_m": 0.005,
+      "min_tile_spacing_m": 0.045,
+      "pointer_in_gripper_m": [
+        0.007,
+        0.0,
+        -0.098
+      ],
+      "success_radius_m": 0.012,
+      "targets": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ],
+      "tiles": [
+        "/Scene/Tiles/characters_1",
+        "/Scene/Tiles/characters_2",
+        "/Scene/Tiles/characters_3",
+        "/Scene/Tiles/dots_2",
+        "/Scene/Tiles/bamboo_2",
+        "/Scene/Tiles/dragon_red",
+        "/Scene/Tiles/dragon_green"
+      ]
+    },
+    "tiles": {
+      "characters_1": {
+        "pos": [
+          0.01856527558505533,
+          0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_2": {
+        "pos": [
+          0.01856527558505533,
+          0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "characters_3": {
+        "pos": [
+          0.01856527558505533,
+          0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dots_2": {
+        "pos": [
+          0.01856527558505533,
+          0.0,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "bamboo_2": {
+        "pos": [
+          0.01856527558505533,
+          -0.04,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_red": {
+        "pos": [
+          0.01856527558505533,
+          -0.08,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      },
+      "dragon_green": {
+        "pos": [
+          0.01856527558505533,
+          -0.12,
+          0.6154999999999999
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.7071067811865475,
+          0.7071067811865476
+        ]
+      }
+    }
+  }
+}

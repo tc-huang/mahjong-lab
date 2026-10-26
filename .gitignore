@@ -225,4 +225,4 @@ outputs/
 wandb/
 
 # Recorded datasets stay local
-/dataset/
+/mahjong/dataset/

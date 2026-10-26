@@ -12,14 +12,14 @@ from isaaclab.sim import SimulationCfg, build_simulation_context
 from isaaclab.utils.math import quat_apply
 from isaaclab_tasks.utils.hydra import resolve_presets
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
-from env.mahjong.scripted.feedforward import ServoFeedforward
-from env.mahjong.scripted.kinematics import IK_TOLERANCE, SEEDS, ArmKinematics
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import presets
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.runtime import presets
+from mahjong_lab.scripted.feedforward import ServoFeedforward
+from mahjong_lab.scripted.kinematics import IK_TOLERANCE, SEEDS, ArmKinematics
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
+from mahjong_lab.tasks.reach.spec import ReachSpec
 
 EPISODES = 8
 HOVER_M = 0.0045
@@ -90,8 +90,8 @@ def errors(physics, device):
                 velocity=torch.zeros(EPISODES, len(ids), device=scene.device),
                 joint_ids=ids,
             )
-            robot.set_joint_position_target_index(
-                target=torch.tensor(goal, device=scene.device), joint_ids=ids
+            robot.actuators.target_command.set_position_index(
+                value=torch.tensor(goal, device=scene.device), joint_ids=ids
             )
             for _ in range(round(SECONDS * PHYSICS_HZ)):
                 scene.write_data_to_sim()

@@ -1,0 +1,42 @@
+#usda 1.0
+(
+    customLayerData = {
+        double3 size_m = (0.21, 0.297, 0.002)
+    }
+    defaultPrim = "FoamPad"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "FoamPad"
+{
+    def "Looks"
+    {
+        def Material "Foam"
+        {
+            token outputs:surface.connect = </FoamPad/Looks/Foam/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.007194409, 0.007194409, 0.007194409)
+                float inputs:roughness = 0.95
+                token outputs:surface
+            }
+        }
+    }
+
+    def Mesh "Pad" (
+        prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI"]
+    )
+    {
+        float3[] extent = [(-0.105, -0.1485, 0), (0.105, 0.1485, 0.002)]
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        rel material:binding = </FoamPad/Looks/Foam>
+        uniform token physics:approximation = "boundingCube"
+        point3f[] points = [(-0.105, -0.1485, 0), (-0.105, 0.1485, 0), (0.105, 0.1485, 0), (0.105, -0.1485, 0), (-0.105, -0.1485, 0.002), (0.105, -0.1485, 0.002), (0.105, 0.1485, 0.002), (-0.105, 0.1485, 0.002), (-0.105, -0.1485, 0), (0.105, -0.1485, 0), (0.105, -0.1485, 0.002), (-0.105, -0.1485, 0.002), (-0.105, 0.1485, 0), (-0.105, 0.1485, 0.002), (0.105, 0.1485, 0.002), (0.105, 0.1485, 0), (-0.105, -0.1485, 0), (-0.105, -0.1485, 0.002), (-0.105, 0.1485, 0.002), (-0.105, 0.1485, 0), (0.105, -0.1485, 0), (0.105, 0.1485, 0), (0.105, 0.1485, 0.002), (0.105, -0.1485, 0.002)]
+        uniform token subdivisionScheme = "none"
+    }
+}

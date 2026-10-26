@@ -1,7 +1,10 @@
-"""Run in Isaac Lab's environment, which env.mahjong.tools.record imports:
-which chunks a dataset still needs, and that a recorded chunk's file is
-closed for the conversion, on pytest's --physics and --device."""
+"""Run in Isaac Lab's environment, which mahjong_lab.tools.record imports:
+which chunks a dataset still needs, that a recorded chunk's file is closed
+for the conversion, that chunks recorded one after another in one env are
+those an env of their own records, on pytest's --physics and --device, and
+how the converter runs conversions, here commands standing in for them."""
 
+import hashlib
 import subprocess
 import sys
 
@@ -9,14 +12,48 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from env.mahjong.tools.record import Chunk, chunks, record
+from mahjong_lab.tools.record import (
+    Chunk,
+    Converter,
+    chunks_left,
+    create_env_cfg,
+    record_chunk,
+)
+
+SUCCEEDS = [sys.executable, "-c", "pass"]
+FAILS = [sys.executable, "-c", "raise SystemExit(1)"]
+TAKES_A_SECOND = [sys.executable, "-c", "import time; time.sleep(1)"]
 
 
-def test_another_process_can_open_a_recorded_chunk(physics, device, tmp_path):
+@pytest.fixture
+def make_env(physics, device):
+    """Builds the reach task with one tile and envs environments, seeded with
+    seed, first closing the one built before: a process holds one env at a
+    time. The last is closed once the test ends."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    made = []
+
+    def make(envs: int, seed: int):
+        if made:
+            made.pop().close()
+        made.append(ManagerBasedRLEnv(create_env_cfg(1, envs, physics, device, seed)))
+        return made[-1]
+
+    yield make
+    if made:
+        made.pop().close()
+
+
+def digest(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_another_process_can_open_a_recorded_chunk(make_env, physics, tmp_path):
     """The conversion opens the file from another process, which HDF5's file
     lock refuses while the recording process still has it open."""
     path = tmp_path / "seed0.hdf5"
-    recorded = record(1, Chunk(0, 0, 1), path, 1, physics, device)
+    recorded = record_chunk(make_env(1, 0), 1, Chunk(0, 0, 1), path, physics)
 
     assert recorded.succeeded == 1
     opened = subprocess.run(
@@ -28,8 +65,22 @@ def test_another_process_can_open_a_recorded_chunk(physics, device, tmp_path):
     assert opened.returncode == 0, opened.stderr
 
 
+def test_a_chunk_after_another_in_one_env_is_the_chunk_of_a_new_env(
+    make_env, physics, tmp_path
+):
+    """With two environments, one is still mid-episode when the first chunk
+    ends, so the second chunk starts from a reseeded, reset env."""
+    shared, own = tmp_path / "shared", tmp_path / "own"
+    env = make_env(2, 0)
+    record_chunk(env, 1, Chunk(0, 0, 1), shared / "seed0.hdf5", physics)
+    record_chunk(env, 1, Chunk(1, 1, 1), shared / "seed1.hdf5", physics)
+    record_chunk(make_env(2, 1), 1, Chunk(1, 1, 1), own / "seed1.hdf5", physics)
+
+    assert digest(shared / "seed1.hdf5") == digest(own / "seed1.hdf5")
+
+
 def test_a_new_dataset_needs_every_chunk():
-    assert chunks(0, 250, 100, seed=0) == [
+    assert chunks_left(0, 250, 100, first_seed=0) == [
         Chunk(0, 0, 100),
         Chunk(1, 1, 100),
         Chunk(2, 2, 50),
@@ -37,12 +88,62 @@ def test_a_new_dataset_needs_every_chunk():
 
 
 def test_resumes_after_the_chunks_done():
-    assert chunks(200, 250, 100, seed=5) == [Chunk(2, 7, 50)]
+    assert chunks_left(200, 250, 100, first_seed=5) == [Chunk(2, 7, 50)]
 
 
 def test_skips_a_chunk_cut_short_rather_than_record_its_seed_again():
-    assert chunks(130, 250, 100, seed=0) == [Chunk(2, 2, 100), Chunk(3, 3, 20)]
+    assert chunks_left(130, 250, 100, first_seed=0) == [
+        Chunk(2, 2, 100),
+        Chunk(3, 3, 20),
+    ]
 
 
 def test_a_full_dataset_needs_none():
-    assert chunks(250, 250, 100, seed=0) == []
+    assert chunks_left(250, 250, 100, first_seed=0) == []
+
+
+def recorded_file(tmp_path, name: str = "seed0.hdf5"):
+    path = tmp_path / name
+    path.touch()
+    return path
+
+
+def test_a_converted_file_is_deleted(tmp_path):
+    path = recorded_file(tmp_path)
+    with Converter() as converter:
+        converter.submit(SUCCEEDS, path)
+
+    assert not path.exists()
+
+
+def test_a_failed_conversion_raises_and_keeps_its_file(tmp_path):
+    path = recorded_file(tmp_path)
+    with pytest.raises(subprocess.CalledProcessError), Converter() as converter:
+        converter.submit(FAILS, path)
+
+    assert path.exists()
+
+
+def test_converts_one_file_at_a_time(tmp_path):
+    """The disk holds the file being converted and the one being written."""
+    first, second = (
+        recorded_file(tmp_path, "seed0.hdf5"),
+        recorded_file(tmp_path, "seed1.hdf5"),
+    )
+    with Converter() as converter:
+        converter.submit(TAKES_A_SECOND, first)
+        waited_s = converter.submit(SUCCEEDS, second)
+
+        assert not first.exists()
+        assert waited_s > 0.5
+
+
+def test_an_error_waits_for_the_conversion_running(tmp_path):
+    """Kit's shutdown, which the error goes on to, ends the process: the
+    conversion must be done before, its file deleted."""
+    path = recorded_file(tmp_path)
+    with pytest.raises(RuntimeError, match="recording"), Converter() as converter:
+        converter.submit(TAKES_A_SECOND, path)
+        raise RuntimeError("recording failed")
+
+    assert not path.exists()

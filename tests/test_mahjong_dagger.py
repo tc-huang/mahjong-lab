@@ -4,8 +4,12 @@ import h5py
 import numpy as np
 import pytest
 
+# The converter is on the LeRobot side, with pandas: Isaac Lab's environment
+# has neither, and the uv environment runs every test here.
+pytest.importorskip("lerobot")
+
 from data.isaaclab_to_lerobot import convert, frame_steps, labels, task_of
-from env.mahjong.dagger import (
+from mahjong_lab.scripted.dagger import (
     STALL_STEPS,
     TURNED_ABOVE_M,
     TURNED_ACROSS_M,
@@ -162,7 +166,6 @@ def test_the_writer_lays_episodes_out_as_a_recording(tmp_path):
 
 
 def test_the_converter_takes_the_written_episodes(tmp_path):
-    pytest.importorskip("lerobot")
     writer = DemoWriter(tmp_path / "hdf5", "seed7", ENV_ARGS, per_file=2)
     writer.write(episode(1, 4, 0))
     path = writer.write(episode(0, 6, 1))

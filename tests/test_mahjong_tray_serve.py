@@ -12,7 +12,7 @@ pytest.importorskip("isaaclab_newton")
 
 import numpy as np
 
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.runtime import task_cfg
 
 TASK = "Mahjong-Tray1RedFaces-SO101-v1"
 STEPS = 150
@@ -26,9 +26,9 @@ def served(physics, device, tmp_path_factory):
     diagnostics just before, and its trace."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.layout import read_layout
-    from env.mahjong.scripted.tray_bridge import make_policy, place, replan
-    from env.mahjong.tools.serve import TrayVectorEnv
+    from mahjong_lab.layout import read_layout
+    from mahjong_lab.scripted.tray_bridge import make_policy, place, replan
+    from mahjong_lab.tools.serve import TrayVectorEnv
 
     log = tmp_path_factory.mktemp("serve") / "episodes.jsonl"
     cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=3)
@@ -43,7 +43,7 @@ def served(physics, device, tmp_path_factory):
         replan(env, layout, policy, [0, 1])
         for _ in range(STEPS):
             place(env, layout, policy)
-            obs, _, _, _, info = vector.step(policy.act().taken)
+            obs, _, _, _, info = vector.step(policy.select_action())
         diag = {k: v.copy() for k, v in vector.diag.items()}
         for env_id in range(vector.num_envs):
             vector._write(env_id, "time_out")

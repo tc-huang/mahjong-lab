@@ -12,7 +12,7 @@ ROOT = Path(__file__).parents[1]
 @pytest.fixture(scope="module")
 def vast():
     spec = importlib.util.spec_from_file_location(
-        "vast_train", ROOT / "vast/vast_train.py"
+        "vast_train", ROOT / "cloud/vast/vast_train.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -96,9 +96,9 @@ def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
 
 def test_lab_task_image_and_registry(vast, monkeypatch):
     monkeypatch.setenv("SKYPILOT_DOCKER_PASSWORD", "ghp_x")
-    lab = ROOT / "skypilot/isaaclab/lab.yaml"
+    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
     name, login = vast.image(lab)
-    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0-rc1"
+    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0"
     assert login == "-u tc-huang -p ghp_x ghcr.io"
     files = vast.scripts(lab, {"ACCEPT_EULA": "Y"})
     assert "SKYPILOT_DOCKER" not in files["secrets.sh"] + files["env.sh"]
@@ -166,10 +166,14 @@ def test_resume_waits_from_now(vast, monkeypatch, tmp_path):
     assert calls[0] == "true" and "main.sh" in calls[-1]
 
 
-def test_watchdog_stops_by_default(vast):
-    """The watchdog keeps the instance's disk unless told to destroy it."""
-    parser_default = vast.watchdog(7, 1.0, "stop")
-    assert parser_default[2:] == ["stop", "--id", "7", "--after", "3600.0"]
+def test_watchdog_runs_the_given_action(vast):
+    assert vast.watchdog(7, 1.0, "stop")[2:] == [
+        "stop",
+        "--id",
+        "7",
+        "--after",
+        "3600.0",
+    ]
     assert vast.watchdog(7, 0.5, "destroy")[2] == "destroy"
 
 
@@ -334,3 +338,27 @@ def test_start_retried_only_if_not_running(vast, monkeypatch, tmp_path):
     vast.bring_up(state, {}, b"", resume=True)
     assert sum("main.sh >" in c for c in calls) == 1
     assert calls[-1].startswith("pgrep")
+
+
+def test_finish_stops_waiting_on_a_stopped_instance(vast, monkeypatch, capsys):
+    """A watchdog-stopped instance stays in the list, but ssh no longer
+    answers it."""
+    monkeypatch.setattr(vast, "load", lambda: {"id": 7})
+    monkeypatch.setattr(
+        vast,
+        "ssh",
+        lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""),
+    )
+    monkeypatch.setattr(vast, "instance", lambda iid: {"actual_status": "exited"})
+    monkeypatch.setattr(
+        vast.time, "sleep", lambda s: pytest.fail("finish kept waiting")
+    )
+    vast.finish("me/model")
+    assert "instance exited" in capsys.readouterr().out
+
+
+def test_driver_floor_follows_the_task(vast, task):
+    assert vast.driver_floor(task, None) == vast.MIN_DRIVER
+    assert vast.driver_floor(task, "590.10") == (590, 10)
+    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
+    assert vast.driver_floor(lab, None) == (580, 95)

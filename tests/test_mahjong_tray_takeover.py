@@ -7,17 +7,17 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.grasp import GRIPPER_CLOSED
-from env.mahjong.scripted.kinematics import IK_TOLERANCE
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.takeover import TakeoverPolicy
-from env.mahjong.scripted.trajectory import held_direction
-from env.mahjong.scripted.tray_policy import TrayPolicy
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.tray.sampling import sampler
-from env.mahjong.tasks.tray.spec import tray_spec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.scripted.grasp import GRIPPER_CLOSED
+from mahjong_lab.scripted.kinematics import IK_TOLERANCE
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.takeover import TakeoverPolicy
+from mahjong_lab.scripted.trajectory import held_direction
+from mahjong_lab.scripted.tray_policy import TrayPolicy
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.sampling import sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 LAYOUT = read_layout()
@@ -140,6 +140,7 @@ def test_a_place_taken_over_lifts_the_tile_then_places_it(policy):
         0, np.random.default_rng(3), low, policy.hold.point, 0.0
     )
     assert taken is not None
+    np.testing.assert_array_equal(taken.grasp_point, policy.hold.point)
     names = [n for n, _ in taken.place.phases]
     assert names == ["transfer", "lower", "settle", "release", "released", "retreat"]
     centers = grasp_points(policy, taken.pick.q)

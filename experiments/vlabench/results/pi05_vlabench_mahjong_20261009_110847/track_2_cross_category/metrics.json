@@ -1,0 +1,7 @@
+{
+    "select_mahjong": {
+        "success_rate": 0.02040816326530612,
+        "intention_score": 0.3673469387755102,
+        "progress_score": 0.030612244897959183
+    }
+}

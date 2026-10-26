@@ -9,11 +9,11 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.rack.spec import rack_spec
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tools import eval_routes
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.rack.spec import rack_spec
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tools import eval_routes
 
 SEED = 1_000_000
 """serve.py's evaluation seed."""

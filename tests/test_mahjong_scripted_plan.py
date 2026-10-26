@@ -8,12 +8,12 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
-from env.mahjong.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import ReachSpec
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
+from mahjong_lab.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.reach.spec import ReachSpec
 
 EPISODES = 8
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
@@ -48,11 +48,11 @@ def run(policy: ReachPolicy, layout) -> list[tuple[np.ndarray, np.ndarray]]:
     runs = []
     for e, face in enumerate(faces(layout)):
         policy.reset(0, policy_rng(0, 0, e), REST, face, UP)
-        acted = [policy.act() for _ in range(STEPS)]
+        acted = [(policy.select_action(), policy.pushed()) for _ in range(STEPS)]
         runs.append(
             (
-                np.array([g.intended[0] for g in acted]),
-                np.array([g.taken[0] for g in acted]),
+                np.array([intended[0] for intended, _ in acted]),
+                np.array([taken[0] for _, taken in acted]),
             )
         )
     return runs

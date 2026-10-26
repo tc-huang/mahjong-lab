@@ -1,0 +1,356 @@
+# Evaluate an official VLABench checkpoint on VLABench's evaluation tracks
+# with the authors' own pipeline: the policy server of their openpi fork and
+# its examples/vlabench/eval.py, which runs VLABench's Evaluator on the fixed
+# episodes of VLABench/configs/evaluation/tracks/<track>.json. Nothing from
+# this repository runs; the fork, VLABench and the checkpoint are pinned below.
+#   cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
+#     --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
+#   sky exec vlabench cloud/skypilot/vlabench_eval.yaml
+#   rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
+#   sky down vlabench
+# The first line sets the cluster up and runs a 2-episode smoke run; the
+# second, which skips setup, runs every cell of CELLS with 50 episodes.
+#
+# The default checkpoint is VLABench/pi05-primitive-10task, served the way its
+# model card says: the fork's pi05 branch, config pi05_ft_vlabench_primitive.
+# CKPT_REPO, CKPT_REVISION and POLICY_CONFIG pick another one; the pi0 and
+# pi0-fast cards name their configs.
+#
+# LEROBOT_POLICY serves, instead, a LeRobot checkpoint from the Hub at
+# LEROBOT_REVISION, with this repository's src/vlabench/openpi_server.py,
+# which speaks the fork's websocket protocol: eval.py, the Evaluator and the
+# episodes stay the same, so its success rates compare with the official
+# checkpoint's.
+# Neither the fork's server environment nor the official checkpoint is then
+# installed, and CKPT_REPO, CKPT_REVISION and POLICY_CONFIG go unused.
+# LeRobot's pi0 and pi0.5 load PaliGemma's tokenizer, a gated repo, so pass
+# a token of an account that has accepted its license; the task declares no
+# secret, as the official checkpoint needs none:
+#   HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench -i 15 --down \
+#     cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+#     --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
+#     --env LEROBOT_REVISION=<commit> --env N_EPISODE=2 \
+#     --env CELLS=track_1_in_distribution:select_mahjong
+#
+# CELLS lists track:task pairs, by default the five mahjong ones. Each runs as
+# its own eval.py, PARALLEL at a time, against one policy server, as the
+# authors' multi_run_vlabench.sh does with 2 per GPU. Two cells of the same
+# track must not run at once: both rewrite that track's metrics.json.
+#
+# With LEROBOT_POLICY, run drops the weights from the page cache once they
+# are on the GPU: on a 50 GB A40 pod, the server (6.4 GB), five eval.py (3.5
+# to 4.7 GB each) and the 16.6 GB of cached weights went past the 95% at
+# which Ray kills the job. The mahjong run used PARALLEL=3.
+#
+# The Evaluator drops an episode that raises (a simulation crash) from the
+# success rate, so a cell can end with fewer than N_EPISODE; summary.md lists
+# how many each one kept.
+#
+# MuJoCo renders with EGL, as the authors' scripts do. setup stops if the host
+# does not expose NVIDIA's EGL library to the pod; ALLOW_OSMESA=1 renders on
+# the CPU instead, and run.json records which one ran.
+resources:
+  cpus: 8+
+  memory: 24+
+  # Two Python environments, the checkpoint's params (12.4 GB), VLABench's
+  # assets and one video per episode.
+  disk_size: 100
+  use_spot: false
+  max_hourly_cost: 1.0
+  autostop:
+    idle_minutes: 15
+    down: true
+  # pi0.5 needs over 8 GB to serve (openpi README); MuJoCo's EGL contexts take
+  # the rest. RunPod only: Vast does not work with SkyPilot 0.13 (README).
+  # RunPod's RTX 4090 has too few CPUs, and its L40S costs over $1 an hour.
+  any_of:
+    - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: L40:1}
+    - {infra: runpod, accelerators: RTX6000-Ada:1}
+
+envs:
+  VLABENCH_REF: cf588fe60c0c7282174fe979f5913170cfe69017
+  OPENPI_REF: 788ef1f20e655de5bb40869fb7b7fcdd49732387  # pi05 branch
+  # VLABench's Dockerfile installs rrt-algorithms from its default branch.
+  RRT_REF: 14e47963780affe3ff3bb9fc33a4b14e1a733e85
+  # The day the pi0, pi0.5 and pi0-fast checkpoints were published.
+  CLIENT_EXCLUDE_NEWER: "2025-11-11T00:00:00Z"
+  CKPT_REPO: VLABench/pi05-primitive-10task
+  CKPT_REVISION: f658a8bec801aab960fe0ceab370a123b31c1837
+  POLICY_CONFIG: pi05_ft_vlabench_primitive
+  LEROBOT_POLICY: ""
+  LEROBOT_REVISION: main
+  CELLS: >-
+    track_1_in_distribution:select_mahjong
+    track_2_cross_category:select_mahjong
+    track_3_common_sense:select_unique_type_mahjong
+    track_4_semantic_instruction:select_mahjong
+    track_6_unseen_texture:select_mahjong
+  N_EPISODE: "50"
+  PARALLEL: "2"
+  ALLOW_OSMESA: "0"
+
+workdir: .
+
+setup: |
+  set -euo pipefail
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  sudo apt-get update -qq
+  # build-essential builds evdev from source (pynput, in the eval
+  # requirements); ffmpeg writes the episode videos.
+  sudo apt-get install -y -qq build-essential git curl ffmpeg libgl1 libegl1 \
+    libglu1-mesa libosmesa6 libglib2.0-0 libgomp1
+  root="$HOME/vlabench"
+  mkdir -p "$root"
+
+  clone() {  # clone <url> <dir> <ref>
+    [ -d "$2/.git" ] || git clone -q "$1" "$2"
+    git -C "$2" fetch -q origin "$3"
+    git -C "$2" checkout -q "$3"
+  }
+  clone https://github.com/OpenMOSS/VLABench.git "$root/VLABench" "$VLABENCH_REF"
+  # The fork's submodules (aloha, libero) serve only those examples, and
+  # libero's pinned commit is no longer on GitHub; neither is fetched.
+  clone https://github.com/Shiduo-zh/openpi.git "$root/openpi" "$OPENPI_REF"
+  clone https://github.com/motion-planning/rrt-algorithms.git "$root/rrt-algorithms" "$RRT_REF"
+
+  # The policy server: the fork's own uv project (openpi README), or for a
+  # LeRobot checkpoint this repository's, with msgpack for the wire format
+  # and src/ for the server and the checkpoint's processor steps.
+  if [ -z "$LEROBOT_POLICY" ]; then
+    cd "$root/openpi"
+    GIT_LFS_SKIP_SMUDGE=1 uv sync
+  else
+    cd "$HOME/sky_workdir"
+    uv sync --no-dev
+    PYTHONPATH=src uv run --no-dev --with msgpack python -c \
+      "import msgpack, vlabench.openpi_server, models.openpi_processors"
+  fi
+  cd "$root/openpi"
+
+  # The eval client, as examples/vlabench/README.md sets it up, plus the
+  # packages VLABench's docker/Dockerfile adds to that environment, except
+  # its PyOpenGL==3.1.0: that lacks EGLDeviceEXT, so MuJoCo cannot use EGL.
+  # The requirements' PyOpenGL 3.1.7 stays. They are installed rather than
+  # synced as the README does: sync skips the dependencies the file leaves
+  # out, such as gdown's beautifulsoup4. Most of these are unpinned, so uv
+  # resolves them as of CLIENT_EXCLUDE_NEWER; later releases break VLABench
+  # (transformers 5 drops AutoModelForVision2Seq, which it imports). The
+  # environment is rebuilt each time, so a changed date takes effect.
+  venv=examples/vlabench/.venv
+  rm -rf "$venv"
+  uv venv -q --python 3.10 "$venv"
+  export VIRTUAL_ENV="$PWD/$venv"
+  export UV_EXCLUDE_NEWER="$CLIENT_EXCLUDE_NEWER"
+  uv pip install -q -r examples/vlabench/requirements.txt
+  uv pip install -q -e packages/openpi-client -e "$root/VLABench" -e "$root/rrt-algorithms"
+  uv pip install -q plotly dash scikit-learn addict pandas networkx \
+    transformers torch accelerate pydantic httpx distro imageio jiter
+  unset UV_EXCLUDE_NEWER
+  uv pip freeze > "$root/client-freeze.txt"
+
+  # MuJoCo's EGL needs the host's libEGL_nvidia, which a pod gets only when
+  # RunPod exposes the graphics driver capability.
+  gl=egl
+  if ! MUJOCO_GL=egl "$venv/bin/python" -c \
+      "import mujoco; c = mujoco.GLContext(64, 64); c.make_current(); c.free()"; then
+    if [ "$ALLOW_OSMESA" != 1 ]; then
+      echo "MuJoCo cannot render with EGL on this host; relaunch, or set ALLOW_OSMESA=1." >&2
+      exit 1
+    fi
+    gl=osmesa
+  fi
+  echo "$gl" > "$root/mujoco_gl"
+
+  # VLABench's assets come only from Google Drive (scripts/download_assets.py),
+  # which can refuse a while after many downloads; a refusal fails the setup.
+  assets="$root/VLABench/VLABench/assets"
+  for attempt in 1 2 3; do
+    [ -e "$assets/.downloaded" ] && break
+    if "$venv/bin/python" "$root/VLABench/scripts/download_assets.py"; then
+      touch "$assets/.downloaded"
+    else
+      rm -f "$assets"/*.zip
+      [ "$attempt" = 3 ] || sleep 60
+    fi
+  done
+  [ -e "$assets/.downloaded" ] || { echo "Downloading VLABench's assets failed" >&2; exit 1; }
+
+  # What eval.py imports, so a broken environment fails here, not in run.
+  # After the assets: VLABench lists their mesh directories on import.
+  "$venv/bin/python" -c "import openpi_client, tyro, VLABench.evaluation.evaluator, \
+  VLABench.envs, VLABench.robots, VLABench.tasks"
+
+  # Only what serving reads: the params and the norm stats, not train_state.
+  if [ -z "$LEROBOT_POLICY" ]; then
+    ckpt="$root/ckpt/${CKPT_REPO//\//__}@$CKPT_REVISION"
+    timeout 1800 uv run --no-project --with huggingface_hub python -c "
+  from huggingface_hub import snapshot_download
+  snapshot_download('$CKPT_REPO', revision='$CKPT_REVISION', local_dir='$ckpt',
+                    allow_patterns=['params/*', 'assets/*', '_CHECKPOINT_METADATA'])
+  "
+  else
+    ckpt="$root/ckpt/${LEROBOT_POLICY//\//__}@$LEROBOT_REVISION"
+    timeout 1800 uv run --no-project --with huggingface_hub python -c "
+  from huggingface_hub import snapshot_download
+  snapshot_download('$LEROBOT_POLICY', revision='$LEROBOT_REVISION', local_dir='$ckpt')
+  "
+  fi
+
+run: |
+  set -euo pipefail
+  export PATH="$HOME/.local/bin:$PATH"
+  root="$HOME/vlabench"
+  if [ -z "$LEROBOT_POLICY" ]; then
+    ckpt="$root/ckpt/${CKPT_REPO//\//__}@$CKPT_REVISION"
+    policy="$CKPT_REPO@$CKPT_REVISION"
+    config="$POLICY_CONFIG"
+  else
+    ckpt="$root/ckpt/${LEROBOT_POLICY//\//__}@$LEROBOT_REVISION"
+    policy="$LEROBOT_POLICY@$LEROBOT_REVISION"
+    config="lerobot, src/vlabench/openpi_server.py"
+  fi
+  MUJOCO_GL="$(cat "$root/mujoco_gl")"
+  export MUJOCO_GL
+  name="${policy%@*}"
+  name="${name##*/}_$(date -u +%Y%m%d_%H%M%S)"
+  out="$HOME/sky_workdir/outputs/vlabench/$name"
+  mkdir -p "$out"
+  cd "$root/openpi"
+
+  cat > "$out/run.json" <<EOF
+  {
+    "checkpoint": "$policy",
+    "policy_config": "$config",
+    "openpi": "$OPENPI_REF",
+    "vlabench": "$VLABENCH_REF",
+    "client_exclude_newer": "$CLIENT_EXCLUDE_NEWER",
+    "cells": "$CELLS",
+    "n_episode": $N_EPISODE,
+    "parallel": $PARALLEL,
+    "mujoco_gl": "$MUJOCO_GL",
+    "gpu": "$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
+  }
+  EOF
+  cp "$root/client-freeze.txt" "$out/"
+
+  if [ -z "$LEROBOT_POLICY" ]; then
+    # The server takes half the GPU, leaving the rest to the EGL contexts.
+    XLA_PYTHON_CLIENT_MEM_FRACTION=0.5 uv run scripts/serve_policy.py --port 8000 \
+      --env VLABENCH policy:checkpoint \
+      --policy.config="$POLICY_CONFIG" --policy.dir="$ckpt" \
+      > "$out/server.log" 2>&1 &
+  else
+    PYTHONPATH="$HOME/sky_workdir/src" uv run --project "$HOME/sky_workdir" \
+      --no-dev --with msgpack python -m vlabench.openpi_server \
+      --policy "$ckpt" --port 8000 > "$out/server.log" 2>&1 &
+  fi
+  server=$!
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+  for _ in $(seq 120); do
+    curl -sf localhost:8000/healthz >/dev/null && break
+    sleep 5
+  done
+  curl -sf localhost:8000/healthz >/dev/null \
+    || { echo "The policy server did not start; see $out/server.log" >&2; exit 1; }
+  if [ -n "$LEROBOT_POLICY" ]; then
+    # The weights are on the GPU now; their page cache would count against
+    # the pod's memory, which Ray watches.
+    python3 - "$ckpt"/*.safetensors <<'PY'
+  import os
+  import sys
+
+  for path in sys.argv[1:]:
+      fd = os.open(path, os.O_RDONLY)
+      os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+      os.close(fd)
+  PY
+  fi
+
+  # The server compiles the model on its first request, which on an A40 takes
+  # longer than the 20 s keepalive timeout of eval.py's websockets client, so
+  # its first episode would lose the connection. One request without
+  # keepalive, of the shapes eval.py sends, compiles it before any episode.
+  examples/vlabench/.venv/bin/python - <<'PY'
+  import time
+
+  import numpy as np
+  from openpi_client import msgpack_numpy
+  from websockets.sync.client import connect
+
+  image = np.zeros((480, 480, 3), dtype=np.uint8)
+  obs = {
+      "observation/image": image,
+      "observation/second_image": image,
+      "observation/wrist_image": image,
+      "observation/state": np.zeros(7, dtype=np.float64),
+      "prompt": "Pick up the mahjong of 1 man",
+  }
+  with connect("ws://localhost:8000", compression=None, max_size=None,
+               ping_interval=None) as ws:
+      ws.recv()
+      for _ in range(2):
+          start = time.monotonic()
+          ws.send(msgpack_numpy.Packer().pack(obs))
+          actions = msgpack_numpy.unpackb(ws.recv())["actions"]
+          print(f"Warm-up request: {time.monotonic() - start:.1f} s, actions {actions.shape}")
+  PY
+
+  # The flags are spelled as in the authors' multi_run_vlabench.sh.
+  evals=()
+  for cell in $CELLS; do
+    while [ "$(jobs -rp | grep -cvx "$server")" -ge "$PARALLEL" ]; do
+      sleep 10
+    done
+    track="${cell%%:*}"
+    task="${cell#*:}"
+    echo "Evaluating $task on $track"
+    examples/vlabench/.venv/bin/python examples/vlabench/eval.py \
+      --args.port 8000 --args.eval_track "$track" --args.tasks "$task" \
+      --args.n-episode "$N_EPISODE" --args.save_dir "$out" \
+      > "$out/$track.$task.log" 2>&1 &
+    evals+=($!)
+  done
+  failed=0
+  for pid in "${evals[@]}"; do
+    wait "$pid" || { failed=1; echo "An eval job failed; see the logs in $out" >&2; }
+  done
+
+  examples/vlabench/.venv/bin/python - "$out" "$N_EPISODE" $CELLS <<'PY'
+  import json
+  import math
+  import sys
+  from pathlib import Path
+
+  out, planned, cells = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3:]
+
+
+  def wilson(k, n, z=1.96):
+      if n == 0:
+          return float("nan"), float("nan")
+      p = k / n
+      mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+      half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+      return mid - half, mid + half
+
+
+  rows = [
+      "| Track | Task | SR | Successes | Kept | Crashed | Wilson 95% |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+  ]
+  for cell in cells:
+      track, task = cell.split(":", 1)
+      detail = out / track / task / "detail_info.json"
+      infos = json.loads(detail.read_text()) if detail.exists() else []
+      k, n = sum(bool(i["success"]) for i in infos), len(infos)
+      lo, hi = wilson(k, n)
+      sr = f"{k / n:.3f}" if n else "n/a"
+      rows.append(
+          f"| {track} | {task} | {sr} | {k} | {n} | {planned - n} | {lo:.3f} to {hi:.3f} |"
+      )
+  (out / "summary.md").write_text("\n".join(rows) + "\n")
+  print("\n".join(rows))
+  PY
+  exit "$failed"

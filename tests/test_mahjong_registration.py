@@ -4,9 +4,11 @@ import importlib.util
 import gymnasium as gym
 import pytest
 
-import env.mahjong.tasks  # noqa: F401
-from env.mahjong.tasks.reach.config.so101 import task_id
-from env.mahjong.tasks.reach.spec import FACE_SETS, MAX_TILES
+import mahjong_lab.tasks  # noqa: F401
+from mahjong_lab.tasks.common.spec import FACE_SETS, MAX_TILES
+from mahjong_lab.tasks.reach.config.so101 import task_id
+from mahjong_lab.tasks.stand.config.so101 import TASK_IDS as STAND_TASK_IDS
+from mahjong_lab.tasks.tray.config.so101 import TASK_IDS as TRAY_TASK_IDS
 
 NUM_TILES = range(1, MAX_TILES + 1)
 
@@ -14,7 +16,7 @@ NUM_TILES = range(1, MAX_TILES + 1)
 def test_isaac_lab_finds_the_tasks_through_the_entry_point():
     points = importlib.metadata.entry_points(group="isaaclab.tasks")
 
-    assert [p.value for p in points if p.name == "mahjong"] == ["env.mahjong.tasks"]
+    assert [p.value for p in points if p.name == "mahjong"] == ["mahjong_lab.tasks"]
 
 
 @pytest.mark.parametrize("num_tiles", NUM_TILES)
@@ -53,7 +55,7 @@ def test_each_face_set_has_a_task_of_one_tile_per_face(faces):
 
 
 def test_the_tray_task_of_the_twos_set_is_registered():
-    from env.mahjong.tasks.tray.config.so101 import task_id as tray_task_id
+    from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 
     spec = gym.spec(tray_task_id(7, "twos"))
     module, name = spec.kwargs["env_cfg_entry_point"].split(":")
@@ -78,7 +80,7 @@ def test_the_tray_task_spawns_the_tray_and_ends_as_the_tray_task():
 
 
 def test_the_stand_task_of_the_twos_set_is_registered():
-    from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
+    from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
 
     spec = gym.spec(stand_task_id(7, "twos"))
     module, name = spec.kwargs["env_cfg_entry_point"].split(":")
@@ -102,12 +104,13 @@ def test_the_stand_task_spawns_no_tray_and_ends_as_the_stand_task():
     assert {"success", "pushed", "dropped", "time_out"} <= set(vars(cfg.terminations))
 
 
-def test_the_stand_task_of_the_red_dragon_alone_is_registered():
-    from env.mahjong.tasks.stand.config.so101 import task_id as stand_task_id
+@pytest.mark.parametrize(
+    ("variant", "task"), [*TRAY_TASK_IDS.items(), *STAND_TASK_IDS.items()]
+)
+def test_each_listed_tray_and_stand_task_is_registered_with_its_tiles(variant, task):
+    pytest.importorskip("isaaclab_tasks")
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
-    spec = gym.spec(stand_task_id(1, "red"))
-    module, name = spec.kwargs["env_cfg_entry_point"].split(":")
+    cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
 
-    assert spec.id == "Mahjong-Stand1RedFaces-SO101-v1"
-    assert importlib.util.find_spec(module) is not None
-    assert name == "Stand1RedFacesSO101EnvCfg"
+    assert (cfg.num_tiles, cfg.faces) == variant

@@ -6,7 +6,7 @@
 
 scripts/real/compare_camera.py overlays a webcam on the frame the simulator
 rendered for it; for gripper_cam, and for the arm in a fixed camera such as
-side_cam or front_cam, the real arm must stand where the simulated one did.
+front_cam, the real arm must stand where the simulated one did.
 The servos have only a P term, so a commanded state leaves the arm short of it
 under gravity (assets/robots/so_follower/README.md, "Effects"). This moves the
 arm there slowly, then nudges each goal by the measured error, at most
@@ -15,8 +15,8 @@ the pose until Enter, then moves back to where it started and releases torque,
 as LeRobot does on disconnect: start with the arm in a rest pose it can drop
 into.
 
-    uv run scripts/real/hold_pose.py \
-        --port /dev/tty.usbmodem58760431541 --id so100_sim \
+    uv run scripts/real/hold_pose.py \\
+        --port /dev/tty.usbmodem58760431541 --id so100_sim \\
         --dataset dataset/mahjong_v1/reach07_v0 --episode 0 --frame 0
 
 States are in the datasets' units, which are LeRobot's: degrees, and the

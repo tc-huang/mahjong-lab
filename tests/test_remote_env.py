@@ -6,9 +6,9 @@ import gymnasium as gym
 import numpy as np
 import pytest
 
-from env.remote import protocol
-from env.remote.client import RemoteEnvError, RemoteVectorEnv
-from env.remote.server import EnvServer
+from mahjong_lab.remote import protocol
+from mahjong_lab.remote.client import RemoteEnvError, RemoteVectorEnv
+from mahjong_lab.remote.server import EnvServer
 
 NUM_ENVS = 2
 
@@ -61,14 +61,8 @@ def free_port():
         return s.getsockname()[1]
 
 
-@pytest.fixture
-def remote():
-    server = EnvServer(
-        make_vector_env(),
-        calls=("render", "task_description"),
-        attrs=("task_description",),
-        extra={"task": "Toy-v0"},
-    )
+def start(server: EnvServer) -> tuple[int, threading.Thread]:
+    """Serve one session in a thread; returns the port and the thread."""
     port, ready = free_port(), threading.Event()
     thread = threading.Thread(
         target=server.serve,
@@ -78,6 +72,18 @@ def remote():
     )
     thread.start()
     ready.wait(10)
+    return port, thread
+
+
+@pytest.fixture
+def remote():
+    server = EnvServer(
+        make_vector_env(),
+        calls=("render", "task_description"),
+        attrs=("task_description",),
+        extra={"task": "Toy-v0"},
+    )
+    port, thread = start(server)
     env = RemoteVectorEnv(f"ws://127.0.0.1:{port}", connect_timeout=10, timeout=10)
     yield env
     env.close()
@@ -181,6 +187,15 @@ def test_server_errors_reach_the_client(remote):
     assert remote.call("task_description")[0] == "Move the point."
 
 
+def test_another_protocol_closes_the_connection():
+    port, thread = start(EnvServer(make_vector_env(), extra={"protocol": 0}))
+    with pytest.raises(RemoteEnvError, match="protocol 0"):
+        RemoteVectorEnv(f"ws://127.0.0.1:{port}", connect_timeout=10, timeout=10)
+    # The server ends its one session only once the client has disconnected.
+    thread.join(10)
+    assert not thread.is_alive()
+
+
 def test_report_every_prints_the_stages(remote, capsys):
     remote.report_every = 2
     remote.reset(seed=0)
@@ -196,7 +211,9 @@ def test_report_every_prints_the_stages(remote, capsys):
 
 def test_report_leaves_out_the_time_between_episodes(remote, capsys, monkeypatch):
     clock = iter(float(t) for t in range(1000))
-    monkeypatch.setattr("env.remote.client.time.perf_counter", lambda: next(clock))
+    monkeypatch.setattr(
+        "mahjong_lab.remote.client.time.perf_counter", lambda: next(clock)
+    )
     remote.report_every = 2
     remote.reset(seed=0)
     remote.step(np.zeros((NUM_ENVS, 2), np.float32))

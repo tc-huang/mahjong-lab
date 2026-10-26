@@ -1,0 +1,84 @@
+# Render a replay bundle from scripts/replay/build_replay_stage.py with Isaac Sim RTX.
+# The bundle is the workdir:
+#   sky launch -c isaac-render --workdir BUNDLE --secret-file .env \
+#     --env ACCEPT_EULA=Y cloud/skypilot/render_replay.yaml
+# RENDER_ARGS are passed to render_replay_isaac_sim.py; results land in
+# ~/sky_workdir/out on the cluster. If the launch fails with
+# KeyError: 'internal_ip' while RunPod is still pulling the image, run the same
+# sky launch again: it takes over the pod once it is up.
+#
+# The image, secrets and checks follow ../skypilot/isaac/ and
+# ../courses/isaac-sim-basics/sky/isaacsim.yaml, which were tested on RunPod.
+resources:
+  # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0-rc1 (Isaac Sim 6.1) with the
+  # ENTRYPOINT cleared and USER root; the upstream image swallows RunPod's start
+  # command and lacks sudo, so SkyPilot never gets SSH.
+  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0-rc1
+  cpus: 4+
+  memory: 32+
+  disk_size: 150
+  use_spot: false
+  max_hourly_cost: 1.0
+  autostop:
+    idle_minutes: 20
+    down: true
+  # RunPod only: Vast does not work with SkyPilot 0.13. Isaac Sim needs RT
+  # cores and 32 GB RAM (RunPod's RTX 4090 has 29 GB).
+  any_of:
+    - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: RTX6000-Ada:1}
+    - {infra: runpod, accelerators: L40S:1}
+
+envs:
+  # Isaac Sim requires accepting the NVIDIA Isaac Sim Additional Software and
+  # Materials License. The image's own check is cleared with its ENTRYPOINT,
+  # so opt in here: --env ACCEPT_EULA=Y.
+  ACCEPT_EULA: null
+  # Floor enforced by the upstream image (MIN_DRIVER_VERSION).
+  MIN_DRIVER: "570.169"
+  RENDER_ARGS: --stills 0,1500,-1
+
+secrets:
+  # Registry pull credentials; SkyPilot requires all three in one block. The
+  # read:packages token comes from .env via --secret-file.
+  SKYPILOT_DOCKER_SERVER: ghcr.io
+  SKYPILOT_DOCKER_USERNAME: tc-huang
+  SKYPILOT_DOCKER_PASSWORD: null
+
+api_server_access: false
+
+setup: |
+  set -euo pipefail
+  if [ "$ACCEPT_EULA" != Y ]; then
+    echo "Set ACCEPT_EULA=Y to accept the Isaac Sim license." >&2
+    exit 1
+  fi
+  driver=$(nvidia-smi --id=0 --query-gpu=driver_version --format=csv,noheader)
+  if [ "$(printf '%s\n' "$MIN_DRIVER" "$driver" | sort -V | head -n1)" != "$MIN_DRIVER" ]; then
+    echo "NVIDIA driver $driver is older than $MIN_DRIVER." >&2
+    exit 1
+  fi
+  # RTX rendering needs the host to mount NVIDIA graphics libraries, not just CUDA.
+  if ! ldconfig -p | grep -q libGLX_nvidia; then
+    echo "Host did not expose NVIDIA graphics/Vulkan libraries." >&2
+    exit 1
+  fi
+  # isaac-lab:3.0.0-rc1 ships warp's apic/__init__.py as a dangling symlink, so
+  # omni.replicator.core, which the renderer uses, fails to start. Restore the
+  # upstream file (warp v1.16.0), as ../courses/isaac-sim-basics/cloud/setup.sh does.
+  for f in /isaac-sim/extscache/omni.warp.core-1.16.0*/warp/_src/apic/__init__.py; do
+    [ -L "$f" ] && [ ! -e "$f" ] || continue
+    rm "$f"
+    curl --proto "=https" --tlsv1.2 -sSfL -o "$f" \
+      https://raw.githubusercontent.com/NVIDIA/warp/86ec8b78cbef8bb570a9877e351ac0f365718e30/warp/_src/apic/__init__.py
+    echo "39b67a3543de12fbe919327958818a53222b223688ef8ece33a12bc1e46d1f14  $f" | sha256sum -c -
+  done
+  /isaac-sim/python.sh -m pip install --quiet imageio-ffmpeg
+
+run: |
+  set -euo pipefail
+  # Kit reads these for a non-interactive start; the pod runs as root.
+  export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
+  cd ~/sky_workdir
+  /isaac-sim/python.sh render_replay_isaac_sim.py --out out $RENDER_ARGS

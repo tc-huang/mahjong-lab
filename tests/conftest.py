@@ -22,7 +22,7 @@ def pytest_configure(config):
     pxr. It starts once, as it cannot start twice in a process."""
     physics = config.getoption("--physics")
     if physics != "newton_mjwarp":
-        from env.mahjong.tools.runtime import session
+        from mahjong_lab.runtime import session
 
         _kit.enter_context(session(physics, config.getoption("--device")))
 

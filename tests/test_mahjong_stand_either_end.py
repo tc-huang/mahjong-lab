@@ -10,13 +10,13 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.stand_policy import END_FOR_END, REST, StandPolicy, State
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.check_stand_tile import simulate
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.stand_policy import END_FOR_END, REST, StandPolicy, State
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 16
 LAYOUT = read_layout()
@@ -89,7 +89,7 @@ def test_a_far_target_either_end_reaches_is_taken_straight_off_the_pad(starts):
     for e, state in far:
         ends = [state, State(state.q, state.tile_pos, state.tile_rot * END_FOR_END)]
         reach = any(
-            p.stand_grasp(policy_rng(0, 0, e), end, p.pad_clear, lift=True) is not None
+            p.stand_grasp(policy_rng(0, 0, e), end, p.pad_clear) is not None
             for end in ends
         )
         p.start(0, policy_rng(0, 0, e), state)

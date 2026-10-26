@@ -9,7 +9,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 
 ## 實體擺設
 
-1. 照[燈箱場景](../../assets/scenes/lightbox/README_zh_hant.md)擺設：燈箱外尺寸 90 × 55 × 61 cm、前方開口，手臂底板後緣和開口的長邊齊平，`shoulder_pan` 軸在燈箱中線、前緣後方 6.1 cm。C920 的支架照該 README「架設側面相機」的表格量好位置與俯角。拿掉牌架，鋪 A4 黑色泡棉墊（2 mm），確切位置在步驟 14 用疊圖對齊。實體擺不到模擬的位置時，改 `scripts/lightbox/build_lightbox.py` 的常數讓模擬遷就實體，不要放著不管。
+1. 照[燈箱場景](../../archive/v0/assets/scenes/lightbox/README_zh_hant.md)擺設：燈箱外尺寸 90 × 55 × 61 cm、前方開口，手臂底板後緣和開口的長邊齊平，`shoulder_pan` 軸在燈箱中線、前緣後方 6.1 cm。C920 的支架照該 README「架設側面相機」的表格量好位置與俯角。拿掉牌架，鋪 A4 黑色泡棉墊（2 mm），確切位置在步驟 14 用疊圖對齊。實體擺不到模擬的位置時，改 `archive/v0/scripts/lightbox/build_lightbox.py` 的常數讓模擬遷就實體，不要放著不管。
 
 ## 關節校正
 
@@ -111,12 +111,12 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     uv run scripts/real/calibrate_camera.py outputs/camera_calib/side_cam --square-mm <邊長>
     ```
 
-12. 寫回模擬並重建 USD。`scripts/lightbox/build_lightbox.py` 的 `C920_VERTICAL_FOV_DEG` 改成 `side_cam` 的 `vfov_deg`；`assets/robots/so_follower/build_so_follower.py` 的 `WEBCAM_CAMERA["horizontal_aperture"]` 改成 2 × 3.6 × tan(`gripper_cam` 的 `hfov_deg` / 2)，`source` 一併註明是實測。拆掉 webcam 的夾式底座秤重，更新 `WEBCAM_MASS`。`fetch_so_arm.py` 只有第一次需要跑；改過的 script 和重建的 USD 一起 commit，之後錄的資料集才對得上。
+12. 寫回模擬並重建 USD。`archive/v0/scripts/lightbox/build_lightbox.py` 的 `C920_VERTICAL_FOV_DEG` 改成 `side_cam` 的 `vfov_deg`；`assets/robots/so_follower/build_so_follower.py` 的 `WEBCAM_CAMERA["horizontal_aperture"]` 改成 2 × 3.6 × tan(`gripper_cam` 的 `hfov_deg` / 2)，`source` 一併註明是實測。拆掉 webcam 的夾式底座秤重，更新 `WEBCAM_MASS`。`fetch_so_arm.py` 只有第一次需要跑；改過的 script 和重建的 USD 一起 commit，之後錄的資料集才對得上。
 
     ```sh
     uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
     uv run assets/robots/so_follower/build_so_follower.py
-    uv run scripts/lightbox/build_lightbox.py
+    uv run archive/v0/scripts/lightbox/build_lightbox.py
     ```
 
 ## 用小資料集驗證模擬
@@ -124,7 +124,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 13. 用重建後的場景在本機錄 4 個回合的 pilot 資料集，當步驟 14、15 疊圖的參考。`compare_camera.py` 要用新場景渲染的畫面當參考，舊的資料集是用舊鏡頭渲染的，不能用。`record_reach.sh` 在 docker 的 Newton CPU image 裡跑 ReachSingle 的 scripted policy，不花錢；它和 Isaac Lab 用同一份 USD，幾何相同，所以畫面能拿來疊圖。結束時會印出每個回合是否成功，4 個都要成功。
 
     ```sh
-    OUT_DIR=$PWD/dataset/sim_raw/reach_single_pilot bash scripts/newton/record_reach.sh --episodes 4
+    OUT_DIR=$PWD/dataset/sim_raw/reach_single_pilot bash archive/v0/scripts/newton/record_reach.sh --episodes 4
     PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/reach_single_pilot \
       --repo-id local/reach_single_pilot --root dataset/mahjong_newton/reach_single_pilot
     ```
@@ -132,15 +132,15 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     步驟 16 回放的 action 含有物理引擎依伺服模型算出的下垂補償，Newton 和 PhysX 的結果不一定相同，所以回放前改開 `isaaclab` 叢集錄同樣 4 個回合的 pilot，拉回本機。只跑一批，`isaaclab` 叢集先不要關。
 
     ```sh
-    ACCEPT_EULA=Y skypilot/isaaclab/lab.sh up
-    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+    ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up
+    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
       --task Mahjong-ReachSingle-SO101-v0 --num_envs 4 --episodes 4 --max_batches 1 \
       --root dataset/mahjong_isaac/reach_single_pilot --no-hdf5_compression
-    skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single_pilot \
+    cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single_pilot \
       dataset/mahjong_isaac/reach_single_pilot
     ```
 
-14. 對齊 `side_cam`：以 Newton pilot 第 0 回合第 0 幀為參考，移動實體 C920，直到墊子和牆面的邊緣疊合。疊圖時順便調整泡棉墊的位置。按鍵 `1` 混合、`2` 疊邊緣、`3` 閃爍切換，用法見[對照實機相機](../../src/env/lightbox/README_zh_hant.md#對照實機相機)。對齊之後相機就不要再動。
+14. 對齊 `side_cam`：以 Newton pilot 第 0 回合第 0 幀為參考，移動實體 C920，直到墊子和牆面的邊緣疊合。疊圖時順便調整泡棉墊的位置。按鍵 `1` 混合、`2` 疊邊緣、`3` 閃爍切換，用法見[對照實機相機](../../archive/v0/src/env/lightbox/README_zh_hant.md#對照實機相機)。對齊之後相機就不要再動。
 
     ```sh
     uv run scripts/real/compare_camera.py --camera <side_cam index> --key side_cam \
@@ -174,7 +174,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 17. 錄 60 個成功回合到 `dataset/mahjong_isaac/reach_single`（見[錄製 HDF5](v0_pipeline_zh_hant.md#13-錄製-hdf5)）。回合最長 15 秒，比 TrayRound 的 20 秒短，20 個環境應放得進 A40 的 48 GB。墊子上只有二筒，不需要做[牌面辨識的肉眼檢查](v0_setup_zh_hant.md#牌面辨識的肉眼檢查)。
 
     ```sh
-    skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+    cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
       --task Mahjong-ReachSingle-SO101-v0 --num_envs 20 --episodes 60 \
       --root dataset/mahjong_isaac/reach_single \
       --example_hdf5 dataset/mahjong_isaac/examples/reach_single.hdf5 --no-hdf5_compression
@@ -183,7 +183,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 18. 把資料集拉回本機，用 Rerun 看幾個回合（見 [LeRobot 資料集](v0_pipeline_zh_hant.md#15-lerobot-資料集)）。確認夾爪最後停在二筒正上方，兩台相機的畫面也都正常。
 
     ```sh
-    skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single dataset/mahjong_isaac/reach_single
+    cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/reach_single dataset/mahjong_isaac/reach_single
     uv run lerobot-dataset-viz --repo-id local/reach_single \
       --root dataset/mahjong_isaac/reach_single --episode-index 0
     ```
@@ -193,7 +193,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     ```sh
     sky launch -c act-mahjong --secret WANDB_API_KEY \
       --env DATASET=mahjong_isaac/reach_single --env TRAIN_ARGS="--steps=50000" \
-      -i 30 --down skypilot/train_act.yaml
+      -i 30 --down cloud/skypilot/train_act.yaml
     ```
 
 20. 下載最後一個 checkpoint，再關掉訓練叢集（見 [Checkpoint](v0_pipeline_zh_hant.md#22-checkpoint)）。之後模擬和實機評估都用同一個 `pretrained_model`。
@@ -207,11 +207,11 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
 21. 在 `isaaclab` 叢集評估 50 回合，ACT 要加 temporal ensembling（見 [lerobot-eval](v0_pipeline_zh_hant.md#31-lerobot-eval)）。結束時會自動拉回 `outputs/eval/` 並印出成功率，把它補進[評估結果](v0_eval_act_smolvla_zh_hant.md)。做完就關掉叢集。
 
     ```sh
-    skypilot/isaaclab/lab.sh eval \
+    archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
       outputs/lerobot/<job name>/checkpoints/050000/pretrained_model \
       Mahjong-ReachSingle-SO101-v0 --num_envs 25 --n_episodes 50 \
       --eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01
-    skypilot/isaaclab/lab.sh down
+    cloud/skypilot/isaaclab/lab.sh down
     ```
 
 ## 實機評估

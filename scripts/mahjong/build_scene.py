@@ -14,7 +14,7 @@
   spawns, so the reach tasks' scene stays as it was.
 - rack.usda: v0's rack with seven slots, off the pad's -y side, which only
   the rack tasks spawn.
-- layout.json: where everything is, read by src/env/mahjong. Isaac Lab
+- layout.json: where everything is, read by src/mahjong_lab. Isaac Lab
   builds its configs before it starts, so they cannot read the USD.
 
 Usage:
@@ -23,13 +23,9 @@ Usage:
 """
 
 import json
-import sys
 
 from scene import arm, front_camera, light_box, pad, parking, rack, tiles, tray
-from scene.usd import OUT_DIR, ROOT, new_stage, save
-
-sys.path.insert(0, str(ROOT / "src"))
-from env.mahjong.faces import faces
+from scene.usd import OUT_DIR, new_stage, save
 
 ENV_ROOT = "Env"
 
@@ -125,8 +121,9 @@ def main() -> None:
     placements = place(so101)
     build_env(placements)
     unbound, markers = arm.write_wrapper(OUT_DIR / "so101.usda")
-    for f in faces():
-        tiles.write_tile(OUT_DIR / "tiles" / f"{f.id}.usda", f.id)
+    faces = tiles.manifest_tiles()
+    for f in faces:
+        tiles.write_tile(OUT_DIR / "tiles" / f"{f['id']}.usda", f["id"])
     tray_unbound = tray.write_tray(OUT_DIR / "tray.usda")
     tray.write_kinematic_tray(OUT_DIR / "tray_kinematic.usda", OUT_DIR / "tray.usda")
     rack_unbound = rack.write_rack(OUT_DIR / "rack.usda")
@@ -134,7 +131,7 @@ def main() -> None:
     path.write_text(json.dumps(layout(so101, placements), indent=2) + "\n")
     print(
         f"Wrote {OUT_DIR}: env.usda, so101.usda ({len(unbound)} jaw colliders unbound, "
-        f"{len(markers)} frame markers deactivated), {len(faces())} tiles, tray.usda "
+        f"{len(markers)} frame markers deactivated), {len(faces)} tiles, tray.usda "
         f"({tray_unbound} colliders unbound), tray_kinematic.usda, rack.usda "
         f"({rack_unbound} colliders unbound), layout.json"
     )

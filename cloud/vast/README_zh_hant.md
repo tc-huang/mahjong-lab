@@ -1,0 +1,108 @@
+# vast
+
+[English](README.md) | 繁體中文
+
+在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast_train.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以訓練流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
+
+在 community 主機上（不放金鑰）也能錄製、訓練（用只能寫一個 repo 的 token 推送）和評估托盤模型（`eval_tray.sh`），見 [community 主機](#community-主機)。
+
+## 設定
+
+- vast.ai 的 API key 放在 `~/.config/vastai/vast_api_key`（`vastai set api-key` 會寫在這裡）。
+- SSH 金鑰預設是 `~/.ssh/id_ed25519`，`VAST_SSH_KEY` 可以換。每台機器建立後，程式會把它的公鑰掛上去：只靠帳號上登記的金鑰（SkyPilot 產生的 RSA 金鑰）連線會被拒絕。
+- task 的 secrets 和 `cloud/skypilot/launch.sh` 一樣，依序從 shell、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`）取值。
+
+## 用法
+
+```bash
+uv run python cloud/vast/vast_train.py offers          # 符合條件的機器
+uv run python cloud/vast/vast_train.py launch --commit <sha> \
+  --env DATASET=... --env TRAIN_ARGS="..."       # 只印出會租的機器，腳本寫到 outputs/vast/preview_*
+uv run python cloud/vast/vast_train.py launch --commit <sha> --env ... --yes   # 租機器並開始
+uv run python cloud/vast/vast_train.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
+uv run python cloud/vast/vast_train.py status | logs [N] | destroy
+uv run python cloud/vast/vast_train.py exec '<指令>' < 輸入
+uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目的目錄>
+```
+
+`--state NAME` 把機器的狀態存在 `outputs/vast/NAME.json`，錄製和訓練的機器可以同時存在。
+
+- `--env` 和 `sky launch --env` 一樣覆蓋 task 的 `envs`，task 沒有的 key 會被拒絕。
+- 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。2026-10-23 以前的 commit 釘了一個 submodule，會依釘住的版本從本機的 checkout 一起打包（先 `git submodule update --init`）：`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。本機用 `fetch_so_arm.py` 抓好的手臂 mesh 不在 git 裡，會跟程式碼一起上傳，lab.yaml 的 setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
+- 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 不舊於 task 的 `MIN_DRIVER` env（lab.yaml 是 580.95），沒有的話 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。
+- 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
+- `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時暫停它。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
+- 狀態、看門狗的 log、訓練 log 的結尾存在 `outputs/vast/`。
+
+## community 主機
+
+`--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但主機方看得到機器上的所有東西，所以不放任何金鑰：
+
+- `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
+- `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
+- `--run cloud/vast/record_tray.sh` 取代 task 的 run 來錄製：先做托盤策略的 PhysX 驗收，通過才錄，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`；設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續。結束碼 3 到 7 見腳本開頭。
+- `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
+- 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
+
+### 推送 checkpoint：只能寫一個 repo 的 token
+
+訓練要把 checkpoint 推上 Hub，但帳號層級的 `HF_TOKEN` 不能放到 community 主機上。在 Hugging Face 建一個 fine-grained token，只給「寫入這一個 model repo」的權限，放進 `.env`（例如 `HF_TOKEN_SPLIT_MODEL`），再用 `--secret` 換掉 task 的 `HF_TOKEN`：
+
+```bash
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> --community \
+  --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
+  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
+  --max-hours 8 --env HUB_REPO=<那個 repo> --env BASE_REPO=lerobot/pi05_base \
+  --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
+COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
+  uv run python cloud/vast/vast_train.py --state split exec \
+    'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
+uv run python cloud/vast/vast_train.py --state split launch --commit <sha> <同樣的參數> --resume
+uv run python cloud/vast/vast_train.py --state split finish --repo <那個 repo>
+```
+
+- 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
+- pi0.5 帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
+- `--max-hours` 要涵蓋訓練加上傳；餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
+- community 主機不放 W&B 的金鑰，所以沒有 loss 曲線；機器刪掉後，機器上的訓練 log 也跟著消失，要留就在 `finish` 前先抓回來。
+
+## 在 community 主機上評估托盤模型
+
+`cloud/vast/eval_tray.sh` 在 community 主機上評估 Hub 上公開的 pi0.5 托盤模型，主機上不放任何金鑰：
+
+```bash
+REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
+  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 cloud/vast/eval_tray.sh
+```
+
+- **task**：由 `cloud/skypilot/isaaclab/lab.yaml` 產生 `outputs/vast/lab_community.yaml`：拿掉私有 image 和 registry 的 secrets，改用 `vast_train.py` 的公開基本 image，setup 先裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。Isaac Lab 和 Isaac Sim 本身照 lab.yaml 的 setup 安裝。
+- **tokenizer**：PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
+- **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
+- **收尾**：結束後把 `outputs/eval/NAME` 傳回本機，失敗會重試，比對檔案數相同才刪機器；看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
+- **其他選項**：`SERVE_ARGS` 會傳給 `serve.py`（例如 `--regrasp`）；`EARLY_STOP="28 2"` 表示至少 28 回合結束時成功不超過 2 次就停；`ATTACH=1` 只接上已經在跑的機器。
+- **時間與費用**：開機到開始評估約 15 到 25 分鐘（拉基本 image、裝 Isaac Lab）。84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘。結果主要是 trace，約 320 MB，傳回本機的速度看本機網路，這段時間機器還在計費。一次完整評估約 $0.6 到 $0.9。
+
+## 挑主機
+
+- **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上（lab.yaml 的 setup 會檢查）。
+- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 找當下的 offer（`eval_tray.sh` 的 `MACHINE=`），找到馬上租。
+- **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`。`launch` 會自己刪掉兩種：容器跑了 8 分鐘 ssh 還被拒（`SSH_MINUTES`），以及 10 分鐘都沒有狀態（`STATUS_MINUTES`）；2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上。
+- **餘額**：vast.ai 的餘額用完時會停掉帳號的所有機器。`launch` 會拒絕 `--max-hours` 內的費用超過剩餘餘額的 offer。
+- **環境數**：`ENVS` 決定一次同時跑幾個環境（評估、DAgger 收集都是），要是 7 的倍數（每種牌一樣多），回合數要是它的倍數。實測：
+
+  | GPU（顯示記憶體）                        | 環境數 | 顯示記憶體 | 每秒步數   | 每分鐘完成的回合 |
+  | ---------------------------------------- | ------ | ---------- | ---------- | ---------------- |
+  | RTX PRO 6000 WS（96 GB）                 | 14     | 30.3 GB    | 3.7        | 約 3.5           |
+  | RTX PRO 6000 WS（96 GB）                 | 28     | 37.8 GB    | 2.5        | 約 5.1           |
+  | A40、RTX 6000 Ada、RTX PRO 5000（48 GB） | 14     | 未量       | 1.5 到 3.2 | 約 1.6 到 3.5    |
+
+  RTX PRO 6000 那台的 CPU 是 24 核心的 Core Ultra 9 285K。28 個環境比 14 個多用約 7.5 GB（每個環境約 0.54 GB，其餘約 22 GB 是 pi0.5 和 Isaac Sim），96 GB 以記憶體算可以放到 100 個以上，但沒試過。GPU 利用率在兩種環境數下都在 1% 到 100% 間跳動：模擬、渲染、推論一步接一步，瓶頸在 CPU 和這個流程，環境數加倍只快約 1.45 倍。**但 28 個環境不穩**：跑到第 6 輪（約 140 回合、25 分鐘）Isaac Sim 的 Kit 當掉（crash reporter 寫下 CUDA dump），lerobot-eval 隨之結束；14 個環境在 A40、RTX 6000 Ada、RTX PRO 5000、RTX PRO 6000 上都跑完過。長時間收集用 14 個。2026-10-17 DAgger 收集時量的。
+
+- **CPU 配額比容器看到的核心少**：有些主機讓容器看到整台機器的核心，卻只給其中幾個的配額。OpenMP 依看到的核心數開 thread pool，閒著的 thread 空轉吃掉配額，真正在做事的 thread 只分到一小部分。比對 `nproc` 和 `/sys/fs/cgroup/cpu/cpu.cfs_quota_us` 除以 `cpu.cfs_period_us`，看 `cpu.stat` 的 `nr_throttled` 是否跟著 `nr_periods` 一起增加。2026-10-23 在 RTX 4090 主機（荷蘭，AMD EPYC 7742）錄 StandRack7TwosFaces 時遇到：看到 255 核、配額 30.6 核，每個錄製 process 625 個 thread，容器每個週期都被 throttle，每個 process 的 main thread 只拿到約四分之一個核心。一批 25 回合花了約 1 小時 55 分（StandRack1RedFaces 約 23 分）：Kit 啟動 425 到 476 s（原本 16 到 22），規劃 2,170 到 2,683 s（884 到 1,018），stepping 3,972 到 4,067 s（277 到 392）。加上 `--env OMP_NUM_THREADS=4` 後每個 process 降到 362 個 thread，不再被 throttle，main thread 拿到整個核心，之後的批次和 StandRack1RedFaces 一樣快：規劃 856 到 958 s，stepping 293 到 316 s。不開相機的驗收速度不受影響，一樣 76 分鐘。`launch` 在 ssh 連上後會印出看到的核心數與配額，`record_tray.sh` 預設 `OMP_NUM_THREADS=4`。
+- **網路**：要上傳程式碼、下載模型與 Isaac Sim，主機下載太慢（例如約 5 MB/s）就換一台；本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
+
+## 紀錄
+
+2026-10-16：pi0.5 帶 front_cam 分切從 `pi05_base` 訓練 3 萬步，community RTX PRO 6000（南韓），$1.399/小時，batch 12，每秒 1.47 步，5 小時 57 分約 $8.9，checkpoint 用只能寫該 repo 的 token 推上 Hub；之前三台開不成或太慢的機器約 $1.4。同一天在 community 主機上評估三次：RTX PRO 5000（加拿大）約 $0.83（含兩次修正重跑）、A40（英國）約 $0.93（含一次中途停掉）。見 [front_cam 分切，在 vast 上從 base 訓練 30K](../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md)。
+
+2026-10-13：pi0.5 加 state 雜訊的訓練，RTX PRO 6000 Server（德州），$1.736/小時加硬碟 $0.08/小時，5,000 步 55 分鐘，連開機和兩次問題約 $2.7。見 [pi0.5 DART 接著訓練](../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)。

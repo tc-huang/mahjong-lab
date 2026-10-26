@@ -58,7 +58,7 @@
 
 ### 資料
 
-托盤的推動（[env README](../../src/env/mahjong/docs/tray_zh_hant.md#托盤的懸停擾動)）在懸停點把 action 一直停在懸停姿勢，推開、拉回，最後才下降；不推時，手臂一到懸停點就往下。
+托盤的推動（[env README](../../src/mahjong_lab/docs/tray_zh_hant.md#托盤的懸停擾動)）在懸停點把 action 一直停在懸停姿勢，推開、拉回，最後才下降；不推時，手臂一到懸停點就往下。
 
 | 項目                                         | tray07_twos | tray07_twos_dart             |
 | -------------------------------------------- | ----------- | ---------------------------- |
@@ -72,7 +72,7 @@
 
 ## 修法：訓練時排除懸停的等待
 
-`src/data/hover_dwell.py`：對每個回合的夾取和放牌兩次下降，找出下降開始前，手臂每個關節的 state 都離「開始下降的姿勢」1.5° 以內、而且還要等超過 5 幀才下降的幀，訓練時不從這些幀抽樣本，但它們仍在前面幀的 action chunk 裡。被推開的幀 state 離懸停點遠，照樣保留，模型仍學得到拉回懸停點。`skypilot/train_pi05.yaml` 的 `DROP_HOVER_DWELL=1` 寫出清單，`scripts/lerobot_train_amp.py` 的 sampler 讀它（`75dba0e`）。
+`src/data/hover_dwell.py`：對每個回合的夾取和放牌兩次下降，找出下降開始前，手臂每個關節的 state 都離「開始下降的姿勢」1.5° 以內、而且還要等超過 5 幀才下降的幀，訓練時不從這些幀抽樣本，但它們仍在前面幀的 action chunk 裡。被推開的幀 state 離懸停點遠，照樣保留，模型仍學得到拉回懸停點。`cloud/skypilot/train_pi05.yaml` 的 `DROP_HOVER_DWELL=1` 寫出清單，`scripts/lerobot_train_amp.py` 的 sampler 讀它（`75dba0e`）。
 
 | 項目                           | tray07_twos_dart                      |
 | ------------------------------ | ------------------------------------- |
@@ -147,7 +147,7 @@
 
 ## A：訓練時對 state 加雜訊（vast.ai）
 
-2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `vast/vast_train.py`（`103869d`）照原樣執行 `skypilot/train_pi05.yaml`；評估仍在 RunPod。
+2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `cloud/vast/vast_train.py`（`103869d`）照原樣執行 `cloud/skypilot/train_pi05.yaml`；評估仍在 RunPod。
 
 | 項目 | 值                                                                                                                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -234,7 +234,7 @@
 
 ### 新的設計：修正示範（detour）
 
-詳見 [env README 的托盤的修正示範](../../src/env/mahjong/docs/tray_zh_hant.md#托盤的修正示範detour)。重點：
+詳見 [env README 的托盤的修正示範](../../src/mahjong_lab/docs/tray_zh_hant.md#托盤的修正示範detour)。重點：
 
 1. **不再推動。** 70 % 的夾取（放牌 50 %）先走到懸停點附近一個隨機偏離的姿勢，偏離的範圍和推動相同（水平最多 25 mm、往上最多 10 mm、wrist_roll 最多 10°）。
 2. **從偏離的姿勢一個動作走回懸停點、繼續往下，中間不停。** 經過懸停點時手臂還在移動，所以沒有任何姿勢是「停住、然後才往下」。

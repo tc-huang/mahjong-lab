@@ -12,20 +12,20 @@ import numpy as np
 import torch
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import (
+from mahjong_lab.layout import (
     read_grasp,
     read_layout,
     read_rack,
     read_reach,
     read_stand,
 )
-from env.mahjong.tasks.rack.instruction import instruction
-from env.mahjong.tasks.rack.spec import rack_spec
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tasks.stand.success import Spot, inside, standing
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.runtime import task_cfg
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.rack.instruction import instruction
+from mahjong_lab.tasks.rack.spec import rack_spec
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tasks.stand.success import Spot, inside, standing
 
 TASKS = {
     "Mahjong-StandRack7TwosFaces-SO101-v1": (7, "twos", False),
@@ -161,7 +161,12 @@ def test_a_rack_episode_starts_with_the_target_standing_off_the_spot(rack):
         pytest.skip("a StandRack episode starts with the target on the pad")
     spec = rack_spec(num_tiles, faces, start_standing)
     pan = np.array(LAYOUT.pan_axis_xy)
-    spot = Spot(xy=SPOT_XY, pan_xy=LAYOUT.pan_axis_xy, floor_z=LAYOUT.table_top_z)
+    spot = Spot(
+        xy=SPOT_XY,
+        pan_xy=LAYOUT.pan_axis_xy,
+        floor_z=LAYOUT.table_top_z,
+        room=read_stand().keep_out,
+    )
     starts = []
     for e in range(NUM_ENVS):
         _, pose = target_pose(env, e)

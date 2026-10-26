@@ -11,13 +11,12 @@ ffmpeg decodes and scales the clip; Pillow encodes, as Homebrew's ffmpeg has
 no libwebp.
 
 Usage:
-    uv run scripts/media/to_webp.py INPUT OUTPUT.webp [--start S] [--duration S] \
+    uv run scripts/media/to_webp.py INPUT OUTPUT.webp [--start S] [--duration S] \\
         [--width PX] [--fps N] [--speed X] [--quality Q] [--crop W:H:X:Y]
 
 --speed plays the clip that many times faster; --start and --duration are of
 the clip, before the speed-up. --crop is an ffmpeg crop spec, applied before
-scaling, e.g. 1280:720:0:0 for the canvas of scripts/media/record_newton_view.sh's
-clips.
+scaling, e.g. 1280:720:0:0 for the top-left 1280 x 720 of the frame.
 """
 
 import argparse

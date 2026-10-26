@@ -12,26 +12,26 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.assets import SO101_JOINTS, SO101_REST_DEG
-from env.mahjong.layout import read_grasp, read_layout, read_reach
-from env.mahjong.scripted.grasp import (
+from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
+from mahjong_lab.layout import read_grasp, read_layout, read_reach
+from mahjong_lab.scripted.grasp import (
     PICK_HOVER,
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
-from env.mahjong.scripted.kinematics import IK_TOLERANCE
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.takeover import TakeoverPolicy
-from env.mahjong.scripted.trajectory import min_jerk
-from env.mahjong.scripted.tray_policy import (
+from mahjong_lab.scripted.kinematics import IK_TOLERANCE
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.takeover import TakeoverPolicy
+from mahjong_lab.scripted.trajectory import min_jerk
+from mahjong_lab.scripted.tray_policy import (
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,
     Moves,
     TrayPolicy,
 )
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.tray.sampling import rooms, sampler
-from env.mahjong.tasks.tray.spec import tray_spec
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.tray.sampling import rooms, sampler
+from mahjong_lab.tasks.tray.spec import tray_spec
 
 EPISODES = 6
 REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])

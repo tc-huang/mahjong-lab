@@ -15,7 +15,7 @@
 
 | 項目 | 內容                                                                                                                                                                                                                                            |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 起點 | [`tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k) 的 `step-015000`（30K），只有權重，加上分切（`python -m env.lightbox.split_camera`）                                |
+| 起點 | [`tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_detour_30k) 的 `step-015000`（30K），只有權重，加上分切（`python -m models.split_camera`）                                      |
 | 影像 | front_cam 第 0 到 469 列、x 0 到 359 和 280 到 639 兩半，各以抗鋸齒縮成 224 × 224（`front_cam`、`front_cam_right`）；gripper_cam 照 pi0.5 的 `resize_with_pad` 縮成 224 × 168 置中補黑，但加抗鋸齒（`03c3176`）                                 |
 | 資料 | [`tc-huang/mahjong_v1_tray07_twos_detour`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_detour) 的 `1000-episodes`，`GLOBAL_QUANTILES`（和 30K 的 normalizer 相差小於 5e-6）                                                 |
 | 設定 | 1.5 萬步，batch 8（樣本數是 30K 那輪的一半），峰值學習率 2e-5，warmup 200 步，cosine 降到 2.5e-6；SigLIP 解凍，bf16 autocast、float32 權重，fused AdamW，逐層 compile（`LAYER_COMPILE=1`），2 個 DataLoader worker，每 3,000 步存一次，W&B 追蹤 |
@@ -137,7 +137,7 @@ RunPod 合計約 $1.19（$2.70 到 $1.51）。模型上傳到 Hub 從 18:38 到�
 ## 下一步
 
 1. **把右半張練好**：從這個 15K 續練，看訓練資料上右半張的 `shoulder_pan` 誤差和偏差是否降到 30K 的水準（`fit_by_half.py`，免費、約 10 分鐘），再花錢評估；評估同樣看左右半張的成功數。雲端 batch 16 練 1.5 萬步約 $5（要先儲值）；Mac 上再練 1.5 萬步約 17 小時。
-2. **雲端的分切設定可能沒吃到右半張**：`skypilot/train_pi05.yaml` 經 `scripts/train_lerobot.sh` 用 `--policy.type=pi05` 加 `--policy.pretrained_path`，LeRobot 會從資料集重建 `input_features`，資料集裡沒有 `front_cam_right`，pi0.5 只讀 config 列出的影像，右半張可能被忽略（讀程式碼的推論，沒實測）。在雲端用分切之前要改成 `--policy.path`，或在設定後把 `front_cam_right` 補進 `input_features`；Mac 這輪用 `--policy.path`，存下的 checkpoint 確認有三張影像。
+2. **雲端的分切設定可能沒吃到右半張**：`cloud/skypilot/train_pi05.yaml` 經 `scripts/train_lerobot.sh` 用 `--policy.type=pi05` 加 `--policy.pretrained_path`，LeRobot 會從資料集重建 `input_features`，資料集裡沒有 `front_cam_right`，pi0.5 只讀 config 列出的影像，右半張可能被忽略（讀程式碼的推論，沒實測）。在雲端用分切之前要改成 `--policy.path`，或在設定後把 `front_cam_right` 補進 `input_features`；Mac 這輪用 `--policy.path`，存下的 checkpoint 確認有三張影像。
 3. **其他設計**：讓左右兩半都用新的影像位置，或在影像 token 外加上「這是哪一半」的提示；比較前要先確認是不是單純練不夠。
 4. **DAgger 和放牌**：照上一輪的下一步，和分切可以疊加。分切後夾錯牌已經很少，DAgger 的 `wrong_tile` 規則觸發會變少，`stall` 規則（停住不動）反而會對到這一輪的主要失敗。
 

@@ -11,17 +11,16 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import faces, index
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.recording import describe_files, record_plans, recorder_cfg
-from env.mahjong.scripted.bridge import make_policy
-from env.mahjong.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
-from env.mahjong.scripted.rollout import rollout
-from env.mahjong.tasks.reach.instruction import instruction
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import ReachSpec
-from env.mahjong.tools.runtime import reach_cfg
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import faces, index
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.recording import describe_files, recorder_cfg
+from mahjong_lab.runtime import reach_cfg
+from mahjong_lab.scripted.bridge import ReachExpert, episodes_ended
+from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.reach.instruction import instruction
+from mahjong_lab.tasks.reach.spec import ReachSpec
 
 NUM_TILES = 1
 SEED = 3
@@ -39,11 +38,21 @@ def recorded(physics, device, tmp_path_factory):
     try:
         describe_files(env, physics, perturb=False)
         layout = read_layout()
-        policy = make_policy(env, layout)
-        for step in rollout(env, layout, policy):
-            record_plans(env, policy, step.planned)
-            if env.recorder_manager.exported_successful_episode_count >= 1:
-                break
+        expert = ReachExpert(env, layout)
+        recorder = env.recorder_manager
+        env.reset()
+        started_env_ids = list(range(env.num_envs))
+        while recorder.exported_successful_episode_count < 1:
+            new_plans = expert.reset(started_env_ids)
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
+            started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.close()
     with h5py.File(path, "r") as file:

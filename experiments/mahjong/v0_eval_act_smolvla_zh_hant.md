@@ -16,7 +16,7 @@
 - policy 會移到牌旁邊，但抓得不準：夾爪壓在牌上，或把牌推開，然後停在那裡。在兩個訓練回合上做 open loop，它的 action 每個關節平均差 1.5 到 2 度（wrist roll 約 4 度），最多差 10 到 28 度。
 - 成功的是第 3、13、37、42、45 回合，都不在 `env_0`，所以 viewport 片段裡只有失敗的回合。從影片檢查的一次成功，判定通過時牌已在托盤裡，但還夾在夾爪中。
 - 評估環境本身跟錄製一致：透過同一個 server、從錄製時的擺放回放資料集自己的 action，訓練用的 50 個回合全部成功，所以失敗來自 policy。
-- 每步的時間拆解、A40 與 L40S 的比較、回放檢查的指令，以及還沒測的部分，見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
+- 每步的時間拆解、A40 與 L40S 的比較、回放檢查的指令，以及還沒測的部分，見 [archive/v0/src/env/lightbox](../../archive/v0/src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 
 ## 2026-10-04：ACT 跑 ReachSingle
 

@@ -1,6 +1,10 @@
 import numpy as np
 
-from instruction_probe import endpoint_change, mean_pairwise_change, open_loop_error
+from analysis.instruction_probe import (
+    endpoint_change,
+    mean_pairwise_change,
+    open_loop_error,
+)
 
 
 def chunk(*last):

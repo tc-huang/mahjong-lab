@@ -7,8 +7,8 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.tools.check_stand import (
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.tools.check_stand import (
     MIN_CLEARANCE,
     X_STEP,
     box_distance,

@@ -2,10 +2,12 @@
 # requires-python = ">=3.13"
 # dependencies = []
 # ///
-"""Fetch Bambu Lab PLA filament colors into assets/filament/bambu_pla_colors.json.
+"""Fetch Bambu Lab PLA filament colors into outputs/filament/bambu_pla_colors.json,
+a table to look a print's color up in when choosing a material's render color.
 
 The source table ships with Bambu Studio, which is AGPL-3.0, so the output is
-gitignored and fetched on demand rather than committed. The download is pinned
+fetched on demand into outputs/, which git and SkyPilot leave alone, rather
+than committed. The download is pinned
 to one commit and checked against its git blob SHA-1.
 
 Usage:
@@ -21,7 +23,7 @@ REPO = "bambulab/BambuStudio"
 COMMIT = "804d93bb5de142c48c0dabedba87736ea9553206"
 PATH = "resources/profiles/BBL/filament/filaments_color_codes.json"
 BLOB_SHA1 = "f236cab20b1f2c59058a374c13b5f007c18b3920"
-OUT = Path(__file__).resolve().parents[2] / "assets/filament/bambu_pla_colors.json"
+OUT = Path(__file__).resolve().parents[2] / "outputs/filament/bambu_pla_colors.json"
 KINDS = {"单色": "single", "渐变色": "gradient", "多拼色": "multicolor"}
 
 

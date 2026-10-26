@@ -14,26 +14,38 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.faces import index
-from env.mahjong.layout import read_layout
-from env.mahjong.scripted.grasp import (
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import index
+from mahjong_lab.layout import read_layout
+from mahjong_lab.scripted.grasp import (
     PICK_HOVER,
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
-from env.mahjong.scripted.tray_policy import (
+from mahjong_lab.scripted.tray_policy import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,
 )
-from env.mahjong.tasks.stand.instruction import instruction
-from env.mahjong.tools.record import TASKS, Options
+from mahjong_lab.tasks.stand.instruction import instruction
+from mahjong_lab.tools.record import (
+    RecordOptions,
+    create_env_cfg,
+    describe_chunk_files,
+    scripted_expert,
+)
 
 SEED = 5
 EPISODE_S = 4.0
 STILL = 10
-OPTIONS = Options(start_offset_deg=5.0, detour=True, vary=True, start_still_steps=STILL)
+OPTIONS = RecordOptions(
+    task="stand",
+    faces="red",
+    start_offset_deg=5.0,
+    detour=True,
+    vary=True,
+    start_still_steps=STILL,
+)
 
 
 @pytest.fixture(scope="module")
@@ -41,29 +53,38 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.recording import recorder_cfg
-    from env.mahjong.scripted.grasp import grasp
-    from env.mahjong.scripted.kinematics import ArmKinematics
+    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.grasp import grasp
+    from mahjong_lab.scripted.kinematics import ArmKinematics
 
-    task = TASKS["stand"]
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
-    cfg = task.cfg(
-        1, "red", OPTIONS, num_envs=1, physics=physics, device=device, seed=SEED
-    )
+    cfg = create_env_cfg(1, 1, physics, device, SEED, OPTIONS)
     cfg.episode_length_s = EPISODE_S
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
-        steps, record_plans = task.run(env, read_layout(), physics, OPTIONS)
-        for step in steps:
-            record_plans(step.planned)
-            recorder = env.recorder_manager
-            done = (
-                recorder.exported_successful_episode_count
-                + recorder.exported_failed_episode_count
-            )
-            if done >= 1:
-                break
+        # As record.py's record_chunk records.
+        describe_chunk_files(env, 1, physics, OPTIONS)
+        expert = scripted_expert(env, OPTIONS)
+        recorder = env.recorder_manager
+        env.reset()
+        started_env_ids = list(range(env.num_envs))
+        while (
+            recorder.exported_successful_episode_count
+            + recorder.exported_failed_episode_count
+            < 1
+        ):
+            new_plans = expert.reset(started_env_ids)
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
+            started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()
         env.close()

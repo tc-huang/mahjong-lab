@@ -15,7 +15,7 @@ pytest.importorskip("isaaclab_newton")
 import h5py
 import numpy as np
 
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.runtime import task_cfg
 
 TASK = "Mahjong-Tray7TwosFaces-SO101-v1"
 STEPS = 260
@@ -29,7 +29,7 @@ def decoy(env, layout, env_id: int):
     import torch
     from isaaclab.utils.math import matrix_from_quat
 
-    from env.mahjong.tasks.reach.mdp import episode_term
+    from mahjong_lab.tasks.common.mdp.events import episode_term
 
     data = env.scene["tiles"].data
     body = episode_term(env).on_pad[env_id, 1]
@@ -44,13 +44,13 @@ def decoy(env, layout, env_id: int):
 def served(physics, device, tmp_path_factory):
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from env.mahjong.dagger import DemoWriter
-    from env.mahjong.recording import file_args
-    from env.mahjong.scripted.bridge import joint_positions
-    from env.mahjong.scripted.reach_policy import policy_rng
-    from env.mahjong.scripted.tray_bridge import make_policy, replan
-    from env.mahjong.tasks.tray.instruction import instruction
-    from env.mahjong.tools.dagger import DaggerVectorEnv
+    from mahjong_lab.recording import file_args
+    from mahjong_lab.scripted.bridge import joint_positions
+    from mahjong_lab.scripted.dagger import DemoWriter
+    from mahjong_lab.scripted.reach_policy import policy_rng
+    from mahjong_lab.scripted.tray_bridge import make_policy, replan
+    from mahjong_lab.tasks.tray.instruction import instruction
+    from mahjong_lab.tools.dagger import DaggerVectorEnv
 
     out = tmp_path_factory.mktemp("dagger")
     cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=5)
@@ -78,7 +78,7 @@ def served(physics, device, tmp_path_factory):
         replan(env, layout, learner, [1])
         taken_at = None
         for step in range(STEPS):
-            vector.step(learner.act().taken)
+            vector.step(learner.select_action())
             if taken_at is None and vector.taken[0] is not None:
                 taken_at = step
         diag = {k: v.copy() for k, v in vector.diag.items()}

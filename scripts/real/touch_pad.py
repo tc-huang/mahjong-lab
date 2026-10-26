@@ -21,13 +21,13 @@ shift, and printed as the move that puts it back.
 The kinematics turn the zero pose's points about each joint's axis, from the
 wrist out to the base, with the axes and signs of
 scripts/real/so_follower_zero_pose.py, which the calibration checked on the
-real arm. Targets, numbered as --targets lists them by (row, column): row 0
+real arm. Targets, numbered as TARGETS lists them by (row, column): row 0
 is the row of inner corners nearest the arm, column 0 the one at the image's
 left as front_cam sees it, the arm's right. Keys: Enter records the target,
 r redoes the last, q stops.
 
 Usage:
-    uv run scripts/real/touch_pad.py --port <port> --id so100_sim \
+    uv run scripts/real/touch_pad.py --port <port> --id so100_sim \\
         --margins-mm 45 40 28 28
 """
 

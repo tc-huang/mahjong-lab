@@ -3,8 +3,8 @@ import importlib.util
 import gymnasium as gym
 import pytest
 
-import env.mahjong.tasks  # noqa: F401
-from env.mahjong.tasks.rack.config.so101 import TASKS, task_id
+import mahjong_lab.tasks  # noqa: F401
+from mahjong_lab.tasks.rack.config.so101 import TASKS, task_id
 
 IDS = {
     ("StandRack", 7, "twos"): "Mahjong-StandRack7TwosFaces-SO101-v1",

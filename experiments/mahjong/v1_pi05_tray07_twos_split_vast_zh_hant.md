@@ -173,7 +173,7 @@
 
 `tools/dagger.py` 做好後一直沒在 GPU 上跑過。加上「夾轉」接手規則（`413158e`）：夾取點下降到目標上方 3 cm 內、還沒夾起，夾爪偏離牌的 22 mm 邊超過 45° 就由腳本接手，抬起、照腳本的夾法重新夾、放進槽。用前兩次評估的 trace 離線重播，夾轉的 24 和 15 回合全部在夾到牌之前接手（中位數 15 和 9 步前），夾得方正的各誤接 1 回合（回合很早期轉錯、之後自己轉正的）。
 
-在 vast.ai community 的 RTX 6000 Ada（加州）上，用分切 30K、`--seed 2000000`（和錄製、評估的擺法分開）、detour 接近方式跑 84 回合（`vast/eval_tray.sh` 加 `HOST=vast/dagger_tray.py`，`364e25a`）。38 分鐘跑完，連安裝約 $0.87。
+在 vast.ai community 的 RTX 6000 Ada（加州）上，用分切 30K、`--seed 2000000`（和錄製、評估的擺法分開）、detour 接近方式跑 84 回合（`cloud/vast/eval_tray.sh` 加 `HOST=cloud/vast/dagger_tray.py`，`364e25a`）。38 分鐘跑完，連安裝約 $0.87。
 
 | 接手規則   | 接手 | 接手後成功 | 接手時的步數中位數 | 錄下的步數中位數 |
 | ---------- | ---- | ---------- | ------------------ | ---------------- |
@@ -189,7 +189,7 @@
 
 ## DAgger 第一輪：62/84
 
-**收集**：vast.ai community 的 RTX PRO 6000 WS（內華達，machine 18043），分切 30K 當學習者，四條接手規則。先以 28 個環境、種子 2,000,000 跑了 140 回合，第 6 輪 Isaac Sim 的 Kit 當掉（見 [vast](../../vast/README_zh_hant.md) 的環境數）；剩下 224 回合改回 14 個環境、種子 2,000,001。364 回合裡 288 回合被接手、287 回合接手後放好，錄成 287 段（53,403 幀），上傳到 [`tc-huang/mahjong_v1_tray07_twos_dagger1`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_dagger1)。
+**收集**：vast.ai community 的 RTX PRO 6000 WS（內華達，machine 18043），分切 30K 當學習者，四條接手規則。先以 28 個環境、種子 2,000,000 跑了 140 回合，第 6 輪 Isaac Sim 的 Kit 當掉（見 [vast](../../cloud/vast/README_zh_hant.md) 的環境數）；剩下 224 回合改回 14 個環境、種子 2,000,001。364 回合裡 288 回合被接手、287 回合接手後放好，錄成 287 段（53,403 幀），上傳到 [`tc-huang/mahjong_v1_tray07_twos_dagger1`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_dagger1)。
 
 | 接手規則   | 段數 | 幀數   | 佔 DAgger 幀數 |
 | ---------- | ---- | ------ | -------------- |

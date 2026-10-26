@@ -3,10 +3,10 @@ import math
 import torch
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_layout
-from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tasks.tray.spec import TraySpec
-from env.mahjong.tasks.tray.success import judge, seated
+from mahjong_lab.layout import read_layout
+from mahjong_lab.tasks.common.success import face_corners
+from mahjong_lab.tasks.tray.spec import TraySpec
+from mahjong_lab.tasks.tray.success import judge, seated
 
 SPEC = TraySpec(num_tiles=2)
 LAYOUT = read_layout()

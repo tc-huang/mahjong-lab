@@ -57,7 +57,7 @@ therobotstudio_so100               URDF, current upstream SO-100 file
 ### 注意事項
 
 - **⚠ Newton USD 落後 Menagerie。** 它是從 Menagerie commit `da76818`（2026-08-09）轉換的。Menagerie 之後加上了相機支架的 PCB（2026-09-18），並修正了 `wrist_roll` 的上限（2026-09-27），所以 USD 裡還是 ±157.2，Menagerie 則是 −157.2 到 162.8。如果這個關節對你很重要，請用 [mujoco-usd-converter](https://github.com/newton-physics/mujoco-usd-converter) 重新轉換。這裡建置的手臂反正會把 `wrist_roll` 收窄到 ±150；見[關節範圍](../docs/physical_model_zh_hant.md#關節範圍)。
-- **Gripper 的單位。** LeRobot 把 gripper 回報成 0（閉合）到 100（張開）。這裡的每個模型都改用以弧度為單位的 revolute joint，所以兩者之間要自己換算；錄下來的 episode 由 `src/data/sim_to_lerobot.py` 換算。
+- **Gripper 的單位。** LeRobot 把 gripper 回報成 0（閉合）到 100（張開）。這裡的每個模型都改用以弧度為單位的 revolute joint，所以兩者之間要自己換算；錄下來的 episode 由 `src/data/lerobot_format.py` 換算。
 
 ## 資料來源
 

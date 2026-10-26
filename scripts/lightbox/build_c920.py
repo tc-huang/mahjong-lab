@@ -2,7 +2,7 @@
 # requires-python = ">=3.13,<3.14"
 # dependencies = ["manifold3d==3.5.4", "networkx", "numpy", "scipy", "trimesh==4.11.1", "usd-core==25.11"]
 # ///
-"""Draw a Logitech C920 webcam as USD, for the light box's side camera.
+"""Draw a Logitech C920 webcam as USD, for v1's front_cam.
 
 Logitech gives the camera as 94 mm wide, 29 mm high and 24 mm deep; the rest
 is read off Logitech's front product photo, scaled to that width (about
@@ -23,7 +23,8 @@ No lettering, grille holes, cable or privacy shutter.
 
 The frame is the camera's, as USD cameras have it: origin at the front of the
 lens, looking down -z, +y up in the image; the body is at +z. It is a visual
-prop; scripts/lightbox/build_lightbox.py gives it a collider.
+prop with no collider: v1's front_cam reads only its tripod thread and
+bounds, to place the real camera (scripts/mahjong/scene/front_camera.py).
 
 Usage:
     uv run scripts/lightbox/build_c920.py

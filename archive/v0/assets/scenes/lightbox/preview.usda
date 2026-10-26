@@ -1,0 +1,29 @@
+#usda 1.0
+(
+    customLayerData = {
+        double table_top_z_m = 0.605
+    }
+    defaultPrim = "Scene"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Scene" (
+    prepend references = @./scene.usda@
+)
+{
+    def Xform "SeatedTile" (
+        prepend references = @../../../../../assets/objects/mahjong/red_zhong.usdc@
+    )
+    {
+        float xformOp:rotateZ = -90
+        double3 xformOp:translate = (-0.1326349992400408, 0, 0.6164999999999999)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+
+        over "Collision"
+        {
+            uniform token physics:approximation = "boundingCube"
+        }
+    }
+}

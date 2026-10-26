@@ -77,7 +77,7 @@ def test_takes_every_other_step_while_the_policy_acts(tmp_path):
 
 
 def test_takes_every_step_controlled_at_the_dataset_rate(tmp_path):
-    """As env.mahjong.recording writes: 30 Hz control, no policy_active."""
+    """As mahjong_lab.recording writes: 30 Hz control, no policy_active."""
     path = tmp_path / "episodes.hdf5"
     write_file(
         path,

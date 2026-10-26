@@ -93,12 +93,16 @@ of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
 **Steps.**
 
 1. Render a reference with the model as built: `gripper_cam` at frame 0 sees
-   only the jaws, which is all the fit needs. A Newton episode on the CPU
-   image is enough:
+   only the jaws, which is all the fit needs. One reach episode of v1's
+   recorder on the CPU image is enough:
 
    ```sh
-   OUT_DIR=$PWD/dataset/sim_raw/camera_check bash scripts/newton/record_pick_place.sh --episodes 1
-   PYTHONPATH=src uv run python -m data.sim_to_lerobot dataset/sim_raw/camera_check \
+   docker run --rm -v "$PWD:/workspace:ro" -v "$PWD/dataset/camera_check_hdf5:/out" \
+     -v isaaclab-cpu-cache:/root/.cache -w /workspace -e PYTHONPATH=/workspace/src \
+     isaaclab3-newton-cpu:v3.0.0 /opt/IsaacLab/.venv/bin/python -m mahjong_lab.tools.record \
+     --num-tiles 1 --episodes 1 --envs 1 --chunk 1 --out /out
+   PYTHONPATH=src uv run python -m data.isaaclab_to_lerobot \
+     dataset/camera_check_hdf5/reach01/seed0.hdf5 \
      --repo-id local/camera_check --root dataset/camera_check --include-failed
    ```
 
@@ -123,8 +127,8 @@ of the fixed jaw from 7.2 px to 4.8 px from the frame's edges, on average:
    ```
 
 4. Set `MOUNT_TURN_DEG` and `OPTICS_TILT_DEG` in `build_so_follower.py`, run
-   `build_so_follower.py`, `check_so_follower.py` and
-   `scripts/lightbox/build_lightbox.py`, render the reference again (step 1)
+   `build_so_follower.py`, `check_so_follower.py`,
+   `scripts/mahjong/build_scene.py` and `check_scene.py`, render the reference again (step 1)
    and refit: the best change is then 0 for both.
 
 **Pitfalls.**

@@ -19,7 +19,7 @@ from pxr import Gf, Usd, UsdPhysics
 from .usd import ROOT, new_stage, reference_path, save
 
 RACK_USD = ROOT / "assets/objects/rack/rack7.usda"
-# Placed as the owner decided on 2026-10-11 (src/env/mahjong/docs/
+# Placed as the owner decided on 2026-10-11 (src/mahjong_lab/docs/
 # rack_zh_hant.md, "牌架"): square to front_cam, turned half a turn about +z
 # from its own frame, so the back wall faces the arm, the 5 mm lip the pad,
 # and a tile leaning on the back wall shows its glyph to front_cam. The stop,

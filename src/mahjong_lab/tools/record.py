@@ -1,0 +1,792 @@
+"""Record a LeRobot dataset of the scripted policy's demonstrations.
+
+Runs in Isaac Lab's environment, e.g. on the GPU pod:
+
+    python -m mahjong_lab.tools.record --num-tiles 5 --episodes 1000 \\
+        --envs 20 --root dataset/mahjong_v1 \\
+        --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.tools.record --task tray --faces twos \\
+        --episodes 1000 --root dataset/mahjong_v1
+
+A run records one dataset of --episodes successful episodes: for the reach
+task, of --num-tiles tiles, reach<NN> or reach<NN>_<set> with --faces; for
+the tray, stand, stand_rack and rack tasks, of the registered task laying
+out --faces, e.g. tray07_twos, stand_rack07_twos. Run with --help for what
+each option does. The stand and rack tasks take --detour, --vary,
+--start-still and --target-radius, which their policy applies to the first
+pick off the pad, or, in a Rack task, to the pick of the standing tile
+(scripted.stand_policy, scripted.rack_policy).
+
+Chunks: the dataset records in chunks of --chunk successful episodes, all
+in one env. Chunk i draws its episodes from seed --seed + i, as a new env
+seeded with it would, so every dataset draws from the same seeds: the same
+layouts, scene moves and plans whichever chunks came before. On Newton the
+chunk is the same bit for bit; on PhysX its motions differ slightly from a
+new env's, and RTX's images differ from run to run. A chunk is an HDF5 file,
+<out>/<dataset>/seed<S>.hdf5, laid out as recording.py says, its failed
+episodes beside it in seed<S>_failed.hdf5. A new chunk keeps the env and
+changes only its recorders and seed: under one Kit session PhysX did not
+give a closed env's GPU memory back, and a second env of 40 tray envs ran
+out of it.
+
+Conversion: once a chunk is recorded, the repository's uv environment
+appends it to the dataset at <root>/<dataset> with
+src/data/isaaclab_to_lerobot.py, as LeRobot does not install into Isaac
+Lab's environment, while the next chunk records; the file is deleted once
+converted. The disk thus holds one chunk being recorded and one being
+converted: a tray chunk of 50 episodes is about 22 GB. A run that fails
+still waits for the chunk being converted, which is then in the dataset and
+off the disk. Without --root, the files are kept and nothing is converted.
+
+Resuming: rerun the same command. The dataset's count of episodes tells
+which chunks are left; a chunk cut short by a crash is skipped, with its
+seed, rather than recorded again, so no episode is recorded twice.
+
+Prints how long building the env took, then, per chunk, where its wall
+time went: planning, stepping (simulating, rendering and exporting), and
+waiting for the previous chunk's conversion. Fails if the dataset falls
+short.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import math
+import os
+import shutil
+import subprocess
+import time
+from collections.abc import Generator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, Self
+
+import torch
+
+from mahjong_lab.layout import read_grasp, read_layout
+from mahjong_lab.runtime import PHYSICS, reach_cfg, session, task_cfg
+from mahjong_lab.tasks.common.spec import FACE_SETS
+from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
+from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
+from mahjong_lab.tasks.stand.config.so101 import TASKS as STAND_TASKS
+from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
+from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
+from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
+from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
+from mahjong_lab.tasks.tray.spec import tray_spec
+from mahjong_lab.tasks.tray.variation import (
+    STILL,
+    TrayVariation,
+    add_variation_args,
+    variation,
+)
+
+if TYPE_CHECKING:
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
+    from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
+
+REPO = Path(__file__).resolve().parents[3]
+"""mahjong/, the uv project the conversion runs in."""
+UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
+"""--task's rack tasks, and the kind each registers (tasks.rack.config)."""
+REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
+    "tray": TRAY_TASKS,
+    "stand": STAND_TASKS,
+    **{
+        name: tuple((n, faces) for k, n, faces in RACK_TASKS if k == kind)
+        for name, kind in RACK_KINDS.items()
+    },
+}
+"""The registered tasks, (tiles, face set), of each --task but reach."""
+MAX_FAILED_FRACTION = 0.1
+"""Of a chunk's episodes, the failures that stop the run: the policy
+succeeds in every acceptance episode, so more means something broke."""
+
+
+# Command line.
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """record.py's flags; parse_args checks how they combine."""
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+
+    dataset = parser.add_argument_group("the dataset")
+    dataset.add_argument("--task", choices=("reach", *REGISTERED), default="reach")
+    dataset.add_argument(
+        "--num-tiles",
+        type=int,
+        default=None,
+        help="reach only, and required there: the tiles laid out",
+    )
+    dataset.add_argument(
+        "--faces",
+        choices=FACE_SETS,
+        default=None,
+        help="lay out one tile of each face of this set, into <dataset>_<set>;"
+        " for a task but reach, the set picks the task, the first registered's"
+        " if none",
+    )
+    dataset.add_argument(
+        "--episodes", type=int, required=True, help="successful episodes to hold"
+    )
+    dataset.add_argument(
+        "--out",
+        type=Path,
+        default=REPO / "dataset/mahjong_v1_hdf5",
+        help="the chunks' HDF5 files",
+    )
+    dataset.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="the LeRobot datasets; without it nothing is converted",
+    )
+    dataset.add_argument(
+        "--skip-frames",
+        type=int,
+        default=0,
+        help="frames dropped at each episode's start when converting",
+    )
+
+    run = parser.add_argument_group("running")
+    run.add_argument(
+        "--chunk", type=int, default=100, help="successful episodes per chunk"
+    )
+    run.add_argument("--envs", type=int, default=4, help="envs simulated at once")
+    run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
+    run.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
+    run.add_argument("--device", default="cpu")
+
+    policy = parser.add_argument_group("the scripted policy")
+    policy.add_argument(
+        "--start-offset-deg",
+        type=float,
+        default=0.0,
+        help="start each episode's arm off its rest pose by up to this much per joint",
+    )
+    policy.add_argument(
+        "--perturb",
+        action="store_true",
+        help="push the arm off each hover and back, labeling the steps with the"
+        " goals the demonstration intends (scripted.perturbation)",
+    )
+    policy.add_argument(
+        "--detour",
+        action="store_true",
+        help="tray, stand and rack: approach the hovers off them at times and come back"
+        " through them without a stop, each step labeled with the goal the"
+        " servos were sent",
+    )
+    policy.add_argument(
+        "--vary",
+        action="store_true",
+        help="tray, stand and rack: draw each pick's grasp, hover and descent speed; never"
+        " stop between moves",
+    )
+    policy.add_argument(
+        "--start-still",
+        action="store_true",
+        help="tray, stand and rack: hold the arm still for --skip-frames steps before the"
+        " first move, so the dataset's first frame shows the arm at its start"
+        " with the last episode's tiles gone from RTX's antialiasing",
+    )
+    policy.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        help="tray, stand and rack: lay targets out to this far from the pan axis [m],"
+        " short of where the arm grasps (grasp.json)",
+    )
+    add_variation_args(parser)
+    return parser
+
+
+def parse_args() -> argparse.Namespace:
+    """The command line, checked; for a task but reach, --num-tiles and
+    --faces are those of the registered task --faces picks."""
+    parser = build_parser()
+    args = parser.parse_args()
+    # A --chunk of 0 divides by zero in chunks_left, and a negative one never
+    # ends it; fail here instead, before Kit starts.
+    for flag, value in (
+        ("--episodes", args.episodes),
+        ("--chunk", args.chunk),
+        ("--envs", args.envs),
+    ):
+        if value < 1:
+            parser.error(f"{flag} takes 1 or more, not {value}")
+    if args.task in REGISTERED:
+        registered = REGISTERED[args.task]
+        if args.num_tiles is not None:
+            parser.error(f"the {args.task} task's --faces picks its number of tiles")
+        faces = args.faces or registered[0][1]
+        # Each task registers one per face set.
+        tiles = [n for n, f in registered if f == faces]
+        if not tiles:
+            parser.error(f"no {args.task} task lays out the {faces} set")
+        args.num_tiles, args.faces = tiles[0], faces
+        if args.task != "tray" and variation(args) != STILL:
+            parser.error("the arm's, front_cam's and tray's moves are the tray task's")
+        if args.task != "tray" and args.perturb:
+            parser.error("--perturb is the reach and tray tasks'")
+    elif args.num_tiles is None:
+        parser.error("the reach task needs --num-tiles")
+    elif args.target_radius is not None:
+        parser.error("--target-radius is not the reach task's")
+    elif args.detour or args.vary or args.start_still or variation(args) != STILL:
+        parser.error(
+            "--detour, --vary, --start-still and the arm's, front_cam's and"
+            " tray's moves are not the reach task's"
+        )
+    if args.start_still and not args.skip_frames:
+        parser.error("--start-still holds the arm for --skip-frames steps: give some")
+    if args.perturb and args.detour:
+        parser.error("--perturb and --detour are either-or")
+    if args.perturb and args.vary:
+        parser.error("--perturb and --vary are either-or")
+    return args
+
+
+# The dataset and its chunks.
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """One HDF5 file's share of the dataset."""
+
+    index: int
+    """Its place among the dataset's chunks, from 0."""
+    seed: int
+    """What its episodes draw from: --seed plus index."""
+    successes: int
+    """The successful episodes it records at least: a step that ends it may
+    end another episode or two successfully as well."""
+
+
+def chunks_left(held: int, total: int, chunk_size: int, first_seed: int) -> list[Chunk]:
+    """The chunks a dataset of total episodes still needs once it holds held
+    of them: chunks of chunk_size successful episodes, the last of what is
+    left, chunk i drawing from first_seed + i."""
+    todo = []
+    # The first chunk with none of its episodes in the dataset, as far as
+    # held tells. A chunk cut short by a crash has some: recording it again
+    # would draw the same episodes from its seed, so it is skipped and one
+    # more chunk at the end makes up its share. A chunk that added a success
+    # or two over chunk_size can make this skip a chunk never recorded, which
+    # costs a seed but repeats nothing.
+    index = math.ceil(held / chunk_size)
+    still_needed = total - held
+    while still_needed > 0:
+        todo.append(Chunk(index, first_seed + index, min(chunk_size, still_needed)))
+        still_needed -= chunk_size
+        index += 1
+    return todo
+
+
+def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
+    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; <task><NN>_<set>
+    for another task, e.g. tray07_twos, stand_rack07_twos."""
+    return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
+
+
+def episodes_held(dataset_dir: Path) -> int:
+    """How many episodes the LeRobot dataset at dataset_dir holds; 0 before
+    it exists."""
+    info = dataset_dir / "meta" / "info.json"
+    return json.loads(info.read_text())["total_episodes"] if info.exists() else 0
+
+
+def chunk_path(out: Path, name: str, chunk: Chunk) -> Path:
+    """The HDF5 file chunk of the dataset name records into, under out, the
+    directory of every dataset's files (--out)."""
+    return out / name / f"seed{chunk.seed}.hdf5"
+
+
+def failed_path(path: Path) -> Path:
+    """Where the recorders write the failed episodes of the chunk at path."""
+    return path.with_name(f"{path.stem}_failed.hdf5")
+
+
+# Recording, inside a session.
+
+
+@dataclass(frozen=True)
+class RecordOptions:
+    """What the task and the scripted policy do, as the flags of the same
+    names say; start_still_steps is --skip-frames with --start-still, else
+    0."""
+
+    task: str = "reach"
+    faces: str | None = None
+    start_offset_deg: float = 0.0
+    perturb: bool = False
+    target_radius: float | None = None
+    detour: bool = False
+    vary: bool = False
+    start_still_steps: int = 0
+    variation: TrayVariation = STILL
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> RecordOptions:
+        return cls(
+            task=args.task,
+            faces=args.faces,
+            start_offset_deg=args.start_offset_deg,
+            perturb=args.perturb,
+            target_radius=args.target_radius,
+            detour=args.detour,
+            vary=args.vary,
+            start_still_steps=args.skip_frames if args.start_still else 0,
+            variation=variation(args),
+        )
+
+
+DEFAULT_OPTIONS = RecordOptions()
+"""The reach task's scripted policy, as the flags' defaults have it."""
+
+
+@dataclass
+class ChunkResult:
+    """What recording a chunk came to."""
+
+    succeeded: int = 0
+    """Episodes exported to the chunk's file."""
+    failed: int = 0
+    """Episodes exported to its failed file."""
+    planning_s: float = 0.0
+    """Time the scripted policy spent planning episodes as they began [s],
+    the GPU idle meanwhile; the tray's places, planned as each step's
+    action is, count as stepping."""
+    stepping_s: float = 0.0
+    """Time the env spent stepping: simulating, rendering and exporting [s]."""
+
+
+def create_env_cfg(
+    num_tiles: int,
+    envs: int,
+    physics: str,
+    device: str,
+    seed: int,
+    options: RecordOptions = DEFAULT_OPTIONS,
+) -> TaskEnvCfg:
+    """The config of the task options names, with num_tiles tiles and envs
+    environments simulated at once, on physics, one of PHYSICS, and device,
+    seeded with seed. It records nothing until record_chunk gives it
+    recorders."""
+    if options.task in REGISTERED:
+        cfg = task_cfg(
+            registered_task_id(options.task, num_tiles, options.faces),
+            num_envs=envs,
+            physics=physics,
+            device=device,
+            seed=seed,
+            start_offset_deg=options.start_offset_deg,
+            vary=options.vary,
+            variation=options.variation,
+        )
+        cfg.target_radius_m = options.target_radius
+        return cfg
+    return reach_cfg(
+        num_tiles,
+        num_envs=envs,
+        physics=physics,
+        device=device,
+        seed=seed,
+        faces=options.faces,
+        start_offset_deg=options.start_offset_deg,
+    )
+
+
+def registered_task_id(task: str, num_tiles: int, faces: str | None) -> str:
+    """The gymnasium ID of --task task's registered task with num_tiles
+    tiles of faces."""
+    if task == "tray":
+        return tray_task_id(num_tiles, faces)
+    if task == "stand":
+        return stand_task_id(num_tiles, faces)
+    return rack_task_id(RACK_KINDS[task], num_tiles, faces)
+
+
+def tray_file_args(num_tiles: int, cfg: TrayEnvCfg, options: RecordOptions) -> dict:
+    """What the tray task's files record of how they were recorded, beyond
+    recording.file_args: cfg's ranges the arm, front_cam and tray move
+    within, and how options laid the targets out and moved the arm."""
+    spec = tray_spec(num_tiles, options.faces)
+    if options.target_radius is not None:
+        spec = replace(spec, target_radius_m=options.target_radius)
+    return {
+        "target_radius_m": tray_target_radius(spec, read_grasp()),
+        "detour": options.detour,
+        "vary": options.vary,
+        "arm_pose_range": cfg.arm_pose_range,
+        "front_cam_jitter": cfg.front_cam_jitter,
+        "tray_pose_range": cfg.tray_pose_range,
+        "start_still_steps": options.start_still_steps,
+    }
+
+
+def stand_file_args(num_tiles: int, options: RecordOptions) -> dict:
+    """What the stand and rack tasks' files record of how they were
+    recorded, beyond recording.file_args: how options laid the targets out
+    and moved the arm, and for a rack task where its episodes start."""
+    from mahjong_lab.tasks.rack.spec import rack_spec
+    from mahjong_lab.tasks.stand.sampling import target_radius
+    from mahjong_lab.tasks.stand.spec import stand_spec
+
+    standing = options.task == "rack"
+    spec = (
+        stand_spec(num_tiles, options.faces)
+        if options.task == "stand"
+        else rack_spec(num_tiles, options.faces, standing)
+    )
+    if options.target_radius is not None:
+        spec = replace(spec, target_radius_m=options.target_radius)
+    args = {
+        "target_radius_m": target_radius(spec, read_grasp()),
+        "detour": options.detour,
+        "vary": options.vary,
+        "start_still_steps": options.start_still_steps,
+    }
+    if options.task in RACK_KINDS:
+        args["start_standing"] = standing
+    return args
+
+
+def describe_chunk_files(
+    env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
+) -> None:
+    """Have env's files say how they were recorded: num_tiles, physics and
+    options among it, and the seed env's episodes draw from."""
+    from mahjong_lab.recording import describe_files
+    from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
+    from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
+    from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
+
+    if options.task == "tray":
+        describe_files(
+            env,
+            physics,
+            options.perturb,
+            tray_instruction,
+            tray_file_args(num_tiles, env.cfg, options),
+        )
+    elif options.task in REGISTERED:
+        describe_files(
+            env,
+            physics,
+            options.perturb,
+            stand_instruction if options.task == "stand" else rack_instruction,
+            stand_file_args(num_tiles, options),
+        )
+    else:
+        describe_files(env, physics, options.perturb)
+
+
+class Expert[P](Protocol):
+    """What record_chunk asks of the scripted policies' experts, ReachExpert,
+    TrayExpert, StandExpert and RackExpert: the plans reset returns are the
+    plans plan_fields takes."""
+
+    def reset(self, env_ids: list[int]) -> dict[int, P]: ...
+
+    def select_action(self) -> torch.Tensor: ...
+
+    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor: ...
+
+    def plan_fields(self, plans: dict[int, P]) -> dict[str, torch.Tensor]: ...
+
+
+def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
+    """The scripted policy options asks for, bound to env."""
+    # The policy's Newton imports pxr, which must wait for the session's Kit.
+    from mahjong_lab.scripted.bridge import ReachExpert
+    from mahjong_lab.scripted.rack_bridge import RackExpert
+    from mahjong_lab.scripted.stand_bridge import StandExpert
+    from mahjong_lab.scripted.tray_bridge import TrayExpert
+
+    layout = read_layout()
+    if options.task == "tray":
+        return TrayExpert(
+            env,
+            layout,
+            options.perturb,
+            options.detour,
+            options.vary,
+            options.start_still_steps,
+        )
+    if options.task == "stand":
+        return StandExpert(
+            env, layout, options.detour, options.vary, options.start_still_steps
+        )
+    if options.task in RACK_KINDS:
+        return RackExpert(
+            env,
+            layout,
+            options.task == "rack",
+            options.detour,
+            options.vary,
+            options.start_still_steps,
+        )
+    return ReachExpert(env, layout, options.perturb)
+
+
+@contextmanager
+def recording_chunk(
+    env: ManagerBasedRLEnv,
+    seed: int,
+    path: Path,
+    num_tiles: int,
+    physics: str,
+    options: RecordOptions = DEFAULT_OPTIONS,
+) -> Generator[None]:
+    """Have env record into path, drawing its episodes from seed as a new env
+    seeded with it would, until the block ends; the file says how, as
+    describe_chunk_files has it."""
+    from isaaclab.managers import RecorderManager
+
+    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.tasks.common.mdp.events import episode_term
+
+    env.cfg.seed = env.seed(seed)
+    episode_term(env).reseed(seed)
+    # After the reseed, whose seed the description names, and before the
+    # first episode is exported, which writes the description.
+    describe_chunk_files(env, num_tiles, physics, options)
+    env.recorder_manager = RecorderManager(recorder_cfg(path), env)
+    try:
+        yield
+    finally:
+        # Isaac Lab closes the files only once the recorder is collected,
+        # which Kit's references put off; the conversion needs them closed.
+        env.recorder_manager.close()
+        # The episodes still running keep every step's images on the GPU
+        # until the recorder is collected, a chunk later: 6 GB for 16 tray
+        # envs on PhysX, which filled a 24 GB GPU by the second chunk.
+        env.recorder_manager.reset()
+        gc.collect()
+        torch.cuda.empty_cache()
+
+
+def record_chunk(
+    env: ManagerBasedRLEnv,
+    num_tiles: int,
+    chunk: Chunk,
+    path: Path,
+    physics: str,
+    options: RecordOptions = DEFAULT_OPTIONS,
+) -> ChunkResult:
+    """Record chunk's episodes into path with env, made from
+    create_env_cfg's config for num_tiles and options; physics, the preset
+    env runs on, goes into the files' description."""
+    from mahjong_lab.scripted.bridge import episodes_ended
+
+    with recording_chunk(env, chunk.seed, path, num_tiles, physics, options):
+        expert = scripted_expert(env, options)
+        recorder = env.recorder_manager
+        max_failed = math.ceil(MAX_FAILED_FRACTION * chunk.successes)
+        result = ChunkResult()
+        start = time.perf_counter()
+        env.reset()
+        # Every environment begins an episode at the reset; after that, those
+        # a step ends begin their next, the env having reset them.
+        started_env_ids = list(range(env.num_envs))
+        while result.succeeded < chunk.successes:
+            plan_start = time.perf_counter()
+            new_plans = expert.reset(started_env_ids)
+            result.planning_s += time.perf_counter() - plan_start
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
+            if new_plans:
+                recorder.add_to_episodes(
+                    "plan", expert.plan_fields(new_plans), list(new_plans)
+                )
+            result.succeeded = recorder.exported_successful_episode_count
+            result.failed = recorder.exported_failed_episode_count
+            if result.failed > max_failed:
+                raise RuntimeError(
+                    f"{result.failed} episodes failed in {path}; see "
+                    f"{failed_path(path).name}"
+                )
+            started_env_ids = episodes_ended(terminated, truncated)
+        # The episodes the other environments are midway through are
+        # dropped with the recorder.
+        result.stepping_s = time.perf_counter() - start - result.planning_s
+    if not result.failed:
+        failed_path(path).unlink(missing_ok=True)
+    return result
+
+
+# Conversion, in the background.
+
+
+def conversion_command(
+    path: Path,
+    dataset_dir: Path,
+    repo_id: str,
+    max_episodes: int,
+    skip_frames: int,
+    include_failed: bool = False,
+) -> list[str]:
+    """What appends the successful episodes of the HDF5 file at path to the
+    LeRobot dataset at dataset_dir, as repo_id, in the repository's uv
+    environment. max_episodes caps the dataset's episodes, not the file's,
+    0 for no cap; skip_frames frames are dropped at each episode's start;
+    include_failed converts the failed episodes too."""
+    # fmt: off
+    return [
+        UV, "run", "--frozen", "--no-dev", "python",
+        "-m", "data.isaaclab_to_lerobot", str(path),
+        "--repo-id", repo_id, "--root", str(dataset_dir),
+        "--max-episodes", str(max_episodes),
+        "--skip-frames", str(skip_frames),
+        *(["--include-failed"] if include_failed else []),
+    ]
+    # fmt: on
+
+
+def convert(command: list[str], path: Path) -> None:
+    """Run command, the conversion of the file at path, in REPO, then delete
+    the file: as soon as it succeeds, rather than when someone waits for it,
+    to free the disk sooner."""
+    subprocess.run(
+        command,
+        cwd=REPO,
+        env={**os.environ, "PYTHONPATH": str(REPO / "src")},
+        check=True,
+    )
+    path.unlink()
+
+
+class Converter:
+    """Runs conversions, conversion_command's or another, in the
+    background, one at a time: the disk holds the file being converted and
+    the one being written, no more. Leaving its block waits for the
+    conversion still running, on an error too: Kit's shutdown ends the
+    process, which would leave the conversion running on its own, writing
+    the dataset, and its file on the disk once converted."""
+
+    def __init__(self) -> None:
+        self._executor = ThreadPoolExecutor(max_workers=1)
+        self._running: Future[None] | None = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, error_type, error, traceback) -> None:
+        try:
+            if error_type is None:
+                self.wait()
+        finally:
+            # Waits for the conversion; with an error already on its way, the
+            # conversion's own goes no further than its output.
+            self._executor.shutdown()
+
+    def submit(self, command: list[str], path: Path) -> float:
+        """Wait for the conversion running, then convert the file at path
+        with command and delete it; returns how long it waited [s]."""
+        waited_s = self.wait()
+        self._running = self._executor.submit(convert, command, path)
+        return waited_s
+
+    def wait(self) -> float:
+        """Wait for the conversion running, if any, raising what it raised;
+        returns how long it waited [s]."""
+        start = time.perf_counter()
+        running, self._running = self._running, None
+        if running is not None:
+            running.result()
+        return time.perf_counter() - start
+
+
+# Recording the dataset.
+
+
+class ShortOfEpisodes(RuntimeError):
+    """The dataset holds fewer episodes than asked for."""
+
+
+def record_dataset(args: argparse.Namespace) -> None:
+    """Record the chunks the dataset args names still needs; raises
+    ShortOfEpisodes if it ends up short of --episodes."""
+    name = dataset_name(args.num_tiles, args.faces, args.task)
+    dataset_dir = args.root.resolve() / name if args.root else None
+    held = episodes_held(dataset_dir) if dataset_dir else 0
+    todo = chunks_left(held, args.episodes, args.chunk, args.seed)
+    if todo:
+        record_chunks(args, name, dataset_dir, todo)
+    if dataset_dir is not None:
+        held = episodes_held(dataset_dir)
+        print(f"[record] {dataset_dir}: {held}/{args.episodes} episodes")
+        if held < args.episodes:
+            raise ShortOfEpisodes(
+                f"{dataset_dir} holds {held} of {args.episodes} episodes"
+            )
+
+
+def record_chunks(
+    args: argparse.Namespace, name: str, dataset_dir: Path | None, todo: list[Chunk]
+) -> None:
+    """Record todo, chunks of the dataset name, one after another in one env
+    as args sets it up; with dataset_dir, convert each into the LeRobot
+    dataset there while the next records."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    options = RecordOptions.from_args(args)
+    start = time.perf_counter()
+    # Every chunk reseeds the env; the first chunk's seed only starts it.
+    env = ManagerBasedRLEnv(
+        create_env_cfg(
+            args.num_tiles, args.envs, args.physics, args.device, todo[0].seed, options
+        )
+    )
+    print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
+    with Converter() as converter:
+        try:
+            for chunk in todo:
+                path = chunk_path(args.out.resolve(), name, chunk)
+                recorded = record_chunk(
+                    env, args.num_tiles, chunk, path, args.physics, options
+                )
+                size_gb = path.stat().st_size / 1e9
+                waiting_s = 0.0
+                if dataset_dir is not None:
+                    repo_id = f"local/{dataset_dir.parent.name}_{name}"
+                    waiting_s = converter.submit(
+                        conversion_command(
+                            path, dataset_dir, repo_id, args.episodes, args.skip_frames
+                        ),
+                        path,
+                    )
+                print(
+                    f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+                    f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
+                    f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
+                    f"stepping {recorded.stepping_s:.0f} s, "
+                    f"waiting {waiting_s:.0f} s",
+                    flush=True,
+                )
+        finally:
+            env.close()
+
+
+def main() -> None:
+    args = parse_args()
+    # A failure ends the session with 1: Kit's shutdown ends the process,
+    # with 0 for anything else, sys.exit included.
+    with session(args.physics, args.device):
+        record_dataset(args)
+
+
+if __name__ == "__main__":
+    main()

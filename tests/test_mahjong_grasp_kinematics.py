@@ -10,9 +10,9 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_layout
-from env.mahjong.scripted.grasp import grasp
-from env.mahjong.scripted.kinematics import (
+from mahjong_lab.layout import read_layout
+from mahjong_lab.scripted.grasp import grasp
+from mahjong_lab.scripted.kinematics import (
     IK_TOLERANCE,
     ROTATION_TOLERANCE,
     SEEDS,

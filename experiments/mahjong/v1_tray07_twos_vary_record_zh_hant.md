@@ -26,7 +26,7 @@
 
 ## 驗收
 
-`vast/accept_tray.py` 經 `vast/eval_tray.sh`，`run_tray.py --faces twos --envs 16 --episodes 8 --start-offset-deg 5 --detour --vary [--arm-shift-mm 5 --arm-turn-deg 3] --physics isaacsim_physx`：
+`cloud/vast/accept_tray.py` 經 `cloud/vast/eval_tray.sh`，`run_tray.py --faces twos --envs 16 --episodes 8 --start-offset-deg 5 --detour --vary [--arm-shift-mm 5 --arm-turn-deg 3] --physics isaacsim_physx`：
 
 | 項目                       | vary                         | vary 加底座移動              | detour（2026-10-13）         |
 | -------------------------- | ---------------------------- | ---------------------------- | ---------------------------- |
@@ -40,7 +40,7 @@ x 偏差就是合爪把牌推向固定夾爪的距離。第一次跑底座移動
 
 ## 錄製
 
-`vast/record_tray.sh`，`record.py --task tray --faces twos --detour --vary --arm-shift-mm 5 --arm-turn-deg 3 --episodes 1000 --chunk 25 --seed 300 --envs 16 --parallel 2 --start-offset-deg 5 --skip-frames 10`，seed 300 到 339，不和舊資料（0 到 239）、DAgger（2,000,000 起）、評估（1,000,000 起）重疊。
+`cloud/vast/record_tray.sh`，`record.py --task tray --faces twos --detour --vary --arm-shift-mm 5 --arm-turn-deg 3 --episodes 1000 --chunk 25 --seed 300 --envs 16 --parallel 2 --start-offset-deg 5 --skip-frames 10`，seed 300 到 339，不和舊資料（0 到 239）、DAgger（2,000,000 起）、評估（1,000,000 起）重疊。
 
 - 每段約 25 回合：開程式約 11 s（第一段編譯 shader 約 280 s）、規劃 70 到 120 s、模擬 70 到 100 s；轉成 LeRobot 一次只轉一段，每段等 0 到 140 s，所以兩段同時錄，整體約每 2.5 到 4 分鐘完成一段。01:09 開始，02:32 錄完。
 - 第 22 段（seed 321）有 1 回合失敗，該段仍有 25 回合成功；其他段都沒有失敗。

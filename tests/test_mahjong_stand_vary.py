@@ -14,15 +14,15 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.scripted.grasp import (
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.scripted.grasp import (
     GRIPPER_OPEN,
     PICK_HOVER,
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.stand_policy import (
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.stand_policy import (
     GRIPPER_RELEASE,
     REST,
     SIDE_STEP,
@@ -32,17 +32,17 @@ from env.mahjong.scripted.stand_policy import (
     StandPolicy,
     State,
 )
-from env.mahjong.scripted.tray_policy import (
+from mahjong_lab.scripted.tray_policy import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
     Moves,
 )
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.check_stand_tile import simulate
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 8
 STILL = 10

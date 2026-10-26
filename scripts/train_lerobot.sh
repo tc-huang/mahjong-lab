@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
-# Train a LeRobot policy (ACT, PI0, PI0.5 or SmolVLA) on a local LeRobot v3
-# dataset with lerobot-train. Arguments after the policy name are passed to lerobot-train
-# after the presets below, so they override them.
+# Train a LeRobot policy (ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT) on a
+# local LeRobot v3 dataset with lerobot-train. Arguments after the policy name
+# are passed to lerobot-train after the presets below, so they override them.
 #
 # Usage:
-#   scripts/train_lerobot.sh {act|pi0|pi05|smolvla} [lerobot-train args...]
+#   DATASET_ROOT=dataset/mahjong_v1/reach07_twos \
+#     scripts/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
+#     [lerobot-train args...]
 #
 # Environment:
-#   DATASET_ROOT     LeRobot dataset directory
-#                    (default: dataset/so101_pick_place_sim)
+#   DATASET_ROOT     LeRobot dataset directory (required)
 #   DATASET_REPO_ID  dataset id recorded in the run config
 #                    (default: local/<basename of DATASET_ROOT>)
 #   JOB_NAME         run name (default: <policy>_<dataset name>)
@@ -36,7 +37,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 main() {
@@ -47,7 +48,12 @@ main() {
   local policy="$1"
   shift
 
-  local dataset_root="${DATASET_ROOT:-${REPO_ROOT}/dataset/so101_pick_place_sim}"
+  if [[ -z "${DATASET_ROOT:-}" ]]; then
+    err "set DATASET_ROOT to a LeRobot dataset directory"
+    usage
+    exit 2
+  fi
+  local dataset_root="${DATASET_ROOT}"
   if [[ ! -f "${dataset_root}/meta/info.json" ]]; then
     err "no LeRobot dataset at ${dataset_root}"
     exit 1
@@ -95,7 +101,7 @@ main() {
       # ReachRandom's 1,000 episodes, with the cosine decay over all of them.
       # The processors come from PI05_PATH too, so a copy of pi05_base whose
       # policy_preprocessor.json crops a camera trains, and later evaluates,
-      # on the crop (skypilot/train_pi05.yaml).
+      # on the crop (cloud/skypilot/train_pi05.yaml).
       preset=(
         --policy.type=pi05
         --policy.pretrained_path="${PI05_PATH:-lerobot/pi05_base}"
@@ -123,8 +129,24 @@ main() {
         --steps=20000
       )
       ;;
+    multi_task_dit)
+      # LeRobot's Multi-Task DiT guide: frames resized to 256 x 256 before
+      # the 224 x 224 crop CLIP takes, so the crop sees the whole view rather
+      # than a patch of the 480 x 640 frame, batch 64 at the least. On an M5
+      # Max (128 GB) under AMP=bf16, batch 64 takes 1.73 s/step and 43 GB;
+      # batch 96 and 128 slow to 25 and 13 samples/s under memory pressure.
+      # 25,000 steps, about 12 hours there, see 1.6 million samples, seven
+      # epochs of Tray7TwosFaces' 1,000 episodes.
+      preset=(
+        --policy.type=multi_task_dit
+        '--policy.image_resize_shape=[256,256]'
+        --batch_size=64
+        --steps=25000
+        --save_freq=5000
+      )
+      ;;
     *)
-      err "unknown policy: ${policy} (expected act, pi0, pi05 or smolvla)"
+      err "unknown policy: ${policy} (expected act, pi0, pi05, smolvla or multi_task_dit)"
       usage
       exit 2
       ;;

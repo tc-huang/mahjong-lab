@@ -53,7 +53,20 @@ USD 使用公尺，`metersPerUnit = 1`，Z 軸朝上。模型原點位於幾何�
 
 `/Mahjong` 是單一動態剛體。`Visual` 是連續封閉的凹刻網格，白綠分界僅改變材質；`Collision` 是獨立的 96 頂點圓角凸網格，設定 `convexHull`，不顯示於渲染。低面數碰撞曲面會略微近似可見曲面，也不包含字槽細節，因此不能精確模擬微小探針伸入字槽的接觸。
 
-質量 20 g，是實物秤重的量測值。靜摩擦係數 0.5、動摩擦係數 0.4、恢復係數 0 則是暫定值，不是實物量測值。在燈箱裡，它們用在牌對牌，以及和模擬器預設值合併後的牌對泡棉墊；夾爪、托盤和牌架則用自己的值（見燈箱的[模擬器注意事項](../../scenes/lightbox/README_zh_hant.md#模擬器注意事項)）。重心與慣性由模擬器依碰撞形狀與總質量計算，相當於均勻密度假設。PhysX contact offset 設為 0.2 mm，rest offset 為 0；實際抓取與堆疊仍需在目標模擬器中驗證。
+質量 20 g，是實物秤重的量測值。靜摩擦係數 0.5、動摩擦係數 0.4、恢復係數 0 則是暫定值，不是實物量測值，v1 的場景也沒有用它們；見[模擬器裡的摩擦](#模擬器裡的摩擦)。重心與慣性由模擬器依碰撞形狀與總質量計算，相當於均勻密度假設。PhysX contact offset 設為 0.2 mm，rest offset 為 0；實際抓取與堆疊仍需在目標模擬器中驗證。
+
+## 模擬器裡的摩擦
+
+兩個形狀接觸時，Newton 的 MuJoCo 求解器取 MuJoCo `priority` 較高那一方的摩擦，priority 相同時取兩者中較大的；PhysX 則把兩個材質平均，除非材質指定了其他的合併方式。資產本身帶的值如下：
+
+| 形狀           | 靜摩擦 / 動摩擦 | 由誰設定                                                                                                                                                                             |
+| -------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 牌             | 0.5 / 0.4       | 這副牌，暫定值                                                                                                                                                                       |
+| 夾爪與腕部支架 | 0.25 / 0.2      | `assets/robots/so_follower/build_so_follower.py` 的 `JAW_FRICTION`，取自已發表的乾 PLA 摩擦係數；見[夾爪摩擦](../../robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)      |
+| 托盤與牌架     | 0.25 / 0.2      | `scripts/lightbox/build_trays.py` 的 `PLA_FRICTION`，由 `bind_pla_physics` 綁定，並和夾爪一樣設 MuJoCo `priority` 1 與 PhysX 的 `min` 合併方式；少了這兩項，牌自己較大的摩擦就會勝出 |
+| 泡棉墊與燈箱   | 無              | 模擬器的預設值                                                                                                                                                                       |
+
+v1 的場景把這些全部拿掉：`scripts/mahjong/scene/` 寫出手臂、牌和托盤時都不帶它們的材質，因為沒有一個是量測值，所以那裡的每個接觸都用模擬器的預設值，PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 μ = 1.0（`src/mahjong_lab/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。最先要量的是泡棉墊，用 [experiments/todo/friction](../../../experiments/todo/friction/README_zh_hant.md) 斜面測試的組合 B，不需要列印道具。
 
 ## Isaac Lab 載入
 
@@ -78,15 +91,15 @@ tile_cfg = RigidObjectCfg(
 
 ## Docker Newton CPU 預覽
 
-重用本專案既有 `isaaclab3-newton-cpu:c9f9e22` 映像：
+重用本專案既有 `isaaclab3-newton-cpu:v3.0.0` 映像：
 
 ```sh
-bash scripts/newton/newton_view.sh mahjong
+scripts/mahjong/view_tiles.sh
 ```
 
-開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-newton-view`。
+開啟 <http://localhost:8080>。右側「特寫」可選擇任一牌面；拖曳旋轉、滾輪縮放。以 Newton XPBD 在 CPU 模擬 2 秒落地後停格，供細看外觀，服務啟動 15 分鐘後自動結束。最多 2 CPU / 4 GB RAM，專案唯讀掛載。提前停止可用 `docker stop mahjong-tile-view`。
 
-`src/env/lightbox/newton/mahjong_viewer.py` 另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
+這個 viewer（`src/mahjong_lab/tools/tile_viewer.py`）另提供 `--layout single|catalog|full` 與 `--headless`。這是映像內直接執行 Newton，不需要 Isaac Sim Kit，並非 Isaac Lab task 訓練。Viser 貼圖材質顯式設為非金屬、白色乘色，並依色彩貼圖像素雜湊對應各牌粗糙度貼圖，補上目前 Newton 貼圖匯入路徑未傳遞的粗糙度。使用既有 Viser 的 studio 環境反射；可轉動視角查看光澤。
 
 已於既有 Docker 環境驗證全部 144 個剛體落地，中心高度約 0.008472 m，與預期 0.0085 m 相差約 0.03 mm。此環境使用 Python 3.12.14 與映像自己的套件，模擬結果僅適用於這份既有 Newton 映像；尚未驗證抓取與堆疊。
 
@@ -124,7 +137,7 @@ python scripts/mahjong/rebuild_mahjong.py \
 較大的 Blender 庫用 zstd 無損壓縮，維持 repository 單檔 1 MiB 限制。
 `preview.png` 與 `preview_all.jpg` 是 Workbench 圖，材質光澤請看 `gloss_preview.jpg`。
 
-全套凹刻流程固定使用本次 29 × 22 × 17 mm。若改尺寸，必須同步修改凹刻域、UV 與驗證程式，不能只調整基礎模型的 CLI 參數。
+全套凹刻流程固定使用本次 29 × 22 × 17 mm。若改尺寸，必須連同 `scripts/mahjong/mahjong_config.py` 的常數，同步修改凹刻域、UV 與驗證程式，不能只改那些常數。
 
 `check_mahjong.py`、`check_mahjong_set.py`、`check_mahjong_recess.py` 使用具備 `pxr` 的 Python。
 `check_mahjong_textures.py` 使用 Pillow、NumPy，保留四張核准輪廓的 IoU 測試。

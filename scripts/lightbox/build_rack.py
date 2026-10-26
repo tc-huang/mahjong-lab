@@ -226,7 +226,7 @@ def write_usd(tri, colliders, spec, name=NAME):
     root = UsdGeom.Xform.Define(stage, "/Rack")
     stage.SetDefaultPrim(root.GetPrim())
 
-    # Static, as the trays are: see scripts/build_trays.py.
+    # Static, as the trays are: see scripts/lightbox/build_trays.py.
     mass = tri.volume * 1e-9 * PLA_DENSITY
     root.GetPrim().SetCustomDataByKey(
         "tile_rack",

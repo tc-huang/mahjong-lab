@@ -1,0 +1,37 @@
+"""The reach task in Isaac Lab: common.env_cfg's, with how an episode is laid
+out and how it ends. config/<arm>/ adds the actions and the number of
+tiles."""
+
+from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.utils import configclass
+
+from mahjong_lab.tasks.common.env_cfg import TaskEnvCfg
+from mahjong_lab.tasks.reach import mdp
+from mahjong_lab.tasks.reach.spec import reach_spec
+
+
+@configclass
+class EventCfg:
+    # The arm to its default pose; the tiles, a collection, are lay_out's.
+    reset_scene = EventTerm(func=mdp.reset_scene_to_default, mode="reset")
+    lay_out = EventTerm(func=mdp.lay_out, mode="reset")
+    offset_start = EventTerm(func=mdp.offset_start, mode="reset")
+    step_physics_once = EventTerm(func=mdp.step_physics_once, mode="startup")
+
+
+@configclass
+class TerminationsCfg:
+    time_out = DoneTerm(func=mdp.time_out, time_out=True)
+    success = DoneTerm(func=mdp.reach_outcome, params={"outcome": "success"})
+    pushed = DoneTerm(func=mdp.reach_outcome, params={"outcome": "pushed"})
+    wrong_tile = DoneTerm(func=mdp.reach_outcome, params={"outcome": "wrong_tile"})
+
+
+@configclass
+class ReachEnvCfg(TaskEnvCfg):
+    events: EventCfg = EventCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+
+    def __post_init__(self):
+        self.apply_spec(reach_spec(self.num_tiles, self.faces))

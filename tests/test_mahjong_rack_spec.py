@@ -6,14 +6,14 @@ import pytest
 import torch
 from shapely.geometry import Polygon, box
 
-from env.mahjong.faces import face
-from env.mahjong.layout import read_layout, read_rack, read_stand
-from env.mahjong.tasks.rack.instruction import instruction
-from env.mahjong.tasks.rack.sampling import standing_rng, standing_start
-from env.mahjong.tasks.rack.spec import RackSpec, rack_spec
-from env.mahjong.tasks.reach.spec import FACE_SETS
-from env.mahjong.tasks.stand.spec import StandSpec, stand_spec
-from env.mahjong.tasks.stand.success import Spot, standing
+from mahjong_lab.faces import face
+from mahjong_lab.layout import read_layout, read_rack, read_stand
+from mahjong_lab.tasks.common.spec import FACE_SETS
+from mahjong_lab.tasks.rack.instruction import instruction
+from mahjong_lab.tasks.rack.sampling import standing_rng, standing_start
+from mahjong_lab.tasks.rack.spec import RackSpec, rack_spec
+from mahjong_lab.tasks.stand.spec import StandSpec, stand_spec
+from mahjong_lab.tasks.stand.success import Spot, standing
 
 LAYOUT = read_layout()
 
@@ -71,7 +71,12 @@ def test_the_standing_start_is_within_what_a_top_grasp_was_verified_for():
     spec = RackSpec(num_tiles=1, start_standing=True)
     assert (spec.start_offset_m, spec.start_yaw_deg) == (0.005, 10.0)
     spot_xy = read_stand().spot_xy
-    spot = Spot(xy=spot_xy, pan_xy=LAYOUT.pan_axis_xy, floor_z=LAYOUT.table_top_z)
+    spot = Spot(
+        xy=spot_xy,
+        pan_xy=LAYOUT.pan_axis_xy,
+        floor_z=LAYOUT.table_top_z,
+        room=read_stand().keep_out,
+    )
     pan = np.array(LAYOUT.pan_axis_xy)
 
     for episode in range(50):

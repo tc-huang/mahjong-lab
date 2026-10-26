@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_layout
+from mahjong_lab.layout import read_layout
 
 LAYOUT = read_layout()
 RACK = LAYOUT.rack

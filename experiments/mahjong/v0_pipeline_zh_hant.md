@@ -13,16 +13,16 @@
 
 **相關檔案**
 
-- `src/env/lightbox/isaaclab/scripted.py`：runner。`--video_dir` 錄兩台相機的影片，`--viewport_video_dir` 錄 Kit viewport，`--hdf5_file` 用 Isaac Lab 的 recorder 錄 HDF5（見[錄製 HDF5](#13-錄製-hdf5)）。
-- `src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各 task 用的 policy，連同運動學和擺牌方式都直接沿用。
-- `src/env/lightbox/isaaclab/terminations.py`：成功判定。
-- `scripts/newton/benchmark_newton_tasks.sh`：在自寫模擬上每個 task 連跑 100 回合。
+- `archive/v0/src/env/lightbox/isaaclab/scripted.py`：runner。`--video_dir` 錄兩台相機的影片，`--viewport_video_dir` 錄 Kit viewport，`--hdf5_file` 用 Isaac Lab 的 recorder 錄 HDF5（見[錄製 HDF5](#13-錄製-hdf5)）。
+- `archive/v0/src/env/lightbox/newton/pick_place.py`、`stand_tile.py`、`rack.py`：各 task 用的 policy，連同運動學和擺牌方式都直接沿用。
+- `archive/v0/src/env/lightbox/isaaclab/terminations.py`：成功判定。
+- `archive/v0/scripts/newton/benchmark_newton_tasks.sh`：在自寫模擬上每個 task 連跑 100 回合。
 
 **指令**
 
 ```sh
 # Cloud GPU, PhysX, watched on the VNC display
-skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted \
+cloud/skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted \
   --task <id> --num_envs 4 --viz kit
 
 # Local CPU image, Newton MuJoCo-Warp
@@ -34,7 +34,7 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 
 #### 結果
 
-同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
+同一套 scripted policy 跑在三種模擬上，都在 seed 0 下執行，手臂用 STS3215 伺服馬達模型。前兩種都透過 Newton 物理引擎，差別在底層的求解器：自寫模擬（`archive/v0/src/env/lightbox/newton/`）用 MuJoCo C，Isaac Lab 的 `newton_mjwarp` 用 MuJoCo-Warp，都在本機 CPU image 裡執行。第三種是 Isaac Lab 的 PhysX（`isaacsim_physx`），在 SkyPilot 租的 RunPod A40 上執行。表中是「成功回合數 / 總回合數」。
 
 | Task        | 自寫模擬（Newton + MuJoCo C） | Isaac Lab（Newton + MuJoCo-Warp） | Isaac Lab（PhysX） |
 | ----------- | ----------------------------- | --------------------------------- | ------------------ |
@@ -47,11 +47,11 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 | RackOne     | 100/100                       | 0/4（4 回合全部失敗）             | 4/4                |
 | RackTwo     | 99/100                        | 0/4（4 回合全部失敗）             | 4/4                |
 
-- 自寫模擬每個 task 連續跑 100 回合（`scripts/newton/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
-- 表中是 2026-10-03 收窄[關節範圍](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#關節範圍)之前的結果。收窄之後，自寫模擬每個 task 跑 20 回合：三個 Reach 和兩個 Tray 仍是 20/20，Stand 降到 15/20、RackOne 3/20、RackTwo 0/20，因為它們立牌時同時用到超過 ±85° 的 `elbow_flex` 和超過 ±150° 的 `wrist_roll`。同一天換成由網格算出的連桿慣量，並關閉 MuJoCo 的 midphase（繞過 Newton 的 BVH bug，見[紀錄](../../src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md)）之後，三個 Reach 和兩個 Tray 仍是 20/20，Stand 12/20、RackOne 5/20、RackTwo 0/20。再把夾爪、托盤和牌架的摩擦改成 PLA 文獻值（靜 0.25、動 0.2）之後，三個 Reach 和兩個 Tray 仍是 20/20，Stand 15/20、RackOne 3/20、RackTwo 0/20。接著修改立牌動作讓它留在收窄後的範圍內（放開牌後不再往手臂方向退出、先轉到零點姿勢再回預備姿勢，見[把牌立起來](../../assets/scenes/lightbox/docs/scripted_policies_zh_hant.md#把牌立起來)），2026-10-03 所有 task（含擱置的 Pick、Sequence）在 seed 0 都是 20/20；seed 1 每個 task 跑 30 回合，除了 RackTwo 29/30（牌架旁的一張牌兩次沒夾到），其餘都是 30/30。
-- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個 task 的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
+- 自寫模擬每個 task 連續跑 100 回合（`archive/v0/scripts/newton/benchmark_newton_tasks.sh`），每回合的牌位置都隨機。
+- 表中是 2026-10-03 收窄[關節範圍](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#關節範圍)之前的結果。收窄之後，自寫模擬每個 task 跑 20 回合：三個 Reach 和兩個 Tray 仍是 20/20，Stand 降到 15/20、RackOne 3/20、RackTwo 0/20，因為它們立牌時同時用到超過 ±85° 的 `elbow_flex` 和超過 ±150° 的 `wrist_roll`。同一天換成由網格算出的連桿慣量，並關閉 MuJoCo 的 midphase（繞過 Newton 的 BVH bug，見[紀錄](../../archive/v0/src/env/lightbox/notes/2026-10-03-gripper-inertia-and-midphase.md)）之後，三個 Reach 和兩個 Tray 仍是 20/20，Stand 12/20、RackOne 5/20、RackTwo 0/20。再把夾爪、托盤和牌架的摩擦改成 PLA 文獻值（靜 0.25、動 0.2）之後，三個 Reach 和兩個 Tray 仍是 20/20，Stand 15/20、RackOne 3/20、RackTwo 0/20。接著修改立牌動作讓它留在收窄後的範圍內（放開牌後不再往手臂方向退出、先轉到零點姿勢再回預備姿勢，見[把牌立起來](../../archive/v0/assets/scenes/lightbox/docs/scripted_policies_zh_hant.md#把牌立起來)），2026-10-03 所有 task（含擱置的 Pick、Sequence）在 seed 0 都是 20/20；seed 1 每個 task 跑 30 回合，除了 RackTwo 29/30（牌架旁的一張牌兩次沒夾到），其餘都是 30/30。
+- Isaac Lab 開 4 個平行環境、每個環境跑 1 回合，所以是 4 回合。MuJoCo-Warp 每個 task 的 4 回合都以同樣方式失敗：夾爪一碰到靜置在托盤或墊子上的牌，MuJoCo-Warp 就讓牌往下穿過去；多跑也不會改變結論。追查過程見[紀錄](../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)。
 - Reach task 不碰牌，所以 MuJoCo-Warp 讓牌往下穿的問題不會發生。夾爪停的位置離目標牌中心：自寫模擬最多 1.3 mm，MuJoCo-Warp 0.9 到 1.7 mm，PhysX 0.1 mm 以內。Reach task 的 PhysX 用 `lab.sh run`（headless）執行。
-- PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。Stand 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；RackOne、RackTwo 的牌面朝向誤差都在 3° 以內。
+- PhysX 於 2026-10-02 用上面的 `lab.sh gui` 指令執行。Stand 的 4 回合牌面朝向都偏了 -6.3° 到 -6.9°，在 `tile_standing()` 容許的 20° 以內。原因是牌放開後以底邊為支點倒回直立時，PhysX 讓它繞垂直軸轉了約 6°，見[紀錄](../../archive/v0/src/env/lightbox/notes/2026-10-01-isaaclab-bringup.md) 3.12；RackOne、RackTwo 的牌面朝向誤差都在 3° 以內。
 
 各 task 的一個回合，左邊是自寫模擬的 viser viewer，右邊是 Isaac Lab PhysX 的 Kit viewport（RTX 渲染）。兩邊用同一個相機位置，都轉成 560×316、10 fps 的 animated WebP，並以模擬時間計算加速倍率：TrayRound、TrayRect 為 1.75 倍，Stand 為 5 倍，RackOne 為 6 倍，RackTwo 為 10 倍。兩邊的牌位置各自隨機，不是同一個回合。
 
@@ -66,14 +66,14 @@ docker run --rm -v "$PWD:/workspace:ro" -v isaaclab-cpu-cache:/root/.cache \
 | RackOne     | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one.webp)                 | ![RackOne：紅中立進牌架](../../assets/media/mahjong_rack_one_isaac.webp)                 |
 | RackTwo     | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two.webp)       | ![RackTwo：紅中、青發依序立進牌架](../../assets/media/mahjong_rack_two_isaac.webp)       |
 
-- 自寫模擬用 `scripts/media/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
+- 自寫模擬用 `archive/v0/scripts/media/record_newton_view.sh <dir> 5 <秒數> <policy>` 錄製，5 是 viewer 的「Isaac Lab」視角，與 Kit viewport 的 `KIT_EYE`、`KIT_LOOKAT` 和 60° 水平視角相同。viewer 在本機 CPU 上只跑到實際時間的一半左右，所以轉檔時依面板上的模擬時間換算加速倍率。
 - Isaac Lab 用 `scripted --num_envs 1 --viz kit --viewport_video_dir <dir>` 錄製（Isaac Lab 的 `VideoRecorder`），影片本身就是模擬時間。
 - 兩邊都用 `scripts/media/to_webp.py` 轉檔。
 - Reach task 以模擬時間的 1 倍播放。ReachRandom 的兩段都選了目標是二萬的回合（seed 1 的第 9 回合和第 1 回合），擺法不同。自寫模擬那一欄的錄影，從 viewer 重置手臂的那一幀開始剪，到下一次重置之前結束。
 
 #### Domain randomization（選用，Reach task）
 
-`scripted.py` 的 `--randomize` 在錄資料時打開 domain randomization，預設關閉，只開放三個 Reach task。依 group 開，逗號分隔，例如 `--randomize camera,arm`，或 `--randomize all`。`record_dataset.py` 會把它原樣轉給 `scripted.py`。取樣在 `src/env/lightbox/domain_randomization.py`，套用在 `scripted.py` 的 `randomize()`。
+`scripted.py` 的 `--randomize` 在錄資料時打開 domain randomization，預設關閉，只開放三個 Reach task。依 group 開，逗號分隔，例如 `--randomize camera,arm`，或 `--randomize all`。`record_dataset.py` 會把它原樣轉給 `scripted.py`。取樣在 `archive/v0/src/env/lightbox/domain_randomization.py`，套用在 `scripted.py` 的 `randomize()`。
 
 | Group    | 改什麼                                                               | 範圍                                                                           | 來源                                                                                      |
 | -------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -101,7 +101,7 @@ docker run --rm -v "$PWD:/workspace" -v isaaclab-cpu-cache:/root/.cache \
   --dataset_dir outputs/dr_check --randomize camera,arm physics=newton_mjwarp
 
 # Cloud GPU, PhysX and RTX: a dataset with every group
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task Mahjong-ReachRandom-SO101-v0 --num_envs 20 --episodes 60 \
   --root dataset/mahjong_isaac/reach_random_dr --randomize all --no-hdf5_compression
 ```
@@ -119,8 +119,8 @@ skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 
 **相關檔案**
 
-- `src/env/lightbox/action_noise.py`：Ornstein-Uhlenbeck 雜訊。每一步各自抽樣的雜訊幾乎會被位置控制的關節濾掉，所以用會持續漂移一段時間的雜訊。
-- `src/env/lightbox/isaaclab/scripted.py`：`--action_noise_std`（每個手臂關節幾弧度，預設 0 表示不加）、`--action_noise_tau`（相關時間，預設 0.5 秒）。雜訊有自己的亂數流，同一個 seed 加不加雜訊，牌的位置都一樣。
+- `archive/v0/src/env/lightbox/action_noise.py`：Ornstein-Uhlenbeck 雜訊。每一步各自抽樣的雜訊幾乎會被位置控制的關節濾掉，所以用會持續漂移一段時間的雜訊。
+- `archive/v0/src/env/lightbox/isaaclab/scripted.py`：`--action_noise_std`（每個手臂關節幾弧度，預設 0 表示不加）、`--action_noise_tau`（相關時間，預設 0.5 秒）。雜訊有自己的亂數流，同一個 seed 加不加雜訊，牌的位置都一樣。
 - `src/data/isaaclab_to_lerobot.py`：HDF5 有 `intended_actions` 時拿它當 action，不用實際送出的目標。
 
 **指令**
@@ -128,7 +128,7 @@ skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 `record_dataset.py` 不認得的參數會轉交給 `scripted.py`，所以直接加在錄製指令後面：
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
   --no-hdf5_compression --action_noise_std <弧度> --action_noise_tau 0.5
 ```
@@ -139,15 +139,15 @@ skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 
 **相關檔案**
 
-- `src/env/lightbox/isaaclab/record_dataset.py`：分批錄製並呼叫轉換。`--example_hdf5` 另外保留 1 個成功回合的 HDF5（Isaac Lab 格式，gzip）當範例。
-- `src/env/lightbox/isaaclab/scripted.py`：`--hdf5_file` 錄 HDF5；`--no-hdf5_compression` 不壓縮。
+- `archive/v0/src/env/lightbox/isaaclab/record_dataset.py`：分批錄製並呼叫轉換。`--example_hdf5` 另外保留 1 個成功回合的 HDF5（Isaac Lab 格式，gzip）當範例。
+- `archive/v0/src/env/lightbox/isaaclab/scripted.py`：`--hdf5_file` 錄 HDF5；`--no-hdf5_compression` 不壓縮。
 
 **指令**
 
 於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上，各 task 錄 60 個成功回合：
 
 ```sh
-skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
   --example_hdf5 dataset/mahjong_isaac/examples/<名稱>.hdf5 --no-hdf5_compression
 ```
@@ -209,7 +209,7 @@ LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset
 資料集錄在 pod 上，`dataset/` 被 git 忽略，要自己拉回本機：
 
 ```sh
-skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isaac/<名稱>
+cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isaac/<名稱>
 ```
 
 用 Rerun viewer 預覽一個回合的兩台相機畫面，以及關節狀態與 action 隨時間的變化。在 macOS 上 torchcodec 找不到它支援的 FFmpeg，會先印出一段 traceback，LeRobot 再改用 PyAV，畫面照樣讀得到。
@@ -236,7 +236,7 @@ uv run python src/data/push_to_hub.py dataset/mahjong_isaac/<名稱> tc-huang/<r
 
 **相關檔案**
 
-- `skypilot/train_act.yaml`：SkyPilot task。`DATASET` 是 `dataset/` 下的目錄，`TRAIN_ARGS` 傳額外的 `lerobot-train` 參數；資料集被 git 忽略，所以用 `file_mounts` 上傳。
+- `cloud/skypilot/train_act.yaml`：SkyPilot task。`DATASET` 是 `dataset/` 下的目錄，`TRAIN_ARGS` 傳額外的 `lerobot-train` 參數；資料集被 git 忽略，所以用 `file_mounts` 上傳。
 - `scripts/train_lerobot.sh`：ACT 與 PI0 的 preset。
 
 **指令**
@@ -244,7 +244,7 @@ uv run python src/data/push_to_hub.py dataset/mahjong_isaac/<名稱> tc-huang/<r
 ```sh
 sky launch -c act-mahjong --secret WANDB_API_KEY \
   --env DATASET=mahjong_isaac/tray_round --env TRAIN_ARGS="--steps=50000" \
-  -i 30 --down skypilot/train_act.yaml
+  -i 30 --down cloud/skypilot/train_act.yaml
 ```
 
 | Task      | Policy | Batch | 步數   | Epoch | 速度                          | 訓練時間 | 叢集時間 | 費用     | 最終 loss              |
@@ -281,11 +281,11 @@ sky down act-mahjong
 **1. 訓練**（約 4.6 小時、約 $10）
 
 ```sh
-skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
-- `skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../skypilot/README_zh_hant.md)。
+- `cloud/skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../cloud/skypilot/README_zh_hant.md)。
 - 資料集由 pod 從 Hub 的 `DATASET_REPO`（預設 `tc-huang/mahjong_reach_random_1k`）下載，不從本機上傳：pod 上 0.9 GB 只要約 16 秒，從家用網路上傳到歐洲的 pod 則要 45 分鐘以上。只在本機的資料集先用 `src/data/push_to_hub.py` 推成私有 dataset。
 - 指令會一直顯示 log；按 Ctrl+C 只停止顯示，訓練照跑。之後用 `sky logs pi05-reach` 再看，或打開 log 開頭印出的 W&B 連結。
 - 每 4,000 步的 checkpoint 存好後就推到 Hub 的 `step-<步數>` branch，最後一個也放在 `main`。訓練結束、閒置 10 分鐘後叢集自動刪除。
@@ -294,11 +294,11 @@ skypilot/launch.sh -c pi05-reach -i 10 --down skypilot/train_pi05.yaml \
 **2. 評估**（約 45 分鐘、約 $0.6）
 
 ```sh
-ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 skypilot/isaaclab/lab.sh up
-skypilot/isaaclab/lab.sh eval hf:tc-huang/pi05_mahjong_reach_random_1k@step-012000 \
+ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 cloud/skypilot/isaaclab/lab.sh up
+archive/v0/cloud/skypilot/isaaclab/lab.sh eval hf:tc-huang/pi05_mahjong_reach_random_1k@step-012000 \
   Mahjong-ReachRandom-SO101-v0 --num_envs 25 --n_episodes 50 --viz none \
   --eval_arg=--policy.n_action_steps=10 --eval_arg=--policy.compile_model=false
-skypilot/isaaclab/lab.sh down
+cloud/skypilot/isaaclab/lab.sh down
 ```
 
 - 2026-10-05 以前的 `serve.py` 在一次評估的第二批以後，會把牌放回場景的預設位置（排成一直線），那時要把 50 回合分成兩次、每次一批來跑；已修正，見[重新評估](v0_eval_reach_random_1k_zh_hant.md#重新評估每批都放在第一批)。
@@ -307,7 +307,7 @@ skypilot/isaaclab/lab.sh down
 - 結果拉回 `outputs/eval/<task>_<UTC 時間>/`，結束時印出成功率。
 - 一定要指定 `UP_GPUS`：fp32 的 pi0.5 權重 16.6 GB，加上 25 個環境要 48 GB 的卡，而 `lab.yaml` 預設挑最便宜的，可能挑到 24 GB 的 RTX 3090。RTX 6000 Ada 沒有空機時，改試 `RTXA6000:1` 或 `L40S:1`；RunPod 的 A40 常遇到太舊的驅動。
 - 評完立刻 `down`：`lab.yaml` 閒置 20 分鐘才會自動關機。
-- 評估中途斷線時，job 仍在 pod 上跑；等它結束後用 `skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>` 拉回結果。
+- 評估中途斷線時，job 仍在 pod 上跑；等它結束後用 `cloud/skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>` 拉回結果。
 
 ## 3. 模擬評估
 
@@ -315,21 +315,21 @@ skypilot/isaaclab/lab.sh down
 
 ### 3.1 lerobot-eval
 
-用 `skypilot/isaaclab/lab.sh eval` 在雲端 GPU 上以 PhysX 加 RTX 評估 checkpoint。`lerobot-eval` 在 repository 的 uv 專案執行，透過 WebSocket 驅動 Isaac Lab 裡的[任務 server](#32-任務-server)。結果見[評估結果](v0_eval_act_smolvla_zh_hant.md)。
+用 `archive/v0/cloud/skypilot/isaaclab/lab.sh eval` 在雲端 GPU 上以 PhysX 加 RTX 評估 checkpoint。`lerobot-eval` 在 repository 的 uv 專案執行，透過 WebSocket 驅動 Isaac Lab 裡的[任務 server](#32-任務-server)。結果見[評估結果](v0_eval_act_smolvla_zh_hant.md)。
 
 **相關檔案**
 
-- `skypilot/isaaclab/lab.sh`：`eval` 子指令。
-- `src/env/lightbox/lerobot_plugin/`：註冊 `--env.type=mahjong`，在 server 的弧度和資料集的單位之間換算。
+- `cloud/skypilot/isaaclab/lab.sh`：`eval` 子指令。
+- `src/env/lerobot_plugin/`：註冊 `--env.type=mahjong`，在 server 的弧度和資料集的單位之間換算。
 - `src/env/remote/client.py`：gymnasium `VectorEnv`，把 `reset`、`step` 等呼叫轉給 server。
 - `src/models/dummy/`：不看 observation 的 policy（`--policy.type=dummy`），沒有 checkpoint 時用來測試環境與評估流程。
 
 **指令**
 
-先開好 `isaaclab` 叢集（見 [skypilot 的 Isaac Lab 叢集](../../skypilot/README_zh_hant.md#isaac-lab-叢集)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
+先開好 `isaaclab` 叢集（見 [skypilot 的 Isaac Lab 叢集](../../cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
 
 ```sh
-skypilot/isaaclab/lab.sh eval \
+archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
   outputs/lerobot/<job name>/checkpoints/050000/pretrained_model \
   Mahjong-TrayRound-SO101-v0 --num_envs 4 --n_episodes 50
 ```
@@ -340,16 +340,16 @@ skypilot/isaaclab/lab.sh eval \
 2. 在 pod 上執行 `env.lightbox.isaaclab.serve --lerobot_eval`：先在 repository 的 uv 專案啟動 `lerobot-eval`，再在 Isaac Lab 的 uv 專案啟動任務 server，兩邊透過 `ws://127.0.0.1:8765` 連線。`--eval.batch_size` 會自動設成 `--num_envs`；`lerobot-eval` 結束後 server 也跟著結束，並沿用它的 exit status。
 3. `lab.sh pull` 把結果拉回本機，見[評估結果](v0_eval_act_smolvla_zh_hant.md)。
 
-- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `skypilot/isaaclab/lab.sh vnc` 觀看，同時以模擬時間 30 fps 錄成 `viewport/` 下的片段。即使只有一個環境，模擬也只有真實時間的約七分之一，VNC 畫面不會流暢，要看流暢的畫面就看錄下來的片段。加 `--viz none` 改成 headless，約快 10 %。
+- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `cloud/skypilot/isaaclab/lab.sh vnc` 觀看，同時以模擬時間 30 fps 錄成 `viewport/` 下的片段。即使只有一個環境，模擬也只有真實時間的約七分之一，VNC 畫面不會流暢，要看流暢的畫面就看錄下來的片段。加 `--viz none` 改成 headless，約快 10 %。
 - ACT 要加 temporal ensembling：`--eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01`。ACT 預設一次規劃 100 步（3.3 秒），中間不看畫面，抓不準牌。
-- 環境數 25 最快：渲染每幀約有 160 ms 的固定成本，環境多才攤得掉；但傳輸和 client 的時間隨環境數線性增加，50 個反而比 25 個慢。各階段的時間見 [src/env/lightbox](../../src/env/lightbox/README_zh_hant.md#雲端-gpu)。
+- 環境數 25 最快：渲染每幀約有 160 ms 的固定成本，環境多才攤得掉；但傳輸和 client 的時間隨環境數線性增加，50 個反而比 25 個慢。各階段的時間見 [archive/v0/src/env/lightbox](../../archive/v0/src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 - `serve.py` 的參數：`--num_envs`（預設 2）、`--n_episodes`（預設 50）。其他 `lerobot-eval` 參數用 `--eval_arg` 一個一個傳，例如 `--eval_arg=--seed=0`。
 
 在本機要分兩個終端機自己啟動。先照[任務 server](#32-任務-server) 開 server，等它印出 "listening" 之後再執行 `lerobot-eval`；`--eval.batch_size` 要等於 server 的 `--num_envs`：
 
 ```sh
 PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> \
-  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.discover_packages_path=env.lerobot_plugin --env.type=mahjong \
   --env.task=Mahjong-TrayRect-SO101-v0 \
   --eval.batch_size=2 --eval.n_episodes=10 --output_dir=outputs/eval/tray_rect
 
@@ -357,7 +357,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> \
 PYTHONPATH=src uv run lerobot-eval \
   --policy.discover_packages_path=models.dummy --policy.type=dummy \
   --policy.mode=random --policy.low=[-5] --policy.high=[5] \
-  --env.discover_packages_path=env.lightbox.lerobot_plugin --env.type=mahjong \
+  --env.discover_packages_path=env.lerobot_plugin --env.type=mahjong \
   --env.task=Mahjong-TrayRect-SO101-v0 \
   --eval.batch_size=2 --eval.n_episodes=2
 ```
@@ -373,8 +373,8 @@ PYTHONPATH=src uv run lerobot-eval \
 
 **相關檔案**
 
-- `src/env/lightbox/isaaclab/serve.py`：任務 server；`--lerobot_eval` 讓它自己啟動 `lerobot-eval`；`reset(options={"layout_seed": s})` 照錄製時的方式擺牌。
-- `src/env/lightbox/replay.py`：透過 server 回放資料集的 action，檢查評估環境是否跟錄製一致。
+- `archive/v0/src/env/lightbox/isaaclab/serve.py`：任務 server；`--lerobot_eval` 讓它自己啟動 `lerobot-eval`；`reset(options={"layout_seed": s})` 照錄製時的方式擺牌。
+- `archive/v0/src/env/lightbox/replay.py`：透過 server 回放資料集的 action，檢查評估環境是否跟錄製一致。
 - `src/env/remote/server.py`：WebSocket server，只開放環境的 spaces、`reset`、`step` 和指定的 `call`、`get_attr` 名稱。
 - `src/env/remote/protocol.py`：兩邊共用的訊息格式。
 
@@ -392,4 +392,4 @@ docker run --rm -p 127.0.0.1:8765:8765 --cpus 4 --memory 8g \
 ```
 
 > [!WARNING]
-> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](../../src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)）。
+> 本機只能驗證流程，不能評估 policy。Newton 的 renderer 畫不出泡棉墊、`gripper_cam` 一片黑，和資料集裡的 RTX 畫面不同；MuJoCo-Warp 上牌也會往下陷（見[紀錄](../../archive/v0/src/env/lightbox/notes/2026-10-01-sts3215-and-mjwarp.md)）。

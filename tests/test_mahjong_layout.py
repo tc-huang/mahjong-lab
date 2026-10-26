@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from env.mahjong.faces import faces
-from env.mahjong.layout import read_layout, read_reach
+from mahjong_lab.faces import faces
+from mahjong_lab.layout import read_layout, read_reach
 
 
 @pytest.fixture(scope="module")

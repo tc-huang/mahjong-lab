@@ -1,0 +1,343 @@
+# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
+# Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
+# the Hub.
+#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+#     --env DATASET=mahjong_v1_tray07_twos \
+#     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
+#     --env HUB_REPO=tc-huang/<model repo>
+# DATASET names the dataset's directory on the pod, ~/datasets/$DATASET, and
+# DATASET_REPO the Hub dataset downloaded there; setup stops without them,
+# unless the dataset is there already. A dataset
+# only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
+# seconds, while uploading it from a home connection took over 45 minutes.
+# One already at ~/datasets/$DATASET, copied there from the machine that
+# recorded it (cloud/vast/README.md), is used as it is, and its card then names it
+# by DATASET rather than by a Hub repo.
+# cloud/skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
+# account that has accepted the google/paligemma-3b-pt-224 license (the
+# tokenizer) and, with HUB_REPO, that can write that repo.
+#
+# setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
+# the prompt is padded to 80 tokens, not 200; a reach prompt, with the
+# state, takes about 46. The edits are saved with each checkpoint, so
+# lerobot-eval and src/analysis/instruction_probe.py process alike.
+#
+# BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
+# default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
+# trains on from it. Its processors are edited the same way, which leaves a
+# run's own crop as it is.
+#
+# CROP_SIDE_CAM=1 crops side_cam to the pad, the box from experiments/mahjong
+# (camera check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4
+# times larger; only v0's datasets have a side_cam. 0, the default, crops
+# nothing and drops a crop a base checkpoint carries: the v1 tasks
+# (src/mahjong_lab) have no side_cam, and their front_cam is already framed
+# on the pad.
+#
+# GLOBAL_QUANTILES=1 rewrites the downloaded dataset's q01 to q99 as those of
+# all its frames (src/data/global_quantiles.py), as openpi computes them, in
+# place of LeRobot 0.6.1's average of each episode's, which pi0.5's
+# normalization and state bins clip; the Hub copy is left as it is.
+#
+# DROP_HOVER_DWELL=1 leaves out of training the frames where a perturbed
+# tray demonstration waits at a hover for its descent
+# (src/data/hover_dwell.py): how long it waits shows nowhere, and pi0.5
+# learned from them to hold over the tile for good. AMP=bf16 only, through
+# scripts/lerobot_train_amp.py. HOVER_DWELL_ARGS goes to hover_dwell.py,
+# e.g. "--whole-hover --keep 15".
+#
+# SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as its two overlapping halves,
+# each its own 224 x 224 image shrunk with antialiasing, so a tile spans
+# about 1.6 times the pixels, and gripper_cam shrunk with antialiasing too
+# (src/models/split_camera.py): setup puts
+# the step into the base checkpoint's preprocessor and the new image into
+# its config; the checkpoints carry both, so lerobot-eval splits alike. A
+# base checkpoint that already splits is left as it is.
+#
+# STATE_NOISE_DEG, e.g. 4, adds normal noise of that standard deviation in
+# degrees to each training sample's arm joint states, so the policy cannot
+# go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
+#
+# Each checkpoint's pretrained_model is pushed, once saved, to the branch
+# step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
+# empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
+# the token can write the repo. HUB_CARD=0 keeps the README a repo already
+# has, e.g. one carrying the terms a public repo's weights are under.
+# HUB_PRIVATE=0 creates the repo public; an existing repo keeps its
+# visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
+# push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
+# a distribution, and the card links the terms.
+resources:
+  cpus: 8+
+  memory: 64+
+  # pi05_base is 16.6 GB in fp32, and each checkpoint about 42 GB: the
+  # weights plus the fp32 optimizer state.
+  disk_size: 400
+  use_spot: false
+  max_hourly_cost: 2.5
+  autostop:
+    idle_minutes: 10
+    down: true
+  # fp32 weights, gradients and AdamW state take about 55 GB before
+  # activations: batch 16 peaks at 72 GB. Vast does not work with SkyPilot 0.13
+  # (README).
+  ordered:
+    - {infra: runpod, accelerators: RTXPRO6000:1}
+    - {infra: runpod, accelerators: RTXPRO6000-WK:1}
+
+envs:
+  POLICY: pi05
+  DATASET: ""
+  DATASET_REPO: ""
+  TRAIN_ARGS: ""
+  BASE_REPO: lerobot/pi05_base
+  BASE_REVISION: main
+  HUB_REPO: ""
+  HUB_UPLOAD_CKPTS: "1"
+  HUB_CARD: "1"
+  HUB_PRIVATE: "1"
+  CROP_SIDE_CAM: "0"
+  GLOBAL_QUANTILES: "0"
+  DROP_HOVER_DWELL: "0"
+  HOVER_DWELL_ARGS: ""
+  STATE_NOISE_DEG: ""
+  SPLIT_FRONT_CAM: "0"
+  # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
+  AMP: ""
+
+workdir: .
+
+secrets:
+  WANDB_API_KEY: null
+  HF_TOKEN: null
+
+setup: |
+  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  if [ -z "$DATASET_REPO" ] \
+    && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
+    echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
+    exit 1
+  fi
+  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
+    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
+    exit 1
+  fi
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq libgl1 libglib2.0-0
+  uv sync --no-dev
+  # gym-pusht's opencv-python and lerobot's opencv-python-headless both
+  # install into cv2/, and how the two land can leave it unimportable
+  # ("partially initialized module 'cv2'"): keep the headless one alone.
+  if ! uv run --no-dev python -c "import cv2" 2>/dev/null; then
+    rm -rf .venv/lib/python3*/site-packages/cv2
+    uv pip install -q --reinstall --no-deps \
+      "$(uv export --frozen --no-dev --no-hashes | grep -o '^opencv-python-headless==[^ ;]*')"
+    uv run --no-dev python -c "import cv2" || exit 1
+  fi
+  # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
+  # the Python API downloads and uploads instead. A download that fails or
+  # stalls past 15 minutes fails the setup, and the idle cluster then tears
+  # itself down instead of billing on.
+  fetch() {  # fetch <repo> <model|dataset> <revision> <dir>
+    timeout 900 uv run --no-dev python -c "from huggingface_hub import \
+  snapshot_download; snapshot_download('$1', repo_type='$2', revision='$3', \
+  local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
+  }
+  fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
+  # The card names a Hub dataset only for one downloaded from it: a
+  # dataset copied here is used as it is, with no .source.
+  if [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
+    fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
+    echo "$DATASET_REPO" > "$HOME/datasets/$DATASET.source"
+  fi
+  if [ "$GLOBAL_QUANTILES" = 1 ]; then
+    PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
+      "$HOME/datasets/$DATASET" || exit 1
+  fi
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    # HOVER_DWELL_ARGS is left unquoted on purpose so it splits into flags.
+    PYTHONPATH=src uv run --no-dev python src/data/hover_dwell.py \
+      "$HOME/datasets/$DATASET" $HOVER_DWELL_ARGS || exit 1
+  fi
+  uv run --no-dev python - <<'EOF'
+  import json
+  import os
+  from pathlib import Path
+
+  path = Path.home() / "pi05_base" / "policy_preprocessor.json"
+  pipeline = json.loads(path.read_text())
+  steps = [
+      s for s in pipeline["steps"]
+      if s.get("registry_name") != "image_crop_resize_processor"
+  ]
+  # (top, left, height, width): x 67 to 520, y 30 to 484; the 4 rows past
+  # the frame's bottom are padded black.
+  crop = {
+      "registry_name": "image_crop_resize_processor",
+      "config": {
+          "crop_params_dict": {"observation.images.side_cam": [30, 67, 454, 453]},
+          "resize_size": None,
+      },
+  }
+  if os.environ["CROP_SIDE_CAM"] == "1":
+      steps.insert(1, crop)
+  for step in steps:
+      if step.get("registry_name") == "tokenizer_processor":
+          step["config"]["max_length"] = 80
+  pipeline["steps"] = steps
+  path.write_text(json.dumps(pipeline, indent=2))
+  print([s.get("registry_name") or s["class"] for s in steps])
+  EOF
+  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
+    uv run --no-dev python -m models.split_camera "$HOME/pi05_base" || exit 1
+  fi
+
+run: |
+  export PATH="$HOME/.local/bin:$PATH"
+  # As in setup, which a launch with --no-setup skips.
+  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
+    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
+    exit 1
+  fi
+  export DATASET_ROOT="$HOME/datasets/$DATASET"
+  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
+  export PI05_PATH="$HOME/pi05_base"
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    export DROP_ANCHORS="$DATASET_ROOT/meta/dropped_anchors.json"
+  fi
+  ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
+  mkdir -p outputs/gpu
+  nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
+    --format=csv -l 30 > "outputs/gpu/$JOB_NAME.csv" &
+  # The job stays running while any child holds its output.
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+
+  card="$HOME/README_$JOB_NAME.md"
+  crop_note="Its preprocessor does not crop the cameras."
+  if [ "$CROP_SIDE_CAM" = 1 ]; then
+    crop_note='Its preprocessor crops `observation.images.side_cam` to the pad before pi0.5 resizes it.'
+  fi
+  if [ "$GLOBAL_QUANTILES" = 1 ]; then
+    crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
+  fi
+  if [ "$DROP_HOVER_DWELL" = 1 ]; then
+    crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
+  fi
+  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
+    crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224, and shrinks `observation.images.gripper_cam` with antialiasing (src/models/split_camera.py).'
+  fi
+  if [ -n "$STATE_NOISE_DEG" ]; then
+    crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."
+  fi
+  dataset_repo="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
+  # The dataset is taken to be one of this repository's, whose frames show
+  # the tile faces credited below. The credit goes by that rather than by the
+  # repo's name, which a copied dataset does not have: CC BY-SA needs it on
+  # every card for those frames, and one too many costs nothing.
+  data_note="The training frames show mahjong tile faces adapted from
+  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
+  by Cangjie6, licensed under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  No endorsement by the source author is implied."
+  cat > "$card" <<EOF
+  ---
+  library_name: lerobot
+  license: gemma
+  pipeline_tag: robotics
+  base_model: ${BASE_REPO}
+  ${dataset_repo:+datasets: [${dataset_repo}]}
+  tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
+  ---
+
+  # pi0.5 fine-tuned on ${DATASET}
+
+  Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
+  (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
+  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
+  in float32, the vision encoder frozen unless those arguments unfreeze it.
+  ${crop_note}
+  \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
+  saved one.
+
+  ${data_note}
+
+  pi0.5 builds on PaliGemma: Gemma is provided under and subject to the
+  [Gemma Terms of Use](https://ai.google.dev/gemma/terms), which include the
+  [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
+  The weights here are modified from the base model's by fine-tuning.
+  EOF
+
+  push() {  # push <local dir or card> <revision> <message>
+    uv run --no-dev python - "$HUB_REPO" "$1" "$2" "$3" <<'PY'
+  import os
+  import sys
+  from pathlib import Path
+
+  from huggingface_hub import HfApi
+
+  repo, src, revision, message = sys.argv[1:]
+  notice = (
+      b"Gemma is provided under and subject to the Gemma Terms of Use found at "
+      b"ai.google.dev/gemma/terms\n"
+  )
+  api = HfApi()
+  api.create_repo(repo, private=os.environ["HUB_PRIVATE"] == "1", exist_ok=True)
+  if revision != "main":
+      api.create_branch(repo, branch=revision, exist_ok=True)
+  if Path(src).is_dir():
+      api.upload_folder(
+          repo_id=repo, folder_path=src, revision=revision, commit_message=message
+      )
+  else:
+      api.upload_file(
+          path_or_fileobj=src, path_in_repo="README.md", repo_id=repo,
+          revision=revision, commit_message=message,
+      )
+  api.upload_file(
+      path_or_fileobj=notice, path_in_repo="NOTICE", repo_id=repo,
+      revision=revision, commit_message="Add the Gemma notice",
+  )
+  PY
+  }
+  # Pushes each checkpoint lerobot has finished saving: checkpoints/last
+  # moves to a step only once its directory is complete.
+  push_ckpts() {
+    [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ] || return 0
+    local last
+    last=$(basename "$(readlink -f "$ckpts/last")")
+    for dir in "$ckpts"/[0-9]*; do
+      local step
+      step=$(basename "$dir")
+      [ "$step" -le "$last" ] && [ ! -e "$dir/.pushed" ] || continue
+      push "$dir/pretrained_model" "step-$step" "$JOB_NAME step $step" \
+        && touch "$dir/.pushed"
+    done
+  }
+
+  if [ -n "$HUB_REPO" ] && [ "$HUB_CARD" = 1 ]; then
+    push "$card" main "Card for $JOB_NAME" || exit 1
+  fi
+
+  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
+  scripts/train_lerobot.sh "$POLICY" \
+    --wandb.enable=true \
+    --wandb.disable_artifact=true \
+    --num_workers=8 \
+    $TRAIN_ARGS &
+  train_pid=$!
+  while kill -0 "$train_pid" 2>/dev/null; do
+    push_ckpts
+    sleep 120
+  done
+  wait "$train_pid"
+  train_rc=$?
+  push_ckpts
+  if [ -n "$HUB_REPO" ] && [ "$HUB_UPLOAD_CKPTS" = 1 ] && [ -L "$ckpts/last" ]; then
+    last=$(readlink -f "$ckpts/last")
+    push "$last/pretrained_model" main "$JOB_NAME step $(basename "$last")" \
+      || train_rc=1
+  fi
+  exit $train_rc

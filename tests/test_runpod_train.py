@@ -12,7 +12,7 @@ ROOT = Path(__file__).parents[1]
 @pytest.fixture(scope="module")
 def runpod():
     spec = importlib.util.spec_from_file_location(
-        "runpod_train", ROOT / "runpod/runpod_train.py"
+        "runpod_train", ROOT / "cloud/runpod/runpod_train.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -43,6 +43,23 @@ def test_prepare_moves_work_onto_the_volume(runpod, tmp_path):
     for d in ("sky_workdir", "datasets", "pi05_base", ".cache"):
         assert (home / d).is_symlink() and (home / d).resolve() == (ws / d).resolve()
     assert (ws / ".cache/uv/x").read_text() == "kept"
+
+
+def test_prepare_keeps_what_it_could_not_copy(runpod, tmp_path):
+    home, ws = tmp_path / "home", tmp_path / "ws"
+    (home / ".cache").mkdir(parents=True)
+    (home / ".cache/x").write_text("kept")
+    (ws / ".cache").mkdir(parents=True)
+    (ws / ".cache").chmod(0o555)
+    try:
+        r = subprocess.run(
+            ["bash", "-s"], input=runpod.PREPARE, text=True, check=False,
+            env={**os.environ, "HOME": str(home), "WORKSPACE": str(ws)}, capture_output=True,
+        )  # fmt: skip
+    finally:
+        (ws / ".cache").chmod(0o755)
+    assert r.returncode != 0
+    assert (home / ".cache/x").read_text() == "kept"
 
 
 def test_ssh_address_and_watchdog(runpod):

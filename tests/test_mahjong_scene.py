@@ -18,25 +18,26 @@ from isaaclab.utils.math import matrix_from_quat, quat_from_euler_xyz
 from isaaclab_tasks.utils.hydra import resolve_presets
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.assets import SO101_JOINTS
-from env.mahjong.layout import read_layout, read_reach
-from env.mahjong.scene_cfg import (
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.runtime import presets
+from mahjong_lab.scripted.kinematics import (
+    DEVICE,
+    FLOAT_TOLERANCE,
+    IK_TOLERANCE,
+    ArmKinematics,
+)
+from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.scene_cfg import (
     PHYSICS_HZ,
     MahjongSceneCfg,
     PhysicsCfg,
     tile_names,
     tiles_cfg,
 )
-from env.mahjong.scripted.kinematics import (
-    DEVICE,
-    FLOAT_TOLERANCE,
-    IK_TOLERANCE,
-    ArmKinematics,
-)
-from env.mahjong.tasks.reach.sampling import Sampler, episode_rng
-from env.mahjong.tasks.reach.spec import MAX_TILES, ReachSpec
-from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tools.runtime import presets
+from mahjong_lab.tasks.common.spec import MAX_TILES
+from mahjong_lab.tasks.common.success import face_corners
+from mahjong_lab.tasks.reach.spec import ReachSpec
 
 NUM_ENVS = 2
 SECONDS = 2
@@ -110,7 +111,7 @@ def drive_arm(settled: Settled, q: np.ndarray, steps: int = 3) -> None:
     ids = [robot.joint_names.index(j) for j in SO101_JOINTS]
     target = torch.tensor(q, dtype=torch.float32, device=settled.scene.device)
     robot.write_joint_position_to_sim_index(position=target, joint_ids=ids)
-    robot.set_joint_position_target_index(target=target, joint_ids=ids)
+    robot.actuators.target_command.set_position_index(value=target, joint_ids=ids)
     for _ in range(steps):
         settled.scene.write_data_to_sim()
         settled.sim.step(render=True)

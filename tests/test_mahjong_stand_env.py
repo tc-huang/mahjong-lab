@@ -9,12 +9,13 @@ pytest.importorskip("isaaclab_newton")
 import numpy as np
 import torch
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.instruction import instruction
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.runtime import task_cfg
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.runtime import task_cfg
+from mahjong_lab.tasks.common.mdp.events import episode_term
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.stand.instruction import instruction
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
 
 TASK = "Mahjong-Stand7TwosFaces-SO101-v1"
 NUM_ENVS = 2
@@ -55,7 +56,7 @@ def hold(env):
 
 def target_pose(env, env_index: int):
     tiles = env.scene["tiles"]
-    body = int(env.event_manager.get_term_cfg("lay_out").func.on_pad[env_index, 0])
+    body = int(episode_term(env).on_pad[env_index, 0])
     pose = torch.cat(
         [tiles.data.body_link_pos_w.torch, tiles.data.body_link_quat_w.torch], dim=-1
     )[env_index, body].clone()
@@ -96,7 +97,7 @@ def standing_quat() -> list[float]:
 def test_reset_lays_out_the_stand_tasks_episode(stand):
     env, _, extras = stand
     tiles = env.scene["tiles"]
-    on_pad = env.event_manager.get_term_cfg("lay_out").func.on_pad
+    on_pad = episode_term(env).on_pad
     pos = (tiles.data.body_link_pos_w.torch - env.scene.env_origins[:, None]).cpu()
 
     for e in range(NUM_ENVS):
@@ -156,7 +157,7 @@ def test_nudging_a_decoy_fails_only_its_environment(stand):
     env, _, _ = stand
     env.reset()
     tiles = env.scene["tiles"]
-    body = int(env.event_manager.get_term_cfg("lay_out").func.on_pad[0, -1])
+    body = int(episode_term(env).on_pad[0, -1])
     pose = torch.cat(
         [tiles.data.body_link_pos_w.torch, tiles.data.body_link_quat_w.torch], dim=-1
     )[0, body].clone()

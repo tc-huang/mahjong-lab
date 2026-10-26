@@ -7,9 +7,9 @@ import pytest
 
 pytest.importorskip("newton")
 
-from env.mahjong.layout import read_layout
-from env.mahjong.scripted.rack_policy import SLIDE_IN, SLIDE_PRESS, groove
-from env.mahjong.tools.check_rack import EPISODES, STILL_STEPS, plan
+from mahjong_lab.layout import read_layout
+from mahjong_lab.scripted.rack_policy import SLIDE_IN, SLIDE_PRESS, groove
+from mahjong_lab.tools.check_rack import EPISODES, STILL_STEPS, plan
 
 
 @pytest.mark.parametrize("mode", ["plain", "detour", "vary"])

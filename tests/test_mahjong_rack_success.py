@@ -6,11 +6,11 @@ import pytest
 import torch
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_layout, read_rack, read_stand
-from env.mahjong.tasks.rack.spec import RackSpec
-from env.mahjong.tasks.rack.success import RackSite, judge, seat, seated
-from env.mahjong.tasks.reach.success import face_corners
-from env.mahjong.tasks.stand.success import Spot, inside
+from mahjong_lab.layout import read_layout, read_rack, read_stand
+from mahjong_lab.tasks.common.success import face_corners
+from mahjong_lab.tasks.rack.spec import RackSpec
+from mahjong_lab.tasks.rack.success import RackSite, judge, seat, seated
+from mahjong_lab.tasks.stand.success import Spot, inside
 
 SPEC = RackSpec(num_tiles=2, start_standing=True)
 LAYOUT = read_layout()

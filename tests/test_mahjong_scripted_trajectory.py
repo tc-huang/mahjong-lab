@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from env.mahjong.scripted.trajectory import (
+from mahjong_lab.scripted.trajectory import (
     MIN_JERK_PEAK,
     held_direction,
     min_jerk,

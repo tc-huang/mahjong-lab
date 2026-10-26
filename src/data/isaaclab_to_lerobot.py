@@ -1,11 +1,9 @@
-"""Convert HDF5 files of Isaac Lab's recorders into a LeRobot dataset, with
-sim_to_lerobot.py's features and units: those of env.mahjong.tools.record,
-laid out as env.mahjong.recording says, and of
-env.lightbox.isaaclab.scripted --hdf5_file.
+"""Convert HDF5 files of Isaac Lab's recorders, those mahjong_lab.tools.record
+writes and mahjong_lab.recording lays out, into a LeRobot dataset with
+lerobot_format's features and units.
 
 A file holds every control step; the dataset takes those at its env_args'
-fps while each environment's policy acted (policy_active), as the npz
-episodes of --dataset_dir do. The action is the policy's intended action
+fps while each environment's policy acted (policy_active). The action is the policy's intended action
 where the file has it (intended_actions), else the one taken. The task is the
 file's, or in a reach file the instruction naming the episode's target. An existing
 dataset at --root is appended to, so batches can be added as they are
@@ -27,7 +25,10 @@ import numpy as np
 import pandas as pd
 from lerobot.datasets import LeRobotDataset
 
-from data.sim_to_lerobot import ROBOT_TYPE, ROOT, lerobot_features, to_lerobot_units
+from data.lerobot_format import ROBOT_TYPE, lerobot_features, to_lerobot_units
+
+ROOT = Path(__file__).resolve().parents[2]
+"""The project's root, mahjong/; datasets go in its dataset/ by default."""
 
 
 def frame_steps(demo: h5py.Group, stride: int, skip: int = 0) -> np.ndarray:

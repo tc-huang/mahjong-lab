@@ -12,21 +12,21 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from env.mahjong.layout import read_grasp, read_layout, read_reach, read_stand
-from env.mahjong.scripted.grasp import GRIPPER_CLOSED
-from env.mahjong.scripted.reach_policy import policy_rng
-from env.mahjong.scripted.stand_policy import (
+from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.scripted.grasp import GRIPPER_CLOSED
+from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.stand_policy import (
     GRIPPER_RELEASE,
     REST,
     STAND_TILT,
     StandPolicy,
     State,
 )
-from env.mahjong.scripted.tray_policy import Moves
-from env.mahjong.tasks.reach.sampling import episode_rng
-from env.mahjong.tasks.stand.sampling import sampler
-from env.mahjong.tasks.stand.spec import stand_spec
-from env.mahjong.tools.check_stand_tile import simulate
+from mahjong_lab.scripted.tray_policy import Moves
+from mahjong_lab.tasks.common.sampling import episode_rng
+from mahjong_lab.tasks.stand.sampling import sampler
+from mahjong_lab.tasks.stand.spec import stand_spec
+from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 8
 LAYOUT = read_layout()

@@ -1,0 +1,345 @@
+[
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": true,
+        "consumed_step": 56,
+        "intention_score": 1,
+        "progress_score": 0.5
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.5
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.5
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 1,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    },
+    {
+        "task": "select_mahjong",
+        "success": false,
+        "consumed_step": 200,
+        "intention_score": 0,
+        "progress_score": 0.0
+    }
+]
