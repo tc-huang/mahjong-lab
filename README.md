@@ -163,6 +163,26 @@ datasets' units, and an ended episode frozen until the batch resets
 the plugin refuses a server that describes other conventions, such as one
 from before them, which took radians.
 
+On this machine, the CPU image
+([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser))
+serves a task to a policy in the uv environment: without `--lerobot-eval`,
+`serve.py` waits for a `lerobot-eval` started on the host. MuJoCo-Warp and
+Newton's renderer differ from the PhysX and RTX every dataset so far was
+recorded on, so this checks a policy's plumbing, not its success rate; two
+environments take about 0.8 s a step.
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD":/workspace:ro \
+  -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
+  python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 2 \
+  --physics newton_mjwarp --device cpu --host 0.0.0.0 \
+  --eval-output-dir /workspace/outputs/eval/<run>
+# In another terminal, on the host
+PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.device=mps \
+  --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+  --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
+```
+
 Files:
 
 | File                                                                                 | Role                                                                                                                                 |
