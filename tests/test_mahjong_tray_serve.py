@@ -27,7 +27,9 @@ def served(physics, device, tmp_path_factory):
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.layout import read_layout
-    from mahjong_lab.scripted.tray_bridge import make_policy, place, replan
+    from mahjong_lab.scripted.bridge import coulomb
+    from mahjong_lab.scripted.tray_bridge import place, replan
+    from mahjong_lab.scripted.tray_policy import TrayPolicy
     from mahjong_lab.tools.serve import TrayVectorEnv
 
     log = tmp_path_factory.mktemp("serve") / "episodes.jsonl"
@@ -39,7 +41,7 @@ def served(physics, device, tmp_path_factory):
         )
         obs, _ = vector.reset()
         layout = read_layout()
-        policy = make_policy(env, layout)
+        policy = TrayPolicy(layout, env.num_envs, coulomb(env))
         replan(env, layout, policy, [0, 1])
         for _ in range(STEPS):
             place(env, layout, policy)

@@ -29,12 +29,6 @@ def coulomb(env: ManagerBasedRLEnv) -> bool:
     return isinstance(env.cfg.sim.physics, NewtonCfg)
 
 
-def make_policy(
-    env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
-) -> ReachPolicy:
-    return ReachPolicy(layout, env.num_envs, coulomb(env), perturb)
-
-
 def target_faces(
     env: ManagerBasedRLEnv, layout: Layout, env_ids: list[int]
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -100,7 +94,7 @@ class ReachExpert:
     ) -> None:
         self.env = env
         self.layout = layout
-        self.policy = make_policy(env, layout, perturb)
+        self.policy = ReachPolicy(layout, env.num_envs, coulomb(env), perturb)
 
     def reset(self, env_ids: list[int]) -> dict[int, Plan]:
         """Plan the episodes the environments env_ids have just begun, and
