@@ -13,7 +13,8 @@ pytest.importorskip("isaaclab_newton")
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import make_env, outcome
-from mahjong_lab.scripted.bridge import ReachExpert, episodes_ended, joint_positions
+from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
+from mahjong_lab.scripted.reach_bridge import ReachExpert
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
 NUM_TILES = 3

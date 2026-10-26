@@ -16,7 +16,8 @@ from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
 from mahjong_lab.recording import describe_files, recorder_cfg
 from mahjong_lab.runtime import reach_cfg
-from mahjong_lab.scripted.bridge import ReachExpert, episodes_ended
+from mahjong_lab.scripted.bridge import episodes_ended
+from mahjong_lab.scripted.reach_bridge import ReachExpert
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction

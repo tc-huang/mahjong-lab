@@ -65,12 +65,8 @@ def run(
     perturb: bool = False,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.bridge import (
-        ReachExpert,
-        clearances,
-        episodes_ended,
-        tip_errors,
-    )
+    from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.reach_bridge import ReachExpert, clearances, tip_errors
 
     layout = read_layout()
     env = make_env(

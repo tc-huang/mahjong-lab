@@ -436,7 +436,7 @@ class Expert[P](Protocol):
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
     """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.bridge import ReachExpert
+    from mahjong_lab.scripted.reach_bridge import ReachExpert
     from mahjong_lab.scripted.tray_bridge import TrayExpert
 
     layout = read_layout()
