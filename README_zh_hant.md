@@ -115,7 +115,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 任務照 LeRobot 的慣例提供，和 LeRobot 的 simulator server（[huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888)）提供模擬器的方式相同：觀測和控制的關節都用 SO-101 資料集的單位，已結束的回合凍結到整個 batch reset 為止（[`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)）。rollout 開始前，plugin 會拒絕宣告其他慣例的 server，例如這個慣例之前、用弧度的舊版 server。
 
-在這台電腦上，可以用 CPU 映像檔（[src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)）提供任務，給 uv 環境裡的 policy 評估：不加 `--lerobot-eval` 時，`serve.py` 會等待 host 上啟動的 `lerobot-eval` 連進來。MuJoCo-Warp 和 Newton 的 renderer 跟目前所有資料集錄製時用的 PhysX、RTX 不同，所以這只能檢查 policy 的整條管線，不能看成功率；兩個環境每步約 0.8 秒。加上 `--viz viser` 和 8080 port，就能在 http://localhost:8080 即時看手臂的動作，打光照 stage 的方式做（[src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)）；畫面要等 `lerobot-eval` 開始 step 才會出現。側邊欄另外有第 0 個環境的 task 指令和結束方式、幾個預設視角按鈕（含 `front_cam` 的視角），以及 policy 收到的 `front_cam`、`gripper_cam` 畫面（半尺寸、經 policy 的 processor 之前），目標牌用橘色外框和箭頭標出。這些只畫在 Viser 裡，不在 USD stage 上，任何相機都拍不到（[`viser_view.py`](src/mahjong_lab/viser_view.py)）。
+在這台電腦上，可以用 CPU 映像檔（[src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)）提供任務，給 uv 環境裡的 policy 評估：不加 `--lerobot-eval` 時，`serve.py` 會等待 host 上啟動的 `lerobot-eval` 連進來。MuJoCo-Warp 和 Newton 的 renderer 跟目前所有資料集錄製時用的 PhysX、RTX 不同，所以這只能檢查 policy 的整條管線，不能看成功率；兩個環境每步約 0.8 秒。加上 `--viz viser` 可以即時看（[即時看評估](#即時看評估)）。
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
@@ -129,11 +129,55 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
 
+### 即時看評估
+
+![評估時的 Viser：手臂停在用橘色外框標出的目標牌上方，側邊欄有 task、預設視角和 policy 的兩支相機畫面](assets/media/mahjong_viser_eval.webp)
+
+圖中是目前最好的托盤模型 [`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr) 的 `step-030000`（PhysX 上 57/84，[紀錄](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），在 CPU 映像檔上跑 Tray7TwosFaces 第一個評估回合的第 220 步左右：夾爪停在目標牌二萬上方。模型照紀錄裡的重現步驟下載；用 `HF_HUB_OFFLINE=1` 時，PaliGemma 的 tokenizer 要先在 Hub cache 裡。
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
+  -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
+  python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 1 \
+  --physics newton_mjwarp --device cpu --start-offset-deg 5 --settle-steps 10 \
+  --host 0.0.0.0 --viz viser --eval-output-dir /workspace/outputs/eval/<run>
+# 在 host 的另一個終端機，然後打開 http://localhost:8080
+HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
+  --policy.path=outputs/hub/pi05_mahjong_v1_tray07_twos_vary_nodr/step-030000 \
+  --policy.device=mps --policy.dtype=bfloat16 --policy.compile_model=false \
+  --policy.n_action_steps=10 \
+  --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+  --eval.batch_size=1 --eval.n_episodes=1 --output_dir=outputs/eval/<run>_policy
+```
+
+畫面要等 `lerobot-eval` 開始 step 才會出現。3D 畫面是物理模擬的狀態，打光照 stage 的方式做（[src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)）；側邊欄另外顯示第 0 個環境的（[`viser_view.py`](src/mahjong_lab/viser_view.py)）：
+
+- **Task**：指令、目標牌的牌面和 batch，以及回合怎麼結束。
+- **Views**：預設視角：手臂左側（一開始的視角）、手臂後方、墊子上方、托盤，以及 `front_cam` 本身的位置。
+- **Policy cameras**：policy 收到的 `front_cam` 和 `gripper_cam` 畫面，半尺寸、經 policy 的 processor 之前，每秒最多 10 張。
+- 目標牌用橘色外框和上方的箭頭標出。
+
+這些都不在 USD stage 上，任何相機都拍不到，policy 的觀測不受影響。一個回合最多 600 步，在 M5 Max 上每秒約 1.75 步，大約 6 分鐘。這裡的結果不代表模型的表現：這個回合 time out，因為 MuJoCo-Warp 和 Newton 的 renderer 不是它訓練時用的。評估進行時不要按 **Reset Episode** 和 **Pause Simulation**：它們會直接作用在 `lerobot-eval` 正在跑的環境上。
+
+這張圖是評估進行時，用 `scripts/media/record_page.py` 從共用 server 網路的 container 以 headless Chromium 截的（[做法](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)）；`REC_CLICKS` 關掉 Chromium 的 software WebGL 提示：
+
+```sh
+REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
+  --network container:<serve container> -e REC_WIDTH -e REC_HEIGHT -e REC_CLICKS \
+  -v "$PWD/scripts/media:/scripts:ro" -v "$PWD/outputs/recordings:/out" \
+  mcr.microsoft.com/playwright/python:v1.58.0-noble bash -c '
+    pip install -q --target /tmp/pw --break-system-packages playwright==1.58.0
+    PYTHONPATH=/tmp/pw python3 /scripts/record_page.py http://localhost:8080 /out 15 1'
+```
+
+再把 `outputs/recordings/still.png` 縮成 1200 px 寬的 WebP。
+
 相關檔案：
 
 | 檔案                                                                                 | 用途                                                                                               |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | `src/mahjong_lab/tools/serve.py`                                                     | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
+| `src/mahjong_lab/viser_view.py`                                                      | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                   |
 | `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
 | `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
 | `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |

@@ -169,16 +169,8 @@ serves a task to a policy in the uv environment: without `--lerobot-eval`,
 `serve.py` waits for a `lerobot-eval` started on the host. MuJoCo-Warp and
 Newton's renderer differ from the PhysX and RTX every dataset so far was
 recorded on, so this checks a policy's plumbing, not its success rate; two
-environments take about 0.8 s a step. With `--viz viser` and port 8080,
-http://localhost:8080 shows the arm move live, lit as the stage is
-([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser));
-the view appears once `lerobot-eval` starts stepping. Its sidebar adds
-environment 0's task instruction and how its episode ended, preset views
-(front_cam's among them), and the `front_cam` and `gripper_cam` frames the
-policy gets, at half size and before its processors; the target tile is
-outlined in orange under an arrow. All of it is Viser's only, not on the
-USD stage, so no camera sees it
-([`viser_view.py`](src/mahjong_lab/viser_view.py)).
+environments take about 0.8 s a step. `--viz viser` shows the run live
+([Watching an evaluation live](#watching-an-evaluation-live)).
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
@@ -192,11 +184,78 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
 
+### Watching an evaluation live
+
+![Viser during an evaluation: the arm over the outlined target tile, with the task, preset views and the policy's two camera frames in the sidebar](assets/media/mahjong_viser_eval.webp)
+
+The best tray model so far,
+[`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr)
+at `step-030000` (57/84 on PhysX;
+[record, in Chinese](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)),
+on the first evaluation episode of Tray7TwosFaces in the CPU image, at
+about step 220: the jaws over the target, the Two Characters. Download the
+model as the record's reproduction does; the PaliGemma tokenizer must
+already be in the Hub cache for `HF_HUB_OFFLINE=1`.
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
+  -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
+  python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 1 \
+  --physics newton_mjwarp --device cpu --start-offset-deg 5 --settle-steps 10 \
+  --host 0.0.0.0 --viz viser --eval-output-dir /workspace/outputs/eval/<run>
+# In another terminal, on the host; then open http://localhost:8080
+HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
+  --policy.path=outputs/hub/pi05_mahjong_v1_tray07_twos_vary_nodr/step-030000 \
+  --policy.device=mps --policy.dtype=bfloat16 --policy.compile_model=false \
+  --policy.n_action_steps=10 \
+  --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+  --eval.batch_size=1 --eval.n_episodes=1 --output_dir=outputs/eval/<run>_policy
+```
+
+The view appears once `lerobot-eval` starts stepping. The 3D view is the
+physics, lit as the stage is
+([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser));
+the sidebar adds, for environment 0
+([`viser_view.py`](src/mahjong_lab/viser_view.py)):
+
+- **Task**: the instruction, the target's face and the batch, and how the
+  episode ended.
+- **Views**: preset cameras: the arm's left (the start), behind the arm, over
+  the pad, the tray, and `front_cam`'s own pose.
+- **Policy cameras**: the `front_cam` and `gripper_cam` frames the policy
+  gets, at half size and before its processors, up to 10 a second.
+- The target tile outlined in orange under an arrow.
+
+None of it is on the USD stage, so no camera sees it and the policy's
+observations are unchanged. The episode runs up to 600 steps at about 1.75
+steps a second on an M5 Max, so about 6 minutes. Its outcome here says
+nothing of the model: this one timed out, as MuJoCo-Warp and Newton's
+renderer are not what it was trained on. Leave **Reset Episode** and
+**Pause Simulation** alone during an evaluation: they act on the
+environment under `lerobot-eval`.
+
+The image is a headless Chromium screenshot taken while that ran, with
+`scripts/media/record_page.py` from a container in the server's network
+namespace ([recipe](../docker/isaaclab-newton-cpu/README.md#recording-the-gifs));
+`REC_CLICKS` closes Chromium's software-WebGL notice:
+
+```sh
+REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
+  --network container:<serve container> -e REC_WIDTH -e REC_HEIGHT -e REC_CLICKS \
+  -v "$PWD/scripts/media:/scripts:ro" -v "$PWD/outputs/recordings:/out" \
+  mcr.microsoft.com/playwright/python:v1.58.0-noble bash -c '
+    pip install -q --target /tmp/pw --break-system-packages playwright==1.58.0
+    PYTHONPATH=/tmp/pw python3 /scripts/record_page.py http://localhost:8080 /out 15 1'
+```
+
+It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
+
 Files:
 
 | File                                                                                 | Role                                                                                                                                 |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
+| `src/mahjong_lab/viser_view.py`                                                      | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                         |
 | `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
 | `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |
 | `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them         |
