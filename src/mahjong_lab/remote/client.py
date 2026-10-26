@@ -12,7 +12,7 @@ import time
 import gymnasium as gym
 import numpy as np
 from gymnasium.vector.utils import batch_space
-from websockets.exceptions import InvalidHandshake
+from websockets.exceptions import ConnectionClosed, InvalidHandshake
 from websockets.sync.client import ClientConnection, connect
 
 from mahjong_lab.remote import protocol
@@ -39,14 +39,16 @@ class RemoteEnvError(RuntimeError):
 
 def _connect(url: str, timeout: float, stack: contextlib.ExitStack) -> ClientConnection:
     """Connect to url, retrying until timeout seconds have passed, as the
-    server listens only once its simulator is up; stack closes it."""
+    server listens only once its simulator is up; stack closes it. Docker's
+    published port accepts a connection and closes it while nothing in the
+    container listens, so a handshake closed early is retried too."""
     deadline = time.monotonic() + timeout
     while True:
         try:
             return stack.enter_context(
                 connect(url, max_size=None, compression=None, open_timeout=10)
             )
-        except (OSError, InvalidHandshake, TimeoutError):
+        except (OSError, InvalidHandshake, ConnectionClosed, TimeoutError):
             if time.monotonic() > deadline:
                 raise
             time.sleep(2)

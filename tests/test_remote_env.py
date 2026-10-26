@@ -1,3 +1,4 @@
+import contextlib
 import socket
 import threading
 from typing import ClassVar
@@ -5,8 +6,9 @@ from typing import ClassVar
 import gymnasium as gym
 import numpy as np
 import pytest
+from websockets.exceptions import ConnectionClosedError
 
-from mahjong_lab.remote import protocol
+from mahjong_lab.remote import client, protocol
 from mahjong_lab.remote.client import RemoteEnvError, RemoteVectorEnv
 from mahjong_lab.remote.server import EnvServer
 
@@ -221,3 +223,21 @@ def test_report_leaves_out_the_time_between_episodes(remote, capsys, monkeypatch
     remote.step(np.zeros((NUM_ENVS, 2), np.float32))
     line = capsys.readouterr().out
     assert "caller 0 ms" in line
+
+
+def test_connect_retries_a_handshake_closed_early(monkeypatch):
+    """Docker's published port closes a connection while nothing in the
+    container listens yet."""
+    attempts = []
+
+    def connect(url, **kwargs):
+        attempts.append(url)
+        if len(attempts) == 1:
+            raise ConnectionClosedError(None, None)
+        return contextlib.nullcontext("connection")
+
+    monkeypatch.setattr(client, "connect", connect)
+    monkeypatch.setattr(client.time, "sleep", lambda seconds: None)
+    with contextlib.ExitStack() as stack:
+        assert client._connect("ws://server", 10.0, stack) == "connection"
+    assert attempts == ["ws://server", "ws://server"]
