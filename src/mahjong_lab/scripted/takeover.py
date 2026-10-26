@@ -21,8 +21,9 @@ import numpy as np
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.grasp import GRIPPER_CLOSED, PICK_HOVER, PLACE_HOVER, TILTS
+from mahjong_lab.scripted.moves import Moves
 from mahjong_lab.scripted.trajectory import held_direction
-from mahjong_lab.scripted.tray_policy import Moves, TrayPlan, TrayPolicy
+from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 
 RISE_SEED = 0
 """The IK's random starts for a rise that cannot keep its lean."""

@@ -51,6 +51,11 @@ GRIPPER_OPEN = 0.35
 GRIPPER_CLOSED = -0.17
 """v0's [rad]: just inside the joint's -10 degree limit, so the servo
 squeezes the tile at its force limit."""
+POCKET_RELEASE = 0.13
+"""v0's [rad]: how far the jaws open in the pocket. 0.10 left the tile, turned
+in the pocket's clearance, wedged between the fingertips, which carried it
+out; 0.12 and 0.14 both let go; past about 0.15 the moving jaw would reach
+the finger relief's back wall."""
 PICK_HOVER = 0.04
 """v0's: how far above where it is grasped the tile is lifted to, and the
 grasp approached from."""

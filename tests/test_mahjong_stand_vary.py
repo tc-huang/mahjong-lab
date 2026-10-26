@@ -21,6 +21,13 @@ from mahjong_lab.scripted.grasp import (
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
+from mahjong_lab.scripted.moves import (
+    APPROACH_SPEED,
+    APPROACH_SPEED_RANGE,
+    PICK_HOVER_RANGE,
+    PICK_PUSHES,
+    Moves,
+)
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import (
     GRIPPER_RELEASE,
@@ -31,13 +38,6 @@ from mahjong_lab.scripted.stand_policy import (
     VARY_SETTLE_S,
     StandPolicy,
     State,
-)
-from mahjong_lab.scripted.tray_policy import (
-    APPROACH_SPEED,
-    APPROACH_SPEED_RANGE,
-    PICK_HOVER_RANGE,
-    PICK_PUSHES,
-    Moves,
 )
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler

@@ -64,15 +64,7 @@ from mahjong_lab.scripted.grasp import (
     grasp,
 )
 from mahjong_lab.scripted.kinematics import ArmKinematics, top_down
-from mahjong_lab.scripted.stand_policy import (
-    REST,
-    StandPolicy,
-    State,
-    segment,
-    yaw_of,
-)
-from mahjong_lab.scripted.trajectory import min_jerk, steps_for
-from mahjong_lab.scripted.tray_policy import (
+from mahjong_lab.scripted.moves import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     CLOSE_S,
@@ -88,6 +80,14 @@ from mahjong_lab.scripted.tray_policy import (
     detour,
     hold,
 )
+from mahjong_lab.scripted.stand_policy import (
+    REST,
+    StandPolicy,
+    State,
+    segment,
+    yaw_of,
+)
+from mahjong_lab.scripted.trajectory import min_jerk, steps_for
 from mahjong_lab.tasks.reach.spec import CONTROL_HZ
 
 GRIP_DEPTH = 0.007

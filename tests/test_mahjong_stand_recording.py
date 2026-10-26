@@ -22,7 +22,7 @@ from mahjong_lab.scripted.grasp import (
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
-from mahjong_lab.scripted.tray_policy import (
+from mahjong_lab.scripted.moves import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,

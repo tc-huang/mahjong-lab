@@ -73,7 +73,7 @@ fast, missed, on Newton. The lay-down and the tip-up, which is precise,
 are not varied. A detouring policy approaches the first pick, on
 PICK_DETOUR_P of episodes, off its hover, drawn by PICK_PUSHES, and comes
 back through the hover in one move and on down, as the tray policy's
-(tray_policy.detour). The draws and the detours come from streams of
+(moves.detour). The draws and the detours come from streams of
 their own spawned from the episode's, as the tray policy's, so the
 episode's other draws are the same either way. Whether a pick off the pad
 holds the tile is judged against where the closed jaws hold it, pushed
@@ -100,6 +100,7 @@ from mahjong_lab.scripted.grasp import (
     GRIPPER_OPEN,
     PICK_HOVER,
     PLACE_HOVER,
+    POCKET_RELEASE,
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
     TILTS,
@@ -107,9 +108,7 @@ from mahjong_lab.scripted.grasp import (
     grasp,
 )
 from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics, top_down
-from mahjong_lab.scripted.planning import SPEED_FRACTION
-from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
-from mahjong_lab.scripted.tray_policy import (
+from mahjong_lab.scripted.moves import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
     CLOSE_S,
@@ -119,12 +118,13 @@ from mahjong_lab.scripted.tray_policy import (
     PICK_DETOUR_P,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
-    POCKET_RELEASE,
     Moves,
     detour,
     distinct,
     hold,
 )
+from mahjong_lab.scripted.planning import SPEED_FRACTION
+from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 GRASP_ALONG = 0.007
@@ -843,10 +843,10 @@ class StandPolicy:
         self, goal: np.ndarray, path: np.ndarray, held: np.ndarray, rotation: np.ndarray
     ) -> Moves:
         """Carry from goal to path's top, lower the tile along it, part the
-        jaws to the tray policy's POCKET_RELEASE and back out along the
-        fingers, which do not then drag the tile; straight up, the way it
-        came, where that line does not hold. A leaning hand rising straight
-        up flipped a tile over on Newton."""
+        jaws to POCKET_RELEASE, as the tray policy does in the pocket, and
+        back out along the fingers, which do not then drag the tile;
+        straight up, the way it came, where that line does not hold. A
+        leaning hand rising straight up flipped a tile over on Newton."""
         down = path.copy()
         parted = np.r_[down[-1, :-1], POCKET_RELEASE].astype(np.float32)
         origin, turned = self.kinematics.gripper_pose(parted[None])

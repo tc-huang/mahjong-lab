@@ -14,6 +14,7 @@ from scipy.spatial.transform import Rotation
 
 from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
 from mahjong_lab.scripted.grasp import GRIPPER_CLOSED
+from mahjong_lab.scripted.moves import Moves
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import (
     GRIPPER_RELEASE,
@@ -22,7 +23,6 @@ from mahjong_lab.scripted.stand_policy import (
     StandPolicy,
     State,
 )
-from mahjong_lab.scripted.tray_policy import Moves
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler
 from mahjong_lab.tasks.stand.spec import stand_spec
