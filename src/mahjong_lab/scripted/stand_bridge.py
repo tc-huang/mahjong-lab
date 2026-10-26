@@ -12,7 +12,6 @@ import torch
 from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.recording import stand_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import Pick, StandPolicy, State
@@ -49,6 +48,32 @@ def plan(
         rng = policy_rng(episode.seed, env_id, int(episode.episodes[env_id]) - 1)
         policy.start(env_id, rng, state(env, layout, env_id))
     return {env_id: policy.picks[env_id] for env_id in env_ids}
+
+
+def stand_plan_fields(picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
+    """What to record of picks, by environment, the stand policy's first
+    picks off the pad in episodes that have just started, as
+    StandExpert.reset returns them, each field one row per pick, in picks'
+    order, as tray_plan_fields names them: how far the fingers lean, how far
+    off the hover the approach goes, zeros for none, and the grasp, hover
+    and speed drawn. An episode stopped before its first pick was planned,
+    None, records zeros. picks must not be empty."""
+    rows = np.array(
+        [
+            [p.grasp_tilt, *p.detour, p.grasp_point[0], p.hover, p.speed]
+            if p is not None
+            else np.zeros(8)
+            for p in picks.values()
+        ]
+    )
+    plan = torch.tensor(rows, dtype=torch.float32)
+    return {
+        "grasp_tilt": plan[:, :1],
+        "pick_detour": plan[:, 1:5],
+        "grasp_x": plan[:, 5:6],
+        "hover": plan[:, 6:7],
+        "approach_speed": plan[:, 7:],
+    }
 
 
 class StandExpert:
@@ -97,5 +122,5 @@ class StandExpert:
 
     def plan_fields(self, picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of picks, as reset returns them,
-        field by field (recording.stand_plan_fields)."""
+        field by field (stand_plan_fields)."""
         return stand_plan_fields(picks)

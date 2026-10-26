@@ -13,7 +13,6 @@ import torch
 from isaaclab.utils.math import matrix_from_quat, quat_apply
 
 from mahjong_lab.layout import Layout
-from mahjong_lab.recording import reach_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy
@@ -66,6 +65,16 @@ def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
     return lowest - faces
 
 
+def reach_plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
+    """What to record of plans, by environment, those of episodes that have
+    just started, as ReachExpert.reset returns them: each field one row per plan,
+    in plans' order. plans must not be empty."""
+    heights = torch.tensor(
+        [[p.waypoint_height, p.hover_height] for p in plans.values()]
+    )
+    return {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]}
+
+
 class ReachExpert:
     """The reach task's scripted policy bound to env: what reads env for
     it and gives its goals to env."""
@@ -111,5 +120,5 @@ class ReachExpert:
 
     def plan_fields(self, plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of plans, as reset returns them,
-        field by field (recording.reach_plan_fields)."""
+        field by field (reach_plan_fields)."""
         return reach_plan_fields(plans)

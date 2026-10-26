@@ -20,8 +20,10 @@ plan/cam_turn (3,) [rad], how far front_cam stood off the scene's pose
 (tasks.tray.mdp.move_front_cam), zeros where it stays, and plan/tray_shift
 (3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's;
 a stand episode's plan/ has the first pick's of these, grasp_tilt,
-pick_detour, grasp_x, hover and approach_speed. Its success attribute is the task's success termination. Successful
-episodes go to the file, the others beside it, to <name>_failed.hdf5.
+pick_detour, grasp_x, hover and approach_speed. Each task's bridge in
+scripted makes its plan/ fields, its expert's plan_fields. Its success
+attribute is the task's success termination. Successful episodes go to
+the file, the others beside it, to <name>_failed.hdf5.
 """
 
 from __future__ import annotations
@@ -29,7 +31,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import numpy as np
 import torch
 from isaaclab.envs.mdp.recorders.recorders_cfg import (
     InitialStateRecorderCfg,
@@ -49,11 +50,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from isaaclab.envs import ManagerBasedRLEnv
-
-    from mahjong_lab.scripted.rack_policy import RackDraws
-    from mahjong_lab.scripted.reach_policy import Plan
-    from mahjong_lab.scripted.stand_policy import Pick
-    from mahjong_lab.scripted.tray_bridge import PlannedPick
 
 
 class ObservationsRecorder(RecorderTerm):
@@ -147,132 +143,3 @@ def describe_files(
     """Have env's recorders write file_args into their files."""
     args = file_args(env, physics, perturb, instruct, extra)
     env.cfg.get_ep_meta = lambda: args
-
-
-def reach_plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
-    """What to record of plans, by environment, those of episodes that have
-    just started, as ReachExpert.reset returns them: each field one row per plan,
-    in plans' order. plans must not be empty."""
-    heights = torch.tensor(
-        [[p.waypoint_height, p.hover_height] for p in plans.values()]
-    )
-    return {"waypoint_height": heights[:, :1], "hover_height": heights[:, 1:]}
-
-
-def tray_plan_fields(
-    env: ManagerBasedRLEnv, picks: dict[int, PlannedPick]
-) -> dict[str, torch.Tensor]:
-    """What to record of picks, by environment, those of episodes that have
-    just started, as TrayExpert.reset returns them, each field one row per
-    pick, in picks' order: how far the tray policy leans the fingers to
-    grasp, how far off the hover the approach goes, zeros for none, the
-    grasp, hover and speed it drew, and where the arm's base, front_cam and
-    the tray stand, front_cam's as env drew it. picks must not be empty."""
-    env_ids = list(picks)
-    plans = [pick.plan for pick in picks.values()]
-    tilts = torch.tensor([[p.grasp_tilt] for p in plans])
-    detours = torch.tensor(
-        np.array([p.detours.get("pick", np.zeros(4)) for p in plans]),
-        dtype=torch.float32,
-    )
-    drawn = torch.tensor(
-        [[p.grasp_point[0], p.hover, p.approach_speed] for p in plans],
-        dtype=torch.float32,
-    )
-    shifts = torch.tensor(
-        np.array([pick.arm_shift for pick in picks.values()]), dtype=torch.float32
-    )
-    yaws = torch.tensor(
-        [[np.arctan2(p.arm_turn[1, 0], p.arm_turn[0, 0])] for p in picks.values()],
-        dtype=torch.float32,
-    )
-    cam_shift, cam_turn = front_cam_draws(env, env_ids)
-    tray_shifts = torch.tensor(
-        np.array([pick.tray_shift for pick in picks.values()]), dtype=torch.float32
-    )
-    tray_yaws = torch.tensor(
-        [[pick.tray_yaw] for pick in picks.values()], dtype=torch.float32
-    )
-    return {
-        "grasp_tilt": tilts,
-        "pick_detour": detours,
-        "grasp_x": drawn[:, :1],
-        "hover": drawn[:, 1:2],
-        "approach_speed": drawn[:, 2:],
-        "arm_shift": shifts,
-        "arm_yaw": yaws,
-        "cam_shift": cam_shift,
-        "cam_turn": cam_turn,
-        "tray_shift": tray_shifts,
-        "tray_yaw": tray_yaws,
-    }
-
-
-def stand_plan_fields(picks: dict[int, Pick | None]) -> dict[str, torch.Tensor]:
-    """What to record of picks, by environment, the stand policy's first
-    picks off the pad in episodes that have just started, as
-    StandExpert.reset returns them, each field one row per pick, in picks'
-    order, as tray_plan_fields names them: how far the fingers lean, how far
-    off the hover the approach goes, zeros for none, and the grasp, hover
-    and speed drawn. An episode stopped before its first pick was planned,
-    None, records zeros. picks must not be empty."""
-    rows = np.array(
-        [
-            [p.grasp_tilt, *p.detour, p.grasp_point[0], p.hover, p.speed]
-            if p is not None
-            else np.zeros(8)
-            for p in picks.values()
-        ]
-    )
-    plan = torch.tensor(rows, dtype=torch.float32)
-    return {
-        "grasp_tilt": plan[:, :1],
-        "pick_detour": plan[:, 1:5],
-        "grasp_x": plan[:, 5:6],
-        "hover": plan[:, 6:7],
-        "approach_speed": plan[:, 7:],
-    }
-
-
-def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
-    """What to record of draws, by environment, how the rack policy's pick
-    of the standing tile goes in Rack episodes that have just started, as
-    RackExpert.reset returns them, each field one row per draw, in draws'
-    order, as stand_plan_fields names a pick's: how far off the hover the
-    approach goes, zeros for none, and the fixed jaw's gap, hover and speed
-    drawn. A StandRack episode plans its rack pick only once the tile
-    stands, mid-episode, so it records the stand's first pick instead
-    (stand_plan_fields). draws must not be empty."""
-    rows = np.array(
-        [
-            [
-                *(np.zeros(4) if d.pick_detour is None else d.pick_detour),
-                d.fixed_jaw_gap,
-                d.hover,
-                d.approach_speed,
-            ]
-            for d in draws.values()
-        ]
-    )
-    plan = torch.tensor(rows, dtype=torch.float32)
-    return {
-        "pick_detour": plan[:, :4],
-        "fixed_jaw_gap": plan[:, 4:5],
-        "hover": plan[:, 5:6],
-        "approach_speed": plan[:, 6:],
-    }
-
-
-def front_cam_draws(
-    env: ManagerBasedRLEnv, env_ids: list[int]
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """How far env_ids' front_cam stands off the scene's pose, shift (n, 3)
-    [m] and turn (n, 3) [rad], as tasks.tray.mdp.move_front_cam drew them;
-    zeros if it does not move."""
-    manager = env.event_manager
-    if "move_front_cam" not in manager.active_terms.get("reset", []):
-        zeros = torch.zeros(len(env_ids), 3)
-        return zeros, zeros.clone()
-    # A class term's cfg holds the term itself once the manager made it.
-    term = manager.get_term_cfg("move_front_cam").func
-    return term.shift[env_ids].cpu(), term.turn[env_ids].cpu()

@@ -122,9 +122,13 @@ def run(
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.recording import front_cam_draws
     from mahjong_lab.scripted.bridge import episodes_ended
-    from mahjong_lab.scripted.tray_bridge import TrayExpert, in_hand, targets
+    from mahjong_lab.scripted.tray_bridge import (
+        TrayExpert,
+        front_cam_draws,
+        in_hand,
+        targets,
+    )
 
     layout = read_layout()
     cfg = task_cfg(
