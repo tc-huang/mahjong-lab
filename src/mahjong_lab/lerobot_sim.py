@@ -79,7 +79,9 @@ class LeRobotSimEnv:
         self.num_envs = env.num_envs
         self.metadata = env.metadata
         self.single_observation_space = env.single_observation_space
-        self.gripper_range = env.joint_range[GRIPPER]
+        # In float64, as the datasets were converted from a recording's JSON:
+        # float32 bounds round the gripper one ulp otherwise.
+        self.gripper_range = env.joint_range[GRIPPER].astype(np.float64)
         low, high = env.joint_range.T
         self.single_action_space = spaces.Box(
             to_lerobot_units(low, self.gripper_range),

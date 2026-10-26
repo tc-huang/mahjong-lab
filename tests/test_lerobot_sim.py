@@ -13,7 +13,9 @@ from mahjong_lab.lerobot_sim import (
 )
 
 JOINT_RANGE = np.array([[-2.0, 2.0]] * 5 + [[-0.2, 1.8]], np.float32)
-GRIPPER_RANGE = JOINT_RANGE[5]
+DATASET_GRIPPER_RANGE = JOINT_RANGE[5].astype(np.float64)
+"""The gripper's range as the datasets were converted with it, read from a
+recording's JSON."""
 
 
 class IsaacLikeTask:
@@ -85,25 +87,23 @@ def served(task) -> LeRobotSimEnv:
     return LeRobotSimEnv(task)
 
 
-def test_observes_the_joints_in_lerobot_units(served):
-    observation, _ = served.reset()
-    radians = np.full((2, 6), 0.0, np.float32)
-    np.testing.assert_allclose(
-        observation["agent_pos"], to_lerobot_units(radians, GRIPPER_RANGE)
-    )
+# Bit for bit: float32 bounds round the gripper otherwise, and a rollout's
+# policy and contacts grow one ulp into another episode.
+def test_observes_the_joints_as_the_datasets_hold_them(served):
+    served.reset()
     observation, *_ = served.step(np.zeros((2, 6), np.float32))
     radians = np.full((2, 6), 0.1, np.float32)
-    np.testing.assert_allclose(
-        observation["agent_pos"], to_lerobot_units(radians, GRIPPER_RANGE), rtol=1e-6
+    np.testing.assert_array_equal(
+        observation["agent_pos"], to_lerobot_units(radians, DATASET_GRIPPER_RANGE)
     )
 
 
-def test_acts_in_lerobot_units(served, task):
+def test_acts_as_the_datasets_hold_actions(served, task):
     served.reset()
-    action = np.array([[10.0, -20.0, 30.0, 0.0, 45.0, 50.0]] * 2, np.float32)
+    action = np.array([[10.0, -20.0, 30.0, 0.0, 45.0, 12.3456]] * 2, np.float32)
     served.step(action)
-    np.testing.assert_allclose(
-        task.actions[0], from_lerobot_units(action, GRIPPER_RANGE)
+    np.testing.assert_array_equal(
+        task.actions[0], from_lerobot_units(action, DATASET_GRIPPER_RANGE)
     )
 
 
