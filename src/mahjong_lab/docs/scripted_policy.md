@@ -6,9 +6,9 @@ The scripted policy generates the demonstration data. It reads the env's
 state directly (the target tile's pose) rather than images, and plans on the
 arm's own Newton and MuJoCo model, so it does not depend on which physics
 engine the scene uses. It lives in `scripted/`: `reach_policy.py` plans each
-episode, `feedforward.py` compensates for the servos' sag, and `bridge.py`
-reads the env's state and replans at the start of each episode. All 136
-episodes over 17 values of N succeed on Newton and PhysX; see
+episode, `feedforward.py` compensates for the servos' sag, and
+`reach_bridge.py` reads the env's state and replans at the start of each
+episode. All 136 episodes over 17 values of N succeed on Newton and PhysX; see
 [Acceptance results](implementation.md#acceptance-results). How to run it is under
 [Tools](../README.md#tools).
 

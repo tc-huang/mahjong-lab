@@ -16,26 +16,13 @@ from isaaclab.utils.math import matrix_from_quat
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import tray_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.tray.pose import tray_poses
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
-
-
-def make_policy(
-    env: ManagerBasedRLEnv,
-    layout: Layout,
-    perturb: bool = False,
-    detour: bool = False,
-    vary: bool = False,
-    start_still_steps: int = 0,
-) -> TrayPolicy:
-    return TrayPolicy(
-        layout, env.num_envs, coulomb(env), perturb, detour, vary, start_still_steps
-    )
 
 
 def arm_frames(
@@ -203,7 +190,9 @@ class TrayExpert:
     ) -> None:
         self.env = env
         self.layout = layout
-        self.policy = make_policy(env, layout, perturb, detour, vary, start_still_steps)
+        self.policy = TrayPolicy(
+            layout, env.num_envs, coulomb(env), perturb, detour, vary, start_still_steps
+        )
 
     def reset(self, env_ids: list[int]) -> dict[int, PlannedPick]:
         """Plan the picks of the episodes the environments env_ids have just

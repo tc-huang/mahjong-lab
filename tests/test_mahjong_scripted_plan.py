@@ -11,7 +11,8 @@ pytest.importorskip("newton")
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_layout, read_reach
 from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
-from mahjong_lab.scripted.reach_policy import SPEED_FRACTION, ReachPolicy, policy_rng
+from mahjong_lab.scripted.planning import SPEED_FRACTION, policy_rng
+from mahjong_lab.scripted.reach_policy import ReachPolicy
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.spec import ReachSpec
 

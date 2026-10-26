@@ -42,7 +42,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
 
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import (
@@ -172,7 +171,7 @@ def run(
 
     from mahjong_lab.assets import SO101_JOINTS
     from mahjong_lab.scripted.bridge import episodes_ended
-    from mahjong_lab.scripted.stand_bridge import make_policy, plan, state
+    from mahjong_lab.scripted.stand_bridge import StandExpert
 
     layout = read_layout()
     spec = stand_spec(num_tiles, faces)
@@ -192,7 +191,8 @@ def run(
     result = Result()
     start = time.time()
     try:
-        policy = make_policy(env, layout, detour, vary, start_still_steps)
+        expert = StandExpert(env, layout, detour, vary, start_still_steps)
+        policy = expert.policy
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
         steps = np.zeros(envs, dtype=int)
@@ -209,11 +209,10 @@ def run(
         env.reset()
         started_env_ids = list(range(envs))
         while left.any():
-            plan(env, layout, policy, started_env_ids)
-            goals = policy.select_action(lambda e: state(env, layout, e))
-            _, _, terminated, truncated, _ = env.step(
-                torch.tensor(goals, dtype=torch.float32, device=env.device)
-            )
+            expert.reset(started_env_ids)
+            action = expert.select_action()
+            _, _, terminated, truncated, _ = env.step(action)
+            goals = action.cpu().numpy()
             solver.update()
             steps += 1
             for e in range(envs):

@@ -468,6 +468,7 @@ def describe_chunk_files(
     options among it, and the seed env's episodes draw from."""
     from mahjong_lab.recording import describe_files
     from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
+    from mahjong_lab.tasks.reach.instruction import instruction as reach_instruction
     from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
@@ -488,7 +489,7 @@ def describe_chunk_files(
             stand_file_args(num_tiles, options),
         )
     else:
-        describe_files(env, physics, options.perturb)
+        describe_files(env, physics, options.perturb, reach_instruction)
 
 
 class Expert[P](Protocol):
@@ -508,8 +509,8 @@ class Expert[P](Protocol):
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
     """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.bridge import ReachExpert
     from mahjong_lab.scripted.rack_bridge import RackExpert
+    from mahjong_lab.scripted.reach_bridge import ReachExpert
     from mahjong_lab.scripted.stand_bridge import StandExpert
     from mahjong_lab.scripted.tray_bridge import TrayExpert
 

@@ -14,33 +14,13 @@ from isaaclab.utils.math import matrix_from_quat
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import stand_plan_fields
 from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import Pick, StandPolicy, State
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.stand.spec import stand_spec
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
-
-
-def make_policy(
-    env: ManagerBasedRLEnv,
-    layout: Layout,
-    detour: bool = False,
-    vary: bool = False,
-    start_still_steps: int = 0,
-) -> StandPolicy:
-    spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
-    return StandPolicy(
-        layout,
-        spec.spot_from_pan_m,
-        env.num_envs,
-        coulomb(env),
-        detour,
-        vary,
-        start_still_steps,
-        either_end_up=spec.either_end_up,
-    )
 
 
 def state(env: ManagerBasedRLEnv, layout: Layout, env_index: int) -> State:
@@ -85,7 +65,17 @@ class StandExpert:
     ) -> None:
         self.env = env
         self.layout = layout
-        self.policy = make_policy(env, layout, detour, vary, start_still_steps)
+        spec = stand_spec(env.cfg.num_tiles, env.cfg.faces)
+        self.policy = StandPolicy(
+            layout,
+            spec.spot_from_pan_m,
+            env.num_envs,
+            coulomb(env),
+            detour,
+            vary,
+            start_still_steps,
+            either_end_up=spec.either_end_up,
+        )
 
     def reset(self, env_ids: list[int]) -> dict[int, Pick | None]:
         """Plan the episodes the environments env_ids have just begun;

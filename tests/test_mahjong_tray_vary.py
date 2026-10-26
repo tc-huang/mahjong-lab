@@ -20,7 +20,7 @@ from mahjong_lab.scripted.grasp import (
     TILE_OFF_FIXED_JAW_RANGE,
 )
 from mahjong_lab.scripted.kinematics import IK_TOLERANCE
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.takeover import TakeoverPolicy
 from mahjong_lab.scripted.trajectory import min_jerk
 from mahjong_lab.scripted.tray_policy import (

@@ -34,7 +34,7 @@ from mahjong_lab.layout import Layout, read_grasp
 from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.grasp import GRIPPER_CLOSED, GRIPPER_OPEN
 from mahjong_lab.scripted.kinematics import ArmKinematics
-from mahjong_lab.scripted.reach_policy import SPEED_FRACTION
+from mahjong_lab.scripted.planning import SPEED_FRACTION
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 

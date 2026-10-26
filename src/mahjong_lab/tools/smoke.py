@@ -29,7 +29,7 @@ from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import (
     PHYSICS,
     SolverUse,
-    make_env,
+    make_reach_env,
     outcome,
     session,
 )
@@ -72,7 +72,7 @@ def shift(env: "ManagerBasedRLEnv") -> torch.Tensor:
 
 
 def run(num_tiles: int, num_envs: int, seed: int, physics: str, device: str) -> Result:
-    env = make_env(
+    env = make_reach_env(
         num_tiles,
         num_envs=num_envs,
         physics=physics,

@@ -38,11 +38,13 @@ assets/scenes/mahjong/                 # generated, do not edit by hand
   reach.json                           # the radius the jaw tip reaches, measured by check_reach.py
   grasp.json                           # where a top-down grasp lifts a tile, and the room it needs, by check_grasp.py
   stand.json                           # the stand spot, the room its motions keep, the stand grasp's held center, by check_stand_tile.py
+  rack.json                            # the rack's top grasp's held center, when it lets go, the room it keeps, by check_rack.py
   tray.usda                            # v0's rect pocket tray, no friction of its own, spawned by the tray task only
+  rack.usda                            # v0's rack lengthened to seven slots, off the pad's -y side, spawned by the rack tasks only
 scripts/mahjong/
   build_scene.py                       # PEP 723, usd-core: writes assets/scenes/mahjong
   check_scene.py                       # checks what build_scene.py wrote
-  scene/                               # usd, light_box, arm, pad, front_camera, parking, tiles, tray
+  scene/                               # usd, light_box, arm, pad, front_camera, parking, tiles, tray, rack
 src/mahjong_lab/
   assets/
     __init__.py                        # ROOT, MAHJONG_ASSETS_DIR, SO101_JOINTS, SO101_REST_DEG
@@ -50,7 +52,8 @@ src/mahjong_lab/
   faces.py                             # pure: 42 face IDs, MCR names, physical counts
   layout.py                            # pure: reads layout.json
   lerobot_plugin/                      # uv environment: LeRobot's --env.type=mahjong, a RemoteVectorEnv on serve.py
-    mahjong_env.py                     # MahjongEnv and the processors to and from the datasets' units
+    mahjong_env.py                     # MahjongEnv: checks the server's conventions before the rollout
+  lerobot_sim.py                       # both environments: LeRobot's simulator conventions, the datasets' units, frozen ended episodes
   recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
   remote/                              # a vector env over WebSocket, numpy and safetensors on the wire
     protocol.py                        # pure: the messages, spaces and versions both sides import
@@ -64,8 +67,10 @@ src/mahjong_lab/
     feedforward.py                     # servo goals that add the planned move's inverse dynamics and friction back
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
+    planning.py                        # pure: what the scripted policies share: move speed, joint jump, push draws, each episode's stream
     reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
-    bridge.py                          # Isaac Lab: what the reach policy reads of an episode, its plan
+    bridge.py                          # Isaac Lab: what the tasks' bridges share: the engine, joint positions, goals as actions
+    reach_bridge.py                    # Isaac Lab: what the reach policy reads of an episode, its plan
     tray_policy.py                     # the tray plan: grasp, lift, then the place from where the tile sits in the hand
     tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans
     takeover.py                        # the tray policy taking over from wherever a learned one left the arm
@@ -73,9 +78,11 @@ src/mahjong_lab/
     regrasp.py                         # around a learned policy: grasping again a tile its jaws closed on turned
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment
+    rack_policy.py                     # the rack plan: the standing tile taken from above and set in the rack against the stop
+    rack_bridge.py                     # Isaac Lab: the stand bridge's state and plan, RackExpert
   tasks/
     __init__.py                        # loaded by the isaaclab.tasks entry point
-    common/                            # what the tasks share; reach/, tray/ and stand/ import from here, never from each other
+    common/                            # what the tasks share; the tasks import from here, never from each other, but rack/ from stand/ (tasks/README.md)
       spec.py                          # pure: CONTROL_HZ, MAX_TILES, FACE_SETS
       registration.py                  # task IDs and config class names from (tiles, face set); gym.register for each
       sampling.py                      # pure: target first, then decoys; Clearance; grasp_rooms and grasp_radius for picking tasks
@@ -117,6 +124,14 @@ src/mahjong_lab/
       stand_env_cfg.py                 # Isaac Lab: TaskEnvCfg, no tray, its events and terminations
       mdp/                             # lay_out with the stand sampler, stand_outcome
       config/so101/                    # TASKS, registered by common.registration, a config class: Mahjong-Stand7TwosFaces-SO101-v1
+    rack/
+      spec.py                          # pure: RackSpec, a StandSpec with where the episode starts and how a seated tile is judged
+      sampling.py                      # pure: a stand layout, with the target standing at the stand spot in a Rack task
+      success.py                       # pure torch: seated in the slot against the stop and let go, pushed, dropped
+      instruction.py                   # pure: "Put the {name} tile in the rack."
+      rack_env_cfg.py                  # Isaac Lab: TaskEnvCfg with the rack, its events and terminations
+      mdp/                             # lay_out with the rack sampler, rack_outcome
+      config/so101/                    # TASKS, registered by common.registration: Mahjong-StandRack7TwosFaces-SO101-v1, Rack7TwosFaces and the red ones
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
@@ -124,10 +139,13 @@ src/mahjong_lab/
     run_tray.py                        # acceptance: the tray policy's episodes, its lifts and failures
     check_stand_tile.py                # Isaac Lab env: measures and checks stand.json with the stand policy
     run_stand.py                       # acceptance: the stand policy's episodes, how each tile stood
+    check_rack.py                      # Isaac Lab env: measures and checks rack.json with the rack policy
+    run_rack.py                        # acceptance: the rack policy's episodes, how each tile sat in the rack
+    eval_routes.py                     # a StandRack evaluation's outcomes by the route the scripted policy takes
     smoke.py                           # acceptance: every task holds still for an episode
     run_scripted.py                    # acceptance: the scripted policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
-    serve.py                           # serves the reach or tray task to lerobot-eval over WebSocket
+    serve.py                           # serves the reach, tray or rack tasks to lerobot-eval over WebSocket
     replay_tray.py                     # replays record.py's episodes in the served env, to rule the env out
     capture_faces.py                   # front_cam frames of laid-out pads, with each tile's pixel
     dagger.py                          # serve.py with the scripted policy taking over; records what it did

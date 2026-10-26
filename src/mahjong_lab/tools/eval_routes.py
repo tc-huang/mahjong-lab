@@ -28,8 +28,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.rack_policy import RackPolicy
-from mahjong_lab.scripted.reach_policy import policy_rng
 from mahjong_lab.scripted.stand_policy import REST, State
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.rack.spec import rack_spec

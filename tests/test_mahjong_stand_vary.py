@@ -21,7 +21,7 @@ from mahjong_lab.scripted.grasp import (
     TILE_OFF_FIXED_JAW,
     TILE_OFF_FIXED_JAW_RANGE,
 )
-from mahjong_lab.scripted.reach_policy import policy_rng
+from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.stand_policy import (
     GRIPPER_RELEASE,
     REST,

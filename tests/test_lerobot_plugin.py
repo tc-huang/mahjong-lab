@@ -1,40 +1,27 @@
+from types import SimpleNamespace
+
+import gymnasium as gym
 import numpy as np
 import pytest
-import torch
 from lerobot.envs.utils import env_to_policy_features
-from lerobot.utils.constants import OBS_STATE
 
-from data.lerobot_format import from_lerobot_units, to_lerobot_units
-from mahjong_lab.lerobot_plugin.mahjong_env import (
-    ActionFromLeRobotUnits,
-    MahjongEnv,
-    StateToLeRobotUnits,
-)
+from mahjong_lab.lerobot_plugin.mahjong_env import MahjongEnv
+from mahjong_lab.lerobot_sim import describe
 
-GRIPPER_RANGE = np.array([-0.174533, 1.7453292])
+CAMERA = gym.spaces.Box(0, 255, (480, 640, 3), np.uint8)
 
 
-def test_lerobot_units_round_trip():
-    q = np.array([[0.1, -0.5, 1.2, -1.5, 0.3, 0.8]], np.float32)
-    values = to_lerobot_units(q, GRIPPER_RANGE)
-    np.testing.assert_allclose(values[0, :5], np.degrees(q[0, :5]), rtol=1e-6)
-    np.testing.assert_allclose(from_lerobot_units(values, GRIPPER_RANGE), q, atol=1e-6)
-    over = np.array([[0, 0, 0, 0, 0, 150.0]], np.float32)
-    assert from_lerobot_units(over, GRIPPER_RANGE)[0, 5] == pytest.approx(
-        GRIPPER_RANGE[1]
+def served_env(lerobot_sim: dict | None, num_envs: int = 2) -> SimpleNamespace:
+    """What MahjongEnv reads of a RemoteVectorEnv: its description and spaces."""
+    description = {"task": "Mahjong-Tray1RedFaces-SO101-v1"}
+    if lerobot_sim is not None:
+        description["lerobot_sim"] = lerobot_sim
+    pixels = gym.spaces.Dict({"front_cam": CAMERA, "gripper_cam": CAMERA})
+    return SimpleNamespace(
+        description=description,
+        num_envs=num_envs,
+        single_observation_space=gym.spaces.Dict({"pixels": pixels}),
     )
-
-
-def test_mahjong_processors_convert_units():
-    q = torch.tensor([[0.1, -0.5, 1.2, -1.5, 0.3, 0.8]])
-    state = StateToLeRobotUnits(tuple(GRIPPER_RANGE)).observation(
-        {OBS_STATE: q.clone()}
-    )
-    np.testing.assert_allclose(
-        state[OBS_STATE].numpy(), to_lerobot_units(q.numpy(), GRIPPER_RANGE), rtol=1e-6
-    )
-    back = ActionFromLeRobotUnits(tuple(GRIPPER_RANGE)).action(state[OBS_STATE])
-    np.testing.assert_allclose(back.numpy(), q.numpy(), atol=1e-6)
 
 
 def test_mahjong_env_config_features():
@@ -43,3 +30,22 @@ def test_mahjong_env_config_features():
     assert features["observation.images.gripper_cam"].shape == (3, 480, 640)
     assert features["observation.state"].shape == (6,)
     assert features["action"].shape == (6,)
+
+
+def test_takes_a_server_in_its_conventions():
+    MahjongEnv()._check(served_env(describe(fps=30)), n_envs=2)
+
+
+def test_refuses_a_server_older_than_the_conventions():
+    with pytest.raises(ValueError, match="describes no conventions"):
+        MahjongEnv()._check(served_env(None), n_envs=2)
+
+
+def test_refuses_another_control_rate():
+    with pytest.raises(ValueError, match="fps: the server has 15"):
+        MahjongEnv()._check(served_env(describe(fps=15)), n_envs=2)
+
+
+def test_refuses_another_batch_size():
+    with pytest.raises(ValueError, match="--eval.batch_size=4"):
+        MahjongEnv()._check(served_env(describe(fps=30), num_envs=4), n_envs=2)

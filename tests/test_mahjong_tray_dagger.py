@@ -45,10 +45,11 @@ def served(physics, device, tmp_path_factory):
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.recording import file_args
-    from mahjong_lab.scripted.bridge import joint_positions
+    from mahjong_lab.scripted.bridge import coulomb, joint_positions
     from mahjong_lab.scripted.dagger import DemoWriter
-    from mahjong_lab.scripted.reach_policy import policy_rng
-    from mahjong_lab.scripted.tray_bridge import make_policy, replan
+    from mahjong_lab.scripted.planning import policy_rng
+    from mahjong_lab.scripted.tray_bridge import replan
+    from mahjong_lab.scripted.tray_policy import TrayPolicy
     from mahjong_lab.tasks.tray.instruction import instruction
     from mahjong_lab.tools.dagger import DaggerVectorEnv
 
@@ -71,7 +72,7 @@ def served(physics, device, tmp_path_factory):
         )
         vector.reset()
         layout = vector.layout
-        learner = make_policy(env, layout)
+        learner = TrayPolicy(layout, env.num_envs, coulomb(env))
         center, yaw = decoy(env, layout, 0)
         start = joint_positions(env, [0])[0]
         learner.reset(0, policy_rng(5, 0, 0), start, center, yaw)

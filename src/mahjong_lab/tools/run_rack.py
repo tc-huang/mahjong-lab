@@ -26,7 +26,6 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
-import torch
 
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import (
@@ -131,7 +130,7 @@ def run(args) -> Result:
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
-    from mahjong_lab.scripted.rack_bridge import make_policy, plan, state
+    from mahjong_lab.scripted.rack_bridge import RackExpert
 
     layout = read_layout()
     cfg = task_cfg(
@@ -149,7 +148,7 @@ def run(args) -> Result:
     start = time.time()
     still = START_STILL_STEPS if args.start_still else 0
     try:
-        policy = make_policy(
+        expert = RackExpert(
             env,
             layout,
             standing=args.task == "rack",
@@ -157,6 +156,7 @@ def run(args) -> Result:
             vary=args.vary,
             start_still_steps=still,
         )
+        policy = expert.policy
         solver = result.solver = SolverUse(env, physics=args.physics)
         left = np.full(args.envs, args.episodes)
         steps = np.zeros(args.envs, dtype=int)
@@ -166,13 +166,10 @@ def run(args) -> Result:
         before = seats(env, layout)
         phases = [policy.phase(e) for e in range(args.envs)]
         env.reset()
-        began = list(range(args.envs))
+        started_env_ids = list(range(args.envs))
         while left.any():
-            plan(env, layout, policy, began)
-            sent = policy.select_action(lambda e: state(env, layout, e))
-            _, _, terminated, truncated, _ = env.step(
-                torch.tensor(sent, dtype=torch.float32, device=env.device)
-            )
+            expert.reset(started_env_ids)
+            _, _, terminated, truncated, _ = env.step(expert.select_action())
             solver.update()
             steps += 1
             q = joint_positions(env, list(range(args.envs)))
@@ -213,7 +210,7 @@ def run(args) -> Result:
                 goals[e], held[e], lifted[e] = [], [], False
             before = seats(env, layout)
             phases = [policy.phase(e) for e in range(args.envs)]
-            began = ended
+            started_env_ids = ended
     finally:
         env.close()
     result.wall = time.time() - start

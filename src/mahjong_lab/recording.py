@@ -44,7 +44,6 @@ from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
-from mahjong_lab.tasks.reach.instruction import instruction
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -84,7 +83,7 @@ class EpisodeRecorder(RecorderTerm):
 
 
 @configclass
-class ReachRecorderCfg(RecorderManagerBaseCfg):
+class RecorderCfg(RecorderManagerBaseCfg):
     initial_state = InitialStateRecorderCfg()
     states = PostStepStatesRecorderCfg()
     actions = PreStepActionsRecorderCfg()
@@ -97,9 +96,9 @@ class ReachRecorderCfg(RecorderManagerBaseCfg):
     dataset_compression = False
 
 
-def recorder_cfg(path: Path) -> ReachRecorderCfg:
+def recorder_cfg(path: Path) -> RecorderCfg:
     """Recorders writing to path, an .hdf5 file."""
-    return ReachRecorderCfg(
+    return RecorderCfg(
         dataset_export_dir_path=str(path.parent), dataset_filename=path.stem
     )
 
@@ -108,7 +107,7 @@ def file_args(
     env: ManagerBasedRLEnv,
     physics: str,
     perturb: bool,
-    instruct: Callable[[str], str] = instruction,
+    instruct: Callable[[str], str],
     extra: dict | None = None,
 ) -> dict:
     """The env_args of env's files: how to read their episodes, each target's
@@ -142,7 +141,7 @@ def describe_files(
     env: ManagerBasedRLEnv,
     physics: str,
     perturb: bool,
-    instruct: Callable[[str], str] = instruction,
+    instruct: Callable[[str], str],
     extra: dict | None = None,
 ) -> None:
     """Have env's recorders write file_args into their files."""
@@ -150,7 +149,7 @@ def describe_files(
     env.cfg.get_ep_meta = lambda: args
 
 
-def plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
+def reach_plan_fields(plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
     """What to record of plans, by environment, those of episodes that have
     just started, as ReachExpert.reset returns them: each field one row per plan,
     in plans' order. plans must not be empty."""

@@ -2,7 +2,7 @@
 
 [English](scripted_policy.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
-用來產生示範資料的 scripted policy。它直接讀 env 的狀態（目標牌的位姿），不看影像，在手臂自己的 Newton 與 MuJoCo 模型上規劃，所以和場景用哪個物理引擎無關。實作在 `scripted/`：`reach_policy.py` 規劃每個回合，`feedforward.py` 補償伺服的下垂，`bridge.py` 讀 env 的狀態、在每個回合開始時重新規劃。Newton 和 PhysX 上 17 個 N、136 個回合都成功，見[驗收結果](implementation_zh_hant.md#驗收結果)；執行方式見[工具](../README_zh_hant.md#工具)。
+用來產生示範資料的 scripted policy。它直接讀 env 的狀態（目標牌的位姿），不看影像，在手臂自己的 Newton 與 MuJoCo 模型上規劃，所以和場景用哪個物理引擎無關。實作在 `scripted/`：`reach_policy.py` 規劃每個回合，`feedforward.py` 補償伺服的下垂，`reach_bridge.py` 讀 env 的狀態、在每個回合開始時重新規劃。Newton 和 PhysX 上 17 個 N、136 個回合都成功，見[驗收結果](implementation_zh_hant.md#驗收結果)；執行方式見[工具](../README_zh_hant.md#工具)。
 
 ## 研究與框架的做法
 

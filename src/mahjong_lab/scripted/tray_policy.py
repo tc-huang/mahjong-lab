@@ -102,7 +102,7 @@ from mahjong_lab.scripted.perturbation import (
     draw_level_push,
     timeline,
 )
-from mahjong_lab.scripted.reach_policy import (
+from mahjong_lab.scripted.planning import (
     JUMP_RAD,
     PUSH_DRAWS,
     ROLL,

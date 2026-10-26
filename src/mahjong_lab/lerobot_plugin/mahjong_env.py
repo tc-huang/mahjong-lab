@@ -5,73 +5,36 @@ package runs in the repository's uv environment, with LeRobot, as the two
 cannot share one (see the README). It connects to the server as a
 RemoteVectorEnv. Load it into lerobot-eval with --env.discover_packages_path,
 which takes a package, e.g. with the server listening on 8765 with
---num_envs 2:
+--num-envs 2:
 
     PYTHONPATH=src uv run lerobot-eval --policy.path=<checkpoint> \\
         --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \\
         --eval.batch_size=2 --eval.n_episodes=10
 
-The server observes and acts in radians. The processors here convert to and
-from the units of the SO-101 datasets, degrees and the gripper on 0 to 100,
-with the functions src/data/lerobot_format.py converts recordings with.
+The server observes and acts in the SO-101 datasets' units, as LeRobot's
+simulator server does (mahjong_lab.lerobot_sim), so the policy's own
+processors are all a rollout needs. Before it, the environment checks that
+the server describes those conventions, at this config's fps.
 """
 
 from dataclasses import dataclass, field
 
 import gymnasium as gym
-import numpy as np
-import torch
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.envs.configs import EnvConfig
-from lerobot.processor import PolicyProcessorPipeline
-from lerobot.processor.pipeline import (
-    ObservationProcessorStep,
-    PolicyActionProcessorStep,
-)
 from lerobot.utils.constants import ACTION, OBS_IMAGES, OBS_STATE
 
-from data.lerobot_format import from_lerobot_units, to_lerobot_units
+from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, served_differences
 from mahjong_lab.remote.client import RemoteVectorEnv
 from models import split_camera  # noqa: F401  (registers its step)
 
 JOINTS = 6
 
 
-@dataclass
-class StateToLeRobotUnits(ObservationProcessorStep):
-    gripper_range: tuple[float, float] = (0.0, 1.0)
-
-    def observation(self, observation):
-        state = observation[OBS_STATE]
-        converted = to_lerobot_units(
-            state.cpu().numpy(), np.asarray(self.gripper_range)
-        )
-        observation[OBS_STATE] = torch.from_numpy(converted).to(state.device)
-        return observation
-
-    def transform_features(self, features):
-        return features
-
-
-@dataclass
-class ActionFromLeRobotUnits(PolicyActionProcessorStep):
-    gripper_range: tuple[float, float] = (0.0, 1.0)
-
-    def action(self, action):
-        converted = from_lerobot_units(
-            action.cpu().numpy(), np.asarray(self.gripper_range)
-        )
-        return torch.from_numpy(converted).to(action.device)
-
-    def transform_features(self, features):
-        return features
-
-
 @EnvConfig.register_subclass("mahjong")
 @dataclass
 class MahjongEnv(EnvConfig):
-    """task: the Isaac Lab task id the server must run; None takes any.
-    gripper_range: the gripper's joint range in radians, from the server."""
+    """task: the Isaac Lab task id the server must run; None takes any."""
 
     task: str | None = None
     fps: int = 30
@@ -83,7 +46,6 @@ class MahjongEnv(EnvConfig):
     cameras: list[str] = field(default_factory=lambda: ["front_cam", "gripper_cam"])
     image_height: int = 480
     image_width: int = 640
-    gripper_range: list[float] | None = None
     features: dict[str, PolicyFeature] = field(default_factory=dict)
     features_map: dict[str, str] = field(default_factory=dict)
 
@@ -120,9 +82,6 @@ class MahjongEnv(EnvConfig):
         except ValueError:
             env.close()
             raise
-        self.gripper_range = [
-            float(v) for v in env.description["joint_range"][JOINTS - 1]
-        ]
         return {self.type: {0: env}}
 
     def _check(self, env: RemoteVectorEnv, n_envs: int) -> None:
@@ -130,10 +89,15 @@ class MahjongEnv(EnvConfig):
         served = env.description["task"]
         if self.task is not None and served != self.task:
             raise ValueError(f"the server runs {served}, not {self.task}")
+        differences = served_differences(env.description.get(DESCRIPTION_KEY), self.fps)
+        if differences:
+            raise ValueError(
+                "the server's conventions differ: " + "; ".join(differences)
+            )
         if env.num_envs != n_envs:
             raise ValueError(
                 f"the server runs {env.num_envs} environments: pass "
-                f"--eval.batch_size={env.num_envs}, or restart it with --num_envs {n_envs}"
+                f"--eval.batch_size={env.num_envs}, or restart it with --num-envs {n_envs}"
             )
         observation_space = env.single_observation_space
         assert isinstance(observation_space, gym.spaces.Dict)
@@ -145,14 +109,3 @@ class MahjongEnv(EnvConfig):
                 raise ValueError(
                     f"the server has no {camera} of shape {shape}: {pixels}"
                 )
-
-    def get_env_processors(self):
-        if self.gripper_range is None:
-            raise ValueError(
-                "create the environment first: the server has the gripper range"
-            )
-        gripper_range = (self.gripper_range[0], self.gripper_range[1])
-        return (
-            PolicyProcessorPipeline(steps=[StateToLeRobotUnits(gripper_range)]),
-            PolicyProcessorPipeline(steps=[ActionFromLeRobotUnits(gripper_range)]),
-        )

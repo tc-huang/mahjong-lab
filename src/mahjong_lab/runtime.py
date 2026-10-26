@@ -8,7 +8,7 @@ one session holds every environment made in it, and starts before
 anything imports pxr, which Kit's USD extensions cannot load after:
 
     with session("isaacsim_physx", "cuda:0"):
-        env = make_env(5, num_envs=2, physics="isaacsim_physx", device="cuda:0")
+        env = make_reach_env(5, num_envs=2, physics="isaacsim_physx", device="cuda:0")
 """
 
 import os
@@ -107,7 +107,8 @@ def task_cfg(
 
 @contextmanager
 def session(physics: str, device: str, cameras: bool = True) -> Generator[None]:
-    """Starts what physics needs, Kit for PhysX, for the reach tasks."""
+    """Starts what physics needs, Kit for PhysX, for any mahjong task, from
+    the reach task's config."""
     cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
     with launch_simulation(cfg, {"headless": True, "device": device}):
         yield
@@ -123,8 +124,8 @@ def fail_inside(ok: bool) -> None:
         os._exit(1)
 
 
-def make_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
-    """The task as reach_cfg configures it, inside a session."""
+def make_reach_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
+    """The reach task as reach_cfg configures it, inside a session."""
     from isaaclab.envs import ManagerBasedRLEnv
 
     return ManagerBasedRLEnv(reach_cfg(num_tiles, **kwargs))

@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from mahjong_lab.runtime import make_env
+from mahjong_lab.runtime import make_reach_env
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.spec import FACE_SETS
 
@@ -14,7 +14,7 @@ NUM_ENVS = 2
 
 @pytest.fixture(scope="module")
 def reach(physics, device):
-    env = make_env(
+    env = make_reach_env(
         7, num_envs=NUM_ENVS, physics=physics, device=device, seed=7, faces="v0"
     )
     try:

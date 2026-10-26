@@ -1,6 +1,6 @@
 """Between the rack envs and their scripted policy: the stand policy's
-bridge, whose state and plan the rack policy shares, with the policy
-made for a rack task, and RackExpert, the policy bound to an env."""
+bridge, whose state and plan the rack policy shares, and RackExpert, the
+policy made for a rack task bound to an env."""
 
 from __future__ import annotations
 
@@ -20,31 +20,7 @@ from mahjong_lab.tasks.rack.spec import rack_spec
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-__all__ = ["RackExpert", "make_policy", "plan", "state"]
-
-
-def make_policy(
-    env: ManagerBasedRLEnv,
-    layout: Layout,
-    standing: bool,
-    detour: bool = False,
-    vary: bool = False,
-    start_still_steps: int = 0,
-) -> RackPolicy:
-    """standing: whether env's tile starts standing at the stand spot, as
-    the Rack tasks lay it out, rather than face up on the pad."""
-    spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, standing)
-    return RackPolicy(
-        layout,
-        spec.spot_from_pan_m,
-        env.num_envs,
-        coulomb(env),
-        standing,
-        detour=detour,
-        vary=vary,
-        start_still_steps=start_still_steps,
-        either_end_up=spec.either_end_up,
-    )
+__all__ = ["RackExpert", "plan", "state"]
 
 
 def plan(
@@ -62,7 +38,9 @@ def plan(
 
 class RackExpert:
     """A rack task's scripted policy bound to env: what reads env for it
-    and gives its goals to env, as StandExpert does the stand policy's."""
+    and gives its goals to env, as StandExpert does the stand policy's.
+    standing: whether env's tile starts standing at the stand spot, as the
+    Rack tasks lay it out, rather than face up on the pad."""
 
     def __init__(
         self,
@@ -75,8 +53,17 @@ class RackExpert:
     ) -> None:
         self.env = env
         self.layout = layout
-        self.policy = make_policy(
-            env, layout, standing, detour, vary, start_still_steps
+        spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, standing)
+        self.policy = RackPolicy(
+            layout,
+            spec.spot_from_pan_m,
+            env.num_envs,
+            coulomb(env),
+            standing,
+            detour=detour,
+            vary=vary,
+            start_still_steps=start_still_steps,
+            either_end_up=spec.either_end_up,
         )
 
     def reset(
