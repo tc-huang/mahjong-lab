@@ -200,10 +200,11 @@ def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]
         origin, rotation = k.gripper_pose(q[None].astype(np.float32))
         return origin[0], rotation[0].as_matrix()
 
-    policy.goal[0] = start.q
-    episode = policy.episode(0, rng, start)
+    # As the env starts an episode, so a tile taken by its other end is.
+    policy.start(0, rng, start)
+    episode = policy.episodes[0]
     planned = []
-    moves = next(episode, None)
+    moves = policy.moves[0]
     while moves is not None:
         for name, end in moves.phases:
             q = moves.q[end - 1]
@@ -227,7 +228,9 @@ def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]
         planned.append(moves)
         try:
             moves = episode.send(
-                State(q=moves.q[-1], tile_pos=tile_pos, tile_rot=tile_rot)
+                policy.oriented(
+                    0, State(q=moves.q[-1], tile_pos=tile_pos, tile_rot=tile_rot)
+                )
             )
         except StopIteration:
             moves = None
