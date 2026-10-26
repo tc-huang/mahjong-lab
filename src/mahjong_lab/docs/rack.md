@@ -223,12 +223,12 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
 (New York), 16 × 8 episodes, with `--detour --vary --start-still
 --start-offset-deg 5`:
 
-| Task                | PhysX                                                                                                                  | Dataset                                                                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                                                                     | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                              |
-| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)                                                         | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600             |
-| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`)                                            | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red) (public), 500 episodes, 323,684 frames, seeds from 700     |
-| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`); 128/128 again on an RTX 4090 (2026-10-23) | [`tc-huang/mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos) (public), 1,000 episodes, 660,390 frames, seeds from 800 |
+| Task                | PhysX                                                                                                                                                        | Dataset                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rack1RedFaces       | 125/128 or more (2026-10-20; the log was not kept)                                                                                                           | [`tc-huang/mahjong_v1_rack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack01_red) (private), 500 episodes, 107,921 frames                              |
+| Rack7TwosFaces      | 128/128, 7.2 to 8.0 s, 0.0 to 0.4 mm off the stop (2026-10-21)                                                                                               | [`tc-huang/mahjong_v1_rack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_rack07_twos) (public), 500 episodes, 107,960 frames, seeds from 600             |
+| StandRack1RedFaces  | 128/128, 16.9 to 33.6 s, 0.0 to 0.6 mm off the stop (2026-10-22, `18f392f`)                                                                                  | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red) (public), 500 episodes, 323,684 frames, seeds from 700     |
+| StandRack7TwosFaces | 128/128, 16.7 to 33.4 s, 0.0 to 0.8 mm off the stop (2026-10-22, `18f392f`); 128/128 again on an RTX 4090 (2026-10-23); either end up on Isaac Lab v3: below | [`tc-huang/mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos) (public), 1,000 episodes, 660,390 frames, seeds from 800 |
 
 - **The let-go threshold (`released_rad`) had to be worked out again for
   PhysX.** On a held tile the gripper reads 0.025 to 0.028 rad on PhysX
@@ -265,6 +265,41 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   (2026-10-23), then 800 on an RTX 4090 in Japan at about 120 an hour,
   planning 680 to 850 s and stepping 210 to 255 s a chunk (2026-10-24,
   about $4.9). pi0.5 20K on it: [v1_pi05_standrack07_twos](../../../experiments/mahjong/v1_pi05_standrack07_twos_zh_hant.md).
+- **Either end up, on Isaac Lab v3: the acceptance and a test
+  recording.** On 2026-10-26, `005e9f2` (main merged in, Isaac Lab
+  v3.0.0), on a vast.ai community RTX 4090 (the Netherlands, machine
+  51750), `cloud/vast/record_tray.sh` with `--task stand_rack --faces
+twos --detour --vary --start-still --start-offset-deg 5 --skip-frames
+10 --episodes 16 --chunk 16 --envs 16`, nothing pushed to the Hub. The
+  acceptance passed 128/128, 16.7 to 34.0 s, 0.0 to 1.4 mm off the stop,
+  in 4,619 s; seated tiles leaned 0° or -180° only, some standing on
+  their other end (`StandSpec.either_end_up`). The 16 episodes then
+  recorded all succeeded, 0 failed, 19.8 GB of HDF5, planning 170 s and
+  stepping 801 s; converted, 10,564 frames, they passed
+  `hover_dwell.py --check` (holding 9 frames at most) and
+  `check_dataset.py`, so `StandExpert` and `stand_plan_fields` record on
+  PhysX. Before a new host's first conversion `uv` installs the
+  conversion's environment, about 8 minutes (the host sets
+  `UV_NO_CACHE=1`). About 2 hours from boot to destroy, $1.25 off the credit, $4.04 to
+  $2.79, a host destroyed within minutes for downloading at 0.2 MB/s
+  included; the logs are in `outputs/v3_accept/`.
+- **A recording process's memory follows the episodes being recorded,
+  not those recorded.** In that recording, one process of 16
+  environments: 18 minutes after the env was built its RSS was 34.8 GB,
+  growing about 1.5 GB a minute, close to the HDF5's pace, to 42.8 GB
+  when the chunk ended, where it stayed until the process exited. Those
+  16 episodes were one for each environment, so the peak is 16 episodes
+  at their longest at once: since `49e063c` each step's camera frames
+  move to CPU memory and stay there until the episode ends, 16
+  environments × about 1,020 steps at most × 1.8 MB a step, about 29 GB,
+  the rest being Isaac Sim's own. With `--parallel 2` and chunks of 25,
+  more than one episode an environment, each process held 34 to 40 GB
+  and did not grow with the episodes, so `--chunk` should not raise the
+  peak; main's default `--chunk 100` was not measured, though. The next
+  chunk records while `record.py` converts the last in the background,
+  and the conversion's memory was not measured. Re-recording 1,000
+  episodes, one process of 16 environments, take a host of 96 GB or more
+  and look at the RSS midway through the first chunk.
 - **The planning's IK on the GPU is slower, not faster.** The scripted
   policy's IK runs on the CPU (`scripted/kinematics.py`'s `DEVICE`).
   Run with it on the GPU instead, StandRack7TwosFaces' scripted policy
