@@ -103,16 +103,6 @@ class Plan:
         return 0 if self.perturbation is None else self.perturbation.end
 
 
-@dataclass(frozen=True)
-class Goals:
-    """Every environment's servo goals for a control step, (envs, joints)."""
-
-    intended: np.ndarray
-    """The demonstration's own, which label the step."""
-    taken: np.ndarray
-    """What the servos are sent: intended, or a push's while one is under way."""
-
-
 class ReachPolicy:
     def __init__(
         self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
@@ -285,24 +275,36 @@ class ReachPolicy:
         )
         return path if within and lowest.min() >= hover[2] - FLOAT_TOLERANCE else None
 
-    def select_action(self) -> Goals:
-        """Every environment's servo goals for this control step; after its
-        moves, an environment holds the last pose, but where it is pushed."""
+    def select_action(self) -> np.ndarray:
+        """Every environment's servo goals for this control step, (envs,
+        joints): the demonstration's own, which label the step; after its
+        moves, an environment holds the last pose. pushed gives what the
+        servos are sent."""
         n, joints = self.direction.shape
         intended = np.zeros((3, n, joints))
-        taken = np.zeros((3, n, joints))
         for env, plan in enumerate(self.plans):
             if plan is None:
                 raise RuntimeError(f"environment {env} has no plan")
             intended[:, env] = plan.at(self.steps[env])
-            taken[:, env] = plan.pushed_at(self.steps[env])
         self.direction = held_direction(intended[1], self.direction)
-        self.pushed_direction = held_direction(taken[1], self.pushed_direction)
         self.steps += 1
         q, qd, qdd = intended
-        goals = self.feedforward(q, qd, qdd, direction=self.direction)
-        if not self.perturb:
-            return Goals(intended=goals, taken=goals)
+        return self.feedforward(q, qd, qdd, direction=self.direction)
+
+    def pushed(self) -> np.ndarray:
+        """The servo goals, (envs, joints), to send for the step
+        select_action has just given: a push's while one is under way.
+        When the policy perturbs, they follow the pushes' own direction of
+        motion, so they may differ from the step's goals after a push and
+        are to be asked for every step; else they are the step's goals."""
+        n, joints = self.direction.shape
+        taken = np.zeros((3, n, joints))
+        for env, plan in enumerate(self.plans):
+            if plan is None:
+                raise RuntimeError(f"environment {env} has no plan")
+            taken[:, env] = plan.pushed_at(self.steps[env] - 1)
         q, qd, qdd = taken
-        pushed = self.feedforward(q, qd, qdd, direction=self.pushed_direction)
-        return Goals(intended=goals, taken=pushed)
+        if not self.perturb:
+            return self.feedforward(q, qd, qdd, direction=self.direction)
+        self.pushed_direction = held_direction(qd, self.pushed_direction)
+        return self.feedforward(q, qd, qdd, direction=self.pushed_direction)

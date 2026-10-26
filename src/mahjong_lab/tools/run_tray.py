@@ -148,8 +148,8 @@ def run(
         started_env_ids = list(range(envs))
         while left.any():
             new_plans = expert.reset(started_env_ids)
-            _, taken = expert.select_action()
-            _, _, terminated, truncated, _ = env.step(taken)
+            taken_action = expert.pushed(expert.select_action())
+            _, _, terminated, truncated, _ = env.step(taken_action)
             if started_env_ids:
                 laid[started_env_ids] = targets(env, layout, started_env_ids)[0]
                 for e, pick in new_plans.items():

@@ -15,7 +15,7 @@ from isaaclab.utils.math import matrix_from_quat
 
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import tray_plan_fields
-from mahjong_lab.scripted.bridge import coulomb, env_actions, joint_positions
+from mahjong_lab.scripted.bridge import coulomb, env_action, joint_positions
 from mahjong_lab.scripted.reach_policy import policy_rng
 from mahjong_lab.scripted.tray_policy import TrayPlan, TrayPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
@@ -210,13 +210,21 @@ class TrayExpert:
         begun; returns them, by environment."""
         return replan(self.env, self.layout, self.policy, env_ids)
 
-    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]:
-        """The policy's goals for this control step as env's actions, as
-        env_actions gives them, once the places of the environments whose
-        tiles are lifted are planned. The places stay the policy's own:
-        nothing records them."""
+    def select_action(self) -> torch.Tensor:
+        """The policy's goals for this control step, the demonstration's
+        own, which label the step, as env's action, once the places of the
+        environments whose tiles are lifted are planned. The places stay
+        the policy's own: nothing records them."""
         place(self.env, self.layout, self.policy)
-        return env_actions(self.env, self.policy.select_action())
+        return env_action(self.env, self.policy.select_action())
+
+    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
+        """What env is to take for the step select_action has just given
+        intended_action for: intended_action, or, when the policy perturbs,
+        the goals its pushes send (TrayPolicy.pushed)."""
+        if not self.policy.perturb:
+            return intended_action
+        return env_action(self.env, self.policy.pushed())
 
     def plan_fields(self, picks: dict[int, PlannedPick]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of picks, as reset returns them,

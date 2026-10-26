@@ -42,8 +42,8 @@ def outcomes(physics, device):
         started_env_ids = list(range(NUM_ENVS))
         while None in ended:
             expert.reset(started_env_ids)
-            _, taken = expert.select_action()
-            _, _, terminated, truncated, _ = env.step(taken)
+            taken_action = expert.pushed(expert.select_action())
+            _, _, terminated, truncated, _ = env.step(taken_action)
             started_env_ids = episodes_ended(terminated, truncated)
             for e in started_env_ids:
                 if ended[e] is None:
@@ -83,8 +83,8 @@ def varied(physics, device):
         steps = 0
         while None in ended:
             new_plans = expert.reset(started_env_ids)
-            _, taken = expert.select_action()
-            _, _, terminated, truncated, _ = env.step(taken)
+            taken_action = expert.pushed(expert.select_action())
+            _, _, terminated, truncated, _ = env.step(taken_action)
             steps += 1
             if steps == 1:
                 judged = [new_plans[e].judged_from for e in range(NUM_ENVS)]

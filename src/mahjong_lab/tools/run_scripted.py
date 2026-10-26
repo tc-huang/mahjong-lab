@@ -97,8 +97,8 @@ def run(
         started_env_ids = list(range(envs))
         while left.any():
             new_plans = expert.reset(started_env_ids)
-            _, taken = expert.select_action()
-            _, _, terminated, truncated, _ = env.step(taken)
+            taken_action = expert.pushed(expert.select_action())
+            _, _, terminated, truncated, _ = env.step(taken_action)
             for e, new_plan in new_plans.items():
                 if left[e]:
                     result.waypoints.append(new_plan.waypoint_height)

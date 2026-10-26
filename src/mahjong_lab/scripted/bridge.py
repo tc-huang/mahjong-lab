@@ -16,7 +16,7 @@ from isaaclab_newton.physics import NewtonCfg
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.layout import Layout
 from mahjong_lab.recording import plan_fields
-from mahjong_lab.scripted.reach_policy import Goals, Plan, ReachPolicy, policy_rng
+from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy, policy_rng
 from mahjong_lab.tasks.common.mdp.events import episode_term
 
 if TYPE_CHECKING:
@@ -85,15 +85,10 @@ def clearances(env: ManagerBasedRLEnv, policy: ReachPolicy) -> np.ndarray:
     return lowest - faces
 
 
-def env_actions(
-    env: ManagerBasedRLEnv, goals: Goals
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """A policy's goals as env's actions, absolute joint positions in
-    SO101_JOINTS' order: those it intends, which label the step, and those
-    the env is to take."""
-    intended = torch.tensor(goals.intended, dtype=torch.float32, device=env.device)
-    taken = torch.tensor(goals.taken, dtype=torch.float32, device=env.device)
-    return intended, taken
+def env_action(env: ManagerBasedRLEnv, goals: np.ndarray) -> torch.Tensor:
+    """A policy's servo goals, (envs, joints), as env's action, absolute
+    joint positions in SO101_JOINTS' order."""
+    return torch.tensor(goals, dtype=torch.float32, device=env.device)
 
 
 class ReachExpert:
@@ -126,10 +121,18 @@ class ReachExpert:
             plans[env_id] = new_plan
         return plans
 
-    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]:
-        """The policy's goals for this control step as env's actions, as
-        env_actions gives them."""
-        return env_actions(self.env, self.policy.select_action())
+    def select_action(self) -> torch.Tensor:
+        """The policy's goals for this control step, the demonstration's
+        own, which label the step, as env's action."""
+        return env_action(self.env, self.policy.select_action())
+
+    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor:
+        """What env is to take for the step select_action has just given
+        intended_action for: intended_action, or, when the policy perturbs,
+        the goals its pushes send (ReachPolicy.pushed)."""
+        if not self.policy.perturb:
+            return intended_action
+        return env_action(self.env, self.policy.pushed())
 
     def plan_fields(self, plans: dict[int, Plan]) -> dict[str, torch.Tensor]:
         """What the recorded episodes take of plans, as reset returns them,

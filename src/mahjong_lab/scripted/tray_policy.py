@@ -107,7 +107,6 @@ from mahjong_lab.scripted.reach_policy import (
     PUSH_DRAWS,
     ROLL,
     SPEED_FRACTION,
-    Goals,
 )
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
@@ -825,25 +824,36 @@ class TrayPolicy:
         plan.place_rotation = rotation
         return plan
 
-    def select_action(self) -> Goals:
-        """Every environment's servo goals for this control step; an
-        environment waiting for its place holds its lift, and one being
-        pushed is sent the push's."""
+    def select_action(self) -> np.ndarray:
+        """Every environment's servo goals for this control step, (envs,
+        joints): the demonstration's own, which label the step; an
+        environment waiting for its place holds its lift. pushed gives what
+        the servos are sent."""
         n, joints = self.direction.shape
         planned = np.zeros((3, n, joints))
-        taken = np.zeros((3, n, joints))
         for env, plan in enumerate(self.plans):
             if plan is None:
                 raise RuntimeError(f"environment {env} has no plan")
             planned[:, env] = plan.at(self.steps[env])
-            taken[:, env] = plan.pushed_at(self.steps[env])
         self.direction = held_direction(planned[1], self.direction)
-        self.pushed_direction = held_direction(taken[1], self.pushed_direction)
         self.steps += 1
         q, qd, qdd = planned
-        goals = self.feedforward(q, qd, qdd, direction=self.direction)
-        if not self.perturb:
-            return Goals(intended=goals, taken=goals)
+        return self.feedforward(q, qd, qdd, direction=self.direction)
+
+    def pushed(self) -> np.ndarray:
+        """The servo goals, (envs, joints), to send for the step
+        select_action has just given: a push's while one is under way.
+        When the policy perturbs, they follow the pushes' own direction of
+        motion, so they may differ from the step's goals after a push and
+        are to be asked for every step; else they are the step's goals."""
+        n, joints = self.direction.shape
+        taken = np.zeros((3, n, joints))
+        for env, plan in enumerate(self.plans):
+            if plan is None:
+                raise RuntimeError(f"environment {env} has no plan")
+            taken[:, env] = plan.pushed_at(self.steps[env] - 1)
         q, qd, qdd = taken
-        pushed = self.feedforward(q, qd, qdd, direction=self.pushed_direction)
-        return Goals(intended=goals, taken=pushed)
+        if not self.perturb:
+            return self.feedforward(q, qd, qdd, direction=self.direction)
+        self.pushed_direction = held_direction(qd, self.pushed_direction)
+        return self.feedforward(q, qd, qdd, direction=self.pushed_direction)

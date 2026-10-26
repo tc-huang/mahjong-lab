@@ -426,7 +426,9 @@ class Expert[P](Protocol):
 
     def reset(self, env_ids: list[int]) -> dict[int, P]: ...
 
-    def select_action(self) -> tuple[torch.Tensor, torch.Tensor]: ...
+    def select_action(self) -> torch.Tensor: ...
+
+    def pushed(self, intended_action: torch.Tensor) -> torch.Tensor: ...
 
     def plan_fields(self, plans: dict[int, P]) -> dict[str, torch.Tensor]: ...
 
@@ -514,9 +516,10 @@ def record_chunk(
             plan_start = time.perf_counter()
             new_plans = expert.reset(started_env_ids)
             result.planning_s += time.perf_counter() - plan_start
-            intended, taken = expert.select_action()
-            recorder.add_to_episodes("intended_actions", intended)
-            _, _, terminated, truncated, _ = env.step(taken)
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
             if new_plans:
                 recorder.add_to_episodes(
                     "plan", expert.plan_fields(new_plans), list(new_plans)

@@ -57,9 +57,10 @@ def recorded(physics, device, tmp_path_factory):
             < 1
         ):
             new_plans = expert.reset(started_env_ids)
-            intended, taken = expert.select_action()
-            recorder.add_to_episodes("intended_actions", intended)
-            _, _, terminated, truncated, _ = env.step(taken)
+            intended_action = expert.select_action()
+            taken_action = expert.pushed(intended_action)
+            recorder.add_to_episodes("intended_actions", intended_action)
+            _, _, terminated, truncated, _ = env.step(taken_action)
             if new_plans:
                 recorder.add_to_episodes(
                     "plan", expert.plan_fields(new_plans), list(new_plans)
