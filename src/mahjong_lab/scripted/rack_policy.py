@@ -203,8 +203,6 @@ class RackDraws:
     pick_detour: np.ndarray | None = None
     """(4,): how far off the pick's hover the approach went, (3,) [m], and
     how far wrist_roll turned [rad]; None if it went straight to it."""
-    place_detour: np.ndarray | None = None
-    """The same for the place's hover."""
     hover: float = PICK_HOVER
     approach_speed: float = APPROACH_SPEED
     fixed_jaw_gap: float = FIXED_JAW_GAP
@@ -274,7 +272,7 @@ class RackingPolicy(StandPolicy):
         if moves is None:
             return self.stop(env_index, "no grasp of the standing tile")
         state = yield moves
-        moves = self.into_rack(rng, detours, draws, state, self.goal[env_index].copy())
+        moves = self.into_rack(rng, detours, state, self.goal[env_index].copy())
         if moves is None:
             return self.stop(env_index, "no place in the rack")
         yield moves
@@ -367,7 +365,6 @@ class RackingPolicy(StandPolicy):
         self,
         rng: np.random.Generator,
         detours: np.random.Generator | None,
-        draws: RackDraws,
         state: State,
         goal: np.ndarray,
     ) -> Moves | None:
@@ -412,15 +409,12 @@ class RackingPolicy(StandPolicy):
             )
             if up is None:
                 continue
-            return self.place_moves(
-                detours, draws, held, above, goal, down, slide, up, yaw
-            )
+            return self.place_moves(detours, held, above, goal, down, slide, up, yaw)
         return None
 
     def place_moves(
         self,
         detours: np.random.Generator | None,
-        draws: RackDraws,
         held: np.ndarray,
         above: np.ndarray,
         goal: np.ndarray,
@@ -445,7 +439,7 @@ class RackingPolicy(StandPolicy):
                 np.array([math.cos(yaw), math.sin(yaw), 0.0]),
             )
             if out is not None:
-                path, draws.place_detour = out
+                path, _ = out
                 hover, lowering = path[-1], np.concatenate([path[::-1], down[1:]])
         transfer = self.free(goal, hover, GRIPPER_CLOSED)
         lower = self.straight(lowering, GRIPPER_CLOSED)
