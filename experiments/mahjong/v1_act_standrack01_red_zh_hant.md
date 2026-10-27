@@ -1,6 +1,6 @@
 # v1 StandRack1RedFaces：ACT 訓練 400K 與評估（2026-10-22 到 10-23）
 
-`Mahjong-StandRack1RedFaces-SO101-v1` 是牌架 task 的完整版：一張平放在墊子上的紅中，先立在墊子 +y 側的立牌點，再從上面夾起、轉 180°，放進墊子 -y 側牌架的停止槽，牌面朝 `front_cam`。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/env/mahjong/docs/rack_zh_hant.md)。這是這個 task 的第一個模型，用 LeRobot 的 ACT 預設設定，和 [Tray1RedFaces 的 ACT](v1_act_tray01_red_zh_hant.md) 相同，練到 400K 步，評估 100K、200K、400K。
+`Mahjong-StandRack1RedFaces-SO101-v1` 是牌架 task 的完整版：一張平放在墊子上的紅中，先立在墊子 +y 側的立牌點，再從上面夾起、轉 180°，放進墊子 -y 側牌架的停止槽，牌面朝 `front_cam`。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md)。這是這個 task 的第一個模型，用 LeRobot 的 ACT 預設設定，和 [Tray1RedFaces 的 ACT](v1_act_tray01_red_zh_hant.md) 相同，練到 400K 步，評估 100K、200K、400K。
 
 ## 結論
 

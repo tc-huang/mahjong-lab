@@ -1,6 +1,6 @@
 # v1 Rack1RedFaces：pi0.5 訓練 15K 與評估（2026-10-20）
 
-牌架 task 的第一個模型。`Mahjong-Rack1RedFaces-SO101-v1` 是牌架 task 的後半段：紅中一開始就立在墊子 +y 側的立牌點，要從上面夾起、轉 180°，放進墊子 -y 側牌架最外側的停止槽，牌面朝 `front_cam`。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/env/mahjong/docs/rack_zh_hant.md)。訓練照托盤 task 最好的 [vary 不加 DR](v1_pi05_tray07_twos_vary_nodr_zh_hant.md) 的設定，只練 15K 步，先看這個 task 學不學得起來。
+牌架 task 的第一個模型。`Mahjong-Rack1RedFaces-SO101-v1` 是牌架 task 的後半段：紅中一開始就立在墊子 +y 側的立牌點，要從上面夾起、轉 180°，放進墊子 -y 側牌架最外側的停止槽，牌面朝 `front_cam`。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md)。訓練照托盤 task 最好的 [vary 不加 DR](v1_pi05_tray07_twos_vary_nodr_zh_hant.md) 的設定，只練 15K 步，先看這個 task 學不學得起來。
 
 ## 結論
 

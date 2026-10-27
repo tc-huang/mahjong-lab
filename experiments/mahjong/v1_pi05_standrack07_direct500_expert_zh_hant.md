@@ -1,6 +1,6 @@
 # v1 StandRack7TwosFaces：只用直接立起的回合，從托盤模型只練 action expert（2026-10-25 到 10-26）
 
-[20K 的 pi0.5](v1_pi05_standrack07_twos_zh_hant.md) 在 19 回合裡成功 0，失敗都在第一步。這次想排除兩個可能的原因：示範裡兩種立牌路線混在一起，以及從 base 練、練得太少。做法是只留直接立起的回合，從已經會靠近、夾牌的托盤模型接著練。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/env/mahjong/docs/rack_zh_hant.md)。
+[20K 的 pi0.5](v1_pi05_standrack07_twos_zh_hant.md) 在 19 回合裡成功 0，失敗都在第一步。這次想排除兩個可能的原因：示範裡兩種立牌路線混在一起，以及從 base 練、練得太少。做法是只留直接立起的回合，從已經會靠近、夾牌的托盤模型接著練。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md)。
 
 ## 結論
 
@@ -153,7 +153,7 @@ SigLIP 原始輸出（`embed`）的 probe 連位置都預測不好（和猜平�
 
 ## 後續（10-26）
 
-- **牌改成不分上下**（`StandSpec.either_end_up`，預設開啟）：評分接受字頭朝下；規劃器遇到 +x 和 pan 軸方向相差超過 90° 的牌，當成反過來夾，腕轉最小。640 個擺法裡直接立起的從 294 個變成 372 個，0.24 m 以內全部直接立起；那一端夾不到時改夾另一端，再多 7 個，共 379 個（59 %）。剩下的都在 0.24 m 外，是立牌夾法只能垂直朝下、搆不到。見 [`stand.md`](../../src/env/mahjong/docs/stand.md) 與 [`rack.md`](../../src/env/mahjong/docs/rack.md)。
+- **牌改成不分上下**（`StandSpec.either_end_up`，預設開啟）：評分接受字頭朝下；規劃器遇到 +x 和 pan 軸方向相差超過 90° 的牌，當成反過來夾，腕轉最小。640 個擺法裡直接立起的從 294 個變成 372 個，0.24 m 以內全部直接立起；那一端夾不到時改夾另一端，再多 7 個，共 379 個（59 %）。剩下的都在 0.24 m 外，是立牌夾法只能垂直朝下、搆不到。見 [`stand.md`](../../src/mahjong_lab/docs/stand.md) 與 [`rack.md`](../../src/mahjong_lab/docs/rack.md)。
 - **前傾的立牌夾法**：遠處 40 個擺法裡，用托盤夾法的 IK 加上立牌夾法的夾持點，35 個前傾 0 到 21° 夾得到（`analysis/far_reach.py`）。實際做成前傾的立牌夾法後，夾得起來，但放平與立起不能兩全（見 rack 文件的「遠處的牌直接立起」），先停下；改動存在 `analysis/b2_wip.patch`。
 - **`check_stand_tile.simulate` 原本沒走 `start()`**，翻轉的牌在模擬裡沒有翻轉；已修。
 

@@ -1,6 +1,6 @@
 # v1 StandRack7TwosFaces：pi0.5 訓練 20K 與評估（2026-10-23 到 10-24）
 
-`Mahjong-StandRack7TwosFaces-SO101-v1` 是牌架 task 的完整版加上辨識：墊子上平放 7 張 twos 牌面各一張，依指令把其中一張先立在立牌點，再夾起、轉 180°，放進牌架的停止槽。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/env/mahjong/docs/rack_zh_hant.md)。和 [StandRack1RedFaces 的 ACT](v1_act_standrack01_red_zh_hant.md) 不同，目標要由指令決定，ACT 不讀指令，所以用 pi0.5。
+`Mahjong-StandRack7TwosFaces-SO101-v1` 是牌架 task 的完整版加上辨識：墊子上平放 7 張 twos 牌面各一張，依指令把其中一張先立在立牌點，再夾起、轉 180°，放進牌架的停止槽。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md)。和 [StandRack1RedFaces 的 ACT](v1_act_standrack01_red_zh_hant.md) 不同，目標要由指令決定，ACT 不讀指令，所以用 pi0.5。
 
 ## 結論
 

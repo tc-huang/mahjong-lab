@@ -1,6 +1,6 @@
 # v1 Rack1RedFaces：ACT 在 Mac 上訓練 200K 與評估（2026-10-22）
 
-牌架 task 的第二個模型，第一個是 [pi0.5 15K](v1_pi05_rack01_red_zh_hant.md)。資料相同（`tc-huang/mahjong_v1_rack01_red`），換成 LeRobot 的 ACT，在本機 MacBook Pro（M5 Max）的 MPS 上用 bf16 autocast 練 200K 步，再到 vast.ai 上用和 pi0.5 相同的 84 個擺法評估。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/env/mahjong/docs/rack_zh_hant.md)。
+牌架 task 的第二個模型，第一個是 [pi0.5 15K](v1_pi05_rack01_red_zh_hant.md)。資料相同（`tc-huang/mahjong_v1_rack01_red`），換成 LeRobot 的 ACT，在本機 MacBook Pro（M5 Max）的 MPS 上用 bf16 autocast 練 200K 步，再到 vast.ai 上用和 pi0.5 相同的 84 個擺法評估。task 的定義見 [`src/env/mahjong/docs/rack_zh_hant.md`](../../src/mahjong_lab/docs/rack_zh_hant.md)。
 
 ## 結論
 

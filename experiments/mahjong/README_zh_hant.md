@@ -20,7 +20,7 @@
 | v0 ReachRandom                                           | pi0.5，1,000 個示範                               | 26/50（52 %）；萬子最差                                                                        | [v0 評估：ReachRandom 1,000 回合](v0_eval_reach_random_1k_zh_hant.md)                                              |
 | v1 Reach7：目標從 42 種牌面抽                            | pi0.5，1,000 個示範，8K 步                        | 0/42                                                                                           | [v1_pi05_reach07](v1_pi05_reach07_zh_hant.md)                                                                      |
 | v1 Reach7V0Faces：目標限 v0 的 7 種                      | robomimic BC-RNN，40K 步                          | 0/42，閉環發散                                                                                 | [v1_robomimic_reach07_v0](v1_robomimic_reach07_v0_zh_hant.md)                                                      |
-| v1 Reach7V0Faces                                         | pi0.5，解凍 SigLIP 再練 10K 步                    | 29/42（68 %）                                                                                  | [v1_pi05_reach07_v0faces](v1_pi05_reach07_v0faces_zh_hant.md)                                                      |
+| v1 Reach7V0Faces                                         | pi0.5，解凍 SigLIP 再練 10K 步                    | 29/42（69 %）                                                                                  | [v1_pi05_reach07_v0faces](v1_pi05_reach07_v0faces_zh_hant.md)                                                      |
 | 實機 SO-100，Reach 二筒                                  | 同上的 checkpoint，Mac 上 bf16 推論               | 加上 `--sim-start` 後 3/3 先去二筒；萬子數字只選對 2/9                                         | [v1_pi05_real_first_test](v1_pi05_real_first_test_zh_hant.md)                                                      |
 | v1 Reach7TwosFaces：起始偏移加懸停擾動的資料             | pi0.5，1,000 個示範，30K 步                       | 60/84（71 %）；起始偏移 5° 時共同牌面 69/90，舊模型 19/90                                      | [v1_pi05_reach07_twos_dart](v1_pi05_reach07_twos_dart_zh_hant.md)                                                  |
 | v1 Tray1RedFaces：只有一張紅中                           | ACT，500 個示範，200K 步                          | 31/50（62 %）                                                                                  | [v1_act_tray01_red](v1_act_tray01_red_zh_hant.md)                                                                  |
@@ -31,7 +31,7 @@
 | v1 Tray7TwosFaces                                        | pi0.5，`front_cam` 分切，在 vast 上從 base 練 30K | 25/84（30 %）；新的主要失敗是夾轉 90°                                                          | [v1_pi05_tray07_twos_split_vast](v1_pi05_tray07_twos_split_vast_zh_hant.md)                                        |
 | v1 Tray7TwosFaces                                        | 上一列加一輪 DAgger，再練 10K                     | 62/84（74 %），每次執行 20 步 70/84；實機約 25 回合成功 1，懸停、夾住又放開                    | [split_dagger1_real](v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md)                                            |
 | v1 Tray7TwosFaces                                        | pi0.5，有變化、不停頓的示範加底座 DR，30K         | 前 42 個擺法 2/42，幾乎全部推牌                                                                | [v1_pi05_tray07_twos_vary](v1_pi05_tray07_twos_vary_zh_hant.md)                                                    |
-| v1 Tray7TwosFaces                                        | pi0.5，同樣的示範、不加 DR，30K                   | 57/84（68 %）；**實機 13 回合成功 10**                                                         | [v1_pi05_tray07_twos_vary_nodr](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)                                          |
+| v1 Tray7TwosFaces                                        | pi0.5，同樣的示範、不加 DR，30K                   | 57/84（68 %）；**實機 13 回合成功 10**（Wilson 95 %：50 到 92 %）                              | [v1_pi05_tray07_twos_vary_nodr](v1_pi05_tray07_twos_vary_nodr_zh_hant.md)                                          |
 | v1 Rack1RedFaces：立著的紅中放進牌架                     | pi0.5，500 個示範，15K                            | 48/84（57 %）；失敗都在最後放進槽：不放手、放手後倒下、沒推到底                                | [v1_pi05_rack01_red](v1_pi05_rack01_red_zh_hant.md)                                                                |
 | v1 Rack1RedFaces                                         | ACT，500 個示範，200K，在 Mac 上訓練              | **84/84（100 %）**；每回合都在槽口放手、滑到停止面                                             | [v1_act_rack01_red](v1_act_rack01_red_zh_hant.md)                                                                  |
 | v1 StandRack1RedFaces：平放的紅中立起再放進牌架          | ACT，500 個示範，400K                             | 200K 22/48（46 %），100K 25 %、400K 38 %；越練越常夾起牌，但更常在後面弄倒                     | [v1_act_standrack01_red](v1_act_standrack01_red_zh_hant.md)                                                        |
@@ -84,10 +84,10 @@
 ## 主要發現
 
 1. **認牌是主要瓶頸，而且卡在細節。** pi0.5 的 224 × 224 輸入裡一張牌約 18 像素寬。萬子的數字最難：模擬裡第一次停下就選對的只有 29 % 到 42 %，實機 2/9，和三選一亂猜差不多；VLABench 官方模型也是萬子最差。凍結的 SigLIP 加線性分類器分萬子 57 % 到 78 %，解凍後 87 % 到 95 %。把 `front_cam` 切成兩半各一張 224，離線認牌的上限從 81 % 升到 93 % 到 98 %，閉環夾錯牌從 30 回合降到 5 回合。
-2. **起始姿勢一偏，模型就不看指令。** pi0.5 把關節狀態切成 256 格寫進 prompt，模擬每回合都從同一個姿勢開始，實機差 2 到 4° 就讓 7 句指令的預測終點擠在同一處。錄製時加入 5° 的起始偏移和懸停擾動之後，起始偏移 5° 的共同牌面從 19/90 升到 69/90。
+2. **起始姿勢一偏，模型就不看指令。** pi0.5 把關節狀態切成 256 格寫進 prompt，模擬每回合都從同一個姿勢開始，實機差 0.3 到 4.2° 就讓 7 句指令的預測終點擠在同一處。錄製時加入 5° 的起始偏移和懸停擾動之後，起始偏移 5° 的共同牌面從 19/90 升到 69/90。
 3. **修正示範不能有停頓。** DART 式的推開在 Reach 有效，用在夾取卻讓模型學會停在牌上方：閉環追蹤顯示「要不要往下夾」幾乎只看關節狀態，畫面換成全黑也不變。改成不停頓的繞路示範（detour）之後，第一次有成功的回合，30K 到 22/84。
 4. **環境和工具的錯誤看起來就像 policy 不好。** 這些實驗裡查到的包括：RTX 的第一幀殘留上一回合的畫面、LeRobot 0.6.1 的分位數統計是各回合的平均（上游已修，0.6.1 還沒有）、streaming 影片編碼在 CPU 忙時丟幀、評估 server 第二批的 reset 問題。每一個都在紀錄裡附上查證的過程。
-5. **結論用配對比較，不只看平均。** 同一組擺法逐回合比較（符號檢定、Fisher 檢定），成功率附 Wilson 95 % 信賴區間；分不出差異時就寫分不出。
+5. **結論用配對比較，不只看平均。** 同一組擺法逐回合比較（符號檢定、Fisher 檢定），主要結果附 Wilson 95 % 信賴區間（[最上層 README](../../../README_zh_hant.md#結果)）；分不出差異時就寫分不出。
 
 ## 和公開結果的對照
 
