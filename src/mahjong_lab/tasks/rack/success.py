@@ -1,12 +1,12 @@
 """Whether a rack episode has succeeded or failed, one control step at a
 time, batched over environments.
 
-The tiles are those on the pad, the target first, as in the reach task's
-sampling.Episode; in a Rack task the target starts standing at the stand
-spot. Every input is in the scene's frame, the environment's origin taken
-off. A tile's +y is the top of its glyph and its +z the normal of its
-face. Tile rotations come as matrices, so no quaternion order is assumed
-for them; the rack's pose is the layout's, (x, y, z, w).
+The tiles are those on the pad, the target first, as in
+common.sampling.Episode; in a Rack task the target starts standing at the
+stand spot. Every input is in the scene's frame, the environment's origin
+taken off. A tile's +y is the top of its glyph and its +z the normal of
+its face. Tile rotations come as matrices, so no quaternion order is
+assumed for them; the rack's pose is the layout's, (x, y, z, w).
 
 Seated is v0's tiles_in_rack for one tile, judged in the rack's own frame.
 The rack stands turned half a turn, so v0's glyph toward the lip, the

@@ -222,7 +222,8 @@ earlier results.
 What the tasks share is in [`common/`](common/); `reach/`, `tray/` and
 `stand/` import from it and never from each other. `rack/` is the one that
 does: a StandRack episode is a stand episode first, so it builds on
-`stand/`'s spec, layout, judge and policy. The files that need
+`stand/`'s spec, layout and judge, as its scripted policy builds on the
+stand's. The files that need
 Isaac Lab are marked.
 
 | `common/`         | Contents                                                                                                                                                                            |

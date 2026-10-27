@@ -30,9 +30,9 @@ before ends:
    fingers lean out in the arm's own plane, which turns with the pan
    (solve_tilted). A tile leaning TIP_TOLERANCE more than meant, pivoting
    in the jaws, is tipped on by the difference, as v0 did.
-4. Let go and leave: the jaws open slowly to GRIPPER_RELEASE, and the tile
-   rocks back onto its end, glyph facing the arm; the arm turns to the
-   zero pose, the fingers sweeping out and up over the tile, then rests.
+4. Let go and leave: the jaws open slowly, and the tile rocks back onto
+   its end, glyph facing the arm; the arm turns to the zero pose, the
+   fingers sweeping out and up over the tile, then rests.
    The jaws part to parted_rad(state): RELEASE_SPARE past where they
    stop on the held tile, GRIPPER_RELEASE at least.
    What follows the tip-up is after_stand(env_index, rng, state, goal)'s,

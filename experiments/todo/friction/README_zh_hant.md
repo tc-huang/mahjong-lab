@@ -11,7 +11,7 @@
 
 模擬裡夾爪碰撞形狀的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie 的 `so101.xml`，檔案裡沒有寫來源。夾爪碰撞形狀設了 `priority 1`，MuJoCo 會讓 priority 較高的 geom 決定接觸參數，所以夾爪碰到牌時只用夾爪的值，牌自己的 0.4 不會生效。期刊量到的 3D 列印 PLA 乾摩擦，靜摩擦約 0.20 到 0.30、動摩擦約 0.14 到 0.23（對鋼），和 1.0 差了好幾倍。
 
-2026-10-03 起，手臂本身的 USD 給夾爪這兩個範圍的中段：靜摩擦 0.25、動摩擦 0.2（`assets/robots/so_follower/build_so_follower.py` 的 `JAW_FRICTION`，理由見 [so_follower 的夾爪摩擦](../../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)），v0 的場景就用這個值。這只是數量級合理、刻意偏低的值，不是實測值：PLA 對鋼不等於 PLA 對麻將牌。v1 的場景（`scripts/mahjong/scene/`）則把手臂、牌和托盤的材質都拿掉，所以夾爪碰牌用的是模擬器的預設值：PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 1.0（`src/env/mahjong/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。**在實機上看到牌在夾爪間滑動或轉動、而模擬裡同樣的動作夾得住時**，就照這份 README 量測，用實測值取代。
+2026-10-03 起，手臂本身的 USD 給夾爪這兩個範圍的中段：靜摩擦 0.25、動摩擦 0.2（`assets/robots/so_follower/build_so_follower.py` 的 `JAW_FRICTION`，理由見 [so_follower 的夾爪摩擦](../../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)），v0 的場景就用這個值。這只是數量級合理、刻意偏低的值，不是實測值：PLA 對鋼不等於 PLA 對麻將牌。v1 的場景（`scripts/mahjong/scene/`）則把手臂、牌和托盤的材質都拿掉，所以夾爪碰牌用的是模擬器的預設值：PhysX 是 0.5，Newton 的 MuJoCo-Warp 是 1.0（`src/mahjong_lab/docs/design_zh_hant.md` 的「牌和夾爪的摩擦」）。兩者不一致，也都沒有依據。**在實機上看到牌在夾爪間滑動或轉動、而模擬裡同樣的動作夾得住時**，就照這份 README 量測，用實測值取代。
 
 來源：[MuJoCo Menagerie `robotstudio_so101/so101.xml`](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)，可靠度第 2 級，維護者發布的模型；限制：`collision_gripper` 的摩擦沒有註明出處。
 
@@ -21,7 +21,7 @@
 
 ## 要量的組合
 
-夾爪是從上方沿著牌的 22 mm 寬度夾下去（`src/env/mahjong/scripted/grasp.py`，v0 也是如此），所以接觸面是牌的兩個側面，29 mm 高 × 17 mm 厚。牌的白色層和綠色層視為同一種材料。
+夾爪是從上方沿著牌的 22 mm 寬度夾下去（`src/mahjong_lab/scripted/grasp.py`，v0 也是如此），所以接觸面是牌的兩個側面，29 mm 高 × 17 mm 厚。牌的白色層和綠色層視為同一種材料。
 
 | 代號 | 組合            | 牌接觸的面         | 用在模擬的哪裡       | 必要性 |
 | ---- | --------------- | ------------------ | -------------------- | ------ |

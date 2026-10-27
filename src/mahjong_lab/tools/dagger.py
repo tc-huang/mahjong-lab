@@ -69,11 +69,12 @@ if TYPE_CHECKING:
 
 RECORD_SKIP = 10
 """Frames dropped at the start of a recorded episode: RTX's temporal
-antialiasing still shows the last episode's tiles for about that long
-(record.py)."""
+antialiasing still shows the last episode's tiles for about that long, as
+record.py's --skip-frames drops for the datasets (docs/recording.md)."""
 FILE_EPISODES = 25
 """Episodes per HDF5 file, the chunk size that fit the pod's disk
-(record.py): each episode's frames, uncompressed, take about 0.5 GB."""
+as record.py's --chunk recorded the tray datasets: each episode's frames,
+uncompressed, take about 0.5 GB."""
 
 
 class DaggerVectorEnv(TrayVectorEnv):

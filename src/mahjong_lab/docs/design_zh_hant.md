@@ -111,7 +111,7 @@ src/mahjong_lab/
       instruction.py                   # pure: "Stand the {name} tile up."
       stand_env_cfg.py                 # Isaac Lab: TaskEnvCfg, no tray, its events and terminations
       mdp/                             # lay_out with the stand sampler, stand_outcome
-      config/so101/                    # TASKS, registered by common.registration, a config class: Mahjong-Stand7TwosFaces-SO101-v1
+      config/so101/                    # TASKS, registered by common.registration, a config class each: Mahjong-Stand7TwosFaces-SO101-v1 and Stand1RedFaces
     rack/
       spec.py                          # pure: RackSpec, a StandSpec with where the episode starts and how a seated tile is judged
       sampling.py                      # pure: a stand layout, with the target standing at the stand spot in a Rack task

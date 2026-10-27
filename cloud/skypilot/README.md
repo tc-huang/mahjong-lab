@@ -37,7 +37,7 @@ uv run pytest                         # run the unit tests before launching
 ```
 
 The Isaac Lab tasks pull a private image: put a read-only GHCR token in
-`.env` at the repository root (gitignored), which the courses read too,
+`.env` at the git repository's root (gitignored), which the courses read too,
 and link it into `mahjong/` once, from there, with `ln -s ../.env .env`. `isaaclab/lab.sh` uses `--secret-file`, which sends
 every key in `.env` to the pod, so keep only what is needed there:
 

@@ -68,8 +68,8 @@ its target tile is marked, in Viser only (mahjong_lab.viser_view).
 control steps before the policy's first observation, so RTX's temporal
 antialiasing lets go of the last episode's tiles: a reset's first frames
 still show them, for about 10 steps, however often they are rendered again
-(src/mahjong_lab/README_zh_hant.md). record.py --start-still records the
-datasets' first frame likewise. The episode's time limit grows by them, so
+(src/mahjong_lab/docs/recording.md, "Ghosts at the start"). record.py
+--start-still records the datasets' first frame likewise. The episode's time limit grows by them, so
 the policy has as many steps as without.
 
 --trace-every N, with --task tray, keeps, per batch, every step's joint
@@ -926,7 +926,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=("reach", "tray", *RACKS), default="reach")
     parser.add_argument(
-        "--num-tiles", type=int, default=None, help="reach only; tray: by --faces"
+        "--num-tiles",
+        type=int,
+        default=None,
+        help="reach only; tray and rack: by --faces",
     )
     parser.add_argument("--num-envs", type=int, default=42)
     parser.add_argument("--faces", choices=FACE_SETS, default=None)

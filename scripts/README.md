@@ -2,7 +2,7 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-Standalone tools, run from the repository root. They run on different
+Standalone tools, run from `mahjong/`. They run on different
 interpreters. Two import from `src/`:
 
 - `lerobot_train_amp.py` imports `models.split_camera`; it runs in the

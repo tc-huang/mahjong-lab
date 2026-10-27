@@ -2,11 +2,10 @@
 
 English | [繁體中文](recording_zh_hant.md) · [Mahjong simulation environment v1](../README.md)
 
-The scripted policy records demonstration data: for Reach one LeRobot
-dataset per N, for the tray task one per face set.
-LeRobot 0.6.1 requires `torch<2.12.0` and `numpy<2.3.0`, while Isaac Lab's
-environment has torch 2.12.0 and numpy 2.5.1, so they cannot share an
-environment (see the
+The scripted policies record demonstration data: for Reach one LeRobot
+dataset per N, for the tray, stand and rack tasks one per face set.
+LeRobot 0.6.1 requires `numpy<2.3.0`, while Isaac Lab's environment has
+numpy 2.5.1, so they cannot share an environment (see the
 [dependency conflict](../../../README.md#why-two-environments)),
 and recording takes two steps: Isaac Lab's recorder writes HDF5, and the
 repository's uv environment converts it to LeRobot with

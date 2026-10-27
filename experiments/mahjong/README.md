@@ -13,7 +13,7 @@ tasks from demonstrations recorded in simulation, and where it fails, why?
   [`archive/v0/src/env/lightbox`](../../archive/v0/src/env/lightbox/README.md), 8 tasks using 7
   tile faces.
 - **v1** (from 2026-10-07): the rewritten environment in
-  [`src/env/mahjong`](../../src/mahjong_lab/README.md), where the target can
+  [`src/mahjong_lab`](../../src/mahjong_lab/README.md), where the target can
   be any of the 42 faces, with a `front_cam` facing the arm and the tray,
   stand and rack tasks added.
 
@@ -64,7 +64,7 @@ names, as [Reproducing](#reproducing) does with a tag.
 The scripted policies that produce the demonstrations, on v1: Reach 136/136
 over 17 tile counts (Newton and PhysX); Tray 128/128 (PhysX, targets over
 the whole pad); Stand 78/80 (Newton). See
-[`src/env/mahjong`](../../src/mahjong_lab/README.md).
+[`src/mahjong_lab`](../../src/mahjong_lab/README.md).
 
 ## Datasets and models by task
 
@@ -201,7 +201,7 @@ In date order; the Chinese titles are translated here.
 | [Eval: ReachRandom, 1,000 episodes (10-05)](v0_eval_reach_random_1k_zh_hant.md) | pi0.5 at 52 %, unfreezing the vision encoder, a SmolVLA comparison                                                         |
 | [Runbook: ReachSingle](v0_reachsingle_runbook_zh_hant.md)                       | step-by-step commands from the physical setup, calibration and overlay alignment to real-arm evaluation                    |
 
-**v1 Reach (`src/env/mahjong`)**
+**v1 Reach (`src/mahjong_lab`)**
 
 | Record                                                                                    | Contents                                                                     |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -253,7 +253,7 @@ In date order; the Chinese titles are translated here.
 ## Reproducing
 
 - Environment, tasks and scripted policies:
-  [`src/env/mahjong`](../../src/mahjong_lab/README.md).
+  [`src/mahjong_lab`](../../src/mahjong_lab/README.md).
 - Cloud training and evaluation: [`skypilot`](../../cloud/skypilot/README.md),
   [`vast`](../../cloud/vast/README.md), [`runpod`](../../cloud/runpod/README.md).
 - The best model so far (57/84 in sim, 10/13 on the real arm): tag

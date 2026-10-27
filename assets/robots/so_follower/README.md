@@ -23,7 +23,7 @@ Run the first two before loading any scene: the arm references the fetched
 `so101.usda`, and the mount's mesh is built, not committed.
 
 The scripts that build and check the arm sit next to it, and run with uv from
-the repository root, as `uv run assets/robots/so_follower/<name>.py`:
+`mahjong/`, as `uv run assets/robots/so_follower/<name>.py`:
 
 | Script                 | Does                                                                         |
 | ---------------------- | ---------------------------------------------------------------------------- |

@@ -106,7 +106,8 @@ def grasp(
 
 class Clear:
     """Whether arm poses keep clear of the scene: no collider of the
-    gripper below the pad, the wrist camera's mount above the tiles' tops,
+    gripper, its camera mount or the moving jaw (kinematics.BELOW_TIP)
+    below the pad, the wrist camera's mount above the tiles' tops,
     no collider of the arm near the front_cam stand.
 
     The scene is where layout.json puts it around the arm; with the arm's

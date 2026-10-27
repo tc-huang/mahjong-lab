@@ -17,7 +17,9 @@ This module draws the pushes and lays their goals out in time; ReachPolicy
 and TrayPolicy solve their poses. The tray policy pushes its two hovers,
 over the tile before the grasp and over the pocket before the place, each a
 still pose its label leads back to, by the ranges of a PushRanges, level
-pushes as the pad and the pocket are level.
+pushes as the pad and the pocket are level. The detours of the tray,
+stand and rack policies (moves.detour) draw level pushes too, the approach
+coming in to the hover from where one takes the tip.
 """
 
 import math

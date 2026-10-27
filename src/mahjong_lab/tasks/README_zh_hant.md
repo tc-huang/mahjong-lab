@@ -191,7 +191,7 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 
 ## 檔案
 
-任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。`rack/` 是唯一的例外：StandRack 的回合先是一個立牌回合，所以它建立在 `stand/` 的 spec、擺牌、判定與 policy 上。需要 Isaac Lab 的檔案會另外標示。
+任務共用的東西放在 [`common/`](common/)；`reach/`、`tray/`、`stand/` 只從它 import，彼此之間不互相 import。`rack/` 是唯一的例外：StandRack 的回合先是一個立牌回合，所以它建立在 `stand/` 的 spec、擺牌與判定上，它的 scripted policy 也建立在立牌的 policy 上。需要 Isaac Lab 的檔案會另外標示。
 
 | `common/`         | 內容                                                                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

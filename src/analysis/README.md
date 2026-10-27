@@ -29,8 +29,10 @@ its numbers and how to run it; `--help` lists its options.
 | [`hold_probe.py`](hold_probe.py)                 | whether a policy holds still where its demonstrations do, open loop                                                                              | a checkpoint, a dataset                      | Reach: the hold over the last 30 frames and its threshold are the reach tasks' | stdout                                          |
 | [`face_probe.py`](face_probe.py)                 | whether pi0.5's vision encoder tells the 42 faces apart in `front_cam`; `--finetune` trains the encoder, `--cnn` a small CNN on the tiles' crops | `front_cam.npz`, a pi0.5 checkpoint          | none: the faces as `front_cam` shows them                                      | `--out` JSON                                    |
 
-Stand has no evaluation analysis of its own yet; `instruction_probe`,
-`grasp_probe` and `face_probe` take its datasets as they do the others'.
+Stand and Rack have no evaluation analysis here yet; `instruction_probe`,
+`grasp_probe` and `face_probe` take their datasets as they do the others'.
+`mahjong_lab.tools.eval_routes` splits a StandRack evaluation's outcomes
+by route; it needs Newton, so it lives in the package.
 
 ## Where the inputs come from
 

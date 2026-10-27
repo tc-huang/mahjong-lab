@@ -8,7 +8,7 @@ stand spot. Both are judged the same: the stand task's spec, which lays
 the tiles out and judges a tile standing at the spot, with the rack's
 added.
 
-Where each default comes from: src/env/mahjong/docs/rack_zh_hant.md.
+Where each default comes from: src/mahjong_lab/docs/rack.md.
 """
 
 from dataclasses import dataclass

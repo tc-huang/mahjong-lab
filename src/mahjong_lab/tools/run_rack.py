@@ -53,9 +53,9 @@ episode's start (record.py's --skip-frames)."""
 
 
 KINDS = {"rack": "Rack", "stand_rack": "StandRack"}
+"""--task's choices, and the kind of rack task each runs."""
 NUM_TILES = {faces: n for _, n, faces in TASKS}
 """Each face set's tiles, as the rack tasks lay them out."""
-"""--task's choices, and the kind of rack task each runs."""
 
 
 @dataclass

@@ -16,7 +16,7 @@ brew install --cask tigervnc-viewer   # only for the Isaac Lab GUI
 uv run pytest                         # run the unit tests before launching
 ```
 
-Isaac Lab 的 task 要拉私有 image：在 repository 根目錄的 `.env`（已被 git 忽略，courses 也會讀）放 GHCR 唯讀 token，並在 `mahjong/` 執行一次 `ln -s ../.env .env` 連過來。`isaaclab/lab.sh` 用 `--secret-file`，會把 `.env` 的每個 key 都送到 pod，所以只放需要的：
+Isaac Lab 的 task 要拉私有 image：在 git repository 根目錄的 `.env`（已被 git 忽略，courses 也會讀）放 GHCR 唯讀 token，並在 `mahjong/` 執行一次 `ln -s ../.env .env` 連過來。`isaaclab/lab.sh` 用 `--secret-file`，會把 `.env` 的每個 key 都送到 pod，所以只放需要的：
 
 ```sh
 SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>

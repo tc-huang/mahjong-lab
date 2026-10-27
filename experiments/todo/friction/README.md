@@ -31,7 +31,7 @@ and v0's scenes used them. They are plausible in magnitude and deliberately
 on the low side, not measured: PLA on steel is not PLA on a mahjong tile.
 v1's scene (`scripts/mahjong/scene/`) strips the arm, tiles and tray of their
 materials, so a jaw on a tile takes the simulator's default: 0.5 in PhysX and
-1.0 in Newton's MuJoCo-Warp (`src/env/mahjong/docs/design.md`, "Friction of
+1.0 in Newton's MuJoCo-Warp (`src/mahjong_lab/docs/design.md`, "Friction of
 tiles and jaws"). The two disagree and neither has a basis. **Once the real arm lets
 a tile slide or turn between the jaws where the simulation holds it through
 the same motion**, measure it as this README describes and use the measured
@@ -52,7 +52,7 @@ of magnitude carries over.
 ## What to measure
 
 The jaws close from above across the tile's 22 mm width
-(`src/env/mahjong/scripted/grasp.py`, as v0's did), so they touch the tile's two sides,
+(`src/mahjong_lab/scripted/grasp.py`, as v0's did), so they touch the tile's two sides,
 29 mm high by 17 mm thick. The tile's white and green layers count as one
 material.
 

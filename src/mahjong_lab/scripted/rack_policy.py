@@ -2,8 +2,9 @@
 StandRackPolicy, which stands the tile up first, for the StandRack ones:
 take the tile standing at the stand spot from above and set it in the
 rack, glyph toward front_cam, against the stop; adapted from v0's
-RackPolicy._into_rack (src/env/lightbox/newton/rack.py) onto the stand
-policy's tools, which RackingPolicy, the two's base, holds them with.
+RackPolicy._into_rack (archive/v0/src/env/lightbox/newton/rack.py) onto
+the stand policy's tools, which RackingPolicy, the two's base, holds them
+with.
 
 Two segments, each planned from the env's state as the one before ends:
 

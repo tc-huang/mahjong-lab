@@ -1,4 +1,4 @@
-# Rack task (draft)
+# Rack task
 
 English | [繁體中文](rack_zh_hant.md) · [Mahjong simulation environment v1](../README.md)
 
@@ -16,13 +16,15 @@ A sub-task that starts with the tile already standing at the stand point
 is registered as well, to develop and accept putting it in the rack on its
 own, and to record it on its own.
 
-This document began as the definition; the environment side (the rack
-asset, the layout and start state, the success checks) is now implemented
-in `tasks/rack/`, and the details settled while implementing it are in
-[Environment implementation](#environment-implementation). The layout was
-computed with v1's arm model and confirmed in renders on 2026-10-11; the
-numbers marked "to verify" have not been measured with the arm actually
-placing a tile.
+This document began as the definition. The environment side (the rack
+asset, the layout and start state, the success checks) is implemented in
+`tasks/rack/`, and the details settled while implementing it are in
+[Environment implementation](#environment-implementation); the scripted
+policy designed in [Scripted policy](#scripted-policy-design) is
+`scripted/rack_policy.py`, accepted with its datasets in
+[PhysX acceptance and datasets](#physx-acceptance-and-datasets). The
+layout was computed with v1's arm model and confirmed in renders on
+2026-10-11.
 
 ## Tasks
 
@@ -107,7 +109,7 @@ Verified on 2026-10-11 (not yet in the repo):
 - **Not done yet**: the arm actually turning a tile and putting it in the
   rack.
 
-## Scripted policy (design, to verify)
+## Scripted policy (design)
 
 ### Mechanisms carried over from the tray task
 
@@ -292,7 +294,7 @@ twos --detour --vary --start-still --start-offset-deg 5 --skip-frames
   at their longest at once: since `49e063c` each step's camera frames
   move to CPU memory and stay there until the episode ends, 16
   environments × about 1,020 steps at most × 1.8 MB a step, about 29 GB,
-  the rest being Isaac Sim's own. With `--parallel 2` and chunks of 25,
+  the rest being Isaac Sim's own. With `--parallel 2` (since removed) and chunks of 25,
   more than one episode an environment, each process held 34 to 40 GB
   and did not grow with the episodes, so `--chunk` should not raise the
   peak; main's default `--chunk 100` was not measured, though. The next
@@ -369,5 +371,5 @@ out of reach, 379.
   and it is not in the repo yet.
 - v0's rack:
   [`archive/v0/assets/scenes/lightbox/docs/trays_and_rack.md`](../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack.md),
-  `src/env/lightbox/newton/rack.py`, and `tiles_in_rack` in
-  `src/env/lightbox/isaaclab/terminations.py`.
+  `archive/v0/src/env/lightbox/newton/rack.py`, and `tiles_in_rack` in
+  `archive/v0/src/env/lightbox/isaaclab/terminations.py`.

@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-獨立工具，一律在 repository 根目錄執行，各自使用不同的 interpreter。有兩個會從 `src/` import：
+獨立工具，一律在 `mahjong/` 執行，各自使用不同的 interpreter。有兩個會從 `src/` import：
 
 - `lerobot_train_amp.py` import `models.split_camera`。它透過 `train_lerobot.sh` 在專案本身的環境執行，所以專案裝得到的套件都能用。
 - `real/rollout_sim_lens.py` 在自己的 PEP 723 標頭下 import `models.split_camera`、`data.lerobot_format` 和 `mahjong_lab.assets`，所以這幾個模組只能用到標頭會安裝的套件。`tests/test_script_pins.py` 會檢查它和 `pyproject.toml` 都鎖定的套件版本一致。

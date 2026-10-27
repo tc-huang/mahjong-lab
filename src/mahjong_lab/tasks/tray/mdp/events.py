@@ -1,6 +1,8 @@
-"""The tray task's reset: common.mdp's, laying the tiles out with room
-kept around the target and naming it in the tray task's words; and, for
-domain randomization, front_cam moved off where the scene puts it."""
+"""The tray task's reset: common.mdp's, laying the tiles out with room kept
+around every tile, or around the target alone
+(TraySpec.room_around_every_tile), and naming the target in the tray
+task's words; and, for domain randomization, front_cam moved off where the
+scene puts it."""
 
 from __future__ import annotations
 

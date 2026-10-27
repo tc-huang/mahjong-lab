@@ -1,4 +1,4 @@
-# 牌架 task（草稿）
+# 牌架 task
 
 [English](rack.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
@@ -6,7 +6,7 @@
 
 另外註冊一個從「牌已經立在立牌點」開始的子 task，用來單獨開發、驗收放進牌架那一段，也能單獨錄資料。
 
-這份文件原本是定義；env 端（牌架資產、擺牌與起始狀態、成功判定）已實作在 `tasks/rack/`，實作時定下的細節見 [env 端的實作](#env-端的實作)。配置是 2026-10-11 用 v1 的手臂模型算出、渲染確認後定案的，標「待驗證」的數字都還沒在手臂實際放牌的情況下量過。
+這份文件原本是定義。env 端（牌架資產、擺牌與起始狀態、成功判定）已實作在 `tasks/rack/`，實作時定下的細節見 [env 端的實作](#env-端的實作)；照 [Scripted policy](#scripted-policy設計) 設計的 scripted policy 是 `scripted/rack_policy.py`，驗收與資料集見 [PhysX 驗收與資料集](#physx-驗收與資料集)。配置是 2026-10-11 用 v1 的手臂模型算出、渲染確認後定案的。
 
 ## Task
 
@@ -74,7 +74,7 @@
 - **牌在槽裡**：7 張牌直接擺進 7 槽牌架、跑 1 s 物理，7/7 符合 v0 的 `tiles_in_rack`；7 個槽位運動學上都放得下，含從上方 2.5 cm 下降和往端擋滑動。
 - **還沒做**：手臂實際把牌轉向、放進牌架。
 
-## Scripted policy（設計，待驗證）
+## Scripted policy（設計）
 
 ### 從托盤 task 帶過來的機制
 
@@ -181,4 +181,4 @@
 ## 參考
 
 - 2026-10-11 的渲染圖：7 槽牌架在 `front_cam` 畫面裡的樣子（`rack7_front.png`、`rack7_zoom.png`），以及 6 槽、5 槽的對照版本。目前只從當時的對話紀錄救回一份，還沒放進 repo。
-- v0 的牌架：[`archive/v0/assets/scenes/lightbox/docs/trays_and_rack_zh_hant.md`](../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack_zh_hant.md)、`src/env/lightbox/newton/rack.py`、`src/env/lightbox/isaaclab/terminations.py` 的 `tiles_in_rack`。
+- v0 的牌架：[`archive/v0/assets/scenes/lightbox/docs/trays_and_rack_zh_hant.md`](../../../archive/v0/assets/scenes/lightbox/docs/trays_and_rack_zh_hant.md)、`archive/v0/src/env/lightbox/newton/rack.py`、`archive/v0/src/env/lightbox/isaaclab/terminations.py` 的 `tiles_in_rack`。

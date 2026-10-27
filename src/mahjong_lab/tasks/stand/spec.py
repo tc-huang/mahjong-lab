@@ -1,6 +1,6 @@
 """What a stand task asks, and how it is judged: pick the named tile up off
-the pad and stand it on its end at the stand spot, glyph upright and facing
-the arm.
+the pad and stand it on its end at the stand spot, facing the arm, either
+end up unless either_end_up is off.
 
 Where each default comes from: each field's docstring, and
 src/mahjong_lab/docs/stand.md, "Stand task".

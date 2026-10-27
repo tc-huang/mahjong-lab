@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Develop the mahjong Isaac Lab tasks (src/mahjong_lab) on RunPod via SkyPilot.
-# Run from the repository root. Modules take Isaac Lab's launcher arguments and
+# Run from mahjong/. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
 #   ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up        provision, install, smoke test

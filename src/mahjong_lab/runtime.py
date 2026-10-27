@@ -138,7 +138,7 @@ def make_reach_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
 
 
 OUTCOMES = ("success", "pushed", "wrong_tile", "dropped", "time_out")
-"""The mahjong tasks' termination terms: reach, stand and tray."""
+"""The mahjong tasks' termination terms: reach, tray, stand and rack."""
 
 
 def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:
