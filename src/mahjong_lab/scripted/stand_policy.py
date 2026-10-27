@@ -199,7 +199,12 @@ GRASP_TOLERANCE = 0.01
 """v0's: a lifted tile counts as held when its center lies this near where
 the grasp holds it; otherwise it is let go and picked again."""
 PICK_TRIES = 2
-"""v0's GRASP_ATTEMPTS: picks of a tile in all."""
+"""v0's GRASP_ATTEMPTS: picks of a tile in all. Kept, though no pick was
+tried again in 128 episodes on Newton (run_stand --detour --vary,
+2026-10-28): so rare a retry teaches a learned policy nothing either way,
+and a pick that misses still ends the episode as a failure, which record.py
+keeps out of the dataset. Unmeasured on PhysX, where the datasets are
+recorded."""
 FLAT_LEAN = math.radians(5.0)
 """A tile held within this of square to the fingers is set down turned as
 asked, the hand straight down; held leaning more, it is set down leaning

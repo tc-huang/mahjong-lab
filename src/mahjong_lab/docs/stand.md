@@ -146,7 +146,13 @@ taken over as they are, nothing new and no domain randomization:
 - **Held or not**: a lifted tile more than 10 mm from where the grasp holds
   it is picked again; the check is against where the closed jaws push it,
   onto the fixed jaw (the hold 4 mm off it), not the drawn position, which
-  at 10 mm would already be past the tolerance.
+  at 10 mm would already be past the tolerance. Picking again is rare: in
+  128 episodes on Newton (2026-10-28, `run_stand.py` with 8 environments ×
+  8 episodes at seeds 1 and 2, and the options the recordings take:
+  `--start-offset-deg 5`, `--detour`, `--vary`, `--start-still-steps 10`)
+  no pick was tried again, while 56 (44 %) set the tile down and regrasped
+  it. Kept for now, as it hardly shows in the demonstrations; not yet
+  measured on PhysX.
 - **Records**: every episode's `plan/` holds the first pick's `grasp_tilt`,
   `pick_detour`, `grasp_x`, `hover` and `approach_speed`, named and meant
   as the tray task's; the HDF5's `env_args` hold `detour`, `vary` and

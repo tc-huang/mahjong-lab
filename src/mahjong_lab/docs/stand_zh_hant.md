@@ -70,7 +70,7 @@
 | `start_still_steps`  | 回合開始先在起始姿勢停這麼多步，`record.py --start-still` 用 `--skip-frames` 的步數                                                                                                                                                                                                             |
 
 - **亂數**：抽參數和繞路照托盤 policy，從回合的 policy 亂數流各 spawn 一條子流，先 vary、後 detour；只加 detour 時，沒繞路的回合和不加選項時逐步相同，繞路的回合只差到下降結束（`test_mahjong_stand_vary.py`）。
-- **夾住了沒**：抬起後牌離夾持位置超過 10 mm 就重夾，比的是合爪後牌被推到固定爪的位置（夾爪張開時牌離固定爪 4 mm 的夾持位置），不是抽到的位置：合爪會把牌推向固定爪，抽到 10 mm 時差就超過 10 mm 了。
+- **夾住了沒**：抬起後牌離夾持位置超過 10 mm 就重夾，比的是合爪後牌被推到固定爪的位置（夾爪張開時牌離固定爪 4 mm 的夾持位置），不是抽到的位置：合爪會把牌推向固定爪，抽到 10 mm 時差就超過 10 mm 了。這種重夾很少發生：Newton 上 128 回合（2026-10-28，`run_stand.py --envs 8 --episodes 8 --seed 1` 與 `--seed 2`，加 `--start-offset-deg 5 --detour --vary --start-still-steps 10`）一次都沒有，而放下再重夾的有 56 回合（44 %）。示範裡幾乎看不到，先保留；PhysX 上還沒量。
 - **紀錄**：每個回合的 `plan/` 記第一次夾取的 `grasp_tilt`、`pick_detour`、`grasp_x`、`hover`、`approach_speed`，名稱和意義同托盤 task；HDF5 的 `env_args` 記 `detour`、`vary`、`start_still_steps`。
 
 每一段停留的檢查（R1：除非夾爪在動，任何姿勢停住都不超過 policy 重新預測的間隔 10 步，見[托盤的修正示範](tray_zh_hant.md#托盤的修正示範detour)）：
