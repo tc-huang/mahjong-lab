@@ -1,0 +1,125 @@
+"""Run in Isaac Lab's environment: record an episode of
+Mahjong-StandRack1RedFaces-SO101-v1 as record.py --task stand_rack --detour
+--vary --start-still does, one environment with its cameras, on pytest's
+--physics and --device, and read the file back. The episode is cut to 4 s,
+long before the tile stands, so it ends by time and goes to the failed
+file; its plan is the stand's first pick, as the rack's comes only once the
+tile stands."""
+
+import json
+
+import pytest
+
+pytest.importorskip("isaaclab_newton")
+
+import h5py
+import numpy as np
+
+from mahjong_lab.assets import SO101_JOINTS
+from mahjong_lab.faces import index
+from mahjong_lab.tasks.rack.instruction import instruction
+from mahjong_lab.tools.record import (
+    RecordOptions,
+    create_env_cfg,
+    describe_chunk_files,
+    record_step,
+    scripted_expert,
+)
+
+SEED = 5
+EPISODE_S = 4.0
+STILL = 10
+OPTIONS = RecordOptions(
+    task="stand_rack",
+    faces="red",
+    start_offset_deg=5.0,
+    detour=True,
+    vary=True,
+    start_still_steps=STILL,
+)
+
+
+@pytest.fixture(scope="module")
+def recorded(physics, device, tmp_path_factory):
+    """The failed file's env_args and its one episode, as arrays, and the
+    name of the expert record.py drove it with."""
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.scripted.bridge import episodes_ended
+
+    path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
+    cfg = create_env_cfg(1, 1, physics, device, SEED, OPTIONS)
+    cfg.episode_length_s = EPISODE_S
+    cfg.recorders = recorder_cfg(path)
+    env = ManagerBasedRLEnv(cfg)
+    try:
+        # As record.py's record_chunk records.
+        describe_chunk_files(env, 1, physics, OPTIONS)
+        expert = scripted_expert(env, OPTIONS)
+        recorder = env.recorder_manager
+        env.reset()
+        started_env_ids = list(range(env.num_envs))
+        while (
+            recorder.exported_successful_episode_count
+            + recorder.exported_failed_episode_count
+            < 1
+        ):
+            new_plans = expert.reset(started_env_ids)
+            terminated, truncated = record_step(env, expert, new_plans)
+            started_env_ids = episodes_ended(terminated, truncated)
+    finally:
+        env.recorder_manager.close()
+        env.close()
+    with h5py.File(path.with_name(f"{path.stem}_failed.hdf5"), "r") as file:
+        data = file["data"]
+
+        def read(group):
+            return {
+                key: read(item) if isinstance(item, h5py.Group) else item[()]
+                for key, item in group.items()
+            }
+
+        args = json.loads(data.attrs["env_args"])
+        return args, read(data["demo_0"]), type(expert).__name__
+
+
+def test_record_drives_the_task_with_the_stand_rack_expert(recorded):
+    _, _, expert = recorded
+    assert expert == "StandRackExpert"
+
+
+def test_every_step_has_the_goals_sent_and_the_start_holds_still(recorded):
+    _, demo, _ = recorded
+    steps = len(demo["actions"])
+    assert steps == round(EPISODE_S * 30)
+    assert demo["actions"].shape == (steps, len(SO101_JOINTS))
+    np.testing.assert_array_equal(demo["intended_actions"], demo["actions"])
+    start = demo["actions"][:STILL]
+    np.testing.assert_array_equal(start, np.repeat(start[:1], STILL, 0))
+    assert np.abs(demo["actions"][STILL] - start[0]).max() > 0
+
+
+def test_the_episode_records_the_stands_first_pick(recorded):
+    _, demo, _ = recorded
+    plan = demo["plan"]
+    assert demo["target"].ravel().tolist() == [index("dragon_red")]
+    assert set(plan) == {
+        "grasp_tilt",
+        "pick_detour",
+        "grasp_x",
+        "hover",
+        "approach_speed",
+    }
+    assert plan["pick_detour"].shape == (1, 4)
+
+
+def test_the_file_says_how_the_demonstrations_were_made(recorded):
+    args, _, _ = recorded
+    assert args["instructions"][index("dragon_red")] == instruction("dragon_red")
+    assert (args["num_tiles"], args["seed"]) == (1, SEED)
+    assert not args["start_standing"]
+    assert args["detour"] and args["vary"]
+    assert args["start_still_steps"] == STILL
+    assert args["start_offset_deg"] == 5.0
+    assert not args["perturb"]

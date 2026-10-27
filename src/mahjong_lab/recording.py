@@ -1,5 +1,5 @@
-"""What a recorded reach, tray or stand episode holds, in the HDF5 layout of Isaac
-Lab's recorders, and what its file's env_args say: the format
+"""What a recorded reach, tray, stand or rack episode holds, in the HDF5
+layout of Isaac Lab's recorders, and what its file's env_args say: the format
 src/data/isaaclab_to_lerobot.py turns into a LeRobot dataset.
 
 Each episode has, per control step, obs/joint_pos (6,), the joint positions
@@ -20,8 +20,11 @@ plan/cam_turn (3,) [rad], how far front_cam stood off the scene's pose
 (tasks.tray.mdp.move_front_cam), zeros where it stays, and plan/tray_shift
 (3,) [m] and plan/tray_yaw [rad], where the tray stood off layout.json's;
 a stand episode's plan/ has the first pick's of these, grasp_tilt,
-pick_detour, grasp_x, hover and approach_speed. Each task's bridge in
-scripted makes its plan/ fields, its expert's plan_fields. Its success
+pick_detour, grasp_x, hover and approach_speed, as a StandRack episode's
+does; a Rack episode's has how the pick of its standing tile went,
+plan/pick_detour, plan/fixed_jaw_gap [m], how far in front of the face the
+fixed jaw came down, plan/hover and plan/approach_speed. Each task's bridge
+in scripted makes its plan/ fields, its expert's plan_fields. Its success
 attribute is the task's success termination. Successful episodes go to
 the file, the others beside it, to <name>_failed.hdf5.
 """

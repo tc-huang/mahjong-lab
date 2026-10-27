@@ -10,9 +10,10 @@ env's state as the one before ends, as its episode, which each such policy
 writes, yields them. The reach and tray policies are PlannedPolicies; the
 stand and rack policies are SegmentedPolicies.
 
-Neither ScriptedPolicy nor PlannedPolicy names reset or select_action as
-abstract: what an episode is planned from differs by task, and a
-SegmentedPolicy's select_action needs the env observed, so no one
+Only SegmentedPolicy is abstract, in its episode, which every segmented
+policy writes alike. ScriptedPolicy and PlannedPolicy name no reset or
+select_action to write: what an episode is planned from differs by task,
+and a SegmentedPolicy's select_action needs the env observed, so no one
 signature fits every policy. Points are in the arm's frame."""
 
 import math
@@ -35,7 +36,7 @@ REST = np.radians([SO101_REST_DEG[j] for j in SO101_JOINTS])
 """The arm's rest pose, in SO101_JOINTS' order."""
 
 
-class ScriptedPolicy(ABC):
+class ScriptedPolicy:
     widen = True
     """Whether free and straight moves widen their poses to float64 before
     they are timed. The tray policy keeps the precision it is given, the
@@ -155,7 +156,7 @@ class SegmentState(Protocol):
         ...
 
 
-class SegmentedPolicy[S: SegmentState](ScriptedPolicy):
+class SegmentedPolicy[S: SegmentState](ScriptedPolicy, ABC):
     def __init__(self, layout: Layout, num_envs: int, coulomb: bool):
         super().__init__(layout, num_envs, coulomb)
         self.episodes: list[Generator[Moves, S, None] | None] = [None] * num_envs

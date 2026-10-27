@@ -146,3 +146,16 @@ class StandRackExpert(RackingExpert[Pick | None, StandRackPolicy]):
         """What the recorded episodes take of plans, as reset returns them,
         field by field (stand_bridge.stand_plan_fields)."""
         return stand_plan_fields(plans)
+
+
+def rack_expert(
+    env: ManagerBasedRLEnv,
+    layout: Layout,
+    detour: bool = False,
+    vary: bool = False,
+    start_still_steps: int = 0,
+) -> RackExpert | StandRackExpert:
+    """The expert for env's rack task: RackExpert where its config starts
+    the tile standing, StandRackExpert where it starts it on the pad."""
+    expert = RackExpert if env.cfg.start_standing else StandRackExpert
+    return expert(env, layout, detour, vary, start_still_steps)

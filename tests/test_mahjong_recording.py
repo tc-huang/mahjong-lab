@@ -22,6 +22,7 @@ from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
+from mahjong_lab.tools.record import record_step
 
 NUM_TILES = 1
 SEED = 3
@@ -45,14 +46,7 @@ def recorded(physics, device, tmp_path_factory):
         started_env_ids = list(range(env.num_envs))
         while recorder.exported_successful_episode_count < 1:
             new_plans = expert.reset(started_env_ids)
-            intended_action = expert.select_action()
-            taken_action = expert.pushed(intended_action)
-            recorder.add_to_episodes("intended_actions", intended_action)
-            _, _, terminated, truncated, _ = env.step(taken_action)
-            if new_plans:
-                recorder.add_to_episodes(
-                    "plan", expert.plan_fields(new_plans), list(new_plans)
-                )
+            terminated, truncated = record_step(env, expert, new_plans)
             started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.close()

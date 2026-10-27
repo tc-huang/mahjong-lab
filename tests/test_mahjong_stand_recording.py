@@ -32,6 +32,7 @@ from mahjong_lab.tools.record import (
     RecordOptions,
     create_env_cfg,
     describe_chunk_files,
+    record_step,
     scripted_expert,
 )
 
@@ -76,14 +77,7 @@ def recorded(physics, device, tmp_path_factory):
             < 1
         ):
             new_plans = expert.reset(started_env_ids)
-            intended_action = expert.select_action()
-            taken_action = expert.pushed(intended_action)
-            recorder.add_to_episodes("intended_actions", intended_action)
-            _, _, terminated, truncated, _ = env.step(taken_action)
-            if new_plans:
-                recorder.add_to_episodes(
-                    "plan", expert.plan_fields(new_plans), list(new_plans)
-                )
+            terminated, truncated = record_step(env, expert, new_plans)
             started_env_ids = episodes_ended(terminated, truncated)
     finally:
         env.recorder_manager.close()

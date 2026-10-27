@@ -246,9 +246,6 @@ class RackingPolicy(StandPolicy):
             either_end_up,
         )
         self.groove = groove(layout) if rack is None else rack
-        self.rack_held = held_center(layout, self.kinematics, FIXED_JAW_GAP)
-        """Where the rack grasp holds the tile planned without variation;
-        rack.json records it for the env to judge the tile in the hand."""
         self.draws: list[RackDraws] = [RackDraws() for _ in range(num_envs)]
 
     def start(self, env_index: int, rng: np.random.Generator, state: State) -> None:

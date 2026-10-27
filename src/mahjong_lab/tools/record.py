@@ -496,7 +496,7 @@ def describe_chunk_files(
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:
     """The scripted policy options asks for, bound to env."""
     # The policy's Newton imports pxr, which must wait for the session's Kit.
-    from mahjong_lab.scripted.rack_bridge import RackExpert, StandRackExpert
+    from mahjong_lab.scripted.rack_bridge import rack_expert
     from mahjong_lab.scripted.reach_bridge import ReachExpert
     from mahjong_lab.scripted.stand_bridge import StandExpert
     from mahjong_lab.scripted.tray_bridge import TrayExpert
@@ -516,7 +516,6 @@ def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[An
             env, layout, options.detour, options.vary, options.start_still_steps
         )
     if options.task in RACK_KINDS:
-        rack_expert = RackExpert if options.task == "rack" else StandRackExpert
         return rack_expert(
             env, layout, options.detour, options.vary, options.start_still_steps
         )
@@ -560,6 +559,24 @@ def recording_chunk(
         torch.cuda.empty_cache()
 
 
+def record_step[P](
+    env: ManagerBasedRLEnv, expert: Expert[P], new_plans: dict[int, P]
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Step env once with expert, as its recorder records it: the goals the
+    demonstration intends, which label the step, beside the ones the
+    servos are sent, and the plans new_plans, which expert.reset has just
+    returned for the episodes that begin at this step. Returns env.step's
+    terminated and truncated."""
+    recorder = env.recorder_manager
+    intended_action = expert.select_action()
+    taken_action = expert.pushed(intended_action)
+    recorder.add_to_episodes("intended_actions", intended_action)
+    _, _, terminated, truncated, _ = env.step(taken_action)
+    if new_plans:
+        recorder.add_to_episodes("plan", expert.plan_fields(new_plans), list(new_plans))
+    return terminated, truncated
+
+
 def record_chunk(
     env: ManagerBasedRLEnv,
     num_tiles: int,
@@ -587,14 +604,7 @@ def record_chunk(
             plan_start = time.perf_counter()
             new_plans = expert.reset(started_env_ids)
             result.planning_s += time.perf_counter() - plan_start
-            intended_action = expert.select_action()
-            taken_action = expert.pushed(intended_action)
-            recorder.add_to_episodes("intended_actions", intended_action)
-            _, _, terminated, truncated, _ = env.step(taken_action)
-            if new_plans:
-                recorder.add_to_episodes(
-                    "plan", expert.plan_fields(new_plans), list(new_plans)
-                )
+            terminated, truncated = record_step(env, expert, new_plans)
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
