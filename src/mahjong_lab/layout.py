@@ -135,7 +135,7 @@ class OrientedBox:
 
 
 @dataclass(frozen=True)
-class Stand:
+class CameraStand:
     """The real front_cam's stand, which the scene leaves out."""
 
     boxes: dict[str, tuple[Vec3, Vec3]]
@@ -150,7 +150,7 @@ class Cameras:
     clipping_range: Vec2
     front_cam_prim: str
     """front_cam's prim, relative to the environment's root."""
-    front_cam_stand: Stand
+    front_cam_stand: CameraStand
     gripper_cam: GripperCamera
 
 
@@ -242,7 +242,7 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
             resolution=tuple(cameras["resolution"]),
             clipping_range=tuple(cameras["clipping_range"]),
             front_cam_prim=cameras["front_cam"]["prim"],
-            front_cam_stand=Stand(
+            front_cam_stand=CameraStand(
                 boxes={
                     name: (tuple(lo), tuple(hi))
                     for name, (lo, hi) in stand["boxes_m"].items()

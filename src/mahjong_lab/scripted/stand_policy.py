@@ -6,7 +6,7 @@ before ends:
 
 1. Pick: where the stand grasp reaches the tile, it: the jaws close along
    the tile's +x straight down, its center held GRASP_ALONG toward the top
-   of the glyph from where the jaws close and FINGERTIPS_ABOVE_BOTTOM deep,
+   of the glyph from where the jaws close and STAND_FINGERTIPS_ABOVE_BOTTOM deep,
    v0's grasp; the wrist camera's side, the gripper's +y, then lies along
    the glyph's top. Elsewhere the tray policy's grasp: the least lean of
    TILTS, the jaws either way round. Lifted PICK_HOVER, and picked again,
@@ -112,7 +112,6 @@ from mahjong_lab.scripted.moves import (
     CLOSE_S,
     GRIP_S,
     LIFTED_S,
-    LINE_STEP,
     PICK_DETOUR_P,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
@@ -121,6 +120,7 @@ from mahjong_lab.scripted.moves import (
     distinct,
     hold,
 )
+from mahjong_lab.scripted.planning import LINE_STEP
 from mahjong_lab.scripted.policy import REST, SegmentedPolicy
 from mahjong_lab.scripted.trajectory import min_jerk
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
@@ -129,7 +129,7 @@ GRASP_ALONG = 0.007
 """v0's: how far toward the top of its glyph from the tile's center the
 jaws close, so that the gripper holds its upper part and stays clear of
 the board as it tips the tile up."""
-FINGERTIPS_ABOVE_BOTTOM = 0.0024
+STAND_FINGERTIPS_ABOVE_BOTTOM = 0.0024
 """v0's GRASP_POINT: the fingertips' height above the tile's bottom; the
 tray policy's grasp is 5 mm higher, for the pocket's ledges."""
 SET_DOWN_GAP = 0.001
@@ -274,20 +274,20 @@ class Pick:
     wrist_roll turned [rad]; zeros for none."""
 
 
-def held_center(
+def stand_held_center(
     layout: Layout, kinematics: ArmKinematics, off_fixed_jaw: float = TILE_OFF_FIXED_JAW
 ) -> np.ndarray:
     """(3,): where the stand grasp holds a tile's center, in the gripper's
     frame: the tray policy's across the jaws, the tile off_fixed_jaw from
     the fixed jaw, GRASP_ALONG off it along the gripper's y,
-    FINGERTIPS_ABOVE_BOTTOM deep."""
+    STAND_FINGERTIPS_ABOVE_BOTTOM deep."""
     point = grasp(layout, kinematics, off_fixed_jaw).point
     thickness = layout.tile_size[2]
     return np.array(
         [
             point[0],
             -GRASP_ALONG,
-            kinematics.tip[2] + thickness / 2 - FINGERTIPS_ABOVE_BOTTOM,
+            kinematics.tip[2] + thickness / 2 - STAND_FINGERTIPS_ABOVE_BOTTOM,
         ]
     )
 
@@ -361,7 +361,7 @@ class StandPolicy(SegmentedPolicy[State]):
         self.start_still_steps = start_still_steps
         super().__init__(layout, num_envs, coulomb)
         k = self.kinematics
-        self.held = held_center(layout, k)
+        self.held = stand_held_center(layout, k)
         self.tray_point = grasp(layout, k).point
         arm_z = layout.arm.pos[2]
         self.spot = k.pan + np.array(spot_from_pan)
@@ -539,7 +539,7 @@ class StandPolicy(SegmentedPolicy[State]):
         start[-1] = GRIPPER_OPEN
         held, length = self.held, PICK_HOVER
         if pick is not None:
-            held = held_center(self.layout, self.kinematics, pick.off_fixed_jaw)
+            held = stand_held_center(self.layout, self.kinematics, pick.off_fixed_jaw)
             length = line_length(pick.hover)
         top = state.tile_pos + [0.0, 0.0, length]
         up = None

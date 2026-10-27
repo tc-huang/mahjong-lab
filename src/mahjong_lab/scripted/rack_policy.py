@@ -73,7 +73,6 @@ from mahjong_lab.scripted.moves import (
     CLOSE_S,
     GRIP_S,
     LIFTED_S,
-    LINE_STEP,
     PICK_DETOUR_P,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
@@ -83,6 +82,7 @@ from mahjong_lab.scripted.moves import (
     detour,
     hold,
 )
+from mahjong_lab.scripted.planning import LINE_STEP
 from mahjong_lab.scripted.policy import REST
 from mahjong_lab.scripted.stand_policy import (
     StandPolicy,
@@ -182,7 +182,9 @@ def groove(layout: Layout) -> Groove:
     )
 
 
-def held_center(layout: Layout, kinematics: ArmKinematics, gap: float) -> np.ndarray:
+def rack_held_center(
+    layout: Layout, kinematics: ArmKinematics, gap: float
+) -> np.ndarray:
     """(3,): where the rack grasp holds a standing tile's center, in the
     gripper's frame: across its thickness, its face gap off the fixed jaw's
     inner face, its top 2 GRIP_DEPTH above the fingertips."""
@@ -289,7 +291,7 @@ class RackingPolicy(StandPolicy):
     ) -> Moves | None:
         """From the goal from_q: approach the hover over the standing tile,
         come down, close and lift; None if no grasp's line holds."""
-        held = held_center(self.layout, self.kinematics, draws.fixed_jaw_gap)
+        held = rack_held_center(self.layout, self.kinematics, draws.fixed_jaw_gap)
         face = state.tile_rot[:, 2]
         # The gripper's x, the way the moving jaw opens, away from the face:
         # the fixed jaw, on the gripper's -x side of the tile, on the face.

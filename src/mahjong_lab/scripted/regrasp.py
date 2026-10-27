@@ -61,15 +61,15 @@ OPEN_S = 0.3
 CLOSE_S = 0.4
 HOLD_S = 0.2
 TRIES = 2
-GRIPPER = -1
+GRIPPER_JOINT = -1
 
 
-def hold(
+def hold_steps(
     q: np.ndarray, steps: int, gripper: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """q held for steps, the gripper turning to gripper by minimum jerk."""
     path = np.stack([q, q])
-    path[1, GRIPPER] = gripper
+    path[1, GRIPPER_JOINT] = gripper
     return min_jerk(path, steps, CONTROL_HZ)
 
 
@@ -115,11 +115,11 @@ class Regrasp:
         action, or this one's where it has taken over. q, (n, 6), the joint
         positions; active, (n,), the environments still in their episode."""
         goals = action.copy()
-        grip = q[:, GRIPPER]
+        grip = q[:, GRIPPER_JOINT]
         still = np.abs(grip - self.last) < SETTLED_RAD
         self.last = grip.copy()
         turned = (grip > TURNED[0]) & (grip < TURNED[1])
-        closing = action[:, GRIPPER] <= COMMANDED_CLOSED
+        closing = action[:, GRIPPER_JOINT] <= COMMANDED_CLOSED
         watch = active & ~self.taking_over() & still & turned & closing
         self.settled = np.where(watch, self.settled + 1, 0)
         for env in np.flatnonzero(
@@ -205,21 +205,21 @@ class Regrasp:
         )
         best = int(np.argmax(np.where(ok, room, -np.inf)))
         open_q = q0.copy()
-        open_q[GRIPPER] = GRIPPER_OPEN
-        parts = [hold(q0, math.ceil(OPEN_S * CONTROL_HZ), GRIPPER_OPEN)]
+        open_q[GRIPPER_JOINT] = GRIPPER_OPEN
+        parts = [hold_steps(q0, math.ceil(OPEN_S * CONTROL_HZ), GRIPPER_OPEN)]
         for begin, goal in (
             (open_q, risen),
             (risen, q_turn[best]),
             (q_turn[best], q_down[best]),
         ):
             path = np.stack([begin, goal]).astype(float)
-            path[:, GRIPPER] = GRIPPER_OPEN
+            path[:, GRIPPER_JOINT] = GRIPPER_OPEN
             parts.append(
                 min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
             )
         end = q_down[best].astype(float)
-        end[GRIPPER] = GRIPPER_OPEN
-        parts.append(hold(end, math.ceil(CLOSE_S * CONTROL_HZ), GRIPPER_CLOSED))
-        end[GRIPPER] = GRIPPER_CLOSED
-        parts.append(hold(end, math.ceil(HOLD_S * CONTROL_HZ), GRIPPER_CLOSED))
+        end[GRIPPER_JOINT] = GRIPPER_OPEN
+        parts.append(hold_steps(end, math.ceil(CLOSE_S * CONTROL_HZ), GRIPPER_CLOSED))
+        end[GRIPPER_JOINT] = GRIPPER_CLOSED
+        parts.append(hold_steps(end, math.ceil(HOLD_S * CONTROL_HZ), GRIPPER_CLOSED))
         return tuple(np.concatenate([p[i] for p in parts]) for i in range(3))  # type: ignore[return-value]

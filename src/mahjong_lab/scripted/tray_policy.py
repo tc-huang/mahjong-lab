@@ -101,7 +101,6 @@ from mahjong_lab.scripted.moves import (
     CLOSE_S,
     GRIP_S,
     LIFTED_S,
-    LINE_STEP,
     PICK_DETOUR_P,
     PICK_HOVER_RANGE,
     PICK_PUSHES,
@@ -121,6 +120,7 @@ from mahjong_lab.scripted.perturbation import (
 )
 from mahjong_lab.scripted.planning import (
     JUMP_RAD,
+    LINE_STEP,
     PUSH_DRAWS,
 )
 from mahjong_lab.scripted.policy import PlannedPolicy

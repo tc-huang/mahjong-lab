@@ -1,6 +1,6 @@
-"""What the scripted policies share as they plan: how fast their moves go,
-how far a joint may turn between neighboring points of a line solved in one
-batch, how often a push is drawn, and each episode's own random stream."""
+"""What the scripted policies share as they plan: how finely a line is
+solved, how fast their moves go, how far a joint may turn between
+neighboring points of a line solved in one batch, how often a push is drawn, and each episode's own random stream."""
 
 import math
 
@@ -8,6 +8,9 @@ import numpy as np
 
 from mahjong_lab.assets import SO101_JOINTS
 
+LINE_STEP = 0.001
+"""How far apart the IK points of a straight line are: the tasks'
+tolerances' resolution, as check_reach's grid."""
 SPEED_FRACTION = 0.5
 """Of the servos' top speed, at which the fastest joint of a move peaks."""
 JUMP_RAD = math.radians(2)

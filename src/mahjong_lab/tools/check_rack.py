@@ -119,7 +119,7 @@ def still_steps(moves) -> int:
 def plan(mode: str) -> tuple[list[float], list[str], int]:
     """Plan EPISODES episodes in mode: their lengths [s], why any failed,
     and the longest still run."""
-    from mahjong_lab.scripted.rack_policy import RackPolicy, held_center
+    from mahjong_lab.scripted.rack_policy import RackPolicy, rack_held_center
     from mahjong_lab.scripted.stand_policy import State
 
     layout = read_layout()
@@ -146,7 +146,9 @@ def plan(mode: str) -> tuple[list[float], list[str], int]:
             continue
         lifted = pick.q[-1]
         origin, turn = policy.kinematics.gripper_pose(lifted[None].astype(np.float32))
-        held = held_center(layout, policy.kinematics, policy.draws[0].fixed_jaw_gap)
+        held = rack_held_center(
+            layout, policy.kinematics, policy.draws[0].fixed_jaw_gap
+        )
         # The lift is straight up: the tile keeps its turn.
         lifted_state = State(lifted, origin[0] + turn[0].apply(held), rot)
         policy.goal[0] = lifted
@@ -164,7 +166,7 @@ def plan(mode: str) -> tuple[list[float], list[str], int]:
 
 def measure() -> dict:
     from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics
-    from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP, held_center
+    from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP, rack_held_center
 
     layout = read_layout()
     kinematics = ArmKinematics(layout, batch=SEEDS)
@@ -173,7 +175,7 @@ def measure() -> dict:
     (cx, cy), (sx, sy) = layout.pad.center_xy, layout.pad.size_xy
     room = room.difference(box(cx - sx / 2, cy - sy / 2, cx + sx / 2, cy + sy / 2))
     return {
-        "held_center_in_gripper_m": held_center(
+        "held_center_in_gripper_m": rack_held_center(
             layout, kinematics, FIXED_JAW_GAP
         ).tolist(),
         "released_rad": released_rad(),

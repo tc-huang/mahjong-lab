@@ -76,6 +76,12 @@ ScriptedPolicy
             └── StandRackPolicy     the tile starts on the pad (StandRack tasks)
 ```
 
+A policy's moves are named segments (`Moves.join`), and a duration
+constant is named for the segment it times: `RELEASE_S` is how long the
+`"release"` segment takes, `LET_GO_S` the `"let go"` one's. The same name
+in `tray_policy.py`, `stand_policy.py` and `rack_policy.py` is the same
+kind of segment, with each task's own length.
+
 Points are in the arm's frame and joints in `SO101_JOINTS`' order. Each
 episode draws from its own random stream, seeded by (seed, environment,
 episode) (`planning.policy_rng`), so its plan does not depend on what the

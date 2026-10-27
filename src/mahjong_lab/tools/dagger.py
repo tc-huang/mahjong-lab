@@ -53,7 +53,7 @@ import numpy as np
 import torch
 
 from mahjong_lab.runtime import PHYSICS, session, task_cfg
-from mahjong_lab.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
+from mahjong_lab.scripted.dagger import RULES, DemoWriter, Scene, Takeover, rule
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tools.serve import (
     REPO,
@@ -107,7 +107,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         self.dagger_log = log.with_name("dagger.jsonl")
         tray = self.layout.tray
         self.tray_top_z = tray.pose.pos[2] + tray.size[2]
-        self.taken: list[Episode | None] = [None] * self.num_envs
+        self.taken: list[Takeover | None] = [None] * self.num_envs
         self.tried = np.zeros(self.num_envs, bool)
         self.how: list[str | None] = [None] * self.num_envs
         self.joint_pos = np.zeros((self.num_envs, 6), np.float32)
@@ -128,7 +128,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         if self.record_policy:
             for e in range(self.num_envs):
                 seed_, env_id, episode = self.episode_rows[e]
-                self.taken[e] = Episode(
+                self.taken[e] = Takeover(
                     rule="policy",
                     step=0,
                     target=int(self.term.target_face[e]),
@@ -221,7 +221,7 @@ class DaggerVectorEnv(TrayVectorEnv):
         if plan is None:
             self.counts[f"{how}_unplanned"] += 1
             return False
-        self.taken[e] = Episode(
+        self.taken[e] = Takeover(
             rule=how,
             step=self.elapsed,
             target=int(self.term.target_face[e]),

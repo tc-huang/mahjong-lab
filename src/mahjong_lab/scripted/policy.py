@@ -27,8 +27,8 @@ from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import Layout
 from mahjong_lab.scripted.feedforward import ServoFeedforward
 from mahjong_lab.scripted.kinematics import SEEDS, ArmKinematics
-from mahjong_lab.scripted.moves import APPROACH_SPEED, LINE_STEP, Moves
-from mahjong_lab.scripted.planning import SPEED_FRACTION
+from mahjong_lab.scripted.moves import APPROACH_SPEED, Moves
+from mahjong_lab.scripted.planning import LINE_STEP, SPEED_FRACTION
 from mahjong_lab.scripted.trajectory import held_direction, min_jerk, steps_for
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 

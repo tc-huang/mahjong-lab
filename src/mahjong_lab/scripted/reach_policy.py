@@ -31,6 +31,7 @@ from mahjong_lab.scripted.perturbation import (
 )
 from mahjong_lab.scripted.planning import (
     JUMP_RAD,
+    LINE_STEP,
     PUSH_DRAWS,
     ROLL,
 )
@@ -44,9 +45,6 @@ WAYPOINT_HEIGHT_M = (0.05, 0.10)
 HOVER_HEIGHT_M = (0.003, 0.008)
 """Over the face, inside the height band by the tip's measured error after
 the feedforward."""
-DESCENT_STEP_M = 0.001
-"""How far apart the descent's IK points are on its line: the task's
-tolerances' resolution, as check_reach's grid."""
 
 
 @dataclass
@@ -112,12 +110,12 @@ class ReachPolicy(PlannedPolicy[Plan]):
         self, q: np.ndarray, top: np.ndarray, bottom: np.ndarray
     ) -> np.ndarray | None:
         """Poses, (points, joints), putting the tip on the line from top
-        down to bottom, (3,) each, every DESCENT_STEP_M, with nothing below
+        down to bottom, (3,) each, every LINE_STEP, with nothing below
         bottom; None if there are none. Solved up from q at bottom, keeping
         the configuration the arm hovers in: every point at once from q,
         else, if that batch fails or turns a joint more than JUMP_RAD
         between neighbors, point by point, each from the one below."""
-        points = max(2, math.ceil(np.linalg.norm(top - bottom) / DESCENT_STEP_M) + 1)
+        points = max(2, math.ceil(np.linalg.norm(top - bottom) / LINE_STEP) + 1)
         targets = np.linspace(bottom, top, points)
         path = self.batched_descent(q, targets)
         if path is None:

@@ -15,12 +15,10 @@ import numpy as np
 from mahjong_lab.scripted.grasp import Clear
 from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, ArmKinematics
 from mahjong_lab.scripted.perturbation import PushRanges, draw_level_push
-from mahjong_lab.scripted.planning import JUMP_RAD, PUSH_DRAWS, ROLL
+from mahjong_lab.scripted.planning import JUMP_RAD, LINE_STEP, PUSH_DRAWS, ROLL
 from mahjong_lab.scripted.trajectory import min_jerk
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
-LINE_STEP = 0.001
-"""As the reach policy's descent: the task's tolerances' resolution."""
 APPROACH_SPEED = 0.05
 """v0's [m/s]: the mean speed of a straight move near the tiles."""
 APPROACH_SPEED_RANGE = (0.035, 0.07)

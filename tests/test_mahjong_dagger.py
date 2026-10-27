@@ -16,8 +16,8 @@ from mahjong_lab.scripted.dagger import (
     WRONG_ABOVE_M,
     WRONG_ACROSS_M,
     DemoWriter,
-    Episode,
     Scene,
+    Takeover,
     rule,
     turned,
     wrong_tile,
@@ -131,9 +131,9 @@ ENV_ARGS = {
 }  # fmt: skip
 
 
-def episode(target: int, steps: int, seed: int) -> Episode:
+def episode(target: int, steps: int, seed: int) -> Takeover:
     rng = np.random.default_rng(seed)
-    taken = Episode(rule="wrong_tile", step=40, target=target, episode=(7, 1, seed))
+    taken = Takeover(rule="wrong_tile", step=40, target=target, episode=(7, 1, seed))
     for _ in range(steps):
         taken.add(
             rng.uniform(-0.5, 0.5, 6),

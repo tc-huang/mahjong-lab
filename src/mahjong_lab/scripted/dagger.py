@@ -149,7 +149,7 @@ def rule(scene: Scene, step: int, tray_top_z: float) -> str | None:
 
 
 @dataclass
-class Episode:
+class Takeover:
     """One environment's steps since the scripted policy took over."""
 
     rule: str
@@ -193,7 +193,7 @@ class DemoWriter:
         return self.out_dir / f"{self.stem}_{self.files:04d}.hdf5"
 
     def write(
-        self, episode: Episode, success: bool = True, outcome: str | None = None
+        self, episode: Takeover, success: bool = True, outcome: str | None = None
     ) -> Path | None:
         """Write episode, judged success, with the task's outcome if given;
         returns the file just filled and closed, if any."""

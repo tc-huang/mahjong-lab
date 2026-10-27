@@ -75,6 +75,7 @@ from mahjong_lab.scripted.kinematics import (
     in_world,
     top_down,
 )
+from mahjong_lab.scripted.planning import LINE_STEP
 from mahjong_lab.tools.check_reach import STEP, pad_grid, pan_distance
 
 YAW_STEP = math.radians(15)
@@ -82,8 +83,6 @@ YAW_STEP = math.radians(15)
 neighboring yaws."""
 YAWS = np.arange(0, 12) * YAW_STEP
 """A tile's yaws from the radial direction: a half turn, every YAW_STEP."""
-LINE_STEP = 1e-3
-"""As the reach policy's descent: the task's tolerances' resolution."""
 
 
 def lines(

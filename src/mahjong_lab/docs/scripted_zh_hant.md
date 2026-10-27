@@ -42,6 +42,8 @@ ScriptedPolicy
             └── StandRackPolicy     牌一開始在墊子上（StandRack task）
 ```
 
+Policy 的動作是一段段有名字的片段（`Moves.join`），表示時間長度的常數照它計時的片段命名：`RELEASE_S` 是 `"release"` 片段的長度，`LET_GO_S` 是 `"let go"` 片段的長度。`tray_policy.py`、`stand_policy.py`、`rack_policy.py` 裡同名的常數是同一種片段，只是各 task 的長度不同。
+
 點的座標都在手臂座標系，關節照 `SO101_JOINTS` 的順序。每個回合從自己的亂數流抽樣，用 (seed, 環境, 回合) 當種子（`planning.policy_rng`），所以它的規劃和其他環境抽到什麼、什麼時候 reset 都無關。
 
 ## Expert
