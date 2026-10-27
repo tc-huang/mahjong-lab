@@ -153,13 +153,13 @@ def test_sampler_maps_kept_frames_to_the_selected_episodes(train_amp):
 
 
 def test_longest_hold_leaves_out_the_rest_at_the_end():
-    _, actions, _ = episode()
-    # The approach ends on the hover, held 30 frames more; the release's
-    # last pose rests to the end.
-    assert longest_hold(actions) == 30
+    _, actions, marks = episode()
+    # The approach ends on the hover, held 30 frames more from the
+    # approach's last; the release's last pose rests to the end.
+    assert longest_hold(actions) == (30, marks["hover"] - 1)
     moving = np.column_stack([np.arange(50.0), np.zeros((50, 5))])
     resting = np.concatenate([moving, np.repeat(moving[-1:], 40, axis=0)])
-    assert longest_hold(resting) == 0
+    assert longest_hold(resting) == (0, 0)
 
 
 def test_check_reports_the_episodes_that_hold_too_long(tmp_path):
