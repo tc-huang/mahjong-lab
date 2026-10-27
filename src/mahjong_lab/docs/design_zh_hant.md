@@ -123,7 +123,7 @@ src/mahjong_lab/
       config/so101/                    # TASKS, registered by common.registration: Mahjong-StandRack7TwosFaces-SO101-v1, Rack7TwosFaces and the red ones
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
-    check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
+    check_camera_stand.py              # Isaac Lab env: the planned arm against the front_cam stand in layout.json
     check_grasp.py                     # Isaac Lab env: measures and checks grasp.json
     run_tray.py                        # acceptance: the tray policy's episodes, its lifts and failures
     check_stand_tile.py                # Isaac Lab env: measures and checks stand.json with the stand policy
@@ -132,7 +132,7 @@ src/mahjong_lab/
     run_rack.py                        # acceptance: the rack policy's episodes, how each tile sat in the rack
     eval_routes.py                     # a StandRack evaluation's outcomes by the route the scripted policy takes
     smoke.py                           # acceptance: every task holds still for an episode
-    run_scripted.py                    # acceptance: the scripted policy succeeds at every N
+    run_reach.py                       # acceptance: the reach policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
     serve.py                           # serves the reach, tray or rack tasks to lerobot-eval over WebSocket
     replay_tray.py                     # replays record.py's episodes in the served env, to rule the env out
@@ -224,13 +224,13 @@ tests/
 
 ### 參數放哪裡
 
-| 參數                                                                 | 位置                                                                               |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`、`TraySpec`、`StandSpec`，Python                                       |
-| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                               |
-| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                         |
-| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出                               |
-| `front_cam` 的實機支架                                               | `layout.json`，由建置腳本從 C920 模型的螺孔與外框算出；`tools/check_stand.py` 讀它 |
+| 參數                                                                 | 位置                                                                                      |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`、`TraySpec`、`StandSpec`，Python                                              |
+| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                                      |
+| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                                |
+| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出                                      |
+| `front_cam` 的實機支架                                               | `layout.json`，由建置腳本從 C920 模型的螺孔與外框算出；`tools/check_camera_stand.py` 讀它 |
 
 v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 傳給 Isaac Lab；v1 不再這樣做。
 

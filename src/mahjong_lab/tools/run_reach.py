@@ -1,10 +1,10 @@
-"""Acceptance of the scripted policy: run it over each number of tiles and
-count how its episodes end.
+"""Acceptance of the reach task's scripted policy: run it over each number
+of tiles and count how its episodes end.
 
 Runs in Isaac Lab's environment:
 
-    python -m mahjong_lab.tools.run_scripted --envs 4 --episodes 2
-    python -m mahjong_lab.tools.run_scripted --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.tools.run_reach --envs 4 --episodes 2
+    python -m mahjong_lab.tools.run_reach --physics isaacsim_physx --device cuda:0
 
 Each environment runs --episodes episodes; its seeds follow from --seed as
 every reach episode's do. The cameras are left out, as the policy reads the

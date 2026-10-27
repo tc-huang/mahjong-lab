@@ -279,7 +279,7 @@ each, about $1.2.
   the session closes, so `run_stand.py`'s `sys.exit(1)` on failure was
   never reached and that 0 meant nothing. `f964526` ends a failed run
   with 1 inside the session, in `run_rack.py`, `run_tray.py` and
-  `run_scripted.py` as well.
+  `run_reach.py` as well.
 
 **Newton, demonstration options**: on 2026-10-20 in local Docker (CPU,
 `--cpus 3`), `run_stand.py --envs 8 --episodes 8 --seed 1

@@ -74,7 +74,7 @@ CAMERA_ABOVE_TILES = 0.005
 keep-out margin."""
 STAND_MARGIN = 0.01
 """How far from the real front_cam stand's boxes every collider stays, as
-tools/check_stand.py's threshold."""
+tools/check_camera_stand.py's threshold."""
 
 
 @dataclass(frozen=True)

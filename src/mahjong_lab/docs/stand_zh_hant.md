@@ -114,7 +114,7 @@
     | Stand1RedFaces  | 128/128 | 9.7 到 26.8 s | 傾斜 0.0°，朝向 -3.0° 到 +1.8°，離立牌點 0.2 到 6.5 mm | 9 步     |
     | Stand7TwosFaces | 128/128 | 9.8 到 26.9 s | 傾斜 0.0°，朝向 -3.1° 到 +2.2°，離立牌點 0.2 到 6.3 mm | 9 步     |
 
-- **之前誤判成通過的那一次**：同一天稍早，`accept_rack.py` 在 `0c2f781` 上跑的立牌紅中與 twos 都回報 `ended with 0`，看起來像 128/128；但 PhysX 下 Kit 關閉時以 0 結束 process，`run_stand.py` 失敗時的 `sys.exit(1)` 根本沒有執行到，那次的 0 不代表通過。`f964526` 改成失敗時在 session 裡以 1 結束，`run_rack.py`、`run_tray.py`、`run_scripted.py` 也一起改了。
+- **之前誤判成通過的那一次**：同一天稍早，`accept_rack.py` 在 `0c2f781` 上跑的立牌紅中與 twos 都回報 `ended with 0`，看起來像 128/128；但 PhysX 下 Kit 關閉時以 0 結束 process，`run_stand.py` 失敗時的 `sys.exit(1)` 根本沒有執行到，那次的 0 不代表通過。`f964526` 改成失敗時在 session 裡以 1 結束，`run_rack.py`、`run_tray.py`、`run_reach.py` 也一起改了。
 
 **Newton，示範選項**：2026-10-20 本機 Docker（CPU，`--cpus 3`），`run_stand.py --envs 8 --episodes 8 --seed 1 --start-offset-deg 5`，加選項時是 `--detour --vary --start-still-steps 10`：
 

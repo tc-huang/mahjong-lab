@@ -138,7 +138,7 @@ src/mahjong_lab/
       config/so101/                    # TASKS, registered by common.registration: Mahjong-StandRack7TwosFaces-SO101-v1, Rack7TwosFaces and the red ones
   tools/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
-    check_stand.py                     # Isaac Lab env: the planned arm against the front_cam stand in layout.json
+    check_camera_stand.py              # Isaac Lab env: the planned arm against the front_cam stand in layout.json
     check_grasp.py                     # Isaac Lab env: measures and checks grasp.json
     run_tray.py                        # acceptance: the tray policy's episodes, its lifts and failures
     check_stand_tile.py                # Isaac Lab env: measures and checks stand.json with the stand policy
@@ -147,7 +147,7 @@ src/mahjong_lab/
     run_rack.py                        # acceptance: the rack policy's episodes, how each tile sat in the rack
     eval_routes.py                     # a StandRack evaluation's outcomes by the route the scripted policy takes
     smoke.py                           # acceptance: every task holds still for an episode
-    run_scripted.py                    # acceptance: the scripted policy succeeds at every N
+    run_reach.py                       # acceptance: the reach policy succeeds at every N
     record.py                          # a LeRobot dataset per N: HDF5 chunks, converted in the uv environment
     serve.py                           # serves the reach, tray or rack tasks to lerobot-eval over WebSocket
     replay_tray.py                     # replays record.py's episodes in the served env, to rule the env out
@@ -247,13 +247,13 @@ measured), **numerical** (affects only computation or appearance).
 
 ### Where parameters live
 
-| Parameters                                                                                            | Where                                                                                                                     |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Task parameters (tile count, height range, displacement threshold, dwell, time limit, tiles per face) | `ReachSpec`, `TraySpec` and `StandSpec`, in Python                                                                        |
-| Geometry (the pad's extent, the arm's position, cameras, parking slots)                               | `layout.json`, computed from the USD by the build script                                                                  |
-| The tip                                                                                               | `layout.json`, computed from the arm's USD by the build script                                                            |
-| Reachable radius                                                                                      | `reach.json`, measured by `tools/check_reach.py --write`                                                                  |
-| `front_cam`'s real stand                                                                              | `layout.json`, computed by the build script from the C920 model's screw hole and outline; `tools/check_stand.py` reads it |
+| Parameters                                                                                            | Where                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Task parameters (tile count, height range, displacement threshold, dwell, time limit, tiles per face) | `ReachSpec`, `TraySpec` and `StandSpec`, in Python                                                                               |
+| Geometry (the pad's extent, the arm's position, cameras, parking slots)                               | `layout.json`, computed from the USD by the build script                                                                         |
+| The tip                                                                                               | `layout.json`, computed from the arm's USD by the build script                                                                   |
+| Reachable radius                                                                                      | `reach.json`, measured by `tools/check_reach.py --write`                                                                         |
+| `front_cam`'s real stand                                                                              | `layout.json`, computed by the build script from the C920 model's screw hole and outline; `tools/check_camera_stand.py` reads it |
 
 v0 wrote its task parameters into the scene USD's `customLayerData` and
 passed them to Isaac Lab through `layout.json`; v1 no longer does.

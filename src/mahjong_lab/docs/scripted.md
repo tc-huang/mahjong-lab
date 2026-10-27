@@ -124,7 +124,7 @@ ended.
 
 ## How a tool drives a task
 
-`tools/record.py` and the acceptance runs (`run_scripted.py`,
+`tools/record.py` and the acceptance runs (`run_reach.py`,
 `run_tray.py`, `run_stand.py`, `run_rack.py`) build an expert for the env
 and step it the same way for every task:
 

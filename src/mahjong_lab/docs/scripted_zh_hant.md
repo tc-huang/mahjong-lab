@@ -75,7 +75,7 @@ Expert[P]
 
 ## 工具怎麼驅動任務
 
-`tools/record.py` 和驗收用的 run（`run_scripted.py`、`run_tray.py`、`run_stand.py`、`run_rack.py`）為 env 建一個 expert，每個任務都用同樣的方式推進：
+`tools/record.py` 和驗收用的 run（`run_reach.py`、`run_tray.py`、`run_stand.py`、`run_rack.py`）為 env 建一個 expert，每個任務都用同樣的方式推進：
 
 ```python
 expert = scripted_expert(env, options)  # record.py; the runs build theirs

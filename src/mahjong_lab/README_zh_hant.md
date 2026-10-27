@@ -99,27 +99,27 @@ Viser 是光柵化，所以用近似補上光柵化做不到的部分：
 
 ### 工具
 
-| 用途                       | 指令                                                                                                                                                                                | 環境          |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 重建場景資產               | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                                                                                 | uv（PEP 723） |
-| 驗證支架不被手臂碰到       | `python -m mahjong_lab.tools.check_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑                                                           | Isaac Lab     |
-| 驗證搆得到的半徑           | `python -m mahjong_lab.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量                                                                       | Isaac Lab     |
-| 驗收                       | `python -m mahjong_lab.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                   | Isaac Lab     |
-| Reach scripted policy 驗收 | `python -m mahjong_lab.tools.run_scripted --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
-| 效能                       | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                     | Isaac Lab     |
-| 錄製資料集                 | `python -m mahjong_lab.tools.record --num-tiles 7 --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                   | Isaac Lab     |
-| 驗證夾取搆得到的範圍       | `python -m mahjong_lab.tools.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                        | Isaac Lab     |
-| 托盤 task 驗收             | `python -m mahjong_lab.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                           | Isaac Lab     |
-| 驗證立牌點                 | `python -m mahjong_lab.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                                | Isaac Lab     |
-| 立牌 task 驗收             | `python -m mahjong_lab.tools.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                     | Isaac Lab     |
-| 驗證牌架的夾法             | `python -m mahjong_lab.tools.check_rack`；牌架、立牌點、手臂或牌架的 policy 改了，加 `--write assets/scenes/mahjong/rack.json` 重量                                                 | Isaac Lab     |
-| 牌架 task 驗收             | `python -m mahjong_lab.tools.run_rack --task rack --envs 4 --episodes 2`，StandRack 用 `--task stand_rack`；PhysX 同上加參數                                                        | Isaac Lab     |
-| 評估 policy                | `python -m mahjong_lab.tools.serve --task tray --faces red --lerobot-eval <pretrained_model> --n-episodes 100`，見[在模擬中評估](../../README_zh_hant.md#在模擬中評估)              | Isaac Lab     |
-| 驗證評估用的 env           | `python -m mahjong_lab.tools.replay_tray <record.py 錄的托盤 HDF5> --faces red`：在評估用的 env 重播錄下的回合，看它們能不能再成功一次                                              | Isaac Lab     |
-| StandRack 評估依路線拆分   | `python -m mahjong_lab.tools.eval_routes outputs/eval/NAME --faces twos`，寫出 `routes.csv`                                                                                         | Isaac Lab     |
-| 模擬 DAgger                | `python -m mahjong_lab.tools.dagger --faces twos --lerobot-eval <pretrained_model> ...`，托盤 task；參數見它的 docstring                                                            | Isaac Lab     |
-| 擷取 front_cam 畫面        | `python -m mahjong_lab.tools.capture_faces --num-tiles 17 --out outputs/faces/front_cam.npz`，給 `src/analysis/face_probe.py` 用                                                    | Isaac Lab     |
-| 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                   |
+| 用途                       | 指令                                                                                                                                                                             | 環境          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 重建場景資產               | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                                                                              | uv（PEP 723） |
+| 驗證支架不被手臂碰到       | `python -m mahjong_lab.tools.check_camera_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑                                                 | Isaac Lab     |
+| 驗證搆得到的半徑           | `python -m mahjong_lab.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量                                                                    | Isaac Lab     |
+| 驗收                       | `python -m mahjong_lab.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                | Isaac Lab     |
+| Reach scripted policy 驗收 | `python -m mahjong_lab.tools.run_reach --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
+| 效能                       | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                  | Isaac Lab     |
+| 錄製資料集                 | `python -m mahjong_lab.tools.record --num-tiles 7 --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                | Isaac Lab     |
+| 驗證夾取搆得到的範圍       | `python -m mahjong_lab.tools.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                     | Isaac Lab     |
+| 托盤 task 驗收             | `python -m mahjong_lab.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                        | Isaac Lab     |
+| 驗證立牌點                 | `python -m mahjong_lab.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                             | Isaac Lab     |
+| 立牌 task 驗收             | `python -m mahjong_lab.tools.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                  | Isaac Lab     |
+| 驗證牌架的夾法             | `python -m mahjong_lab.tools.check_rack`；牌架、立牌點、手臂或牌架的 policy 改了，加 `--write assets/scenes/mahjong/rack.json` 重量                                              | Isaac Lab     |
+| 牌架 task 驗收             | `python -m mahjong_lab.tools.run_rack --task rack --envs 4 --episodes 2`，StandRack 用 `--task stand_rack`；PhysX 同上加參數                                                     | Isaac Lab     |
+| 評估 policy                | `python -m mahjong_lab.tools.serve --task tray --faces red --lerobot-eval <pretrained_model> --n-episodes 100`，見[在模擬中評估](../../README_zh_hant.md#在模擬中評估)           | Isaac Lab     |
+| 驗證評估用的 env           | `python -m mahjong_lab.tools.replay_tray <record.py 錄的托盤 HDF5> --faces red`：在評估用的 env 重播錄下的回合，看它們能不能再成功一次                                           | Isaac Lab     |
+| StandRack 評估依路線拆分   | `python -m mahjong_lab.tools.eval_routes outputs/eval/NAME --faces twos`，寫出 `routes.csv`                                                                                      | Isaac Lab     |
+| 模擬 DAgger                | `python -m mahjong_lab.tools.dagger --faces twos --lerobot-eval <pretrained_model> ...`，托盤 task；參數見它的 docstring                                                         | Isaac Lab     |
+| 擷取 front_cam 畫面        | `python -m mahjong_lab.tools.capture_faces --num-tiles 17 --out outputs/faces/front_cam.npz`，給 `src/analysis/face_probe.py` 用                                                 | Isaac Lab     |
+| 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                |
 
 ### 測試
 
