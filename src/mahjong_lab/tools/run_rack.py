@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from mahjong_lab.holds import LIMIT_STEPS, longest_hold
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import (
     PHYSICS,
@@ -39,14 +40,12 @@ from mahjong_lab.runtime import (
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.rack.config.so101 import TASKS, task_id
 
-STILL_STEPS = 10
-"""The most steps a varying policy's goals may hold still outside the
-jaws' motion: src/data/hover_dwell.py's LIMIT_FRAMES, which the tray
-task's best recordings passed, the 10 steps a learned policy runs
-between replans. A plain policy keeps the stand policy's wait for the
-tile to rock onto its end, and is not held to it."""
-STILL_RAD = 1e-4
-"""A step's largest joint change under which the goals count as still."""
+STILL_STEPS = LIMIT_STEPS
+"""The most steps a varying policy's goals may hold still outside the jaws'
+motion: holds.LIMIT_STEPS, the datasets', which the tray task's best
+recordings passed, the 10 steps a learned policy runs between replans. A
+plain policy keeps the stand policy's wait for the tile to rock onto its
+end, and is not held to it."""
 START_STILL_STEPS = 10
 """--start-still's hold, as many steps as recording drops at each
 episode's start (record.py's --skip-frames)."""
@@ -108,21 +107,12 @@ def seats(env, layout) -> np.ndarray:
 
 def longest_still(goals: list[np.ndarray], skip: int) -> int:
     """The longest run of steps, after the first skip, whose arm joints and
-    gripper both hold still, the episode's last move left out: an episode
-    ends at rest, waiting out its success's second."""
+    gripper both hold still by holds.STILL_DEG, the episode's last move
+    left out: an episode ends at rest, waiting out its success's second."""
     q = np.array(goals[skip:])
     if len(q) < 2:
         return 0
-    step = np.abs(np.diff(q, axis=0)).max(axis=1)
-    still = step < STILL_RAD
-    moving = np.flatnonzero(~still)
-    if not len(moving):
-        return 0
-    longest = run = 0
-    for s in still[: moving[-1] + 1]:
-        run = run + 1 if s else 0
-        longest = max(longest, run)
-    return longest
+    return longest_hold(np.degrees(q))[0]
 
 
 def run(args) -> Result:

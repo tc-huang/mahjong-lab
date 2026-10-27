@@ -42,6 +42,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 from shapely.geometry import Polygon, box
 
+from mahjong_lab import holds
 from mahjong_lab.layout import read_layout
 from mahjong_lab.tasks.reach.spec import CONTROL_HZ
 from mahjong_lab.tasks.stand.spec import StandSpec
@@ -64,10 +65,10 @@ the higher of the two engines': tools/run_rack on PhysX, 2026-10-21,
 0.025 to 0.026 over Rack7TwosFaces' 128 episodes; on Newton, 2026-10-20,
 -0.018 to -0.016 over 16. From Newton's alone, a tile still held in the
 jaws on PhysX counted as let go."""
-STILL_STEPS = 10
+STILL_STEPS = holds.LIMIT_STEPS
 """The most steps a plan may hold still outside gripper motion:
-src/data/hover_dwell.py's LIMIT_FRAMES, which the tray task's best
-recordings passed, the 10 steps a learned policy runs between replans."""
+holds.LIMIT_STEPS, the datasets', which the tray task's best recordings
+passed, the 10 steps a learned policy runs between replans."""
 TOLERANCE = 1e-6
 MODES = {"plain": (False, False), "detour": (True, False), "vary": (False, True)}
 
@@ -107,11 +108,10 @@ def standing(layout, rng: np.random.Generator):
 
 def still_steps(moves) -> int:
     """The longest run of steps in moves whose joints and gripper do not
-    move."""
-    step = np.abs(np.diff(moves.q, axis=0)).max(axis=1)
+    move, by holds.STILL_DEG."""
     longest = run = 0
-    for still in step < 1e-4:
-        run = run + 1 if still else 0
+    for held in holds.still(np.degrees(moves.q)):
+        run = run + 1 if held else 0
         longest = max(longest, run)
     return longest
 

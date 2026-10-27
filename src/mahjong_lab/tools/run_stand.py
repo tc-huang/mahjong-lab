@@ -27,10 +27,11 @@ stops between moves, and --start-still-steps holds the arm still that long
 before the first move, as record.py --task stand's --detour, --vary and
 --start-still do (scripted.stand_policy).
 
-Still is src/data/hover_dwell.py's, which checks a recorded dataset: no
-goal, the gripper's included, changes by STILL_DEG between two steps, the
-dataset's arm joints in degrees; the start's hold and the run that reaches
-the episode's end, where the stood tile waits out its dwell, are left out.
+Still is mahjong_lab.holds', by which src/data/hover_dwell.py checks a
+recorded dataset: no goal, the gripper's included, changes by STILL_DEG
+between two steps, in degrees as the dataset's actions are; the start's
+hold and the run that reaches the episode's end, where the stood tile
+waits out its dwell, are left out.
 """
 
 import argparse
@@ -43,6 +44,7 @@ from typing import Any
 
 import numpy as np
 
+from mahjong_lab.holds import LIMIT_STEPS, longest_hold
 from mahjong_lab.layout import read_layout
 from mahjong_lab.runtime import (
     PHYSICS,
@@ -55,12 +57,6 @@ from mahjong_lab.runtime import (
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.stand.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.stand.spec import stand_spec
-
-STILL_DEG = 1e-4
-"""hover_dwell.py's: the most a goal changes [deg] over a step it holds."""
-LIMIT_STEPS = 10
-"""hover_dwell.py's LIMIT_FRAMES: the longest hold, the actions a learned
-policy runs between two predictions."""
 
 
 @dataclass
@@ -137,17 +133,10 @@ def pose(env, joints) -> np.ndarray:
 def longest_still(goals: np.ndarray, skip: int = 0) -> tuple[int, int]:
     """Of an episode's goals, (steps, joints) [rad], from step skip on: the
     most steps in a row over which no goal changes, but for the run that
-    reaches the end, and the step it starts at, as hover_dwell.py's
-    longest_hold judges a dataset's actions; (0, skip) for none."""
-    still = np.abs(np.diff(np.degrees(goals[skip:]), axis=0)).max(axis=1) < STILL_DEG
-    if still.any() and still[-1]:
-        still = still[: len(still) - int(np.argmin(still[::-1]))]
-    longest, at, run = 0, skip, 0
-    for i, s in enumerate(still):
-        run = run + 1 if s else 0
-        if run > longest:
-            longest, at = run, skip + i - run + 1
-    return longest, at
+    reaches the end, and the step it starts at, as holds.longest_hold
+    judges a dataset's actions; (0, skip) for none."""
+    longest, at = longest_hold(np.degrees(goals[skip:]))
+    return longest, skip + at
 
 
 def run(

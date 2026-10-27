@@ -44,16 +44,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from mahjong_lab.holds import LIMIT_STEPS, STILL_DEG, longest_hold
+
 KEEP_FRAMES = 5
 """Frames an anchor may lie before its descent, under the 10 actions an
 evaluation runs between predictions."""
 TOLERANCE_DEG = 1.5
 """How close every arm joint's state lies to the descent's start's."""
-STILL_DEG = 1e-4
-"""Most an arm joint's action changes between two frames it holds."""
 OUTPUT = "dropped_anchors.json"
-LIMIT_FRAMES = 10
-"""--check's longest hold: evaluation's n_action_steps."""
 
 
 def descent_start(actions: np.ndarray, end: int) -> int:
@@ -122,20 +120,6 @@ def dwell_anchors(
     return np.concatenate(out) if out else np.zeros(0, dtype=int)
 
 
-def longest_hold(actions: np.ndarray) -> int:
-    """The most frames in a row over which no action changes, but for the
-    episode's last ones: there the task is done and the arm rests."""
-    still = np.abs(np.diff(actions, axis=0)).max(axis=1) < STILL_DEG
-    if still.any() and still[-1]:
-        # Leave out the run that reaches the episode's end.
-        still = still[: len(still) - int(np.argmin(still[::-1]))]
-    longest = run = 0
-    for s in still:
-        run = run + 1 if s else 0
-        longest = max(longest, run)
-    return longest
-
-
 def episodes(root: Path, columns: list[str]):
     """Each episode's frames of root's dataset, in order."""
     data = pd.concat(
@@ -145,10 +129,10 @@ def episodes(root: Path, columns: list[str]):
     return data.groupby("episode_index")
 
 
-def check(root: Path, limit: int = LIMIT_FRAMES) -> dict:
+def check(root: Path, limit: int = LIMIT_STEPS) -> dict:
     """The longest hold of root's episodes, and those past limit."""
     holds = {
-        int(e): longest_hold(np.stack(ep["action"].to_numpy()))
+        int(e): longest_hold(np.stack(ep["action"].to_numpy()))[0]
         for e, ep in episodes(root, ["action"])
     }
     values = np.array(list(holds.values()))
@@ -209,7 +193,7 @@ def main() -> None:
     parser.add_argument("--tolerance", type=float, default=TOLERANCE_DEG)
     parser.add_argument("--whole-hover", action="store_true")
     parser.add_argument("--check", action="store_true", help="check, write nothing")
-    parser.add_argument("--limit", type=int, default=LIMIT_FRAMES)
+    parser.add_argument("--limit", type=int, default=LIMIT_STEPS)
     args = parser.parse_args()
     if args.check:
         found = check(args.root, args.limit)
