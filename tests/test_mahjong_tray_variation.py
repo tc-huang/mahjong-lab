@@ -3,12 +3,8 @@ import math
 
 import pytest
 
-from mahjong_lab.tasks.tray.variation import (
-    STILL,
-    TrayVariation,
-    add_variation_args,
-    variation,
-)
+from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
+from mahjong_lab.tools.variation import add_variation_args, variation
 
 
 def parse(*argv: str) -> TrayVariation:

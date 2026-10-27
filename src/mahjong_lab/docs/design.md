@@ -116,6 +116,7 @@ src/mahjong_lab/
       success.py                       # pure torch: seated in the pocket and let go, pushed, dropped
       instruction.py                   # pure: "Pick up the {name} tile and place it in the tray."
       pose.py                          # Isaac Lab: each environment's tray, moved or not
+      variation.py                     # pure: TrayVariation, how far the scene moves per episode
       tray_env_cfg.py                  # Isaac Lab: TaskEnvCfg with the tray, its events and terminations
       mdp/                             # lay_out with the tray's sampler, move_front_cam, tray_outcome
       config/so101/                    # TASKS, registered by common.registration, a config class each: Mahjong-Tray7TwosFaces-SO101-v1 and Tray1RedFaces
@@ -153,6 +154,7 @@ src/mahjong_lab/
     capture_faces.py                   # front_cam frames of laid-out pads, with each tile's pixel
     dagger.py                          # serve.py with the scripted policy taking over; records what it did
     tile_viewer.py                     # Newton alone: the tile set in Viser, through scripts/mahjong/view_tiles.sh
+    variation.py                       # the tray scene moves' flags, which record.py, run_tray.py, dagger.py and serve.py share
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_*.py                    # this package; one that needs Isaac Lab or Newton opens with

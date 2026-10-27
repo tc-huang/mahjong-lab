@@ -113,7 +113,8 @@ from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, LeRobotSimEnv
 from mahjong_lab.remote.server import EnvServer
 from mahjong_lab.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tasks.tray.variation import STILL, add_variation_args, variation
+from mahjong_lab.tasks.tray.variation import STILL
+from mahjong_lab.tools.variation import add_variation_args, variation
 from mahjong_lab.viser_view import CAMERAS, ServeView, viser_server
 
 if TYPE_CHECKING:
@@ -1022,6 +1023,8 @@ def main() -> None:
                 variation=variation(args),
             )
         elif args.task in RACKS:
+            from mahjong_lab.scripted.grasp import VARY_SPREAD_M
+
             # The rack datasets were recorded with --vary, whose grasps
             # the layout keeps room for.
             cfg = task_cfg(
@@ -1031,7 +1034,7 @@ def main() -> None:
                 device=args.device,
                 seed=args.seed,
                 start_offset_deg=args.start_offset_deg,
-                vary=True,
+                grasp_spread_m=VARY_SPREAD_M,
             )
         else:
             cfg = reach_cfg(

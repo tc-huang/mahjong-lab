@@ -39,6 +39,10 @@ missed by: turned 2.45 degrees on the pan axis, about 13 mm at the pad's
 middle, and 3.5 mm off, its fixed jaw came down on the tiles' tops
 (experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md).
 The open jaws, about 41 mm apart, leave the moving one 9 to 14 mm."""
+VARY_SPREAD_M = TILE_OFF_FIXED_JAW_RANGE[1] - TILE_OFF_FIXED_JAW
+"""How much farther from the fixed jaw a varying policy's grasp may leave
+a tile than grasp.json's: the room a varying policy's tiles keep, the
+specs' grasp_spread_m."""
 FINGERTIPS_ABOVE_BOTTOM = 0.0074
 """v0's: 2.4 mm, raised 5 mm (POCKET_GRASP_RAISE) because the tray's finger
 reliefs stop at a ledge 4 mm above the pocket floor; grasped lower, the jaws

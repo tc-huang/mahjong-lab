@@ -18,6 +18,7 @@ from mahjong_lab.scripted.expert import PlannedExpert
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.reach_policy import Plan, ReachPolicy
 from mahjong_lab.tasks.common.mdp.events import episode_term
+from mahjong_lab.tasks.reach.mdp.events import reach_term
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -93,7 +94,7 @@ class ReachExpert(PlannedExpert[Plan]):
         returns the plans, by environment."""
         if not env_ids:
             return {}
-        episode = episode_term(self.env)
+        episode = reach_term(self.env)
         faces, normals = target_faces(self.env, self.layout, env_ids)
         starts = joint_positions(self.env, env_ids)
         plans = {}

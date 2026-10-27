@@ -56,12 +56,8 @@ from mahjong_lab.runtime import (
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.tray.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tasks.tray.variation import (
-    STILL,
-    TrayVariation,
-    add_variation_args,
-    variation,
-)
+from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
+from mahjong_lab.tools.variation import add_variation_args, variation
 
 FRAME_STEP = 15
 """Of an episode, when --frames-out takes front_cam's frame: after the
@@ -123,6 +119,7 @@ def run(
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.grasp import VARY_SPREAD_M
     from mahjong_lab.scripted.tray_bridge import (
         TrayExpert,
         front_cam_draws,
@@ -139,7 +136,7 @@ def run(
         seed=seed,
         cameras=variation.moves_front_cam,
         start_offset_deg=start_offset_deg,
-        vary=vary,
+        grasp_spread_m=VARY_SPREAD_M if vary else 0.0,
         variation=variation,
     )
     cfg.target_radius_m = target_radius

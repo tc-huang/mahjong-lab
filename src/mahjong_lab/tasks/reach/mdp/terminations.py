@@ -12,6 +12,7 @@ from mahjong_lab.layout import read_layout
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.mdp.state import body_points, on_pad
 from mahjong_lab.tasks.common.mdp.terminations import OutcomeTerm
+from mahjong_lab.tasks.reach.mdp.events import reach_term
 from mahjong_lab.tasks.reach.spec import ReachSpec
 from mahjong_lab.tasks.reach.success import Verdict, judge
 
@@ -25,7 +26,7 @@ GRIPPER = "gripper"
 class reach_outcome(OutcomeTerm):
     """One of judge's outcomes, given as params["outcome"]: "success",
     "pushed" or "wrong_tile". Success needs its dwell to lie wholly at or
-    after the episode's judged_from step (common.mdp.events.lay_out).
+    after the episode's judged_from step (mdp.events.lay_out).
     """
 
     def setup(self, env: ManagerBasedRLEnv) -> None:
@@ -63,6 +64,6 @@ class reach_outcome(OutcomeTerm):
         value = super().__call__(env, outcome)
         if outcome == "success":
             dwell = self.owner.spec.dwell_steps
-            judged = env.episode_length_buf >= episode_term(env).judged_from + dwell
+            judged = env.episode_length_buf >= reach_term(env).judged_from + dwell
             return value & judged
         return value

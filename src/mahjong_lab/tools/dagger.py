@@ -55,7 +55,6 @@ import torch
 from mahjong_lab.runtime import PHYSICS, session, task_cfg
 from mahjong_lab.scripted.dagger import RULES, DemoWriter, Episode, Scene, rule
 from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tasks.tray.variation import add_variation_args, variation
 from mahjong_lab.tools.serve import (
     REPO,
     TrayVectorEnv,
@@ -63,6 +62,7 @@ from mahjong_lab.tools.serve import (
     start_lerobot_eval,
     stop_serving_when_done,
 )
+from mahjong_lab.tools.variation import add_variation_args, variation
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -387,6 +387,8 @@ def main() -> None:
     with session(args.physics, args.device), converter:
         from isaaclab.envs import ManagerBasedRLEnv
 
+        from mahjong_lab.scripted.grasp import VARY_SPREAD_M
+
         cfg = task_cfg(
             task,
             num_envs=args.num_envs,
@@ -394,7 +396,7 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             start_offset_deg=args.start_offset_deg,
-            vary=args.vary,
+            grasp_spread_m=VARY_SPREAD_M if args.vary else 0.0,
             variation=variation(args),
         )
         if args.settle_steps:

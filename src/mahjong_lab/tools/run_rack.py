@@ -130,6 +130,7 @@ def run(args) -> Result:
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
+    from mahjong_lab.scripted.grasp import VARY_SPREAD_M
     from mahjong_lab.scripted.rack_bridge import rack_expert
 
     layout = read_layout()
@@ -141,7 +142,7 @@ def run(args) -> Result:
         seed=args.seed,
         cameras=False,
         start_offset_deg=args.start_offset_deg,
-        vary=args.vary,
+        grasp_spread_m=VARY_SPREAD_M if args.vary else 0.0,
     )
     env = ManagerBasedRLEnv(cfg)
     result = Result()

@@ -340,8 +340,9 @@ that stopped between moves hovered and held still where they had stopped
 ([the DAgger model on the real arm](../../../experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#示範資料的問題)).
 `--vary` and `--perturb` are either-or, as the pushes hold the hovers.
 
-- **Scene moves** (`tasks/tray/variation.py`, which `record.py`,
-  `run_tray.py`, `dagger.py` and `serve.py` share): `--arm-shift-mm` and
+- **Scene moves** (`tasks/tray/variation.py`, set by the flags of
+  `tools/variation.py`, which `record.py`, `run_tray.py`, `dagger.py` and
+  `serve.py` share): `--arm-shift-mm` and
   `--arm-turn-deg` move the arm's base each episode, `--cam-shift-mm` and
   `--cam-turn-deg` move `front_cam`, and `--tray-shift-mm` and
   `--tray-turn-deg` move the tray. The scripted policy plans from each

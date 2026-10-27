@@ -78,12 +78,8 @@ from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
 from mahjong_lab.tasks.tray.spec import tray_spec
-from mahjong_lab.tasks.tray.variation import (
-    STILL,
-    TrayVariation,
-    add_variation_args,
-    variation,
-)
+from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
+from mahjong_lab.tools.variation import add_variation_args, variation
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -384,6 +380,9 @@ def create_env_cfg(
     seeded with seed. It records nothing until record_chunk gives it
     recorders."""
     if options.task in REGISTERED:
+        # The policy's Newton imports pxr, which must wait for the session's Kit.
+        from mahjong_lab.scripted.grasp import VARY_SPREAD_M
+
         cfg = task_cfg(
             registered_task_id(options.task, num_tiles, options.faces),
             num_envs=envs,
@@ -391,7 +390,7 @@ def create_env_cfg(
             device=device,
             seed=seed,
             start_offset_deg=options.start_offset_deg,
-            vary=options.vary,
+            grasp_spread_m=VARY_SPREAD_M if options.vary else 0.0,
             variation=options.variation,
         )
         cfg.target_radius_m = options.target_radius

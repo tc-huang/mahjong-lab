@@ -73,12 +73,6 @@ class lay_out(ManagerTermBase):
         """The tiles on the pad, by index in the collection; the target first."""
         self.laid_corners = torch.zeros(n, self.spec.num_tiles, 4, 3, device=device)
         """Where the corners of their faces were laid, in the world frame."""
-        self.judged_from = torch.zeros(n, dtype=torch.long, device=device)
-        """The step from which each episode's success is judged, its dwell
-        over the target counting only from then: the scripted reach
-        policy's pushes end there (scripted.reach_bridge.ReachExpert.reset).
-        Zero, judging from the start, until whoever runs the episode sets
-        it; only the reach task's terminations read it."""
         self.instructions = [""] * n
 
     def reseed(self, seed: int) -> None:
@@ -102,7 +96,6 @@ class lay_out(ManagerTermBase):
     def __call__(self, env: ManagerBasedRLEnv, env_ids: torch.Tensor | slice | None):
         tiles = env.scene["tiles"]
         ids = env_indices(env, env_ids)
-        self.judged_from[ids.to(env.device)] = 0
         origins = env.scene.env_origins[ids]
         poses = tiles.data.default_body_pose.torch[ids].clone()
         poses[..., :3] += origins[:, None]

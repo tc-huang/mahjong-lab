@@ -3,7 +3,9 @@ time, batched over environments.
 
 The tiles are those on the pad, the target first, as in common.sampling.Episode.
 Every input is in one shared frame. Rotations come as matrices, so no
-quaternion order is assumed here.
+quaternion order is assumed here. The env's success term also needs the
+dwell to lie at or after the episode's judged_from step
+(mdp.terminations.reach_outcome), which a scripted policy's pushes set.
 """
 
 from dataclasses import dataclass

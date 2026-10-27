@@ -171,6 +171,7 @@ def run(
 
     from mahjong_lab.assets import SO101_JOINTS
     from mahjong_lab.scripted.bridge import episodes_ended
+    from mahjong_lab.scripted.grasp import VARY_SPREAD_M
     from mahjong_lab.scripted.stand_bridge import StandExpert
 
     layout = read_layout()
@@ -184,7 +185,7 @@ def run(
         seed=seed,
         cameras=False,
         start_offset_deg=start_offset_deg,
-        vary=vary,
+        grasp_spread_m=VARY_SPREAD_M if vary else 0.0,
     )
     cfg.target_radius_m = target_radius
     env = ManagerBasedRLEnv(cfg)
