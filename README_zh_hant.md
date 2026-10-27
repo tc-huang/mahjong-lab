@@ -159,6 +159,9 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
 
 這些都不在 USD stage 上，任何相機都拍不到，policy 的觀測不受影響。一個回合最多 600 步，在 M5 Max 上每秒約 1.75 步，大約 6 分鐘。這裡的結果不代表模型的表現：這個回合 time out，因為 MuJoCo-Warp 和 Newton 的 renderer 不是它訓練時用的。評估進行時不要按 **Reset Episode** 和 **Pause Simulation**：它們會直接作用在 `lerobot-eval` 正在跑的環境上。
 
+<details>
+<summary>這張圖怎麼截的</summary>
+
 這張圖是評估進行時，用 `scripts/media/record_page.py` 從共用 server 網路的 container 以 headless Chromium 截的（[做法](../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)）；`REC_CLICKS` 關掉 Chromium 的 software WebGL 提示：
 
 ```sh
@@ -171,6 +174,8 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 ```
 
 再把 `outputs/recordings/still.png` 縮成 1200 px 寬的 WebP。
+
+</details>
 
 相關檔案：
 
@@ -231,12 +236,6 @@ uv run scripts/real/rollout_sim_lens.py \
 | `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
 | `src/models/split_camera.py`、`src/data/lerobot_format.py`、`src/mahjong_lab/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
-
-## 搬移以前的 branch
-
-2026-10-22 起，repository 根目錄裡屬於這個專案的東西，都以相同的相對路徑搬到這裡；從頭實作的 PushT 實驗搬到 [`../scratch`](../scratch)。合併還是舊結構的 branch 時，原本就有的目錄裡的檔案會跟著搬過來，但 branch 自己新建的目錄裡的檔案會留在舊路徑。這時 pre-commit 的 `check-layout` hook 會讓 merge commit 失敗並列出這些檔案；用 `git mv` 把它們逐一搬到 `mahjong/` 底下即可。
-
-2026-10-25 套件也改名了：`src/env/mahjong/` 變成 `src/mahjong_lab/`，`env.mahjong`、`env.remote`、`env.lerobot_plugin` 這些模組變成 `mahjong_lab`、`mahjong_lab.remote`、`mahjong_lab.lerobot_plugin`。所以 hook 列出的 `src/env/mahjong/` 底下的檔案要搬到 `mahjong/src/mahjong_lab/`，不是 `mahjong/src/env/mahjong/`（那樣 hook 也會放行），再改寫它們的 import。`feat/mahjong-rack` 的 `tasks/rack/` 就是這種目錄。
 
 ## 目錄
 

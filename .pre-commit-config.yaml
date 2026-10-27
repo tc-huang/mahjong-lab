@@ -100,7 +100,7 @@ repos:
         entry: >-
           bash -c 'git ls-files | grep -vE
           "^(mahjong|scratch|courses|docker|skypilot/isaac|\.github)/|^(\.gitignore|\.gitmodules|\.pre-commit-config\.yaml|LICENSE|README(_zh_hant)?\.md|skypilot/README(_zh_hant)?\.md)$"
-          && { echo "Move the files above into mahjong/ or scratch/, e.g. with git mv."; exit 1; }
+          && { echo "Move the files above into mahjong/ or scratch/, e.g. with git mv; see mahjong/MIGRATING.md."; exit 1; }
           || exit 0'
         language: system
         pass_filenames: false
