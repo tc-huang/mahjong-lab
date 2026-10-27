@@ -26,8 +26,6 @@ from mahjong_lab.tasks.rack.spec import rack_spec
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-__all__ = ["RackExpert", "StandRackExpert", "state"]
-
 
 def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
     """What to record of draws, by environment, how the rack policy's pick
@@ -58,32 +56,31 @@ def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
     }
 
 
-class RackingExpert[P](SegmentedExpert[P, State]):
-    """What the rack tasks' experts share: their policy, of policy_type,
-    made from env's rack spec, and env read as the stand expert reads it.
-    start_standing: whether the expert's tasks start with the tile standing
-    at the stand spot, as env's config must say too."""
+class RackingExpert[P, R: RackingPolicy](SegmentedExpert[P, State]):
+    """What the rack tasks' experts share: their policy, a policy_type, an
+    R, made from env's rack spec, and env read as the stand expert reads
+    it. env's config has to start its tiles as the policy's tasks do
+    (RackingPolicy.start_standing)."""
 
-    policy: RackingPolicy
-    policy_type: type[RackingPolicy]
-    start_standing: bool
+    policy: R
 
     def __init__(
         self,
         env: ManagerBasedRLEnv,
         layout: Layout,
+        policy_type: type[R],
         detour: bool = False,
         vary: bool = False,
         start_still_steps: int = 0,
     ) -> None:
-        if env.cfg.start_standing != self.start_standing:
+        if env.cfg.start_standing != policy_type.start_standing:
             raise ValueError(
-                f"{type(self).__name__} drives the tasks whose start_standing is "
-                f"{self.start_standing}, not {env.cfg.start_standing}"
+                f"{policy_type.__name__} drives the tasks whose start_standing is "
+                f"{policy_type.start_standing}, not {env.cfg.start_standing}"
             )
         super().__init__(env, layout)
         spec = rack_spec(env.cfg.num_tiles, env.cfg.faces, env.cfg.start_standing)
-        self.policy = self.policy_type(
+        self.policy = policy_type(
             layout,
             spec.spot_from_pan_m,
             env.num_envs,
@@ -100,12 +97,18 @@ class RackingExpert[P](SegmentedExpert[P, State]):
         return state(self.env, self.layout, env_index)
 
 
-class RackExpert(RackingExpert[RackDraws]):
+class RackExpert(RackingExpert[RackDraws, RackPolicy]):
     """The Rack tasks' scripted policy bound to env."""
 
-    policy: RackPolicy
-    policy_type = RackPolicy
-    start_standing = True
+    def __init__(
+        self,
+        env: ManagerBasedRLEnv,
+        layout: Layout,
+        detour: bool = False,
+        vary: bool = False,
+        start_still_steps: int = 0,
+    ) -> None:
+        super().__init__(env, layout, RackPolicy, detour, vary, start_still_steps)
 
     def reset(self, env_ids: list[int]) -> dict[int, RackDraws]:
         """Plan the episodes the environments env_ids have just begun, as
@@ -120,12 +123,18 @@ class RackExpert(RackingExpert[RackDraws]):
         return rack_plan_fields(plans)
 
 
-class StandRackExpert(RackingExpert[Pick | None]):
+class StandRackExpert(RackingExpert[Pick | None, StandRackPolicy]):
     """The StandRack tasks' scripted policy bound to env."""
 
-    policy: StandRackPolicy
-    policy_type = StandRackPolicy
-    start_standing = False
+    def __init__(
+        self,
+        env: ManagerBasedRLEnv,
+        layout: Layout,
+        detour: bool = False,
+        vary: bool = False,
+        start_still_steps: int = 0,
+    ) -> None:
+        super().__init__(env, layout, StandRackPolicy, detour, vary, start_still_steps)
 
     def reset(self, env_ids: list[int]) -> dict[int, Pick | None]:
         """Plan the episodes the environments env_ids have just begun;

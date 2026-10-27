@@ -37,8 +37,8 @@ tile's top edge and rolled it over the stop.
 The mechanisms of the tray policy's best demonstrations
 (scripted.tray_policy) apply, each an option. A detouring policy
 approaches the pick's hover off it on PICK_DETOUR_P of episodes and the
-place's on PLACE_DETOUR_P, by the tray policy's PICK_PUSHES and
-PLACE_PUSHES, and comes back through it without stopping. A varying policy
+place's on PLACE_DETOUR_P, by PICK_PUSHES and PLACE_PUSHES
+(scripted.moves), and comes back through it without stopping. A varying policy
 draws the pick's hover (PICK_HOVER_RANGE) and descent speed
 (APPROACH_SPEED_RANGE) and how far in front of the face the fixed jaw comes
 down (FIXED_JAW_GAP_RANGE), and blends consecutive moves (Moves.blend), the
@@ -82,15 +82,15 @@ from mahjong_lab.scripted.moves import (
     detour,
     hold,
 )
+from mahjong_lab.scripted.policy import REST
 from mahjong_lab.scripted.stand_policy import (
-    REST,
     StandPolicy,
     State,
     segment,
     yaw_of,
 )
 from mahjong_lab.scripted.trajectory import min_jerk
-from mahjong_lab.tasks.reach.spec import CONTROL_HZ
+from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
 GRIP_DEPTH = 0.007
 """v0's: how far below the tile's top the jaws' pads hold it; the
@@ -216,6 +216,10 @@ class RackingPolicy(StandPolicy):
     the rack (racking), on the stand policy's tools. RackPolicy starts its
     episodes at them; StandRackPolicy stands the tile up first."""
 
+    start_standing: bool
+    """Whether the policy's tasks start with the tile standing at the stand
+    spot (RackSpec.start_standing)."""
+
     def __init__(
         self,
         layout: Layout,
@@ -277,9 +281,6 @@ class RackingPolicy(StandPolicy):
         if moves is None:
             return self.stop(env_index, "no place in the rack")
         yield moves
-
-    def stop(self, env_index: int, why: str) -> None:
-        self.failures[env_index] = why
 
     def pick_standing(
         self,
@@ -499,6 +500,8 @@ class RackPolicy(RackingPolicy):
     """The Rack tasks' policy: its episodes start with the tile standing at
     the stand spot, and take it into the rack."""
 
+    start_standing = True
+
     def episode(
         self, env_index: int, rng: np.random.Generator, state: State
     ) -> Generator[Moves, State, None]:
@@ -510,6 +513,8 @@ class RackPolicy(RackingPolicy):
 class StandRackPolicy(RackingPolicy):
     """The StandRack tasks' policy: the stand policy's episode, the tile
     face up on the pad stood up, then taken into the rack."""
+
+    start_standing = False
 
     def after_stand(
         self, env_index: int, rng: np.random.Generator, state: State, goal: np.ndarray

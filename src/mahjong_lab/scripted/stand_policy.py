@@ -427,9 +427,6 @@ class StandPolicy(SegmentedPolicy[State]):
         def goal() -> np.ndarray:
             return self.goal[env_index].copy()
 
-        def stop(why: str) -> None:
-            self.failures[env_index] = why
-
         draws = rng.spawn(1)[0] if self.vary else None
         detours = rng.spawn(1)[0] if self.detours else None
         for attempt in range(PICK_TRIES):
@@ -456,7 +453,7 @@ class StandPolicy(SegmentedPolicy[State]):
                 moves = self.any_grasp(rng, state, self.pad_clear, pick=pick)
                 point, stood = self.tray_point, False
             if moves is None:
-                return stop("no grasp off the pad")
+                return self.stop(env_index, "no grasp off the pad")
             if not attempt:
                 self.picks[env_index] = pick
                 if self.start_still_steps:
@@ -467,25 +464,25 @@ class StandPolicy(SegmentedPolicy[State]):
                 break
             let_go = self.let_go(goal())
             if let_go is None:
-                return stop("cannot rise off a missed tile")
+                return self.stop(env_index, "cannot rise off a missed tile")
             state = yield let_go
         else:
-            return stop("the tile keeps slipping out of the jaws")
+            return self.stop(env_index, "the tile keeps slipping out of the jaws")
         if stood:
             moves = self.lay_down(rng, state, goal())
             if moves is None:
-                return stop("no carry over the stand spot")
+                return self.stop(env_index, "no carry over the stand spot")
             state = yield moves
         else:
             for regrasp in range(REGRASPS + 1):
                 if regrasp:
                     moves = self.any_grasp(rng, state, self.board_clear, tilts=(0.0,))
                     if moves is None:
-                        return stop("no grasp at the lay-down's place")
+                        return self.stop(env_index, "no grasp at the lay-down's place")
                     state = yield moves
                 moves = self.set_down(rng, state, goal())
                 if moves is None:
-                    return stop("no set-down at the lay-down's place")
+                    return self.stop(env_index, "no set-down at the lay-down's place")
                 state = yield moves
                 if not self.lies_ready(state):
                     continue
@@ -493,16 +490,16 @@ class StandPolicy(SegmentedPolicy[State]):
                 if moves is not None:
                     break
             else:
-                return stop("the tile does not lie as the stand needs")
+                return self.stop(env_index, "the tile does not lie as the stand needs")
             state = yield moves
             moves = self.lay_down(rng, state, goal())
             if moves is None:
-                return stop("no lay-down after the regrasp")
+                return self.stop(env_index, "no lay-down after the regrasp")
             state = yield moves
         pivot = self.pivot_of(state)
         moves = self.tip_up(state, goal(), pivot, math.pi / 2, STAND_TILT, TIP_S)
         if moves is None:
-            return stop("no tip-up path")
+            return self.stop(env_index, "no tip-up path")
         state = yield moves
         excess = self.lean_of(state) - STAND_TILT
         if excess > TIP_TOLERANCE:

@@ -149,17 +149,18 @@ class TakeoverPolicy(TrayPolicy):
         if up is None:
             return None
         _, rotation = self.kinematics.gripper_pose(up.q[-1:].astype(np.float32))
-        self.plans[env_index] = TrayPlan(
-            pick=up,
-            grasp_rotation=rotation.as_quat()[0],
-            grasp_tilt=0.0,
-            lifted=up.q[-1].copy(),
-            grasp_point=in_hand,
+        self.begin(
+            env_index,
+            TrayPlan(
+                pick=up,
+                grasp_rotation=rotation.as_quat()[0],
+                grasp_tilt=0.0,
+                lifted=up.q[-1].copy(),
+                grasp_point=in_hand,
+            ),
         )
         self.rngs[env_index] = rng
         self.push_rngs[env_index] = rng.spawn(1)[0] if self.detours else None
-        self.steps[env_index] = 0
-        self.direction[env_index] = 0
         try:
             return self.place(env_index, in_hand, in_hand_yaw)
         except RuntimeError:
@@ -168,8 +169,9 @@ class TakeoverPolicy(TrayPolicy):
 
     def act_for(self, env_ids: list[int]) -> np.ndarray:
         """The servo goals, (len(env_ids), joints), of the environments
-        env_ids for this control step, as act gives every environment's,
-        each moving on a step; the others are left as they are."""
+        env_ids for this control step, as select_action gives every
+        environment's, each moving on a step; the others are left as they
+        are."""
         planned = []
         for env in env_ids:
             plan = self.plans[env]

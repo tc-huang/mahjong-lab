@@ -53,7 +53,8 @@ src/mahjong_lab/
     trajectory.py                      # pure: minimum-jerk moves along joint-space paths, one sample per control step
     perturbation.py                    # pure: pushes off the hover and their timeline, for DART-style demonstrations
     planning.py                        # pure: what the scripted policies share: move speed, joint jump, push draws, each episode's stream
-    moves.py                           # pure: what the pick-and-place plans share: Moves, holds, straight-move speeds, detours off a hover
+    moves.py                           # what the pick-and-place plans share: Moves, holds, straight-move speeds, detours off a hover
+    policy.py                          # ScriptedPolicy, PlannedPolicy and SegmentedPolicy, what every scripted policy is; the arm's rest pose
     reach_policy.py                    # the plan: a free move, a straight descent, pushes off the hover; on the arm's own models
     bridge.py                          # Isaac Lab: what the tasks' bridges share: the engine, joint positions, goals as actions
     expert.py                          # Isaac Lab: Expert, PlannedExpert and SegmentedExpert, what every task's expert is

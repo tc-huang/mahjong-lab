@@ -1,6 +1,7 @@
 """What the tasks' bridges between an env and its scripted policy share
-(reach_bridge, tray_bridge, stand_bridge): the engine, the arm's joint
-positions, servo goals as env's action, and which episodes a step ended."""
+(reach_bridge, tray_bridge, stand_bridge, rack_bridge): the engine, the
+arm's joint positions, servo goals as env's action, and which episodes a
+step ended."""
 
 from __future__ import annotations
 

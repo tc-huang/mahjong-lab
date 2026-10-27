@@ -169,7 +169,9 @@ def run(args) -> Result:
         started_env_ids = list(range(args.envs))
         while left.any():
             expert.reset(started_env_ids)
-            _, _, terminated, truncated, _ = env.step(expert.select_action())
+            _, _, terminated, truncated, _ = env.step(
+                expert.pushed(expert.select_action())
+            )
             solver.update()
             steps += 1
             q = joint_positions(env, list(range(args.envs)))

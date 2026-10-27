@@ -210,7 +210,7 @@ def run(
         started_env_ids = list(range(envs))
         while left.any():
             expert.reset(started_env_ids)
-            action = expert.select_action()
+            action = expert.pushed(expert.select_action())
             _, _, terminated, truncated, _ = env.step(action)
             goals = action.cpu().numpy()
             solver.update()

@@ -240,7 +240,8 @@ def simulate(policy, rng: np.random.Generator, start) -> tuple[list, str | None]
 def measure(spec: StandSpec):
     """The room in the scene's frame, the held center, how many episodes
     could not be planned, with why, and how many segments each took."""
-    from mahjong_lab.scripted.stand_policy import REST, StandPolicy, State
+    from mahjong_lab.scripted.policy import REST
+    from mahjong_lab.scripted.stand_policy import StandPolicy, State
 
     layout = read_layout()
     policy = StandPolicy(layout, spec.spot_from_pan_m, 1, coulomb=True)

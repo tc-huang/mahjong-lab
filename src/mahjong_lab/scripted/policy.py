@@ -182,6 +182,11 @@ class SegmentedPolicy[S: SegmentState](ScriptedPolicy):
         episode = self.episodes[env_index] = self.episode(env_index, rng, state)
         self.moves[env_index] = next(episode, None)
 
+    def stop(self, env_index: int, why: str) -> None:
+        """Have env_index's episode stopped short, for why; episode then
+        returns."""
+        self.failures[env_index] = why
+
     def phase(self, env_index: int) -> str:
         """The name of the part of the segment env_index is in."""
         moves = self.moves[env_index]
