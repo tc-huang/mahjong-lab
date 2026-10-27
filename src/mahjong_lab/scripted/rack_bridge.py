@@ -32,9 +32,10 @@ def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
     of the standing tile goes in Rack episodes that have just started, as
     RackExpert.reset returns them, each field one row per draw, in draws'
     order, as stand_plan_fields names a pick's: how far off the hover the
-    approach goes, zeros for none, and the fixed jaw's gap, hover and speed
-    drawn. A StandRack episode plans its rack pick only once the tile
-    stands, mid-episode, so it records the stand's first pick instead
+    approach goes, zeros for none, the fixed jaw's gap, hover and speed
+    drawn, and how far short of the stop the place sets the tile down. A
+    StandRack episode plans its rack pick only once the tile stands,
+    mid-episode, so it records the stand's first pick instead
     (stand_plan_fields). draws must not be empty."""
     rows = np.array(
         [
@@ -43,6 +44,7 @@ def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
                 d.fixed_jaw_gap,
                 d.hover,
                 d.approach_speed,
+                d.slide_in,
             ]
             for d in draws.values()
         ]
@@ -52,7 +54,8 @@ def rack_plan_fields(draws: dict[int, RackDraws]) -> dict[str, torch.Tensor]:
         "pick_detour": plan[:, :4],
         "fixed_jaw_gap": plan[:, 4:5],
         "hover": plan[:, 5:6],
-        "approach_speed": plan[:, 6:],
+        "approach_speed": plan[:, 6:7],
+        "slide_in": plan[:, 7:],
     }
 
 

@@ -23,10 +23,12 @@ a stand episode's plan/ has the first pick's of these, grasp_tilt,
 pick_detour, grasp_x, hover and approach_speed, as a StandRack episode's
 does; a Rack episode's has how the pick of its standing tile went,
 plan/pick_detour, plan/fixed_jaw_gap [m], how far in front of the face the
-fixed jaw came down, plan/hover and plan/approach_speed. Each task's bridge
-in scripted makes its plan/ fields, its expert's plan_fields. Its success
-attribute is the task's success termination. Successful episodes go to
-the file, the others beside it, to <name>_failed.hdf5.
+fixed jaw came down, plan/hover and plan/approach_speed, and
+plan/slide_in [m], how far short of the stop its place set the tile down.
+Each task's bridge in scripted makes its plan/ fields, its expert's
+plan_fields. Its success attribute is the task's success termination.
+Successful episodes go to the file, the others beside it, to
+<name>_failed.hdf5.
 """
 
 from __future__ import annotations

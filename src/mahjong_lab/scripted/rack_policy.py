@@ -41,8 +41,9 @@ approaches the pick's hover off it on PICK_DETOUR_P of episodes and the
 place's on PLACE_DETOUR_P, by PICK_PUSHES and PLACE_PUSHES
 (scripted.moves), and comes back through it without stopping. A varying policy
 draws the pick's hover (PICK_HOVER_RANGE) and descent speed
-(APPROACH_SPEED_RANGE) and how far in front of the face the fixed jaw comes
-down (FIXED_JAW_GAP_RANGE), and blends consecutive moves (Moves.blend), the
+(APPROACH_SPEED_RANGE), how far in front of the face the fixed jaw comes
+down (FIXED_JAW_GAP_RANGE) and how far short of the stop the tile is set
+down (SLIDE_IN_RANGE), and blends consecutive moves (Moves.blend), the
 closed jaws rising at once. Both draw from streams of their own, spawned
 from the episode's, so a seed plans the same moves without them. A policy
 made to start still holds the arm where it starts first. Points are in the
@@ -110,6 +111,13 @@ SET_DOWN_GAP = 0.001
 is set down."""
 SLIDE_IN = 0.004
 """v0's: how far short of the stop the tile is set down."""
+SLIDE_IN_RANGE = (0.005, 0.010)
+"""Of a varying policy, the same drawn per place. Set down SLIDE_IN short
+every time, the demonstrations slide alike, and a learned policy may slide
+by rote rather than to the stop it sees. Drawn farther out than SLIDE_IN,
+not around it: a learned policy sets the tile down off by a few
+millimeters, as the hand holds it, and set down on the stop it fails,
+where set down farther it slides a little longer."""
 SLIDE_PRESS = 0.001
 """v0's: how far past touching the stop the slide aims, so the servos,
 which stop short of their goals, still bring the tile against it."""
@@ -209,6 +217,7 @@ class RackDraws:
     hover: float = PICK_HOVER
     approach_speed: float = APPROACH_SPEED
     fixed_jaw_gap: float = FIXED_JAW_GAP
+    slide_in: float = SLIDE_IN
 
 
 class RackingPolicy(StandPolicy):
@@ -271,11 +280,14 @@ class RackingPolicy(StandPolicy):
             draws.hover = float(sub.uniform(*PICK_HOVER_RANGE))
             draws.approach_speed = float(sub.uniform(*APPROACH_SPEED_RANGE))
             draws.fixed_jaw_gap = float(sub.uniform(*FIXED_JAW_GAP_RANGE))
+            draws.slide_in = float(sub.uniform(*SLIDE_IN_RANGE))
         moves = self.pick_standing(rng, detours, draws, state, start, still)
         if moves is None:
             return self.stop(env_index, "no grasp of the standing tile")
         state = yield moves
-        moves = self.into_rack(rng, detours, state, self.goal[env_index].copy())
+        moves = self.into_rack(
+            rng, detours, state, self.goal[env_index].copy(), draws.slide_in
+        )
         if moves is None:
             return self.stop(env_index, "no place in the rack")
         yield moves
@@ -370,11 +382,12 @@ class RackingPolicy(StandPolicy):
         detours: np.random.Generator | None,
         state: State,
         goal: np.ndarray,
+        slide_in: float = SLIDE_IN,
     ) -> Moves | None:
         """From goal, the lift's end: carry the tile, from where it sits in
         the hand, over the slot against the stop, turned to face +x; set it
-        down, slide it to the stop, let go, rise and rest. None if no
-        place's line holds."""
+        down slide_in short of the stop, slide it to the stop, let go, rise
+        and rest. None if no place's line holds."""
         held = self.in_hand(state)
         hand = self.hand_of(state)
         # Fingers down, the gripper's rotation is a turn about +z: the
@@ -384,9 +397,9 @@ class RackingPolicy(StandPolicy):
         rotation = top_down(yaw)[0]
         tile_rot = Rotation.from_quat(rotation).as_matrix() @ hand
         stop = self.groove.rack.stop_face_y
-        seated = self.groove.set_down(tile_rot, stop - SLIDE_IN)
+        seated = self.groove.set_down(tile_rot, stop - slide_in)
         above = seated + [0.0, 0.0, PLACE_HOVER]
-        slid = seated + self.groove.to_stop * (SLIDE_IN + SLIDE_PRESS)
+        slid = seated + self.groove.to_stop * (slide_in + SLIDE_PRESS)
         for q in self.poses(held, above, rotation, goal, rng, self.board_clear):
             down = self.line(
                 held, q, segment(above, seated), rotation, self.board_clear

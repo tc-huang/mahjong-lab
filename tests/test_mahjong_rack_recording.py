@@ -15,7 +15,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import index
 from mahjong_lab.scripted.moves import APPROACH_SPEED_RANGE, PICK_HOVER_RANGE
-from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP_RANGE
+from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP_RANGE, SLIDE_IN_RANGE
 from mahjong_lab.tasks.rack.instruction import instruction
 from mahjong_lab.tools.record import (
     RecordOptions,
@@ -103,6 +103,7 @@ def test_the_episode_records_its_rack_picks_draws(recorded):
         (float(plan["fixed_jaw_gap"].ravel()[0]), FIXED_JAW_GAP_RANGE),
         (float(plan["hover"].ravel()[0]), PICK_HOVER_RANGE),
         (float(plan["approach_speed"].ravel()[0]), APPROACH_SPEED_RANGE),
+        (float(plan["slide_in"].ravel()[0]), SLIDE_IN_RANGE),
     )
     assert all(lo - 1e-6 <= v <= hi + 1e-6 for v, (lo, hi) in drawn)
 
