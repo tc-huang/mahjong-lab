@@ -10,7 +10,8 @@ episode, `feedforward.py` compensates for the servos' sag, and
 `reach_bridge.py` reads the env's state and replans at the start of each
 episode. All 136 episodes over 17 values of N succeed on Newton and PhysX; see
 [Acceptance results](implementation.md#acceptance-results). How to run it is under
-[Tools](../README.md#tools).
+[Tools](../README.md#tools); how the scripted layer fits together, for
+every task, is in [Scripted policies and experts](scripted.md).
 
 ## How research and frameworks do it
 

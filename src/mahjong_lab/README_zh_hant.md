@@ -22,20 +22,22 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ## 狀態
 
-| 項目                 | 狀態                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 第 1 到 11 階段      | 完成；在本機 Docker（Newton MuJoCo-Warp、CPU）驗證，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                                             |
-| PhysX（Isaac Sim）   | 第 13.5 階段在雲端 A40 上通過：測試與 `smoke.py` 都和 Newton 一樣通過，見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                                                          |
-| GPU 效能             | 錄製時在雲端 A40 上量過，見[錄製](docs/recording_zh_hant.md)                                                                                                                                                                                                                                                                                          |
-| Scripted policy      | 第 19 階段修正後在 Newton 和 PhysX 上都通過：17 個 N、136 個回合全部成功（PhysX 修正前 119/136），見[驗收結果](docs/implementation_zh_hant.md#驗收結果)                                                                                                                                                                                               |
-| 錄製                 | 第 21 到 26 階段完成，本機 Newton 與雲端 PhysX 都端到端驗證，見[錄製](docs/recording_zh_hant.md)                                                                                                                                                                                                                                                      |
-| 托盤 task            | 第 31 到 47 階段：Tray7TwosFaces、Tray1RedFaces 的 task、scripted policy 與錄製；PhysX 上目標擺滿整塊墊子 128/128；資料集 [`mahjong_v1_tray07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos)、[`mahjong_v1_tray01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray01_red)，見[錄製](docs/recording_zh_hant.md) |
-| 立牌 task            | 2026-10-12：Stand7TwosFaces 的 task 與 scripted policy；目標擺滿整塊墊子、任何朝向，本機 Newton 上 78/80 成功；2026-10-20：Stand1RedFaces、托盤示範的繞路、vary、起始靜止選項與錄製（`record.py --task stand`）；2026-10-26：牌立起時不分上下；見[立牌 task](docs/stand_zh_hant.md)                                                                   |
-| 牌架 task            | 2026-10-11 到 10-26：StandRack 與 Rack 的 task、scripted policy 與錄製（`record.py --task stand_rack`、`--task rack`）；資料集 [`mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos) 等，見[牌架 task](docs/rack_zh_hant.md)                                                                          |
-| 評估                 | `tools/serve.py` 把 reach、托盤、StandRack 與 Rack task 交給 lerobot-eval（`lerobot_plugin/`、`remote/`），`--stratify` 讓每種牌面一樣多                                                                                                                                                                                                              |
-| Domain randomization | 托盤 task 的手臂、`front_cam`、托盤移動（`tasks/tray/variation.py`），其他的還沒有                                                                                                                                                                                                                                                                    |
-| `top_cam`            | 還沒開始，見[待討論](docs/implementation_zh_hant.md#待討論)                                                                                                                                                                                                                                                                                           |
-| v0                   | 已封存在 `archive/v0/`                                                                                                                                                                                                                                                                                                                                |
+各 task 現在的狀況。怎麼走到這一步：前 53 個階段見[實作順序與驗收](docs/implementation_zh_hant.md)，之後的見各 task 的文件；各 task ID 的資料集與模型見[實驗索引](../../experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。
+
+| Task  | Scripted policy                                                                                                                                                              | 資料集                                                                                                              | 評估                                                                      |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Reach | 17 個 N 共 136/136，Newton 與 PhysX 都是（[驗收結果](docs/implementation_zh_hant.md#驗收結果)）                                                                              | 每個 N 或牌面組一個，有不加擾動的，也有加懸停擾動（DART）的（[錄製](docs/recording_zh_hant.md)）                    | `tools/serve.py`                                                          |
+| 托盤  | PhysX 上目標擺滿整塊墊子 128/128；Newton 上牌會沉進托盤，所以只驗夾取（[托盤的驗收結果](docs/tray_zh_hant.md#托盤的驗收結果)）                                               | 每個牌面組一個，有不加選項的，也有加各種示範選項（DART、detour、vary）和模擬 DAgger 的                              | `tools/serve.py`，可以移動手臂、`front_cam` 和托盤做 domain randomization |
+| 立牌  | 加示範選項時 PhysX 上兩個牌面組都是 128/128（2026-10-22），Newton 上 62/64 與 64/64；2026-10-26 起牌立在哪一端都算（[立牌的驗收結果](docs/stand_zh_hant.md#立牌的驗收結果)） | 還沒有：唯一一次錄製在錄製前的驗收就停了，那時 PhysX 的修正還沒做（[立牌的限制](docs/stand_zh_hant.md#立牌的限制)） | 不能評估                                                                  |
+| 牌架  | Rack 與 StandRack、兩個牌面組，PhysX 上 125/128 到 128/128（[PhysX 驗收與資料集](docs/rack_zh_hant.md#physx-驗收與資料集)）                                                  | 四個 task 都有                                                                                                      | `tools/serve.py`                                                          |
+
+| 項目                 | 狀態                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| 物理引擎             | 本機 CPU image 用 Newton MuJoCo-Warp，雲端 GPU 用 PhysX；錄製前的驗收與錄製都在 PhysX 上 |
+| GPU 效能             | 錄製時量過，見[錄製](docs/recording_zh_hant.md)與各 task 的文件                          |
+| Domain randomization | 托盤 task 的手臂、`front_cam`、托盤移動（`tasks/tray/variation.py`），其他的還沒有       |
+| `top_cam`            | 還沒開始，見[待討論](docs/implementation_zh_hant.md#待討論)                              |
+| v0                   | 已封存在 `archive/v0/`                                                                   |
 
 ## 使用方式
 
@@ -153,16 +155,17 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 ## 文件
 
-| 文件                                               | 內容                                                                          |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [任務](tasks/README_zh_hant.md)                    | 各任務的定義、成功與失敗，以及場景的差異，以程式碼為準                        |
-| [Reach task 與場景](docs/reach_zh_hant.md)         | reach 任務定義的補充說明、牌名；燈箱、相機取景、牌的接觸參數                  |
-| [Scripted policy](docs/scripted_policy_zh_hant.md) | 產生示範的規劃方式、懸停擾動（DART），以及伺服在重力下的下垂與前饋補償        |
-| [托盤 task](docs/tray_zh_hant.md)                  | 夾取與放牌、斜夾、修正示範（detour）、模擬裡的 DAgger、驗收結果與限制         |
-| [立牌 task](docs/stand_zh_hant.md)                 | 立牌點、平放與重夾、翻起與放手、驗收結果與限制                                |
-| [牌架 task](docs/rack_zh_hant.md)                  | 7 槽牌架與它的位置、放好的判定、從立牌點開始的子 task、scripted policy 的設計 |
-| [錄製](docs/recording_zh_hant.md)                  | HDF5 到 LeRobot 的錄製流程、公開資料集、GPU 記憶體與磁碟的實測                |
-| [程式架構與參數來源](docs/design_zh_hant.md)       | 設計原則、檔案結構、每個參數的出處、套用的 Isaac Lab 慣例、Python 環境        |
-| [實作順序與驗收](docs/implementation_zh_hant.md)   | 53 個階段的實作與驗證、Newton 與 PhysX 上的驗收結果、待討論的事               |
+| 文件                                                        | 內容                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [任務](tasks/README_zh_hant.md)                             | 各任務的定義、成功與失敗，以及場景的差異，以程式碼為準                                |
+| [Reach task 與場景](docs/reach_zh_hant.md)                  | reach 任務定義的補充說明、牌名；燈箱、相機取景、牌的接觸參數                          |
+| [Scripted policy 與 expert](docs/scripted_zh_hant.md)       | `scripted/` 的分層、policy 的兩種規劃方式、工具驅動的 expert，以及從哪裡開始讀        |
+| [Reach 的 scripted policy](docs/scripted_policy_zh_hant.md) | 產生示範的規劃方式、懸停擾動（DART），以及伺服在重力下的下垂與前饋補償                |
+| [托盤 task](docs/tray_zh_hant.md)                           | 夾取與放牌、斜夾、修正示範（detour）、模擬裡的 DAgger、驗收結果與限制                 |
+| [立牌 task](docs/stand_zh_hant.md)                          | 立牌點、平放與重夾、翻起與放手、驗收結果與限制                                        |
+| [牌架 task](docs/rack_zh_hant.md)                           | 7 槽牌架與它的位置、放好的判定、從立牌點開始的子 task、scripted policy 的設計         |
+| [錄製](docs/recording_zh_hant.md)                           | HDF5 到 LeRobot 的錄製流程、公開資料集、GPU 記憶體與磁碟的實測                        |
+| [程式架構與參數來源](docs/design_zh_hant.md)                | 設計原則、檔案結構、每個參數的出處、套用的 Isaac Lab 慣例、Python 環境                |
+| [實作順序與驗收](docs/implementation_zh_hant.md)            | 前 53 個階段（到托盤的 detour）的實作與驗證、Newton 與 PhysX 上的驗收結果、待討論的事 |
 
 用這個環境做的訓練與評估實驗，見 [experiments/mahjong](../../experiments/mahjong/README_zh_hant.md)。
