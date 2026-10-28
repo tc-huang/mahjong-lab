@@ -35,7 +35,7 @@ Four rules keep the layers apart:
   `recording.py` imports nothing from `scripted/`.
 
 One module works around a learned policy rather than on its own:
-`dagger.py` says when the tray policy takes an episode over and writes
+`intervention.py` says when the tray policy takes an episode over and writes
 what it did, for `tools/dagger.py`'s simulated DAgger
 ([Tray DAgger](tray.md#tray-dagger-simulated)).
 
