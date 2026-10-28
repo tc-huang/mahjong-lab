@@ -336,7 +336,11 @@ twos --detour --vary --start-still --start-offset-deg 5 --skip-frames
   its end, past wrist_flex's reach; taken the other way round, the tip-up
   needs 70° − d, but the lay-down cannot lean the fingers in to lay it
   flat. Left there: far tiles take the tray grasp, set the tile down and
-  grasp it again. The attempt is kept outside version control
+  grasp it again. To leave them out, lay the targets out within 0.25 m
+  (`--target-radius 0.25`, on `record.py`, `run_stand.py`, `run_rack.py`
+  and `serve.py` alike): on Newton, 128 stand episodes so laid out all
+  stood the tile straight off the pad, in 9.8 to 12.2 s (2026-10-28).
+  The attempt is kept outside version control
   (`outputs/v1_standrack07/analysis/b2_wip.patch`); undoing the lean in
   the air, or letting go of the tile at another lean, are what is left to
   try.

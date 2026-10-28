@@ -134,6 +134,7 @@ def run(args) -> Result:
         start_offset_deg=args.start_offset_deg,
         grasp_spread_m=VARY_SPREAD_M if args.vary else 0.0,
     )
+    cfg.target_radius_m = args.target_radius
     env = ManagerBasedRLEnv(cfg)
     result = Result()
     start = time.time()
@@ -264,6 +265,12 @@ def main() -> None:
     parser.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        help="lay targets out to this far from the pan axis [m], short of the spec's",
+    )
     parser.add_argument(
         "--detour",
         action="store_true",

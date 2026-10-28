@@ -37,7 +37,9 @@ that much per joint, as record.py's does, drawn from the episode's own
 stream. With --task tray, --arm-shift-mm, --arm-turn-deg, --cam-shift-mm,
 --cam-turn-deg, --tray-shift-mm and --tray-turn-deg move the arm's base,
 front_cam and the tray per episode, as record.py's do, to evaluate a policy
-against them.
+against them. --target-radius, with a tray or rack task, lays the targets
+out only that far from the pan axis [m], as record.py's does, to evaluate
+a policy on the range its demonstrations took.
 
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
@@ -941,6 +943,13 @@ def main() -> None:
     parser.add_argument("--face-offset", type=int, default=0, metavar="N")
     parser.add_argument("--first-batch", type=int, default=0)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
+    parser.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        metavar="M",
+        help="tray and rack: lay targets out to this far from the pan axis",
+    )
     add_variation_args(parser)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
@@ -975,6 +984,8 @@ def main() -> None:
         parser.error("--trace-every is the tray task's")
     if variation(args) != STILL and args.task != "tray":
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
+    if args.target_radius is not None and args.task == "reach":
+        parser.error("--target-radius is not the reach task's")
     if args.task in RACKS:
         if args.full_length:
             parser.error("--full-length is the reach task's")
@@ -1046,6 +1057,8 @@ def main() -> None:
                 faces=args.faces,
                 start_offset_deg=args.start_offset_deg,
             )
+        if args.target_radius is not None:
+            cfg.target_radius_m = args.target_radius
         if args.full_length:
             cfg.terminations.success = None
         if args.settle_steps:
