@@ -52,18 +52,18 @@ python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-de
 
 相關檔案：
 
-| 檔案                                                                    | 用途                                                                                                                          |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/tasks/`                                                | reach、托盤、立牌與牌架任務：擺牌、觀測、成功與失敗                                                                           |
-| `src/mahjong_lab/scripted/`                                             | 示範這些任務的 scripted policy（`*_policy.py`）、把它們接上 env 的 expert（`*_bridge.py`），以及懸停擾動（`perturbation.py`） |
-| `src/mahjong_lab/tools/record.py`                                       | 把回合分批錄成 HDF5，並啟動轉換                                                                                               |
-| `src/mahjong_lab/recording.py`                                          | 一個回合的 HDF5 裡有什麼                                                                                                      |
-| `src/data/isaaclab_to_lerobot.py`                                       | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                                         |
-| `src/data/check_dataset.py`                                             | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                                                  |
-| `src/data/push_to_hub.py`                                               | 把資料集上傳到 Hugging Face Hub                                                                                               |
-| `src/mahjong_lab/tools/dagger.py`、`src/mahjong_lab/scripted/dagger.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
-| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                            | RunPod 上的 Isaac Lab 叢集                                                                                                    |
-| `cloud/vast/record_tray.sh`、`merge_datasets.py`、`dagger_tray.py`      | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                                            |
+| 檔案                                                                          | 用途                                                                                                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tasks/`                                                      | reach、托盤、立牌與牌架任務：擺牌、觀測、成功與失敗                                                                           |
+| `src/mahjong_lab/scripted/`                                                   | 示範這些任務的 scripted policy（`*_policy.py`）、把它們接上 env 的 expert（`*_bridge.py`），以及懸停擾動（`perturbation.py`） |
+| `src/mahjong_lab/tools/record.py`                                             | 把回合分批錄成 HDF5，並啟動轉換                                                                                               |
+| `src/mahjong_lab/recording.py`                                                | 一個回合的 HDF5 裡有什麼                                                                                                      |
+| `src/data/isaaclab_to_lerobot.py`                                             | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                                         |
+| `src/data/check_dataset.py`                                                   | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                                                  |
+| `src/data/push_to_hub.py`                                                     | 把資料集上傳到 Hugging Face Hub                                                                                               |
+| `src/mahjong_lab/tools/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
+| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                  | RunPod 上的 Isaac Lab 叢集                                                                                                    |
+| `cloud/vast/record_tray.sh`、`merge_datasets.py`、`dagger_tray.py`            | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                                            |
 
 ## 模型訓練
 
@@ -197,7 +197,6 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 | `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
 | `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
 | `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                                                      |
 | `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
 | `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
 | `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |

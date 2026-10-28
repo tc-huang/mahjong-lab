@@ -44,11 +44,6 @@ a policy on the range its demonstrations took.
 --action-ema smooths the policy's actions before the task takes them, each
 step's target alpha of the new action and the rest the last target's.
 
---regrasp, with --task tray, grasps again a tile the policy's jaws closed
-on turned a quarter (mahjong_lab.scripted.regrasp): open, up, the gripper turned
-about its fingers, down and closed, then the policy goes on. Each
-episode's row counts its regrasps.
-
 --full-length drops the success termination, so an episode runs to the time
 limit unless it pushes a tile or dwells on another: a policy that settles on
 the target and then drifts off shows in its point_sequence. is_success is
@@ -146,8 +141,6 @@ from mahjong_lab.viser_view import CAMERAS, ServeView, viser_server
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
-
-    from mahjong_lab.scripted.regrasp import Regrasp
 
 CALLS = ("task_description", "task", "_max_episode_steps", "render")
 ATTRS = ("task_description", "task", "_max_episode_steps")
@@ -610,8 +603,6 @@ class TrayVectorEnv(ReachVectorEnv):
     """A tray env as ReachVectorEnv is one, its episodes logged by how far
     the policy got with the target."""
 
-    regrasp: "Regrasp | None" = None
-
     def _setup_metrics(self) -> None:
         from isaaclab.managers import SceneEntityCfg
 
@@ -713,8 +704,6 @@ class TrayVectorEnv(ReachVectorEnv):
         self.last_target = None
         self.elapsed = 0
         self._start_episodes()
-        if self.regrasp is not None:
-            self.regrasp.reset()
         observed = self._observe(obs)
         self._start_trace(obs)
         return observed, {}
@@ -723,15 +712,6 @@ class TrayVectorEnv(ReachVectorEnv):
         target = torch.as_tensor(action, dtype=torch.float32, device=self.device)
         if self.action_ema is not None and self.last_target is not None:
             target = self.action_ema * target + (1 - self.action_ema) * self.last_target
-        if self.regrasp is not None:
-            robot = self.env.scene["robot"]
-            q = robot.data.joint_pos.torch[:, self.robot.joint_ids].cpu().numpy()
-            goals = self.regrasp(
-                q.astype(np.float64),
-                target.cpu().numpy().astype(np.float64),
-                self.active,
-            )
-            target = torch.as_tensor(goals, dtype=torch.float32, device=self.device)
         self.last_target = target
         with torch.inference_mode():
             obs, _, terminated, truncated, _ = self.env.step(target)
@@ -788,8 +768,6 @@ class TrayVectorEnv(ReachVectorEnv):
             "final_gripper_rad": round(float(last["gripper_rad"][env_id]), 3),
             "final_in_pocket": bool(last["in_pocket"][env_id]),
         }
-        if self.regrasp is not None:
-            row["regrasps"] = int(self.regrasp.done[env_id])
         return row
 
 
@@ -978,7 +956,6 @@ def main() -> None:
     add_variation_args(parser)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
     parser.add_argument("--full-length", action="store_true")
-    parser.add_argument("--regrasp", action="store_true", help="tray only")
     parser.add_argument("--trace-every", type=int, default=0, metavar="N")
     parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
@@ -1007,8 +984,6 @@ def main() -> None:
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 
-    if args.regrasp and args.task != "tray":
-        parser.error("--regrasp is the tray task's")
     if args.trace_every and args.task != "tray":
         parser.error("--trace-every is the tray task's")
     if variation(args) != STILL and args.task != "tray":
@@ -1114,13 +1089,6 @@ def main() -> None:
                 settle_steps=args.settle_steps,
                 face_offset=args.face_offset,
             )
-            if args.regrasp:
-                from mahjong_lab.layout import read_layout
-                from mahjong_lab.scripted.bridge import coulomb
-                from mahjong_lab.scripted.regrasp import Regrasp
-
-                assert isinstance(served, TrayVectorEnv)
-                served.regrasp = Regrasp(read_layout(), env.num_envs, coulomb(env))
             if args.viz and (viewer := viser_server()) is not None:
                 from mahjong_lab.layout import read_layout
 

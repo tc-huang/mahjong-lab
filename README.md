@@ -83,18 +83,18 @@ only the reach task records there.
 
 Files:
 
-| File                                                                    | Role                                                                                                                                                        |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/tasks/`                                                | the reach, tray, stand and rack tasks: layout, observations, success and failure                                                                            |
-| `src/mahjong_lab/scripted/`                                             | the scripted policies that demonstrate them (`*_policy.py`), the experts that bind them to an env (`*_bridge.py`), and the hover pushes (`perturbation.py`) |
-| `src/mahjong_lab/tools/record.py`                                       | records episodes in chunks of HDF5 and starts their conversion                                                                                              |
-| `src/mahjong_lab/recording.py`                                          | what an episode's HDF5 holds                                                                                                                                |
-| `src/data/isaaclab_to_lerobot.py`                                       | converts the HDF5 to a LeRobot dataset, in the uv environment                                                                                               |
-| `src/data/check_dataset.py`                                             | checks a dataset's episode count, video lengths and sampled frames before it is pushed                                                                      |
-| `src/data/push_to_hub.py`                                               | puts a dataset on the Hugging Face Hub                                                                                                                      |
-| `src/mahjong_lab/tools/dagger.py`, `src/mahjong_lab/scripted/dagger.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
-| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                            | the Isaac Lab cluster on RunPod                                                                                                                             |
-| `cloud/vast/record_tray.sh`, `merge_datasets.py`, `dagger_tray.py`      | recording, checking, merging and DAgger on a vast.ai host                                                                                                   |
+| File                                                                          | Role                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tasks/`                                                      | the reach, tray, stand and rack tasks: layout, observations, success and failure                                                                            |
+| `src/mahjong_lab/scripted/`                                                   | the scripted policies that demonstrate them (`*_policy.py`), the experts that bind them to an env (`*_bridge.py`), and the hover pushes (`perturbation.py`) |
+| `src/mahjong_lab/tools/record.py`                                             | records episodes in chunks of HDF5 and starts their conversion                                                                                              |
+| `src/mahjong_lab/recording.py`                                                | what an episode's HDF5 holds                                                                                                                                |
+| `src/data/isaaclab_to_lerobot.py`                                             | converts the HDF5 to a LeRobot dataset, in the uv environment                                                                                               |
+| `src/data/check_dataset.py`                                                   | checks a dataset's episode count, video lengths and sampled frames before it is pushed                                                                      |
+| `src/data/push_to_hub.py`                                                     | puts a dataset on the Hugging Face Hub                                                                                                                      |
+| `src/mahjong_lab/tools/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
+| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                  | the Isaac Lab cluster on RunPod                                                                                                                             |
+| `cloud/vast/record_tray.sh`, `merge_datasets.py`, `dagger_tray.py`            | recording, checking, merging and DAgger on a vast.ai host                                                                                                   |
 
 ## Training
 
@@ -290,7 +290,6 @@ Files:
 | `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
 | `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |
 | `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them         |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`: grasps again a tile the jaws closed on turned                                                                           |
 | `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
 | `src/analysis/*_probe.py`                                                            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |
 | `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                                                              |

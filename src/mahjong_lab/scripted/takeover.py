@@ -1,5 +1,5 @@
 """The tray policy taking an episode over from a learned one, wherever that
-left the arm (mahjong_lab.scripted.dagger): first up, the fingers leaning as they
+left the arm (mahjong_lab.scripted.intervention): first up, the fingers leaning as they
 do, until the grasp point, or the held tile, is as high as a hover,
 then the tray policy's own pick, or place, planned from there. The plans
 of TrayPolicy are left as they are; this only adds the rise and acts for

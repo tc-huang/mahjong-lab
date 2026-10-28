@@ -152,7 +152,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 - **Ending**: `outputs/eval/NAME` is copied home with retries, and the
   instance destroyed only once the file counts match; the watchdog destroys
   it after `MAX_HOURS` (3 by default) whatever happens.
-- **Options**: `SERVE_ARGS` go to `serve.py` (e.g. `--regrasp`);
+- **Options**: `SERVE_ARGS` go to `serve.py` (e.g. `--action-ema 0.5`);
   `EARLY_STOP="28 2"` stops once 28 episodes have ended with at most 2
   successes; `ATTACH=1` watches a run already going.
 - **Time and cost**: 15 to 25 minutes from renting to the first episode

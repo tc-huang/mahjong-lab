@@ -4,8 +4,8 @@ checkpoint is downloaded into the repository's outputs/hub, its page cache
 dropped as it loads (Ray's memory monitor counts it), and serve.py
 evaluates it with lerobot-eval, a trace every 60 steps.
 Usage: eval_tray.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
-[SERVE_ARG ...], the last passed on to serve.py (e.g. --regrasp, or
---task rack for a rack model, as it comes after --task tray)."""
+[SERVE_ARG ...], the last passed on to serve.py (e.g. --target-radius 0.25,
+or --task rack for a rack model, as it comes after --task tray)."""
 
 import json
 import os

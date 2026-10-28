@@ -21,7 +21,7 @@ PURE = [
     "mahjong_lab.remote.protocol",
     "mahjong_lab.remote.server",
     "mahjong_lab.scripted",
-    "mahjong_lab.scripted.dagger",
+    "mahjong_lab.scripted.intervention",
     "mahjong_lab.scripted.perturbation",
     "mahjong_lab.scripted.planning",
     "mahjong_lab.scripted.trajectory",

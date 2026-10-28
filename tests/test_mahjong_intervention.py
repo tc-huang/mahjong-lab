@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("lerobot")
 
 from data.isaaclab_to_lerobot import convert, frame_steps, labels, task_of
-from mahjong_lab.scripted.dagger import (
+from mahjong_lab.scripted.intervention import (
     STALL_STEPS,
     TURNED_ABOVE_M,
     TURNED_ACROSS_M,
