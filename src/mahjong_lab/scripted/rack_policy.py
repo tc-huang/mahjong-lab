@@ -16,8 +16,8 @@ Two segments, each planned from the env's state as the one before ends:
    it is down. The fixed jaw comes down FIXED_JAW_GAP in front of the face:
    nearer, it caught the tile's top edge on v0; farther, the closing moving
    jaw tipped the standing tile over toward the arm first. Down from
-   PICK_HOVER straight above the grasp, the jaws close, and the tile rises
-   PICK_HOVER.
+   PICK_HOVER straight above the grasp, the jaws close slowly (CLOSE_S),
+   and the tile rises PICK_HOVER.
 2. Into the rack: from where the tile actually sits in the hand, turned
    about the vertical so its face points along the scene's +x, toward
    front_cam: carried to PLACE_HOVER over the slot against the stop, set
@@ -71,7 +71,6 @@ from mahjong_lab.scripted.kinematics import ArmKinematics, top_down
 from mahjong_lab.scripted.moves import (
     APPROACH_SPEED,
     APPROACH_SPEED_RANGE,
-    CLOSE_S,
     GRIP_S,
     LIFTED_S,
     PICK_DETOUR_P,
@@ -98,6 +97,12 @@ GRIP_DEPTH = 0.007
 """v0's: how far below the tile's top the jaws' pads hold it; the
 fingertips reach as far again below, 15 mm above the rack's floor once the
 tile is down, over its 12 mm back wall and 5 mm lip."""
+CLOSE_S = 0.8
+"""How long the jaws take to close on the standing tile: twice the tray
+policy's (scripted.moves). Closing at the tray's pace, the moving jaw
+struck the tile hard enough to lift and roll it in the hand about the
+jaws' axis; let go in the rack rolled, it rights itself away from the
+stop."""
 FIXED_JAW_GAP = 0.001
 """v0's: how far in front of the standing tile's face the fixed jaw comes
 down."""
