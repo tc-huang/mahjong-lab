@@ -1,6 +1,7 @@
 """What the scripted policies share as they plan: how finely a line is
 solved, how fast their moves go, how far a joint may turn between
-neighboring points of a line solved in one batch, how often a push is drawn, and each episode's own random stream."""
+neighboring points of a line solved in one batch, how often a push is
+drawn, and each episode's own random stream."""
 
 import math
 

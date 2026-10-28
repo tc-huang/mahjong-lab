@@ -61,9 +61,9 @@ def tilted(
     the jaws close, projecting onto +-across, (n, 3) horizontal. Of the two
     signs, the one turning the gripper's +y, its wrist camera's side, up, or
     outward when straight down; the other where flip, (n,) or one for all.
-    A five-joint arm leans its fingers only in
-    its own vertical plane, so a tilted gripper's x is horizontal only along
-    that plane's normal; off it, the x leaves the horizontal."""
+    A five-joint arm leans its fingers only in its own vertical plane, so a
+    tilted gripper's x is horizontal only along that plane's normal; off it,
+    the x leaves the horizontal."""
     azimuth = np.asarray(azimuth, dtype=float).reshape(-1)
     tilt = np.asarray(tilt, dtype=float).reshape(-1)
     out = np.stack([np.cos(azimuth), np.sin(azimuth), np.zeros_like(azimuth)], -1)
@@ -207,12 +207,13 @@ class ArmKinematics:
         tries: int = 4,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Joint positions putting point, (3,) in the gripper's frame, at each
-        target, (n, 3), n at most batch, the gripper turned as tilted() turns it for each tilt,
-        (n,), across, (n, 3), and flip, in the arm's own plane; the rotations used,
-        (n, 4); and which hold, by check_pose. The plane is not the target's
-        azimuth from the pan axis, as the point sits off wrist_roll's axis: a
-        problem not yet solved takes its plane from a solve that weighs the
-        turn lightly, and tries again; a solved one keeps its plane."""
+        target, (n, 3), n at most batch, the gripper turned as tilted() turns
+        it for each tilt, (n,), across, (n, 3), and flip, in the arm's own
+        plane; the rotations used, (n, 4); and which hold, by check_pose. The
+        plane is not the target's azimuth from the pan axis, as the point sits
+        off wrist_roll's axis: a problem not yet solved takes its plane from a
+        solve that weighs the turn lightly, and tries again; a solved one keeps
+        its plane."""
         pan = self.pan
         azimuth = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
         q = starts.astype(np.float32).copy()

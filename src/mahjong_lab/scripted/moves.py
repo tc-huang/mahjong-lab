@@ -1,10 +1,10 @@
 """What the pick-and-place policies, the tray's, the stand's and the
 rack's, plan with alike: Moves, the joint-space samples a plan is made of,
-held, joined and blended; how finely a straight move's line is laid out and
-how fast it goes near the tiles; how long the jaws take to close on a tile
-and hold it before the lift; and the detours off a hover, drawn as the
-tray policy's pushes are (scripted.perturbation). Points are in the arm's
-frame."""
+held, joined and blended; how fast a straight move goes near the tiles,
+along a line planning.LINE_STEP lays out; how long the jaws take to close
+on a tile and hold it before the lift; and the detours off a hover, drawn
+as the tray policy's pushes are (scripted.perturbation). Points are in the
+arm's frame."""
 
 import math
 from collections.abc import Sequence
