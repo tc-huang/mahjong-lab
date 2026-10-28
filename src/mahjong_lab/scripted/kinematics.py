@@ -206,41 +206,19 @@ class ArmKinematics:
         flip: np.ndarray | bool = False,
         tries: int = 4,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Joint positions putting point, (3,) in the gripper's frame, at each
-        target, (n, 3), n at most batch, the gripper turned as tilted() turns
-        it for each tilt, (n,), across, (n, 3), and flip, in the arm's own
-        plane; the rotations used, (n, 4); and which hold, by check_pose. The
-        plane is not the target's azimuth from the pan axis, as the point sits
-        off wrist_roll's axis: a problem not yet solved takes its plane from a
-        solve that weighs the turn lightly, and tries again; a solved one keeps
-        its plane."""
+        """As solve_turned, the gripper turned as tilted() turns it for each
+        tilt, (n,), across, (n, 3), and flip, in the arm's own plane. A
+        problem straight down keeps the target's azimuth from the pan axis,
+        which only picks its sign."""
         pan = self.pan
-        azimuth = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
-        q = starts.astype(np.float32).copy()
+        first = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
+        leaning = tilt > 1e-9
         flip = np.broadcast_to(np.asarray(flip, dtype=bool), (len(targets),))
-        rotations = tilted(azimuth, tilt, across, flip)
-        ok = np.zeros(len(targets), dtype=bool)
-        for attempt in range(tries):
-            left = np.flatnonzero(~ok)
-            if not len(left):
-                break
-            rotations[left] = tilted(
-                azimuth[left], tilt[left], across[left], flip[left]
-            )
-            solved = self.solve_pose(point, targets[left], rotations[left], q[left])
-            good = self.check_pose(point, targets[left], rotations[left], solved)
-            ok[left[good]] = True
-            q[left[good]] = solved[good]
-            redo = left[~good]
-            if not len(redo) or attempt == tries - 1:
-                break
-            soft = self._solve(point, targets[redo], rotations[redo], q[redo], 0.05)
-            _, rotation = self.gripper_pose(soft)
-            z = rotation.apply([0.0, 0.0, 1.0])
-            leaning = tilt[redo] > 1e-9
-            azimuth[redo[leaning]] = np.arctan2(-z[leaning, 1], -z[leaning, 0])
-            q[redo] = soft
-        return q, rotations, ok
+
+        def turned(azimuth: np.ndarray) -> np.ndarray:
+            return tilted(np.where(leaning, azimuth, first), tilt, across, flip)
+
+        return self.solve_turned(point, targets, turned, starts, tries)
 
     def solve_turned(
         self,
@@ -250,12 +228,14 @@ class ArmKinematics:
         starts: np.ndarray,
         tries: int = 4,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """As solve_tilted, the gripper's rotation, (n, 4), given by
-        turned(azimuth), azimuth (n,) [rad] the arm's own plane: point, (3,)
-        in the gripper's frame, at each target, (n, 3), n at most batch.
-        Returns the joint positions, the rotations used and which hold, by
-        check_pose. A problem not yet solved takes its plane from a solve
-        that weighs the turn lightly, and tries again."""
+        """Joint positions putting point, (3,) in the gripper's frame, at each
+        target, (n, 3), n at most batch, the gripper turned to
+        turned(azimuth), (n, 4), azimuth (n,) [rad] the arm's own plane; the
+        rotations used, (n, 4); and which hold, by check_pose. The plane is
+        not the target's azimuth from the pan axis, as the point sits off
+        wrist_roll's axis: a problem not yet solved takes its plane from a
+        solve that weighs the turn lightly, and tries again; a solved one
+        keeps its plane."""
         pan = self.pan
         azimuth = np.arctan2(targets[:, 1] - pan[1], targets[:, 0] - pan[0])
         q = starts.astype(np.float32).copy()
