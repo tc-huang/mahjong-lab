@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 from isaaclab_newton.physics import NewtonCfg
+from isaaclab_ov.physics import OvPhysxCfg
 
 from mahjong_lab.assets import SO101_JOINTS
 
@@ -18,9 +19,10 @@ if TYPE_CHECKING:
 
 
 def coulomb(env: ManagerBasedRLEnv) -> bool:
-    """Whether the engine has the servo's Coulomb friction: Newton reads it
-    from the arm's USD, PhysX does not."""
-    return isinstance(env.cfg.sim.physics, NewtonCfg)
+    """Whether the engine has the servo's Coulomb friction: Newton and, as
+    assets.so101.ServoDampingCfg takes it, OvPhysX read it from the arm's
+    USD; Isaac Sim's PhysX does not."""
+    return isinstance(env.cfg.sim.physics, (NewtonCfg, OvPhysxCfg))
 
 
 def joint_positions(env: ManagerBasedRLEnv, env_ids: list[int]) -> np.ndarray:

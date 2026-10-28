@@ -138,20 +138,20 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'
 ```
 
-需要 Isaac Lab 的測試預設用 Newton MuJoCo-Warp 和 CPU。在裝了 Isaac Sim、有 GPU 的環境換成 PhysX：`pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`；Kit 由 Isaac Lab 的 `launch_simulation` 視需要啟動，整個測試行程只啟動一次。
+需要 Isaac Lab 的測試預設用 Newton MuJoCo-Warp 和 CPU。在裝了 Isaac Sim、有 GPU 的環境換成 PhysX：`pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`；Kit 由 Isaac Lab 的 `launch_simulation` 視需要啟動，整個測試行程只啟動一次。`--physics ovphysx` 是不需要 Kit 的 PhysX，相機改用 OVRTX；要裝 Isaac Lab 的 `ov` extra，而且不能和 Kit 在同一個行程。
 
 ## 範圍
 
-| 項目                 | 決定                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task                 | Reach、放進托盤的[托盤 task](docs/tray_zh_hant.md)、[立牌 task](docs/stand_zh_hant.md)、立起來再放進牌架的[牌架 task](docs/rack_zh_hant.md) |
-| 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`）或 Newton MuJoCo-Warp（`physics=newton_mjwarp`）                              |
-| Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                                        |
-| Isaac Lab            | 維持 `v3.0.0`（`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`）                                                                                 |
-| 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，Reach 每個 N 一個資料集，托盤、立牌與牌架 task 每個牌面組一個，見[錄製](docs/recording_zh_hant.md)          |
-| 評估                 | `tools/serve.py` 經 WebSocket 交給 lerobot-eval                                                                                             |
-| Domain randomization | 只有托盤 task 的場景移動（`tasks/tray/variation.py`）                                                                                       |
-| Reward               | 不做                                                                                                                                        |
+| 項目                 | 決定                                                                                                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task                 | Reach、放進托盤的[托盤 task](docs/tray_zh_hant.md)、[立牌 task](docs/stand_zh_hant.md)、立起來再放進牌架的[牌架 task](docs/rack_zh_hant.md)                                                                          |
+| 模擬器               | 只用 Isaac Lab，物理引擎可選 PhysX（`physics=isaacsim_physx`，預設）、Newton MuJoCo-Warp（`physics=newton_mjwarp`），或 OvPhysX（`physics=ovphysx`，不需要 Kit 的 PhysX，相機用 OVRTX；Isaac Lab 標為 experimental） |
+| Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                                                                                                                 |
+| Isaac Lab            | 維持 `v3.0.0`（`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`）                                                                                                                                                          |
+| 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，Reach 每個 N 一個資料集，托盤、立牌與牌架 task 每個牌面組一個，見[錄製](docs/recording_zh_hant.md)                                                                                   |
+| 評估                 | `tools/serve.py` 經 WebSocket 交給 lerobot-eval                                                                                                                                                                      |
+| Domain randomization | 只有托盤 task 的場景移動（`tasks/tray/variation.py`）                                                                                                                                                                |
+| Reward               | 不做                                                                                                                                                                                                                 |
 
 ## 文件
 

@@ -1,11 +1,12 @@
-"""Run the mahjong tasks outside Isaac Lab's CLI, on either physics engine.
+"""Run the mahjong tasks outside Isaac Lab's CLI, on any physics engine.
 
 The engine is a preset of scene_cfg.PhysicsCfg, picked with Isaac Lab's
 resolve_presets as the CLI's physics= does, so the presets keep their own
 settings. Isaac Lab's launch_simulation then starts Isaac Sim's Kit when the
-engine needs it and does nothing for Newton. Kit starts once per process, so
-one session holds every environment made in it, and starts before
-anything imports pxr, which Kit's USD extensions cannot load after:
+engine needs it, OVRTX for OvPhysX's cameras, and nothing for Newton. Kit
+starts once per process, so one session holds every environment made in
+it, and starts before anything imports pxr, which Kit's USD extensions
+cannot load after:
 
     with session("isaacsim_physx", "cuda:0"):
         env = make_reach_env(5, num_envs=2, physics="isaacsim_physx", device="cuda:0")
@@ -29,10 +30,15 @@ from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-RENDERER = {"newton_mjwarp": "newton_renderer", "isaacsim_physx": "isaacsim_rtx"}
+RENDERER = {
+    "newton_mjwarp": "newton_renderer",
+    "isaacsim_physx": "isaacsim_rtx",
+    "ovphysx": "ovrtx",
+}
 """The cameras' renderer per engine. Under PhysX, Newton's renderer left
 gripper_cam where it started: the links' poses only reach a camera prim
-riding them through Kit's own cameras."""
+riding them through Kit's own cameras. OvPhysX cannot share a process with
+Kit, so its cameras take OVRTX, the RTX renderer without Kit."""
 PHYSICS = tuple(RENDERER)
 
 
@@ -104,9 +110,10 @@ def task_cfg(
 def session(
     physics: str, device: str, cameras: bool = True, viz: str | None = None
 ) -> Generator[None]:
-    """Starts what physics needs, Kit for PhysX, for any mahjong task, from
-    the reach task's config. viz names Isaac Lab visualizers to watch it in,
-    as its CLI's --viz does, e.g. "viser"."""
+    """Starts what physics needs, Kit for isaacsim_physx and OVRTX for
+    ovphysx's cameras, for any mahjong task, from the reach task's config.
+    viz names Isaac Lab visualizers to watch it in, as its CLI's --viz
+    does, e.g. "viser"; OvPhysX takes any but kit."""
     cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
     launcher = {"headless": True, "device": device}
     if viz:

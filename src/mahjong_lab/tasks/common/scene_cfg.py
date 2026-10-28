@@ -18,6 +18,7 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils import configclass
 from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg
+from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_tasks.utils import PresetCfg
 from isaaclab_tasks.utils.presets import MultiBackendRendererCfg
@@ -36,9 +37,13 @@ each other, so this only spaces them out to look at."""
 
 @configclass
 class PhysicsCfg(PresetCfg):
-    """physics=isaacsim_physx, the default, or physics=newton_mjwarp."""
+    """physics=isaacsim_physx, the default, physics=newton_mjwarp, or
+    physics=ovphysx, PhysX without Kit."""
 
     isaacsim_physx = PhysxCfg()
+    # The solver takes PhysX's USD defaults on the PhysicsScene, which no
+    # USD here authors; the GPU buffers are PhysxCfg's defaults.
+    ovphysx = OvPhysxCfg()
     newton_mjwarp = NewtonCfg(
         # cone, impratio and integrator: the arm's upstream model's own.
         # njmax and nconmax: the peaks of a MAX_TILES episode, about 402
