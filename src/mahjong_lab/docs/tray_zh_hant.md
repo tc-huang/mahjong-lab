@@ -131,7 +131,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 - **接手的規劃**（`scripted/takeover.py`，`TrayPolicy` 的子類別）：先往上抬，夾取點（放牌時是手中牌的中心）升到懸停點的高度；維持當下手指的傾斜角與夾爪的方向直直往上（`push_path`），做不到時（例如手指往內傾，`push_path` 的傾斜只往外）改解正上方最近的 IK 姿勢，以關節空間的短距離移動上去。抬起之後就是 `TrayPolicy.reset`（夾取）或 `TrayPolicy.place`（放牌）從那個姿勢的規劃，逐步和原本的規劃相同（`test_mahjong_tray_takeover.py` 比對）。抬升的 IK 用自己固定的亂數流，回合的亂數流照原樣交給 `reset`。
 - **舊行為不變**：`TrayPolicy`、`serve.py`、`record.py` 都沒有改；DAgger 是新的子類別和新的工具。同樣 seed 的 plain 與 detour 規劃，改動前後的指紋相同（`outputs/plan_fingerprint.py`，未進版控）。
-- **錄下的內容**：每回合從接手那步到結束，每步的觀測（關節角度、兩台相機）和送出的伺服機目標，格式和 `recording.py` 相同，`env_args` 另記 `dagger`（policy、評估參數、seed）；每個 demo 記 `takeover_rule`、`takeover_step`、`episode`。每 25 回合一個 HDF5 檔，有 `--root` 時邊錄邊用 `data.isaaclab_to_lerobot` 轉成 LeRobot 資料集，`--skip-frames 0`（從回合中間開始，沒有 reset 的殘影）。每個接手的回合在 `dagger.jsonl` 記規則、接手的步數和結果，結束時 `dagger_summary.json` 統計各規則接手、規劃失敗與成功的次數和規劃時間。
+- **錄下的內容**：每回合從接手那步到結束，每步的觀測（關節角度、兩台相機）和送出的伺服機目標，格式和 `recorder.py` 相同，`env_args` 另記 `dagger`（policy、評估參數、seed）；每個 demo 記 `takeover_rule`、`takeover_step`、`episode`。每 25 回合一個 HDF5 檔，有 `--root` 時邊錄邊用 `data.isaaclab_to_lerobot` 轉成 LeRobot 資料集，`--skip-frames 0`（從回合中間開始，沒有 reset 的殘影）。每個接手的回合在 `dagger.jsonl` 記規則、接手的步數和結果，結束時 `dagger_summary.json` 統計各規則接手、規劃失敗與成功的次數和規劃時間。
 - **seed**：`--seed` 要和錄製（200 起）、評估（1,000,000）分開，例如 2,000,000。
 - **驗證**：本機 Docker（Newton，CPU），`test_mahjong_intervention.py`（uv 環境，規則、寫檔與轉檔）、`test_mahjong_tray_takeover.py`、`test_mahjong_tray_dagger.py` 全過。整合測試裡讓 scripted 夾取去夾一張錯的牌代替 learner：第 67 步、夾取點在錯牌上方約 30 mm 時接手，抬到 40 mm 後改夾目標，夾取點離牌中心 0.1 mm、抬起 47 mm，規劃 2 s。PhysX 上，第一輪在 GPU 上被接手的 288 回合有 287 回合放好成功（[DAgger 第一輪](../../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md#dagger-第一輪6284)）。
 

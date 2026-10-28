@@ -149,19 +149,19 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
 | Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke                                                                                                                                                                                                           |
 | Shared seeds        | every N uses the same seeds, so a seed's target tile and two heights do not change with N; each N is its own dataset, so this does no harm, and merging them would need other seeds                                                                                                                                                                                                                                                                                     |
 
-What each episode holds in the HDF5 (`recording.py`):
+What each episode holds in the HDF5 (`recorder.py`):
 
-| Field                              | Per step or episode | Contents                                                                                                                                                  |
-| ---------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `obs/joint_pos`                    | step                | the six joint angles when the action was sent, in `SO101_JOINTS` order                                                                                    |
-| `obs/front_cam`, `obs/gripper_cam` | step                | RGB, uint8                                                                                                                                                |
-| `actions`                          | step                | the servo targets sent, with the feedforward compensation, as the real arm would get them; including perturbations when perturbed                         |
-| `intended_actions`                 | step                | the demonstration's original targets, which are the training labels; the same as `actions` without perturbations                                          |
-| `states`, `initial_state`          | step, episode       | Isaac Lab's scene state                                                                                                                                   |
-| `target`                           | episode             | the target face's index in `faces()`, which also indexes `env_args["instructions"]`                                                                       |
-| `episode`                          | episode             | `(seed, env, episode)`, the layout's random stream                                                                                                        |
-| `plan/...`                         | episode             | what the policy drew: Reach's two heights, the tray task's grasp tilt, detour, grasp, hover, speed and scene moves; `recording.py`'s docstring lists them |
-| attr `success`                     | episode             | from the task's `success` termination                                                                                                                     |
+| Field                              | Per step or episode | Contents                                                                                                                                                 |
+| ---------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `obs/joint_pos`                    | step                | the six joint angles when the action was sent, in `SO101_JOINTS` order                                                                                   |
+| `obs/front_cam`, `obs/gripper_cam` | step                | RGB, uint8                                                                                                                                               |
+| `actions`                          | step                | the servo targets sent, with the feedforward compensation, as the real arm would get them; including perturbations when perturbed                        |
+| `intended_actions`                 | step                | the demonstration's original targets, which are the training labels; the same as `actions` without perturbations                                         |
+| `states`, `initial_state`          | step, episode       | Isaac Lab's scene state                                                                                                                                  |
+| `target`                           | episode             | the target face's index in `faces()`, which also indexes `env_args["instructions"]`                                                                      |
+| `episode`                          | episode             | `(seed, env, episode)`, the layout's random stream                                                                                                       |
+| `plan/...`                         | episode             | what the policy drew: Reach's two heights, the tray task's grasp tilt, detour, grasp, hover, speed and scene moves; `recorder.py`'s docstring lists them |
+| attr `success`                     | episode             | from the task's `success` termination                                                                                                                    |
 
 The file's `env_args` record `sim_args`, `fps`, `joint_names`, `joint_range`
 (for converting the gripper to LeRobot's 0 to 100), `cameras`,

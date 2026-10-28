@@ -54,7 +54,7 @@ def recorded(physics, device, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.recorder import recorder_cfg
     from mahjong_lab.scripted.bridge import episodes_ended
     from mahjong_lab.scripted.grasp import grasp
     from mahjong_lab.scripted.kinematics import ArmKinematics

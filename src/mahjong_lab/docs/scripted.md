@@ -24,7 +24,7 @@ episodes are planned is in that task's document:
 Four rules keep the layers apart:
 
 - Policies and the tools import nothing of Isaac Lab, torch, the experts
-  or `recording.py`, so they can be tested and read without a simulator
+  or `recorder.py`, so they can be tested and read without a simulator
   running.
 - A policy imports another task's policy only to extend it:
   `takeover.py` extends the tray policy, `rack_policy.py` the stand
@@ -32,7 +32,7 @@ Four rules keep the layers apart:
 - The experts depend on the policies, never the reverse, and what a task
   records of a plan (its `plan_fields`) lives in its bridge.
 - The tools in `tools/` drive a task through the `Expert` interface;
-  `recording.py` imports nothing from `scripted/`.
+  `recorder.py` imports nothing from `scripted/`.
 
 One module works around a learned policy rather than on its own:
 `intervention.py` says when the tray policy takes an episode over and writes

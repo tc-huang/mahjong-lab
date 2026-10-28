@@ -15,10 +15,10 @@
 
 四條規則讓各層分開：
 
-- Policy 和工具不 import Isaac Lab、torch、expert 或 `recording.py`，所以不必跑模擬器也能測試和閱讀。
+- Policy 和工具不 import Isaac Lab、torch、expert 或 `recorder.py`，所以不必跑模擬器也能測試和閱讀。
 - Policy 只有在延伸另一個任務的 policy 時才 import 它：`takeover.py` 延伸托盤的 policy，`rack_policy.py` 延伸立牌的 policy。
 - Expert 依賴 policy，反過來不行；任務要從規劃錄下什麼（它的 `plan_fields`）放在它的 bridge 裡。
-- `tools/` 裡的工具透過 `Expert` 介面驅動任務；`recording.py` 不從 `scripted/` import 任何東西。
+- `tools/` 裡的工具透過 `Expert` 介面驅動任務；`recorder.py` 不從 `scripted/` import 任何東西。
 
 有一個模組是配合訓練出來的 policy 用的，不單獨使用：`intervention.py` 決定托盤的 policy 何時接手一個回合，並寫下它做了什麼，給 `tools/dagger.py` 的模擬 DAgger 用（[托盤的 DAgger](tray_zh_hant.md#托盤的-dagger模擬)）。
 

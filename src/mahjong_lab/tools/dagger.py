@@ -340,7 +340,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=None, help="LeRobot dataset")
     args = parser.parse_args()
 
-    from mahjong_lab.recording import file_args
+    from mahjong_lab.recorder import file_args
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction

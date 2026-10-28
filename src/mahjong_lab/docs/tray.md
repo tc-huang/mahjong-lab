@@ -306,7 +306,7 @@ demonstrations never showed how to recover from a wrong move.
   (`outputs/plan_fingerprint.py`, not under version control).
 - **What is recorded**: for each episode, from the takeover step to the end,
   every step's observations (joint angles, both cameras) and the servo
-  targets sent, in `recording.py`'s format, with `env_args` also recording
+  targets sent, in `recorder.py`'s format, with `env_args` also recording
   `dagger` (the policy, evaluation arguments and seed); each demo records
   `takeover_rule`, `takeover_step` and `episode`. Every 25 episodes make an
   HDF5 file, and with `--root` they are converted to a LeRobot dataset as

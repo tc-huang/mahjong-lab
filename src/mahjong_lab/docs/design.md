@@ -54,7 +54,7 @@ src/mahjong_lab/
   lerobot_plugin/                      # uv environment: LeRobot's --env.type=mahjong, a RemoteVectorEnv on serve.py
     mahjong_env.py                     # MahjongEnv: checks the server's conventions before the rollout
   lerobot_sim.py                       # both environments: LeRobot's simulator conventions, the datasets' units, frozen ended episodes
-  recording.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
+  recorder.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
   remote/                              # a vector env over WebSocket, numpy and safetensors on the wire
     protocol.py                        # pure: the messages, spaces and versions both sides import
     server.py                          # EnvServer: serves a vector env, as tools/serve.py does the tasks

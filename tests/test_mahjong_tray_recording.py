@@ -18,7 +18,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_grasp, read_layout, read_reach
-from mahjong_lab.recording import describe_files, recorder_cfg
+from mahjong_lab.recorder import describe_files, recorder_cfg
 from mahjong_lab.runtime import task_cfg
 from mahjong_lab.scripted.grasp import TILTS
 from mahjong_lab.tasks.common.sampling import episode_rng

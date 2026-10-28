@@ -44,7 +44,7 @@ def decoy(env, layout, env_id: int):
 def served(physics, device, tmp_path_factory):
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.recording import file_args
+    from mahjong_lab.recorder import file_args
     from mahjong_lab.scripted.bridge import coulomb, joint_positions
     from mahjong_lab.scripted.intervention import DemoWriter
     from mahjong_lab.scripted.planning import policy_rng

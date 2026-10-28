@@ -23,7 +23,7 @@ seeded with it would, so every dataset draws from the same seeds: the same
 layouts, scene moves and plans whichever chunks came before. On Newton the
 chunk is the same bit for bit; on PhysX its motions differ slightly from a
 new env's, and RTX's images differ from run to run. A chunk is an HDF5 file,
-<out>/<dataset>/seed<S>.hdf5, laid out as recording.py says, its failed
+<out>/<dataset>/seed<S>.hdf5, laid out as recorder.py says, its failed
 episodes beside it in seed<S>_failed.hdf5. A new chunk keeps the env and
 changes only its recorders and seed: under one Kit session PhysX did not
 give a closed env's GPU memory back, and a second env of 40 tray envs ran
@@ -500,7 +500,7 @@ def describe_chunk_files(
     """Have env's files say how they were recorded: num_tiles, physics, the
     cameras' renderer and options among it, and the seed env's episodes
     draw from."""
-    from mahjong_lab.recording import describe_files
+    from mahjong_lab.recorder import describe_files
     from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
     from mahjong_lab.tasks.reach.instruction import instruction as reach_instruction
     from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
@@ -570,7 +570,7 @@ def recording_chunk(
     describe_chunk_files has it."""
     from isaaclab.managers import RecorderManager
 
-    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.recorder import recorder_cfg
     from mahjong_lab.tasks.common.mdp.events import episode_term
 
     env.cfg.seed = env.seed(seed)

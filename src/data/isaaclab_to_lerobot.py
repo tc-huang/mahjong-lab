@@ -1,5 +1,5 @@
 """Convert HDF5 files of Isaac Lab's recorders, those mahjong_lab.tools.record
-writes and mahjong_lab.recording lays out, into a LeRobot dataset with
+writes and mahjong_lab.recorder lays out, into a LeRobot dataset with
 lerobot_format's features and units.
 
 A file holds every control step; the dataset takes those at its env_args'

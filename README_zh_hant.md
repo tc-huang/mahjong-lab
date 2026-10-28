@@ -57,7 +57,7 @@ python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-de
 | `src/mahjong_lab/tasks/`                                                      | reach、托盤、立牌與牌架任務：擺牌、觀測、成功與失敗                                                                           |
 | `src/mahjong_lab/scripted/`                                                   | 示範這些任務的 scripted policy（`*_policy.py`）、把它們接上 env 的 expert（`*_bridge.py`），以及懸停擾動（`perturbation.py`） |
 | `src/mahjong_lab/tools/record.py`                                             | 把回合分批錄成 HDF5，並啟動轉換                                                                                               |
-| `src/mahjong_lab/recording.py`                                                | 一個回合的 HDF5 裡有什麼                                                                                                      |
+| `src/mahjong_lab/recorder.py`                                                 | 一個回合的 HDF5 裡有什麼                                                                                                      |
 | `src/data/isaaclab_to_lerobot.py`                                             | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                                         |
 | `src/data/check_dataset.py`                                                   | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                                                  |
 | `src/data/push_to_hub.py`                                                     | 把資料集上傳到 Hugging Face Hub                                                                                               |

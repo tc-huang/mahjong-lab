@@ -58,19 +58,19 @@ python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-de
 | 失敗回合 | 寫進旁邊的 `<name>_failed.hdf5` 供除錯，不轉換；沒有失敗時刪掉空檔。一個 chunk 失敗超過 10 % 就停止，驗收時 policy 全部成功，超過代表有東西壞了                                                                                                                                                                                                           |
 | 共用種子 | 每個 N 用同一組 seed，同一個 seed 的目標牌與兩個高度不隨 N 改變；各 N 是不同的資料集，所以不影響；要合併時再換 seed                                                                                                                                                                                                                                       |
 
-每個回合在 HDF5 裡的內容（`recording.py`）：
+每個回合在 HDF5 裡的內容（`recorder.py`）：
 
-| 欄位                               | 每步或每回合 | 內容                                                                                                                                  |
-| ---------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `obs/joint_pos`                    | 每步         | 送出 action 時的六個關節角度，`SO101_JOINTS` 的順序                                                                                   |
-| `obs/front_cam`、`obs/gripper_cam` | 每步         | RGB，uint8                                                                                                                            |
-| `actions`                          | 每步         | 送出的伺服目標，含前饋補償，和實機要送的一致；懸停擾動時含擾動                                                                        |
-| `intended_actions`                 | 每步         | 示範原本的目標，也就是訓練的標籤；沒有擾動時和 `actions` 相同                                                                         |
-| `states`、`initial_state`          | 每步、每回合 | Isaac Lab 的場景狀態                                                                                                                  |
-| `target`                           | 每回合       | 目標牌面在 `faces()` 的編號，也是 `env_args["instructions"]` 的索引                                                                   |
-| `episode`                          | 每回合       | `(seed, env, 回合)`，擺牌亂數流的編號                                                                                                 |
-| `plan/...`                         | 每回合       | policy 抽到的值：Reach 的兩個高度，托盤 task 的夾取傾斜、detour、夾取點、懸停、速度與場景移動；完整清單見 `recording.py` 的 docstring |
-| attr `success`                     | 每回合       | 取自 task 的 `success` termination                                                                                                    |
+| 欄位                               | 每步或每回合 | 內容                                                                                                                                 |
+| ---------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `obs/joint_pos`                    | 每步         | 送出 action 時的六個關節角度，`SO101_JOINTS` 的順序                                                                                  |
+| `obs/front_cam`、`obs/gripper_cam` | 每步         | RGB，uint8                                                                                                                           |
+| `actions`                          | 每步         | 送出的伺服目標，含前饋補償，和實機要送的一致；懸停擾動時含擾動                                                                       |
+| `intended_actions`                 | 每步         | 示範原本的目標，也就是訓練的標籤；沒有擾動時和 `actions` 相同                                                                        |
+| `states`、`initial_state`          | 每步、每回合 | Isaac Lab 的場景狀態                                                                                                                 |
+| `target`                           | 每回合       | 目標牌面在 `faces()` 的編號，也是 `env_args["instructions"]` 的索引                                                                  |
+| `episode`                          | 每回合       | `(seed, env, 回合)`，擺牌亂數流的編號                                                                                                |
+| `plan/...`                         | 每回合       | policy 抽到的值：Reach 的兩個高度，托盤 task 的夾取傾斜、detour、夾取點、懸停、速度與場景移動；完整清單見 `recorder.py` 的 docstring |
+| attr `success`                     | 每回合       | 取自 task 的 `success` termination                                                                                                   |
 
 檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`instructions`、`num_tiles`、`seed`、`physics`，以及 `start_offset_deg`、`perturb`；托盤 task 另記目標範圍、`detour`、`vary`、場景移動的範圍與 `start_still_steps`（`record.py` 的 `tray_file_args`）。
 

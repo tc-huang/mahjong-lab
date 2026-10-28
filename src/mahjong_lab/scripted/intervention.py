@@ -1,6 +1,6 @@
 """Simulated DAgger on the tray task: when the scripted policy takes an
 episode over from a learned one, and how the episodes it then completes are
-written, as mahjong_lab.recording lays a recorded episode out, so that
+written, as mahjong_lab.recorder lays a recorded episode out, so that
 src/data/isaaclab_to_lerobot.py converts them as it does a recording.
 
 The learned policy acts until one of four rules fires; from then on the
@@ -176,7 +176,7 @@ class Takeover:
 class DemoWriter:
     """Episodes into HDF5 files of up to per_file episodes each,
     <stem>_<n>.hdf5, laid out as Isaac Lab's recorders lay out
-    mahjong_lab.recording's: data/demo_<k> with obs/joint_pos, obs/<camera>,
+    mahjong_lab.recorder's: data/demo_<k> with obs/joint_pos, obs/<camera>,
     actions and target, its success attribute, and data's env_args."""
 
     def __init__(self, out_dir: Path, stem: str, env_args: dict, per_file: int):

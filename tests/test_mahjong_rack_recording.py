@@ -44,7 +44,7 @@ def recorded(physics, device, tmp_path_factory):
     went to the successful file."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    from mahjong_lab.recording import recorder_cfg
+    from mahjong_lab.recorder import recorder_cfg
     from mahjong_lab.scripted.bridge import episodes_ended
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"

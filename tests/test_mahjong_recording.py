@@ -14,7 +14,7 @@ import numpy as np
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.layout import read_layout, read_reach
-from mahjong_lab.recording import describe_files, recorder_cfg
+from mahjong_lab.recorder import describe_files, recorder_cfg
 from mahjong_lab.runtime import reach_cfg
 from mahjong_lab.scripted.bridge import episodes_ended
 from mahjong_lab.scripted.reach_bridge import ReachExpert
