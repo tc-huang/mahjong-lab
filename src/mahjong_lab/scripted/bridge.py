@@ -19,9 +19,9 @@ if TYPE_CHECKING:
 
 
 def coulomb(env: ManagerBasedRLEnv) -> bool:
-    """Whether the engine has the servo's Coulomb friction: Newton reads it
-    from the arm's USD, and OvPhysX from newton:friction as the joints'
-    friction efforts; Isaac Sim's PhysX does not."""
+    """Whether the engine has the servo's Coulomb friction: Newton and, as
+    assets.so101.ServoDampingCfg takes it, OvPhysX read it from the arm's
+    USD; Isaac Sim's PhysX does not."""
     return isinstance(env.cfg.sim.physics, (NewtonCfg, OvPhysxCfg))
 
 

@@ -38,9 +38,12 @@ each other, so this only spaces them out to look at."""
 @configclass
 class PhysicsCfg(PresetCfg):
     """physics=isaacsim_physx, the default, physics=newton_mjwarp, or
-    physics=ovphysx."""
+    physics=ovphysx, PhysX without Kit."""
 
     isaacsim_physx = PhysxCfg()
+    # The solver takes PhysX's USD defaults on the PhysicsScene, which no
+    # USD here authors; the GPU buffers are PhysxCfg's defaults.
+    ovphysx = OvPhysxCfg()
     newton_mjwarp = NewtonCfg(
         # cone, impratio and integrator: the arm's upstream model's own.
         # njmax and nconmax: the peaks of a MAX_TILES episode, about 402
@@ -56,10 +59,6 @@ class PhysicsCfg(PresetCfg):
             nconmax=500,
         ),
     )
-    # PhysX without Kit. Unlike isaacsim_physx it reads the arm's joint
-    # damping and Coulomb friction from the USD, as Newton does
-    # (so101.ServoDampingCfg, scripted.bridge.coulomb).
-    ovphysx = OvPhysxCfg()
     default = isaacsim_physx
 
 

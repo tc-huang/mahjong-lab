@@ -11,15 +11,16 @@ def pytest_addoption(parser):
     parser.addoption(
         "--physics",
         default="newton_mjwarp",
-        help="isaacsim_physx needs Isaac Sim; newton_mjwarp runs kit-less",
+        help="isaacsim_physx needs Isaac Sim; newton_mjwarp and ovphysx run kit-less",
     )
     parser.addoption("--device", default="cpu", help="e.g. cuda:0")
 
 
 def pytest_configure(config):
-    """Kit, for PhysX, starts before the tests are collected: its USD
-    extensions fail to load once anything, newton among them, has imported
-    pxr. It starts once, as it cannot start twice in a process."""
+    """Kit, for isaacsim_physx, starts before the tests are collected: its
+    USD extensions fail to load once anything, newton among them, has
+    imported pxr. It starts once, as it cannot start twice in a process.
+    ovphysx starts OVRTX here instead, for its cameras."""
     physics = config.getoption("--physics")
     if physics != "newton_mjwarp":
         from mahjong_lab.runtime import session

@@ -193,20 +193,21 @@ The tests that need Isaac Lab default to Newton MuJoCo-Warp on the CPU. With
 Isaac Sim and a GPU, switch to PhysX:
 `pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`.
 Isaac Lab's `launch_simulation` starts Kit as needed, once for the whole test
-process.
+process. `--physics ovphysx` runs PhysX without Kit, its cameras on OVRTX;
+it needs Isaac Lab's `ov` extra and cannot share a process with Kit.
 
 ## Scope
 
-| Item                 | Decision                                                                                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, the [stand task](docs/stand.md), and the [rack task](docs/rack.md) that stands a tile up and puts it in the rack |
-| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`), Newton MuJoCo-Warp (`physics=newton_mjwarp`) or OvPhysX, PhysX without Kit (`physics=ovphysx`), as the physics engine       |
-| Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                                                       |
-| Isaac Lab            | stays at `v3.0.0` (`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`)                                                                                                                     |
-| Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N for Reach and per face set for the tray, stand and rack tasks, see [Recording](docs/recording.md)                         |
-| Evaluation           | `tools/serve.py` to lerobot-eval over WebSocket                                                                                                                                    |
-| Domain randomization | the tray task's scene moves only (`tasks/tray/variation.py`)                                                                                                                       |
-| Reward               | none                                                                                                                                                                               |
+| Item                 | Decision                                                                                                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, the [stand task](docs/stand.md), and the [rack task](docs/rack.md) that stands a tile up and puts it in the rack                                                                     |
+| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`, the default), Newton MuJoCo-Warp (`physics=newton_mjwarp`), or OvPhysX, PhysX without Kit, with OVRTX for the cameras (`physics=ovphysx`; Isaac Lab marks it experimental) as the physics engine |
+| Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                                                                                                                           |
+| Isaac Lab            | stays at `v3.0.0` (`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`)                                                                                                                                                                                         |
+| Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N for Reach and per face set for the tray, stand and rack tasks, see [Recording](docs/recording.md)                                                                                             |
+| Evaluation           | `tools/serve.py` to lerobot-eval over WebSocket                                                                                                                                                                                                        |
+| Domain randomization | the tray task's scene moves only (`tasks/tray/variation.py`)                                                                                                                                                                                           |
+| Reward               | none                                                                                                                                                                                                                                                   |
 
 ## Documents
 

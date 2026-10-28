@@ -36,8 +36,9 @@ def test_each_engine_resolves_to_its_physics(physics):
     assert type(cfg.physics) is ENGINES[physics]
 
 
-def test_ovphysx_renders_with_newtons_renderer():
-    assert RENDERER["ovphysx"] == "newton_renderer"
+def test_ovphysx_renders_with_ovrtx():
+    # OvPhysX cannot share a process with Kit, so not isaacsim_rtx.
+    assert RENDERER["ovphysx"] == "ovrtx"
 
 
 @pytest.mark.parametrize(
