@@ -25,7 +25,8 @@ def test_its_drives_cover_every_joint_once():
 
 
 @pytest.mark.parametrize(
-    ("physics", "drives_damp"), [("isaacsim_physx", True), ("newton_mjwarp", False)]
+    ("physics", "drives_damp"),
+    [("isaacsim_physx", True), ("newton_mjwarp", False), ("ovphysx", False)],
 )
 def test_its_drives_take_the_servo_model_from_the_layout(physics, drives_damp):
     servo = read_layout().arm_servo

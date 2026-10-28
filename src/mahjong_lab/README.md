@@ -200,7 +200,7 @@ process.
 | Item                 | Decision                                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tasks                | Reach, the [tray task](docs/tray.md) that seats a tile in a tray, the [stand task](docs/stand.md), and the [rack task](docs/rack.md) that stands a tile up and puts it in the rack |
-| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`) or Newton MuJoCo-Warp (`physics=newton_mjwarp`) as the physics engine                                                        |
+| Simulator            | Isaac Lab only, with PhysX (`physics=isaacsim_physx`), Newton MuJoCo-Warp (`physics=newton_mjwarp`) or OvPhysX, PhysX without Kit (`physics=ovphysx`), as the physics engine       |
 | Native Newton        | no longer maintained; the local CPU uses Isaac Lab's `newton_mjwarp` instead                                                                                                       |
 | Isaac Lab            | stays at `v3.0.0` (`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`)                                                                                                                     |
 | Recording            | Isaac Lab's HDF5 converted to LeRobot, one dataset per N for Reach and per face set for the tray, stand and rack tasks, see [Recording](docs/recording.md)                         |

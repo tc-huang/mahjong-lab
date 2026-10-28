@@ -4,8 +4,8 @@ driven by PD drives that stand in for its servos.
 The drives take the servo model the arm's USD carries (see layout.Servo):
 its kp as stiffness, its armature, and its force range, the gripper's cut
 to LeRobot's fraction; its joint damping (viscous friction and back-EMF)
-once on either engine, as ServoDampingCfg has it. Its Coulomb friction has
-no match on PhysX, which does not read it from the USD; nor do the
+once on every engine, as ServoDampingCfg has it. Its Coulomb friction has
+no match on isaacsim_physx, which does not read it from the USD; nor do the
 firmware's rate limit and command delay.
 """
 
@@ -27,11 +27,14 @@ SERVO = read_layout().arm_servo
 class ServoDampingCfg(PresetCfg):
     """The drives' damping per engine, so the joints have the servo's damping
     once. Newton reads it from the arm's USD as the joints' own, where the
-    USD puts it as bam.to_mujoco does, so its drives add none; PhysX does
-    not read it, so its drives carry it, the same with no target velocity."""
+    USD puts it as bam.to_mujoco does, so its drives add none; so does
+    OvPhysX, whose ovruntime seeds the joints' viscous friction from
+    newton:damping. Isaac Sim's PhysX does not read it, so its drives carry
+    it, the same with no target velocity."""
 
     isaacsim_physx = SERVO.damping
     newton_mjwarp = 0.0
+    ovphysx = 0.0
     default = isaacsim_physx
 
 

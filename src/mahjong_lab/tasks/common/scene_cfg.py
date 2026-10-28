@@ -18,6 +18,7 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils import configclass
 from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg
+from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_tasks.utils import PresetCfg
 from isaaclab_tasks.utils.presets import MultiBackendRendererCfg
@@ -36,7 +37,8 @@ each other, so this only spaces them out to look at."""
 
 @configclass
 class PhysicsCfg(PresetCfg):
-    """physics=isaacsim_physx, the default, or physics=newton_mjwarp."""
+    """physics=isaacsim_physx, the default, physics=newton_mjwarp, or
+    physics=ovphysx."""
 
     isaacsim_physx = PhysxCfg()
     newton_mjwarp = NewtonCfg(
@@ -54,6 +56,10 @@ class PhysicsCfg(PresetCfg):
             nconmax=500,
         ),
     )
+    # PhysX without Kit. Unlike isaacsim_physx it reads the arm's joint
+    # damping and Coulomb friction from the USD, as Newton does
+    # (so101.ServoDampingCfg, scripted.bridge.coulomb).
+    ovphysx = OvPhysxCfg()
     default = isaacsim_physx
 
 
