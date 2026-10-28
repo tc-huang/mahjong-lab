@@ -42,6 +42,11 @@ Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
 seed, rather than recorded again, so no episode is recorded twice.
 
+--renderer mirabilis renders the cameras with mirabilis instead of the
+engine's renderer, in --mirabilis-quality's tier, as serve.py's does: on a
+Mac, from mirabilis' environment, --physics newton_mjwarp only. The files'
+env_args record the renderer.
+
 Prints how long building the env took, then, per chunk, where its wall
 time went: planning, stepping (simulating, rendering and exporting), and
 waiting for the previous chunk's conversion. Fails if the dataset falls
@@ -68,7 +73,14 @@ from typing import TYPE_CHECKING, Any, Self
 import torch
 
 from mahjong_lab.layout import read_grasp, read_layout
-from mahjong_lab.runtime import PHYSICS, reach_cfg, session, task_cfg
+from mahjong_lab.runtime import (
+    MIRABILIS_QUALITIES,
+    PHYSICS,
+    RENDERER,
+    reach_cfg,
+    session,
+    task_cfg,
+)
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
 from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
@@ -162,6 +174,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
     run.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
     run.add_argument("--device", default="cpu")
+    run.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
+    run.add_argument(
+        "--mirabilis-quality", choices=MIRABILIS_QUALITIES, default="newton"
+    )
 
     policy = parser.add_argument_group("the scripted policy")
     policy.add_argument(
@@ -250,6 +266,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--perturb and --detour are either-or")
     if args.perturb and args.vary:
         parser.error("--perturb and --vary are either-or")
+    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
+        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
     return args
 
 
@@ -318,9 +336,10 @@ def failed_path(path: Path) -> Path:
 
 @dataclass(frozen=True)
 class RecordOptions:
-    """What the task and the scripted policy do, as the flags of the same
-    names say; start_still_steps is --skip-frames with --start-still, else
-    0."""
+    """What the task, the scripted policy and the cameras do, as the flags
+    of the same names say; start_still_steps is --skip-frames with
+    --start-still, else 0, and mirabilis --mirabilis-quality with
+    --renderer mirabilis, else None."""
 
     task: str = "reach"
     faces: str | None = None
@@ -331,6 +350,7 @@ class RecordOptions:
     vary: bool = False
     start_still_steps: int = 0
     variation: TrayVariation = STILL
+    mirabilis: str | None = None
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> RecordOptions:
@@ -344,6 +364,9 @@ class RecordOptions:
             vary=args.vary,
             start_still_steps=args.skip_frames if args.start_still else 0,
             variation=variation(args),
+            mirabilis=(
+                args.mirabilis_quality if args.renderer == "mirabilis" else None
+            ),
         )
 
 
@@ -392,6 +415,7 @@ def create_env_cfg(
             start_offset_deg=options.start_offset_deg,
             grasp_spread_m=VARY_SPREAD_M if options.vary else 0.0,
             variation=options.variation,
+            mirabilis=options.mirabilis,
         )
         cfg.target_radius_m = options.target_radius
         return cfg
@@ -403,7 +427,16 @@ def create_env_cfg(
         seed=seed,
         faces=options.faces,
         start_offset_deg=options.start_offset_deg,
+        mirabilis=options.mirabilis,
     )
+
+
+def renderer_name(physics: str, options: RecordOptions) -> str:
+    """The cameras' renderer as the files record it: the engine's preset,
+    runtime.RENDERER's, or mirabilis_<quality>."""
+    if options.mirabilis:
+        return f"mirabilis_{options.mirabilis}"
+    return RENDERER[physics]
 
 
 def registered_task_id(task: str, num_tiles: int, faces: str | None) -> str:
@@ -464,21 +497,23 @@ def stand_file_args(num_tiles: int, options: RecordOptions) -> dict:
 def describe_chunk_files(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
 ) -> None:
-    """Have env's files say how they were recorded: num_tiles, physics and
-    options among it, and the seed env's episodes draw from."""
+    """Have env's files say how they were recorded: num_tiles, physics, the
+    cameras' renderer and options among it, and the seed env's episodes
+    draw from."""
     from mahjong_lab.recording import describe_files
     from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
     from mahjong_lab.tasks.reach.instruction import instruction as reach_instruction
     from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
+    renderer = {"renderer": renderer_name(physics, options)}
     if options.task == "tray":
         describe_files(
             env,
             physics,
             options.perturb,
             tray_instruction,
-            tray_file_args(num_tiles, env.cfg, options),
+            renderer | tray_file_args(num_tiles, env.cfg, options),
         )
     elif options.task in REGISTERED:
         describe_files(
@@ -486,10 +521,10 @@ def describe_chunk_files(
             physics,
             options.perturb,
             stand_instruction if options.task == "stand" else rack_instruction,
-            stand_file_args(num_tiles, options),
+            renderer | stand_file_args(num_tiles, options),
         )
     else:
-        describe_files(env, physics, options.perturb, reach_instruction)
+        describe_files(env, physics, options.perturb, reach_instruction, renderer)
 
 
 def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[Any]:

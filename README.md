@@ -76,7 +76,10 @@ The options, the public datasets and what recording costs are in
 the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`)
 or on a vast.ai community host with `cloud/vast/record_tray.sh`
 ([vast](cloud/vast/README.md#community-hosts)).
-`src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub.
+`src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub. On a Mac,
+`--renderer mirabilis` renders the cameras with mirabilis, as for
+[evaluation](#evaluation-in-simulation); MuJoCo-Warp's tray place fails, so
+only the reach task records there.
 
 Files:
 
@@ -183,6 +186,29 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
+
+On a Mac, [mirabilis](https://github.com/tc-huang/mirabilis) can render the
+cameras instead, with Metal's ray tracing: `--renderer mirabilis`. In its
+default quality, `newton`, its frames are Newton's renderer's to the pixel,
+and two environments take about 0.08 s a step instead of 0.8, rendering
+having taken nine tenths of it. The physics is still MuJoCo-Warp, so this
+too checks the plumbing only. The server runs natively, in mirabilis'
+environment, which has Isaac Lab but not `websockets` (a `uv sync` there
+removes it again); `lerobot-eval` connects as above.
+
+```sh
+uv pip install --python <mirabilis>/.venv/bin/python websockets==17.1
+PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.tools.serve --task tray \
+  --faces twos --num-envs 2 --physics newton_mjwarp --device cpu \
+  --renderer mirabilis --eval-output-dir outputs/eval/<run>
+```
+
+`--mirabilis-quality high` and `mac` are for trying out. Both add soft
+shadows, the dome light and the USD materials, for about 15 and 8 ms more
+rendering a step than `newton` with two environments; how near that brings
+the frames to the RTX ones the policies were trained on is not yet
+measured. `mac` denoises and upscales over frames, so each frame depends
+on the ones before, and a reset's first frames are noisier.
 
 ### Watching an evaluation live
 

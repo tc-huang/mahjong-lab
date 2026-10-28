@@ -15,9 +15,12 @@ pytest.importorskip("isaaclab_newton")
 from mahjong_lab.tools.record import (
     Chunk,
     Converter,
+    RecordOptions,
     chunks_left,
     create_env_cfg,
+    parse_args,
     record_chunk,
+    renderer_name,
 )
 
 SUCCEEDS = [sys.executable, "-c", "pass"]
@@ -100,6 +103,38 @@ def test_skips_a_chunk_cut_short_rather_than_record_its_seed_again():
 
 def test_a_full_dataset_needs_none():
     assert chunks_left(250, 250, 100, first_seed=0) == []
+
+
+def test_the_files_name_the_engines_renderer_or_mirabilis():
+    assert renderer_name("isaacsim_physx", RecordOptions()) == "isaacsim_rtx"
+    assert renderer_name("ovphysx", RecordOptions()) == "newton_renderer"
+    assert (
+        renderer_name("newton_mjwarp", RecordOptions(mirabilis="high"))
+        == "mirabilis_high"
+    )
+
+
+def record_args(monkeypatch, *flags: str):
+    monkeypatch.setattr(
+        sys, "argv", ["record", "--num-tiles", "1", "--episodes", "1", *flags]
+    )
+    return parse_args()
+
+
+def test_mirabilis_and_its_quality_reach_the_options(monkeypatch):
+    args = record_args(
+        monkeypatch, "--renderer", "mirabilis", "--mirabilis-quality", "high"
+    )
+
+    assert RecordOptions.from_args(args).mirabilis == "high"
+    assert RecordOptions.from_args(record_args(monkeypatch)).mirabilis is None
+
+
+def test_mirabilis_renders_newton_mjwarp_only(monkeypatch):
+    with pytest.raises(SystemExit):
+        record_args(
+            monkeypatch, "--physics", "isaacsim_physx", "--renderer", "mirabilis"
+        )
 
 
 def recorded_file(tmp_path, name: str = "seed0.hdf5"):

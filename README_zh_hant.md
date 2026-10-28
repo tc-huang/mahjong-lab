@@ -48,7 +48,7 @@ python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-de
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
-各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
+各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
 
 相關檔案：
 
@@ -128,6 +128,17 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
+
+在 Mac 上，可以加 `--renderer mirabilis` 改用 [mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機。它預設的 `newton` 畫質和 Newton 的 renderer 逐像素相同，兩個環境每步從約 0.8 秒降到約 0.08 秒，因為原本九成的時間花在渲染。物理仍是 MuJoCo-Warp，所以一樣只能檢查整條管線。server 直接在 mirabilis 的環境裡執行，這個環境有 Isaac Lab，但沒有 `websockets`（在那裡執行 `uv sync` 會再把它移除）；`lerobot-eval` 的連法同上。
+
+```sh
+uv pip install --python <mirabilis>/.venv/bin/python websockets==17.1
+PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.tools.serve --task tray \
+  --faces twos --num-envs 2 --physics newton_mjwarp --device cpu \
+  --renderer mirabilis --eval-output-dir outputs/eval/<run>
+```
+
+`--mirabilis-quality high` 和 `mac` 是實驗用的。兩者都會加上軟陰影、dome light 和 USD 材質，兩個環境每步的渲染比 `newton` 分別多約 15 和 8 毫秒；畫面因此離訓練用的 RTX 影像多近，還沒量過。`mac` 會跨 frame 降噪與放大，所以每個 frame 都受前面的 frame 影響，reset 後的前幾個 frame 也比較雜。
 
 ### 即時看評估
 

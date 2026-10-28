@@ -40,6 +40,9 @@ camera prim riding them through Kit's own cameras. OvPhysX runs without
 Kit and publishes the links' poses to Newton's renderer, gripper_cam's
 included."""
 PHYSICS = tuple(RENDERER)
+MIRABILIS_QUALITIES = ("newton", "high", "mac")
+"""mirabilis' color tiers: newton draws the frames Newton's renderer does;
+high and mac add soft shadows, the dome light and the USD materials."""
 
 
 def presets(physics: str) -> tuple[str, str]:
@@ -57,6 +60,7 @@ def reach_cfg(
     cameras: bool = True,
     faces: str | None = None,
     start_offset_deg: float = 0.0,
+    mirabilis: str | None = None,
 ):
     """The reach task's config on physics, the preset of
     scene_cfg.PhysicsCfg; faces names a set in FACE_SETS to lay out instead
@@ -70,6 +74,7 @@ def reach_cfg(
         seed=seed,
         cameras=cameras,
         start_offset_deg=start_offset_deg,
+        mirabilis=mirabilis,
     )
 
 
@@ -84,11 +89,14 @@ def task_cfg(
     start_offset_deg: float = 0.0,
     grasp_spread_m: float = 0.0,
     variation: TrayVariation = STILL,
+    mirabilis: str | None = None,
 ):
     """The registered task's config on physics, as reach_cfg's; a tray
     task's arm base, front_cam and tray move per episode as variation says,
     and a picking task's tiles keep grasp_spread_m more room for a varying
-    policy's grasps (scripted.grasp.VARY_SPREAD_M)."""
+    policy's grasps (scripted.grasp.VARY_SPREAD_M). mirabilis, one of
+    MIRABILIS_QUALITIES, renders the cameras with mirabilis instead of the
+    engine's renderer (render_with_mirabilis)."""
     cfg = load_cfg_from_registry(task, "env_cfg_entry_point")
     cfg = resolve_presets(cfg, presets(physics))
     cfg.scene.num_envs = num_envs
@@ -101,9 +109,26 @@ def task_cfg(
         cfg.scene.front_cam = None
         cfg.scene.gripper_cam = None
         cfg.observations.images = None
+    elif mirabilis:
+        render_with_mirabilis(cfg, physics, mirabilis)
     if variation != STILL:
         cfg.apply_variation(variation)
     return cfg
+
+
+def render_with_mirabilis(cfg, physics: str, quality: str) -> None:
+    """Renders cfg's cameras with mirabilis, Metal's ray tracing on Apple
+    Silicon (github.com/tc-huang/mirabilis), in quality, one of
+    MIRABILIS_QUALITIES. It reads Newton's model, as Newton's renderer
+    does, so it renders newton_mjwarp only, in mirabilis' environment."""
+    if physics != "newton_mjwarp":
+        raise ValueError(f"mirabilis renders newton_mjwarp, not {physics}")
+    if quality not in MIRABILIS_QUALITIES:
+        raise ValueError(f"mirabilis has no {quality} quality")
+    from isaaclab_mirabilis.renderer import MirabilisRendererCfg
+
+    cfg.scene.front_cam.renderer_cfg = MirabilisRendererCfg(quality=quality)
+    cfg.scene.gripper_cam.renderer_cfg = MirabilisRendererCfg(quality=quality)
 
 
 @contextmanager
