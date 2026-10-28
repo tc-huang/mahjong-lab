@@ -29,17 +29,6 @@ RISE_SEED = 0
 """The IK's random starts for a rise that cannot keep its lean."""
 
 
-def prepend(name: str, first: Moves, rest: Moves) -> Moves:
-    """first, as the part name, then rest, its parts kept."""
-    n = len(first.q)
-    return Moves(
-        q=np.concatenate([first.q, rest.q]),
-        qd=np.concatenate([first.qd, rest.qd]),
-        qdd=np.concatenate([first.qdd, rest.qdd]),
-        phases=((name, n), *((p, end + n) for p, end in rest.phases)),
-    )
-
-
 class TakeoverPolicy(TrayPolicy):
     def __init__(
         self,
@@ -129,7 +118,7 @@ class TakeoverPolicy(TrayPolicy):
         if self.vary:
             plan.pick = Moves.blend(Moves.join([("rise", up)]), plan.pick)
         else:
-            plan.pick = prepend("rise", up, plan.pick)
+            plan.pick = Moves.join([("rise", up), (None, plan.pick)])
         plan.lifted = plan.pick.q[-1].copy()
         return plan
 
