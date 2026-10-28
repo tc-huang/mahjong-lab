@@ -111,7 +111,7 @@ v1 的實作是 `scripted/feedforward.py`：`newton.solvers.SolverMuJoCo` 從手
 
 **移動中的誤差（第 19 階段）。** 第 18 階段 Newton 上 136 個回合都成功，但第 19 階段在 PhysX 上，同一個 policy 每 8 個回合就推到 1 次牌：下降一結束，尖點比規劃低 3 到 7 mm，之後才回到懸停點。查下來有兩個原因，彼此掩蓋：
 
-- **Newton 的阻尼算了兩次。** 手臂 USD 照 BAM 的 `to_mujoco`，把 b 寫成關節本身的阻尼，致動器沒有 kv；`assets/so101.py` 又在 Isaac Lab 的驅動器設了 `damping=b`。Newton 兩個都讀，總阻尼 2b；PhysX 不讀 USD 的關節阻尼，總共 b。多一倍的阻尼讓 Newton 上的手臂慢下來，下降結束時還落後規劃約 15 mm，所以看不出過衝。修法是 `ServoDampingCfg`：Newton 的驅動器阻尼設 0，PhysX 照舊設 b，兩邊都只有一份。
+- **Newton 的阻尼算了兩次。** 手臂 USD 照 BAM 的 `to_mujoco`，把 b 寫成關節本身的阻尼，致動器沒有 kv；`assets/so101.py` 又在 Isaac Lab 的驅動器設了 `damping=b`。Newton 兩個都讀，總阻尼 2b；PhysX 不讀 USD 的關節阻尼，總共 b。多一倍的阻尼讓 Newton 上的手臂慢下來，下降結束時還落後規劃約 15 mm，所以看不出過衝。修法是 `ServoDampingCfg`：Newton 的驅動器阻尼設 0，PhysX 照舊設 b，兩邊都只有一份。後來加入的 OvPhysX（`physics=ovphysx`，不經 Kit 的 PhysX）和 Newton 一樣會讀 USD 的這兩項：它的 ovruntime 用 `newton:damping` 當關節的黏滯摩擦、用 `newton:friction` 當關節的摩擦力矩（`ParseJoint.cpp`）。所以它比照 Newton：驅動器不加阻尼，前饋補回庫倫摩擦（`scripted/bridge.py` 的 `coulomb`）。
 - **沒補慣性。** 舊的前饋只有 g(q) 和 b · q̇，沒有 M(q) · q̈。阻尼正確時，手臂減速不夠，下降結束時往下衝過頭。
 
 在 Newton 上把阻尼改成一份、拿掉摩擦，就重現了 PhysX 的過衝：8 個回合推到 4 個，最深比規劃低 9 mm。加上 M(q) · q̈ 以後，8 個都成功，最多低 1.7 mm。

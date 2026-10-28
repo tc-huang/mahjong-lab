@@ -54,6 +54,24 @@ render, which lerobot-eval's videos take every step, gives front_cam at
 half size: the videos are for people, and the full frames double the
 transfer.
 
+--renderer mirabilis renders the cameras with mirabilis, Metal's ray
+tracing on Apple Silicon (runtime.render_with_mirabilis), instead of the
+engine's renderer, in --mirabilis-quality's tier: newton, the default,
+draws the frames Newton's renderer does, over a hundred times faster. It
+renders --physics newton_mjwarp only, on a Mac, from mirabilis'
+environment, which has Isaac Lab and runs it natively, once websockets is
+installed into it:
+
+    PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.tools.serve \\
+        --task tray --faces twos --num-envs 2 --physics newton_mjwarp \\
+        --device cpu --renderer mirabilis
+
+high and mac, for trying out: they add soft shadows, the dome light and
+the USD materials, but whether that brings the frames nearer the RTX ones
+the policies were trained on is not known, so they change what a policy
+sees. mac denoises and upscales over frames, so each frame depends on the
+ones before and a reset's first frames are noisier.
+
 --viz names Isaac Lab visualizers to watch the run in, as Isaac Lab's CLI's
 --viz does: --viz viser serves a 3D view at http://localhost:8080, which
 the CPU image (docker/mahjong-newton-cpu) lights as the stage is lit. It
@@ -108,7 +126,14 @@ import torch
 
 from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, LeRobotSimEnv
 from mahjong_lab.remote.server import EnvServer
-from mahjong_lab.runtime import PHYSICS, outcome, reach_cfg, session, task_cfg
+from mahjong_lab.runtime import (
+    MIRABILIS_QUALITIES,
+    PHYSICS,
+    outcome,
+    reach_cfg,
+    session,
+    task_cfg,
+)
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.tray.variation import STILL
 from mahjong_lab.tools.variation import add_variation_args, variation
@@ -935,6 +960,10 @@ def main() -> None:
     parser.add_argument("--settle-steps", type=int, default=0, metavar="N")
     parser.add_argument("--physics", choices=PHYSICS, default="isaacsim_physx")
     parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
+    parser.add_argument(
+        "--mirabilis-quality", choices=MIRABILIS_QUALITIES, default="newton"
+    )
     parser.add_argument("--viz", default=None, metavar="NAMES")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
@@ -961,6 +990,9 @@ def main() -> None:
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.target_radius is not None and args.task == "reach":
         parser.error("--target-radius is not the reach task's")
+    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
+        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
+    mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
     if args.task in RACKS:
         if args.full_length:
             parser.error("--full-length is the reach task's")
@@ -1007,6 +1039,7 @@ def main() -> None:
                 seed=args.seed,
                 start_offset_deg=args.start_offset_deg,
                 variation=variation(args),
+                mirabilis=mirabilis,
             )
         elif args.task in RACKS:
             from mahjong_lab.scripted.grasp import VARY_SPREAD_M
@@ -1021,6 +1054,7 @@ def main() -> None:
                 seed=args.seed,
                 start_offset_deg=args.start_offset_deg,
                 grasp_spread_m=VARY_SPREAD_M,
+                mirabilis=mirabilis,
             )
         else:
             cfg = reach_cfg(
@@ -1031,6 +1065,7 @@ def main() -> None:
                 seed=args.seed,
                 faces=args.faces,
                 start_offset_deg=args.start_offset_deg,
+                mirabilis=mirabilis,
             )
         if args.target_radius is not None:
             cfg.target_radius_m = args.target_radius
@@ -1058,7 +1093,10 @@ def main() -> None:
                 from mahjong_lab.layout import read_layout
 
                 served.view = ServeView(viewer, env, read_layout().tile_size)
-            print(f"[serve] {task} on {args.physics}, {args.num_envs} environments")
+            seen = f", mirabilis {mirabilis}" if mirabilis else ""
+            print(
+                f"[serve] {task} on {args.physics}{seen}, {args.num_envs} environments"
+            )
             server = lerobot_sim_server(served, task, args.physics)
             serving.set()
             with contextlib.suppress(KeyboardInterrupt):

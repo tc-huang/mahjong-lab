@@ -213,7 +213,12 @@ the other:
   damping in USD, for b. The doubled damping slowed the arm on Newton, still
   about 15 mm behind plan when the descent ended, so no overshoot showed. The
   fix is `ServoDampingCfg`: the drive damping is 0 on Newton and b on PhysX
-  as before, so both have it once.
+  as before, so both have it once. OvPhysX (`physics=ovphysx`), PhysX
+  without Kit, added later, reads both of the USD's values as Newton does:
+  its ovruntime seeds the joints' viscous friction from `newton:damping` and
+  their friction efforts from `newton:friction` (`ParseJoint.cpp`). So it
+  takes Newton's side: no drive damping, and the feedforward adds the
+  Coulomb friction back (`scripted/bridge.py`'s `coulomb`).
 - **Inertia was not compensated.** The old feedforward had only g(q) and
   b · q̇, without M(q) · q̈. With the damping right, the arm did not slow down
   enough and overshot downward as the descent ended.

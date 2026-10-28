@@ -11,8 +11,9 @@ engine runs the scene.
 The servo's Coulomb friction stops the arm short by up to its friction over
 kp, in the direction it was moving; given the direction each joint last
 moved, which the plan knows, the goals add that back too. Only where the
-engine models it: Newton reads the friction from the arm's USD, PhysX does
-not. Contact loads are left out. Adapted from v0's ServoFeedforward
+engine models it: Newton and OvPhysX read the friction from the arm's USD,
+Isaac Sim's PhysX does not (bridge.coulomb). Contact loads are left out.
+Adapted from v0's ServoFeedforward
 (archive/v0/src/env/lightbox/newton/scene.py).
 """
 

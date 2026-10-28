@@ -14,6 +14,7 @@ import numpy as np
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import index
+from mahjong_lab.runtime import RENDERER
 from mahjong_lab.scripted.moves import APPROACH_SPEED_RANGE, PICK_HOVER_RANGE
 from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP_RANGE, SLIDE_IN_RANGE
 from mahjong_lab.tasks.rack.instruction import instruction
@@ -117,3 +118,4 @@ def test_the_file_says_how_the_demonstrations_were_made(recorded):
     assert args["start_still_steps"] == STILL
     assert args["start_offset_deg"] == 5.0
     assert not args["perturb"]
+    assert args["renderer"] == RENDERER[args["physics"]]
