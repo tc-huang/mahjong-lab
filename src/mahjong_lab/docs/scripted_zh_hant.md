@@ -10,7 +10,7 @@
 | -------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | 純工具   | `trajectory.py`、`planning.py`、`perturbation.py`                                                                           | 只有 numpy，不碰模擬器（`tests/test_mahjong_isolation.py`）  | minimum-jerk 移動、移動速度與關節跳動、每個回合的亂數流、懸停時的推動       |
 | 手臂工具 | `kinematics.py`、`grasp.py`、`feedforward.py`、`moves.py`                                                                   | 手臂的 Newton 與 MuJoCo 模型；不碰 Isaac Lab 和 torch        | IK、夾取時牌在夾爪裡的位置、伺服前饋、夾放規劃共用的移動與繞路              |
-| Policy   | `policy.py`、`reach_policy.py`、`tray_policy.py`、`takeover.py`、`stand_policy.py`、`rack_policy.py`、`regrasp.py`          | 上面的工具；不碰 Isaac Lab、torch、expert、bridge、recording | 在手臂座標系裡用 numpy 狀態規劃每個回合，給出每個控制步的伺服目標           |
+| Policy   | `policy.py`、`reach_policy.py`、`tray_policy.py`、`takeover.py`、`stand_policy.py`、`rack_policy.py`                        | 上面的工具；不碰 Isaac Lab、torch、expert、bridge、recording | 在手臂座標系裡用 numpy 狀態規劃每個回合，給出每個控制步的伺服目標           |
 | Expert   | `expert.py`、`bridge.py`，以及每個任務一個 bridge：`reach_bridge.py`、`tray_bridge.py`、`stand_bridge.py`、`rack_bridge.py` | Isaac Lab、torch、policy                                     | 把 env 的狀態轉成 policy 的座標系、把它的目標當成動作交給 env、決定要錄什麼 |
 
 四條規則讓各層分開：
@@ -20,7 +20,7 @@
 - Expert 依賴 policy，反過來不行；任務要從規劃錄下什麼（它的 `plan_fields`）放在它的 bridge 裡。
 - `tools/` 裡的工具透過 `Expert` 介面驅動任務；`recording.py` 不從 `scripted/` import 任何東西。
 
-有兩個模組是配合訓練出來的 policy 用的，不單獨使用：`dagger.py` 決定托盤的 policy 何時接手一個回合，並寫下它做了什麼，給 `tools/dagger.py` 的模擬 DAgger 用（[托盤的 DAgger](tray_zh_hant.md#托盤的-dagger模擬)）；`regrasp.py` 在 policy 的夾爪轉了四分之一圈、夾在牌的長邊上時重新夾一次，給 `tools/serve.py --regrasp` 用。
+有一個模組是配合訓練出來的 policy 用的，不單獨使用：`dagger.py` 決定托盤的 policy 何時接手一個回合，並寫下它做了什麼，給 `tools/dagger.py` 的模擬 DAgger 用（[托盤的 DAgger](tray_zh_hant.md#托盤的-dagger模擬)）。
 
 ## Policy
 
@@ -99,4 +99,4 @@ while ...:
 4. `tray_policy.py`（先 `reset`，再 `place`）配 `tray_bridge.py`，然後 `takeover.py`。
 5. `stand_policy.py`，先讀 `episode` 再讀輔助函式，配 `stand_bridge.py`；最後 `rack_policy.py` 配 `rack_bridge.py`。
 
-`feedforward.py` 和 `regrasp.py` 可以單獨讀。
+`feedforward.py` 可以單獨讀。

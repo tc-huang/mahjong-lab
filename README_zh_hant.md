@@ -186,7 +186,6 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 | `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
 | `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
 | `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |
-| `src/mahjong_lab/scripted/regrasp.py`                                                | `--regrasp`：夾爪夾到轉了角度的牌時重新夾一次                                                      |
 | `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
 | `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
 | `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |

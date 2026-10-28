@@ -79,7 +79,7 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 - **tokenizer**：PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
 - **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
 - **收尾**：結束後把 `outputs/eval/NAME` 傳回本機，失敗會重試，比對檔案數相同才刪機器；看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
-- **其他選項**：`SERVE_ARGS` 會傳給 `serve.py`（例如 `--regrasp`）；`EARLY_STOP="28 2"` 表示至少 28 回合結束時成功不超過 2 次就停；`ATTACH=1` 只接上已經在跑的機器。
+- **其他選項**：`SERVE_ARGS` 會傳給 `serve.py`（例如 `--action-ema 0.5`）；`EARLY_STOP="28 2"` 表示至少 28 回合結束時成功不超過 2 次就停；`ATTACH=1` 只接上已經在跑的機器。
 - **時間與費用**：開機到開始評估約 15 到 25 分鐘（拉基本 image、裝 Isaac Lab）。84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘。結果主要是 trace，約 320 MB，傳回本機的速度看本機網路，這段時間機器還在計費。一次完整評估約 $0.6 到 $0.9。
 
 ## 挑主機

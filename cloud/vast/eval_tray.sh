@@ -21,7 +21,7 @@
 # and OFFER (an offer id) or MACHINE (a machine id, whose offer id is read
 # just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), FACES (twos), ENVS (14), EPISODES
-# (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --regrasp), MAX_HOURS (3),
+# (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --action-ema 0.5), MAX_HOURS (3),
 # STATE (evaltray, outputs/vast/STATE.json), HOST (cloud/vast/eval_tray.py, the
 # script the host runs; cloud/vast/dagger_tray.py collects DAgger episodes
 # instead, SERVE_ARGS then going to mahjong_lab.tools.dagger), EARLY_STOP

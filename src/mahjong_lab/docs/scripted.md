@@ -18,7 +18,7 @@ episodes are planned is in that task's document:
 | ---------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Pure tools | `trajectory.py`, `planning.py`, `perturbation.py`                                                                         | numpy only; no simulator (`tests/test_mahjong_isolation.py`)      | minimum-jerk moves, move speeds and joint jumps, each episode's random stream, the pushes off a hover   |
 | Arm tools  | `kinematics.py`, `grasp.py`, `feedforward.py`, `moves.py`                                                                 | the arm's Newton and MuJoCo models; no Isaac Lab or torch         | IK, where a grasp holds a tile, servo feedforward, the moves and detours the pick-and-place plans share |
-| Policies   | `policy.py`, `reach_policy.py`, `tray_policy.py`, `takeover.py`, `stand_policy.py`, `rack_policy.py`, `regrasp.py`        | the tools above; no Isaac Lab, torch, expert, bridge or recording | plan each episode from numpy state in the arm's frame and give every control step's servo goals         |
+| Policies   | `policy.py`, `reach_policy.py`, `tray_policy.py`, `takeover.py`, `stand_policy.py`, `rack_policy.py`                      | the tools above; no Isaac Lab, torch, expert, bridge or recording | plan each episode from numpy state in the arm's frame and give every control step's servo goals         |
 | Experts    | `expert.py`, `bridge.py`, and a bridge per task: `reach_bridge.py`, `tray_bridge.py`, `stand_bridge.py`, `rack_bridge.py` | Isaac Lab, torch, the policies                                    | read the env into a policy's frame, give its goals to the env as actions, and say what to record        |
 
 Four rules keep the layers apart:
@@ -34,12 +34,10 @@ Four rules keep the layers apart:
 - The tools in `tools/` drive a task through the `Expert` interface;
   `recording.py` imports nothing from `scripted/`.
 
-Two modules work around a learned policy rather than on their own:
+One module works around a learned policy rather than on its own:
 `dagger.py` says when the tray policy takes an episode over and writes
 what it did, for `tools/dagger.py`'s simulated DAgger
-([Tray DAgger](tray.md#tray-dagger-simulated)); `regrasp.py` grasps a tile
-again when the policy's jaws closed on it turned, for `tools/serve.py
---regrasp`.
+([Tray DAgger](tray.md#tray-dagger-simulated)).
 
 ## Policies
 
@@ -159,4 +157,4 @@ is the exception: a learned policy acts until the takeover, so it drives
 5. `stand_policy.py`, its `episode` first and the helpers after, with
    `stand_bridge.py`; then `rack_policy.py` with `rack_bridge.py`.
 
-`feedforward.py` and `regrasp.py` can be read on their own.
+`feedforward.py` can be read on its own.

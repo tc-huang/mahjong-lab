@@ -78,7 +78,6 @@ src/mahjong_lab/
     tray_bridge.py                     # Isaac Lab: what the tray policy reads, its two plans
     takeover.py                        # the tray policy taking over from wherever a learned one left the arm
     dagger.py                          # when the scripted policy takes a tray episode over; writing what it did
-    regrasp.py                         # around a learned policy: grasping again a tile its jaws closed on turned
     stand_policy.py                    # the stand plan: pick, set down and regrasp, lay down, tip up, leave; each from the env's state
     stand_bridge.py                    # Isaac Lab: what the stand policy reads, segment by segment
     rack_policy.py                     # the rack plans: the standing tile taken from above and set in the rack, RackPolicy and StandRackPolicy
