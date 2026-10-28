@@ -7,8 +7,10 @@ radius within which every grid point is grasped, the room the grasps fill
 around a tile and the fingers' lean each distance takes, and writes them,
 with what they were measured with, to grasp.json (read by
 mahjong_lab.layout.read_grasp); without it, the check reads grasp.json and
-exits with 1 if a point within its radius is not grasped, the room grew, or
-the pocket cannot be reached:
+exits with 1 if its grasp point or the tile's slide no longer match
+scripted.grasp's, which it checks first, as the policies work the point out
+and the tasks read it from grasp.json; if a point within its radius is not
+grasped; if the room grew; or if the pocket cannot be reached:
 
     python -m mahjong_lab.tools.check_grasp --write assets/scenes/mahjong/grasp.json
     python -m mahjong_lab.tools.check_grasp
@@ -19,12 +21,12 @@ half turn: every YAW_STEP of it is tried. The fingers lean outward by the
 least of scripted.grasp's TILTS that works, as scripted.kinematics.tilted
 turns them, the wrist camera up, else the other way round: with the tile's
 width near the radial direction, the camera sits level either way, and
-turning it up asked wrist_roll past its limits. A grasp works when Newton's IK (ArmKinematics.solve_tilted) puts the
-point there within the joint limits, scripted.grasp.Clear passes the pose,
-and the line backing out along the fingers to PICK_HOVER, every LINE_STEP,
-each point solved from the one before, holds and passes too. Each lean
-tries random starting poses one at a time, then, as the policy searches,
-SEEDS at once.
+turning it up asked wrist_roll past its limits. A grasp works when Newton's
+IK (ArmKinematics.solve_tilted) puts the point there within the joint
+limits, scripted.grasp.Clear passes the pose, and the line backing out along
+the fingers to PICK_HOVER, every LINE_STEP, each point solved from the one
+before, holds and passes too. Each lean tries random starting poses one at a
+time, then, as the policy searches, SEEDS at once.
 
 The grid covers where a tile's center can be, half a tile's width or more
 inside the pad's edges, every 5 mm, not check_reach's 1 mm. Taking the
@@ -34,8 +36,9 @@ Around a grasped tile, the arm's colliders below the tile's top fill a
 rectangle along the tile's own axes, which the task keeps other tiles out
 of: the largest over the grasps found in each band of distance from the pan
 axis, and any nearer band, grown by how far a leaning finger sweeps inward
-on its way down, its depth below the top times the lean's tangent. It also records how far the closing jaws slide the tile along its
-x, against the fixed jaw, which the task adds to the rectangle.
+on its way down, its depth below the top times the lean's tangent. It
+also records how far the closing jaws slide the tile along its x, against
+the fixed jaw, which the task adds to the rectangle.
 
 The pocket is checked straight down: the tile's long side along the
 pocket's long axis, either way round, lowered from PLACE_HOVER to where it
@@ -57,7 +60,7 @@ import numpy as np
 import warp as wp
 from scipy.spatial.transform import Rotation
 
-from mahjong_lab.layout import Layout, read_grasp, read_layout
+from mahjong_lab.layout import GraspReach, Layout, read_grasp, read_layout
 from mahjong_lab.scripted.grasp import (
     FINGERTIPS_ABOVE_BOTTOM,
     GRIPPER_OPEN,
@@ -69,6 +72,7 @@ from mahjong_lab.scripted.grasp import (
     grasp,
 )
 from mahjong_lab.scripted.kinematics import (
+    FLOAT_TOLERANCE,
     SEEDS,
     ArmKinematics,
     collider_points,
@@ -373,6 +377,21 @@ def summarize(
     return radius, bands, ungrasped
 
 
+def stale(point: np.ndarray, known: GraspReach) -> list[str]:
+    """The fields of grasp.json, as known reads it, that the policies no
+    longer agree with: the grasp point, which scripted.grasp works out from
+    the arm's colliders and the tasks read from grasp.json, against point;
+    and the tile's slide against TILE_OFF_FIXED_JAW."""
+    fields = []
+    if not np.allclose(
+        point, known.grasp_point_in_gripper, rtol=0.0, atol=FLOAT_TOLERANCE
+    ):
+        fields.append("grasp_point_in_gripper_m")
+    if known.tile_slide != TILE_OFF_FIXED_JAW:
+        fields.append("tile_slide_m")
+    return fields
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check where the arm grasps.")
     parser.add_argument(
@@ -388,8 +407,13 @@ def main() -> None:
     wp.init()
     layout = read_layout()
     assert layout.arm.rot == (0.0, 0.0, 0.0, 1.0), "the arm must not be turned"
-    pocket = pocket_held(args.seeds)
     kinematics = ArmKinematics(layout, 8192)
+    if not args.write and (
+        fields := stale(grasp(layout, kinematics).point, read_grasp())
+    ):
+        print(f"grasp.json's {', '.join(fields)} no longer match; rerun with --write")
+        sys.exit(1)
+    pocket = pocket_held(args.seeds)
     points, targets, across = problems(layout, args.stride)
     least, poses = Grasps(layout, kinematics, args.seeds).solve(targets, across)
     bands_room = keep_out(layout, kinematics, points, targets, across, poses, least)

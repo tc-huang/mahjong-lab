@@ -2,6 +2,7 @@
 top-down grasp needs it."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ pytest.importorskip("newton")
 
 from scipy.spatial.transform import Rotation
 
-from mahjong_lab.layout import read_layout
+from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.scripted.grasp import grasp
 from mahjong_lab.scripted.kinematics import (
     IK_TOLERANCE,
@@ -20,6 +21,7 @@ from mahjong_lab.scripted.kinematics import (
     tilted,
     top_down,
 )
+from mahjong_lab.tools.check_grasp import stale
 
 YAWS = np.radians([0.0, 90.0, -135.0])
 RADII = (0.12, 0.20)
@@ -133,3 +135,11 @@ def test_solve_tilted_grasps_the_pads_far_corner(kinematics):
         assert found, f"no grasp at yaw {math.degrees(yaw):.0f}"
         q, rotation = found[0]
         assert kinematics.check_pose(hold.point, target[None], rotation, q)[0]
+
+
+def test_grasp_json_holds_the_policies_grasp(kinematics):
+    point = grasp(read_layout(), kinematics).point
+    known = read_grasp()
+    assert stale(point, known) == []
+    assert stale(point + [0.0, 0.0, 1e-4], known) == ["grasp_point_in_gripper_m"]
+    assert stale(point, replace(known, tile_slide=0.005)) == ["tile_slide_m"]
