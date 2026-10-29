@@ -258,6 +258,7 @@ def launch(args) -> None:
         vast.at_commit(args.run, commit),
         dict(e.split("=", 1) for e in args.secret),
         commit=commit,
+        image=args.image,
     )
     # DONE goes to the volume beside train.log, so a stopped pod keeps both.
     files["main.sh"] = files["main.sh"].replace("~/DONE", "~/sky_workdir/DONE")

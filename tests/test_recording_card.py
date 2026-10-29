@@ -1,0 +1,72 @@
+import json
+import shlex
+from pathlib import Path
+
+from data.push_to_hub import ATTRIBUTION, card_description
+from data.recording_card import recording_card, seed_ranges
+
+ARGV = [
+    "--task", "tray", "--faces", "twos", "--detour", "--episodes", "50",
+    "--chunk", "25", "--root", "dataset", "--physics", "isaacsim_physx",
+    "--device", "cuda:0",
+]  # fmt: skip
+GPU = {"name": "NVIDIA A40", "memory_gb": 44.4, "driver": "580.95.05", "cuda": "12.8"}
+
+
+def dataset(tmp_path: Path, image: str | None) -> Path:
+    (tmp_path / "meta").mkdir(parents=True)
+    (tmp_path / "meta/info.json").write_text(
+        json.dumps({"total_episodes": 100, "total_frames": 23000, "fps": 30})
+    )
+    stretch = {
+        "commit": "a" * 40, "started": "2026-10-29T01:00:00Z",
+        "ended": "2026-10-29T02:00:00Z", "episodes": [0, 50], "seeds": [0, 1],
+        "argv": ARGV,
+        "environment": {"os": "Ubuntu 22.04", "cpu": "EPYC, 16 cores",
+                        "ram_gb": 64.0, "gpu": GPU, "image": image,
+                        "python": "3.11.13", "lerobot": "0.6.1"},
+    }  # fmt: skip
+    later = stretch | {"episodes": [50, 100], "seeds": [2, 4]}
+    recording = {
+        "identity": {
+            "args": {"task": "tray", "num_tiles": 7, "faces": "twos", "detour": True,
+                     "physics": "isaacsim_physx", "seed": 0, "chunk": 25},
+            "data_code": "f" * 64, "isaaclab_ref": "e3f7d9ff",
+        },
+        "stretches": [stretch, later],
+    }  # fmt: skip
+    (tmp_path / "meta/recording.json").write_text(json.dumps(recording))
+    return tmp_path
+
+
+def test_seeds_show_as_runs():
+    assert seed_ranges([5, 0, 1, 2, 7, 8]) == "0-2, 5, 7-8"
+    assert seed_ranges(None) == "unknown"
+
+
+def test_the_card_records_it_again_with_the_whole_dataset(tmp_path):
+    card = recording_card(dataset(tmp_path, "ghcr.io/x/isaac-lab:3.0.0"), "u/d")
+    assert card is not None
+    total = ARGV[:6] + ["100"] + ARGV[7:]
+    assert f"python -m mahjong_lab.scripts.record {shlex.join(total)}" in card
+    record_args = shlex.join(total[:-4])
+    assert f"--env RECORD_ARGS={shlex.quote(record_args)}" in card
+    assert f"--commit {'a' * 40}" in card and "--env HUB_DATASET=u/d" in card
+    assert "| 2 | " in card and "| 50 to 100 | 2, 4 |" in card
+    assert "NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8" in card
+    assert "e3f7d9ff" in card and "f" * 64 in card
+
+
+def test_a_recording_off_a_launcher_gets_record_py_alone(tmp_path):
+    card = recording_card(dataset(tmp_path, None), "u/d")
+    assert card is not None
+    assert "python -m mahjong_lab.scripts.record" in card
+    assert "cloud/vast/vast.py" not in card
+    assert "| Image | none | none |" in card
+
+
+def test_a_dataset_without_its_recording_gets_the_attribution_alone(tmp_path):
+    assert recording_card(tmp_path, "u/d") is None
+    assert card_description(tmp_path, "u/d") == ATTRIBUTION
+    full = card_description(dataset(tmp_path / "d", None), "u/d")
+    assert full.startswith("## Recording") and full.endswith(ATTRIBUTION)

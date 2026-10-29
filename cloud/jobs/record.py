@@ -11,16 +11,17 @@ exits 3 before recording anything, unless SKIP_ACCEPTANCE=1. DEVICE
 
 A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
 record.py resumes from a dataset's count, if its meta/recording.json says
-it was recorded alike and from earlier seeds (mahjong_lab.recording_meta). PUSH_EVERY records that many
-episodes at a time, each stretch checked (src/data/hover_dwell.py's holds,
-src/data/check_dataset.py's count and videos) and pushed before the next;
-a recording that fails has the episodes it finished checked and pushed
-before it exits. ~/card.md, if there, is the dataset's card. Exits 3 if the policy was not
-accepted, 4 or 5 if a check fails, 6 if the push does, 7 if HUB_DATASET's
-copy cannot be fetched, 8 if the code's commit is unknown (git_commit.py)
-and 9 if HUB_DATASET is not <owner>/<the dataset's name>, which follows
-RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names), else with record.py's
-code.
+it was recorded alike and from earlier seeds (mahjong_lab.recording_meta).
+PUSH_EVERY records that many episodes at a time, each stretch checked
+(src/data/hover_dwell.py's holds, src/data/check_dataset.py's count and
+videos) and pushed before the next, its card written from
+meta/recording.json (src/data/recording_card.py); a recording that fails
+has the episodes it finished checked and pushed before it exits. Exits 3
+if the policy was not accepted, 4 or 5 if a check fails, 6 if the push
+does, 7 if HUB_DATASET's copy cannot be fetched, 8 if the code's commit is
+unknown (git_commit.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
+name>, which follows RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names),
+else with record.py's code.
 """
 
 import json
@@ -99,11 +100,7 @@ def publish(root: Path, episodes: int, hub_dataset: str) -> None:
         sys.exit(5)
     if hub_dataset:
         say(f"push {root} to {hub_dataset}")
-        card = Path.home() / "card.md"
-        extra = ["--description_file", str(card)] if card.exists() else []
-        if uv_python(
-            "src/data/push_to_hub.py", str(root), hub_dataset, *extra
-        ).returncode:
+        if uv_python("src/data/push_to_hub.py", str(root), hub_dataset).returncode:
             sys.exit(6)
         say(f"pushed {episodes} episodes")
 

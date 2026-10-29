@@ -33,7 +33,7 @@ def dataset(tmp_path: Path, seeds: list[int] | None, ident: dict | None) -> Path
         frames["scene.episode"] = [[s, 0, 0] for s in seeds]
     pd.DataFrame(frames).to_parquet(tmp_path / "data/chunk-000/file-000.parquet")
     if ident is not None:
-        rm.log_stretch(tmp_path, ident, tmp_path, rm.now(), (0, 1), seeds, None)
+        rm.log_stretch(tmp_path, ident, ROOT, rm.now(), (0, 1), seeds, [], None)
     return tmp_path
 
 
@@ -86,12 +86,24 @@ def test_each_stretch_is_logged_under_the_first_identity(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_COMMIT", "abc123")
     ident = rm.identity(args(), ROOT)
     path = dataset(tmp_path, [0], ident)
-    rm.log_stretch(path, {"other": 1}, ROOT, rm.now(), (1, 2), [1], "A40")
+    monkeypatch.setenv("IMAGE", "ghcr.io/x/isaac-lab:3.0.0")
+    gpu = {
+        "name": "NVIDIA A40",
+        "memory_gb": 44.4,
+        "driver": "580.95.05",
+        "cuda": "12.8",
+    }
+    argv = ["--task", "tray", "--episodes", "2", "--physics", "isaacsim_physx"]
+    rm.log_stretch(path, {"other": 1}, ROOT, rm.now(), (1, 2), [1], argv, gpu)
     kept = json.loads((path / "meta" / rm.RECORDING).read_text())
     assert kept["identity"] == ident
     assert [s["episodes"] for s in kept["stretches"]] == [[0, 1], [1, 2]]
     assert kept["stretches"][1]["commit"] == "abc123"
-    assert kept["stretches"][1]["gpu"] == "A40"
+    second = kept["stretches"][1]
+    assert second["argv"] == argv
+    assert second["environment"]["gpu"] == gpu
+    assert second["environment"]["image"] == "ghcr.io/x/isaac-lab:3.0.0"
+    assert second["environment"]["lerobot"] == rm.locked(ROOT, "lerobot")
 
 
 def test_the_data_code_is_the_tracked_files_it_names():
@@ -111,3 +123,11 @@ def test_the_data_code_is_the_tracked_files_it_names():
     }
     assert set(rm.data_files(ROOT)) == kept
     assert not any(p.suffix == ".md" for p in kept)
+
+
+def test_the_environment_says_what_it_cannot_tell(monkeypatch):
+    monkeypatch.delenv("IMAGE", raising=False)
+    env = rm.environment(ROOT, None)
+    assert env["image"] is None and env["gpu"] is None
+    assert env["os"] and env["cpu"].endswith(" cores") and env["ram_gb"]
+    assert env["lerobot"]

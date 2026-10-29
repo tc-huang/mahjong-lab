@@ -3,20 +3,24 @@
 The tiles' faces in the camera frames are adapted from Cangjie6's
 Mahjong_eg_TW.jpg under CC BY-SA 4.0 (assets/objects/mahjong/ARTWORK_NOTICE.md),
 so a dataset that shows them is shared under CC BY-SA 4.0, with the
-attribution, license link and change notice on its card.
+attribution, license link and change notice on its card. A dataset that
+mahjong_lab.scripts.record recorded has its recording on the card before
+them, written from its meta/recording.json (recording_card.py).
 
 The Hub token comes from HF_TOKEN or the local login. On a SkyPilot cluster,
 put HF_TOKEN in .env, which lab.sh passes as a secret; a fine-grained token
 that can write only this dataset's repository keeps the exposure small.
 
-    uv run python src/data/push_to_hub.py dataset/mahjong_v1/tray07_twos \\
-        tc-huang/mahjong_v1_tray07_twos --private
+    uv run python src/data/push_to_hub.py dataset/mahjong_v1_tray07_twos_physx_off5 \\
+        tc-huang/mahjong_v1_tray07_twos_physx_off5 --private
 """
 
 import argparse
 from pathlib import Path
 
 from lerobot.datasets import LeRobotDataset
+
+from data.recording_card import recording_card
 
 LICENSE = "cc-by-sa-4.0"
 TAGS = ["mahjong", "so101", "simulation", "isaac-lab"]
@@ -31,9 +35,10 @@ dataset is shared under CC BY-SA 4.0 as well. No endorsement by the source
 author is implied."""
 
 
-def card_description(description: str | None) -> str:
-    """The card's description: the dataset's own, then the attribution."""
-    return "\n\n".join(part for part in (description, ATTRIBUTION) if part)
+def card_description(root: Path, repo_id: str) -> str:
+    """The card's description: the dataset's recording, if it has one, then
+    the attribution."""
+    return "\n\n".join(p for p in (recording_card(root, repo_id), ATTRIBUTION) if p)
 
 
 def main() -> None:
@@ -43,9 +48,6 @@ def main() -> None:
     parser.add_argument("root", type=Path, help="the dataset's directory")
     parser.add_argument("repo_id", help="e.g. tc-huang/mahjong_reach_random_1k")
     parser.add_argument("--private", action="store_true")
-    parser.add_argument(
-        "--description_file", type=Path, help="a Markdown file: what the dataset holds"
-    )
     args = parser.parse_args()
 
     dataset = LeRobotDataset(args.repo_id, root=args.root)
@@ -53,9 +55,7 @@ def main() -> None:
         tags=TAGS,
         license=LICENSE,
         private=args.private,
-        dataset_description=card_description(
-            args.description_file.read_text().strip() if args.description_file else None
-        ),
+        dataset_description=card_description(args.root, args.repo_id),
     )
     print(f"pushed {args.root} to https://huggingface.co/datasets/{args.repo_id}")
 

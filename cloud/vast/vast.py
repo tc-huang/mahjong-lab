@@ -470,6 +470,7 @@ def scripts(
     run: Path | None = None,
     extra: dict[str, str] | None = None,
     commit: str | None = None,
+    image: str | None = None,
 ) -> dict[str, str]:
     """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
     main.sh; overrides set the task's envs, as sky launch --env does, and,
@@ -477,7 +478,9 @@ def scripts(
     secrets in left_out, and the registry's, are not written. extra maps a
     secret to export to the shell or .env name its value is read from, e.g.
     a token that can write only one repository. commit, the code's, goes to
-    GIT_COMMIT whatever overrides say, as the host has no .git to ask."""
+    GIT_COMMIT whatever overrides say, as the host has no .git to ask, and
+    image, the one the task runs on, to IMAGE, which a container cannot
+    tell itself."""
     task = yaml.safe_load(task_path.read_text())
     envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
     unknown = set(overrides) - set(envs)
@@ -486,6 +489,8 @@ def scripts(
     envs.update(overrides)
     if commit:
         envs["GIT_COMMIT"] = commit
+    if image:
+        envs["IMAGE"] = image
     declared = task.get("secrets") or {}
     unknown = set(left_out) - set(declared)
     if unknown:
@@ -763,6 +768,7 @@ def launch(args) -> None:
     commit = full_sha(args.commit)
     args.task = at_commit(args.task, commit)
     args.run = at_commit(args.run, commit)
+    name, login = (args.image, None) if args.image else image(args.task)
     files = scripts(
         args.task,
         dict(e.split("=", 1) for e in args.env),
@@ -770,6 +776,7 @@ def launch(args) -> None:
         args.run,
         dict(e.split("=", 1) for e in args.secret),
         commit=commit,
+        image=name,
     )
     archive = with_upstream(code_archive(commit))
     if args.resume:
@@ -816,12 +823,11 @@ def launch(args) -> None:
         sys.exit("credit short of --max-hours: add credit or lower --max-hours")
     if not args.yes:
         OUT.mkdir(parents=True, exist_ok=True)
-        for name, text in files.items():
-            if name != "secrets.sh":
-                (OUT / f"preview_{name}").write_text(text)
+        for file, text in files.items():
+            if file != "secrets.sh":
+                (OUT / f"preview_{file}").write_text(text)
         print(f"dry run: scripts in {OUT}/preview_*; pass --yes to rent it")
         return
-    name, login = (args.image, None) if args.image else image(args.task)
     body = {
         "client_id": "me",
         "image": name,

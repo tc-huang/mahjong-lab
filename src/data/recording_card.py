@@ -1,0 +1,192 @@
+"""The Hub card's recording section of a dataset that
+mahjong_lab.scripts.record recorded, written from its meta/recording.json
+(mahjong_lab.recording_meta) and meta/info.json: what it holds, the
+arguments and code it was recorded with, the commands that record it again,
+each stretch recorded and what it ran on. push_to_hub.py puts it before the
+attribution.
+"""
+
+import json
+import shlex
+from pathlib import Path
+
+REPO_URL = "https://github.com/tc-huang/hands-on-robot-learning"
+LAUNCHED = ("--physics", "--device")
+"""record.py's flags the record job adds to RECORD_ARGS, from PHYSICS and
+DEVICE."""
+ENVIRONMENT = (
+    ("OS", "os"),
+    ("CPU", "cpu"),
+    ("RAM [GB]", "ram_gb"),
+    ("GPU", "gpu"),
+    ("Image", "image"),
+    ("Python", "python"),
+    ("Isaac Sim", "isaacsim"),
+    ("Isaac Lab", "isaaclab"),
+    ("PyTorch", "torch"),
+    ("LeRobot", "lerobot"),
+)
+
+
+def seed_ranges(seeds: list[int] | None) -> str:
+    """seeds as runs, e.g. 0-3, 5; unknown if None."""
+    if seeds is None:
+        return "unknown"
+    runs: list[list[int]] = []
+    for seed in sorted(seeds):
+        if runs and seed == runs[-1][1] + 1:
+            runs[-1][1] = seed
+        else:
+            runs.append([seed, seed])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs) or "none"
+
+
+def flag_value(argv: list[str], flag: str) -> str | None:
+    return argv[argv.index(flag) + 1] if flag in argv[:-1] else None
+
+
+def without(argv: list[str], flags: tuple[str, ...]) -> list[str]:
+    """argv without flags and their values."""
+    out, skip = [], False
+    for arg in argv:
+        if skip:
+            skip = False
+        elif arg in flags:
+            skip = True
+        else:
+            out.append(arg)
+    return out
+
+
+def with_episodes(argv: list[str], episodes: int) -> list[str]:
+    out = list(argv)
+    if "--episodes" in out[:-1]:
+        out[out.index("--episodes") + 1] = str(episodes)
+    return out
+
+
+def gpu_text(gpu: dict | None) -> str:
+    if not gpu:
+        return "none"
+    parts = [gpu.get("name") or "unknown"]
+    if gpu.get("memory_gb"):
+        parts.append(f"{gpu['memory_gb']} GB")
+    if gpu.get("driver"):
+        parts.append(f"driver {gpu['driver']}")
+    if gpu.get("cuda"):
+        parts.append(f"CUDA {gpu['cuda']}")
+    return ", ".join(parts)
+
+
+def cell(value) -> str:
+    return "" if value is None else str(value).replace("|", "\\|")
+
+
+def commit_link(sha: str | None) -> str:
+    if not sha:
+        return "unknown"
+    if sha.endswith("-dirty"):
+        return f"`{sha}` (uncommitted changes)"
+    return f"[`{sha[:12]}`]({REPO_URL}/tree/{sha})"
+
+
+def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
+    """The recording section of the dataset at dataset_dir, to go to the
+    Hub as repo_id; None without meta/recording.json."""
+    path = dataset_dir / "meta" / "recording.json"
+    if not path.exists():
+        return None
+    kept = json.loads(path.read_text())
+    info = json.loads((dataset_dir / "meta" / "info.json").read_text())
+    identity, stretches = kept["identity"], kept["stretches"]
+    args = identity["args"]
+    episodes = info["total_episodes"]
+    last = stretches[-1]
+    argv = with_episodes(last["argv"], episodes)
+    lines = [
+        "## Recording",
+        "",
+        f"{episodes} episodes, {info['total_frames']} frames at {info['fps']} fps,"
+        f" of the {args['task']} task with {args['num_tiles']} tiles"
+        + (f" of the {args['faces']} faces" if args.get("faces") else "")
+        + f", recorded with `mahjong_lab.scripts.record` of [{REPO_URL}]({REPO_URL})"
+        " (`mahjong/`) and converted with `src/data/isaaclab_to_lerobot.py`.",
+        "",
+        "### Arguments",
+        "",
+        "| Argument | Value |",
+        "| --- | --- |",
+        *(
+            f"| `--{key.replace('_', '-')}` | `{cell(value)}` |"
+            for key, value in sorted(args.items())
+        ),
+        "",
+        f"The code and assets the episodes depend on hash to `{identity['data_code']}`"
+        " (sha256, `mahjong_lab.recording_meta.DATA_CODE`)"
+        + (
+            f"; Isaac Lab at `{identity['isaaclab_ref']}`."
+            if identity.get("isaaclab_ref")
+            else "."
+        ),
+        "",
+        "### Recording it again",
+        "",
+        f"At commit {commit_link(last['commit'])}, record.py's command line:",
+        "",
+        "```sh",
+        f"python -m mahjong_lab.scripts.record {shlex.join(argv)}",
+        "```",
+    ]
+    if any((s.get("environment") or {}).get("image") for s in stretches):
+        record_args = shlex.join(without(argv, LAUNCHED))
+        lines += [
+            "",
+            (
+                "or the record job on a rented GPU, which checks the dataset and pushes"
+                " it here; `cloud/runpod/runpod.py` and `cloud/skypilot/launch.sh`"
+                " take the same envs:"
+            ),
+            "",
+            "```sh",
+            f"uv run python cloud/vast/vast.py launch --commit {last['commit']} \\",
+            "  --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \\",
+            f"  --env RECORD_ARGS={shlex.quote(record_args)} \\",
+            (
+                f"  --env PHYSICS={flag_value(argv, '--physics') or args['physics']}"
+                f" --env HUB_DATASET={repo_id}"
+            ),
+            "```",
+        ]
+    lines += [
+        "",
+        (
+            "Each chunk draws its episodes from its seed, so the same seeds lay the"
+            " same scenes out; PhysX's motions may still differ slightly on another"
+            " GPU, and RTX's images differ from run to run."
+        ),
+        "",
+        "### Stretches recorded",
+        "",
+        "| # | Commit | Started (UTC) | Ended (UTC) | Episodes | Seeds |",
+        "| --- | --- | --- | --- | --- | --- |",
+        *(
+            f"| {n} | {commit_link(s['commit'])} | {s['started']} | {s['ended']}"
+            f" | {s['episodes'][0]} to {s['episodes'][1]} | {seed_ranges(s['seeds'])} |"
+            for n, s in enumerate(stretches, 1)
+        ),
+        "",
+        "### Environment",
+        "",
+        "| | "
+        + " | ".join(f"Stretch {n}" for n in range(1, len(stretches) + 1))
+        + " |",
+        "| --- | " + " | ".join("---" for _ in stretches) + " |",
+    ]
+    for label, key in ENVIRONMENT:
+        values = [(s.get("environment") or {}).get(key) for s in stretches]
+        if key == "gpu":
+            texts = [gpu_text(v) for v in values]
+        else:
+            texts = [cell(v) if v is not None else "none" for v in values]
+        lines.append(f"| {label} | " + " | ".join(texts) + " |")
+    return "\n".join(lines)

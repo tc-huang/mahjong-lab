@@ -9,8 +9,9 @@ offset, the policy acting N_ACTION_STEPS steps of each chunk, the scripted
 policy approaching its hovers as the detour recording's does; DAGGER_ARGS
 go to dagger.py last. The takeovers' HDF5 files go to ~/dagger/NAME and the
 dataset made of them to outputs/eval/NAME/lerobot, beside the logs
-(episodes.jsonl, dagger.jsonl, dagger_summary.json) and commit.txt, the
-code's commit (git_commit.py). --seed defaults to
+(episodes.jsonl, dagger.jsonl, dagger_summary.json) and run.json, the
+code's commit (git_commit.py), the model, the seed and dagger.py's command
+(run_record.py). --seed defaults to
 2,000,000, which keeps the layouts apart from the recordings' and the
 evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code, or 8 if the
 code's commit is unknown.
@@ -25,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint
+from run_record import write_run
 
 
 def main() -> None:
@@ -32,8 +34,6 @@ def main() -> None:
     sha = commit(ROOT)
     ckpt = checkpoint(env["REPO"], env["REV"])
     out = ROOT / "outputs/eval" / env["NAME"]
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "commit.txt").write_text(sha + "\n")
     extra = shlex.split(env.get("DAGGER_ARGS", ""))
     if "--seed" not in extra:
         extra += ["--seed", "2000000"]
@@ -49,6 +49,7 @@ def main() -> None:
     cmd += ["--eval-arg=--policy.compile_model=false"]
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
     cmd += ["--device", env.get("DEVICE") or "cuda:0", *extra]
+    write_run(out, sha, env["REPO"], env["REV"], cmd)
     print(
         f"[dagger] {env['REPO']}@{env['REV']} on {env.get('FACES') or 'twos'} -> {out}",
         flush=True,

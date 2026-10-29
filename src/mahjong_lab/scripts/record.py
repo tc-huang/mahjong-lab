@@ -68,6 +68,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Generator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -753,23 +754,38 @@ class Converter:
 # Recording the dataset.
 
 
-def gpu_name(device: str) -> str | None:
-    """The GPU device records on, if it is one."""
-    if device.startswith("cuda") and torch.cuda.is_available():
-        return torch.cuda.get_device_name(torch.device(device))
-    return None
+def gpu_info(device: str) -> dict | None:
+    """The GPU device records on, if it is one: its name, memory, driver
+    and the CUDA PyTorch was built with."""
+    if not (device.startswith("cuda") and torch.cuda.is_available()):
+        return None
+    props = torch.cuda.get_device_properties(torch.device(device))
+    try:
+        driver = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            capture_output=True, text=True, check=False,
+        ).stdout.split("\n")[0].strip() or None  # fmt: skip
+    except FileNotFoundError:
+        driver = None
+    return {
+        "name": props.name,
+        "memory_gb": round(props.total_memory / 2**30, 1),
+        "driver": driver,
+        "cuda": torch.version.cuda,
+    }
 
 
 class ShortOfEpisodes(RuntimeError):
     """The dataset holds fewer episodes than asked for."""
 
 
-def record_dataset(args: argparse.Namespace) -> None:
+def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
     """Record the chunks the dataset args names still needs; raises
     ShortOfEpisodes if it ends up short of --episodes, and
     recording_meta.Mismatch if it holds episodes recorded otherwise or
     from the seeds to come. What a run adds is logged in its
-    meta/recording.json, failed or not."""
+    meta/recording.json, failed or not, with argv, the command line args
+    came from."""
     name = dataset_name(args)
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
@@ -797,7 +813,8 @@ def record_dataset(args: argparse.Namespace) -> None:
                     None
                     if seeds_after is None or seeds_before is None
                     else sorted(seeds_after - seeds_before),
-                    gpu_name(args.device),
+                    argv,
+                    gpu_info(args.device),
                 )
     elif todo:
         record_chunks(args, name, dataset_dir, todo)
@@ -861,7 +878,7 @@ def main() -> None:
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.
     with session(args.physics, args.device):
-        record_dataset(args)
+        record_dataset(args, sys.argv[1:])
 
 
 if __name__ == "__main__":

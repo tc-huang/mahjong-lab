@@ -12,6 +12,7 @@ must also go on from new seeds: those the dataset's episodes drew from
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
@@ -173,9 +174,32 @@ def commit(root: Path) -> str | None:
     return head.stdout.strip() + ("-dirty" if status.stdout else "")
 
 
+def _sysctl(name: str) -> str | None:
+    try:
+        out = subprocess.run(
+            ["sysctl", "-n", name], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return None
+    return out.stdout.strip() or None
+
+
+def os_name() -> str:
+    """The OS: the Linux distribution's name, or macOS and its version."""
+    release = Path("/etc/os-release")
+    if release.exists():
+        for line in release.read_text().splitlines():
+            if line.startswith("PRETTY_NAME="):
+                return line.split("=", 1)[1].strip('"')
+    if mac := platform.mac_ver()[0]:
+        return f"macOS {mac}"
+    return platform.platform()
+
+
 def cpu() -> str:
-    """The CPU's model and its count of logical cores."""
-    model = platform.processor() or platform.machine()
+    """The CPU's model, from /proc/cpuinfo or macOS's sysctl, and its
+    count of logical cores."""
+    model = _sysctl("machdep.cpu.brand_string") or platform.machine()
     info = Path("/proc/cpuinfo")
     if info.exists():
         for line in info.read_text().splitlines():
@@ -183,6 +207,53 @@ def cpu() -> str:
                 model = line.split(":", 1)[1].strip()
                 break
     return f"{model}, {os.cpu_count()} cores"
+
+
+def ram_gb() -> float | None:
+    """The machine's memory, from /proc/meminfo or macOS's sysctl."""
+    info = Path("/proc/meminfo")
+    if info.exists():
+        for line in info.read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return round(int(line.split()[1]) / 2**20, 1)
+    memsize = _sysctl("hw.memsize")
+    return round(int(memsize) / 2**30, 1) if memsize else None
+
+
+def installed(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def locked(root: Path, name: str) -> str | None:
+    """name's version in root's uv.lock, the uv environment's, which the
+    conversion runs in."""
+    lines = (root / "uv.lock").read_text().splitlines()
+    for here, line in enumerate(lines[:-1]):
+        if line == f'name = "{name}"' and lines[here + 1].startswith("version = "):
+            return lines[here + 1].split('"')[1]
+    return None
+
+
+def environment(root: Path, gpu: dict | None) -> dict:
+    """What a stretch ran on: the OS, CPU, memory, gpu (its name, memory,
+    driver and CUDA, from record.py, or None), the image IMAGE names, which
+    the launchers set and a run outside a container has none of, and the
+    versions the episodes depend on."""
+    return {
+        "os": os_name(),
+        "cpu": cpu(),
+        "ram_gb": ram_gb(),
+        "gpu": gpu,
+        "image": os.environ.get("IMAGE") or None,
+        "python": platform.python_version(),
+        "isaacsim": installed("isaacsim"),
+        "isaaclab": installed("isaaclab"),
+        "torch": installed("torch"),
+        "lerobot": locked(root, "lerobot"),
+    }
 
 
 def now() -> str:
@@ -196,11 +267,13 @@ def log_stretch(
     started: str,
     episodes: tuple[int, int],
     seeds: list[int] | None,
-    gpu: str | None,
+    argv: list[str],
+    gpu: dict | None,
 ) -> None:
     """Add a stretch to the dataset's recording.json, writing it with ident
-    if the dataset has none: when it ran, on what, the episodes it added
-    (from, to) and the seeds of its chunks."""
+    if the dataset has none: its commit, when it ran, the episodes it added
+    (from, to), the seeds of its chunks, record.py's argv and what it ran
+    on (environment)."""
     path = dataset_dir / "meta" / RECORDING
     kept = read(dataset_dir) or {"identity": ident, "stretches": []}
     kept["stretches"].append(
@@ -210,8 +283,8 @@ def log_stretch(
             "ended": now(),
             "episodes": list(episodes),
             "seeds": seeds,
-            "gpu": gpu,
-            "cpu": cpu(),
+            "argv": argv,
+            "environment": environment(root, gpu),
         }
     )
     path.write_text(json.dumps(kept, indent=2) + "\n")

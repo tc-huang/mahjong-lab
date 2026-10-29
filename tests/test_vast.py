@@ -521,3 +521,9 @@ def test_the_task_is_read_as_the_commit_has_it(vast, tmp_path, monkeypatch):
     outside = tmp_path / "community.yaml"
     assert vast.at_commit(outside, head) == outside
     assert vast.at_commit(None, head) is None
+
+
+def test_scripts_name_the_image(vast, task, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "x")
+    files = vast.scripts(task, {}, image="ghcr.io/x/isaac-lab:3.0.0")
+    assert "export IMAGE=ghcr.io/x/isaac-lab:3.0.0\n" in files["env.sh"]

@@ -348,3 +348,17 @@ def test_git_commit_refuses_no_checkout(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as stopped:
         git_commit.commit(tmp_path)
     assert stopped.value.code == git_commit.NO_COMMIT
+
+
+run_record = load("run_record")
+
+
+def test_a_run_names_its_commit_model_and_seed(tmp_path):
+    import json
+
+    cmd = ["python", "-m", "mahjong_lab.scripts.serve", "--task", "tray", "--seed", "7"]
+    run_record.write_run(tmp_path / "run", "abc123", "u/m", "step-1", cmd)
+    run = json.loads((tmp_path / "run" / "run.json").read_text())
+    assert run["commit"] == "abc123" and run["repo"] == "u/m"
+    assert run["seed"] == 7 and run["module"] == "mahjong_lab.scripts.serve"
+    assert run["args"] == ["--task", "tray", "--seed", "7"]

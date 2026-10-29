@@ -15,8 +15,9 @@
 #
 # The task's workdir is HEAD's files, from git archive, not this checkout:
 # no ignore file decides what goes, and the task gets HEAD's SHA as
-# GIT_COMMIT. A working tree with uncommitted changes, untracked files
-# among them, is refused, as they would not go along.
+# GIT_COMMIT, and the image its resources name as IMAGE. A working tree with
+# uncommitted changes, untracked files among them, is refused, as they
+# would not go along.
 #
 # Usage:
 #   cloud/skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
@@ -40,7 +41,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 # The megabytes of this machine's files that the task's file_mounts upload,
@@ -108,6 +109,19 @@ from_netrc() {
        m && $1 == "password" { print $2; exit }' "${HOME}/.netrc"
 }
 
+# The image the task's resources name, without SkyPilot's docker: prefix;
+# empty if none.
+task_image() {
+  uv run --no-dev --project "${REPO_ROOT}" python - "$1" <<'PY'
+import sys
+
+import yaml
+
+spec = yaml.safe_load(open(sys.argv[1])) or {}
+print(((spec.get("resources") or {}).get("image_id") or "").removeprefix("docker:"))
+PY
+}
+
 # The files of commit under this directory, extracted once into
 # outputs/skypilot/workdir/<commit>, whose path it prints.
 commit_workdir() {
@@ -171,13 +185,17 @@ main() {
     err "uncommitted changes in ${REPO_ROOT}: commit them first."
     exit 1
   fi
-  local commit workdir
+  local commit workdir image
   commit="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
   workdir="$(commit_workdir "${commit}")"
+  image="$(task_image "${task}")"
+  local -a image_args=()
+  [[ -n "${image}" ]] && image_args=(--env "IMAGE=${image}")
 
-  echo "secrets: ${secret_args[*]:-none}; GIT_COMMIT=${commit}" >&2
+  echo "secrets: ${secret_args[*]:-none}; GIT_COMMIT=${commit}; IMAGE=${image:-none}" >&2
   exec sky "${verb}" "$@" ${secret_args[@]+"${secret_args[@]}"} \
-    --workdir "${workdir}" --env "GIT_COMMIT=${commit}"
+    --workdir "${workdir}" --env "GIT_COMMIT=${commit}" \
+    ${image_args[@]+"${image_args[@]}"}
 }
 
 main "$@"

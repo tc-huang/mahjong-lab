@@ -12,7 +12,8 @@ SERVE_ARGS go to serve.py last, e.g. --settle-steps 10, or --num-tiles 7
 for the reach task. One evaluation goes to outputs/eval/NAME, and more to
 NAME/<repo's name>_<revision> for each model and n<N> for each number of
 steps: episodes.jsonl, lerobot-eval's videos and, for the tray task, a trace
-every 60 steps, and commit.txt, the code's commit (git_commit.py).
+every 60 steps, and run.json, the code's commit (git_commit.py), the
+model, the seed and serve.py's command (run_record.py).
 TRACE=first keeps each traced batch's first camera frames
 only, where a reset's leftover tiles show, and TRACE=none none, the joints
 and actions staying either way: the frames are most of a trace, and the
@@ -35,8 +36,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint, evict, policy_type
+from run_record import write_run
 
 CAMERAS = ("front_cam", "gripper_cam")
+EVAL_SEED = 1_000_000
+"""serve.py's default --seed, given whenever SERVE_ARGS gives none, for
+run.json to name it."""
 
 
 def runs(env) -> list[tuple[str, str, str, str]]:
@@ -76,8 +81,6 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     task = env.get("TASK") or "tray"
     ckpt = checkpoint(repo, rev)
     out = ROOT / "outputs/eval" / name
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "commit.txt").write_text(sha + "\n")
     cmd = [sys.executable, "-m", "mahjong_lab.scripts.serve", "--task", task]
     cmd += ["--faces", env.get("FACES") or "twos"]
     cmd += ["--num-envs", env.get("ENVS") or "14"]
@@ -95,7 +98,11 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
         cmd += ["--record-dir", str(out / "episodes")]
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
     cmd += ["--device", env.get("DEVICE") or "cuda:0"]
-    cmd += shlex.split(env.get("SERVE_ARGS", ""))
+    serve_args = shlex.split(env.get("SERVE_ARGS", ""))
+    if "--seed" not in serve_args:
+        cmd += ["--seed", str(EVAL_SEED)]
+    cmd += serve_args
+    write_run(out, sha, repo, rev, cmd)
     print(
         f"[eval] {repo}@{rev}, n_action_steps {steps}, on {task} -> {out}", flush=True
     )
