@@ -96,7 +96,9 @@ instance holds. Nothing secret goes to them:
   `cloud/jobs/record.yaml`, which records only a policy accepted with the
   same `RECORD_ARGS`, `PHYSICS` and code, records, runs `hover_dwell.py
 --check` and `src/data/check_dataset.py` and, with `HUB_DATASET`, pushes
-  to the Hub, from where a rerun on a new instance resumes. Its script,
+  to the Hub, from where a rerun on a new instance resumes, if the
+  dataset's `meta/recording.json` shows it was recorded with the same
+  arguments and data code and from earlier seeds. Its script,
   `cloud/jobs/record.py`, lists the exit codes, 3 to 8.
 - `copy` moves the dataset from the recording instance to the training one,
   held with `--hold` until it arrives, over SSH with a key made for the

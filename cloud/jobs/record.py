@@ -10,7 +10,8 @@ exits 3 before recording anything, unless SKIP_ACCEPTANCE=1. DEVICE
 (cuda:0 by default) records elsewhere, e.g. cpu in the CPU image.
 
 A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
-record.py resumes from a dataset's count. PUSH_EVERY records that many
+record.py resumes from a dataset's count, if its meta/recording.json says
+it was recorded alike and from earlier seeds (mahjong_lab.recording_meta). PUSH_EVERY records that many
 episodes at a time, each stretch checked (src/data/hover_dwell.py's holds,
 src/data/check_dataset.py's count and videos) and pushed before the next;
 a recording that fails has the episodes it finished checked and pushed
@@ -159,6 +160,7 @@ def main() -> None:
     step = int(os.environ.get("PUSH_EVERY") or episodes)
     target = recorded(root)
     while target < episodes:
+        before = target
         target = min(target + step, episodes)
         say(f"record to {target}")
         cmd = [sys.executable, "-m", "mahjong_lab.scripts.record"]
@@ -179,8 +181,9 @@ def main() -> None:
         say(f"record exited {run.returncode}")
         if run.returncode:
             # What was recorded before the failure is pushed, not lost with
-            # the host.
-            if (n := recorded(root)) > 0:
+            # the host; nothing is pushed if nothing was, e.g. when the
+            # dataset was recorded otherwise (recording_meta).
+            if (n := recorded(root)) > before:
                 publish(root, n, hub_dataset)
             sys.exit(run.returncode)
         publish(root, target, hub_dataset)

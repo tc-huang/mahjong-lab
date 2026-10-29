@@ -40,7 +40,12 @@ off the disk. Without --root, the files are kept and nothing is converted.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
-seed, rather than recorded again, so no episode is recorded twice.
+seed, rather than recorded again, so no episode is recorded twice. Its
+meta/recording.json (recording_meta) keeps what it was recorded with: a
+run that would add episodes recorded otherwise, with other arguments than
+--episodes, --out, --root and --device or other code than the episodes
+depend on, or from seeds its episodes already drew from, fails before it
+records, and each run that adds episodes is logged there.
 
 --renderer mirabilis renders the cameras with mirabilis instead of the
 engine's renderer, in --mirabilis-quality's tier, as serve.py's does: on a
@@ -72,6 +77,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 import torch
 
+from mahjong_lab import recording_meta
 from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.runtime import (
     MIRABILIS_QUALITIES,
@@ -103,6 +109,8 @@ if TYPE_CHECKING:
 REPO = Path(__file__).resolve().parents[3]
 """mahjong/, the uv project the conversion runs in."""
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+UV_PYTHON = [UV, "run", "--project", str(REPO), "--frozen", "--no-dev", "python"]
+"""Python in the repository's uv environment, where LeRobot and pandas are."""
 RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
 """--task's rack tasks, and the kind each registers (tasks.rack.config)."""
 REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
@@ -749,18 +757,53 @@ class Converter:
 # Recording the dataset.
 
 
+def gpu_name(device: str) -> str | None:
+    """The GPU device records on, if it is one."""
+    if device.startswith("cuda") and torch.cuda.is_available():
+        return torch.cuda.get_device_name(torch.device(device))
+    return None
+
+
 class ShortOfEpisodes(RuntimeError):
     """The dataset holds fewer episodes than asked for."""
 
 
 def record_dataset(args: argparse.Namespace) -> None:
     """Record the chunks the dataset args names still needs; raises
-    ShortOfEpisodes if it ends up short of --episodes."""
+    ShortOfEpisodes if it ends up short of --episodes, and
+    recording_meta.Mismatch if it holds episodes recorded otherwise or
+    from the seeds to come. What a run adds is logged in its
+    meta/recording.json, failed or not."""
     name = dataset_name(args.num_tiles, args.faces, args.task)
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
     todo = chunks_left(held, args.episodes, args.chunk, args.seed)
-    if todo:
+    if todo and dataset_dir is not None:
+        identity = recording_meta.identity(args, REPO)
+        seeds_before: set[int] | None = set()
+        if held:
+            recording_meta.check_resume(
+                dataset_dir, identity, args.seed, todo[0].seed, UV_PYTHON
+            )
+            seeds_before = recording_meta.held_seeds(dataset_dir, UV_PYTHON)
+        started = recording_meta.now()
+        try:
+            record_chunks(args, name, dataset_dir, todo)
+        finally:
+            if (after := episodes_held(dataset_dir)) > held:
+                seeds_after = recording_meta.held_seeds(dataset_dir, UV_PYTHON)
+                recording_meta.log_stretch(
+                    dataset_dir,
+                    identity,
+                    REPO,
+                    started,
+                    (held, after),
+                    None
+                    if seeds_after is None or seeds_before is None
+                    else sorted(seeds_after - seeds_before),
+                    gpu_name(args.device),
+                )
+    elif todo:
         record_chunks(args, name, dataset_dir, todo)
     if dataset_dir is not None:
         held = episodes_held(dataset_dir)

@@ -41,7 +41,7 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 
 - `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
 - `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
-- 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續。結束碼 3 到 8 見 `cloud/jobs/record.py` 的開頭。
+- 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續；資料集的 `meta/recording.json` 必須顯示當初用的參數和影響資料的程式碼都相同，且用過的 seed 都在接下來的之前，才會接續。結束碼 3 到 8 見 `cloud/jobs/record.py` 的開頭。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 
