@@ -8,6 +8,9 @@ where the file has it (intended_actions), else the one taken. The task is the
 file's, or in a reach file the instruction naming the episode's target. An existing
 dataset at --root is appended to, so batches can be added as they are
 recorded; --max-episodes stops once the dataset holds that many.
+--include-failed takes the failed episodes too, and writes how each episode
+ended to meta/outcomes.jsonl (OUTCOMES), --outcomes giving a served
+evaluation's outcomes.
 --skip-frames drops each episode's first frames: under RTX, those after a
 reset still show faint remnants of the last episode's scene, fading over
 about 10 frames, which neither rerendering on reset nor non-temporal
@@ -39,6 +42,10 @@ from lerobot.datasets import LeRobotDataset
 
 from data.lerobot_format import ROBOT_TYPE, lerobot_features, to_lerobot_units
 
+OUTCOMES = "outcomes.jsonl"
+"""The file in a dataset's meta/ that says, with --include-failed, how each
+episode ended: a row of its episode_index, success, outcome and
+scene_episode, (seed, environment, episode)."""
 ENV_ARGS = "isaaclab_env_args.json"
 """The file in a dataset's meta/ keeping the recordings' env_args, which
 src/data/export_scene.py needs to lay the scene out again."""
@@ -167,11 +174,16 @@ def convert(
     include_failed: bool = False,
     max_episodes: int | None = None,
     skip_frames: int = 0,
+    outcomes: dict[tuple[int, ...], str] | None = None,
 ) -> int:
     """Append the files' episodes to the dataset at root, made if need be,
-    until it holds max_episodes; returns how many were added."""
+    until it holds max_episodes; returns how many were added. With
+    include_failed, each one's row goes to meta/OUTCOMES: its success, and
+    its outcome, the demo's own (dagger.py's) or the one outcomes gives its
+    (seed, environment, episode), as serve.py's episodes.jsonl does."""
     dataset = None
     saved = 0
+    rows: list[dict] = []
     try:
         for path in hdf5_files:
             with h5py.File(path, "r") as file:
@@ -226,13 +238,44 @@ def convert(
                         )
                     dataset.save_episode()
                     saved += 1
+                    if include_failed:
+                        rows.append(outcome_row(demo, dataset, outcomes or {}))
                     print(f"saved {path}:{name}: {len(steps)} frames")
     finally:
         if dataset is not None:
             dataset.finalize()
+        if rows:
+            with (root / "meta" / OUTCOMES).open("a") as f:
+                f.writelines(json.dumps(row) + "\n" for row in rows)
     if dataset is not None:
         check_videos(root, dataset.fps)
     return saved
+
+
+def outcome_row(demo: h5py.Group, dataset, outcomes: dict) -> dict:
+    """The meta/OUTCOMES row of demo, the dataset's last episode."""
+    triple = tuple(int(x) for x in demo["episode"][0]) if "episode" in demo else None
+    outcome = demo.attrs.get("outcome")
+    if outcome is None and triple is not None:
+        outcome = outcomes.get(triple)
+    return {
+        "episode_index": dataset.meta.total_episodes - 1,
+        "success": bool(demo.attrs.get("success", False)),
+        "outcome": None if outcome is None else str(outcome),
+        "scene_episode": None if triple is None else list(triple),
+    }
+
+
+def read_outcomes(path: Path) -> dict[tuple[int, ...], str]:
+    """serve.py's episodes.jsonl at path as (seed, environment, episode) to
+    outcome."""
+    out = {}
+    for line in path.read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if row.get("episode") is not None and "outcome" in row:
+                out[tuple(row["episode"])] = row["outcome"]
+    return out
 
 
 def check_videos(root: Path, fps: int) -> None:
@@ -263,6 +306,12 @@ def main() -> None:
     parser.add_argument("--include-failed", action="store_true")
     parser.add_argument("--max-episodes", type=int, default=None)
     parser.add_argument("--skip-frames", type=int, default=0)
+    parser.add_argument(
+        "--outcomes",
+        type=Path,
+        default=None,
+        help="serve.py's episodes.jsonl, for each episode's outcome",
+    )
     args = parser.parse_args()
     repo_id = args.repo_id or f"local/{args.hdf5_files[0].stem}"
     root = args.root or ROOT / "dataset" / repo_id.split("/")[-1]
@@ -273,6 +322,7 @@ def main() -> None:
         args.include_failed,
         args.max_episodes,
         args.skip_frames,
+        read_outcomes(args.outcomes) if args.outcomes else None,
     )
     print(f"{saved} episodes added to {root}")
 

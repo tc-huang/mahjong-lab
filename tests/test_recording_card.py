@@ -70,3 +70,33 @@ def test_a_dataset_without_its_recording_gets_the_attribution_alone(tmp_path):
     assert card_description(tmp_path, "u/d") == ATTRIBUTION
     full = card_description(dataset(tmp_path / "d", None), "u/d")
     assert full.startswith("## Recording") and full.endswith(ATTRIBUTION)
+
+
+def test_a_runs_dataset_gets_its_run_on_the_card(tmp_path):
+    from data.push_to_hub import card_description
+
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta/info.json").write_text(
+        json.dumps({"total_episodes": 56, "total_frames": 9000, "fps": 30})
+    )
+    run = {
+        "commit": "b" * 40, "started": "2026-10-29T03:00:00Z", "repo": "u/pi05_m",
+        "revision": "step-030000", "seed": 1000000, "seed_overlap": False,
+        "dataset": "pi05_m_eval_step-030000", "module": "mahjong_lab.scripts.serve",
+        "args": ["--task", "tray", "--seed", "1000000"],
+    }  # fmt: skip
+    (tmp_path / "meta/run.json").write_text(json.dumps(run))
+    outcomes = [
+        {"episode_index": 0, "success": True, "outcome": "success"},
+        {"episode_index": 1, "success": False, "outcome": "time_out"},
+        {"episode_index": 2, "success": False, "outcome": "time_out"},
+    ]
+    (tmp_path / "meta/outcomes.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in outcomes)
+    )
+    card = card_description(tmp_path, "u/pi05_m_eval_step-030000")
+    assert "| success | 1 |" in card and "| time_out | 2 |" in card
+    assert card.startswith("## Run")
+    assert "an evaluation of [u/pi05_m]" in card and "seed 1000000" in card
+    assert "did not train on" in card
+    assert "python -m mahjong_lab.scripts.serve --task tray --seed 1000000" in card

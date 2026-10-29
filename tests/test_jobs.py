@@ -436,3 +436,64 @@ def test_a_model_is_named_after_its_dataset(job, hub_repo, ok):
     assert (done.returncode == 0) == ok, done.stderr
     if ok:
         assert done.stdout.strip() == "mahjong_v1_tray07_twos_physx"
+
+
+@pytest.fixture
+def ran(tmp_path):
+    """An evaluation's directory with run.json and one recorded file."""
+    out = tmp_path / "run"
+    (out / "episodes").mkdir(parents=True)
+    (out / "episodes" / "episodes.hdf5").write_bytes(b"")
+    (out / "episodes.jsonl").write_text("{}\n")
+    cmd = ["python", "-m", "mahjong_lab.scripts.serve", "--seed", "7"]
+    run_record.write_run(out, "abc123", "u/m", "main", cmd, "m_eval", False)
+    return out
+
+
+def fake_uv(monkeypatch, exists: bool = False):
+    """uv_python standing in: the conversion makes the dataset's meta/, the
+    Hub says whether the repo exists; the commands go to the list returned."""
+    calls = []
+
+    def uv_python(*args):
+        calls.append(args)
+        if args[0] == "-m":
+            root = Path(args[args.index("--root") + 1])
+            (root / "meta").mkdir(parents=True)
+        if args[0] == "-c":
+            return int(exists)
+        return 0
+
+    monkeypatch.setattr(run_record, "uv_python", uv_python)
+    return calls
+
+
+def test_a_runs_episodes_become_a_dataset_and_go_to_a_new_repo(ran, monkeypatch):
+    calls = fake_uv(monkeypatch)
+    assert run_record.publish_run(ran, "m_eval", "u") == 0
+    convert, there, push = calls
+    assert "--include-failed" in convert and str(ran / "m_eval") in convert
+    assert convert[convert.index("--outcomes") + 1] == str(ran / "episodes.jsonl")
+    assert there[-1] == "u/m_eval"
+    assert push[:3] == ("src/data/push_to_hub.py", str(ran / "m_eval"), "u/m_eval")
+    assert (ran / "m_eval/meta/run.json").exists()
+    assert (ran / "m_eval/meta/eval_episodes.jsonl").exists()
+
+
+def test_a_run_is_not_pushed_over_a_repo_there(ran, monkeypatch):
+    calls = fake_uv(monkeypatch, exists=True)
+    assert run_record.publish_run(ran, "m_eval", "u") == run_record.NOT_PUBLISHED
+    assert len(calls) == 2
+
+
+def test_a_run_is_not_converted_onto_a_dataset_there(ran, monkeypatch):
+    calls = fake_uv(monkeypatch)
+    (ran / "m_eval").mkdir()
+    assert run_record.publish_run(ran, "m_eval", "u") == run_record.NOT_PUBLISHED
+    assert calls == []
+
+
+def test_a_run_without_an_owner_stays_on_the_host(ran, monkeypatch):
+    calls = fake_uv(monkeypatch)
+    assert run_record.publish_run(ran, "m_eval", "") == 0
+    assert len(calls) == 1

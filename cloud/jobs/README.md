@@ -36,15 +36,15 @@ The jobs are peers: none runs another. The record job records only a
 policy the accept job passed, finding its record by the same `RECORD_ARGS`,
 `PHYSICS` and code; the training jobs train on a Hub dataset.
 
-| Job               | What it does                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `accept.yaml`     | accepts the scripted policy `RECORD_ARGS` record with, on `PHYSICS`                                                  |
-| `record.yaml`     | records `RECORD_ARGS`' dataset once accepted, checks it and pushes it to `HUB_DATASET`                               |
-| `eval.yaml`       | evaluates Hub checkpoints on `TASK`, several models or `N_ACTION_STEPS` in turn; `RECORD=1` records the episodes too |
-| `dagger.yaml`     | collects simulated DAgger takeovers on the tray task                                                                 |
-| `test.yaml`       | runs the Isaac Lab tests with `--run-sim` on `PHYSICS` on a GPU                                                      |
-| `train_act.yaml`  | trains ACT on a Hub dataset with `scripts/train_lerobot.sh act`                                                      |
-| `train_pi05.yaml` | fine-tunes pi0.5 from `lerobot/pi05_base` on a Hub dataset                                                           |
+| Job               | What it does                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `accept.yaml`     | accepts the scripted policy `RECORD_ARGS` record with, on `PHYSICS`                                                                |
+| `record.yaml`     | records `RECORD_ARGS`' dataset once accepted, checks it and pushes it to `HUB_DATASET`                                             |
+| `eval.yaml`       | evaluates Hub checkpoints on `TASK`, several models or `N_ACTION_STEPS` in turn; `RECORD=1` records the episodes too, as a dataset |
+| `dagger.yaml`     | collects simulated DAgger takeovers on the tray task                                                                               |
+| `test.yaml`       | runs the Isaac Lab tests with `--run-sim` on `PHYSICS` on a GPU                                                                    |
+| `train_act.yaml`  | trains ACT on a Hub dataset with `scripts/train_lerobot.sh act`                                                                    |
+| `train_pi05.yaml` | fine-tunes pi0.5 from `lerobot/pi05_base` on a Hub dataset                                                                         |
 
 The Isaac Lab jobs (all but training) set up and run alike, each with its
 own yaml; `tests/test_jobs.py` keeps their hosts' setup equal to one

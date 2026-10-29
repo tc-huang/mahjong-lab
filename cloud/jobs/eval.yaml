@@ -47,6 +47,10 @@ envs:
   SERVE_ARGS: ""
   PHYSICS: isaacsim_physx
   RECORD: "0"
+  # With RECORD=1, the Hub owner the recorded episodes' dataset goes to,
+  # <HUB_OWNER>/<model>_eval[...]; HF_TOKEN must write there. Empty: kept
+  # on the host only.
+  HUB_OWNER: ""
   TRACE: all
   # The code's commit, which vast.py and cloud/skypilot/launch.sh set
   # (git_commit.py).
@@ -57,7 +61,8 @@ secrets:
   SKYPILOT_DOCKER_SERVER: ghcr.io
   SKYPILOT_DOCKER_USERNAME: tc-huang
   SKYPILOT_DOCKER_PASSWORD: null
-  # Reads a private REPO and PaliGemma's gated tokenizer.
+  # Reads a private REPO and PaliGemma's gated tokenizer and, with HUB_OWNER,
+  # writes the recorded episodes' dataset.
   HF_TOKEN: null
 
 workdir: .

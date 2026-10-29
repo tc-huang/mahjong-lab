@@ -20,11 +20,18 @@ and actions staying either way: the frames are most of a trace, and the
 results then come home in minutes. RECORD=1 also records every episode,
 the failed ones too, in <the evaluation's directory>/episodes (serve.py
 --record-dir), for src/data/isaaclab_to_lerobot.py to make a dataset with
-each frame's scene, named <REPO's name>_eval[_<REV>] (run.json's dataset,
-mahjong_lab.dataset_names.run_name). DEVICE is cuda:0 by default. Exits
-with the first failed evaluation's code, after running them all, 8 before
-any if the code's commit is unknown, or 10 before an evaluation whose seed
-the model trained on (run_record.py), the others after it left unrun.
+each frame's scene, named
+<REPO's name>_eval[_<REV>][_chunkexec<N_ACTION_STEPS>] (run.json's
+dataset, mahjong_lab.dataset_names.run_name). The job makes it once the
+evaluation ends, failed episodes too and how each ended in its
+meta/outcomes.jsonl, at <the evaluation's directory>/<that name> and,
+with HUB_OWNER, pushes it to a new private Hub repo <HUB_OWNER>/<that
+name>, with a card saying how it ran (run_record.publish_run). DEVICE is cuda:0 by default. Exits with the
+first failed evaluation's code, after running them all, 8 before any if
+the code's commit is unknown, 10 before an evaluation whose seed the
+model trained on (run_record.py), the others after it left unrun, or 11
+for an evaluation whose recorded episodes were not made a dataset or not
+pushed.
 """
 
 import os
@@ -38,7 +45,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint, evict, policy_type
-from run_record import run_seed, seed_overlap, stop_on_overlap, write_run
+from run_record import (
+    publish_run,
+    run_seed,
+    seed_overlap,
+    stop_on_overlap,
+    write_run,
+)
 
 from mahjong_lab.dataset_names import run_name
 
@@ -106,7 +119,8 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     if "--seed" not in serve_args:
         cmd += ["--seed", str(EVAL_SEED)]
     cmd += serve_args
-    dataset = run_name(repo, rev, "eval") if env.get("RECORD") == "1" else None
+    record = env.get("RECORD") == "1"
+    dataset = run_name(repo, rev, "eval", steps) if record else None
     overlap = seed_overlap(ckpt, run_seed(cmd))
     write_run(out, sha, repo, rev, cmd, dataset, overlap)
     stop_on_overlap(overlap, run_seed(cmd), f"{repo}@{rev}", "eval")
@@ -118,6 +132,8 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     stop.set()
     trim(out / "trace", env.get("TRACE") or "all")
     print(f"[eval] {repo}@{rev}, n_action_steps {steps} ended with {code}", flush=True)
+    if record and dataset and code == 0:
+        code = publish_run(out, dataset, env.get("HUB_OWNER", ""))
     return code
 
 

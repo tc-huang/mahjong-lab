@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from lerobot.datasets import LeRobotDataset
 
-from data.isaaclab_to_lerobot import convert, frames
+from data.isaaclab_to_lerobot import OUTCOMES, convert, frames, read_outcomes
 
 JOINTS = [
     "shoulder_pan",
@@ -286,3 +286,46 @@ def test_an_episodes_scene_exports_for_rendering_again(tmp_path):
     assert scene["tile_index"].tolist() == [2, 0]
     assert float(scene["plan_hover"]) == 0.5
     assert (scene["task"], scene["num_tiles"], scene["seed"]) == ("reach", 2, 3)
+
+
+def test_each_episode_says_how_it_ended(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True, False], scene=True)
+    log = tmp_path / "episodes.jsonl"
+    log.write_text(
+        json.dumps({"episode": [3, 1, 0], "outcome": "time_out"})
+        + "\n"
+        + json.dumps({"episode": [3, 0, 0], "outcome": "success"})
+        + "\n"
+    )
+
+    convert(
+        [path], "local/test", tmp_path / "dataset", include_failed=True,
+        outcomes=read_outcomes(log),
+    )  # fmt: skip
+
+    rows = [
+        json.loads(line)
+        for line in (tmp_path / "dataset/meta" / OUTCOMES).read_text().splitlines()
+    ]
+    assert rows == [
+        {
+            "episode_index": 0,
+            "success": True,
+            "outcome": "success",
+            "scene_episode": [3, 0, 0],
+        },
+        {
+            "episode_index": 1,
+            "success": False,
+            "outcome": "time_out",
+            "scene_episode": [3, 1, 0],
+        },
+    ]
+
+
+def test_a_recording_of_successes_alone_says_nothing_more(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True, False], scene=True)
+    convert([path], "local/test", tmp_path / "dataset")
+    assert not (tmp_path / "dataset/meta" / OUTCOMES).exists()

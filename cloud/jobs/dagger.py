@@ -48,7 +48,9 @@ def main() -> None:
     cmd += ["--start-offset-deg", "5", "--detour", "--lerobot-eval", str(ckpt)]
     cmd += ["--eval-output-dir", str(out)]
     cmd += ["--out", str(Path.home() / "dagger" / env["NAME"])]
-    dataset = run_name(env["REPO"], env["REV"], "dagger")
+    dataset = run_name(
+        env["REPO"], env["REV"], "dagger", env.get("N_ACTION_STEPS") or "10"
+    )
     cmd += ["--root", str(out / dataset)]
     cmd += [f"--eval-arg=--policy.n_action_steps={env.get('N_ACTION_STEPS') or 10}"]
     cmd += ["--eval-arg=--policy.compile_model=false"]

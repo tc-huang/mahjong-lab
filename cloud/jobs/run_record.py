@@ -4,15 +4,19 @@ from, whether the model trained on episodes of that seed, the dataset it
 makes and the whole command, for the run to be told apart from a
 recording's seeds and run again. A run from a seed the model trained on
 lays scenes out it was shown, so the jobs stop with SEED_OVERLAP before
-it. Standard library only: the jobs import it from Isaac Lab's
-environment.
+it. publish_run makes a run's recorded episodes a dataset and pushes it.
+Standard library only: the jobs import it from Isaac Lab's environment.
 """
 
 import json
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
 SEED_OVERLAP = 10
+NOT_PUBLISHED = 11
+UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 TRAINING_SEEDS = "training_seeds.json"
 """What a checkpoint carries of the seeds it trained on
 (src/data/training_seeds.py)."""
@@ -79,3 +83,53 @@ def stop_on_overlap(
             f" trained on seed {seed}",
             flush=True,
         )
+
+
+def uv_python(*args: str) -> int:
+    """python args in the repository's uv environment, where LeRobot is."""
+    root = Path(__file__).resolve().parents[2]
+    cmd = [UV, "run", "--project", str(root), "--frozen", "--no-dev", "python"]
+    return subprocess.run([*cmd, *args], cwd=root, check=False).returncode
+
+
+def publish_run(out: Path, dataset: str, owner: str) -> int:
+    """Make the episodes a run recorded under out/episodes the LeRobot
+    dataset out/<dataset>, failed ones too, how each ended in its
+    meta/outcomes.jsonl, with out's run.json and episodes.jsonl in its
+    meta/, and, with owner, push it to a new Hub repo
+    <owner>/<dataset>, whose card says how it ran (recording_card.py). 0, or
+    NOT_PUBLISHED if a step fails or the repo is there already."""
+    files = sorted(str(p) for p in (out / "episodes").glob("*.hdf5"))
+    root = out / dataset
+    if not files:
+        print(f"[run] no recorded episodes in {out / 'episodes'}", flush=True)
+        return NOT_PUBLISHED
+    if root.exists():
+        # The conversion appends to a dataset there, which would then hold
+        # another run's episodes as well.
+        print(f"[run] {root} is there already: not converted", flush=True)
+        return NOT_PUBLISHED
+    convert = ["-m", "data.isaaclab_to_lerobot", *files, "--include-failed"]
+    if (out / "episodes.jsonl").exists():
+        convert += ["--outcomes", str(out / "episodes.jsonl")]
+    if uv_python(*convert, "--repo-id", f"local/{dataset}", "--root", str(root)):
+        return NOT_PUBLISHED
+    shutil.copy(out / "run.json", root / "meta" / "run.json")
+    if (out / "episodes.jsonl").exists():
+        shutil.copy(out / "episodes.jsonl", root / "meta" / "eval_episodes.jsonl")
+    if not owner:
+        return 0
+    repo = f"{owner}/{dataset}"
+    # A run's dataset is pushed once: another of the same name would
+    # replace its files.
+    there = (
+        "import sys; from huggingface_hub import HfApi;"
+        " sys.exit(HfApi().repo_exists(sys.argv[1], repo_type='dataset'))"
+    )
+    if uv_python("-c", there, repo):
+        print(f"[run] {repo} is there already: not pushed", flush=True)
+        return NOT_PUBLISHED
+    if uv_python("src/data/push_to_hub.py", str(root), repo, "--private"):
+        return NOT_PUBLISHED
+    print(f"[run] pushed {root} to {repo}", flush=True)
+    return 0

@@ -20,7 +20,7 @@ from pathlib import Path
 
 from lerobot.datasets import LeRobotDataset
 
-from data.recording_card import recording_card
+from data.recording_card import recording_card, run_card
 
 LICENSE = "cc-by-sa-4.0"
 TAGS = ["mahjong", "so101", "simulation", "isaac-lab"]
@@ -36,9 +36,10 @@ author is implied."""
 
 
 def card_description(root: Path, repo_id: str) -> str:
-    """The card's description: the dataset's recording, if it has one, then
-    the attribution."""
-    return "\n\n".join(p for p in (recording_card(root, repo_id), ATTRIBUTION) if p)
+    """The card's description: the dataset's recording or run, if it has
+    one, then the attribution."""
+    made = recording_card(root, repo_id) or run_card(root)
+    return "\n\n".join(p for p in (made, ATTRIBUTION) if p)
 
 
 def main() -> None:

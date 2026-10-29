@@ -17,8 +17,10 @@ same name recorded otherwise is not added to.
 A dataset a model's runs make takes the model's repo name, e.g.
 pi05_mahjong_v1_tray07_twos_physx_vary_off5: <model>_dagger for a DAgger
 collection, <model>_eval for an evaluation's recorded episodes, with
-_<revision> after it unless the revision is main (run_name). Their
-seeds go to run.json and the card, not the name. No Isaac Lab import, so
+_<revision> after it unless the revision is main, and _chunkexec<N>
+unless the model executes the default N_ACTION_STEPS steps of each action
+chunk it predicts (run_name). Their seeds go to run.json and the card,
+not the name. No Isaac Lab import, so
 the tests run without it.
 """
 
@@ -41,6 +43,9 @@ MOVES = (
 )
 """The tray task's scene moves, as variation_args names them."""
 RUNS = ("dagger", "eval")
+N_ACTION_STEPS = "10"
+"""The eval and dagger jobs' default N_ACTION_STEPS, which a run's name
+leaves out."""
 
 
 def dataset_name(args: argparse.Namespace) -> str:
@@ -64,13 +69,20 @@ def dataset_name(args: argparse.Namespace) -> str:
     return "_".join(parts)
 
 
-def run_name(model_repo: str, revision: str, kind: str) -> str:
+def run_name(
+    model_repo: str, revision: str, kind: str, n_action_steps: str = N_ACTION_STEPS
+) -> str:
     """The name of the dataset a kind run, one of RUNS, makes with
-    model_repo's checkpoint at revision."""
+    model_repo's checkpoint at revision acting n_action_steps steps of
+    each chunk."""
     if kind not in RUNS:
         raise ValueError(f"a run is one of {RUNS}, not {kind}")
     name = f"{model_repo.rsplit('/', 1)[-1]}_{kind}"
-    return name if revision == "main" else f"{name}_{revision}"
+    if revision != "main":
+        name += f"_{revision}"
+    if n_action_steps != N_ACTION_STEPS:
+        name += f"_chunkexec{n_action_steps}"
+    return name
 
 
 def hub_name_mismatch(hub_dataset: str, name: str) -> str | None:

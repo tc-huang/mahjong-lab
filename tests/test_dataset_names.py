@@ -78,3 +78,14 @@ def test_a_models_runs_take_its_name():
     )
     with pytest.raises(ValueError):
         run_name(model, "main", "record")
+
+
+def test_a_run_of_other_steps_names_them():
+    model = "u/pi05_mahjong_v1_tray07_twos_physx"
+    assert (
+        run_name(model, "main", "eval", "10")
+        == "pi05_mahjong_v1_tray07_twos_physx_eval"
+    )
+    assert run_name(model, "step-1", "eval", "5") == (
+        "pi05_mahjong_v1_tray07_twos_physx_eval_step-1_chunkexec5"
+    )

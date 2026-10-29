@@ -2,8 +2,9 @@
 mahjong_lab.scripts.record recorded, written from its meta/recording.json
 (mahjong_lab.recording_meta) and meta/info.json: what it holds, the
 arguments and code it was recorded with, the commands that record it again,
-each stretch recorded and what it ran on. push_to_hub.py puts it before the
-attribution.
+each stretch recorded and what it ran on; or, for a dataset a model's
+evaluation or DAgger collection made, the run (run_card). push_to_hub.py
+puts it before the attribution.
 """
 
 import json
@@ -189,4 +190,63 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
         else:
             texts = [cell(v) if v is not None else "none" for v in values]
         lines.append(f"| {label} | " + " | ".join(texts) + " |")
+    return "\n".join(lines)
+
+
+def run_card(dataset_dir: Path) -> str | None:
+    """The card section of a dataset a model's run made, from its
+    meta/run.json (cloud/jobs/run_record.py) and meta/info.json; None
+    without run.json."""
+    path = dataset_dir / "meta" / "run.json"
+    if not path.exists():
+        return None
+    run = json.loads(path.read_text())
+    info = json.loads((dataset_dir / "meta" / "info.json").read_text())
+    model = run["repo"]
+    kind = (
+        "an evaluation" if run["module"].endswith(".serve") else "a DAgger collection"
+    )
+    lines = [
+        "## Run",
+        "",
+        f"{info['total_episodes']} episodes, {info['total_frames']} frames at"
+        f" {info['fps']} fps, failed ones too, recorded in {kind} of"
+        f" [{model}](https://huggingface.co/{model}) at `{run['revision']}`,"
+        f" from seed {run['seed']}"
+        + (
+            ", which the model did not train on."
+            if run.get("seed_overlap") is False
+            else ", the model not saying which seeds it trained on."
+        ),
+        "",
+        f"At commit {commit_link(run['commit'])}, started {run['started']}:",
+        "",
+        "```sh",
+        f"python -m {run['module']} {shlex.join(run['args'])}",
+        "```",
+    ]
+    outcomes = dataset_dir / "meta" / "outcomes.jsonl"
+    if outcomes.exists():
+        counts: dict[str, int] = {}
+        for line in outcomes.read_text().splitlines():
+            row = json.loads(line)
+            key = row["outcome"] or ("success" if row["success"] else "unknown")
+            counts[key] = counts.get(key, 0) + 1
+        lines += [
+            "",
+            "| Outcome | Episodes |",
+            "| --- | --- |",
+            *(f"| {k} | {n} |" for k, n in sorted(counts.items())),
+        ]
+    lines += [
+        "",
+        (
+            "`meta/outcomes.jsonl` says how each episode ended, by"
+            " `episode_index`: `success`, `outcome` and `scene_episode`, the"
+            " (seed, environment, episode) its scene was drawn from."
+            " `meta/run.json` keeps the run; `meta/eval_episodes.jsonl`, if"
+            " there, is the evaluation's log of each episode, in the order they"
+            " ended."
+        ),
+    ]
     return "\n".join(lines)
