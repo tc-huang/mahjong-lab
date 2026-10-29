@@ -85,3 +85,9 @@ is then given the dataset's name. A repo is opened public unless
 `HUB_PRIVATE=1`; one there already keeps its visibility. Reading
 PaliGemma's gated tokenizer, which pi0.5 needs, takes the token's
 permission to read the public gated repos the account can.
+
+No host gets a W&B key. The training jobs log to W&B offline and push the
+run beside each checkpoint to the model repo's `wandb/`
+(`hub_checkpoints.py --logs`); once a training has ended,
+`uv run python cloud/jobs/sync_wandb.py <model repo>` syncs it to W&B from
+this machine, with its own `wandb login`.

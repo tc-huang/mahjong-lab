@@ -32,9 +32,9 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 | Task                         | 執行內容                                                                    | RunPod GPU                           | 每小時上限 | 閒置關機 | `.env`                      | 指南                                        |
 | ---------------------------- | --------------------------------------------------------------------------- | ------------------------------------ | ---------- | -------- | --------------------------- | ------------------------------------------- |
-| `cloud/jobs/train_act.yaml`  | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh act`            | RTX PRO 4500                         | $1.00      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
+| `cloud/jobs/train_act.yaml`  | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh act`            | RTX PRO 4500                         | $1.00      | 5 分鐘   | `HF_TOKEN`                  | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
 | `train_pi0.yaml`             | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh pi0`            | 48 GB：RTX A6000、RTX 6000 Ada、L40S | $1.50      | 5 分鐘   | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 ACT 或 PI0](#訓練-lerobot-act-或-pi0) |
-| `cloud/jobs/train_pi05.yaml` | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh pi05`，推到 Hub | 96 GB：RTX PRO 6000                  | $2.50      | 10 分鐘  | `WANDB_API_KEY`、`HF_TOKEN` | [訓練 pi0.5](#訓練-pi05)                    |
+| `cloud/jobs/train_pi05.yaml` | 在 Hub 資料集 `DATASET_REPO` 上跑 `scripts/train_lerobot.sh pi05`，推到 Hub | 96 GB：RTX PRO 6000                  | $2.50      | 10 分鐘  | `HF_TOKEN`                  | [訓練 pi0.5](#訓練-pi05)                    |
 | `dev.yaml`                   | 什麼都不跑；用 `sky exec dev` 或 `ssh dev` 操作                             | RTX PRO 4500                         | $1.00      | 30 分鐘  | 無                          | [dev 叢集](#dev-叢集)                       |
 
 ### 訓練 LeRobot ACT 或 PI0
@@ -62,7 +62,7 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。需要 `WANDB_API_KEY` 和 `HF_TOKEN`，後者用來讀私有資料集和 PI0 的 tokenizer。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
+在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）：它以離線模式記錄 W&B，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`；訓練結束後在本機用 `cloud/jobs/sync_wandb.py <模型 repo>` 同步到 W&B。`train_pi0.yaml` 照舊線上記錄，還需要 `WANDB_API_KEY`，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
 
 ```sh
 cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
@@ -71,7 +71,7 @@ cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/trai
   --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 ```
 
-叢集閒置後會自動關閉，所以 wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
+叢集閒置後會自動關閉，所以對 `train_pi0.yaml` 來說，wandb artifact 是雲端 checkpoint 唯一的副本。用 run log 裡印出的 job name（也就是 wandb 的 run name）下載它，再像本機 checkpoint 一樣載入：
 
 ```sh
 uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \

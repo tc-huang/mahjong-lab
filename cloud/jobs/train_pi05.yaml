@@ -14,9 +14,9 @@
 # One already at ~/datasets/$DATASET, copied there from the machine that
 # recorded it (cloud/vast/README.md), is used as it is, and its card then names it
 # by DATASET rather than by a Hub repo.
-# cloud/skypilot/launch.sh passes WANDB_API_KEY and HF_TOKEN, the latter for an
-# account that has accepted the google/paligemma-3b-pt-224 license (the
-# tokenizer) and, with HUB_REPO, that can write that repo.
+# The launchers pass HF_TOKEN, the organization's token (cloud/jobs/README.md),
+# which reads the gated google/paligemma-3b-pt-224 tokenizer and writes
+# HUB_REPO.
 #
 # setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
 # the prompt is padded to 80 tokens, not 200; a reach prompt, with the
@@ -113,8 +113,9 @@ envs:
 
 workdir: .
 
+# No W&B key: the run logs offline, its files pushed beside each checkpoint
+# for cloud/jobs/sync_wandb.py to sync from a machine that holds one.
 secrets:
-  WANDB_API_KEY: null
   HF_TOKEN: null
 
 setup: |
@@ -300,7 +301,7 @@ run: |
   printf '%s\n' "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms" \
     > "$HOME/NOTICE"
   hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
-  hub+=(--attach "$HOME/training_seeds.json")
+  hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/wandb")
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
   [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)
@@ -309,6 +310,7 @@ run: |
   uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- \
     scripts/train_lerobot.sh "$POLICY" \
     --wandb.enable=true \
+    --wandb.mode=offline \
     --wandb.disable_artifact=true \
     --num_workers=8 \
     $TRAIN_ARGS

@@ -155,3 +155,24 @@ def test_each_checkpoint_carries_the_attached_files(tmp_path):
         ("training_seeds.json", "step-000100"),
         ("README.md", "main"),
     ]
+
+
+def test_each_checkpoint_carries_the_offline_wandb_run(tmp_path):
+    logs = tmp_path / "wandb"
+    (logs / "offline-run-1").mkdir(parents=True)
+    calls = []
+
+    class Logging(FakeApi):
+        def upload_folder(
+            self, repo_id, folder_path, revision, commit_message, path_in_repo=None
+        ):
+            calls.append((str(folder_path), path_in_repo, revision))
+
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=None, api=Logging(), logs=logs
+    )
+    hub.push(tmp_path, "step-000100", "job step 000100")
+    assert calls == [
+        (str(tmp_path), None, "step-000100"),
+        (str(logs), "wandb", "step-000100"),
+    ]

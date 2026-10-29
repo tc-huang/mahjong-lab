@@ -12,8 +12,10 @@ complete) has its pretrained_model pushed to the branch step-<step>, once;
 a push that fails is tried again the next time. Once the command ends, what
 is left is pushed, and the last checkpoint also to main. --card goes to
 main's README.md before the command starts, which also checks that the token
-can write the repo, and --notice to the repo's NOTICE with every push, and each --attach beside
-every checkpoint, e.g. training_seeds.json (src/data/training_seeds.py).
+can write the repo, and --notice to the repo's NOTICE with every push, each --attach beside every
+checkpoint, e.g. training_seeds.json (src/data/training_seeds.py), and
+--logs, the training's offline W&B run, to its wandb/, for
+sync_wandb.py to sync from a machine with a W&B key.
 --no-checkpoints pushes the card alone. Each push's commit message names
 GIT_COMMIT, the code's commit, if set. Without --repo, the command runs
 and nothing is pushed. Exits with the command's code, or 1 if it succeeded
@@ -27,6 +29,9 @@ import sys
 import time
 from pathlib import Path
 
+LOGS = "wandb"
+"""Where in the repo the training's offline W&B run goes, for
+sync_wandb.py to sync from this machine."""
 PUSHED = ".pushed"
 """Marks a step directory whose pretrained_model is on the Hub."""
 
@@ -55,13 +60,14 @@ class Hub:
         notice: Path | None,
         api=None,
         attach: tuple[Path, ...] = (),
+        logs: Path | None = None,
     ):
         if api is None:
             from huggingface_hub import HfApi
 
             api = HfApi()
         self.api, self.repo, self.notice = api, repo, notice
-        self.attach = attach
+        self.attach, self.logs = attach, logs
         api.create_repo(repo, private=private, exist_ok=True)
 
     def push(self, src: Path, revision: str, message: str) -> None:
@@ -79,6 +85,11 @@ class Hub:
                 self.api.upload_file(
                     path_or_fileobj=path, path_in_repo=path.name, repo_id=self.repo,
                     revision=revision, commit_message=f"Add {path.name}",
+                )  # fmt: skip
+            if self.logs is not None and self.logs.is_dir():
+                self.api.upload_folder(
+                    repo_id=self.repo, folder_path=self.logs, path_in_repo=LOGS,
+                    revision=revision, commit_message="Add the W&B run so far",
                 )  # fmt: skip
         else:
             self.api.upload_file(
@@ -164,6 +175,12 @@ def main() -> None:
         default=[],
         help="a file each checkpoint carries beside it, e.g. training_seeds.json",
     )
+    parser.add_argument(
+        "--logs",
+        type=Path,
+        default=None,
+        help="the offline W&B run's directory, pushed to wandb/ with each checkpoint",
+    )
     parser.add_argument("--public", action="store_true", help="make a new repo public")
     parser.add_argument(
         "--no-checkpoints", dest="push_checkpoints", action="store_false"
@@ -176,7 +193,13 @@ def main() -> None:
     if not args.command:
         parser.error("give the training command after --")
     hub = (
-        Hub(args.repo, not args.public, args.notice, attach=tuple(args.attach))
+        Hub(
+            args.repo,
+            not args.public,
+            args.notice,
+            attach=tuple(args.attach),
+            logs=args.logs,
+        )
         if args.repo
         else None
     )

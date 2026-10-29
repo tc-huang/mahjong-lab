@@ -52,7 +52,6 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
-  --no-secret WANDB_API_KEY \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
@@ -65,7 +64,7 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<�
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
 - pi0.5 帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
 - `--max-hours` 要涵蓋訓練加上傳；餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
-- community 主機不放 W&B 的金鑰，所以沒有 loss 曲線；機器刪掉後，機器上的訓練 log 也跟著消失，要留就在 `finish` 前先抓回來。
+- 任何主機都不放 W&B 的金鑰：訓練以離線模式記錄，每個 checkpoint 都附上目前的紀錄；訓練結束後，在本機用 `cloud/jobs/sync_wandb.py <模型 repo>` 同步到 W&B。
 
 ## 在 community 主機上跑 job
 

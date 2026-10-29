@@ -47,10 +47,11 @@ envs:
 
 workdir: .
 
-# launch.sh passes these from the shell, .env or ~/.netrc (see the README).
-# HF_TOKEN reads a private DATASET_REPO and writes HUB_REPO.
+# HF_TOKEN, the organization's token, reads DATASET_REPO and writes
+# HUB_REPO (cloud/jobs/README.md). No W&B key: the run logs offline, its
+# files pushed beside each checkpoint for cloud/jobs/sync_wandb.py to sync
+# from a machine that holds one.
 secrets:
-  WANDB_API_KEY: null
   HF_TOKEN: null
 
 setup: |
@@ -93,20 +94,22 @@ run: |
   [ "$HUB_PRIVATE" = 1 ] && public=()
   uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
-    --attach "$HOME/training_seeds.json" -- \
+    --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/wandb" -- \
     scripts/train_lerobot.sh "$POLICY" \
     --wandb.enable=true \
+    --wandb.mode=offline \
     --wandb.disable_artifact=true \
     --num_workers=8 \
     $TRAIN_ARGS
   train_rc=$?
-  # lerobot's own wandb artifact holds only the weights; this one keeps the
-  # whole last checkpoint: pretrained_model, with the config and
-  # normalization stats needed to run the policy, and training_state, with
-  # the optimizer state needed to resume.
+  # The pushes hold pretrained_model, what runs the policy; the last
+  # checkpoint's training_state, the optimizer's state, goes to main's
+  # training_state/ too, to resume from.
   ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last"
-  if [ -d "$ckpt" ]; then
-    uv run --no-dev wandb artifact put --name "lerobot/$JOB_NAME" --type model \
-      "$(readlink -f "$ckpt")"
+  if [ -n "$HUB_REPO" ] && [ -d "$ckpt/training_state" ]; then
+    uv run --no-dev python -c "import sys; from huggingface_hub import HfApi; \
+  HfApi().upload_folder(repo_id=sys.argv[1], folder_path=sys.argv[2], \
+  path_in_repo='training_state', commit_message='Add the last training state')" \
+      "$HUB_REPO" "$(readlink -f "$ckpt")/training_state" || train_rc=1
   fi
   exit $train_rc

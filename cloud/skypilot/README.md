@@ -62,9 +62,9 @@ These sync this directory as the workdir and run `uv sync` on a stock VM.
 
 | Task                         | Runs                                                                                 | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
 | ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
-| `cloud/jobs/train_act.yaml`  | `scripts/train_lerobot.sh act` on the Hub dataset `DATASET_REPO`                     | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `cloud/jobs/train_act.yaml`  | `scripts/train_lerobot.sh act` on the Hub dataset `DATASET_REPO`                     | RTX PRO 4500                         | $1.00    | 5 min     | `HF_TOKEN`                  | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
 | `train_pi0.yaml`             | `scripts/train_lerobot.sh pi0` on the Hub dataset `DATASET_REPO`                     | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
-| `cloud/jobs/train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on the Hub dataset `DATASET_REPO`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
+| `cloud/jobs/train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on the Hub dataset `DATASET_REPO`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `HF_TOKEN`                  | [Train pi0.5](#train-pi05)                    |
 | `dev.yaml`                   | nothing; drive it with `sky exec dev` or `ssh dev`                                   | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
 
 ### Train LeRobot ACT or PI0
@@ -103,10 +103,15 @@ uv run lerobot-train --resume=true \
 
 On cloud GPUs, the pod downloads the Hub dataset `DATASET_REPO` to
 `~/datasets/$DATASET`, and setup stops without either; a dataset only on this
-machine goes to the Hub first (`src/data/push_to_hub.py`). The last
-checkpoint is uploaded to wandb as the artifact `lerobot/<job name>`. The
-tasks need `WANDB_API_KEY` and `HF_TOKEN`, which reads a private dataset and
-PI0's tokenizer. Extra flags go through `TRAIN_ARGS`. The v1 ACT run is
+machine goes to the Hub first (`src/data/push_to_hub.py`). `train_act.yaml`
+needs only `HF_TOKEN`, the organization's token
+([jobs](../jobs/README.md#hub-repos-and-the-token)): it logs to W&B offline
+and pushes the run beside each checkpoint of `HUB_REPO`, the last one's
+`training_state` to `main`'s `training_state/` too, and
+`cloud/jobs/sync_wandb.py <model repo>` syncs the run to W&B from this
+machine. `train_pi0.yaml` logs online and needs `WANDB_API_KEY` as well, its
+last checkpoint going to wandb as the artifact `lerobot/<job name>`. Extra
+flags go through `TRAIN_ARGS`. The v1 ACT run is
 recorded in
 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).
 
@@ -117,11 +122,11 @@ cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/trai
   --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 ```
 
-Clusters tear down after they go idle, so the wandb artifact is the only copy
-of a cloud checkpoint. It holds the whole last checkpoint, `pretrained_model`
-and `training_state`, so a download can be run or resumed like a local one.
-Download it with the job name printed in the run log (also the wandb run
-name):
+Clusters tear down after they go idle, so for `train_pi0.yaml` the wandb
+artifact is the only copy of a cloud checkpoint. It holds the whole last
+checkpoint, `pretrained_model` and `training_state`, so a download can be
+run or resumed like a local one. Download it with the job name printed in
+the run log (also the wandb run name):
 
 ```sh
 uv run wandb artifact get --root outputs/lerobot/<job name>/checkpoints/last \

@@ -537,3 +537,10 @@ def test_a_collection_is_pushed_with_its_run(ran, monkeypatch):
         "--private",
     )
     assert (ran / "m_dagger/meta/run.json").exists()
+
+
+@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
+def test_no_training_takes_a_wandb_key(job):
+    spec = job_yaml(job)
+    assert "WANDB_API_KEY" not in (spec.get("secrets") or {})
+    assert "--wandb.mode=offline" in spec["run"]
