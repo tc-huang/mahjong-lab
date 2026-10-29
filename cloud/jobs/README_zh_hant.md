@@ -51,5 +51,6 @@ PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README
 | `accept` | `HUB_DATASET`，record job 會讀它的 `acceptance/`                      |
 | 訓練     | `HUB_REPO`                                                            |
 | `eval`   | `RECORD=1` 且有 `HUB_OWNER` 時，每次評估的 `<HUB_OWNER>/<模型>_eval…` |
+| `dagger` | 有 `HUB_OWNER` 時，這次收集的 `<HUB_OWNER>/<模型>_dagger…`            |
 
 `HUB_DATASET` 可以只給 owner，例如 `HUB_DATASET=tc-huang-mahjong`，啟動器會補上資料集的名稱。repo 預設開成公開，`HUB_PRIVATE=1` 才是 private；已經存在的 repo 保留原本的可見度。pi0.5 需要的 PaliGemma tokenizer 是 gated repo，token 要有讀取帳號可存取的公開 gated repo 的權限才讀得到。

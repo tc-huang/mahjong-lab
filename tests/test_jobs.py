@@ -522,3 +522,18 @@ def test_a_recording_pushes_its_failed_episodes_too(tmp_path, monkeypatch):
         ("src/data/push_to_hub.py", str(root), "o/mahjong_v1_x"),
         ("src/data/push_to_hub.py", str(failed), "o/mahjong_v1_x_failed"),
     ]
+
+
+def test_a_collection_is_pushed_with_its_run(ran, monkeypatch):
+    calls = fake_uv(monkeypatch)
+    (ran / "m_dagger" / "meta").mkdir(parents=True)
+    assert run_record.push_run(ran, "m_dagger", "u", private=True) == 0
+    held, push = calls
+    assert held[-1] == "u/m_dagger"
+    assert push == (
+        "src/data/push_to_hub.py",
+        str(ran / "m_dagger"),
+        "u/m_dagger",
+        "--private",
+    )
+    assert (ran / "m_dagger/meta/run.json").exists()

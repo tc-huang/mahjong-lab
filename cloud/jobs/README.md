@@ -78,6 +78,7 @@ name or token stops the launch on this machine:
 | `accept` | `HUB_DATASET`, whose `acceptance/` the record job reads                        |
 | training | `HUB_REPO`                                                                     |
 | `eval`   | with `RECORD=1` and `HUB_OWNER`, each evaluation's `<HUB_OWNER>/<model>_eval…` |
+| `dagger` | with `HUB_OWNER`, the collection's `<HUB_OWNER>/<model>_dagger…`               |
 
 `HUB_DATASET` may name the owner alone, `HUB_DATASET=tc-huang-mahjong`, and
 is then given the dataset's name. A repo is opened public unless

@@ -18,7 +18,8 @@ over them, and what its run runs:
   which RECORD_ARGS and PHYSICS set (mahjong_lab.dataset_names);
 - a training job, HUB_REPO;
 - the eval job, with RECORD=1 and HUB_OWNER, each evaluation's recorded
-  episodes' <HUB_OWNER>/<model>_eval[...] (eval.py).
+  episodes' <HUB_OWNER>/<model>_eval[...] (eval.py); the dagger job, with
+  HUB_OWNER, its collection's <HUB_OWNER>/<model>_dagger[...].
 
 Run by vast.py and runpod.py before they rent, and by
 cloud/skypilot/launch.sh as
@@ -45,7 +46,7 @@ sys.path.insert(0, str(JOBS))
 def job_of(task: dict) -> str:
     """Which job the task is, by what its run runs."""
     run = task.get("run") or ""
-    for job in ("record", "accept", "eval"):
+    for job in ("record", "accept", "eval", "dagger"):
         if f"cloud/jobs/{job}.py" in run:
             return job
     if "hub_checkpoints.py" in run:
@@ -98,6 +99,12 @@ def plan(
             (f"{owner}/{run_name(repo, rev, 'eval', steps)}", "dataset")
             for repo, rev, steps, _ in runs(envs)
         ]
+    if job == "dagger" and envs.get("HUB_OWNER"):
+        from mahjong_lab.dataset_names import N_ACTION_STEPS, run_name
+
+        steps = envs.get("N_ACTION_STEPS") or N_ACTION_STEPS
+        name = run_name(envs["REPO"], envs.get("REV") or "main", "dagger", steps)
+        return {}, [(f"{envs['HUB_OWNER']}/{name}", "dataset")]
     return {}, []
 
 

@@ -115,9 +115,18 @@ def publish_run(out: Path, dataset: str, owner: str, private: bool = False) -> i
         convert += ["--outcomes", str(out / "episodes.jsonl")]
     if uv_python(*convert, "--repo-id", f"local/{dataset}", "--root", str(root)):
         return NOT_PUBLISHED
-    shutil.copy(out / "run.json", root / "meta" / "run.json")
     if (out / "episodes.jsonl").exists():
         shutil.copy(out / "episodes.jsonl", root / "meta" / "eval_episodes.jsonl")
+    return push_run(out, dataset, owner, private)
+
+
+def push_run(out: Path, dataset: str, owner: str, private: bool = False) -> int:
+    """Put out's run.json in the dataset out/<dataset>'s meta/ and, with
+    owner, push it to the Hub repo <owner>/<dataset>, public unless
+    private, whose card says how it ran (recording_card.py). 0, or
+    NOT_PUBLISHED if the push fails or the repo holds a dataset already."""
+    root = out / dataset
+    shutil.copy(out / "run.json", root / "meta" / "run.json")
     if not owner:
         return 0
     repo = f"{owner}/{dataset}"

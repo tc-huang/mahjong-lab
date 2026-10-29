@@ -100,3 +100,16 @@ def test_a_dry_launch_opens_nothing():
     api = FakeApi()
     hub_repos.open_repos([("o/x", "model")], False, api, dry=True)
     assert api.created == []
+
+
+def test_a_dagger_collection_writes_its_run():
+    envs = {
+        "REPO": "u/pi05_x",
+        "REV": "step-1",
+        "N_ACTION_STEPS": "5",
+        "HUB_OWNER": "o",
+    }
+    assert hub_repos.plan(task("dagger"), envs)[1] == [
+        ("o/pi05_x_dagger_step-1_chunkexec5", "dataset")
+    ]
+    assert hub_repos.plan(task("dagger"), envs | {"HUB_OWNER": ""})[1] == []

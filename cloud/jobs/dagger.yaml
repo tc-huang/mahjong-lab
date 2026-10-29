@@ -45,6 +45,10 @@ envs:
   # The code's commit, which vast.py and cloud/skypilot/launch.sh set
   # (git_commit.py).
   GIT_COMMIT: ""
+  # The Hub owner the dataset goes to, <HUB_OWNER>/<model>_dagger[...];
+  # empty: kept on the host only. 1: its repo is opened private.
+  HUB_OWNER: ""
+  HUB_PRIVATE: "0"
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block.

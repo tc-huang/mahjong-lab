@@ -8,9 +8,9 @@
 #     --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
 #       --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
-#     --env HUB_DATASET=<user>/mahjong_v1_tray07_twos_physx_detour_vary_off5
-# HUB_DATASET's name is the dataset's, which follows RECORD_ARGS and PHYSICS
-# (mahjong_lab.dataset_names).
+#     --env HUB_DATASET=tc-huang-mahjong
+# The launcher makes HUB_DATASET <owner>/<the dataset's name>, which follows
+# RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names; cloud/jobs/hub_repos.py).
 resources:
   # As cloud/skypilot/isaaclab/lab.yaml's: the private copy of
   # nvcr.io/nvidia/isaac-lab:3.0.0, for what the host needs to expose to it.
