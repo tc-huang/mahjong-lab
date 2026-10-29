@@ -40,6 +40,9 @@ def test_the_policy_leaves_out_what_does_not_change_the_episodes():
 
 
 def test_skip_frames_counts_only_as_the_start_still_hold():
+    held = policy_options.policy("--task tray --skip-frames 10")
+    assert "skip_frames" not in held and "start_still" not in held
+    assert held == policy_options.policy("--task tray --skip-frames 3")
     assert (
         policy_options.policy("--task tray --skip-frames 10")["start_still_steps"] == 0
     )
@@ -108,3 +111,75 @@ def test_the_tally_is_the_tools_last_ended_line():
     log = "ended: success 3\n...\nended: success 125, time_out 2, pushed 1\n"
     assert accept.tally(log) == {"success": 125, "time_out": 2, "pushed": 1}
     assert accept.tally("tiles  ended  success s\n") == {}
+
+
+record = load("record")
+
+
+class Recording(Exception):
+    """Raised where the record job would go on to record."""
+
+
+@pytest.fixture
+def gate(monkeypatch, tmp_path):
+    """The record job up to its recording: an acceptance record of the
+    tray RECORD_ARGS written there passes or fails it."""
+    monkeypatch.setattr(record, "ACCEPTED", tmp_path / "accept")
+    monkeypatch.setattr(record, "code_hash", lambda root: "code")
+    monkeypatch.setattr(record, "uv_python", lambda *a, **k: None)
+
+    def recording(argv):
+        raise Recording
+
+    monkeypatch.setattr(record, "dataset_dir", recording)
+    monkeypatch.setenv("RECORD_ARGS", TRAY)
+    monkeypatch.delenv("SKIP_ACCEPTANCE", raising=False)
+    monkeypatch.delenv("HUB_DATASET", raising=False)
+    name = policy_options.key(policy_options.policy(TRAY), "isaacsim_physx", "code")
+
+    def accept_as(passed: bool) -> None:
+        (tmp_path / "accept").mkdir(exist_ok=True)
+        (tmp_path / "accept" / f"{name}.json").write_text(
+            f'{{"passed": {str(passed).lower()}, "ended": {{}}}}'
+        )
+
+    return accept_as
+
+
+def test_nothing_is_recorded_without_an_acceptance(gate):
+    with pytest.raises(SystemExit) as stopped:
+        record.main()
+    assert stopped.value.code == 3
+
+
+def test_nothing_is_recorded_after_a_failed_acceptance(gate):
+    gate(False)
+    with pytest.raises(SystemExit) as stopped:
+        record.main()
+    assert stopped.value.code == 3
+
+
+def test_a_passed_acceptance_lets_it_record(gate):
+    gate(True)
+    with pytest.raises(Recording):
+        record.main()
+
+
+def test_an_acceptance_of_another_engine_does_not_count(gate, monkeypatch):
+    gate(True)
+    monkeypatch.setenv("PHYSICS", "ovphysx")
+    with pytest.raises(SystemExit) as stopped:
+        record.main()
+    assert stopped.value.code == 3
+
+
+def test_skip_acceptance_records_without_one(gate, monkeypatch):
+    monkeypatch.setenv("SKIP_ACCEPTANCE", "1")
+    with pytest.raises(Recording):
+        record.main()
+
+
+def test_a_stretch_records_to_its_episodes():
+    argv = ["--task", "tray", "--episodes", "1000", "--root", "dataset/x"]
+    assert record.with_episodes(argv, 25)[3] == "25"
+    assert argv[3] == "1000"

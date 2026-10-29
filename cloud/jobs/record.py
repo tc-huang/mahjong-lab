@@ -1,0 +1,181 @@
+"""The record job's run (cloud/jobs/record.yaml): record a dataset with
+mahjong_lab.scripts.record and RECORD_ARGS on PHYSICS, check it and, with
+HUB_DATASET, push it there. Runs in Isaac Lab's environment from the
+repository's root.
+
+It records only a policy the accept job passed, of the same RECORD_ARGS'
+policy, PHYSICS and code (policy_options.key): its record in
+outputs/accept/ or, failing that, HUB_DATASET's acceptance/. Without one it
+exits 3 before recording anything, unless SKIP_ACCEPTANCE=1. DEVICE
+(cuda:0 by default) records elsewhere, e.g. cpu in the CPU image.
+
+A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
+record.py resumes from a dataset's count. PUSH_EVERY records that many
+episodes at a time, each stretch checked (src/data/hover_dwell.py's holds,
+src/data/check_dataset.py's count and videos) and pushed before the next;
+a recording that fails has the episodes it finished checked and pushed
+before it exits. ~/card.md, if there, is the dataset's card. Exits 3 if
+the policy was not accepted, 4 or 5 if a check fails, 6 if the push does
+and 7 if HUB_DATASET's copy cannot be fetched, else with record.py's code.
+"""
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from policy_options import code_hash, key, policy
+
+ROOT = Path(__file__).resolve().parents[2]
+ACCEPTED = ROOT / "outputs/accept"
+QUIET = "Failed to find rigid body at"
+UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+
+
+def say(line: str) -> None:
+    print(f"[rec] {line}", flush=True)
+
+
+def uv_python(*args: str, check: bool = False) -> subprocess.CompletedProcess:
+    """python in the repository's uv environment, where LeRobot is."""
+    return subprocess.run(
+        [UV, "run", "--frozen", "--no-dev", "python", *args], cwd=ROOT, check=check
+    )
+
+
+def accepted(name: str, hub_dataset: str) -> dict | None:
+    """The acceptance named name: here, or fetched from hub_dataset's."""
+    path = ACCEPTED / f"{name}.json"
+    if not path.exists() and hub_dataset:
+        fetch = (
+            "import sys; from huggingface_hub import hf_hub_download; "
+            "hf_hub_download(sys.argv[1], 'acceptance/' + sys.argv[2] + '.json', "
+            "repo_type='dataset', local_dir=sys.argv[3])"
+        )
+        uv_python("-c", fetch, hub_dataset, name, str(ACCEPTED.parent))
+        fetched = ACCEPTED.parent / "acceptance" / f"{name}.json"
+        if fetched.exists():
+            ACCEPTED.mkdir(parents=True, exist_ok=True)
+            fetched.replace(path)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def dataset_dir(argv: list[str]) -> tuple[Path, int]:
+    """Where record.py puts the dataset (--root and its name) and how many
+    episodes it is to hold."""
+    from mahjong_lab.scripts.record import REGISTERED, dataset_name
+
+    parser = argparse.ArgumentParser(add_help=False)
+    for flag in ("--task", "--faces", "--root"):
+        parser.add_argument(flag)
+    parser.add_argument("--num-tiles", type=int)
+    parser.add_argument("--episodes", type=int, required=True)
+    args, _ = parser.parse_known_args(argv)
+    if args.root is None:
+        raise SystemExit("RECORD_ARGS needs --root, the datasets' directory")
+    task = args.task or "reach"
+    if task in REGISTERED:
+        faces = args.faces or REGISTERED[task][0][1]
+        tiles = next(n for n, f in REGISTERED[task] if f == faces)
+    else:
+        faces, tiles = args.faces, args.num_tiles
+    return ROOT / args.root / dataset_name(tiles, faces, task), args.episodes
+
+
+def recorded(root: Path) -> int:
+    info = root / "meta" / "info.json"
+    return json.loads(info.read_text())["total_episodes"] if info.exists() else 0
+
+
+def publish(root: Path, episodes: int, hub_dataset: str) -> None:
+    """Check the dataset's episodes and, with hub_dataset, push it; exits
+    4, 5 or 6 if that fails."""
+    say(f"check {root}: {episodes} episodes")
+    if uv_python("src/data/hover_dwell.py", str(root), "--check").returncode:
+        sys.exit(4)
+    if uv_python("src/data/check_dataset.py", str(root), str(episodes)).returncode:
+        sys.exit(5)
+    if hub_dataset:
+        say(f"push {root} to {hub_dataset}")
+        card = Path.home() / "card.md"
+        extra = ["--description_file", str(card)] if card.exists() else []
+        if uv_python(
+            "src/data/push_to_hub.py", str(root), hub_dataset, *extra
+        ).returncode:
+            sys.exit(6)
+        say(f"pushed {episodes} episodes")
+
+
+def with_episodes(argv: list[str], episodes: int) -> list[str]:
+    """argv recording to episodes episodes."""
+    out = list(argv)
+    out[out.index("--episodes") + 1] = str(episodes)
+    return out
+
+
+def main() -> None:
+    record_args = os.environ["RECORD_ARGS"]
+    argv = shlex.split(record_args)
+    physics = os.environ.get("PHYSICS") or "isaacsim_physx"
+    hub_dataset = os.environ.get("HUB_DATASET", "")
+    name = key(policy(record_args), physics, code_hash(ROOT))
+    acceptance = accepted(name, hub_dataset)
+    if acceptance is None or not acceptance["passed"]:
+        if os.environ.get("SKIP_ACCEPTANCE") != "1":
+            how = "failed" if acceptance else "found"
+            say(f"no passed acceptance {name} {how}: run the accept job with these")
+            say("RECORD_ARGS and PHYSICS first, or set SKIP_ACCEPTANCE=1")
+            sys.exit(3)
+        say(f"SKIP_ACCEPTANCE=1: recording without the acceptance {name}")
+    else:
+        say(f"accepted: {name}, {acceptance['ended'] or 'exit 0'}")
+
+    root, episodes = dataset_dir(argv)
+    if hub_dataset and not (root / "meta/info.json").exists():
+        resume = (
+            "import sys; from huggingface_hub import HfApi, snapshot_download\n"
+            "repo, root = sys.argv[1:3]\n"
+            "if 'meta/info.json' in HfApi().list_repo_files(repo, repo_type='dataset'):\n"
+            "    snapshot_download(repo, repo_type='dataset', local_dir=root,\n"
+            "                      ignore_patterns=['acceptance/*'])\n"
+            "    print(f'[rec] resuming from {repo}', flush=True)\n"
+        )
+        if uv_python("-c", resume, hub_dataset, str(root)).returncode:
+            sys.exit(7)
+    step = int(os.environ.get("PUSH_EVERY") or episodes)
+    target = recorded(root)
+    while target < episodes:
+        target = min(target + step, episodes)
+        say(f"record to {target}")
+        cmd = [sys.executable, "-m", "mahjong_lab.scripts.record"]
+        cmd += [
+            *with_episodes(argv, target),
+            "--physics",
+            physics,
+            "--device",
+            os.environ.get("DEVICE") or "cuda:0",
+        ]
+        with subprocess.Popen(
+            cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        ) as run:
+            assert run.stdout is not None
+            for line in run.stdout:
+                if QUIET not in line:
+                    print(line, end="", flush=True)
+        say(f"record exited {run.returncode}")
+        if run.returncode:
+            # What was recorded before the failure is pushed, not lost with
+            # the host.
+            if (n := recorded(root)) > 0:
+                publish(root, n, hub_dataset)
+            sys.exit(run.returncode)
+        publish(root, target, hub_dataset)
+
+
+if __name__ == "__main__":
+    main()

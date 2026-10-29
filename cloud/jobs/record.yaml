@@ -1,0 +1,60 @@
+# Record a dataset with mahjong_lab.scripts.record and RECORD_ARGS on PHYSICS
+# (record.py), once the accept job passed the same RECORD_ARGS' policy on
+# PHYSICS with this code; check it and, with HUB_DATASET, push it there,
+# resuming from HUB_DATASET's copy on a new host. PUSH_EVERY checks and
+# pushes that many episodes at a time. SKIP_ACCEPTANCE=1 records without an
+# acceptance. Exit codes: record.py's docstring.
+#   uv run python cloud/vast/vast_train.py --state rec launch --commit <sha> \
+#     --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \
+#     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
+#       --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset/<name>" \
+#     --env HUB_DATASET=<user>/<dataset>
+resources:
+  # As cloud/skypilot/isaaclab/lab.yaml's: the private copy of
+  # nvcr.io/nvidia/isaac-lab:3.0.0, for what the host needs to expose to it.
+  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
+  cpus: 4+
+  memory: 24+
+  disk_size: 150
+  use_spot: false
+  max_hourly_cost: 2.0
+  autostop:
+    idle_minutes: 20
+    down: true
+  any_of:
+    - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTX3090:1}
+    - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: RTX4090:1}
+    - {infra: runpod, accelerators: L40:1}
+    - {infra: runpod, accelerators: RTX6000-Ada:1}
+    - {infra: runpod, accelerators: RTX5090:1}
+    - {infra: runpod, accelerators: L40S:1}
+
+envs:
+  # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
+  ACCEPT_EULA: null
+  MIN_DRIVER: "580.95.05"
+  # The v3.0.0 tag's commit.
+  ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
+  RECORD_ARGS: ""
+  PHYSICS: isaacsim_physx
+  HUB_DATASET: ""
+  PUSH_EVERY: ""
+  SKIP_ACCEPTANCE: ""
+
+secrets:
+  # Registry pull credentials; SkyPilot requires all three in one block.
+  SKYPILOT_DOCKER_SERVER: ghcr.io
+  SKYPILOT_DOCKER_USERNAME: tc-huang
+  SKYPILOT_DOCKER_PASSWORD: null
+  # Reads HUB_DATASET's acceptance/ and writes the dataset.
+  HF_TOKEN: null
+
+workdir: .
+
+setup: |
+  bash cloud/jobs/setup_lab.sh
+
+run: |
+  bash cloud/jobs/run_lab.sh cloud/jobs/record.py

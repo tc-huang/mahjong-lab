@@ -6,7 +6,8 @@ The run_* tool of the task runs ENVS environments of EPISODES episodes each
 (policy_options.acceptance), its output to outputs/accept/<key>.log. The
 policy passes if at least ACCEPT_MIN episodes succeed, by default all but
 3, and none pushes a tile; the reach task's tool, which prints no tally,
-passes if it exits with 0. outputs/accept/<key>.json records the policy,
+passes if it exits with 0. DEVICE (cuda:0 by default) runs it elsewhere,
+e.g. cpu in the CPU image. outputs/accept/<key>.json records the policy,
 the engine, the code's hash, the GPU and how the episodes ended, and goes
 to the Hub dataset HUB_DATASET's acceptance/ too, where the record job
 looks for it on another host. Exits 0 if the policy passed, 3 if not.
@@ -74,7 +75,7 @@ def main() -> None:
     name = key(p, physics, code)
     ACCEPTED.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, "-m", *acceptance(p, envs, episodes)]
-    cmd += ["--physics", physics, "--device", "cuda:0"]
+    cmd += ["--physics", physics, "--device", os.environ.get("DEVICE") or "cuda:0"]
     if p["task"] == "tray" and (p["cam_shift_mm"] or p["cam_turn_deg"]):
         # front_cam moving, a frame per environment to look at.
         cmd += ["--frames-out", str(ACCEPTED / f"{name}_frames.npz")]
@@ -113,7 +114,9 @@ def main() -> None:
     }
     path = ACCEPTED / f"{name}.json"
     path.write_text(json.dumps(record, indent=2) + "\n")
-    print(f"[accept] {'passed' if passed else 'failed'}: {ended or tool.returncode}")
+    print(
+        f"[accept] {'passed' if passed else 'failed'}: {ended or f'exit {tool.returncode}'}"
+    )
     if os.environ.get("HUB_DATASET"):
         push(path, os.environ["HUB_DATASET"])
         print(f"[accept] {path.name} in {os.environ['HUB_DATASET']}/acceptance/")

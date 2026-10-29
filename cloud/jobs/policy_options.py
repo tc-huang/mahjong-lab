@@ -52,7 +52,8 @@ def policy(record_args: str) -> dict:
     args, _ = _parser().parse_known_args(shlex.split(record_args))
     out = vars(args)
     # --skip-frames changes the episodes only as --start-still's hold.
-    out["start_still_steps"] = out.pop("skip_frames") if out.pop("start_still") else 0
+    skip_frames, start_still = out.pop("skip_frames"), out.pop("start_still")
+    out["start_still_steps"] = skip_frames if start_still else 0
     return out
 
 
