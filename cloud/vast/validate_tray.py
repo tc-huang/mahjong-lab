@@ -1,5 +1,5 @@
 """The checks before the next tray recording, on one host, run by
-cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/validate_tray.py:
+cloud/vast/community.sh as cloud/skypilot/isaaclab/lab.yaml's CMD:
 
 1. accept: the scripted policy with everything the next recording may turn
    on, the start held still, the arm's base, front_cam and the tray moved,
@@ -10,10 +10,12 @@ cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/validate_tray.py:
    would show, and dropping the rest.
 
 Outputs go to outputs/eval/NAME/<check>. REPO, REVISION and N_ACTION_STEPS,
-which eval_tray.sh passes for a model, are not used.
+which a model's evaluation takes, are not used.
 Usage: validate_tray.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
 [--only=CHECK[,CHECK]]"""
 
+import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -63,12 +65,12 @@ for check, (repo, rev, n_steps) in EVALS.items():
         continue
     run = f"{name}/{check}"
     print(f"[validate] {check}: {repo}@{rev}, n_action_steps {n_steps}", flush=True)
+    env = {**os.environ, "REPO": repo, "REV": rev, "FACES": faces, "ENVS": envs,
+           "EPISODES": episodes, "N_ACTION_STEPS": n_steps, "NAME": run,
+           "SERVE_ARGS": shlex.join(["--settle-steps", str(SETTLE)])}  # fmt: skip
     rc = subprocess.run(
-        [sys.executable, str(Path(__file__).with_name("eval_tray.py")),
-         repo, rev, faces, envs, episodes, n_steps, run,
-         "--settle-steps", str(SETTLE)],
-        cwd=W, check=False,
-    ).returncode  # fmt: skip
+        [sys.executable, str(W / "cloud/jobs/eval.py")], cwd=W, env=env, check=False
+    ).returncode
     print(f"[validate] {check} ended with {rc}", flush=True)
     code = code or rc
     for path in sorted((W / "outputs/eval" / run / "trace").glob("batch*.npz")):

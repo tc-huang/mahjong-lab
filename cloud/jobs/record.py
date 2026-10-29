@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from accept import gpu
 from policy_options import code_hash, key, policy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +135,11 @@ def main() -> None:
         say(f"SKIP_ACCEPTANCE=1: recording without the acceptance {name}")
     else:
         say(f"accepted: {name}, {acceptance['ended'] or 'exit 0'}")
+        # The key leaves the GPU out, as a Stand acceptance ended alike on
+        # two GPUs (docs/stand.md); PhysX's contacts may still differ on
+        # another, so it is said.
+        if acceptance.get("gpu", "").split(",")[0] != gpu().split(",")[0]:
+            say(f"accepted on {acceptance.get('gpu')}, recording on {gpu()}")
 
     root, episodes = dataset_dir(argv)
     if hub_dataset and not (root / "meta/info.json").exists():

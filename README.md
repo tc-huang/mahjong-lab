@@ -72,10 +72,12 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 ```
 
 The options, the public datasets and what recording costs are in
-[Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record on
-the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...`)
-or on a vast.ai community host with `cloud/vast/record_tray.sh`
-([vast](cloud/vast/README.md#community-hosts)).
+[Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record
+with the accept job, then the record job ([jobs](cloud/jobs/README.md)),
+which any platform's launcher runs, a vast.ai community host's through
+`cloud/vast/community.sh` ([vast](cloud/vast/README.md#running-a-job-on-a-community-host));
+the Isaac Lab cluster's `cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...`
+records without the acceptance or the checks.
 `src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub. On a Mac,
 `--renderer mirabilis` renders the cameras with mirabilis, as for
 [evaluation](#evaluation-in-simulation); MuJoCo-Warp's tray place fails, so
@@ -95,7 +97,8 @@ Files:
 | `src/data/push_to_hub.py`                                                       | puts a dataset on the Hugging Face Hub                                                                                                                      |
 | `src/mahjong_lab/scripts/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
 | `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                    | the Isaac Lab cluster on RunPod                                                                                                                             |
-| `cloud/vast/record_tray.sh`, `merge_datasets.py`, `dagger_tray.py`              | recording, checking, merging and DAgger on a vast.ai host                                                                                                   |
+| `cloud/jobs/accept.yaml`, `record.yaml`, `dagger.yaml`                          | the acceptance, the recording, checked and pushed, and DAgger, as jobs any platform runs                                                                    |
+| `cloud/vast/community.sh`, `merge_datasets.py`                                  | a job on a vast.ai community host; datasets merged on a host                                                                                                |
 
 ## Training
 
@@ -156,8 +159,9 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 Evaluation seeds start at 1,000,000, apart from recording's, and with
 `--stratify`, the default, every face is the target equally often. The
 options are in [`serve.py`](src/mahjong_lab/scripts/serve.py)'s docstring. A
-tray model can also be evaluated on a vast.ai community host with
-`cloud/vast/eval_tray.sh` ([vast](cloud/vast/README.md#evaluating-a-tray-model-on-a-community-host)).
+model can also be evaluated by the eval job (`cloud/jobs/eval.yaml`), on a
+vast.ai community host through `cloud/vast/community.sh`
+([vast](cloud/vast/README.md#running-a-job-on-a-community-host)).
 
 The task is served in LeRobot's conventions, as its simulator server
 ([huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888))
@@ -284,16 +288,16 @@ It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
 
 Files:
 
-| File                                                                                 | Role                                                                                                                                 |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/mahjong_lab/scripts/serve.py`                                                   | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
-| `src/mahjong_lab/viser_view.py`                                                      | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                         |
-| `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
-| `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |
-| `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them         |
-| `src/analysis/reach_eval_summary.py`                                                 | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
-| `src/analysis/*_probe.py`                                                            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |
-| `cloud/vast/eval_tray.sh`, `eval_tray.py`, `eval_tray_many.py`, `eval_tray_sweep.py` | tray models evaluated on a vast.ai host                                                                                              |
+| File                                                                         | Role                                                                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/mahjong_lab/scripts/serve.py`                                           | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
+| `src/mahjong_lab/viser_view.py`                                              | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                         |
+| `src/mahjong_lab/lerobot_plugin/`                                            | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
+| `src/mahjong_lab/remote/`                                                    | the WebSocket server and client between the two environments, and their wire format                                                  |
+| `src/mahjong_lab/lerobot_sim.py`                                             | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them         |
+| `src/analysis/reach_eval_summary.py`                                         | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
+| `src/analysis/*_probe.py`                                                    | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |
+| `cloud/jobs/eval.yaml`, `cloud/vast/eval_tray_many.py`, `eval_tray_sweep.py` | a model evaluated as a job; several models or `n_action_steps` on one vast.ai host                                                   |
 
 ## Hardware
 

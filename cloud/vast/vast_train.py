@@ -466,6 +466,24 @@ def scripts(
     }
 
 
+def community_task(src: Path, dst: Path) -> list[str]:
+    """Write to dst the task at src made fit for a community host: on the
+    public base image, without the registry's secrets, which pull the
+    private one. The task's other secrets, which the host is to go without
+    unless one scoped to the run's repository takes their place."""
+    task = yaml.safe_load(src.read_text())
+    task.get("resources", {}).pop("image_id", None)
+    kept = {k: v for k, v in (task.get("secrets") or {}).items() if k not in REGISTRY}
+    if kept:
+        task["secrets"] = kept
+    else:
+        task.pop("secrets", None)
+    with dst.open("w") as f:
+        f.write(f"# Written by cloud/vast/community.sh from {src}; do not edit.\n")
+        yaml.safe_dump(task, f, sort_keys=False)
+    return list(kept)
+
+
 def image(task_path: Path) -> tuple[str, str | None]:
     """The image the task runs on, and the docker login options vast.ai
     pulls it with, if its registry needs them."""
@@ -940,6 +958,9 @@ def main() -> None:
         )
     sub.add_parser("exec").add_argument("command")
     sub.add_parser("attach-key").add_argument("key", type=Path)
+    p = sub.add_parser("community-task", help="a task for a community host")
+    p.add_argument("src", type=Path)
+    p.add_argument("dst", type=Path)
     p = sub.add_parser("copy", help="a directory from this instance to another's")
     p.add_argument("path")
     p.add_argument("--to", required=True, metavar="STATE")
@@ -974,6 +995,8 @@ def main() -> None:
             print(f"{state['id']} already gone")
             return
         (destroy if args.cmd == "destroy" else stop)(state)
+    elif args.cmd == "community-task":
+        print(" ".join(community_task(args.src, args.dst)))
     elif args.cmd == "exec":
         r = ssh(load(), args.command, data=sys.stdin.buffer.read(), check=False)
         sys.stdout.buffer.write(r.stdout)

@@ -48,7 +48,7 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
-各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，可以在 Isaac Lab 叢集上錄（`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...`），或用 `cloud/vast/record_tray.sh` 在 vast.ai 的 community 主機上錄（[vast](cloud/vast/README_zh_hant.md#community-主機)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
+各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），任何平台的啟動器都能跑，vast.ai 的 community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）；Isaac Lab 叢集的 `cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...` 會跳過驗收與檢查直接錄。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
 
 相關檔案：
 
@@ -64,7 +64,8 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | `src/data/push_to_hub.py`                                                       | 把資料集上傳到 Hugging Face Hub                                                                                               |
 | `src/mahjong_lab/scripts/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
 | `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                    | RunPod 上的 Isaac Lab 叢集                                                                                                    |
-| `cloud/vast/record_tray.sh`、`merge_datasets.py`、`dagger_tray.py`              | 在 vast.ai 主機上錄製、檢查、合併資料集與跑 DAgger                                                                            |
+| `cloud/jobs/accept.yaml`、`record.yaml`、`dagger.yaml`                          | 驗收、錄製（含檢查與上傳）與 DAgger，任何平台都能跑的 job                                                                     |
+| `cloud/vast/community.sh`、`merge_datasets.py`                                  | 在 vast.ai 的 community 主機上跑 job；在主機上合併資料集                                                                      |
 
 ## 模型訓練
 
@@ -112,7 +113,7 @@ python -m mahjong_lab.scripts.serve --task tray --faces red --num-envs 25 \
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 
-評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/mahjong_lab/scripts/serve.py) 的 docstring。托盤模型也可以用 `cloud/vast/eval_tray.sh` 在 vast.ai 的 community 主機上評估（[vast](cloud/vast/README_zh_hant.md#在-community-主機上評估托盤模型)）。
+評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/mahjong_lab/scripts/serve.py) 的 docstring。模型也可以用 eval job（`cloud/jobs/eval.yaml`）評估，在 vast.ai 的 community 主機上則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）。
 
 任務照 LeRobot 的慣例提供，和 LeRobot 的 simulator server（[huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888)）提供模擬器的方式相同：觀測和控制的關節都用 SO-101 資料集的單位，已結束的回合凍結到整個 batch reset 為止（[`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)）。rollout 開始前，plugin 會拒絕宣告其他慣例的 server，例如這個慣例之前、用弧度的舊版 server。
 
@@ -191,16 +192,16 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 
 相關檔案：
 
-| 檔案                                                                                 | 用途                                                                                               |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/scripts/serve.py`                                                   | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
-| `src/mahjong_lab/viser_view.py`                                                      | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                   |
-| `src/mahjong_lab/lerobot_plugin/`                                                    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
-| `src/mahjong_lab/remote/`                                                            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
-| `src/mahjong_lab/lerobot_sim.py`                                                     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |
-| `src/analysis/reach_eval_summary.py`                                                 | 整理 reach 評估的 `episodes.jsonl`                                                                 |
-| `src/analysis/*_probe.py`                                                            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
-| `cloud/vast/eval_tray.sh`、`eval_tray.py`、`eval_tray_many.py`、`eval_tray_sweep.py` | 在 vast.ai 主機上評估托盤模型                                                                      |
+| 檔案                                                                         | 用途                                                                                               |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/scripts/serve.py`                                           | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
+| `src/mahjong_lab/viser_view.py`                                              | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                   |
+| `src/mahjong_lab/lerobot_plugin/`                                            | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
+| `src/mahjong_lab/remote/`                                                    | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
+| `src/mahjong_lab/lerobot_sim.py`                                             | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |
+| `src/analysis/reach_eval_summary.py`                                         | 整理 reach 評估的 `episodes.jsonl`                                                                 |
+| `src/analysis/*_probe.py`                                                    | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
+| `cloud/jobs/eval.yaml`、`cloud/vast/eval_tray_many.py`、`eval_tray_sweep.py` | 以 job 評估模型；在一台 vast.ai 主機上評估多個模型或多組 `n_action_steps`                          |
 
 ## 硬體
 

@@ -1,6 +1,6 @@
 """The gates of moving the cloud's physics from isaacsim_physx to ovphysx, on
-one host, run by cloud/vast/eval_tray.sh as lab.yaml's CMD
-(HOST=cloud/vast/ovphysx_gates.py), in Isaac Lab's environment. A
+one host, run by cloud/vast/community.sh as
+cloud/skypilot/isaaclab/lab.yaml's CMD, in Isaac Lab's environment. A
 stopgap until cloud/jobs/ holds them as jobs of their own.
 
 In order, each with a time limit, each failing alone:
@@ -11,18 +11,19 @@ In order, each with a time limit, each failing alone:
 - G3, the renders: capture_scene.py on isaacsim_physx and on ovphysx, the
   tray task and 7 reach tiles of the twos faces, compared by
   src/analysis/compare_renders.py.
-- G4, the model: eval_tray.py's evaluation of REPO at REVISION, as its
+- G4, the model: the eval job's evaluation (cloud/jobs/eval.py) of REPO at
+  REVISION, as its
   isaacsim_physx evaluation ran, on ovphysx; the extra arguments go to
   serve.py, e.g. --settle-steps 10.
 - G2, the scripted policies' acceptance on ovphysx: run_reach as run, and
-  run_tray, run_stand and run_rack's two tasks on FACES, as record_tray.sh
-  accepts them: 16 environments of 8 episodes, a 5 degree start offset.
+  run_tray, run_stand and run_rack's two tasks on FACES, as legacy/record_tray.sh
+  accepted them: 16 environments of 8 episodes, a 5 degree start offset.
 
 Everything goes to outputs/eval/NAME: each gate's log, G1's junit.xml, G3's
 captures and comparisons, G4's evaluation in g4/, and gates.json, rewritten
 as each gate ends: its command, exit code (None if timed out) and minutes,
 and, first, the host: its GPU and the [vast] lines that time the setup.
-Progress lines start with "[eval] gates:", which eval_tray.sh brings home
+Progress lines start with "[eval] gates:", which community.sh brings home
 as it goes. Exits 0 once every gate has had its turn; gates.json says how
 each went.
 
@@ -33,6 +34,7 @@ Usage: ovphysx_gates.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
 import glob
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -138,9 +140,11 @@ for scene, flags in scenes.items():
 
 gate(
     "g4_eval",
-    [py, "cloud/vast/eval_tray.py", repo, rev, faces, envs, episodes, n_steps,
-     f"{name}/g4", *serve_args, "--physics", "ovphysx"],
+    [py, "cloud/jobs/eval.py"],
     90,
+    env={"REPO": repo, "REV": rev, "FACES": faces, "ENVS": envs, "EPISODES": episodes,
+         "N_ACTION_STEPS": n_steps, "NAME": f"{name}/g4",
+         "SERVE_ARGS": shlex.join(serve_args), "PHYSICS": "ovphysx"},
 )  # fmt: skip
 
 ovphysx = ["--physics", "ovphysx", *gpu]

@@ -463,3 +463,23 @@ def test_self_stop_command_replaces_a_running_one(vast):
     cmd = vast.self_stop_command(2700.0, 1791963900.4)
     assert cmd.startswith("kill $(cat ~/self_stop.pid")
     assert "self_stop.sh 2700 1791963900 >" in cmd and cmd.endswith("&")
+
+
+def test_a_community_task_drops_the_private_image_and_its_registry(vast, tmp_path):
+    dst = tmp_path / "eval_community.yaml"
+    left = vast.community_task(ROOT / "cloud/jobs/eval.yaml", dst)
+    task = yaml.safe_load(dst.read_text())
+    assert "image_id" not in task["resources"]
+    assert set(task["secrets"]) == {"HF_TOKEN"} and left == ["HF_TOKEN"]
+    # The host runs it with none of the secrets left.
+    files = vast.scripts(dst, {"ACCEPT_EULA": "Y", "REPO": "u/m"}, left_out=tuple(left))
+    assert files["secrets.sh"] == ""
+    assert "cloud/jobs/eval.py" in files["run.sh"]
+
+
+def test_a_community_lab_task_keeps_no_secrets(vast, tmp_path):
+    dst = tmp_path / "lab_community.yaml"
+    left = vast.community_task(ROOT / "cloud/skypilot/isaaclab/lab.yaml", dst)
+    task = yaml.safe_load(dst.read_text())
+    assert left == [] and "secrets" not in task
+    assert task["envs"]["CMD"].startswith("-m mahjong_lab.scripts.smoke")

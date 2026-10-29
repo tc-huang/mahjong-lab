@@ -6,11 +6,11 @@ What runs on a cloud GPU host, whichever platform rents it. A job is a
 SkyPilot task yaml (`envs`, `secrets`, `setup`, `run`) and the scripts its
 `run` calls; the platforms' launchers run the same yaml:
 
-| Platform            | Launcher                                              |
-| ------------------- | ----------------------------------------------------- |
-| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)   |
-| vast.ai             | [`cloud/vast/vast_train.py`](../vast/README.md)       |
-| RunPod community    | [`cloud/runpod/runpod_train.py`](../runpod/README.md) |
+| Platform            | Launcher                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)                                            |
+| vast.ai             | [`cloud/vast/vast_train.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` |
+| RunPod community    | [`cloud/runpod/runpod_train.py`](../runpod/README.md)                                          |
 
 A job takes its inputs from its `envs` only, and keeps what it makes off
 the host as it goes: a training job pushes each checkpoint to the Hub as it

@@ -7,9 +7,11 @@ centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
 [skypilot](../skypilot/README.md)). `vast_train.py` talks to vast.ai's REST
 API and runs the task yaml's `envs`, `setup` and `run` as they are, so the
 training is the same as on SkyPilot; SkyPilot's files are left alone.
-On community hosts, with no secret on them, it also records, trains
-pushing with a token for one repo, and evaluates tray models
-(`eval_tray.sh`); see [Community hosts](#community-hosts).
+On community hosts, with no secret on them, it also trains pushing with a
+token for one repo, and runs the Isaac Lab jobs of
+[`cloud/jobs`](../jobs/README.md) through `community.sh`; see
+[Community hosts](#community-hosts) and
+[Running a job on a community host](#running-a-job-on-a-community-host).
 
 ## Setup
 
@@ -90,11 +92,12 @@ instance holds. Nothing secret goes to them:
   the image's entrypoint and logs in as root, and with
   `NVIDIA_DRIVER_CAPABILITIES=all` the host exposes the NVIDIA graphics and
   Vulkan libraries Isaac Sim renders with.
-- `--run cloud/vast/record_tray.sh` records instead of the task's run: the tray
-  policy's PhysX acceptance first, the recording only if it passes, then
-  `hover_dwell.py --check` and `src/data/check_dataset.py`, and with
-  `HUB_DATASET` the push to the Hub, from where a rerun on a new instance
-  resumes. Its header lists the exit codes, 3 to 7.
+- A recording is two jobs: `cloud/jobs/accept.yaml` accepts the policy, and
+  `cloud/jobs/record.yaml`, which records only a policy accepted with the
+  same `RECORD_ARGS`, `PHYSICS` and code, records, runs `hover_dwell.py
+--check` and `src/data/check_dataset.py` and, with `HUB_DATASET`, pushes
+  to the Hub, from where a rerun on a new instance resumes. Its script,
+  `cloud/jobs/record.py`, lists the exit codes, 3 to 7.
 - `copy` moves the dataset from the recording instance to the training one,
   held with `--hold` until it arrives, over SSH with a key made for the
   copy, and compares both sides' files and sizes. The training task uses a
@@ -133,35 +136,45 @@ uv run python cloud/vast/vast_train.py --state split finish --repo <that repo>
 - No W&B key goes to a community host, so there is no loss curve, and the
   training log on the instance goes with it: fetch it before `finish`.
 
-## Evaluating a tray model on a community host
+## Running a job on a community host
 
-`cloud/vast/eval_tray.sh` evaluates a pi0.5 tray model from a public Hub repo on a
-community host that holds no secret:
+`cloud/vast/community.sh` runs a job of `cloud/jobs`, or `lab.yaml` with
+`CMD` naming a script, on a community host that holds no secret, and
+brings its results home; the arguments after the yaml are its envs:
 
 ```bash
-REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
-  NAME=pi05_split_cont_30k_vast MACHINE=<machine id> GPUS=A40 cloud/vast/eval_tray.sh
+MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
+  REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
+  NAME=pi05_split_cont_30k_vast
+MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
+  CMD="cloud/vast/eval_tray_sweep.py <repo> step-030000 twos 14 84 5,10 <name>"
 ```
 
-- **Task**: `outputs/vast/lab_community.yaml`, written from
-  `cloud/skypilot/isaaclab/lab.yaml` without the private image and its registry
-  secrets, on `vast_train.py`'s public base image; its setup first installs
-  the system libraries Kit loads that the Isaac Sim image carries, and
-  NVIDIA's Vulkan and EGL loader files. Isaac Lab and Isaac Sim install as
-  lab.yaml's setup has them.
-- **Tokenizer**: PaliGemma's goes from this machine's Hub cache into the
-  host's.
+- **Task**: `outputs/vast/STATE_community.yaml`, written from the yaml
+  (`vast_train.py community-task`) without the private image and its
+  registry secrets, on `vast_train.py`'s public base image;
+  `cloud/jobs/setup_lab.sh` installs the system libraries Kit loads that
+  the Isaac Sim image carries, and NVIDIA's Vulkan and EGL loader files.
+  The yaml's other secrets stay off the host, `HF_TOKEN` too unless
+  `HF_SECRET` names a token in `.env` scoped to the run's repository.
+- **Tokenizer**: with `TOKENIZER=1`, the default for the eval and dagger
+  jobs and `lab.yaml`, PaliGemma's goes from this machine's Hub cache into
+  the host's.
 - **Dropped connections**: the evaluation runs on the host in the
   background and writes `~/DONE` at its end; this polls over ssh every
   minute, so a dropped connection only pauses the polling. On 2026-10-16 a
   RunPod evaluation was taken down when such a drop was taken for its end.
-- **Ending**: `outputs/eval/NAME` is copied home with retries, and the
-  instance destroyed only once the file counts match; the watchdog destroys
-  it after `MAX_HOURS` (3 by default) whatever happens.
-- **Options**: `SERVE_ARGS` go to `serve.py` (e.g. `--action-ema 0.5`);
-  `EARLY_STOP="28 2"` stops once 28 episodes have ended with at most 2
-  successes; `ATTACH=1` watches a run already going.
-- **Time and cost**: 15 to 25 minutes from renting to the first episode
+- **Ending**: `FETCH` is copied home with retries, and the instance
+  destroyed only once the file counts match; it defaults to
+  `outputs/eval/NAME` for the eval and dagger jobs and `lab.yaml`,
+  `outputs/accept` and `outputs/test/NAME` for the accept and test jobs,
+  and nothing for the jobs that push to the Hub. The watchdog destroys the
+  instance after `MAX_HOURS` (3 by default) whatever happens.
+- **Options**: the eval job's `SERVE_ARGS` go to `serve.py` (e.g.
+  `--action-ema 0.5`); `EARLY_STOP="28 2"` stops an evaluation once 28
+  episodes have ended with at most 2 successes; `KEEP=1` keeps the
+  instance; `ATTACH=1` watches a run already going.
+- **Time and cost**, of a tray evaluation: 15 to 25 minutes from renting to the first episode
   (the base image and Isaac Lab's install); 84 episodes in 20 minutes on an
   RTX PRO 5000, about 40 on an A40. The results, mostly traces, come to
   about 320 MB, and copying them home bills the instance meanwhile. A whole
@@ -171,10 +184,10 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
 
 - **GPU**: Isaac Sim renders on RT cores (A40, L40, RTX 4090, RTX 5090, the
   RTX PRO line; not A100 or H100), with a driver of 580.95 or later, which
-  lab.yaml's setup checks.
+  `cloud/jobs/setup_lab.sh` checks.
 - **Offer ids change**: some hosts renumber their offer every minute, and
   `launch --offer` answers "is gone". Look the offer up by machine id just
-  before renting (`eval_tray.sh`'s `MACHINE=`).
+  before renting (`community.sh`'s `MACHINE=`).
 - **Hosts that never start**: the GPU not attached to the container
   (`failed to inject CDI devices`, the instance stuck at created), or ssh
   refusing the key. Read `status_msg`, and destroy such an instance at once
@@ -225,8 +238,8 @@ REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   chunks ran as StandRack1RedFaces' had: planning 856 to 958 s, stepping
   293 to 316 s. The acceptance, without cameras, ran at its usual pace,
   76 minutes. `launch` prints the cores seen and the quota once ssh
-  answers, and `record_tray.sh` sets `OMP_NUM_THREADS=4` unless told
-  otherwise.
+  answers, and `cloud/jobs/run_lab.sh` sets `OMP_NUM_THREADS=4` unless
+  told otherwise.
 - **Network**: the code goes up, and the model and Isaac Sim come down; a
   host downloading at about 5 MB/s is not worth keeping, and an upload here
   of about 1 MB/s makes the code's upload take minutes.

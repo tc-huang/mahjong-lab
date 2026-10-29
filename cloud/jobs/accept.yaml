@@ -3,7 +3,8 @@
 # EPISODES episodes each, passing with ACCEPT_MIN successes (all but 3 by
 # default) and no tile pushed. The record goes to outputs/accept/ and, with
 # HUB_DATASET, to that Hub dataset's acceptance/, where the record job of
-# the same RECORD_ARGS, PHYSICS and code finds it.
+# the same RECORD_ARGS, PHYSICS and code finds it. A StandRack acceptance
+# took 76 minutes on PhysX: give the launcher's --max-hours room for it.
 #   uv run python cloud/vast/vast_train.py --state accept launch --commit <sha> \
 #     --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
@@ -41,6 +42,7 @@ envs:
   ENVS: "16"
   EPISODES: "8"
   ACCEPT_MIN: ""
+  ACCEPT_ARGS: ""
   HUB_DATASET: ""
 
 secrets:

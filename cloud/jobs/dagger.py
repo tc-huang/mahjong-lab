@@ -1,7 +1,7 @@
 """The dagger job's run (cloud/jobs/dagger.yaml): collect simulated DAgger
 episodes on the tray task with REPO's checkpoint at REV acting and the
 scripted policy taking over (mahjong_lab.scripts.dagger), as
-cloud/vast/dagger_tray.py does. Runs in Isaac Lab's environment from the
+cloud/vast/legacy/dagger_tray.py did. Runs in Isaac Lab's environment from the
 repository's root.
 
 ENVS environments run EPISODES episodes of FACES from a 5 degree start

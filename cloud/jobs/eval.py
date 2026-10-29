@@ -1,6 +1,6 @@
 """The eval job's run (cloud/jobs/eval.yaml): evaluate REPO's checkpoint at
 REV on TASK with lerobot-eval, mahjong_lab.scripts.serve serving the task on
-PHYSICS, as cloud/vast/eval_tray.py does for the tray task. Runs in Isaac
+PHYSICS, as cloud/vast/legacy/eval_tray.py did for the tray task. Runs in Isaac
 Lab's environment from the repository's root.
 
 ENVS environments run EPISODES episodes of FACES, from a 5 degree start
