@@ -58,8 +58,8 @@ transfer.
 tracing on Apple Silicon (runtime.render_with_mirabilis), instead of the
 engine's renderer, in --mirabilis-quality's tier: newton, the default,
 draws the frames Newton's renderer does, over a hundred times faster. It
-renders --physics newton_mjwarp only, on a Mac, from mirabilis'
-environment, which has Isaac Lab and runs it natively, once websockets is
+renders an engine without Kit (runtime.KITLESS), on a Mac, from
+mirabilis' environment, which has Isaac Lab and runs it natively, once websockets is
 installed into it:
 
     PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve \\
@@ -137,6 +137,7 @@ import torch
 from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, LeRobotSimEnv
 from mahjong_lab.remote.server import EnvServer
 from mahjong_lab.runtime import (
+    KITLESS,
     MIRABILIS_QUALITIES,
     PHYSICS,
     outcome,
@@ -1061,8 +1062,8 @@ def main() -> None:
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.target_radius is not None and args.task == "reach":
         parser.error("--target-radius is not the reach task's")
-    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
-        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
+    if args.renderer == "mirabilis" and args.physics not in KITLESS:
+        parser.error(f"--renderer mirabilis renders --physics {' or '.join(KITLESS)}")
     mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
     if args.task in RACKS:
         if args.full_length:
@@ -1098,7 +1099,8 @@ def main() -> None:
         client = start_lerobot_eval(args, task)
         stop_serving_when_done(client, serving, done)
 
-    with session(args.physics, args.device, viz=args.viz):
+    mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
+    with session(args.physics, args.device, viz=args.viz, mirabilis=mirabilis):
         from isaaclab.envs import ManagerBasedRLEnv
 
         if args.task == "tray":

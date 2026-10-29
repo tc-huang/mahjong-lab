@@ -30,9 +30,9 @@ from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-from mahjong_lab.engines import MIRABILIS_QUALITIES, PHYSICS, RENDERER
+from mahjong_lab.engines import KITLESS, MIRABILIS_QUALITIES, PHYSICS, RENDERER
 
-__all__ = ["MIRABILIS_QUALITIES", "PHYSICS", "RENDERER"]
+__all__ = ["KITLESS", "MIRABILIS_QUALITIES", "PHYSICS", "RENDERER"]
 
 
 def presets(physics: str) -> tuple[str, str]:
@@ -109,10 +109,11 @@ def task_cfg(
 def render_with_mirabilis(cfg, physics: str, quality: str) -> None:
     """Renders cfg's cameras with mirabilis, Metal's ray tracing on Apple
     Silicon (github.com/tc-huang/mirabilis), in quality, one of
-    MIRABILIS_QUALITIES. It reads Newton's model, as Newton's renderer
-    does, so it renders newton_mjwarp only, in mirabilis' environment."""
-    if physics != "newton_mjwarp":
-        raise ValueError(f"mirabilis renders newton_mjwarp, not {physics}")
+    MIRABILIS_QUALITIES, in mirabilis' environment. It reads Newton's model,
+    as Newton's renderer does, so it renders an engine without Kit,
+    KITLESS."""
+    if physics not in KITLESS:
+        raise ValueError(f"mirabilis renders {', '.join(KITLESS)}, not {physics}")
     if quality not in MIRABILIS_QUALITIES:
         raise ValueError(f"mirabilis has no {quality} quality")
     from isaaclab_mirabilis.renderer import MirabilisRendererCfg
@@ -123,13 +124,26 @@ def render_with_mirabilis(cfg, physics: str, quality: str) -> None:
 
 @contextmanager
 def session(
-    physics: str, device: str, cameras: bool = True, viz: str | None = None
+    physics: str,
+    device: str,
+    cameras: bool = True,
+    viz: str | None = None,
+    mirabilis: str | None = None,
 ) -> Generator[None]:
     """Starts what physics needs, Kit for isaacsim_physx and OVRTX for
-    ovphysx's cameras, for any mahjong task, from the reach task's config.
-    viz names Isaac Lab visualizers to watch it in, as its CLI's --viz
-    does, e.g. "viser"; OvPhysX takes any but kit."""
-    cfg = reach_cfg(1, num_envs=1, physics=physics, device=device, cameras=cameras)
+    ovphysx's cameras, for any mahjong task, from the reach task's config;
+    with mirabilis, the quality the cameras render in
+    (render_with_mirabilis), no renderer of the engine's. viz names Isaac
+    Lab visualizers to watch it in, as its CLI's --viz does, e.g. "viser";
+    OvPhysX takes any but kit."""
+    cfg = reach_cfg(
+        1,
+        num_envs=1,
+        physics=physics,
+        device=device,
+        cameras=cameras,
+        mirabilis=mirabilis,
+    )
     launcher = {"headless": True, "device": device}
     if viz:
         launcher["visualizer"] = viz

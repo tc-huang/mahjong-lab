@@ -15,6 +15,12 @@ def pytest_addoption(parser):
     )
     parser.addoption("--device", default="cpu", help="e.g. cuda:0")
     parser.addoption(
+        "--mirabilis",
+        default=None,
+        help="a quality the session's cameras render in with mirabilis instead"
+        " of the engine's renderer, on an engine without Kit",
+    )
+    parser.addoption(
         "--run-sim",
         action="store_true",
         help="also run the tests marked sim, 5 s or more each on the CPU image",
@@ -25,12 +31,19 @@ def pytest_configure(config):
     """Kit, for isaacsim_physx, starts before the tests are collected: its
     USD extensions fail to load once anything, newton among them, has
     imported pxr. It starts once, as it cannot start twice in a process.
-    ovphysx starts OVRTX here instead, for its cameras."""
+    ovphysx starts OVRTX here instead, for its cameras, or with --mirabilis
+    nothing of its own."""
     physics = config.getoption("--physics")
     if physics != "newton_mjwarp":
         from mahjong_lab.runtime import session
 
-        _kit.enter_context(session(physics, config.getoption("--device")))
+        _kit.enter_context(
+            session(
+                physics,
+                config.getoption("--device"),
+                mirabilis=config.getoption("--mirabilis"),
+            )
+        )
 
 
 def pytest_unconfigure(config):

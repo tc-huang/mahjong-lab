@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
+from mahjong_lab.engines import KITLESS
 from mahjong_lab.scripts.record import (
     Chunk,
     Converter,
@@ -139,11 +140,14 @@ def test_physics_has_no_default(monkeypatch):
         record_args(monkeypatch)
 
 
-def test_mirabilis_renders_newton_mjwarp_only(monkeypatch):
+def test_mirabilis_renders_an_engine_without_kit(monkeypatch):
     with pytest.raises(SystemExit):
         record_args(
             monkeypatch, "--physics", "isaacsim_physx", "--renderer", "mirabilis"
         )
+    for physics in KITLESS:
+        args = record_args(monkeypatch, "--physics", physics, "--renderer", "mirabilis")
+        assert args.renderer == "mirabilis"
 
 
 def recorded_file(tmp_path, name: str = "seed0.hdf5"):

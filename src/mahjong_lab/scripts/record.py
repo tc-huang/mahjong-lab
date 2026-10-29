@@ -54,8 +54,8 @@ records, and each run that adds episodes is logged there.
 
 --renderer mirabilis renders the cameras with mirabilis instead of the
 engine's renderer, in --mirabilis-quality's tier, as serve.py's does: on a
-Mac, from mirabilis' environment, --physics newton_mjwarp only. The files'
-env_args record the renderer.
+Mac, from mirabilis' environment, on an engine without Kit (KITLESS). The
+files' env_args record the renderer.
 
 Prints how long building the env took, then, per chunk, where its wall
 time went: planning, stepping (simulating, rendering and exporting), and
@@ -787,7 +787,8 @@ def main() -> None:
     args = parse_args(description=__doc__)
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.
-    with session(args.physics, args.device):
+    mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
+    with session(args.physics, args.device, mirabilis=mirabilis):
         record_dataset(args, sys.argv[1:])
 
 

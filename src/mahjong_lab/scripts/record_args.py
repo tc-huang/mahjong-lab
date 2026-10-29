@@ -5,7 +5,7 @@ rent a host, and record.py to run it."""
 import argparse
 from pathlib import Path
 
-from mahjong_lab.engines import MIRABILIS_QUALITIES, PHYSICS
+from mahjong_lab.engines import KITLESS, MIRABILIS_QUALITIES, PHYSICS
 from mahjong_lab.scripts.variation_args import add_variation_args, variation
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
@@ -179,6 +179,6 @@ def parse_args(
         parser.error("--perturb and --detour are either-or")
     if args.perturb and args.vary:
         parser.error("--perturb and --vary are either-or")
-    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
-        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
+    if args.renderer == "mirabilis" and args.physics not in KITLESS:
+        parser.error(f"--renderer mirabilis renders --physics {' or '.join(KITLESS)}")
     return args
