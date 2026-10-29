@@ -61,14 +61,20 @@ class Settled:
 
 
 def lay_out(scene: InteractiveScene) -> list[list[int]]:
-    """Each environment's episode, as reach events will lay it out."""
+    """Each environment's episode, as reach events will lay it out: every
+    tile written, the episode's on the pad and the rest parked. OvPhysX
+    writes an environment's every tile from its cached poses, so a write of
+    some alone, right after the reset, put the others at zero."""
     layout = read_layout()
     tiles = scene["tiles"]
     sampler = Sampler(SPEC, layout, read_reach())
+    parked = tiles.data.default_body_pose.torch.cpu()
     laid = []
     for env in range(NUM_ENVS):
         free = tile_names(SPEC.copies_per_face)
-        ids, poses = [], []
+        poses = parked[env].clone()
+        poses[:, :3] += scene.env_origins[env].cpu()
+        ids = []
         for t in sampler.sample(episode_rng(0, env, 0)).tiles:
             name = next(n for n in free if n.rsplit("_", 1)[0] == t.face_id)
             free.remove(name)
@@ -76,11 +82,9 @@ def lay_out(scene: InteractiveScene) -> list[list[int]]:
             pos = torch.tensor([*t.xy, layout.pad.top_z + layout.tile_size[2] / 2])
             yaw = torch.tensor([t.yaw])
             quat = quat_from_euler_xyz(torch.zeros(1), torch.zeros(1), yaw)[0]
-            poses.append(torch.cat([pos + scene.env_origins[env].cpu(), quat]))
+            poses[ids[-1]] = torch.cat([pos + scene.env_origins[env].cpu(), quat])
         tiles.write_body_pose_to_sim_index(
-            body_poses=torch.stack(poses)[None].to(scene.device),
-            body_ids=ids,
-            env_ids=[env],
+            body_poses=poses[None].to(scene.device), env_ids=[env]
         )
         laid.append(ids)
     return laid
