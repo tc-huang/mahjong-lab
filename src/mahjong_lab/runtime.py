@@ -148,7 +148,21 @@ def session(
     if viz:
         launcher["visualizer"] = viz
     with launch_simulation(cfg, launcher):
+        if physics == "ovphysx":
+            register_ovphysx_schemas()
         yield
+
+
+def register_ovphysx_schemas() -> None:
+    """Registers OvPhysX's USD schemas with pxr now. OvPhysX registers them
+    only as it makes its first stage, and pxr's schema registry, once built,
+    takes no more: a model read from USD before the first env, as the
+    scripted policies' kinematics read the arm, left the tiles without
+    their colliders, falling through the pad. Isaac Lab exposes the
+    registration as OvPhysxManager's private method alone."""
+    from isaaclab_ov.physics.ovphysx_manager import OvPhysxManager
+
+    OvPhysxManager._ensure_physx_schemas_registered()
 
 
 def fail_inside(ok: bool) -> None:
