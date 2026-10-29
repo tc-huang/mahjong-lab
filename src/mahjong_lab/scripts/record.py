@@ -525,12 +525,14 @@ def conversion_command(
     max_episodes: int,
     skip_frames: int,
     include_failed: bool = False,
+    vcodec: str | None = None,
 ) -> list[str]:
     """What appends the successful episodes of the HDF5 file at path to the
     LeRobot dataset at dataset_dir, as repo_id, in the repository's uv
     environment. max_episodes caps the dataset's episodes, not the file's,
     0 for no cap; skip_frames frames are dropped at each episode's start;
-    include_failed converts the failed episodes too."""
+    include_failed converts the failed episodes too; vcodec encodes a new
+    dataset's videos, LeRobot's default if None."""
     # fmt: off
     return [
         UV, "run", "--frozen", "--no-dev", "python",
@@ -539,6 +541,7 @@ def conversion_command(
         "--max-episodes", str(max_episodes),
         "--skip-frames", str(skip_frames),
         *(["--include-failed"] if include_failed else []),
+        *(["--vcodec", vcodec] if vcodec else []),
     ]
     # fmt: on
 
@@ -778,7 +781,13 @@ def failed_conversion(
         return []
     root = failed_dataset(dataset_dir)
     command = conversion_command(
-        failed, root, f"local/{root.name}", 0, args.skip_frames, include_failed=True
+        failed,
+        root,
+        f"local/{root.name}",
+        0,
+        args.skip_frames,
+        include_failed=True,
+        vcodec=args.vcodec,
     )
     return [(command, failed)]
 
@@ -877,7 +886,12 @@ def convert_chunk(
     at dataset_dir and failed_dataset, once the conversion running ends;
     returns how long that took [s]."""
     command = conversion_command(
-        path, dataset_dir, f"local/{name}", args.episodes, args.skip_frames
+        path,
+        dataset_dir,
+        f"local/{name}",
+        args.episodes,
+        args.skip_frames,
+        vcodec=args.vcodec,
     )
     return converter.submit_all(
         [(command, path), *failed_conversion(args, dataset_dir, path)]

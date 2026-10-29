@@ -66,6 +66,12 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
         help="the LeRobot datasets; without it nothing is converted",
     )
     dataset.add_argument(
+        "--vcodec",
+        default=None,
+        help="the videos' encoder, as LeRobot names it, e.g. h264_videotoolbox on a"
+        " Mac; LeRobot's default, libsvtav1, if not given",
+    )
+    dataset.add_argument(
         "--skip-frames",
         type=int,
         default=0,

@@ -33,11 +33,13 @@ A dataset begun without them is appended to without them.
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import h5py
 import numpy as np
 import pandas as pd
+from lerobot.configs.video import RGBEncoderConfig
 from lerobot.datasets import LeRobotDataset
 
 from data.lerobot_format import ROBOT_TYPE, lerobot_features, to_lerobot_units
@@ -142,7 +144,12 @@ def scene_features(scene: dict) -> dict:
 
 
 def open_dataset(
-    repo_id: str, root: Path, meta: dict, obs: h5py.Group, scene: dict | None = None
+    repo_id: str,
+    root: Path,
+    meta: dict,
+    obs: h5py.Group,
+    scene: dict | None = None,
+    vcodec: str | None = None,
 ):
     """The dataset at root to append to, or a new one for episodes like the
     file's whose env_args are `meta`. Its PNG frames are written by threads,
@@ -150,7 +157,8 @@ def open_dataset(
     as fast: LeRobot's streaming encoder drops a frame whenever its queue is
     full, as a live camera cannot wait, and on a busy pod it dropped 1 to 4
     frames from about 2 % of the episodes, shifting their later frames
-    against the actions."""
+    against the actions. A new dataset's videos are encoded with vcodec,
+    LeRobot's default if None; one appended to keeps its own."""
     if (root / "meta" / "info.json").exists():
         return LeRobotDataset.resume(repo_id, root=root, image_writer_threads=8)
     cameras = meta["cameras"]
@@ -164,6 +172,7 @@ def open_dataset(
         root=root,
         robot_type=ROBOT_TYPE,
         image_writer_threads=8,
+        rgb_encoder=RGBEncoderConfig(vcodec=vcodec) if vcodec else None,
     )
 
 
@@ -175,6 +184,7 @@ def convert(
     max_episodes: int | None = None,
     skip_frames: int = 0,
     outcomes: dict[tuple[int, ...], str] | None = None,
+    vcodec: str | None = None,
 ) -> int:
     """Append the files' episodes to the dataset at root, made if need be,
     until it holds max_episodes; returns how many were added. With
@@ -201,7 +211,9 @@ def convert(
                     scene = scene_of(
                         first, meta, frame_steps(first, stride, skip_frames)
                     )
-                    dataset = open_dataset(repo_id, root, meta, first["obs"], scene)
+                    dataset = open_dataset(
+                        repo_id, root, meta, first["obs"], scene, vcodec
+                    )
                     with_scene = "scene.tile_pose" in dataset.meta.features
                     described = root / "meta" / ENV_ARGS
                     if with_scene and not described.exists():
@@ -236,7 +248,9 @@ def convert(
                                 **{k: v[i] for k, v in (scene or {}).items()},
                             }
                         )
-                    dataset.save_episode()
+                    # macOS spawns the process pool LeRobot encodes the cameras
+                    # in, anew for each episode: 6.7 s of an 8 s save.
+                    dataset.save_episode(parallel_encoding=sys.platform != "darwin")
                     saved += 1
                     if include_failed:
                         rows.append(outcome_row(demo, meta, dataset, outcomes or {}))
@@ -316,6 +330,9 @@ def main() -> None:
         default=None,
         help="serve.py's episodes.jsonl, for each episode's outcome",
     )
+    parser.add_argument(
+        "--vcodec", default=None, help="a new dataset's video encoder, e.g. h264"
+    )
     args = parser.parse_args()
     repo_id = args.repo_id or f"local/{args.hdf5_files[0].stem}"
     root = args.root or ROOT / "dataset" / repo_id.split("/")[-1]
@@ -327,6 +344,7 @@ def main() -> None:
         args.max_episodes,
         args.skip_frames,
         read_outcomes(args.outcomes) if args.outcomes else None,
+        args.vcodec,
     )
     print(f"{saved} episodes added to {root}")
 
