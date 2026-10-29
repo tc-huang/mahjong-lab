@@ -50,7 +50,13 @@ def write_file(
             "cameras": ["side_cam"],
         }
         if scene:
-            env_args["tile_faces"] = [10, 11, 12]
+            env_args |= {
+                "tile_faces": [10, 11, 12],
+                "physics": "newton_mjwarp",
+                "kind": "reach",
+                "faces": None,
+                "num_tiles": 2,
+            }
         if targets is not None:
             env_args |= {"task": None, "instructions": INSTRUCTIONS}
         data.attrs["env_args"] = json.dumps(env_args)
@@ -219,7 +225,12 @@ def test_each_frame_has_the_scene_it_shows(tmp_path):
     assert first["scene.tile_pose"][:, 0].tolist() == [2, 2]
     assert last["scene.tile_pose"][:, 0].tolist() == [STEPS - 1] * 2
     assert last["scene.root_pose"][0] == STEPS - 1
+    assert first["scene.tile_index"].tolist() == [2, 0]
     assert first["scene.tile_face"].tolist() == [12, 10]
+    described = json.loads(
+        (tmp_path / "dataset/meta/isaaclab_env_args.json").read_text()
+    )
+    assert described["tile_faces"] == [10, 11, 12]
     assert first["scene.episode"].tolist() == [3, 0, 0]
     assert float(first["scene.plan.hover"]) == 0.5
     np.testing.assert_allclose(first["scene.joint_pos"][0], 2)
@@ -256,3 +267,22 @@ def test_a_dataset_with_a_scene_takes_no_file_without_one(tmp_path):
     convert([with_scene], "local/test", tmp_path / "dataset")
     with pytest.raises(ValueError, match="no tile poses"):
         convert([plain], "local/test", tmp_path / "dataset")
+
+
+def test_an_episodes_scene_exports_for_rendering_again(tmp_path):
+    from data.export_scene import export
+
+    path = tmp_path / "episodes.hdf5"
+    one_step_a_frame = {"dt": 1 / 210, "decimation": 7, "num_envs": 1}
+    write_file(path, [True, True], sim_args=one_step_a_frame, active=False, scene=True)
+    convert([path], "local/test", tmp_path / "dataset")
+
+    scene = export(tmp_path / "dataset", episode=1, every=2)
+
+    assert scene["side_cam"].shape == (STEPS // 2, 64, 64, 3)
+    assert scene["side_cam"].dtype == np.uint8
+    assert scene["tile_pose"].shape == (STEPS // 2, 2, 7)
+    assert scene["tile_pos"][:, 0, 0].tolist() == list(range(0, STEPS, 2))
+    assert scene["tile_index"].tolist() == [2, 0]
+    assert float(scene["plan_hover"]) == 0.5
+    assert (scene["task"], scene["num_tiles"], scene["seed"]) == ("reach", 2, 3)

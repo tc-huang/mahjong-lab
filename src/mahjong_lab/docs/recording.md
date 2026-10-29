@@ -182,6 +182,14 @@ episode) and its `plan/` draws. A frame is taken before its step's action,
 so its scene is the state after the step before. Quaternions are in the
 order Isaac Lab gives them, x, y, z, w in `v3.0.0`.
 
+`src/data/export_scene.py` exports an episode's scene and frames, and
+`mahjong_lab.scripts.rerender` renders it again on any engine's renderer,
+e.g. a PhysX episode on OVRTX; `src/analysis/compare_renders.py` compares
+the two. On 2026-10-29, a Newton reach episode rendered again on Newton
+matched its HDF5 frames to within 0.001 of a level on average, and its
+dataset's to within 1.9 (PSNR 38.5 dB), the videos' compression. Episodes
+whose arm, `front_cam` or tray moved are not rendered again yet.
+
 `record.py` prints how long building the env took, once, and for each
 chunk where the time went: planning, stepping (simulation, rendering,
 export) and waiting for the previous conversion. On 2026-10-07 on a RunPod

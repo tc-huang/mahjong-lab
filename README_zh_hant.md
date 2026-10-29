@@ -59,6 +59,7 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | `src/mahjong_lab/scripts/record.py`                                             | 把回合分批錄成 HDF5，並啟動轉換                                                                                               |
 | `src/mahjong_lab/recorder.py`                                                   | 一個回合的 HDF5 裡有什麼                                                                                                      |
 | `src/data/isaaclab_to_lerobot.py`                                               | 在 uv 環境把 HDF5 轉成 LeRobot 資料集                                                                                         |
+| `src/data/export_scene.py`、`src/mahjong_lab/scripts/rerender.py`               | 從資料集的 `scene.*` 欄位重新渲染回合，可以換任一個引擎的 renderer                                                            |
 | `src/data/check_dataset.py`                                                     | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                                                  |
 | `src/data/push_to_hub.py`                                                       | 把資料集上傳到 Hugging Face Hub                                                                                               |
 | `src/mahjong_lab/scripts/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |

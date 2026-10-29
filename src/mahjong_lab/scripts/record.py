@@ -503,7 +503,7 @@ def describe_chunk_files(
     env: ManagerBasedRLEnv, num_tiles: int, physics: str, options: RecordOptions
 ) -> None:
     """Have env's files say how they were recorded: num_tiles, physics, the
-    cameras' renderer and options among it, and the seed env's episodes
+    cameras' renderer, the task's kind and faces and options among it, and the seed env's episodes
     draw from."""
     from mahjong_lab.recorder import describe_files
     from mahjong_lab.tasks.rack.instruction import instruction as rack_instruction
@@ -511,7 +511,11 @@ def describe_chunk_files(
     from mahjong_lab.tasks.stand.instruction import instruction as stand_instruction
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
 
-    renderer = {"renderer": renderer_name(physics, options)}
+    renderer = {
+        "renderer": renderer_name(physics, options),
+        "kind": options.task,
+        "faces": options.faces,
+    }
     if options.task == "tray":
         describe_files(
             env,

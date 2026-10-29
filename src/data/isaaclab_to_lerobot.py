@@ -21,10 +21,11 @@ rendering it again, as scene.* features, which LeRobot's policies do not
 take as input: scene.joint_pos, the joints in radians in SO101_JOINTS'
 order; scene.root_pose, the arm's base from the environment's origin;
 scene.tile_pose (tiles, 7), each laid-out tile's position from the origin
-and its quaternion, the target first, and scene.tile_face its face, an
-index into faces(); scene.tray_pose where the tray moves; scene.episode,
+and its quaternion, the target first, scene.tile_index its index in the
+collection and scene.tile_face its face, an index into faces(); scene.tray_pose where the tray moves; scene.episode,
 the episode's (seed, environment, episode); and scene.plan.<name>, what its
-policy drew. A dataset begun without them is appended to without them.
+policy drew. The first file's env_args go to meta/isaaclab_env_args.json.
+A dataset begun without them is appended to without them.
 """
 
 import argparse
@@ -38,6 +39,9 @@ from lerobot.datasets import LeRobotDataset
 
 from data.lerobot_format import ROBOT_TYPE, lerobot_features, to_lerobot_units
 
+ENV_ARGS = "isaaclab_env_args.json"
+"""The file in a dataset's meta/ keeping the recordings' env_args, which
+src/data/export_scene.py needs to lay the scene out again."""
 ROOT = Path(__file__).resolve().parents[2]
 """The project's root, mahjong/; datasets go in its dataset/ by default."""
 
@@ -99,6 +103,7 @@ def scene_of(demo: h5py.Group, meta: dict, steps: np.ndarray) -> dict | None:
         "scene.tile_pose": aligned(
             demo["initial_tile_pose"][:], demo["tile_pose"][:], steps
         )[:, laid],
+        "scene.tile_index": np.broadcast_to(laid, (n, len(laid))),
         "scene.tile_face": np.broadcast_to(
             np.asarray(meta["tile_faces"])[laid], (n, len(laid))
         ),
@@ -186,6 +191,9 @@ def convert(
                     )
                     dataset = open_dataset(repo_id, root, meta, first["obs"], scene)
                     with_scene = "scene.tile_pose" in dataset.meta.features
+                    described = root / "meta" / ENV_ARGS
+                    if with_scene and not described.exists():
+                        described.write_text(json.dumps(meta, indent=2) + "\n")
                 for name in names:
                     if max_episodes and dataset.meta.total_episodes >= max_episodes:
                         return saved
