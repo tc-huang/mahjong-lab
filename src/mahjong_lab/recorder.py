@@ -47,9 +47,10 @@ from isaaclab.envs.mdp.recorders.recorders_cfg import (
     PostStepStatesRecorderCfg,
     PreStepActionsRecorderCfg,
 )
-from isaaclab.managers import RecorderTerm, RecorderTermCfg
+from isaaclab.managers import RecorderManager, RecorderTerm, RecorderTermCfg
 from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManagerBaseCfg
 from isaaclab.utils import configclass
+from isaaclab.utils.datasets import EpisodeData
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
@@ -138,6 +139,46 @@ class RecorderCfg(RecorderManagerBaseCfg):
     # Isaac Lab's gzip runs on one core and takes longer than the episodes
     # take to simulate; the files are deleted once converted.
     dataset_compression = False
+
+
+class KeptRecorderManager(RecorderManager):
+    """A recorder manager exporting only the episodes keep marks, for a
+    served evaluation: Isaac Lab resets an environment within the step that
+    ends its episode, and serve.py lets the next run on unreported until the
+    batch resets. Those are dropped step by step, their frames with them, and
+    never exported."""
+
+    def __init__(self, cfg: RecorderCfg, env: ManagerBasedRLEnv):
+        super().__init__(cfg, env)
+        self.keep = [False] * env.num_envs
+
+    def keep_all(self, keep: bool) -> None:
+        """Mark every environment's episode, from now on, kept or not."""
+        self.keep = [keep] * len(self.keep)
+        self._clear()
+
+    def drop(self, env_ids: Sequence[int]) -> None:
+        """Keep none of env_ids' episodes from now on."""
+        for env_id in env_ids:
+            self.keep[env_id] = False
+        self._clear()
+
+    def _clear(self) -> None:
+        for env_id, keep in enumerate(self.keep):
+            if not keep and not self.get_episode(env_id).is_empty():
+                self._episodes[env_id] = EpisodeData()
+
+    def record_pre_step(self) -> None:
+        super().record_pre_step()
+        self._clear()
+
+    def record_post_step(self) -> None:
+        super().record_post_step()
+        self._clear()
+
+    def export_episodes(self, env_ids=None, demo_ids=None) -> None:
+        self._clear()
+        super().export_episodes(env_ids, demo_ids)
 
 
 def recorder_cfg(path: Path) -> RecorderCfg:

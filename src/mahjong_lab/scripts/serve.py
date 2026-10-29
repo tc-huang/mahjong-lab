@@ -93,6 +93,16 @@ N-th step's camera frames, in <eval output>/trace/batch<batch>.npz: what the
 policy saw and did where an episode stalls, to set beside the training
 frames.
 
+--record-dir DIR records every evaluated episode, the failed ones in
+episodes_failed.hdf5 beside DIR/episodes.hdf5, laid out and described as
+record.py's files are (mahjong_lab.recorder), with the policy and how it
+was served in their env_args' eval: src/data/isaaclab_to_lerobot.py
+--include-failed makes them a dataset whose scene.* features let an
+episode be analysed or rendered again, --skip-frames dropping the
+--settle-steps held at each start. What runs on in an ended environment
+until the batch resets is never recorded (recorder.KeptRecorderManager).
+Each environment's episode holds its frames on the CPU until it ends.
+
 Each episode's outcome goes to <eval output>/episodes.jsonl, with where the
 fixed jaw's tip was: its distance to the target face's center, its height
 above the face, the tile it ended nearest, and how fast the joints turned
@@ -304,6 +314,29 @@ class ReachVectorEnv:
         if self.view is not None and self.active[0] and done[0]:
             self.view.show_outcome(outcome(self.env, 0))
 
+    def _kept(self):
+        """The env's KeptRecorderManager, with --record-dir, else None."""
+        from mahjong_lab.recorder import KeptRecorderManager
+
+        manager = self.env.recorder_manager
+        return manager if isinstance(manager, KeptRecorderManager) else None
+
+    def _reset_env(self):
+        """Reset the batch: what ran on in ended environments is not kept,
+        and every new episode is, from its first step."""
+        if (kept := self._kept()) is not None:
+            kept.keep_all(False)
+        obs, _ = self.env.reset()
+        if kept is not None:
+            kept.keep_all(True)
+        return obs
+
+    def _drop(self, env_ids: np.ndarray) -> None:
+        """Keep nothing more of env_ids, whose episodes ended and were
+        exported; Isaac Lab has started their next ones."""
+        if (kept := self._kept()) is not None:
+            kept.drop(env_ids.tolist())
+
     def _settle(self, obs):
         """obs after settle_steps steps holding every arm where it is."""
         robot = self.env.scene["robot"]
@@ -368,7 +401,7 @@ class ReachVectorEnv:
                 self.term.episodes[env_id] = self._episode_index(env_id, self.batch)
         # As step() is: the terms' buffers it makes may not change outside.
         with torch.inference_mode():
-            obs, _ = self.env.reset()
+            obs = self._reset_env()
             obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
@@ -432,6 +465,7 @@ class ReachVectorEnv:
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
         self._show_outcome(done)
+        self._drop(np.flatnonzero(self.active & done))
         self.active &= ~done
         return (
             self._observe(obs),
@@ -694,7 +728,7 @@ class TrayVectorEnv(ReachVectorEnv):
             for env_id in range(self.num_envs):
                 self.term.episodes[env_id] = self._episode_index(env_id, self.batch)
         with torch.inference_mode():
-            obs, _ = self.env.reset()
+            obs = self._reset_env()
             obs = self._settle(obs)
         self.batch += 1
         self.instructions = list(self.term.instructions)
@@ -726,6 +760,7 @@ class TrayVectorEnv(ReachVectorEnv):
         for env_id in np.flatnonzero(self.active & done):
             self._write(int(env_id), outcome(self.env, int(env_id)))
         self._show_outcome(done)
+        self._drop(np.flatnonzero(self.active & done))
         self.active &= ~done
         observed = self._observe(obs)
         self._trace_step(target, obs)
@@ -871,6 +906,35 @@ class RackVectorEnv(TrayVectorEnv):
         return row
 
 
+def record_episodes(env: "ManagerBasedRLEnv", args, mirabilis: str | None) -> None:
+    """Have env record its evaluated episodes to --record-dir's files, laid
+    out and described as record.py's are, the policy and how it was served
+    in their env_args' eval."""
+    from mahjong_lab.recorder import KeptRecorderManager, recorder_cfg
+    from mahjong_lab.scripts.record import RecordOptions, describe_chunk_files
+
+    args.record_dir.mkdir(parents=True, exist_ok=True)
+    path = args.record_dir / "episodes.hdf5"
+    env.recorder_manager = KeptRecorderManager(recorder_cfg(path), env)
+    options = RecordOptions(
+        task=args.task,
+        faces=args.faces,
+        start_offset_deg=args.start_offset_deg,
+        target_radius=args.target_radius,
+        variation=variation(args),
+        mirabilis=mirabilis,
+    )
+    describe_chunk_files(env, args.num_tiles, args.physics, options)
+    described = env.cfg.get_ep_meta
+    served = {
+        "policy": str(args.lerobot_eval) if args.lerobot_eval else None,
+        "settle_steps": args.settle_steps,
+        "stratify": args.stratify,
+        "first_batch": args.first_batch,
+    }
+    env.cfg.get_ep_meta = lambda: described() | {"eval": served}
+
+
 def lerobot_sim_server(vector: ReachVectorEnv, task: str, physics: str) -> EnvServer:
     """A server of vector to lerobot-eval, in LeRobot's conventions and
     describing them."""
@@ -970,6 +1034,13 @@ def main() -> None:
     parser.add_argument("--lerobot-eval", type=Path, default=None, metavar="CHECKPOINT")
     parser.add_argument("--n-episodes", type=int, default=42)
     parser.add_argument("--eval-output-dir", type=Path, default=None)
+    parser.add_argument(
+        "--record-dir",
+        type=Path,
+        default=None,
+        help="record each evaluated episode, failed ones too, as record.py's"
+        " files: DIR/episodes.hdf5 and episodes_failed.hdf5",
+    )
     parser.add_argument(
         "--eval-arg",
         action="append",
@@ -1079,6 +1150,8 @@ def main() -> None:
             args.task, ReachVectorEnv
         )
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
+            if args.record_dir:
+                record_episodes(env, args, mirabilis)
             served = vector(
                 env,
                 stratify=args.stratify,
