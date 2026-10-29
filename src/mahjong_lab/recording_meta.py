@@ -199,6 +199,21 @@ def cpu() -> str:
     return f"{model}, {os.cpu_count()} cores"
 
 
+def cpu_quota() -> float | None:
+    """The cores the container may use, by its cgroup's CPU quota, if it
+    has one: a rented host's container saw 48 cores and got 5.8."""
+    v2 = Path("/sys/fs/cgroup/cpu.max")
+    if v2.exists():
+        quota, period = v2.read_text().split()[:2]
+        return None if quota == "max" else round(int(quota) / int(period), 1)
+    v1 = Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us")
+    if v1.exists():
+        quota_us = int(v1.read_text())
+        period_us = int((v1.parent / "cpu.cfs_period_us").read_text())
+        return None if quota_us < 0 else round(quota_us / period_us, 1)
+    return None
+
+
 def ram_gb() -> float | None:
     """The machine's memory, from /proc/meminfo or macOS's sysctl."""
     info = Path("/proc/meminfo")
@@ -228,16 +243,20 @@ def locked(root: Path, name: str) -> str | None:
 
 
 def environment(root: Path, gpu: dict | None) -> dict:
-    """What a stretch ran on: the OS, CPU, memory, gpu (its name, memory,
-    driver and CUDA, from record.py, or None), the image IMAGE names, which
-    the launchers set and a run outside a container has none of, and the
-    versions the episodes depend on."""
+    """What a stretch ran on: the OS, CPU, the cores its quota allows,
+    memory, gpu (its name, memory, driver and CUDA, from record.py, or
+    None), the image IMAGE names, which the launchers set, the host's price
+    an hour, HOURLY_USD, which vast.py sets, and the versions the episodes
+    depend on; a run outside a container has neither IMAGE nor HOURLY_USD."""
+    hourly = os.environ.get("HOURLY_USD")
     return {
         "os": os_name(),
         "cpu": cpu(),
+        "cpu_quota": cpu_quota(),
         "ram_gb": ram_gb(),
         "gpu": gpu,
         "image": os.environ.get("IMAGE") or None,
+        "hourly_usd": float(hourly) if hourly else None,
         "python": platform.python_version(),
         "isaacsim": installed("isaacsim"),
         "isaaclab": installed("isaaclab"),
@@ -260,11 +279,13 @@ def log_stretch(
     argv: list[str],
     gpu: dict | None,
     failed: int | None = None,
+    timing: dict | None = None,
 ) -> None:
     """Add a stretch to the dataset's recording.json, writing it with ident
     if the dataset has none: its commit, when it ran, the episodes it added
     (from, to), the seeds of its chunks, record.py's argv, what it ran on
-    (environment) and how many episodes failed, if told."""
+    (environment), how many episodes failed and where its time went
+    (record.py's Timing), if told."""
     path = dataset_dir / "meta" / RECORDING
     kept = read(dataset_dir) or {"identity": ident, "stretches": []}
     kept["stretches"].append(
@@ -277,6 +298,7 @@ def log_stretch(
             "argv": argv,
             "environment": environment(root, gpu),
             "failed": failed,
+            "timing": timing,
         }
     )
     path.write_text(json.dumps(kept, indent=2) + "\n")

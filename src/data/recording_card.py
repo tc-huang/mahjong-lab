@@ -9,6 +9,7 @@ puts it before the attribution.
 
 import json
 import shlex
+from datetime import datetime
 from pathlib import Path
 
 from mahjong_lab.dataset_names import FAILED
@@ -20,9 +21,11 @@ DEVICE."""
 ENVIRONMENT = (
     ("OS", "os"),
     ("CPU", "cpu"),
+    ("CPU quota [cores]", "cpu_quota"),
     ("RAM [GB]", "ram_gb"),
     ("GPU", "gpu"),
     ("Image", "image"),
+    ("Price [$/h]", "hourly_usd"),
     ("Python", "python"),
     ("Isaac Sim", "isaacsim"),
     ("Isaac Lab", "isaaclab"),
@@ -79,6 +82,38 @@ def portable(argv: list[str]) -> list[str]:
 
 def plural(count, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def speed(stretch: dict) -> dict | None:
+    """How fast the stretch recorded, from its timing, if it has one:
+    successful episodes an hour of recording, of planning, stepping and
+    waiting, and of its whole wall time, and, with the host's price, the
+    dollars each 1000 of them cost over that wall time."""
+    timing = stretch.get("timing")
+    if not timing or not timing.get("chunks"):
+        return None
+    chunks = timing["chunks"]
+    episodes = sum(c["succeeded"] for c in chunks)
+    recording_s = sum(
+        c["planning_s"] + c["stepping_s"] + c["waiting_s"] for c in chunks
+    )
+    wall_s = (
+        datetime.fromisoformat(stretch["ended"])
+        - datetime.fromisoformat(stretch["started"])
+    ).total_seconds()
+    per_hour = episodes * 3600 / wall_s if wall_s > 0 else None
+    hourly = (stretch.get("environment") or {}).get("hourly_usd")
+    return {
+        "episodes": episodes,
+        "build_s": timing.get("build_s"),
+        "recording_per_hour": episodes * 3600 / recording_s if recording_s else None,
+        "wall_per_hour": per_hour,
+        "usd_per_1000": hourly * 1000 / per_hour if hourly and per_hour else None,
+    }
+
+
+def number(value, digits: int = 0) -> str:
+    return "unknown" if value is None else f"{value:.{digits}f}"
 
 
 def same_again(physics: str, renderer: str | None) -> str:
@@ -229,6 +264,34 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
             f" | {s['episodes'][0]} to {s['episodes'][1]} | {seed_ranges(s['seeds'])} |"
             for n, s in enumerate(stretches, 1)
         ),
+    ]
+    speeds = [(n, s, speed(s)) for n, s in enumerate(stretches, 1)]
+    if any(v for _, _, v in speeds):
+        lines += [
+            "",
+            "### Speed",
+            "",
+            (
+                f"With `--envs {args.get('envs')}`: successful episodes an hour of"
+                " recording (planning, stepping and waiting on the conversion) and"
+                " of the stretch's wall time, and what 1000 of them cost at the"
+                " host's price over that wall time."
+            ),
+            "",
+            (
+                "| # | GPU | Build [s] | Episodes/h recording | Episodes/h wall"
+                " | $ per 1000 |"
+            ),
+            "| --- | --- | --- | --- | --- | --- |",
+            *(
+                f"| {n} | {gpu_text((s.get('environment') or {}).get('gpu'))}"
+                f" | {number(v['build_s'])} | {number(v['recording_per_hour'])}"
+                f" | {number(v['wall_per_hour'])} | {number(v['usd_per_1000'], 2)} |"
+                for n, s, v in speeds
+                if v
+            ),
+        ]
+    lines += [
         "",
         "### Environment",
         "",

@@ -142,3 +142,30 @@ def test_a_newton_recording_of_one_tile_says_so(tmp_path):
     assert "of the reach task with 1 tile," in card
     assert "Newton steps them the same bit for bit." in card
     assert "PhysX" not in card and "RTX" not in card
+
+
+def test_a_timed_stretch_shows_its_speed_and_cost(tmp_path):
+    recording = dataset(tmp_path, None) / "meta/recording.json"
+    kept = json.loads(recording.read_text())
+    kept["identity"]["args"]["envs"] = 16
+    kept["stretches"][-1]["environment"] |= {"hourly_usd": 0.45, "cpu_quota": 5.8}
+    kept["stretches"][-1]["timing"] = {
+        "build_s": 31.0,
+        "chunks": [
+            {"seed": 2, "succeeded": 25, "failed": 1, "planning_s": 100.0,
+             "stepping_s": 1500.0, "waiting_s": 200.0},
+            {"seed": 3, "succeeded": 25, "failed": 0, "planning_s": 100.0,
+             "stepping_s": 1500.0, "waiting_s": 200.0},
+        ],
+    }  # fmt: skip
+    recording.write_text(json.dumps(kept))
+    card = recording_card(tmp_path, "u/d")
+    assert card is not None
+    # 50 episodes in 3600 s of recording, and in the stretch's hour of wall time.
+    assert "With `--envs 16`" in card
+    assert (
+        "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 31 | 50 | 50 | 9.00 |"
+        in card
+    )
+    assert "| CPU quota [cores] | none | 5.8 |" in card
+    assert "| Price [$/h] | none | 0.45 |" in card

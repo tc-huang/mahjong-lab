@@ -669,9 +669,9 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
         failed_seeds_before = (
             recording_meta.held_seeds(failed_dir, UV_PYTHON) if failed_held else set()
         )
-        failed: list[int] = []
+        timing: dict = {}
         try:
-            record_chunks(args, name, dataset_dir, todo, failed)
+            record_chunks(args, name, dataset_dir, todo, timing)
         finally:
             if (failed_after := episodes_held(failed_dir)) > failed_held:
                 failed_seeds = recording_meta.held_seeds(failed_dir, UV_PYTHON)
@@ -700,7 +700,8 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
                     else sorted(seeds_after - seeds_before),
                     argv,
                     gpu_info(args.device),
-                    sum(failed),
+                    sum(c["failed"] for c in timing.get("chunks", [])),
+                    timing,
                 )
     elif todo:
         record_chunks(args, name, dataset_dir, todo)
@@ -718,13 +719,15 @@ def record_chunks(
     name: str,
     dataset_dir: Path | None,
     todo: list[Chunk],
-    failed: list[int] | None = None,
+    timing: dict | None = None,
 ) -> None:
     """Record todo, chunks of the dataset name, one after another in one env
     as args sets it up; with dataset_dir, convert each into the LeRobot
     dataset there while the next records, and its failed episodes into
     <dataset_dir>_failed (failed_dataset), those of a chunk that failed too
-    often too. Each chunk's count of failed episodes goes to failed."""
+    often too. timing gets build_s, how long building the env took, and
+    chunks, each recorded chunk's seed, episodes succeeded and failed, and
+    seconds planning, stepping and waiting for the previous conversion."""
     from isaaclab.envs import ManagerBasedRLEnv
 
     options = RecordOptions.from_args(args)
@@ -735,7 +738,10 @@ def record_chunks(
             args.num_tiles, args.envs, args.physics, args.device, todo[0].seed, options
         )
     )
-    print(f"[record] built the env in {time.perf_counter() - start:.0f} s")
+    build_s = time.perf_counter() - start
+    print(f"[record] built the env in {build_s:.0f} s")
+    if timing is not None:
+        timing.update(build_s=round(build_s, 1), chunks=[])
     with Converter() as converter:
         try:
             for chunk in todo:
@@ -750,8 +756,6 @@ def record_chunks(
                     if dataset_dir is not None:
                         converter.submit_all(failed_conversion(args, dataset_dir, path))
                     raise
-                if failed is not None:
-                    failed.append(recorded.failed)
                 size_gb = path.stat().st_size / 1e9
                 waiting_s = 0.0
                 if dataset_dir is not None:
@@ -770,6 +774,17 @@ def record_chunks(
                             ),
                             *failed_conversion(args, dataset_dir, path),
                         ]
+                    )
+                if timing is not None:
+                    timing["chunks"].append(
+                        {
+                            "seed": chunk.seed,
+                            "succeeded": recorded.succeeded,
+                            "failed": recorded.failed,
+                            "planning_s": round(recorded.planning_s, 1),
+                            "stepping_s": round(recorded.stepping_s, 1),
+                            "waiting_s": round(waiting_s, 1),
+                        }
                     )
                 print(
                     f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "

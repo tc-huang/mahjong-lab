@@ -790,6 +790,8 @@ def launch(args) -> None:
     archive = with_upstream(code_archive(commit))
     if args.resume:
         state = load()
+        if "hourly_usd" in state:
+            files["env.sh"] += f"export HOURLY_USD={state['hourly_usd']}\n"
         print(f"resuming instance {state['id']} with {commit}")
         bring_up(
             state, files, archive, args.hold, resume=True, max_hours=args.max_hours
@@ -828,6 +830,9 @@ def launch(args) -> None:
     need = hourly(chosen, args.disk) * args.max_hours
     credit = api("GET", "/users/current/").get("credit", 0)
     print(f"credit ${credit:.2f}; --max-hours {args.max_hours} takes up to ${need:.2f}")
+    # What the host costs, for a recording's stretches (recording_meta).
+    price = round(hourly(chosen, args.disk), 3)
+    files["env.sh"] += f"export HOURLY_USD={price}\n"
     if credit < need and args.yes:
         sys.exit("credit short of --max-hours: add credit or lower --max-hours")
     if not args.yes:
@@ -850,7 +855,12 @@ def launch(args) -> None:
     made = api("PUT", f"/asks/{chosen['id']}/", {**body, "label": args.label})
     if not made.get("success"):
         sys.exit(f"create failed: {made}")
-    state = {"id": made["new_contract"], "created": time.time(), "label": args.label}
+    state = {
+        "id": made["new_contract"],
+        "created": time.time(),
+        "label": args.label,
+        "hourly_usd": price,
+    }
     save(state)
     print(f"instance {state['id']} created")
     with open(OUT / "watchdog.log", "a") as log:
