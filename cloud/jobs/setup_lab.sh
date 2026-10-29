@@ -4,9 +4,10 @@
 # cluster's cloud/skypilot/isaaclab/lab.yaml, run from the repository's root
 # on the host: the system libraries Kit loads, where the image lacks them;
 # checks of the NVIDIA driver and the graphics libraries the host exposes;
-# uv; the arm's meshes; and Isaac Lab at ISAACLAB_REF with its isaacsim, ov,
-# viser and video extras. It takes ACCEPT_EULA, MIN_DRIVER and ISAACLAB_REF
-# from the job's envs.
+# uv; the arm's meshes; and Isaac Lab at ISAACLAB_REF with its ov, viser and
+# video extras, and isaacsim unless PHYSICS is ovphysx. It
+# takes ACCEPT_EULA, MIN_DRIVER, ISAACLAB_REF and PHYSICS from the job's
+# envs.
 #
 # The private copy of nvcr.io/nvidia/isaac-lab carries the libraries; a
 # public base image, as on a community host, does not, and gets them here,
@@ -72,4 +73,9 @@ git -C "${HOME}/IsaacLab" checkout -q FETCH_HEAD
 # used (archive/v0); nothing in src/ or scripts/ does now.
 # ov: OvPhysX and OVRTX, for physics=ovphysx; a process runs them or
 # Kit, never both.
-(cd "${HOME}/IsaacLab" && uv sync --managed-python --extra isaacsim --extra ov --extra viser --extra video)
+# A job on PHYSICS=ovphysx runs no Kit, so it needs no Isaac Sim: it can
+# set up on a plain CUDA image, as a community host's, without pulling
+# Isaac Sim's wheels.
+extras=(--extra ov --extra viser --extra video)
+[ "${PHYSICS:-}" = ovphysx ] || extras+=(--extra isaacsim)
+(cd "${HOME}/IsaacLab" && uv sync --managed-python "${extras[@]}")
