@@ -12,13 +12,26 @@
 
 job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 job 每存一個 checkpoint 就推上 Hub（`hub_checkpoints.py`），所以主機中途不見時，最多只遺失正在寫的那一個。
 
-| Job               | 內容                                                      |
-| ----------------- | --------------------------------------------------------- |
-| `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT |
-| `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5          |
+各 job 是平行的，彼此不互相呼叫。record job 只錄 accept job 驗收通過的 policy，用相同的 `RECORD_ARGS`、`PHYSICS` 和程式碼找到驗收紀錄；訓練 job 在 Hub 資料集上訓練。
 
-| 腳本                 | 使用者                                             |
-| -------------------- | -------------------------------------------------- |
-| `hub_checkpoints.py` | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub |
+| Job               | 內容                                                            |
+| ----------------- | --------------------------------------------------------------- |
+| `accept.yaml`     | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy    |
+| `record.yaml`     | 驗收通過後錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`   |
+| `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint；`RECORD=1` 同時錄下評估回合 |
+| `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程        |
+| `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`       |
+| `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT       |
+| `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                |
+
+Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，也和 `cloud/skypilot/isaaclab/lab.yaml` 一致。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
+
+| 腳本                   | 使用者                                                                 |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `setup_lab.sh`         | 每個 Isaac Lab job 和 `lab.yaml` 的 setup：Kit 的函式庫、uv、Isaac Lab |
+| `run_lab.sh`           | 每個 Isaac Lab job 的 run：用 Isaac Lab 的 Python 執行它的腳本         |
+| `policy_options.py`    | `accept.py`、`record.py`：`RECORD_ARGS` 錄製時的 policy 與它的 key     |
+| `policy_checkpoint.py` | `eval.py`、`dagger.py`：Hub 上的 checkpoint，只下載一次                |
+| `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                     |
 
 PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README_zh_hant.md)。
