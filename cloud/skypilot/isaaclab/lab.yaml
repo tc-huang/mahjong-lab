@@ -67,19 +67,9 @@ api_server_access: false
 
 setup: |
   set -euo pipefail
-  if [ "$ACCEPT_EULA" != Y ]; then
-    echo "Set ACCEPT_EULA=Y to accept the Isaac Sim license." >&2
-    exit 1
-  fi
-  driver=$(nvidia-smi --id=0 --query-gpu=driver_version --format=csv,noheader)
-  if [ "$(printf '%s\n' "$MIN_DRIVER" "$driver" | sort -V | head -n1)" != "$MIN_DRIVER" ]; then
-    echo "NVIDIA driver $driver is older than $MIN_DRIVER; relaunch for another host." >&2
-    exit 1
-  fi
-  if ! ldconfig -p | grep -q libGLX_nvidia; then
-    echo "Host did not expose NVIDIA graphics/Vulkan libraries." >&2
-    exit 1
-  fi
+  # What every Isaac Lab job sets up: the checks, uv, the arm's meshes and
+  # Isaac Lab with its extras.
+  bash cloud/jobs/setup_lab.sh
   # A localhost-only VNC display :1 for --viz kit, reached through an SSH
   # tunnel since RunPod has no UDP for WebRTC. lab.sh gui runs on it, and
   # ../../../../skypilot/isaac/gui.sh reuses it.
@@ -97,25 +87,6 @@ setup: |
   pgrep -x Xtigervnc >/dev/null || (setsid nohup Xtigervnc :1 -localhost=1 -rfbport 5901 \
     -geometry 1600x900 -depth 24 -FrameRate=15 -SecurityTypes VncAuth \
     -PasswordFile ~/.vnc/passwd </dev/null >/tmp/xvnc.log 2>&1 &)
-  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
-  export PATH="$HOME/.local/bin:$PATH"
-  # The arm's meshes are fetched, not committed (assets/robots/so_follower/README.md).
-  cd ~/sky_workdir
-  uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-  # webcam_mount_wrist.usdc is gitignored, so SkyPilot does not sync it.
-  uv run assets/robots/so_follower/build_so_follower.py
-  if [ ! -d ~/IsaacLab/.git ]; then
-    git init -q ~/IsaacLab
-    git -C ~/IsaacLab remote add origin https://github.com/isaac-sim/IsaacLab.git
-  fi
-  git -C ~/IsaacLab fetch -q --depth 1 origin "$ISAACLAB_REF"
-  git -C ~/IsaacLab checkout -q FETCH_HEAD
-  cd ~/IsaacLab
-  # video: moviepy and imageio-ffmpeg, which v0's scripted_rack.py --video_dir
-  # used (archive/v0); nothing in src/ or scripts/ does now.
-  # ov: OvPhysX and OVRTX, for physics=ovphysx; a process runs them or
-  # Kit, never both.
-  uv sync --managed-python --extra isaacsim --extra ov --extra viser --extra video
 
 run: |
   set -euo pipefail

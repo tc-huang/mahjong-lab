@@ -1,0 +1,124 @@
+"""The accept job's run (cloud/jobs/accept.yaml): accept the scripted policy
+that record.py's RECORD_ARGS run, on PHYSICS, before anything is recorded
+with it. Runs in Isaac Lab's environment from the repository's root.
+
+The run_* tool of the task runs ENVS environments of EPISODES episodes each
+(policy_options.acceptance), its output to outputs/accept/<key>.log. The
+policy passes if at least ACCEPT_MIN episodes succeed, by default all but
+3, and none pushes a tile; the reach task's tool, which prints no tally,
+passes if it exits with 0. outputs/accept/<key>.json records the policy,
+the engine, the code's hash, the GPU and how the episodes ended, and goes
+to the Hub dataset HUB_DATASET's acceptance/ too, where the record job
+looks for it on another host. Exits 0 if the policy passed, 3 if not.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from policy_options import acceptance, code_hash, key, policy
+
+ROOT = Path(__file__).resolve().parents[2]
+ACCEPTED = ROOT / "outputs/accept"
+QUIET = "Failed to find rigid body at"
+"""PhysX tensors warns of every prim that is no rigid body, thousands of
+lines at each start, which bury the output."""
+
+
+def tally(log: str) -> dict[str, int]:
+    """How the episodes ended, from the tool's last "ended:" line."""
+    lines = [line for line in log.splitlines() if line.startswith("ended:")]
+    if not lines:
+        return {}
+    return {k: int(n) for k, n in re.findall(r"(\w+) (\d+)", lines[-1])}
+
+
+def gpu() -> str:
+    try:
+        return subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()  # fmt: skip
+    except FileNotFoundError:
+        return "no nvidia-smi"
+
+
+def push(path: Path, repo: str) -> None:
+    """path to the Hub dataset repo's acceptance/, from the uv environment."""
+    uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+    upload = (
+        "import sys; from huggingface_hub import HfApi; api = HfApi(); "
+        "api.create_repo(sys.argv[2], repo_type='dataset', private=True, exist_ok=True); "
+        "api.upload_file(path_or_fileobj=sys.argv[1], repo_id=sys.argv[2], "
+        "repo_type='dataset', path_in_repo='acceptance/' + sys.argv[3])"
+    )
+    subprocess.run(
+        [uv, "run", "--frozen", "--no-dev", "python", "-c", upload, str(path), repo, path.name],
+        cwd=ROOT, check=True,
+    )  # fmt: skip
+
+
+def main() -> None:
+    p = policy(os.environ["RECORD_ARGS"])
+    physics = os.environ.get("PHYSICS") or "isaacsim_physx"
+    envs = int(os.environ.get("ENVS") or 16)
+    episodes = int(os.environ.get("EPISODES") or 8)
+    need = int(os.environ.get("ACCEPT_MIN") or envs * episodes - 3)
+    code = code_hash(ROOT)
+    name = key(p, physics, code)
+    ACCEPTED.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, "-m", *acceptance(p, envs, episodes)]
+    cmd += ["--physics", physics, "--device", "cuda:0"]
+    if p["task"] == "tray" and (p["cam_shift_mm"] or p["cam_turn_deg"]):
+        # front_cam moving, a frame per environment to look at.
+        cmd += ["--frames-out", str(ACCEPTED / f"{name}_frames.npz")]
+    print(f"[accept] {name}: {' '.join(cmd[2:])}", flush=True)
+    start = time.time()
+    lines = []
+    with (
+        subprocess.Popen(
+            cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        ) as tool,
+        (ACCEPTED / f"{name}.log").open("w") as log,
+    ):
+        assert tool.stdout is not None
+        for line in tool.stdout:
+            if QUIET not in line:
+                log.write(line)
+                lines.append(line)
+                print(line, end="", flush=True)
+    ended = tally("".join(lines))
+    if ended:
+        passed = ended.get("success", 0) >= need and "pushed" not in ended
+    else:
+        passed = tool.returncode == 0
+    record = {
+        "policy": p,
+        "physics": physics,
+        "code": code,
+        "gpu": gpu(),
+        "environments": envs,
+        "episodes": envs * episodes,
+        "ended": ended,
+        "exit": tool.returncode,
+        "passed": passed,
+        "minutes": round((time.time() - start) / 60, 1),
+        "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    path = ACCEPTED / f"{name}.json"
+    path.write_text(json.dumps(record, indent=2) + "\n")
+    print(f"[accept] {'passed' if passed else 'failed'}: {ended or tool.returncode}")
+    if os.environ.get("HUB_DATASET"):
+        push(path, os.environ["HUB_DATASET"])
+        print(f"[accept] {path.name} in {os.environ['HUB_DATASET']}/acceptance/")
+    sys.exit(0 if passed else 3)
+
+
+if __name__ == "__main__":
+    main()

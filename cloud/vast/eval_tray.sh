@@ -6,8 +6,9 @@
 # The task is cloud/skypilot/isaaclab/lab.yaml made fit for such a host, written
 # to outputs/vast/lab_community.yaml: on vast_train.py's public base image
 # in place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
-# token, its setup first installing the system libraries Kit loads that the
-# Isaac Sim image carries and the NVIDIA Vulkan and EGL loader files. The
+# token; cloud/jobs/setup_lab.sh installs the system libraries Kit loads
+# that the Isaac Sim image carries and the NVIDIA Vulkan and EGL loader
+# files. The
 # gated PaliGemma tokenizer goes from this machine's Hub cache into the
 # host's. The host runs cloud/vast/eval_tray.py in the background and writes
 # ~/DONE at the end, so a dropped connection here loses nothing: this polls
@@ -63,26 +64,6 @@ import re, sys
 src = open(sys.argv[1]).read()
 src = re.sub(r"  image_id: docker:\S+\n", "", src)
 src = re.sub(r"\nsecrets:\n(?:  #.*\n)*(?:  SKYPILOT_DOCKER_\w+: .*\n)+", "\n", src)
-libs = """setup: |
-  set -euo pipefail
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \\
-    libgl1 libglu1-mesa libegl1 libgles2 libvulkan1 libxt6 libsm6 libice6 \\
-    libxrandr2 libxinerama1 libxcursor1 libxi6 libxkbcommon0 libxkbcommon-x11-0 \\
-    libxext6 libx11-6 libxrender1 libxfixes3 libnss3 libatomic1 libgomp1 git >/dev/null
-  if [ ! -e /usr/share/vulkan/icd.d/nvidia_icd.json ] && [ ! -e /etc/vulkan/icd.d/nvidia_icd.json ]; then
-    mkdir -p /usr/share/vulkan/icd.d
-    printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libGLX_nvidia.so.0","api_version":"1.3"}}\\n' \\
-      >/usr/share/vulkan/icd.d/nvidia_icd.json
-  fi
-  if [ ! -e /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]; then
-    mkdir -p /usr/share/glvnd/egl_vendor.d
-    printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}\\n' \\
-      >/usr/share/glvnd/egl_vendor.d/10_nvidia.json
-  fi
-"""
-assert src.count("setup: |\n  set -euo pipefail\n") == 1, "lab.yaml's setup changed"
-src = src.replace("setup: |\n  set -euo pipefail\n", libs, 1)
 head = "# Written by cloud/vast/eval_tray.sh from cloud/skypilot/isaaclab/lab.yaml; do not edit.\n"
 open(sys.argv[2], "w").write(head + src)
 EOF
