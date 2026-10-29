@@ -16,7 +16,11 @@ launches the Isaac Lab tasks with `--secret-file .env`. `launch.sh` also
 refuses a task that would upload more than 200 MB (`LAUNCH_MAX_UPLOAD_MB`)
 from this machine through `file_mounts`: a 0.9 GB dataset took over 45
 minutes from a home connection while the cluster billed. Put the data on the
-Hugging Face Hub for the task to download, or set `ALLOW_UPLOAD=1`. Every
+Hugging Face Hub for the task to download, or set `ALLOW_UPLOAD=1`. It
+syncs HEAD's files, from `git archive`, as the workdir rather than the
+checkout, so `.skyignore` no longer decides what goes; it refuses a working
+tree with uncommitted changes, untracked files among them, and passes
+HEAD's SHA as `GIT_COMMIT`. Every
 task tears its cluster down after it goes idle.
 
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on

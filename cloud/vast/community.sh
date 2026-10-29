@@ -9,7 +9,9 @@
 #     CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <run> --settle-steps 10"
 #
 # The arguments after the yaml are its envs, KEY=VALUE, ACCEPT_EULA=Y among
-# them by default. The task is the yaml made fit for such a host, written to
+# them by default. The code is HEAD's, as vast.py packs it, so a working
+# tree with uncommitted changes, untracked files among them, is refused.
+# The task is the yaml made fit for such a host, written to
 # outputs/vast/STATE_community.yaml: on vast.py's public base image in
 # place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
 # token, and with none of its secrets, HF_TOKEN left out unless HF_SECRET
@@ -80,6 +82,10 @@ TOKENIZER=${TOKENIZER:-$default_tokenizer}
 
 # The yaml's secrets but the registry's, each to go without on this host.
 secrets=$(cd "$R" && uv run -q python cloud/vast/vast.py community-task "$R/$SRC" "$TASK") || exit 1
+if [ -z "$ATTACH" ] && [ -n "$(git -C "$R" status --porcelain -- .)" ]; then
+  say "uncommitted changes in $R: commit them first"
+  exit 1
+fi
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" "${envs[@]}")
 for name in $secrets; do
   args+=(--no-secret "$name")

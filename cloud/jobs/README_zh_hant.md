@@ -12,6 +12,8 @@
 
 job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 job 每存一個 checkpoint 就推上 Hub（`hub_checkpoints.py`），所以主機中途不見時，最多只遺失正在寫的那一個。
 
+job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔案（`git archive`），並把它的完整 SHA 設成 `GIT_COMMIT`；`launch.sh` 和 `community.sh` 送的是 HEAD，所以 working tree 有未 commit 的修改時會拒絕啟動。accept、record、eval、dagger 和訓練 job 拿不到 commit 就在一開始停下（`git_commit.py`，Isaac Lab job 的結束碼是 8），並把 commit 記進產出：驗收紀錄、評估結果旁的 `commit.txt`、每個 checkpoint 在 Hub 上的 commit message，以及 pi0.5 的 card。test job 是用來檢查程式碼本身的，不需要。
+
 各 job 是平行的，彼此不互相呼叫。record job 只錄 accept job 驗收通過的 policy，用相同的 `RECORD_ARGS`、`PHYSICS` 和程式碼找到驗收紀錄；訓練 job 在 Hub 資料集上訓練。
 
 | Job               | 內容                                                                                                       |
@@ -32,6 +34,7 @@ Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 ya
 | `run_lab.sh`           | 每個 Isaac Lab job 的 run：用 Isaac Lab 的 Python 執行它的腳本         |
 | `policy_options.py`    | `accept.py`、`record.py`：`RECORD_ARGS` 錄製時的 policy 與它的 key     |
 | `policy_checkpoint.py` | `eval.py`、`dagger.py`：Hub 上的 checkpoint，只下載一次                |
+| `git_commit.py`        | test 以外的 Isaac Lab job：程式碼的 commit，拿不到就以 8 結束          |
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                     |
 
 PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README_zh_hant.md)。

@@ -9,9 +9,11 @@ offset, the policy acting N_ACTION_STEPS steps of each chunk, the scripted
 policy approaching its hovers as the detour recording's does; DAGGER_ARGS
 go to dagger.py last. The takeovers' HDF5 files go to ~/dagger/NAME and the
 dataset made of them to outputs/eval/NAME/lerobot, beside the logs
-(episodes.jsonl, dagger.jsonl, dagger_summary.json). --seed defaults to
+(episodes.jsonl, dagger.jsonl, dagger_summary.json) and commit.txt, the
+code's commit (git_commit.py). --seed defaults to
 2,000,000, which keeps the layouts apart from the recordings' and the
-evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code.
+evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code, or 8 if the
+code's commit is unknown.
 """
 
 import os
@@ -21,13 +23,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint
 
 
 def main() -> None:
     env = os.environ
+    sha = commit(ROOT)
     ckpt = checkpoint(env["REPO"], env["REV"])
     out = ROOT / "outputs/eval" / env["NAME"]
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "commit.txt").write_text(sha + "\n")
     extra = shlex.split(env.get("DAGGER_ARGS", ""))
     if "--seed" not in extra:
         extra += ["--seed", "2000000"]

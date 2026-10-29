@@ -13,6 +13,11 @@
 # connection that can take an hour while the cluster bills. Have the task
 # download the data from the Hub instead, or set ALLOW_UPLOAD=1.
 #
+# The task's workdir is HEAD's files, from git archive, not this checkout:
+# no ignore file decides what goes, and the task gets HEAD's SHA as
+# GIT_COMMIT. A working tree with uncommitted changes, untracked files
+# among them, is refused, as they would not go along.
+#
 # Usage:
 #   cloud/skypilot/launch.sh [sky launch args...] <task.yaml> [sky launch args...]
 #   cloud/skypilot/launch.sh exec [sky exec args...] <task.yaml> [sky exec args...]
@@ -35,7 +40,7 @@ err() {
 }
 
 usage() {
-  sed -n '3,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 }
 
 # The megabytes of this machine's files that the task's file_mounts upload,
@@ -103,6 +108,20 @@ from_netrc() {
        m && $1 == "password" { print $2; exit }' "${HOME}/.netrc"
 }
 
+# The files of commit under this directory, extracted once into
+# outputs/skypilot/workdir/<commit>, whose path it prints.
+commit_workdir() {
+  local commit="$1"
+  local dir="${REPO_ROOT}/outputs/skypilot/workdir/${commit}"
+  if [[ ! -d "${dir}" ]]; then
+    rm -rf "${dir}.part"
+    mkdir -p "${dir}.part"
+    git -C "${REPO_ROOT}" archive --format=tar "${commit}" | tar -x -C "${dir}.part"
+    mv "${dir}.part" "${dir}"
+  fi
+  echo "${dir}"
+}
+
 main() {
   local verb=launch
   if [[ "${1:-}" == exec ]]; then
@@ -148,8 +167,17 @@ main() {
     secret_args+=(--secret "${key}")
   done < <(null_secrets "${task}")
 
-  echo "secrets: ${secret_args[*]:-none}" >&2
-  exec sky "${verb}" "$@" ${secret_args[@]+"${secret_args[@]}"}
+  if [[ -n "$(git -C "${REPO_ROOT}" status --porcelain -- .)" ]]; then
+    err "uncommitted changes in ${REPO_ROOT}: commit them first."
+    exit 1
+  fi
+  local commit workdir
+  commit="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
+  workdir="$(commit_workdir "${commit}")"
+
+  echo "secrets: ${secret_args[*]:-none}; GIT_COMMIT=${commit}" >&2
+  exec sky "${verb}" "$@" ${secret_args[@]+"${secret_args[@]}"} \
+    --workdir "${workdir}" --env "GIT_COMMIT=${commit}"
 }
 
 main "$@"

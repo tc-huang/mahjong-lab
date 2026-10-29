@@ -124,3 +124,16 @@ def test_without_a_repo_the_command_runs_and_nothing_is_pushed(tmp_path):
         command=[sys.executable, "-c", "raise SystemExit(5)"],
     )  # fmt: skip
     assert hub_checkpoints.run(args, None) == 5
+
+
+def test_each_push_names_the_codes_commit(tmp_path, monkeypatch):
+    messages = []
+
+    class Recording(FakeApi):
+        def upload_folder(self, repo_id, folder_path, revision, commit_message):
+            messages.append(commit_message)
+
+    monkeypatch.setenv("GIT_COMMIT", "abc123")
+    hub = hub_checkpoints.Hub("user/model", private=True, notice=None, api=Recording())
+    hub.push(tmp_path, "step-000100", "job step 000100")
+    assert messages == ["job step 000100 (code abc123)"]

@@ -104,6 +104,9 @@ envs:
   SPLIT_FRONT_CAM: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
+  # The code's commit, which launch.sh and vast.py set; the card and every
+  # checkpoint's push name it.
+  GIT_COMMIT: ""
 
 workdir: .
 
@@ -112,6 +115,7 @@ secrets:
   HF_TOKEN: null
 
 setup: |
+  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
   [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
@@ -255,7 +259,9 @@ run: |
 
   Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
   (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
-  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`), with the \`pi05\` preset of
+  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
+  [\`${GIT_COMMIT}\`](https://github.com/tc-huang/hands-on-robot-learning/tree/${GIT_COMMIT})),
+  with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   in float32, the vision encoder frozen unless those arguments unfreeze it.
   ${crop_note}

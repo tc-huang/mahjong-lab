@@ -6,7 +6,8 @@ envs, setup and run from its yaml as they are, by default
 cloud/jobs/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
 as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
 change goes along, with each submodule at the commit it pins, from its
-checkout here. The yaml's secrets come from the shell, the
+checkout here, and the commit's full SHA is the task's GIT_COMMIT. The task
+yaml and --run script are read as that commit has them, if it does. The yaml's secrets come from the shell, the
 repository's .env or, for WANDB_API_KEY, ~/.netrc, as cloud/skypilot/launch.sh
 takes them.
 
@@ -242,6 +243,42 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
     )
 
 
+def full_sha(commit: str) -> str:
+    """commit, a SHA, its prefix, a branch or a tag, as its full SHA."""
+    out = subprocess.run(
+        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{commit}^{{commit}}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if out.returncode:
+        sys.exit(f"not a commit: {commit}")
+    return out.stdout.strip()
+
+
+def at_commit(path: Path | None, commit: str) -> Path | None:
+    """path as commit has it, written under OUT, for the task's envs, setup
+    and run to be those of the code they run; path itself if commit does not
+    hold it, e.g. a task community.sh wrote from a tracked one."""
+    if path is None:
+        return None
+    try:
+        rel = path.resolve().relative_to(REPO)
+    except ValueError:
+        return path
+    shown = subprocess.run(
+        ["git", "-C", str(REPO), "show", f"{commit}:./{rel}"],
+        check=False,
+        capture_output=True,
+    )
+    if shown.returncode:
+        return path
+    out = OUT / "at_commit" / commit / rel
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(shown.stdout)
+    return out
+
+
 def code_archive(commit: str) -> bytes:
     """A tar of commit's files, each submodule's at the commit it pins
     taken from the submodule's checkout here: git archive leaves a
@@ -432,19 +469,23 @@ def scripts(
     left_out: tuple[str, ...] = (),
     run: Path | None = None,
     extra: dict[str, str] | None = None,
+    commit: str | None = None,
 ) -> dict[str, str]:
     """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
     main.sh; overrides set the task's envs, as sky launch --env does, and,
     with run, which replaces the task's run, envs of run's own too. The
     secrets in left_out, and the registry's, are not written. extra maps a
     secret to export to the shell or .env name its value is read from, e.g.
-    a token that can write only one repository."""
+    a token that can write only one repository. commit, the code's, goes to
+    GIT_COMMIT whatever overrides say, as the host has no .git to ask."""
     task = yaml.safe_load(task_path.read_text())
     envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
     unknown = set(overrides) - set(envs)
     if unknown and run is None:
         sys.exit(f"not envs of {task_path.name}: {sorted(unknown)}")
     envs.update(overrides)
+    if commit:
+        envs["GIT_COMMIT"] = commit
     declared = task.get("secrets") or {}
     unknown = set(left_out) - set(declared)
     if unknown:
@@ -719,17 +760,21 @@ def bring_up(
 
 
 def launch(args) -> None:
+    commit = full_sha(args.commit)
+    args.task = at_commit(args.task, commit)
+    args.run = at_commit(args.run, commit)
     files = scripts(
         args.task,
         dict(e.split("=", 1) for e in args.env),
         tuple(args.no_secret),
         args.run,
         dict(e.split("=", 1) for e in args.secret),
+        commit=commit,
     )
-    archive = with_upstream(code_archive(args.commit))
+    archive = with_upstream(code_archive(commit))
     if args.resume:
         state = load()
-        print(f"resuming instance {state['id']} with {args.commit}")
+        print(f"resuming instance {state['id']} with {commit}")
         bring_up(
             state, files, archive, args.hold, resume=True, max_hours=args.max_hours
         )

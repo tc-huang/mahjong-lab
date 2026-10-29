@@ -6,7 +6,8 @@ The task's envs, setup and run come from its yaml as cloud/vast/vast.py
 builds them (scripts(), with --no-secret and --secret alike): community
 hosts are run by individuals, so leave the account's secrets off them and
 pass a token that can write only the run's repository. The code is `git
-archive` of a commit.
+archive` of a commit, whose full SHA is the task's GIT_COMMIT, and the task
+yaml and --run script are read as that commit has them, as vast.py does.
 
 A RunPod pod wipes its container disk when it stops and keeps its volume,
 so the work goes on the volume: ~/sky_workdir, ~/datasets, ~/pi05_base and
@@ -249,17 +250,19 @@ def bring_up(
 
 
 def launch(args) -> None:
+    commit = vast.full_sha(args.commit)
     files = vast.scripts(
-        args.task,
+        vast.at_commit(args.task, commit),
         dict(e.split("=", 1) for e in args.env),
         tuple(args.no_secret),
-        args.run,
+        vast.at_commit(args.run, commit),
         dict(e.split("=", 1) for e in args.secret),
+        commit=commit,
     )
     # DONE goes to the volume beside train.log, so a stopped pod keeps both.
     files["main.sh"] = files["main.sh"].replace("~/DONE", "~/sky_workdir/DONE")
     archive = subprocess.run(
-        ["git", "-C", str(REPO), "archive", "--format=tar", args.commit],
+        ["git", "-C", str(REPO), "archive", "--format=tar", commit],
         check=True,
         capture_output=True,
     ).stdout

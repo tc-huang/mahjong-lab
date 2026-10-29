@@ -36,6 +36,9 @@ envs:
   DATASET_REPO: ""
   TRAIN_ARGS: ""
   HUB_REPO: ""
+  # The code's commit, which launch.sh and vast.py set; every checkpoint's
+  # push names it.
+  GIT_COMMIT: ""
 
 workdir: .
 
@@ -46,6 +49,7 @@ secrets:
   HF_TOKEN: null
 
 setup: |
+  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
   [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
   [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh

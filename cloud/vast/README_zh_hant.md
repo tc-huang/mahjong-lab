@@ -41,7 +41,7 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 
 - `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
 - `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
-- 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續。結束碼 3 到 7 見 `cloud/jobs/record.py` 的開頭。
+- 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續。結束碼 3 到 8 見 `cloud/jobs/record.py` 的開頭。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 
@@ -85,7 +85,7 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 - **tokenizer**：`TOKENIZER=1` 時（eval、dagger job 與 `lab.yaml` 預設如此），PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
 - **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
 - **收尾**：結束後把 `FETCH` 傳回本機，失敗會重試，比對檔案數相同才刪機器；eval、dagger job 與 `lab.yaml` 預設是 `outputs/eval/NAME`，accept、test job 是 `outputs/accept`、`outputs/test/NAME`，會自己推上 Hub 的 job 則不拉。看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
-- **其他選項**：eval job 的 `SERVE_ARGS` 會傳給 `serve.py`（例如 `--action-ema 0.5`）；`EARLY_STOP="28 2"` 表示評估至少 28 回合結束時成功不超過 2 次就停；`KEEP=1` 留著機器；`ATTACH=1` 只接上已經在跑的機器。
+- **其他選項**：eval job 的 `SERVE_ARGS` 會傳給 `serve.py`（例如 `--action-ema 0.5`）；`EARLY_STOP="28 2"` 表示評估至少 28 回合結束時成功不超過 2 次就停；`KEEP=1` 留著機器；`ATTACH=1` 只接上已經在跑的機器。送上去的程式碼是 HEAD 的，所以有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動。
 - **時間與費用**（托盤模型的評估）：開機到開始評估約 15 到 25 分鐘（拉基本 image、裝 Isaac Lab）。84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘。結果主要是 trace，約 320 MB，傳回本機的速度看本機網路，這段時間機器還在計費。一次完整評估約 $0.6 到 $0.9。
 
 ## 挑主機

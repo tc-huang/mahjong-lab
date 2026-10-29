@@ -13,12 +13,14 @@ a push that fails is tried again the next time. Once the command ends, what
 is left is pushed, and the last checkpoint also to main. --card goes to
 main's README.md before the command starts, which also checks that the token
 can write the repo, and --notice to the repo's NOTICE with every push.
---no-checkpoints pushes the card alone. Without --repo, the command runs
+--no-checkpoints pushes the card alone. Each push's commit message names
+GIT_COMMIT, the code's commit, if set. Without --repo, the command runs
 and nothing is pushed. Exits with the command's code, or 1 if it succeeded
 but a last push failed.
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -55,6 +57,8 @@ class Hub:
 
     def push(self, src: Path, revision: str, message: str) -> None:
         """src, a directory or a card, to revision, with the notice."""
+        if sha := os.environ.get("GIT_COMMIT"):
+            message = f"{message} (code {sha})"
         if revision != "main":
             self.api.create_branch(self.repo, branch=revision, exist_ok=True)
         if src.is_dir():

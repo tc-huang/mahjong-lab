@@ -55,6 +55,29 @@ def test_scripts_refuse_an_env_the_task_lacks(vast, task, monkeypatch):
         vast.scripts(task, {"STATE_NOISE": "4"})
 
 
+def test_scripts_set_the_commit_whatever_the_overrides(vast, task, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "x")
+    spec = yaml.safe_load(task.read_text())
+    spec["envs"]["GIT_COMMIT"] = ""
+    task.write_text(yaml.safe_dump(spec))
+    files = vast.scripts(task, {"GIT_COMMIT": "made-up"}, commit="a" * 40)
+    assert f"export GIT_COMMIT={'a' * 40}\n" in files["env.sh"]
+    assert "made-up" not in files["env.sh"]
+
+
+def test_a_commit_resolves_to_its_full_sha(vast):
+    head = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert vast.full_sha("HEAD") == head
+    assert vast.full_sha(head[:7]) == head
+    with pytest.raises(SystemExit):
+        vast.full_sha("no-such-commit")
+
+
 def test_the_training_task_scripts(vast, monkeypatch):
     monkeypatch.setenv("HF_TOKEN", "x")
     monkeypatch.setenv("WANDB_API_KEY", "y")
@@ -481,3 +504,20 @@ def test_a_community_lab_task_keeps_no_secrets(vast, tmp_path):
     task = yaml.safe_load(dst.read_text())
     assert left == [] and "secrets" not in task
     assert task["envs"]["CMD"].startswith("-m mahjong_lab.scripts.smoke")
+
+
+def test_the_task_is_read_as_the_commit_has_it(vast, tmp_path, monkeypatch):
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    head = vast.full_sha("HEAD")
+    task = ROOT / "cloud/jobs/record.yaml"
+    read = vast.at_commit(task, head)
+    shown = subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{head}:./cloud/jobs/record.yaml"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    assert read.parent.parent.parent == tmp_path / "at_commit" / head
+    assert read.read_bytes() == shown
+    outside = tmp_path / "community.yaml"
+    assert vast.at_commit(outside, head) == outside
+    assert vast.at_commit(None, head) is None

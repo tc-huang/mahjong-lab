@@ -14,9 +14,10 @@ record.py resumes from a dataset's count. PUSH_EVERY records that many
 episodes at a time, each stretch checked (src/data/hover_dwell.py's holds,
 src/data/check_dataset.py's count and videos) and pushed before the next;
 a recording that fails has the episodes it finished checked and pushed
-before it exits. ~/card.md, if there, is the dataset's card. Exits 3 if
-the policy was not accepted, 4 or 5 if a check fails, 6 if the push does
-and 7 if HUB_DATASET's copy cannot be fetched, else with record.py's code.
+before it exits. ~/card.md, if there, is the dataset's card. Exits 3 if the policy was not
+accepted, 4 or 5 if a check fails, 6 if the push does, 7 if HUB_DATASET's
+copy cannot be fetched and 8 if the code's commit is unknown
+(git_commit.py), else with record.py's code.
 """
 
 import argparse
@@ -30,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from accept import gpu
+from git_commit import commit
 from policy_options import code_hash, key, policy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,6 +126,7 @@ def main() -> None:
     argv = shlex.split(record_args)
     physics = os.environ.get("PHYSICS") or "isaacsim_physx"
     hub_dataset = os.environ.get("HUB_DATASET", "")
+    commit(ROOT)
     name = key(policy(record_args), physics, code_hash(ROOT))
     acceptance = accepted(name, hub_dataset)
     if acceptance is None or not acceptance["passed"]:

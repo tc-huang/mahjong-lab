@@ -97,7 +97,7 @@ instance holds. Nothing secret goes to them:
   same `RECORD_ARGS`, `PHYSICS` and code, records, runs `hover_dwell.py
 --check` and `src/data/check_dataset.py` and, with `HUB_DATASET`, pushes
   to the Hub, from where a rerun on a new instance resumes. Its script,
-  `cloud/jobs/record.py`, lists the exit codes, 3 to 7.
+  `cloud/jobs/record.py`, lists the exit codes, 3 to 8.
 - `copy` moves the dataset from the recording instance to the training one,
   held with `--hold` until it arrives, over SSH with a key made for the
   copy, and compares both sides' files and sizes. The training task uses a
@@ -175,7 +175,8 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 - **Options**: the eval job's `SERVE_ARGS` go to `serve.py` (e.g.
   `--action-ema 0.5`); `EARLY_STOP="28 2"` stops an evaluation once 28
   episodes have ended with at most 2 successes; `KEEP=1` keeps the
-  instance; `ATTACH=1` watches a run already going.
+  instance; `ATTACH=1` watches a run already going. The code sent is
+  HEAD's, so uncommitted changes, untracked files among them, are refused.
 - **Time and cost**, of a tray evaluation: 15 to 25 minutes from renting to the first episode
   (the base image and Isaac Lab's install); 84 episodes in 20 minutes on an
   RTX PRO 5000, about 40 on an A40. The results, mostly traces, come to

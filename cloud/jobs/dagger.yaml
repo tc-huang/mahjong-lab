@@ -42,6 +42,9 @@ envs:
   NAME: ""
   DAGGER_ARGS: ""
   PHYSICS: isaacsim_physx
+  # The code's commit, which vast.py and cloud/skypilot/launch.sh set
+  # (git_commit.py).
+  GIT_COMMIT: ""
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block.

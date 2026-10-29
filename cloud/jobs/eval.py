@@ -12,14 +12,16 @@ SERVE_ARGS go to serve.py last, e.g. --settle-steps 10, or --num-tiles 7
 for the reach task. One evaluation goes to outputs/eval/NAME, and more to
 NAME/<repo's name>_<revision> for each model and n<N> for each number of
 steps: episodes.jsonl, lerobot-eval's videos and, for the tray task, a trace
-every 60 steps. TRACE=first keeps each traced batch's first camera frames
+every 60 steps, and commit.txt, the code's commit (git_commit.py).
+TRACE=first keeps each traced batch's first camera frames
 only, where a reset's leftover tiles show, and TRACE=none none, the joints
 and actions staying either way: the frames are most of a trace, and the
 results then come home in minutes. RECORD=1 also records every episode,
 the failed ones too, in <the evaluation's directory>/episodes (serve.py
 --record-dir), for src/data/isaaclab_to_lerobot.py to make a dataset with
 each frame's scene. DEVICE is cuda:0 by default. Exits with the first
-failed evaluation's code, after running them all.
+failed evaluation's code, after running them all, or 8 before any if the
+code's commit is unknown.
 """
 
 import os
@@ -31,6 +33,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint, evict, policy_type
 
 CAMERAS = ("front_cam", "gripper_cam")
@@ -69,10 +72,12 @@ def trim(trace_dir: Path, keep: str) -> None:
         np.savez_compressed(path, **kept)
 
 
-def evaluate(env, repo: str, rev: str, steps: str, name: str) -> int:
+def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     task = env.get("TASK") or "tray"
     ckpt = checkpoint(repo, rev)
     out = ROOT / "outputs/eval" / name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "commit.txt").write_text(sha + "\n")
     cmd = [sys.executable, "-m", "mahjong_lab.scripts.serve", "--task", task]
     cmd += ["--faces", env.get("FACES") or "twos"]
     cmd += ["--num-envs", env.get("ENVS") or "14"]
@@ -106,9 +111,10 @@ def main() -> None:
     env = os.environ
     if (env.get("TRACE") or "all") not in ("all", "first", "none"):
         sys.exit("TRACE is all, first or none")
+    sha = commit(ROOT)
     code = 0
     for repo, rev, steps, name in runs(env):
-        rc = evaluate(env, repo, rev, steps, name)
+        rc = evaluate(env, repo, rev, steps, name, sha)
         code = code or rc
     sys.exit(code)
 

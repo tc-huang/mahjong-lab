@@ -14,9 +14,10 @@ policy passes if at least ACCEPT_MIN episodes succeed, by default all but
 3, and none pushes a tile; the reach task's tool, which prints no tally,
 passes if it exits with 0. DEVICE (cuda:0 by default) runs it elsewhere,
 e.g. cpu in the CPU image. outputs/accept/<key>.json records the policy,
-the engine, the code's hash, the GPU and how the episodes ended, and goes
-to the Hub dataset HUB_DATASET's acceptance/ too, where the record job
-looks for it on another host. Exits 0 if the policy passed, 3 if not.
+the engine, the code's hash and commit (git_commit.py), the GPU and how the
+episodes ended, and goes to the Hub dataset HUB_DATASET's acceptance/ too,
+where the record job looks for it on another host. Exits 0 if the policy
+passed, 3 if not, 8 if the code's commit is unknown.
 """
 
 import json
@@ -30,6 +31,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from git_commit import commit
 from policy_options import acceptance, code_hash, key, policy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,6 +75,7 @@ def push(path: Path, repo: str) -> None:
 
 
 def main() -> None:
+    sha = commit(ROOT)
     p = policy(os.environ["RECORD_ARGS"])
     physics = os.environ.get("PHYSICS") or "isaacsim_physx"
     envs = int(os.environ.get("ENVS") or 16)
@@ -111,6 +114,7 @@ def main() -> None:
         "policy": p,
         "physics": physics,
         "code": code,
+        "commit": sha,
         "gpu": gpu(),
         "environments": envs,
         "episodes": envs * episodes,

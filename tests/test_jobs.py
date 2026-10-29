@@ -19,6 +19,7 @@ def load(name: str):
 
 policy_options = load("policy_options")
 accept = load("accept")
+git_commit = load("git_commit")
 
 TRAY = (
     "--task tray --faces twos --detour --vary --start-still --skip-frames 10"
@@ -135,6 +136,7 @@ def gate(monkeypatch, tmp_path):
     monkeypatch.setenv("RECORD_ARGS", TRAY)
     monkeypatch.delenv("SKIP_ACCEPTANCE", raising=False)
     monkeypatch.delenv("HUB_DATASET", raising=False)
+    monkeypatch.setenv("GIT_COMMIT", "abc123")
     name = policy_options.key(policy_options.policy(TRAY), "isaacsim_physx", "code")
 
     def accept_as(passed: bool) -> None:
@@ -177,6 +179,15 @@ def test_skip_acceptance_records_without_one(gate, monkeypatch):
     monkeypatch.setenv("SKIP_ACCEPTANCE", "1")
     with pytest.raises(Recording):
         record.main()
+
+
+def test_nothing_is_recorded_without_a_commit(gate, monkeypatch, tmp_path):
+    gate(True)
+    monkeypatch.delenv("GIT_COMMIT")
+    monkeypatch.setattr(record, "ROOT", tmp_path)
+    with pytest.raises(SystemExit) as stopped:
+        record.main()
+    assert stopped.value.code == git_commit.NO_COMMIT
 
 
 def test_a_stretch_records_to_its_episodes():
@@ -265,14 +276,63 @@ def test_a_trace_keeps_its_frames_as_asked(tmp_path, keep, frames):
 def test_every_evaluation_runs_after_one_fails(monkeypatch):
     ran = []
 
-    def evaluate(env, repo, rev, steps, name):
+    def evaluate(env, repo, rev, steps, name, sha):
         ran.append(name)
         return 2 if name.endswith("a_r") else 0
 
     monkeypatch.setattr(evaluation, "evaluate", evaluate)
     monkeypatch.setattr(
-        evaluation.os, "environ", {"REPO": "u/a@r,u/b@r", "NAME": "run"}
+        evaluation.os,
+        "environ",
+        {"REPO": "u/a@r,u/b@r", "NAME": "run", "GIT_COMMIT": "abc123"},
     )
     with pytest.raises(SystemExit) as stopped:
         evaluation.main()
     assert ran == ["run/a_r", "run/b_r"] and stopped.value.code == 2
+
+
+def git(root, *args):
+    import subprocess
+
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    """A clean git checkout with one commit, no GIT_COMMIT set."""
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    git(tmp_path, "init", "-q")
+    (tmp_path / "a.txt").write_text("a\n")
+    git(tmp_path, "add", "a.txt")
+    git(tmp_path, "commit", "-qm", "a")
+    return tmp_path
+
+
+def test_git_commit_takes_the_env_first(checkout, monkeypatch):
+    (checkout / "a.txt").write_text("changed\n")
+    monkeypatch.setenv("GIT_COMMIT", "abc123")
+    assert git_commit.commit(checkout) == "abc123"
+
+
+def test_git_commit_is_a_clean_checkouts_head(checkout):
+    sha = git_commit.commit(checkout)
+    assert len(sha) == 40
+
+
+@pytest.mark.parametrize("change", ("a.txt", "new.txt"))
+def test_git_commit_refuses_a_dirty_checkout(checkout, change):
+    (checkout / change).write_text("changed\n")
+    with pytest.raises(SystemExit) as stopped:
+        git_commit.commit(checkout)
+    assert stopped.value.code == git_commit.NO_COMMIT
+
+
+def test_git_commit_refuses_no_checkout(tmp_path, monkeypatch):
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    with pytest.raises(SystemExit) as stopped:
+        git_commit.commit(tmp_path)
+    assert stopped.value.code == git_commit.NO_COMMIT

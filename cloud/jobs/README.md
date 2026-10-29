@@ -17,6 +17,15 @@ the host as it goes: a training job pushes each checkpoint to the Hub as it
 is saved (`hub_checkpoints.py`), so a host lost mid-run loses at most the
 checkpoint being written.
 
+A job runs committed code only. Each launcher sends a commit's files,
+`git archive` of it, and sets `GIT_COMMIT` to its full SHA; `launch.sh` and
+`community.sh` refuse a working tree with uncommitted changes, as they send
+HEAD. The accept, record, eval, dagger and training jobs stop before
+anything else without that commit (`git_commit.py`, exit code 8 in the
+Isaac Lab jobs), and name it in what they make: the acceptance record,
+`commit.txt` beside an evaluation's results, each checkpoint's Hub commit
+message and pi0.5's card. The test job, which checks the code, needs none.
+
 The jobs are peers: none runs another. The record job records only a
 policy the accept job passed, finding its record by the same `RECORD_ARGS`,
 `PHYSICS` and code; the training jobs train on a Hub dataset.
@@ -43,6 +52,7 @@ they also run in the CPU image.
 | `run_lab.sh`           | every Isaac Lab job's run: runs its script with Isaac Lab's Python             |
 | `policy_options.py`    | `accept.py` and `record.py`: the policy `RECORD_ARGS` record with, and its key |
 | `policy_checkpoint.py` | `eval.py` and `dagger.py`: a Hub checkpoint, downloaded once                   |
+| `git_commit.py`        | the Isaac Lab jobs but test: the code's commit, or exit 8                      |
 | `hub_checkpoints.py`   | the training jobs: runs the training, pushing each checkpoint saved            |
 
 PI0, SmolVLA and the VLABench tasks stay in [`cloud/skypilot`](../skypilot/README.md).
