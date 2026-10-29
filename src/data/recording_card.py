@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mahjong_lab.dataset_names import FAILED
+from mahjong_lab.engines import RENDERER
 
 REPO_URL = "https://github.com/tc-huang/hands-on-robot-learning"
 LAUNCHED = ("--physics", "--device")
@@ -21,7 +22,6 @@ DEVICE."""
 ENVIRONMENT = (
     ("OS", "os"),
     ("CPU", "cpu"),
-    ("CPU quota [cores]", "cpu_quota"),
     ("RAM [GB]", "ram_gb"),
     ("GPU", "gpu"),
     ("Image", "image"),
@@ -130,6 +130,28 @@ def same_again(physics: str, renderer: str | None) -> str:
     return text + "."
 
 
+def shown_args(args: dict) -> dict:
+    """args as the card lists them: the renderer as the one that drew the
+    frames, engine's by the physics', and the mirabilis quality only when
+    mirabilis drew them."""
+    shown = dict(args)
+    if shown.get("renderer") in (None, "engine") and args.get("physics") in RENDERER:
+        shown["renderer"] = RENDERER[args["physics"]]
+    if args.get("renderer") != "mirabilis":
+        shown.pop("mirabilis_quality", None)
+    return shown
+
+
+def cpu_text(env: dict) -> str:
+    """The CPU and its cores on the host, and those its quota allowed."""
+    if not env.get("cpu"):
+        return "none"
+    text = f"{env['cpu']} on the host"
+    if env.get("cpu_quota") is not None:
+        text += f", {env['cpu_quota']} allowed"
+    return text
+
+
 def gpu_text(gpu: dict | None) -> str:
     if not gpu:
         return "none"
@@ -212,7 +234,7 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
         "| --- | --- |",
         *(
             f"| `--{key.replace('_', '-')}` | `{cell(value)}` |"
-            for key, value in sorted(args.items())
+            for key, value in sorted(shown_args(args).items())
         ),
         "",
         f"The code and assets the episodes depend on hash to `{identity['data_code']}`"
@@ -304,6 +326,8 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
         values = [(s.get("environment") or {}).get(key) for s in stretches]
         if key == "gpu":
             texts = [gpu_text(v) for v in values]
+        elif key == "cpu":
+            texts = [cpu_text(s.get("environment") or {}) for s in stretches]
         else:
             texts = [cell(v) if v is not None else "none" for v in values]
         lines.append(f"| {label} | " + " | ".join(texts) + " |")

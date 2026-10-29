@@ -167,5 +167,19 @@ def test_a_timed_stretch_shows_its_speed_and_cost(tmp_path):
         "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 31 | 50 | 50 | 9.00 |"
         in card
     )
-    assert "| CPU quota [cores] | none | 5.8 |" in card
+    assert (
+        "| CPU | EPYC, 16 cores on the host | EPYC, 16 cores on the host, 5.8 allowed |"
+        in card
+    )
     assert "| Price [$/h] | none | 0.45 |" in card
+
+
+def test_the_arguments_name_the_renderer_that_drew_the_frames(tmp_path):
+    recording = dataset(tmp_path, None) / "meta/recording.json"
+    kept = json.loads(recording.read_text())
+    kept["identity"]["args"] |= {"renderer": "engine", "mirabilis_quality": "newton"}
+    recording.write_text(json.dumps(kept))
+    card = recording_card(tmp_path, "u/d")
+    assert card is not None
+    assert "| `--renderer` | `isaacsim_rtx` |" in card
+    assert "--mirabilis-quality" not in card.split("### Recording it again")[0]
