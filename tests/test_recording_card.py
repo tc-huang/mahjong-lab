@@ -115,3 +115,30 @@ def test_the_cards_link_a_dataset_and_its_failed_episodes(tmp_path):
     failed_card = recording_card(root, "u/d_failed")
     assert failed_card is not None
     assert "failed in the recording of [u/d]" in failed_card
+
+
+def test_the_card_leaves_the_recording_machine_out(tmp_path):
+    recording = dataset(tmp_path, None) / "meta/recording.json"
+    kept = json.loads(recording.read_text())
+    kept["stretches"][-1]["argv"] = [
+        *ARGV[:8], "--root", "/home/me/datasets", "--out", "/home/me/hdf5", *ARGV[10:]
+    ]  # fmt: skip
+    recording.write_text(json.dumps(kept))
+    card = recording_card(tmp_path, "u/d")
+    assert card is not None
+    assert "/home/me" not in card and "--root dataset" in card
+
+
+def test_a_newton_recording_of_one_tile_says_so(tmp_path):
+    recording = dataset(tmp_path, None) / "meta/recording.json"
+    kept = json.loads(recording.read_text())
+    kept["identity"]["args"] |= {
+        "task": "reach", "num_tiles": 1, "faces": None,
+        "physics": "newton_mjwarp", "renderer": "mirabilis",
+    }  # fmt: skip
+    recording.write_text(json.dumps(kept))
+    card = recording_card(tmp_path, "u/d")
+    assert card is not None
+    assert "of the reach task with 1 tile," in card
+    assert "Newton steps them the same bit for bit." in card
+    assert "PhysX" not in card and "RTX" not in card

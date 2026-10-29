@@ -68,6 +68,33 @@ def with_episodes(argv: list[str], episodes: int) -> list[str]:
     return out
 
 
+def portable(argv: list[str]) -> list[str]:
+    """argv without the recording machine's own paths: --out, whose default
+    serves, and an absolute --root, made the repository's dataset/."""
+    out = without(argv, ("--out",))
+    if (root := flag_value(out, "--root")) and Path(root).is_absolute():
+        out[out.index("--root") + 1] = "dataset"
+    return out
+
+
+def plural(count, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def same_again(physics: str, renderer: str | None) -> str:
+    """What the same seeds give again, on physics with renderer."""
+    text = (
+        "Each chunk draws its episodes from its seed, so the same seeds lay the"
+        " same scenes out"
+    )
+    if physics == "newton_mjwarp":
+        return text + ", and Newton steps them the same bit for bit."
+    text += "; PhysX's motions may still differ slightly on another GPU"
+    if renderer in (None, "engine"):
+        text += ", and RTX's images differ from run to run"
+    return text + "."
+
+
 def gpu_text(gpu: dict | None) -> str:
     if not gpu:
         return "none"
@@ -132,12 +159,12 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
     args = identity["args"]
     episodes = info["total_episodes"]
     last = stretches[-1]
-    argv = with_episodes(last["argv"], episodes)
+    argv = portable(with_episodes(last["argv"], episodes))
     lines = [
         "## Recording",
         "",
         f"{episodes} episodes, {info['total_frames']} frames at {info['fps']} fps,"
-        f" of the {args['task']} task with {args['num_tiles']} tiles"
+        f" of the {args['task']} task with {plural(args['num_tiles'], 'tile')}"
         + (f" of the {args['faces']} faces" if args.get("faces") else "")
         + f", recorded with `mahjong_lab.scripts.record` of [{REPO_URL}]({REPO_URL})"
         " (`mahjong/`) and converted with `src/data/isaaclab_to_lerobot.py`.",
@@ -191,11 +218,7 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
         ]
     lines += [
         "",
-        (
-            "Each chunk draws its episodes from its seed, so the same seeds lay the"
-            " same scenes out; PhysX's motions may still differ slightly on another"
-            " GPU, and RTX's images differ from run to run."
-        ),
+        same_again(args["physics"], args.get("renderer")),
         "",
         "### Stretches recorded",
         "",
