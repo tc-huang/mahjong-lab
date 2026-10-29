@@ -14,15 +14,15 @@ job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 j
 
 各 job 是平行的，彼此不互相呼叫。record job 只錄 accept job 驗收通過的 policy，用相同的 `RECORD_ARGS`、`PHYSICS` 和程式碼找到驗收紀錄；訓練 job 在 Hub 資料集上訓練。
 
-| Job               | 內容                                                            |
-| ----------------- | --------------------------------------------------------------- |
-| `accept.yaml`     | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy    |
-| `record.yaml`     | 驗收通過後錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`   |
-| `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint；`RECORD=1` 同時錄下評估回合 |
-| `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程        |
-| `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`       |
-| `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT       |
-| `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                |
+| Job               | 內容                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `accept.yaml`     | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy                                               |
+| `record.yaml`     | 驗收通過後錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`                                              |
+| `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint，可依序評估多個模型或多組 `N_ACTION_STEPS`；`RECORD=1` 同時錄下評估回合 |
+| `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程                                                   |
+| `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`                                                  |
+| `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                  |
+| `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                           |
 
 Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，也和 `cloud/skypilot/isaaclab/lab.yaml` 一致。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
 

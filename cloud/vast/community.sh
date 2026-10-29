@@ -6,7 +6,7 @@
 #   MACHINE=<id> cloud/vast/community.sh cloud/jobs/eval.yaml \
 #     REPO=<user>/<model> REV=step-030000 NAME=<run> SERVE_ARGS="--settle-steps 10"
 #   MACHINE=<id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
-#     CMD="cloud/vast/eval_tray_many.py <repo>@<rev>,... - twos 14 84 10 <run>"
+#     CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <run> --settle-steps 10"
 #
 # The arguments after the yaml are its envs, KEY=VALUE, ACCEPT_EULA=Y among
 # them by default. The task is the yaml made fit for such a host, written to

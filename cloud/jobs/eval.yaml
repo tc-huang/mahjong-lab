@@ -1,8 +1,10 @@
 # Evaluate REPO's checkpoint at REV on TASK (tray by default) with lerobot-eval,
 # serve.py serving the task on PHYSICS (eval.py): ENVS environments of
 # EPISODES episodes of FACES, N_ACTION_STEPS steps of each chunk, SERVE_ARGS
-# going to serve.py last. Results in outputs/eval/NAME; RECORD=1 records
-# every episode too, for a dataset with each frame's scene.
+# going to serve.py last. REPO may list models as REPO@REV,... and
+# N_ACTION_STEPS numbers as 5,10, each pair evaluated in turn. Results in
+# outputs/eval/NAME; TRACE=first or none trims the traces' frames; RECORD=1
+# records every episode too, for a dataset with each frame's scene.
 #   uv run python cloud/vast/vast.py --state eval launch --commit <sha> \
 #     --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run> --env SERVE_ARGS="--settle-steps 10"
@@ -45,6 +47,7 @@ envs:
   SERVE_ARGS: ""
   PHYSICS: isaacsim_physx
   RECORD: "0"
+  TRACE: all
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block.

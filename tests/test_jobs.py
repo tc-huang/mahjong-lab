@@ -221,3 +221,58 @@ def test_the_lab_jobs_share_the_hosts_setup(job):
     assert this["setup"].strip() == "bash cloud/jobs/setup_lab.sh"
     script = this["run"].split()[-1]
     assert (JOBS.parents[1] / script).exists()
+
+
+evaluation = load("eval")
+
+
+def test_one_model_at_one_step_count_is_one_evaluation_in_name():
+    env = {"REPO": "u/m", "REV": "step-1", "NAME": "run"}
+    assert evaluation.runs(env) == [("u/m", "step-1", "10", "run")]
+
+
+def test_several_models_go_each_to_its_own_directory():
+    env = {"REPO": "u/a@step-1,u/b@main", "NAME": "run", "N_ACTION_STEPS": "10"}
+    assert [r[3] for r in evaluation.runs(env)] == ["run/a_step-1", "run/b_main"]
+
+
+def test_several_step_counts_go_each_to_its_own_directory():
+    env = {"REPO": "u/a", "REV": "r", "NAME": "run", "N_ACTION_STEPS": "5,10"}
+    assert [(r[2], r[3]) for r in evaluation.runs(env)] == [
+        ("5", "run/n5"),
+        ("10", "run/n10"),
+    ]
+    both = {"REPO": "u/a@r,u/b@r", "NAME": "run", "N_ACTION_STEPS": "5,10"}
+    assert len(evaluation.runs(both)) == 4
+    assert evaluation.runs(both)[-1][3] == "run/b_r/n10"
+
+
+@pytest.mark.parametrize(("keep", "frames"), [("all", 3), ("first", 1), ("none", None)])
+def test_a_trace_keeps_its_frames_as_asked(tmp_path, keep, frames):
+    import numpy as np
+
+    np.savez_compressed(
+        tmp_path / "batch000.npz",
+        front_cam=np.zeros((3, 2, 2, 3), np.uint8),
+        joint_pos=np.zeros((3, 6)),
+    )
+    evaluation.trim(tmp_path, keep)
+    with np.load(tmp_path / "batch000.npz") as z:
+        assert z["joint_pos"].shape == (3, 6)
+        assert (len(z["front_cam"]) if "front_cam" in z.files else None) == frames
+
+
+def test_every_evaluation_runs_after_one_fails(monkeypatch):
+    ran = []
+
+    def evaluate(env, repo, rev, steps, name):
+        ran.append(name)
+        return 2 if name.endswith("a_r") else 0
+
+    monkeypatch.setattr(evaluation, "evaluate", evaluate)
+    monkeypatch.setattr(
+        evaluation.os, "environ", {"REPO": "u/a@r,u/b@r", "NAME": "run"}
+    )
+    with pytest.raises(SystemExit) as stopped:
+        evaluation.main()
+    assert ran == ["run/a_r", "run/b_r"] and stopped.value.code == 2

@@ -146,8 +146,10 @@ brings its results home; the arguments after the yaml are its envs:
 MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
   REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   NAME=pi05_split_cont_30k_vast
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
+  REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
 MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
-  CMD="cloud/vast/eval_tray_sweep.py <repo> step-030000 twos 14 84 5,10 <name>"
+  CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
 - **Task**: `outputs/vast/STATE_community.yaml`, written from the yaml

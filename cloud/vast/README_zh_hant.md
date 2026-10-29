@@ -75,8 +75,10 @@ uv run python cloud/vast/vast.py --state split finish --repo <那個 repo>
 MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
   REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
   NAME=pi05_split_cont_30k_vast
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
+  REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
 MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
-  CMD="cloud/vast/eval_tray_sweep.py <repo> step-030000 twos 14 84 5,10 <name>"
+  CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
 - **task**：由 yaml 產生 `outputs/vast/STATE_community.yaml`（`vast.py community-task`）：拿掉私有 image 和 registry 的 secrets，改用 `vast.py` 的公開基本 image；`cloud/jobs/setup_lab.sh` 會裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。yaml 的其他 secrets 不放上主機，`HF_TOKEN` 也是，除非 `HF_SECRET` 指定 `.env` 裡一把只能存取這次 repo 的 token。
