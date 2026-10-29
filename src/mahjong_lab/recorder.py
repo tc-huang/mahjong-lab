@@ -31,7 +31,9 @@ plan/pick_detour, plan/fixed_jaw_gap [m], how far in front of the face the
 fixed jaw came down, plan/hover and plan/approach_speed, and
 plan/slide_in [m], how far short of the stop its place set the tile down.
 Each task's bridge in scripted makes its plan/ fields, its expert's
-plan_fields. Its success attribute is the task's success termination.
+plan_fields; and outcome (1,), the termination term that ended it, as an
+index into env_args' outcomes, -1 for none of them. Its success attribute
+is the task's success termination.
 Successful episodes go to the file, the others beside it, to
 <name>_failed.hdf5.
 """
@@ -55,7 +57,7 @@ from isaaclab.utils.datasets import EpisodeData
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import faces, index
 from mahjong_lab.tasks.common.mdp.events import episode_term
-from mahjong_lab.tasks.common.spec import CONTROL_HZ
+from mahjong_lab.tasks.common.spec import CONTROL_HZ, OUTCOMES
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -125,6 +127,30 @@ class EpisodeRecorder(RecorderTerm):
         return "episode", torch.stack([seeds, ids, term.episodes[ids] - 1], dim=1)
 
 
+class OutcomeRecorder(RecorderTerm):
+    """How each episode ended, as an index into OUTCOMES, -1 for none of
+    them. Added to the episodes only, not returned: Isaac Lab resets an env
+    before its first episode too, and an outcome there would export that
+    empty episode as a failed one."""
+
+    def record_pre_reset(self, env_ids: Sequence[int]):
+        recorder = self._env.recorder_manager
+        ended = [e for e in env_ids if not recorder.get_episode(e).is_empty()]
+        if ended:
+            recorder.add_to_episodes("outcome", outcome_codes(self._env, ended), ended)
+        return None, None
+
+
+def outcome_codes(env: ManagerBasedRLEnv, env_ids: Sequence[int]) -> torch.Tensor:
+    """(env_ids, 1): the first of OUTCOMES' terms each of env_ids ended by."""
+    manager = env.termination_manager
+    codes = torch.full((len(env_ids), 1), -1, dtype=torch.long)
+    for code, name in reversed(list(enumerate(OUTCOMES))):
+        if name in manager.active_terms:
+            codes[manager.get_term(name)[list(env_ids)].cpu()] = code
+    return codes
+
+
 @configclass
 class RecorderCfg(RecorderManagerBaseCfg):
     initial_state = InitialStateRecorderCfg()
@@ -135,6 +161,7 @@ class RecorderCfg(RecorderManagerBaseCfg):
     laid_tiles = RecorderTermCfg(class_type=LaidTilesRecorder)
     target = RecorderTermCfg(class_type=TargetRecorder)
     episode = RecorderTermCfg(class_type=EpisodeRecorder)
+    outcome = RecorderTermCfg(class_type=OutcomeRecorder)
     dataset_export_mode = DatasetExportMode.EXPORT_SUCCEEDED_FAILED_IN_SEPARATE_FILES
     # Isaac Lab's gzip runs on one core and takes longer than the episodes
     # take to simulate; the files are deleted once converted.
@@ -227,6 +254,7 @@ def file_args(
         "physics": physics,
         "start_offset_deg": env.cfg.start_offset_deg,
         "perturb": perturb,
+        "outcomes": list(OUTCOMES),
         **(extra or {}),
     }
 

@@ -179,7 +179,7 @@ def convert(
     """Append the files' episodes to the dataset at root, made if need be,
     until it holds max_episodes; returns how many were added. With
     include_failed, each one's row goes to meta/OUTCOMES: its success, and
-    its outcome, the demo's own (dagger.py's) or the one outcomes gives its
+    its outcome, the demo's own (recorder.py's) or the one outcomes gives its
     (seed, environment, episode), as serve.py's episodes.jsonl does."""
     dataset = None
     saved = 0
@@ -239,7 +239,7 @@ def convert(
                     dataset.save_episode()
                     saved += 1
                     if include_failed:
-                        rows.append(outcome_row(demo, dataset, outcomes or {}))
+                        rows.append(outcome_row(demo, meta, dataset, outcomes or {}))
                     print(f"saved {path}:{name}: {len(steps)} frames")
     finally:
         if dataset is not None:
@@ -252,10 +252,12 @@ def convert(
     return saved
 
 
-def outcome_row(demo: h5py.Group, dataset, outcomes: dict) -> dict:
-    """The meta/OUTCOMES row of demo, the dataset's last episode."""
+def outcome_row(demo: h5py.Group, meta: dict, dataset, outcomes: dict) -> dict:
+    """The meta/OUTCOMES row of demo, the dataset's last episode, its file's
+    env_args meta."""
     triple = tuple(int(x) for x in demo["episode"][0]) if "episode" in demo else None
-    outcome = demo.attrs.get("outcome")
+    code = int(demo["outcome"][:].ravel()[0]) if "outcome" in demo else -1
+    outcome = meta["outcomes"][code] if code >= 0 else None
     if outcome is None and triple is not None:
         outcome = outcomes.get(triple)
     return {

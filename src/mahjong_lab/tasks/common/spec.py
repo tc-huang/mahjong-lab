@@ -1,5 +1,5 @@
 """What every mahjong task shares: the control rate, how many tiles a pad
-holds, and the named face sets.
+holds, the named face sets and how an episode can end.
 
 Where each default comes from: src/mahjong_lab/docs/design.md, "Parameter
 sources".
@@ -7,6 +7,9 @@ sources".
 
 CONTROL_HZ = 30
 """LeRobot's default fps, at which it records and runs policies."""
+OUTCOMES = ("success", "pushed", "wrong_tile", "dropped", "time_out")
+"""The termination terms of reach, tray, stand and rack; of two that end
+an episode at once, the first is how it ended."""
 MAX_TILES = 17
 """A Taiwanese mahjong winning hand: five melds and a pair, also the
 dealer's starting hand. Laying tiles out holds up to 29 (sampling.py)."""

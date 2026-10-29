@@ -22,6 +22,7 @@ from mahjong_lab.scripted.intervention import (
     turned,
     wrong_tile,
 )
+from mahjong_lab.tasks.common.spec import OUTCOMES
 
 TILES = np.array([[0.0, 0.0, 0.0155], [0.05, 0.0, 0.0155], [0.0, 0.05, 0.0155]])
 TRAY_TOP = 0.016
@@ -147,7 +148,7 @@ def test_the_writer_lays_episodes_out_as_a_recording(tmp_path):
     writer = DemoWriter(tmp_path, "seed7", ENV_ARGS, per_file=2)
     first = episode(1, 5, 0)
     assert writer.write(first) is None
-    path = writer.write(episode(0, 3, 1))
+    path = writer.write(episode(0, 3, 1), success=False, outcome="dropped")
     assert path == tmp_path / "seed7_0000.hdf5" and writer.close() is None
     with h5py.File(path) as file:
         data = file["data"]
@@ -162,6 +163,8 @@ def test_the_writer_lays_episodes_out_as_a_recording(tmp_path):
         assert demo["obs/front_cam"].shape == (5, 64, 96, 3)
         assert task_of(demo, ENV_ARGS) == "Pick up the B tile."
         assert list(demo["episode"][:]) == [7, 1, 0]
+        assert "outcome" not in demo
+        assert list(data["demo_1/outcome"][:]) == [OUTCOMES.index("dropped")]
         assert len(data) == 2
 
 

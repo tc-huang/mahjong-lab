@@ -24,6 +24,7 @@ from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
 import mahjong_lab.tasks  # noqa: F401
 from mahjong_lab.tasks.common.scene_cfg import PhysicsCfg
+from mahjong_lab.tasks.common.spec import OUTCOMES
 from mahjong_lab.tasks.reach.config.so101 import task_id
 from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
 
@@ -180,10 +181,6 @@ def make_reach_env(num_tiles: int, **kwargs) -> "ManagerBasedRLEnv":
     from isaaclab.envs import ManagerBasedRLEnv
 
     return ManagerBasedRLEnv(reach_cfg(num_tiles, **kwargs))
-
-
-OUTCOMES = ("success", "pushed", "wrong_tile", "dropped", "time_out")
-"""The mahjong tasks' termination terms: reach, tray, stand and rack."""
 
 
 def outcome(env: "ManagerBasedRLEnv", env_index: int) -> str:

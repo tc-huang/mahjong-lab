@@ -324,6 +324,25 @@ def test_each_episode_says_how_it_ended(tmp_path):
     ]
 
 
+def test_an_episode_says_the_term_its_recording_ended_by(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True, False, False], scene=True)
+    with h5py.File(path, "r+") as file:
+        data = file["data"]
+        env_args = json.loads(data.attrs["env_args"])
+        data.attrs["env_args"] = json.dumps(
+            env_args | {"outcomes": ["success", "dropped"]}
+        )
+        data["demo_0/outcome"] = np.array([[0]], np.int64)
+        data["demo_1/outcome"] = np.array([[1]], np.int64)
+        data["demo_2/outcome"] = np.array([[-1]], np.int64)
+
+    convert([path], "local/test", tmp_path / "dataset", include_failed=True)
+
+    rows = (tmp_path / "dataset/meta" / OUTCOMES).read_text().splitlines()
+    assert [json.loads(row)["outcome"] for row in rows] == ["success", "dropped", None]
+
+
 def test_a_recording_of_successes_alone_says_nothing_more(tmp_path):
     path = tmp_path / "episodes.hdf5"
     write_file(path, [True, False], scene=True)

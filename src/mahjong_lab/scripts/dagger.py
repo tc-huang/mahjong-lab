@@ -28,8 +28,8 @@ dagger.jsonl beside it.
 
 --record-policy records the learned policy instead, nothing taken over:
 every episode whole, its own observations and actions from the reset, failed
-ones too, each HDF5 demo's success and outcome attributes saying how it
-ended, the first RECORD_SKIP frames dropped as record.py drops them, none
+ones too, each HDF5 demo's success attribute and outcome saying how it
+ended, as recorder.py lays them out, the first RECORD_SKIP frames dropped as record.py drops them, none
 with --settle-steps, serve.py's, which lets them settle before the policy's
 first; each episode's row in dagger.jsonl names its index in the dataset. An
 evaluation's episodes as a dataset, to watch or to learn from.

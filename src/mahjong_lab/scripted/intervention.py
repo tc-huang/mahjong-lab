@@ -46,6 +46,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from mahjong_lab.tasks.common.spec import OUTCOMES
+
 WRONG_ACROSS_M = 0.015
 """How near another tile's center, across, the grasp point has to come for
 the policy to be going for it: half the tile's length, so the point is over
@@ -195,8 +197,9 @@ class DemoWriter:
     def write(
         self, episode: Takeover, success: bool = True, outcome: str | None = None
     ) -> Path | None:
-        """Write episode, judged success, with the task's outcome if given;
-        returns the file just filled and closed, if any."""
+        """Write episode, judged success, with the task's outcome, one of
+        OUTCOMES, if given, as a recording holds it; returns the file just
+        filled and closed, if any."""
         if self.file is None:
             self.file = h5py.File(self.path, "w")
             started = self.file.create_group("data")
@@ -206,8 +209,6 @@ class DemoWriter:
         data = file["data"]
         demo = data.create_group(f"demo_{self.in_file}")
         demo.attrs["success"] = success
-        if outcome is not None:
-            demo.attrs["outcome"] = outcome
         demo.attrs["takeover_rule"] = episode.rule
         demo.attrs["takeover_step"] = episode.step
         demo.attrs["num_samples"] = len(episode.actions)
@@ -222,6 +223,8 @@ class DemoWriter:
             )
         demo["target"] = np.array([episode.target], np.int64)
         demo["episode"] = np.array(episode.episode, np.int64)
+        if outcome is not None:
+            demo["outcome"] = np.array([OUTCOMES.index(outcome)], np.int64)
         data.attrs["total"] = int(data.attrs["total"]) + len(episode.actions)
         self.in_file += 1
         file.flush()
