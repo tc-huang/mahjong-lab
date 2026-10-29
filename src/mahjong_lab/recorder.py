@@ -6,8 +6,12 @@ Each episode has, per control step, obs/joint_pos (6,), the joint positions
 acted on, in SO101_JOINTS' order; obs/<camera> (height, width, 3) uint8, each
 camera's RGB; actions (6,), the servo goals sent; intended_actions (6,),
 the goals the demonstration intends, which label the step: the actions, but
-while the scripted policy pushes the arm off its hover; and states, the
-scene's after the step. Once per episode: initial_state; target (1,), the target's
+while the scripted policy pushes the arm off its hover; states, the
+scene's after the step; and tile_pose (tiles, 7), every tile's position
+from the environment's origin and its quaternion after the step, which
+states leaves out: Isaac Lab's InteractiveScene.get_state skips rigid
+object collections. Once per episode: initial_state and
+initial_tile_pose; target (1,), the target's
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
 plan/waypoint_height and plan/hover_height [m], as the reach policy drew
@@ -57,6 +61,11 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
+def as_torch(data) -> torch.Tensor:
+    """An asset's data as a tensor: Newton gives warp arrays."""
+    return data.torch if hasattr(data, "torch") else data
+
+
 class ObservationsRecorder(RecorderTerm):
     """The observations each step acts on: the joint positions and every
     camera's RGB, moved to the CPU as they are taken: Isaac Lab keeps an
@@ -68,6 +77,29 @@ class ObservationsRecorder(RecorderTerm):
         obs = self._env.obs_buf
         images = {name: rgb.cpu() for name, rgb in obs["images"].items()}
         return "obs", {"joint_pos": obs["policy"], **images}
+
+
+class TilePosesRecorder(RecorderTerm):
+    """Every tile's pose, position from the environment's origin and
+    quaternion as Isaac Lab gives them, which the recorded states lack;
+    nothing in a scene without tiles."""
+
+    def poses(self) -> torch.Tensor | None:
+        tiles = self._env.scene.rigid_object_collections.get("tiles")
+        if tiles is None:
+            return None
+        pos = (
+            as_torch(tiles.data.body_link_pos_w) - self._env.scene.env_origins[:, None]
+        )
+        return torch.cat([pos, as_torch(tiles.data.body_link_quat_w)], dim=-1)
+
+    def record_post_reset(self, env_ids: Sequence[int]):
+        poses = self.poses()
+        return (None, None) if poses is None else ("initial_tile_pose", poses[env_ids])
+
+    def record_post_step(self):
+        poses = self.poses()
+        return (None, None) if poses is None else ("tile_pose", poses)
 
 
 class TargetRecorder(RecorderTerm):
@@ -89,6 +121,7 @@ class RecorderCfg(RecorderManagerBaseCfg):
     states = PostStepStatesRecorderCfg()
     actions = PreStepActionsRecorderCfg()
     obs = RecorderTermCfg(class_type=ObservationsRecorder)
+    tiles = RecorderTermCfg(class_type=TilePosesRecorder)
     target = RecorderTermCfg(class_type=TargetRecorder)
     episode = RecorderTermCfg(class_type=EpisodeRecorder)
     dataset_export_mode = DatasetExportMode.EXPORT_SUCCEEDED_FAILED_IN_SEPARATE_FILES

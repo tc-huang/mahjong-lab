@@ -84,6 +84,16 @@ def test_every_step_has_the_state_acted_on_and_the_goals_sent(recorded):
     assert demo["obs"]["front_cam"].any()
 
 
+def test_every_step_has_the_tiles_poses_the_states_lack(recorded):
+    _, _, demo = recorded
+    steps = len(demo["actions"])
+    poses, start = demo["tile_pose"], demo["initial_tile_pose"]
+    assert poses.shape[0] == steps and poses.shape[2] == 7
+    assert start.shape == (1, *poses.shape[1:])
+    # A reach episode touches no tile: they end where they were laid.
+    np.testing.assert_allclose(poses[-1, :, :3], start[0, :, :3], atol=1e-3)
+
+
 def test_the_episode_names_its_target_and_draws(recorded):
     args, _, demo = recorded
     sampler = Sampler(ReachSpec(num_tiles=NUM_TILES), read_layout(), read_reach())

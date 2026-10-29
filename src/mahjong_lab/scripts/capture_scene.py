@@ -12,9 +12,10 @@ Each reset lays every environment's episode out as record.py's task and
 recordings' and the evaluations'. The arm then holds the pose it starts in
 for --hold-steps control steps, and the last step's frames are kept: RTX
 shows the episode before for about 10 frames after a reset
-(docs/recording.md), and a still scene lets its history settle. The
-recordings' HDF5 states cannot stand in for this: Isaac Lab's
-InteractiveScene.get_state leaves out rigid object collections, the tiles.
+(docs/recording.md), and a still scene lets its history settle. Recorded
+episodes cannot stand in for this: files recorded before 2026-10-29 hold
+no tile_pose, as Isaac Lab's InteractiveScene.get_state leaves out rigid
+object collections, the tiles.
 
 src/analysis/compare_renders.py compares two engines' files.
 """
