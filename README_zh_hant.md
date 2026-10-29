@@ -41,11 +41,11 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 
 ```sh
 # Reach：twos 牌面的 7 張牌，加上起始姿勢偏移與懸停擾動
 python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 # 托盤任務，Tray7TwosFaces
 python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 ```
 
 各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），任何平台的啟動器都能跑，vast.ai 的 community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）；Isaac Lab 叢集的 `cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...` 會跳過驗收與檢查直接錄。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。

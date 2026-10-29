@@ -17,11 +17,12 @@ src/data/check_dataset.py's count and videos) and pushed before the next;
 a recording that fails has the episodes it finished checked and pushed
 before it exits. ~/card.md, if there, is the dataset's card. Exits 3 if the policy was not
 accepted, 4 or 5 if a check fails, 6 if the push does, 7 if HUB_DATASET's
-copy cannot be fetched and 8 if the code's commit is unknown
-(git_commit.py), else with record.py's code.
+copy cannot be fetched, 8 if the code's commit is unknown (git_commit.py)
+and 9 if HUB_DATASET is not <owner>/<the dataset's name>, which follows
+RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names), else with record.py's
+code.
 """
 
-import argparse
 import json
 import os
 import shlex
@@ -34,6 +35,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from accept import gpu
 from git_commit import commit
 from policy_options import code_hash, key, policy
+
+from mahjong_lab.dataset_names import hub_name_mismatch
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCEPTED = ROOT / "outputs/accept"
@@ -69,26 +72,16 @@ def accepted(name: str, hub_dataset: str) -> dict | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def dataset_dir(argv: list[str]) -> tuple[Path, int]:
-    """Where record.py puts the dataset (--root and its name) and how many
-    episodes it is to hold."""
-    from mahjong_lab.scripts.record import REGISTERED, dataset_name
+def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
+    """Where record.py, given argv on physics, puts the dataset (--root and
+    its name, dataset_names) and how many episodes it is to hold."""
+    from mahjong_lab.dataset_names import dataset_name
+    from mahjong_lab.scripts.record import parse_args
 
-    parser = argparse.ArgumentParser(add_help=False)
-    for flag in ("--task", "--faces", "--root"):
-        parser.add_argument(flag)
-    parser.add_argument("--num-tiles", type=int)
-    parser.add_argument("--episodes", type=int, required=True)
-    args, _ = parser.parse_known_args(argv)
+    args = parse_args([*argv, "--physics", physics])
     if args.root is None:
         raise SystemExit("RECORD_ARGS needs --root, the datasets' directory")
-    task = args.task or "reach"
-    if task in REGISTERED:
-        faces = args.faces or REGISTERED[task][0][1]
-        tiles = next(n for n, f in REGISTERED[task] if f == faces)
-    else:
-        faces, tiles = args.faces, args.num_tiles
-    return ROOT / args.root / dataset_name(tiles, faces, task), args.episodes
+    return ROOT / args.root / dataset_name(args), args.episodes
 
 
 def recorded(root: Path) -> int:
@@ -145,7 +138,10 @@ def main() -> None:
         if acceptance.get("gpu", "").split(",")[0] != gpu().split(",")[0]:
             say(f"accepted on {acceptance.get('gpu')}, recording on {gpu()}")
 
-    root, episodes = dataset_dir(argv)
+    root, episodes = dataset_dir(argv, physics)
+    if hub_dataset and (why := hub_name_mismatch(hub_dataset, root.name)):
+        say(why)
+        sys.exit(9)
     if hub_dataset and not (root / "meta/info.json").exists():
         resume = (
             "import sys; from huggingface_hub import HfApi, snapshot_download\n"

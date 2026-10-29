@@ -129,7 +129,7 @@ def gate(monkeypatch, tmp_path):
     monkeypatch.setattr(record, "code_hash", lambda root: "code")
     monkeypatch.setattr(record, "uv_python", lambda *a, **k: None)
 
-    def recording(argv):
+    def recording(argv, physics):
         raise Recording
 
     monkeypatch.setattr(record, "dataset_dir", recording)
@@ -188,6 +188,18 @@ def test_nothing_is_recorded_without_a_commit(gate, monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as stopped:
         record.main()
     assert stopped.value.code == git_commit.NO_COMMIT
+
+
+def test_a_hub_dataset_of_another_name_is_refused(gate, monkeypatch):
+    gate(True)
+    name = "mahjong_v1_tray07_twos_physx_detour_vary_off5"
+    monkeypatch.setattr(
+        record, "dataset_dir", lambda argv, physics: (Path("dataset") / name, 10)
+    )
+    monkeypatch.setenv("HUB_DATASET", "u/mahjong_v1_tray07_twos")
+    with pytest.raises(SystemExit) as stopped:
+        record.main()
+    assert stopped.value.code == 9
 
 
 def test_a_stretch_records_to_its_episodes():

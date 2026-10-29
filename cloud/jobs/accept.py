@@ -16,8 +16,10 @@ passes if it exits with 0. DEVICE (cuda:0 by default) runs it elsewhere,
 e.g. cpu in the CPU image. outputs/accept/<key>.json records the policy,
 the engine, the code's hash and commit (git_commit.py), the GPU and how the
 episodes ended, and goes to the Hub dataset HUB_DATASET's acceptance/ too,
-where the record job looks for it on another host. Exits 0 if the policy
-passed, 3 if not, 8 if the code's commit is unknown.
+where the record job looks for it on another host: <owner>/<the dataset's
+name> (mahjong_lab.dataset_names). Exits 0 if the policy passed, 3 if not,
+8 if the code's commit is unknown and 9 if HUB_DATASET does not name the
+dataset.
 """
 
 import json
@@ -74,10 +76,25 @@ def push(path: Path, repo: str) -> None:
     )  # fmt: skip
 
 
+def hub_name(record_args: str, physics: str, hub_dataset: str) -> None:
+    """Exit with 9 unless hub_dataset is <owner>/<the name of the dataset
+    record_args record on physics>, where the record job looks."""
+    from mahjong_lab.dataset_names import dataset_name, hub_name_mismatch
+    from mahjong_lab.scripts.record import parse_args
+
+    # --episodes, which the name leaves out, is the record job's to give.
+    argv = [*shlex.split(record_args), "--episodes", "1", "--physics", physics]
+    if why := hub_name_mismatch(hub_dataset, dataset_name(parse_args(argv))):
+        print(f"[accept] {why}", flush=True)
+        sys.exit(9)
+
+
 def main() -> None:
     sha = commit(ROOT)
     p = policy(os.environ["RECORD_ARGS"])
     physics = os.environ.get("PHYSICS") or "isaacsim_physx"
+    if os.environ.get("HUB_DATASET"):
+        hub_name(os.environ["RECORD_ARGS"], physics, os.environ["HUB_DATASET"])
     envs = int(os.environ.get("ENVS") or 16)
     episodes = int(os.environ.get("EPISODES") or 8)
     need = int(os.environ.get("ACCEPT_MIN") or envs * episodes - 3)

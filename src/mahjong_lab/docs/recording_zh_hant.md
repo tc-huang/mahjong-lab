@@ -9,7 +9,7 @@
 ```bash
 for n in 1 5 17; do
   python -m mahjong_lab.scripts.record --num-tiles "$n" --episodes 1000 --chunk 100 \
-    --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+    --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 done
 ```
 
@@ -17,15 +17,15 @@ done
 
 ```bash
 python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 ```
 
-托盤 task 用 `--task tray`，錄 Tray7TwosFaces 到 `tray07_twos`，分檔、續錄與轉換都和 Reach 相同，指令用托盤 task 的句子。MuJoCo-Warp 上放不進托盤、沒有回合成功，所以只在 PhysX 上錄。第一批資料用 5° 起始偏移，不加擾動、不加重試（擁有者決定）：Reach 裡擾動讓走向目標的片段少了一半；用它訓練 20K 的模型，休息姿勢起始時認共同牌面比舊版差（76 % 對 90 %），再訓練 10K 後差距已不顯著（[pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#五種共同牌面的比較)）。
+托盤 task 用 `--task tray`，錄 Tray7TwosFaces，下面的指令錄到 `mahjong_v1_tray07_twos_physx_off5`，分檔、續錄與轉換都和 Reach 相同，指令用托盤 task 的句子。MuJoCo-Warp 上放不進托盤、沒有回合成功，所以只在 PhysX 上錄。第一批資料用 5° 起始偏移，不加擾動、不加重試（擁有者決定）：Reach 裡擾動讓走向目標的片段少了一半；用它訓練 20K 的模型，休息姿勢起始時認共同牌面比舊版差（76 % 對 90 %），再訓練 10K 後差距已不顯著（[pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#五種共同牌面的比較)）。
 
 ```bash
 python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 ```
 
 2026-10-11 在 RunPod 的 A40 上端到端驗證：`--episodes 20 --chunk 20 --envs 20 --start-offset-deg 5`，目標擺滿整塊墊子，20 個回合全部成功；建 env 13 s、規劃 115 s、step 131 s，HDF5 8.7 GB（每回合約 240 個 frame，約是 Reach 的 3 倍），轉換約 3.6 分鐘，資料集 115 MB。LeRobot 讀回 20 個回合、4,745 個 frame，7 種指令句都對。規劃每回合約 5.8 s，本機只要 0.1 到 1.2 s（pod 的 CPU 和別人共用），佔一半時間。
@@ -52,7 +52,7 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | 中間格式 | Isaac Lab recorder 的 HDF5：保留每步的場景狀態，手臂在 `states`、牌在 `tile_pose`，可以重轉、重現或之後補渲染（2026-10-29 以前錄的檔案沒有 `tile_pose`：Isaac Lab 的 `get_state` 不含牌）；v0 實測匯出只佔每批約 6 %，主要時間在渲染                                                                                                                      |
 | 壓縮     | 關閉：Isaac Lab 的 gzip 只用一個核心，比模擬還慢；轉完就刪                                                                                                                                                                                                                                                                                                |
 | 轉換器   | 沿用 `isaaclab_to_lerobot.py`，不另寫：v1 的檔案照它讀的格式寫，30 Hz 控制時 stride 為 1，每個回合的指令由 `target` 查 `instructions`                                                                                                                                                                                                                     |
-| 資料集   | Reach 每個 N 一個，`<root>/reach<NN>`，加 `--faces` 時是 `reach<NN>_<set>`；托盤 task 每個牌面組一個，`<root>/tray<NN>_<set>`；repo id `local/<root 名稱>_<資料集>`                                                                                                                                                                                       |
+| 資料集   | `<root>/<名稱>`，名稱依參數產生（`dataset_names`），例如 `mahjong_v1_reach07_twos_physx_off5`；Hub repo 用同一個名稱；repo id `local/<名稱>`                                                                                                                                                                                                              |
 | 分檔     | 每 `--chunk` 個成功回合一個檔案（預設 100，約 15 GB），全部在同一個 env 裡錄；每個 chunk 從 `--seed` 加 chunk 編號的 seed 抽回合，和用這個 seed 新建的 env 抽到的一樣（擺法、場景位移和規劃相同；PhysX 上動作和新建的 env 略有差異，RTX 的影像每次都不同）；轉換和下一個 chunk 的錄製同時進行，磁碟上同時有一個錄製中、一個轉換中的 chunk（見上面的磁碟） |
 | 續錄     | 重跑同一個指令：從 `ceil(資料集回合數 / chunk)` 號的 chunk 接著錄；中斷在一半的 chunk 整個跳過，不重錄同一個 seed，避免重複的回合；出錯停止前會先等轉換中的 chunk 轉完，它會進資料集，檔案也會刪掉                                                                                                                                                        |
 | 失敗回合 | 寫進旁邊的 `<name>_failed.hdf5` 供除錯，不轉換；沒有失敗時刪掉空檔。一個 chunk 失敗超過 10 % 就停止，驗收時 policy 全部成功，超過代表有東西壞了                                                                                                                                                                                                           |

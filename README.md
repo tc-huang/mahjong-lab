@@ -64,11 +64,11 @@ dataset while the next one records.
 ```sh
 # Reach, 7 tiles of the twos faces, with the start offset and hover perturbations
 python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 # The tray task, Tray7TwosFaces
 python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 ```
 
 The options, the public datasets and what recording costs are in

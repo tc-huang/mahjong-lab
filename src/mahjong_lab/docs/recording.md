@@ -16,7 +16,7 @@ A run records one dataset; for several N, run it once per N:
 ```bash
 for n in 1 5 17; do
   python -m mahjong_lab.scripts.record --num-tiles "$n" --episodes 1000 --chunk 100 \
-    --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+    --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 done
 ```
 
@@ -26,12 +26,12 @@ example:
 
 ```bash
 python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
+  --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 ```
 
-The tray task takes `--task tray` and records Tray7TwosFaces into
-`tray07_twos`, with chunks, resuming and conversion as for Reach and the tray
+The tray task takes `--task tray` and records Tray7TwosFaces, into
+`mahjong_v1_tray07_twos_physx_off5` below, with chunks, resuming and conversion as for Reach and the tray
 task's sentence as the instruction. On MuJoCo-Warp the tile does not stay in
 the tray and no episode succeeds, so it is recorded on PhysX only. The first
 batch used a 5° start offset, without perturbations or retries (the owner's
@@ -43,7 +43,7 @@ faces worse from rest than the older one did (76 % against 90 %), a gap
 
 ```bash
 python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
+  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 ```
 
 Checked end to end on 2026-10-11 on a RunPod A40:
@@ -143,7 +143,7 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
 | Intermediate format | Isaac Lab recorder's HDF5: it keeps every step's scene state, the arm's in `states` and the tiles' in `tile_pose`, so it can be converted again, replayed, or rendered later (files recorded before 2026-10-29 have no `tile_pose`, as Isaac Lab's `get_state` leaves the tiles out); in v0 the export took only about 6 % of a batch, with rendering taking most of the time                                                                                           |
 | Compression         | off: Isaac Lab's gzip uses one core and is slower than the simulation; the files are deleted once converted                                                                                                                                                                                                                                                                                                                                                             |
 | Converter           | `isaaclab_to_lerobot.py` as is, not a new one: v1 writes files in the format it reads, with a stride of 1 at 30 Hz control, and each episode's instruction looked up from `instructions` by `target`                                                                                                                                                                                                                                                                    |
-| Datasets            | Reach one per N, `<root>/reach<NN>`, or `reach<NN>_<set>` with `--faces`; the tray task one per face set, `<root>/tray<NN>_<set>`; repo id `local/<root name>_<dataset>`                                                                                                                                                                                                                                                                                                |
+| Datasets            | `<root>/<name>`, the name following the arguments (`dataset_names`), e.g. `mahjong_v1_reach07_twos_physx_off5`; the Hub repo takes the same name; repo id `local/<name>`                                                                                                                                                                                                                                                                                                |
 | Chunks              | a file every `--chunk` successful episodes (100 by default, about 15 GB), all in one env; each chunk draws its episodes from a seed of `--seed` plus the chunk number, as a new env seeded with it would (the same layouts, scene moves and plans; on PhysX the motions differ slightly from a new env's, and RTX's images differ from run to run); conversion runs while the next chunk records, so the disk holds one chunk recording and one converting (Disk above) |
 | Resuming            | rerun the same command: it carries on from chunk number `ceil(episodes in the dataset / chunk)`; a chunk interrupted halfway is skipped entirely rather than recorded again from the same seed, to avoid duplicate episodes; a run that fails first waits for the chunk being converted, so that chunk is in the dataset and off the disk                                                                                                                               |
 | Failed episodes     | written to a separate `<name>_failed.hdf5` for debugging and not converted; the empty file is deleted when nothing failed. A chunk with more than 10 % failures stops: the policy succeeded every time in acceptance, so more than that means something broke                                                                                                                                                                                                           |

@@ -3,19 +3,20 @@
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
     python -m mahjong_lab.scripts.record --num-tiles 5 --episodes 1000 \\
-        --envs 20 --root dataset/mahjong_v1 \\
-        --physics isaacsim_physx --device cuda:0
-    python -m mahjong_lab.scripts.record --task tray --faces twos \\
-        --episodes 1000 --root dataset/mahjong_v1
+        --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.scripts.record --task tray --faces twos --detour \\
+        --episodes 1000 --root dataset --physics isaacsim_physx --device cuda:0
 
 A run records one dataset of --episodes successful episodes: for the reach
-task, of --num-tiles tiles, reach<NN> or reach<NN>_<set> with --faces; for
-the tray, stand, stand_rack and rack tasks, of the registered task laying
-out --faces, e.g. tray07_twos, stand_rack07_twos. Run with --help for what
-each option does. The stand and rack tasks take --detour, --vary,
---start-still and --target-radius, which their policy applies to the first
-pick off the pad, or, in a Rack task, to the pick of the standing tile
-(scripted.stand_policy, scripted.rack_policy).
+task, of --num-tiles tiles, with --faces' set if given; for the tray,
+stand, stand_rack and rack tasks, of the registered task laying out
+--faces. Its name, the same for its directory under --root and its Hub
+repo, follows the arguments (dataset_names), e.g.
+mahjong_v1_reach05_physx and mahjong_v1_tray07_twos_physx_detour above.
+Run with --help for what each option does. The stand and rack tasks take
+--detour, --vary, --start-still and --target-radius, which their policy
+applies to the first pick off the pad, or, in a Rack task, to the pick of
+the standing tile (scripted.stand_policy, scripted.rack_policy).
 
 Chunks: the dataset records in chunks of --chunk successful episodes, all
 in one env. Chunk i draws its episodes from seed --seed + i, as a new env
@@ -78,6 +79,7 @@ from typing import TYPE_CHECKING, Any, Self
 import torch
 
 from mahjong_lab import recording_meta
+from mahjong_lab.dataset_names import dataset_name
 from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.runtime import (
     MIRABILIS_QUALITIES,
@@ -148,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--faces",
         choices=FACE_SETS,
         default=None,
-        help="lay out one tile of each face of this set, into <dataset>_<set>;"
+        help="lay out one tile of each face of this set;"
         " for a task but reach, the set picks the task, the first registered's"
         " if none",
     )
@@ -236,11 +238,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def parse_args() -> argparse.Namespace:
-    """The command line, checked; for a task but reach, --num-tiles and
-    --faces are those of the registered task --faces picks."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """The command line, or argv, checked; for a task but reach, --num-tiles
+    and --faces are those of the registered task --faces picks."""
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     # A --chunk of 0 divides by zero in chunks_left, and a negative one never
     # ends it; fail here instead, before Kit starts.
     for flag, value in (
@@ -318,12 +320,6 @@ def chunks_left(held: int, total: int, chunk_size: int, first_seed: int) -> list
         still_needed -= chunk_size
         index += 1
     return todo
-
-
-def dataset_name(num_tiles: int, faces: str | None, task: str) -> str:
-    """reach<NN>, or reach<NN>_<set> for a set in FACE_SETS; <task><NN>_<set>
-    for another task, e.g. tray07_twos, stand_rack07_twos."""
-    return f"{task}{num_tiles:02d}" + ("" if faces is None else f"_{faces}")
 
 
 def episodes_held(dataset_dir: Path) -> int:
@@ -774,7 +770,7 @@ def record_dataset(args: argparse.Namespace) -> None:
     recording_meta.Mismatch if it holds episodes recorded otherwise or
     from the seeds to come. What a run adds is logged in its
     meta/recording.json, failed or not."""
-    name = dataset_name(args.num_tiles, args.faces, args.task)
+    name = dataset_name(args)
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
     todo = chunks_left(held, args.episodes, args.chunk, args.seed)
@@ -841,7 +837,7 @@ def record_chunks(
                 size_gb = path.stat().st_size / 1e9
                 waiting_s = 0.0
                 if dataset_dir is not None:
-                    repo_id = f"local/{dataset_dir.parent.name}_{name}"
+                    repo_id = f"local/{name}"
                     waiting_s = converter.submit(
                         conversion_command(
                             path, dataset_dir, repo_id, args.episodes, args.skip_frames

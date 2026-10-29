@@ -18,6 +18,7 @@ from mahjong_lab.scripts.record import (
     RecordOptions,
     chunks_left,
     create_env_cfg,
+    dataset_name,
     parse_args,
     record_chunk,
     renderer_name,
@@ -190,3 +191,15 @@ def test_an_error_waits_for_the_conversion_running(tmp_path):
         raise RuntimeError("recording failed")
 
     assert not path.exists()
+
+
+def test_every_engine_names_its_datasets():
+    from mahjong_lab import dataset_names
+    from mahjong_lab.runtime import PHYSICS
+
+    assert set(dataset_names.PHYSICS) == set(PHYSICS)
+
+
+def test_the_name_follows_the_parsed_arguments(monkeypatch):
+    args = record_args(monkeypatch, "--physics", "isaacsim_physx")
+    assert dataset_name(args) == "mahjong_v1_reach01_physx"
