@@ -33,7 +33,10 @@ the instance stops it after --max-hours whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed); an offer whose host's
 listing ends before then, and an hour more, is passed over, as vast.ai
-takes the instance back when the listing ends. The arm's meshes that
+takes the instance back when the listing ends. The instance also stops
+itself (self_stop.sh, with the key vast.ai gives it, CONTAINER_API_KEY):
+SELF_STOP_GRACE_MINUTES after the run writes DONE, or at --max-hours,
+should this machine sleep or lose its connection. The arm's meshes that
 fetch_so_arm.py fetched here go along with the code, so lab.yaml's setup
 finds them up to date: hosts sharing an IP had used up GitHub's
 anonymous API limit. `finish`
@@ -352,6 +355,56 @@ def secrets(names: dict[str, str | None]) -> dict[str, str]:
     return out
 
 
+SELF_STOP = r"""#!/bin/bash
+# Stop this instance from inside, keeping its disk, whatever becomes of the
+# machine that launched it: GRACE seconds after DONE, or at CAP (epoch
+# seconds). vast.ai gives each instance a key of its own, CONTAINER_API_KEY,
+# with CONTAINER_ID, in PID 1's environment, which a shell over ssh lacks.
+# Without them it says so and leaves the stop to that machine's watchdog.
+# Usage: self_stop.sh GRACE CAP [dry]
+GRACE=$1 CAP=$2 DRY=${3:-}
+ENVIRON=${ENVIRON:-/proc/1/environ}
+DONE=${DONE:-$HOME/DONE}
+key() { tr "\0" "\n" < "$ENVIRON" | sed -n "s/^$1=//p"; }
+K=$(key CONTAINER_API_KEY)
+ID=$(key CONTAINER_ID)
+URL="https://console.vast.ai/api/v0/instances/$ID/"
+say() { echo "$(date -u +%H:%M:%S) $*"; }
+if [ -z "$K" ] || [ -z "$ID" ]; then
+  say "no CONTAINER_API_KEY or CONTAINER_ID: the launching machine's watchdog stops it"
+  exit 1
+fi
+say "watching $ID: stop ${GRACE}s after DONE or at $CAP"
+if [ -n "$DRY" ]; then echo "PUT $URL"; exit 0; fi
+echo $$ > "$(dirname "$DONE")/self_stop.pid"
+done_at=""
+while true; do
+  now=$(date +%s)
+  [ -z "$done_at" ] && [ -f "$DONE" ] && done_at=$now && say "DONE seen"
+  if { [ -n "$done_at" ] && [ $((now - done_at)) -ge "$GRACE" ]; } || [ "$now" -ge "$CAP" ]; then
+    say "stopping"
+    reply=$(curl -s -m 30 -X PUT "$URL" -H "Authorization: Bearer $K" \
+      -H "Content-Type: application/json" -d '{"state": "stopped"}')
+    echo "$reply"
+    case "$reply" in *'"success": true'* | *'"success":true'*) exit 0 ;; esac
+  fi
+  sleep 60
+done
+"""
+SELF_STOP_GRACE_MINUTES = 45
+"""How long after DONE the instance stops itself: time for the launching
+machine to bring the results home or check the Hub, and destroy it."""
+
+
+def self_stop_command(grace_s: float, cap: float) -> str:
+    """Replace any self-stop already watching, then start one."""
+    return (
+        "kill $(cat ~/self_stop.pid 2>/dev/null) 2>/dev/null; "
+        f"setsid nohup bash ~/self_stop.sh {int(grace_s)} {int(cap)} "
+        "> ~/self_stop.log 2>&1 < /dev/null &"
+    )
+
+
 MAIN_SH = """#!/bin/bash
 # setup, then run, as SkyPilot runs them: each in its own bash, from
 # ~/sky_workdir, with the task's envs and secrets.
@@ -540,6 +593,7 @@ def bring_up(
     hold: bool = False,
     resume: bool = False,
     min_down_mbps: float = MIN_DOWN_MBPS,
+    max_hours: float | None = None,
 ) -> None:
     """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
     hold, start main.sh in the background. A new instance gets BOOT_MINUTES
@@ -618,6 +672,17 @@ def bring_up(
     ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
+    if max_hours is not None:
+        # A DONE left by an earlier run would stop this one; a resumed run
+        # is a new one, its cap counting from now.
+        ssh(state, "rm -f ~/DONE && cat > ~/self_stop.sh", data=SELF_STOP.encode())
+        cap = (time.time() if resume else state["created"]) + max_hours * 3600
+        ssh(state, self_stop_command(SELF_STOP_GRACE_MINUTES * 60, cap))
+        print(
+            time.strftime("%H:%M:%S"),
+            f"self-stop: {SELF_STOP_GRACE_MINUTES} min after DONE or at "
+            + time.strftime("%H:%M", time.localtime(cap)),
+        )
     if hold:
         print(f"{time.strftime('%H:%M:%S')} uploaded; held: launch --resume starts it")
         return
@@ -647,7 +712,9 @@ def launch(args) -> None:
     if args.resume:
         state = load()
         print(f"resuming instance {state['id']} with {args.commit}")
-        bring_up(state, files, archive, args.hold, resume=True)
+        bring_up(
+            state, files, archive, args.hold, resume=True, max_hours=args.max_hours
+        )
         return
     found = offers(
         args.gpus or GPUS,
@@ -715,7 +782,14 @@ def launch(args) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    bring_up(state, files, archive, args.hold, min_down_mbps=args.min_down_mbps)
+    bring_up(
+        state,
+        files,
+        archive,
+        args.hold,
+        min_down_mbps=args.min_down_mbps,
+        max_hours=args.max_hours,
+    )
 
 
 LISTING = "find . -type f -printf '%P %s\\n' | LC_ALL=C sort | md5sum"

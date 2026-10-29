@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import shlex
 import subprocess
 from pathlib import Path
@@ -164,6 +165,33 @@ def test_resume_waits_from_now(vast, monkeypatch, tmp_path):
     state = {"id": 7, "created": 0.0, "key_attached": True}
     vast.bring_up(state, {"run.sh": "x"}, b"", resume=True)
     assert calls[0] == "true" and "main.sh" in calls[-1]
+
+
+def test_bring_up_has_the_instance_stop_itself_before_the_run(
+    vast, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "s.json")
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+    monkeypatch.setattr(
+        vast,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    sent = []
+
+    def fake_ssh(state, command, data=None, check=True):
+        sent.append((command, data))
+        return subprocess.CompletedProcess([], 0, b"", b"")
+
+    monkeypatch.setattr(vast, "ssh", fake_ssh)
+    state = {"id": 7, "created": 0.0, "key_attached": True}
+    vast.bring_up(state, {"run.sh": "x"}, b"", resume=True, max_hours=2.0)
+    commands = [command for command, _ in sent]
+    upload = commands.index("rm -f ~/DONE && cat > ~/self_stop.sh")
+    assert sent[upload][1] == vast.SELF_STOP.encode()
+    assert "self_stop.sh 2700 " in commands[upload + 1]
+    assert "main.sh" in commands[-1] and upload < len(commands) - 1
 
 
 def test_watchdog_runs_the_given_action(vast):
@@ -362,3 +390,76 @@ def test_driver_floor_follows_the_task(vast, task):
     assert vast.driver_floor(task, "590.10") == (590, 10)
     lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
     assert vast.driver_floor(lab, None) == (580, 95)
+
+
+def run_self_stop(vast, tmp_path, *args, done=False, environ=None):
+    """Run SELF_STOP with a fake instance environment and a curl that
+    records its arguments and answers as vast.ai does."""
+    env_file = tmp_path / "environ"
+    env_file.write_bytes(
+        environ
+        if environ is not None
+        else b"PATH=/bin\0CONTAINER_API_KEY=instance-key\0CONTAINER_ID=42\0"
+    )
+    if done:
+        (tmp_path / "DONE").write_text("0\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text(
+        '#!/bin/bash\nprintf "%s\\n" "$@" > "$CURL_ARGS"\necho \'{"success": true}\'\n'
+    )
+    curl.chmod(0o755)
+    script = tmp_path / "self_stop.sh"
+    script.write_text(vast.SELF_STOP)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+        "ENVIRON": str(env_file),
+        "CURL_ARGS": str(tmp_path / "curl_args"),
+    }
+    out = subprocess.run(
+        ["bash", str(script), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    sent = tmp_path / "curl_args"
+    return out, sent.read_text() if sent.exists() else None
+
+
+def test_self_stop_dry_run_names_the_instance(vast, tmp_path):
+    out, sent = run_self_stop(vast, tmp_path, "60", "0", "dry")
+    assert f"PUT {vast.API}/instances/42/" in out.stdout
+    assert sent is None
+
+
+def test_self_stop_stops_the_instance_after_done(vast, tmp_path):
+    out, sent = run_self_stop(vast, tmp_path, "0", "9999999999", done=True)
+    assert out.returncode == 0, out.stderr
+    assert "Authorization: Bearer instance-key" in sent
+    assert '{"state": "stopped"}' in sent and f"{vast.API}/instances/42/" in sent
+    assert (tmp_path / "self_stop.pid").exists()
+
+
+def test_self_stop_stops_the_instance_at_the_cap(vast, tmp_path):
+    out, _ = run_self_stop(vast, tmp_path, "2700", "1")
+    assert out.returncode == 0, out.stderr
+    assert "DONE seen" not in out.stdout and "stopping" in out.stdout
+
+
+def test_self_stop_without_the_instance_key_leaves_the_stop_to_the_watchdog(
+    vast, tmp_path
+):
+    out, sent = run_self_stop(vast, tmp_path, "0", "1", environ=b"PATH=/bin\0")
+    assert out.returncode == 1
+    assert "watchdog" in out.stdout and sent is None
+
+
+def test_self_stop_command_replaces_a_running_one(vast):
+    cmd = vast.self_stop_command(2700.0, 1791963900.4)
+    assert cmd.startswith("kill $(cat ~/self_stop.pid")
+    assert "self_stop.sh 2700 1791963900 >" in cmd and cmd.endswith("&")
