@@ -25,16 +25,16 @@ editable install 會把 `src/` 加進 import path，所以 `analysis` 可以當�
 | [`hold_probe.py`](hold_probe.py)                 | 開迴路下 policy 能不能在示範停住的地方停住                                                                                       | checkpoint、資料集                | Reach：最後 30 幀停住與速度門檻都是 reach 任務的 | stdout                                            |
 | [`face_probe.py`](face_probe.py)                 | pi0.5 的 vision encoder 在 `front_cam` 裡分不分得出 42 種牌面；`--finetune` 連 encoder 一起訓練，`--cnn` 改用小 CNN 訓練牌的裁切 | `front_cam.npz`、pi0.5 checkpoint | 無關任務：看的是 `front_cam` 裡的牌面            | `--out` JSON                                      |
 
-立牌與牌架在這裡還沒有自己的評估分析；`instruction_probe`、`grasp_probe`、`face_probe` 和其他任務一樣可以吃它們的資料集。要把 StandRack 評估的結果依路線拆開，用 `mahjong_lab.tools.eval_routes`；它需要 Newton，所以放在套件裡。
+立牌與牌架在這裡還沒有自己的評估分析；`instruction_probe`、`grasp_probe`、`face_probe` 和其他任務一樣可以吃它們的資料集。要把 StandRack 評估的結果依路線拆開，用 `mahjong_lab.scripts.eval_routes`；它需要 Newton，所以放在套件裡。
 
 ## 輸入從哪裡來
 
-| 輸入             | 來源                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| `episodes.jsonl` | `mahjong_lab.tools.serve`，在 `outputs/eval/<run>/`；見[在模擬中評估](../../README_zh_hant.md#在模擬中評估) |
-| checkpoint       | lerobot-train 的 `outputs/lerobot/<run>/checkpoints/<step>/pretrained_model`，或程式接受時用 Hub repo       |
-| 資料集           | `dataset/` 底下的目錄，或程式接受時用 Hub repo                                                              |
-| `front_cam.npz`  | [`mahjong_lab.tools.capture_faces`](../mahjong_lab/tools/capture_faces.py)，在 Isaac Lab 的環境裡執行       |
+| 輸入             | 來源                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `episodes.jsonl` | `mahjong_lab.scripts.serve`，在 `outputs/eval/<run>/`；見[在模擬中評估](../../README_zh_hant.md#在模擬中評估) |
+| checkpoint       | lerobot-train 的 `outputs/lerobot/<run>/checkpoints/<step>/pretrained_model`，或程式接受時用 Hub repo         |
+| 資料集           | `dataset/` 底下的目錄，或程式接受時用 Hub repo                                                                |
+| `front_cam.npz`  | [`mahjong_lab.scripts.capture_faces`](../mahjong_lab/scripts/capture_faces.py)，在 Isaac Lab 的環境裡執行     |
 
 ## 測試
 

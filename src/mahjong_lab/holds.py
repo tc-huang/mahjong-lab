@@ -1,7 +1,7 @@
 """When a demonstration's goals hold still, and for how long: the one test
 the datasets are checked by (src/data/hover_dwell.py --check) and the
-acceptance runs measure their goals with (tools/run_stand.py,
-tools/run_rack.py, tools/check_rack.py), so that a run that passes records
+acceptance runs measure their goals with (scripts/run_stand.py,
+scripts/run_rack.py, scripts/check_rack.py), so that a run that passes records
 a dataset that passes. Goals are in degrees, as the datasets' actions are:
 an acceptance run converts its joint goals from radians first."""
 

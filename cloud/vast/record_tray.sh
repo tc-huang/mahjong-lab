@@ -3,7 +3,7 @@
 # A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
 # PhysX acceptance of the scripted policy of CMD's --task (tray by default;
 # rack and stand_rack through run_rack, stand through run_stand, on CMD's
-# --faces), then src/mahjong_lab/tools/record.py with
+# --faces), then src/mahjong_lab/scripts/record.py with
 # the arguments in CMD, then the dataset's checks: hover_dwell.py's holds
 # and src/data/check_dataset.py's count and videos; then, with HUB_DATASET set,
 # the push there, with ~/card.md as its card if present, so the recording
@@ -60,11 +60,11 @@ mode=()
 [[ " ${CMD} " == *" --vary "* ]] && mode+=(--vary)
 case "${task}" in
   rack | stand_rack)
-    accept=(-m mahjong_lab.tools.run_rack --task "${task}")
+    accept=(-m mahjong_lab.scripts.run_rack --task "${task}")
     [[ " ${CMD} " == *" --start-still "* ]] && mode+=(--start-still)
     ;;
   *)
-    accept=(-m "mahjong_lab.tools.run_${task}")
+    accept=(-m "mahjong_lab.scripts.run_${task}")
     for flag in --arm-shift-mm --arm-turn-deg --cam-shift-mm --cam-turn-deg \
       --tray-shift-mm --tray-turn-deg; do
       value="$(sed -nE "s/.*${flag} ([^ ]+).*/\1/p" <<<"${CMD}")"
@@ -160,7 +160,7 @@ while ((target < episodes)); do
   echo "[rec] record to ${target} $(date -u +%T)"
   # cmd is left unquoted on purpose so it splits into flags.
   # shellcheck disable=SC2086
-  "${PY}" -m mahjong_lab.tools.record ${cmd} --physics isaacsim_physx \
+  "${PY}" -m mahjong_lab.scripts.record ${cmd} --physics isaacsim_physx \
     --device cuda:0 2>&1 | quiet
   rc="${PIPESTATUS[0]}"
   echo "[rec] record exited ${rc} $(date -u +%T)"

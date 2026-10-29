@@ -24,12 +24,12 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 各 task 現在的狀況。怎麼走到這一步：前 53 個階段見[實作順序與驗收](docs/implementation_zh_hant.md)，之後的見各 task 的文件；各 task ID 的資料集與模型見[實驗索引](../../experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。
 
-| Task  | Scripted policy                                                                                                                                                              | 資料集                                                                                                              | 評估                                                                      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Reach | 17 個 N 共 136/136，Newton 與 PhysX 都是（[驗收結果](docs/implementation_zh_hant.md#驗收結果)）                                                                              | 每個 N 或牌面組一個，有不加擾動的，也有加懸停擾動（DART）的（[錄製](docs/recording_zh_hant.md)）                    | `tools/serve.py`                                                          |
-| 托盤  | PhysX 上目標擺滿整塊墊子 128/128；Newton 上牌會沉進托盤，所以只驗夾取（[托盤的驗收結果](docs/tray_zh_hant.md#托盤的驗收結果)）                                               | 每個牌面組一個，有不加選項的，也有加各種示範選項（DART、detour、vary）和模擬 DAgger 的                              | `tools/serve.py`，可以移動手臂、`front_cam` 和托盤做 domain randomization |
-| 立牌  | 加示範選項時 PhysX 上兩個牌面組都是 128/128（2026-10-22），Newton 上 62/64 與 64/64；2026-10-26 起牌立在哪一端都算（[立牌的驗收結果](docs/stand_zh_hant.md#立牌的驗收結果)） | 還沒有：唯一一次錄製在錄製前的驗收就停了，那時 PhysX 的修正還沒做（[立牌的限制](docs/stand_zh_hant.md#立牌的限制)） | 不能評估                                                                  |
-| 牌架  | Rack 與 StandRack、兩個牌面組，PhysX 上 125/128 到 128/128（[PhysX 驗收與資料集](docs/rack_zh_hant.md#physx-驗收與資料集)）                                                  | 四個 task 都有                                                                                                      | `tools/serve.py`                                                          |
+| Task  | Scripted policy                                                                                                                                                              | 資料集                                                                                                              | 評估                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Reach | 17 個 N 共 136/136，Newton 與 PhysX 都是（[驗收結果](docs/implementation_zh_hant.md#驗收結果)）                                                                              | 每個 N 或牌面組一個，有不加擾動的，也有加懸停擾動（DART）的（[錄製](docs/recording_zh_hant.md)）                    | `scripts/serve.py`                                                          |
+| 托盤  | PhysX 上目標擺滿整塊墊子 128/128；Newton 上牌會沉進托盤，所以只驗夾取（[托盤的驗收結果](docs/tray_zh_hant.md#托盤的驗收結果)）                                               | 每個牌面組一個，有不加選項的，也有加各種示範選項（DART、detour、vary）和模擬 DAgger 的                              | `scripts/serve.py`，可以移動手臂、`front_cam` 和托盤做 domain randomization |
+| 立牌  | 加示範選項時 PhysX 上兩個牌面組都是 128/128（2026-10-22），Newton 上 62/64 與 64/64；2026-10-26 起牌立在哪一端都算（[立牌的驗收結果](docs/stand_zh_hant.md#立牌的驗收結果)） | 還沒有：唯一一次錄製在錄製前的驗收就停了，那時 PhysX 的修正還沒做（[立牌的限制](docs/stand_zh_hant.md#立牌的限制)） | 不能評估                                                                    |
+| 牌架  | Rack 與 StandRack、兩個牌面組，PhysX 上 125/128 到 128/128（[PhysX 驗收與資料集](docs/rack_zh_hant.md#physx-驗收與資料集)）                                                  | 四個 task 都有                                                                                                      | `scripts/serve.py`                                                          |
 
 | 項目                 | 狀態                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------- |
@@ -99,27 +99,27 @@ Viser 是光柵化，所以用近似補上光柵化做不到的部分：
 
 ### 工具
 
-| 用途                       | 指令                                                                                                                                                                             | 環境          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 重建場景資產               | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                                                                              | uv（PEP 723） |
-| 驗證支架不被手臂碰到       | `python -m mahjong_lab.tools.check_camera_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑                                                 | Isaac Lab     |
-| 驗證搆得到的半徑           | `python -m mahjong_lab.tools.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量                                                                    | Isaac Lab     |
-| 驗收                       | `python -m mahjong_lab.tools.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                | Isaac Lab     |
-| Reach scripted policy 驗收 | `python -m mahjong_lab.tools.run_reach --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
-| 效能                       | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                  | Isaac Lab     |
-| 錄製資料集                 | `python -m mahjong_lab.tools.record --num-tiles 7 --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                | Isaac Lab     |
-| 驗證夾取搆得到的範圍       | `python -m mahjong_lab.tools.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                     | Isaac Lab     |
-| 托盤 task 驗收             | `python -m mahjong_lab.tools.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                        | Isaac Lab     |
-| 驗證立牌點                 | `python -m mahjong_lab.tools.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                             | Isaac Lab     |
-| 立牌 task 驗收             | `python -m mahjong_lab.tools.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                  | Isaac Lab     |
-| 驗證牌架的夾法             | `python -m mahjong_lab.tools.check_rack`；牌架、立牌點、手臂或牌架的 policy 改了，加 `--write assets/scenes/mahjong/rack.json` 重量                                              | Isaac Lab     |
-| 牌架 task 驗收             | `python -m mahjong_lab.tools.run_rack --task rack --envs 4 --episodes 2`，StandRack 用 `--task stand_rack`；PhysX 同上加參數                                                     | Isaac Lab     |
-| 評估 policy                | `python -m mahjong_lab.tools.serve --task tray --faces red --lerobot-eval <pretrained_model> --n-episodes 100`，見[在模擬中評估](../../README_zh_hant.md#在模擬中評估)           | Isaac Lab     |
-| 驗證評估用的 env           | `python -m mahjong_lab.tools.replay_tray <record.py 錄的托盤 HDF5> --faces red`：在評估用的 env 重播錄下的回合，看它們能不能再成功一次                                           | Isaac Lab     |
-| StandRack 評估依路線拆分   | `python -m mahjong_lab.tools.eval_routes outputs/eval/NAME --faces twos`，寫出 `routes.csv`                                                                                      | Isaac Lab     |
-| 模擬 DAgger                | `python -m mahjong_lab.tools.dagger --faces twos --lerobot-eval <pretrained_model> ...`，托盤 task；參數見它的 docstring                                                         | Isaac Lab     |
-| 擷取 front_cam 畫面        | `python -m mahjong_lab.tools.capture_faces --num-tiles 17 --out outputs/faces/front_cam.npz`，給 `src/analysis/face_probe.py` 用                                                 | Isaac Lab     |
-| 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                |
+| 用途                       | 指令                                                                                                                                                                               | 環境          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 重建場景資產               | `uv run scripts/mahjong/build_scene.py`，再 `uv run scripts/mahjong/check_scene.py`                                                                                                | uv（PEP 723） |
+| 驗證支架不被手臂碰到       | `python -m mahjong_lab.scripts.check_camera_stand`，6 顆 CPU 約 17 分鐘；空隙小於 1 cm 時 exit 1；相機、墊子、手臂或規劃改了要重跑                                                 | Isaac Lab     |
+| 驗證搆得到的半徑           | `python -m mahjong_lab.scripts.check_reach`；墊子或手臂改了，加 `--write assets/scenes/mahjong/reach.json` 重量                                                                    | Isaac Lab     |
+| 驗收                       | `python -m mahjong_lab.scripts.smoke --envs 4`；PhysX 加 `--physics isaacsim_physx --device cuda:0`                                                                                | Isaac Lab     |
+| Reach scripted policy 驗收 | `python -m mahjong_lab.scripts.run_reach --envs 4 --episodes 2`；PhysX 同上加參數。錄製前用同樣的 `--faces`、`--start-offset-deg`、`--perturb` 不渲染試跑，看結束方式和 `clear mm` | Isaac Lab     |
+| 效能                       | `isaaclab benchmark runtime --task Mahjong-Reach17-SO101-v1 --device cpu physics=newton_mjwarp`                                                                                    | Isaac Lab     |
+| 錄製資料集                 | `python -m mahjong_lab.scripts.record --num-tiles 7 --episodes 1000 --root dataset/mahjong_v1`，見[錄製](docs/recording_zh_hant.md)                                                | Isaac Lab     |
+| 驗證夾取搆得到的範圍       | `python -m mahjong_lab.scripts.check_grasp`；墊子、托盤、手臂或抓法改了，加 `--write assets/scenes/mahjong/grasp.json` 重量，`--stride` 調格點                                     | Isaac Lab     |
+| 托盤 task 驗收             | `python -m mahjong_lab.scripts.run_tray --envs 4 --episodes 2`；Newton 上加 `--pick-only`，放牌的驗收要 PhysX（`--physics isaacsim_physx --device cuda:0`）                        | Isaac Lab     |
+| 驗證立牌點                 | `python -m mahjong_lab.scripts.check_stand_tile`；立牌點、墊子、手臂或立牌動作改了，加 `--write assets/scenes/mahjong/stand.json` 重量                                             | Isaac Lab     |
+| 立牌 task 驗收             | `python -m mahjong_lab.scripts.run_stand --envs 4 --episodes 2`；PhysX 同上加參數                                                                                                  | Isaac Lab     |
+| 驗證牌架的夾法             | `python -m mahjong_lab.scripts.check_rack`；牌架、立牌點、手臂或牌架的 policy 改了，加 `--write assets/scenes/mahjong/rack.json` 重量                                              | Isaac Lab     |
+| 牌架 task 驗收             | `python -m mahjong_lab.scripts.run_rack --task rack --envs 4 --episodes 2`，StandRack 用 `--task stand_rack`；PhysX 同上加參數                                                     | Isaac Lab     |
+| 評估 policy                | `python -m mahjong_lab.scripts.serve --task tray --faces red --lerobot-eval <pretrained_model> --n-episodes 100`，見[在模擬中評估](../../README_zh_hant.md#在模擬中評估)           | Isaac Lab     |
+| 驗證評估用的 env           | `python -m mahjong_lab.scripts.replay_tray <record.py 錄的托盤 HDF5> --faces red`：在評估用的 env 重播錄下的回合，看它們能不能再成功一次                                           | Isaac Lab     |
+| StandRack 評估依路線拆分   | `python -m mahjong_lab.scripts.eval_routes outputs/eval/NAME --faces twos`，寫出 `routes.csv`                                                                                      | Isaac Lab     |
+| 模擬 DAgger                | `python -m mahjong_lab.scripts.dagger --faces twos --lerobot-eval <pretrained_model> ...`，托盤 task；參數見它的 docstring                                                         | Isaac Lab     |
+| 擷取 front_cam 畫面        | `python -m mahjong_lab.scripts.capture_faces --num-tiles 17 --out outputs/faces/front_cam.npz`，給 `src/analysis/face_probe.py` 用                                                 | Isaac Lab     |
+| 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                  |
 
 ### 測試
 
@@ -149,7 +149,7 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 | Newton 原生版        | 不再維護；本機 CPU 改用 Isaac Lab 的 `newton_mjwarp`                                                                                                                                                                 |
 | Isaac Lab            | 維持 `v3.0.0`（`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`）                                                                                                                                                          |
 | 錄製                 | Isaac Lab 的 HDF5 轉成 LeRobot，Reach 每個 N 一個資料集，托盤、立牌與牌架 task 每個牌面組一個，見[錄製](docs/recording_zh_hant.md)                                                                                   |
-| 評估                 | `tools/serve.py` 經 WebSocket 交給 lerobot-eval                                                                                                                                                                      |
+| 評估                 | `scripts/serve.py` 經 WebSocket 交給 lerobot-eval                                                                                                                                                                    |
 | Domain randomization | 只有托盤 task 的場景移動（`tasks/tray/variation.py`）                                                                                                                                                                |
 | Reward               | 不做                                                                                                                                                                                                                 |
 

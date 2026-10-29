@@ -7,8 +7,8 @@ was measured with, to reach.json (read by mahjong_lab.layout.read_reach);
 without it, the check reads reach.json and exits with 1 if a point within
 its radius is not reached:
 
-    python -m mahjong_lab.tools.check_reach --write assets/scenes/mahjong/reach.json
-    python -m mahjong_lab.tools.check_reach
+    python -m mahjong_lab.scripts.check_reach --write assets/scenes/mahjong/reach.json
+    python -m mahjong_lab.scripts.check_reach
 
 The tip is the layout's, the lowest vertex of the jaw's printed part. For
 each point of a 1 mm grid over the pad, at the height of a face-up tile's

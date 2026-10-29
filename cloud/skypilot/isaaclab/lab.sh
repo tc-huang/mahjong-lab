@@ -13,7 +13,7 @@
 #   cloud/skypilot/isaaclab/lab.sh push <local dir> <remote dir>
 #   cloud/skypilot/isaaclab/lab.sh down
 #
-# e.g. cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.run_reach \
+# e.g. cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.run_reach \
 #        --envs 4 --physics isaacsim_physx --device cuda:0
 #
 # CLUSTER (default isaaclab) names the cluster. The pod's ports stay closed;

@@ -31,12 +31,12 @@ Four rules keep the layers apart:
   policy.
 - The experts depend on the policies, never the reverse, and what a task
   records of a plan (its `plan_fields`) lives in its bridge.
-- The tools in `tools/` drive a task through the `Expert` interface;
+- The scripts in `scripts/` drive a task through the `Expert` interface;
   `recorder.py` imports nothing from `scripted/`.
 
 One module works around a learned policy rather than on its own:
 `intervention.py` says when the tray policy takes an episode over and writes
-what it did, for `tools/dagger.py`'s simulated DAgger
+what it did, for `scripts/dagger.py`'s simulated DAgger
 ([Tray DAgger](tray.md#tray-dagger-simulated)).
 
 ## Policies
@@ -122,7 +122,7 @@ ended.
 
 ## How a tool drives a task
 
-`tools/record.py` and the acceptance runs (`run_reach.py`,
+`scripts/record.py` and the acceptance runs (`run_reach.py`,
 `run_tray.py`, `run_stand.py`, `run_rack.py`) build an expert for the env
 and step it the same way for every task:
 
@@ -140,7 +140,7 @@ while ...:
 
 `record.py`'s `record_step` is that step with the recorder's part:
 `intended_actions` beside the actions taken, and `plan_fields(new_plans)`
-for the episodes that began ([Recording](recording.md)). `tools/dagger.py`
+for the episodes that began ([Recording](recording.md)). `scripts/dagger.py`
 is the exception: a learned policy acts until the takeover, so it drives
 `TakeoverPolicy` through `tray_bridge`'s functions rather than an expert.
 

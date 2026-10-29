@@ -42,7 +42,7 @@ src/mahjong_lab/
   recorder.py                         # Isaac Lab: what a recorded episode and its HDF5 file hold
   remote/                              # a vector env over WebSocket, numpy and safetensors on the wire
     protocol.py                        # pure: the messages, spaces and versions both sides import
-    server.py                          # EnvServer: serves a vector env, as tools/serve.py does the tasks
+    server.py                          # EnvServer: serves a vector env, as scripts/serve.py does the tasks
     client.py                          # RemoteVectorEnv: the served env as a gymnasium vector env
   runtime.py                           # pick the engine, start Kit when PhysX needs it
   scripted/
@@ -120,7 +120,7 @@ src/mahjong_lab/
       rack_env_cfg.py                  # Isaac Lab: TaskEnvCfg with the rack, its events and terminations
       mdp/                             # lay_out with the rack sampler, rack_outcome
       config/so101/                    # TASKS, registered by common.registration: Mahjong-StandRack7TwosFaces-SO101-v1, Rack7TwosFaces and the red ones
-  tools/
+  scripts/
     check_reach.py                     # Isaac Lab env: measures and checks reach.json with scripted.kinematics
     check_camera_stand.py              # Isaac Lab env: the planned arm against the front_cam stand in layout.json
     check_grasp.py                     # Isaac Lab env: measures and checks grasp.json
@@ -138,7 +138,7 @@ src/mahjong_lab/
     capture_faces.py                   # front_cam frames of laid-out pads, with each tile's pixel
     dagger.py                          # serve.py with the scripted policy taking over; records what it did
     tile_viewer.py                     # 只用 Newton：在 Viser 裡看整副牌，由 scripts/mahjong/view_tiles.sh 啟動
-    variation.py                       # the tray scene moves' flags, which record.py, run_tray.py, dagger.py and serve.py share
+    variation_args.py                  # the tray scene moves' flags, which record.py, run_tray.py, dagger.py and serve.py share
 tests/
   conftest.py                          # --physics and --device for the Isaac Lab tests
   test_mahjong_*.py                    # this package; one that needs Isaac Lab or Newton opens with
@@ -181,7 +181,7 @@ tests/
 | 燈管外殼的顏色、粗糙度                                                           | sRGB (0.10, 0.10, 0.10)、0.6                                                                                                   | 估計       | 待量測；只知道是黑色                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | 燈管擴散罩的顏色、粗糙度、自發光                                                 | 白、0.8、白                                                                                                                    | 估計       | 待量測；自發光只讓它看起來是亮的，照明由 RectLight 負責                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | 固定側尖點                                                                       | gripper 座標系 (-9.95, -0.55, -104.75) mm                                                                                      | 實物       | 固定側列印零件 mesh 沿 -z 最低的頂點。夾爪末端近乎平面：42 個頂點在最低點上方 0.5 mm 內，分布約 3 × 3.5 mm；Newton 簡化過的凸包最低點高 0.06 mm、水平差約 1.3 mm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 搆得到的半徑                                                                     | 0.3196 m                                                                                                                       | 校正       | `tools/check_reach.py --write`，2026-10-07：1 mm 格點上 62,370 點有 497 點（0.8 %，都在墊子遠端兩角）搆不到，取最近的一點減一個格距。圓形半徑排除了墊子 13.2 % 的面積，包括遠端約 1.5 cm 寬、其實搆得到的長條                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 搆得到的半徑                                                                     | 0.3196 m                                                                                                                       | 校正       | `scripts/check_reach.py --write`，2026-10-07：1 mm 格點上 62,370 點有 497 點（0.8 %，都在墊子遠端兩角）搆不到，取最近的一點減一個格距。圓形半徑排除了墊子 13.2 % 的面積，包括遠端約 1.5 cm 寬、其實搆得到的長條                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 搆得到的驗證：位置容差                                                           | 0.1 mm                                                                                                                         | 決定       | 任務最小的容差 1 mm（高度下限、推動門檻）的十分之一                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 搆得到的驗證：格點                                                               | 1 mm                                                                                                                           | 決定       | 任務容差的解析度                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 搆得到的驗證：隨機初始姿態                                                       | 每點 128 組，之後沿相鄰格點延續                                                                                                | 數值       | 5 mm 格點上 16、32、64、128 組分別達 99.46、99.81、99.96、100 %，64 和 128 只差一點                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -223,13 +223,13 @@ tests/
 
 ### 參數放哪裡
 
-| 參數                                                                 | 位置                                                                                      |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`、`TraySpec`、`StandSpec`，Python                                              |
-| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                                      |
-| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                                |
-| 搆得到的半徑                                                         | `reach.json`，由 `tools/check_reach.py --write` 量出                                      |
-| `front_cam` 的實機支架                                               | `layout.json`，由建置腳本從 C920 模型的螺孔與外框算出；`tools/check_camera_stand.py` 讀它 |
+| 參數                                                                 | 位置                                                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 任務參數（牌數、高度範圍、位移門檻、停留時間、時限、每種牌面的張數） | `ReachSpec`、`TraySpec`、`StandSpec`，Python                                                |
+| 幾何（墊子範圍、手臂位置、相機、停放位置）                           | `layout.json`，由建置腳本從 USD 算出                                                        |
+| 尖點                                                                 | `layout.json`，由建置腳本從手臂的 USD 算出                                                  |
+| 搆得到的半徑                                                         | `reach.json`，由 `scripts/check_reach.py --write` 量出                                      |
+| `front_cam` 的實機支架                                               | `layout.json`，由建置腳本從 C920 模型的螺孔與外框算出；`scripts/check_camera_stand.py` 讀它 |
 
 v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 傳給 Isaac Lab；v1 不再這樣做。
 
@@ -258,7 +258,7 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 | 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                     | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0                                 |
 | 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                                 | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                                                 |
 
-`src/mahjong_lab/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 v0 的 `newton/mahjong_viewer.py`，隨 v0 封存；牌組預覽工具之後又移植回來，成為 [`tools/tile_viewer.py`](../tools/tile_viewer.py)；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
+`src/mahjong_lab/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 v0 的 `newton/mahjong_viewer.py`，隨 v0 封存；牌組預覽工具之後又移植回來，成為 [`scripts/tile_viewer.py`](../tools/tile_viewer.py)；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
 
 ## Python 環境
 

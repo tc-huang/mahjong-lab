@@ -197,7 +197,7 @@ itself 15 minutes after it starts. It is limited to 2 CPUs / 4 GB RAM and
 mounts the project read-only. To stop it early, run
 `docker stop mahjong-tile-view`.
 
-The viewer, `src/mahjong_lab/tools/tile_viewer.py`, also offers
+The viewer, `src/mahjong_lab/scripts/tile_viewer.py`, also offers
 `--layout single|catalog|full` and `--headless`. It runs Newton directly in the image, needs no Isaac Sim Kit, and
 is not Isaac Lab task training. The Viser texture materials are explicitly set
 to non-metallic with a white multiplier, and each tile's roughness texture is

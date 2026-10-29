@@ -3,8 +3,8 @@ episodes end, how each tile sat in the rack, and how still the arm held.
 
 Runs in Isaac Lab's environment:
 
-    python -m mahjong_lab.tools.run_rack --task rack --faces red --envs 4 --episodes 2
-    python -m mahjong_lab.tools.run_rack --physics isaacsim_physx --device cuda:0 \\
+    python -m mahjong_lab.scripts.run_rack --task rack --faces red --envs 4 --episodes 2
+    python -m mahjong_lab.scripts.run_rack --physics isaacsim_physx --device cuda:0 \\
         --task rack --faces twos --envs 16 --episodes 8 --detour --vary --start-still
 
 The cameras are left out, as the policy reads the env's state, not images.

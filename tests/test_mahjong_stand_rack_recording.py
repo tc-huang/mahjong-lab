@@ -17,14 +17,14 @@ import numpy as np
 
 from mahjong_lab.assets import SO101_JOINTS
 from mahjong_lab.faces import index
-from mahjong_lab.tasks.rack.instruction import instruction
-from mahjong_lab.tools.record import (
+from mahjong_lab.scripts.record import (
     RecordOptions,
     create_env_cfg,
     describe_chunk_files,
     record_step,
     scripted_expert,
 )
+from mahjong_lab.tasks.rack.instruction import instruction
 
 SEED = 5
 EPISODE_S = 4.0

@@ -2,7 +2,7 @@
 start still (scripted.stand_policy), and a policy chaining onto the stand
 (after_stand); planned offline from the rest pose as
 test_mahjong_stand_plan.py's, the tile following the gripper between each
-grasp and its let-go (tools/check_stand_tile.simulate)."""
+grasp and its let-go (scripts/check_stand_tile.simulate)."""
 
 import copy
 import math
@@ -39,10 +39,10 @@ from mahjong_lab.scripted.stand_policy import (
     StandPolicy,
     State,
 )
+from mahjong_lab.scripts.check_stand_tile import simulate
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler
 from mahjong_lab.tasks.stand.spec import stand_spec
-from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 8
 STILL = 10

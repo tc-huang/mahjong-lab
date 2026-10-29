@@ -27,14 +27,14 @@ from mahjong_lab.scripted.moves import (
     APPROACH_SPEED_RANGE,
     PICK_HOVER_RANGE,
 )
-from mahjong_lab.tasks.stand.instruction import instruction
-from mahjong_lab.tools.record import (
+from mahjong_lab.scripts.record import (
     RecordOptions,
     create_env_cfg,
     describe_chunk_files,
     record_step,
     scripted_expert,
 )
+from mahjong_lab.tasks.stand.instruction import instruction
 
 SEED = 5
 EPISODE_S = 4.0

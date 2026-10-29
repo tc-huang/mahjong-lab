@@ -270,7 +270,7 @@ def read_layout(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Layout:
 @dataclass(frozen=True)
 class Reach:
     """How far the fixed jaw's tip reaches, as
-    src/mahjong_lab/tools/check_reach.py measures it into reach.json."""
+    src/mahjong_lab/scripts/check_reach.py measures it into reach.json."""
 
     radius_from_pan_axis: float
     """Every point of the pad within this distance of the shoulder_pan axis
@@ -286,7 +286,7 @@ def read_reach(assets_dir: Path = MAHJONG_ASSETS_DIR) -> Reach:
 @dataclass(frozen=True)
 class GraspReach:
     """Where the arm grasps a face-up tile top-down at any yaw and lifts it,
-    as src/mahjong_lab/tools/check_grasp.py measures it into grasp.json."""
+    as src/mahjong_lab/scripts/check_grasp.py measures it into grasp.json."""
 
     radius_from_pan_axis: float
     """Every point of the pad within this distance of the shoulder_pan axis
@@ -322,7 +322,7 @@ def read_grasp(assets_dir: Path = MAHJONG_ASSETS_DIR) -> GraspReach:
 @dataclass(frozen=True)
 class StandSpot:
     """Where the stand task stands a tile up, and the room its motions there
-    keep, as src/mahjong_lab/tools/check_stand_tile.py measures it into
+    keep, as src/mahjong_lab/scripts/check_stand_tile.py measures it into
     stand.json."""
 
     spot_xy: Vec2
@@ -351,7 +351,7 @@ def read_stand(assets_dir: Path = MAHJONG_ASSETS_DIR) -> StandSpot:
 class RackSpot:
     """How the arm takes a tile standing at the stand spot from above and
     puts it in the rack, and the room its motions there keep, as
-    src/mahjong_lab/tools/check_rack.py measures it into rack.json."""
+    src/mahjong_lab/scripts/check_rack.py measures it into rack.json."""
 
     held_center_in_gripper: Vec3
     """Where the rack's top grasp holds a tile's center, in the gripper

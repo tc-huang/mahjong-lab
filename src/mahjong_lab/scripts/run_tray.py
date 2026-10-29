@@ -3,8 +3,8 @@ episodes end, and how each tile sat in the hand once lifted.
 
 Runs in Isaac Lab's environment:
 
-    python -m mahjong_lab.tools.run_tray --envs 4 --episodes 2
-    python -m mahjong_lab.tools.run_tray --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.scripts.run_tray --envs 4 --episodes 2
+    python -m mahjong_lab.scripts.run_tray --physics isaacsim_physx --device cuda:0
 
 The cameras are left out, as the policy reads the env's state, not images.
 Prints how the episodes ended and how long the successful ones took; for
@@ -53,11 +53,11 @@ from mahjong_lab.runtime import (
     session,
     task_cfg,
 )
+from mahjong_lab.scripts.variation_args import add_variation_args, variation
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 from mahjong_lab.tasks.tray.config.so101 import TASKS, task_id
 from mahjong_lab.tasks.tray.spec import tray_spec
 from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
-from mahjong_lab.tools.variation import add_variation_args, variation
 
 FRAME_STEP = 15
 """Of an episode, when --frames-out takes front_cam's frame: after the

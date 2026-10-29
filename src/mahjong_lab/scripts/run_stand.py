@@ -3,8 +3,8 @@ episodes end, and how each standing tile stood.
 
 Runs in Isaac Lab's environment:
 
-    python -m mahjong_lab.tools.run_stand --envs 4 --episodes 2
-    python -m mahjong_lab.tools.run_stand --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.scripts.run_stand --envs 4 --episodes 2
+    python -m mahjong_lab.scripts.run_stand --physics isaacsim_physx --device cuda:0
 
 The cameras are left out, as the policy reads the env's state, not images.
 Prints how the episodes ended and how long the successful ones took; how

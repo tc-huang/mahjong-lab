@@ -2,7 +2,7 @@
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.capture_faces --num-tiles 17 --num-envs 32 \\
+    python -m mahjong_lab.scripts.capture_faces --num-tiles 17 --num-envs 32 \\
         --resets 20 --out outputs/faces/front_cam.npz \\
         --physics isaacsim_physx --device cuda:0
 

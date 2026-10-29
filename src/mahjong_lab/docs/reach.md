@@ -36,7 +36,7 @@ say:
   distribution of episodes. With tiles allowed to touch, none of the 68
   episodes of the stage 11 acceptance pushed a tile. The reach radius in
   `reach.json`, 0.3196 m from the `shoulder_pan` axis, was measured by
-  `tools/check_reach.py`: every 1 mm grid point of the pad within it can be
+  `scripts/check_reach.py`: every 1 mm grid point of the pad within it can be
   reached, at the face's height with the gripper no lower than the tip;
   remeasure when the pad or arm changes.
 - **Seeds.** Training uses base seeds 0 to 999,999, and evaluation starts at

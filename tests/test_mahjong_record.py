@@ -1,4 +1,4 @@
-"""Run in Isaac Lab's environment, which mahjong_lab.tools.record imports:
+"""Run in Isaac Lab's environment, which mahjong_lab.scripts.record imports:
 which chunks a dataset still needs, that a recorded chunk's file is closed
 for the conversion, that chunks recorded one after another in one env are
 those an env of their own records, on pytest's --physics and --device, and
@@ -12,7 +12,7 @@ import pytest
 
 pytest.importorskip("isaaclab_newton")
 
-from mahjong_lab.tools.record import (
+from mahjong_lab.scripts.record import (
     Chunk,
     Converter,
     RecordOptions,

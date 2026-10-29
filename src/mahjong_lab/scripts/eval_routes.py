@@ -10,7 +10,7 @@ first pick planned from the rest pose, without the policy's variation.
 --glyph-upright plans as the policy did before StandSpec.either_end_up,
 for a policy trained on the datasets recorded then.
 
-    python -m mahjong_lab.tools.eval_routes outputs/eval/NAME --faces twos
+    python -m mahjong_lab.scripts.eval_routes outputs/eval/NAME --faces twos
 
 prints each route's episodes, successes and outcomes, and writes
 <eval output>/routes.csv.

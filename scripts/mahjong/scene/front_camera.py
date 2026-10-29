@@ -4,7 +4,7 @@ It faces the arm square, on the pad's center line, its lens 3.9 cm beyond
 the pad's far edge. Nearer, the wrist camera mount runs into the real
 stand's post, 3.1 cm behind the lens, when the target lies at the middle
 of that edge; here it clears the post by 16.5 mm or more, as
-tools/check_camera_stand.py measures it. Its lens is 31 cm above the box floor,
+scripts/check_camera_stand.py measures it. Its lens is 31 cm above the box floor,
 the lowest that keeps the whole pad in frame, within the owner's 35 cm
 limit, and it looks down 63 degrees: the frame sees only the box floor,
 none of its edges or walls, and its bottom edge shows about 17 px of floor
@@ -34,7 +34,7 @@ POSITION_FROM_PAN_AXIS = Gf.Vec3d(0.374, 0.0, 0.31)
 LOOK_AT_FROM_PAN_AXIS = Gf.Vec3d(0.216, 0.0, 0.0)
 # The real stand, as v0's schematic of it: a square base plate on the box
 # floor, a square post, and a block under the camera's clip where its tripod
-# screw goes. Not in the scene; tools/check_camera_stand.py keeps the arm off it.
+# screw goes. Not in the scene; scripts/check_camera_stand.py keeps the arm off it.
 C920 = ROOT / "assets/objects/c920/c920.usda"
 STAND_POST = 0.015  # square section of the upright
 STAND_BASE = (0.07, 0.006)  # base plate: side, thickness

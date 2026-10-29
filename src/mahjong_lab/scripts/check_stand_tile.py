@@ -6,8 +6,8 @@ writes stand.json (read by mahjong_lab.layout.read_stand); without it, the
 check reads stand.json and exits with 1 if an episode cannot be planned,
 the spot or the held center moved, or the room grew:
 
-    python -m mahjong_lab.tools.check_stand_tile --write assets/scenes/mahjong/stand.json
-    python -m mahjong_lab.tools.check_stand_tile
+    python -m mahjong_lab.scripts.check_stand_tile --write assets/scenes/mahjong/stand.json
+    python -m mahjong_lab.scripts.check_stand_tile
 
 The policy (scripted.stand_policy) plans EPISODES episodes from rest, each
 target face up on the pad, uniform in position within StandSpec's target

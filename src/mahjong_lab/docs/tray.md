@@ -78,7 +78,7 @@ identical one by one).
 
 ## Grasp reach
 
-Measured by `tools/check_grasp.py` and written into `grasp.json`.
+Measured by `scripts/check_grasp.py` and written into `grasp.json`.
 
 - The grid covers only where a tile's center can be (at least half a tile's
   width inside each edge of the pad), with a yaw every 15°; the jaws can
@@ -155,7 +155,7 @@ the env's state and plans in two passes.
 | Choosing a pose | the grasp tries tilts from 0° up in 3° steps, the place uses 0° only; each tilt tries the wrist camera facing up first (outward with the fingers down; in v0, facing inward hit the shoulder's shell above the tray), then the other way. Only solutions that pass `grasp.Clear` and whose whole straight path also solves and passes are taken, the nearest in joint space first. The poses from 128 starting points are mostly repeats of a few configurations, so each configuration (joints within 0.01 rad) gets one path: trying them all meant over 5,000 point-by-point solves whenever a tilt failed, and 24 to 41 s of planning for a tilted grasp, now 0.5 to 1.2 s, with the same tilts chosen. While probing, taking only the first solution once picked `wrist_roll` at -145°, which left its limit one step into the path |
 | Orientation IK  | `ArmKinematics.solve_pose` and `solve_tilted`: Newton IK with an orientation goal and the analytic Jacobian; the orientation tolerance is the angle that moves a tip 0.1 m from the gripper's origin by 0.1 mm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Random draws    | the grasp and the place draw in turn from one policy random stream (the same spawn key as Reach), so a seed reproduces                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Acceptance tool | `tools/run_tray.py`: how episodes end, the lift, where the tile is in hand, grasps per tilt, and for failures which phase they were in and which tiles were pushed; on Newton `--pick-only` judges only the pick, and `--target-radius` puts targets farther out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Acceptance tool | `scripts/run_tray.py`: how episodes end, the lift, where the tile is in hand, grasps per tilt, and for failures which phase they were in and which tiles were pushed; on Newton `--pick-only` judges only the pick, and `--target-radius` puts targets farther out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Tray hover perturbations
 
@@ -271,7 +271,7 @@ How:
 
 ## Tray DAgger (simulated)
 
-`python -m mahjong_lab.tools.dagger`: like `serve.py`, it hands the tray task
+`python -m mahjong_lab.scripts.dagger`: like `serve.py`, it hands the tray task
 to lerobot-eval to run a learned policy, and in the four situations below
 the scripted policy takes over and finishes; if the episode succeeds, only
 the part after the takeover is recorded (as HG-DAgger does: collect only
@@ -341,7 +341,7 @@ that stopped between moves hovered and held still where they had stopped
 `--vary` and `--perturb` are either-or, as the pushes hold the hovers.
 
 - **Scene moves** (`tasks/tray/variation.py`, set by the flags of
-  `tools/variation.py`, which `record.py`, `run_tray.py`, `dagger.py` and
+  `scripts/variation_args.py`, which `record.py`, `run_tray.py`, `dagger.py` and
   `serve.py` share): `--arm-shift-mm` and
   `--arm-turn-deg` move the arm's base each episode, `--cam-shift-mm` and
   `--cam-turn-deg` move `front_cam`, and `--tray-shift-mm` and

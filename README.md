@@ -63,17 +63,17 @@ dataset while the next one records.
 
 ```sh
 # Reach, 7 tiles of the twos faces, with the start offset and hover perturbations
-python -m mahjong_lab.tools.record --num-tiles 7 --faces twos --episodes 1000 \
+python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
   --physics isaacsim_physx --device cuda:0
 # The tray task, Tray7TwosFaces
-python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 
 The options, the public datasets and what recording costs are in
 [Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record on
-the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.tools.record ...`)
+the Isaac Lab cluster (`cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...`)
 or on a vast.ai community host with `cloud/vast/record_tray.sh`
 ([vast](cloud/vast/README.md#community-hosts)).
 `src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub. On a Mac,
@@ -83,18 +83,18 @@ only the reach task records there.
 
 Files:
 
-| File                                                                          | Role                                                                                                                                                        |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/tasks/`                                                      | the reach, tray, stand and rack tasks: layout, observations, success and failure                                                                            |
-| `src/mahjong_lab/scripted/`                                                   | the scripted policies that demonstrate them (`*_policy.py`), the experts that bind them to an env (`*_bridge.py`), and the hover pushes (`perturbation.py`) |
-| `src/mahjong_lab/tools/record.py`                                             | records episodes in chunks of HDF5 and starts their conversion                                                                                              |
-| `src/mahjong_lab/recorder.py`                                                 | what an episode's HDF5 holds                                                                                                                                |
-| `src/data/isaaclab_to_lerobot.py`                                             | converts the HDF5 to a LeRobot dataset, in the uv environment                                                                                               |
-| `src/data/check_dataset.py`                                                   | checks a dataset's episode count, video lengths and sampled frames before it is pushed                                                                      |
-| `src/data/push_to_hub.py`                                                     | puts a dataset on the Hugging Face Hub                                                                                                                      |
-| `src/mahjong_lab/tools/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
-| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                  | the Isaac Lab cluster on RunPod                                                                                                                             |
-| `cloud/vast/record_tray.sh`, `merge_datasets.py`, `dagger_tray.py`            | recording, checking, merging and DAgger on a vast.ai host                                                                                                   |
+| File                                                                            | Role                                                                                                                                                        |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/tasks/`                                                        | the reach, tray, stand and rack tasks: layout, observations, success and failure                                                                            |
+| `src/mahjong_lab/scripted/`                                                     | the scripted policies that demonstrate them (`*_policy.py`), the experts that bind them to an env (`*_bridge.py`), and the hover pushes (`perturbation.py`) |
+| `src/mahjong_lab/scripts/record.py`                                             | records episodes in chunks of HDF5 and starts their conversion                                                                                              |
+| `src/mahjong_lab/recorder.py`                                                   | what an episode's HDF5 holds                                                                                                                                |
+| `src/data/isaaclab_to_lerobot.py`                                               | converts the HDF5 to a LeRobot dataset, in the uv environment                                                                                               |
+| `src/data/check_dataset.py`                                                     | checks a dataset's episode count, video lengths and sampled frames before it is pushed                                                                      |
+| `src/data/push_to_hub.py`                                                       | puts a dataset on the Hugging Face Hub                                                                                                                      |
+| `src/mahjong_lab/scripts/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
+| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                    | the Isaac Lab cluster on RunPod                                                                                                                             |
+| `cloud/vast/record_tray.sh`, `merge_datasets.py`, `dagger_tray.py`              | recording, checking, merging and DAgger on a vast.ai host                                                                                                   |
 
 ## Training
 
@@ -134,18 +134,18 @@ Files:
 
 ## Evaluation in simulation
 
-`mahjong_lab.tools.serve` runs a task in Isaac Lab's environment and
+`mahjong_lab.scripts.serve` runs a task in Isaac Lab's environment and
 `lerobot-eval` from the uv environment against it over WebSocket; it starts
 `lerobot-eval` itself and writes each episode's outcome to
 `outputs/eval/<task>_<time>/episodes.jsonl`, or to `--eval-output-dir`.
 
 ```sh
 # Reach, on a GPU pod: 7 tiles, 42 environments, 126 episodes
-python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \
+python -m mahjong_lab.scripts.serve --num-tiles 7 --num-envs 42 \
   --lerobot-eval <pretrained_model> --n-episodes 126 \
   --physics isaacsim_physx --device cuda:0
 # The tray task with the lone red dragon
-python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \
+python -m mahjong_lab.scripts.serve --task tray --faces red --num-envs 25 \
   --lerobot-eval <pretrained_model> --n-episodes 100 \
   --physics isaacsim_physx --device cuda:0
 
@@ -154,7 +154,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 Evaluation seeds start at 1,000,000, apart from recording's, and with
 `--stratify`, the default, every face is the target equally often. The
-options are in [`serve.py`](src/mahjong_lab/tools/serve.py)'s docstring. A
+options are in [`serve.py`](src/mahjong_lab/scripts/serve.py)'s docstring. A
 tray model can also be evaluated on a vast.ai community host with
 `cloud/vast/eval_tray.sh` ([vast](cloud/vast/README.md#evaluating-a-tray-model-on-a-community-host)).
 
@@ -178,7 +178,7 @@ environments take about 0.8 s a step. `--viz viser` shows the run live
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
   -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
-  python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 2 \
+  python -m mahjong_lab.scripts.serve --task tray --faces twos --num-envs 2 \
   --physics newton_mjwarp --device cpu --host 0.0.0.0 --viz viser \
   --eval-output-dir /workspace/outputs/eval/<run>
 # In another terminal, on the host
@@ -198,7 +198,7 @@ removes it again); `lerobot-eval` connects as above.
 
 ```sh
 uv pip install --python <mirabilis>/.venv/bin/python websockets==17.1
-PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.tools.serve --task tray \
+PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve --task tray \
   --faces twos --num-envs 2 --physics newton_mjwarp --device cpu \
   --renderer mirabilis --eval-output-dir outputs/eval/<run>
 ```
@@ -226,7 +226,7 @@ already be in the Hub cache for `HF_HUB_OFFLINE=1`.
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
   -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
-  python -m mahjong_lab.tools.serve --task tray --faces twos --num-envs 1 \
+  python -m mahjong_lab.scripts.serve --task tray --faces twos --num-envs 1 \
   --physics newton_mjwarp --device cpu --start-offset-deg 5 --settle-steps 10 \
   --host 0.0.0.0 --viz viser --eval-output-dir /workspace/outputs/eval/<run>
 # In another terminal, on the host; then open http://localhost:8080
@@ -285,7 +285,7 @@ Files:
 
 | File                                                                                 | Role                                                                                                                                 |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/mahjong_lab/tools/serve.py`                                                     | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
+| `src/mahjong_lab/scripts/serve.py`                                                   | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                            |
 | `src/mahjong_lab/viser_view.py`                                                      | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                         |
 | `src/mahjong_lab/lerobot_plugin/`                                                    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                    |
 | `src/mahjong_lab/remote/`                                                            | the WebSocket server and client between the two environments, and their wire format                                                  |

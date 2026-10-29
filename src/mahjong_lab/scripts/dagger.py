@@ -8,7 +8,7 @@ fills, as record.py does.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.dagger --faces twos --num-envs 14 \\
+    python -m mahjong_lab.scripts.dagger --faces twos --num-envs 14 \\
         --lerobot-eval <pretrained_model> --n-episodes 840 --seed 2000000 \\
         --start-offset-deg 5 --detour \\
         --out dataset/mahjong_v1_hdf5/tray07_twos_dagger \\
@@ -54,15 +54,15 @@ import torch
 
 from mahjong_lab.runtime import PHYSICS, session, task_cfg
 from mahjong_lab.scripted.intervention import RULES, DemoWriter, Scene, Takeover, rule
-from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tools.serve import (
+from mahjong_lab.scripts.serve import (
     REPO,
     TrayVectorEnv,
     lerobot_sim_server,
     start_lerobot_eval,
     stop_serving_when_done,
 )
-from mahjong_lab.tools.variation import add_variation_args, variation
+from mahjong_lab.scripts.variation_args import add_variation_args, variation
+from mahjong_lab.tasks.common.spec import FACE_SETS
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -341,10 +341,10 @@ def main() -> None:
     args = parser.parse_args()
 
     from mahjong_lab.recorder import file_args
+    from mahjong_lab.scripts.record import Converter, conversion_command
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
     from mahjong_lab.tasks.tray.instruction import instruction as tray_instruction
-    from mahjong_lab.tools.record import Converter, conversion_command
 
     args.faces = args.faces or TRAY_TASKS[0][1]
     tray = [n for n, f in TRAY_TASKS if f == args.faces]

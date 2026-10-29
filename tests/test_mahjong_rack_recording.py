@@ -17,14 +17,14 @@ from mahjong_lab.faces import index
 from mahjong_lab.runtime import RENDERER
 from mahjong_lab.scripted.moves import APPROACH_SPEED_RANGE, PICK_HOVER_RANGE
 from mahjong_lab.scripted.rack_policy import FIXED_JAW_GAP_RANGE, SLIDE_IN_RANGE
-from mahjong_lab.tasks.rack.instruction import instruction
-from mahjong_lab.tools.record import (
+from mahjong_lab.scripts.record import (
     RecordOptions,
     create_env_cfg,
     describe_chunk_files,
     record_step,
     scripted_expert,
 )
+from mahjong_lab.tasks.rack.instruction import instruction
 
 SEED = 5
 STILL = 10

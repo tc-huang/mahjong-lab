@@ -1,4 +1,4 @@
-"""Run in Isaac Lab's environment: the tray task as tools/dagger.py serves
+"""Run in Isaac Lab's environment: the tray task as scripts/dagger.py serves
 it, on pytest's --physics and --device. A stand-in for the learned policy,
 the scripted pick, goes down on a decoy in environment 0 and on the target
 in environment 1; the scripted policy should take environment 0 over as it
@@ -50,8 +50,8 @@ def served(physics, device, tmp_path_factory):
     from mahjong_lab.scripted.planning import policy_rng
     from mahjong_lab.scripted.tray_bridge import replan
     from mahjong_lab.scripted.tray_policy import TrayPolicy
+    from mahjong_lab.scripts.dagger import DaggerVectorEnv
     from mahjong_lab.tasks.tray.instruction import instruction
-    from mahjong_lab.tools.dagger import DaggerVectorEnv
 
     out = tmp_path_factory.mktemp("dagger")
     cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=5)

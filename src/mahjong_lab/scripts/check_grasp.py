@@ -12,8 +12,8 @@ scripted.grasp's, which it checks first, as the policies work the point out
 and the tasks read it from grasp.json; if a point within its radius is not
 grasped; if the room grew; or if the pocket cannot be reached:
 
-    python -m mahjong_lab.tools.check_grasp --write assets/scenes/mahjong/grasp.json
-    python -m mahjong_lab.tools.check_grasp
+    python -m mahjong_lab.scripts.check_grasp --write assets/scenes/mahjong/grasp.json
+    python -m mahjong_lab.scripts.check_grasp
 
 A grasp holds the tile's center at scripted.grasp's point and closes the
 jaws across the tile's width either way round, so a tile's yaw needs only a
@@ -80,7 +80,7 @@ from mahjong_lab.scripted.kinematics import (
     top_down,
 )
 from mahjong_lab.scripted.planning import LINE_STEP
-from mahjong_lab.tools.check_reach import STEP, pad_grid, pan_distance
+from mahjong_lab.scripts.check_reach import STEP, pad_grid, pan_distance
 
 YAW_STEP = math.radians(15)
 """Moves the grasp point, 7 mm off wrist_roll's axis, by under 2 mm between

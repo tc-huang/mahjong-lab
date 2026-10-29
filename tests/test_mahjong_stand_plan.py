@@ -1,7 +1,7 @@
 """Run where Newton is: the stand policy's episodes for environment 0's
 first episodes, planned offline from the rest pose as the stand env starts
 them, the tile following the gripper between each grasp and its let-go
-(tools/check_stand_tile.simulate)."""
+(scripts/check_stand_tile.simulate)."""
 
 import math
 
@@ -23,10 +23,10 @@ from mahjong_lab.scripted.stand_policy import (
     StandPolicy,
     State,
 )
+from mahjong_lab.scripts.check_stand_tile import simulate
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler
 from mahjong_lab.tasks.stand.spec import stand_spec
-from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 8
 LAYOUT = read_layout()

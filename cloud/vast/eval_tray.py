@@ -67,7 +67,7 @@ threading.Thread(target=evict, args=(stop,), daemon=True).start()
 out = W / "outputs/eval" / name
 print(f"[eval] {repo}@{rev} on {faces} -> {out} {' '.join(serve_args)}", flush=True)
 code = subprocess.run(
-    [sys.executable, "-m", "mahjong_lab.tools.serve", "--task", "tray",
+    [sys.executable, "-m", "mahjong_lab.scripts.serve", "--task", "tray",
      "--faces", faces, "--num-envs", envs, "--n-episodes", episodes,
      "--start-offset-deg", "5", "--lerobot-eval", str(ckpt),
      "--eval-output-dir", str(out), "--trace-every", "60",

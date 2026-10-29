@@ -19,10 +19,10 @@ from mahjong_lab.runtime import reach_cfg
 from mahjong_lab.scripted.bridge import episodes_ended
 from mahjong_lab.scripted.reach_bridge import ReachExpert
 from mahjong_lab.scripted.reach_policy import HOVER_HEIGHT_M, WAYPOINT_HEIGHT_M
+from mahjong_lab.scripts.record import record_step
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
-from mahjong_lab.tools.record import record_step
 
 NUM_TILES = 1
 SEED = 3

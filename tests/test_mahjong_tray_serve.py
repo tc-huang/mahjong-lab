@@ -30,7 +30,7 @@ def served(physics, device, tmp_path_factory):
     from mahjong_lab.scripted.bridge import coulomb
     from mahjong_lab.scripted.tray_bridge import place, replan
     from mahjong_lab.scripted.tray_policy import TrayPolicy
-    from mahjong_lab.tools.serve import TrayVectorEnv
+    from mahjong_lab.scripts.serve import TrayVectorEnv
 
     log = tmp_path_factory.mktemp("serve") / "episodes.jsonl"
     cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=3)

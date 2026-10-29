@@ -18,9 +18,9 @@
 - Policy 和工具不 import Isaac Lab、torch、expert 或 `recorder.py`，所以不必跑模擬器也能測試和閱讀。
 - Policy 只有在延伸另一個任務的 policy 時才 import 它：`takeover.py` 延伸托盤的 policy，`rack_policy.py` 延伸立牌的 policy。
 - Expert 依賴 policy，反過來不行；任務要從規劃錄下什麼（它的 `plan_fields`）放在它的 bridge 裡。
-- `tools/` 裡的工具透過 `Expert` 介面驅動任務；`recorder.py` 不從 `scripted/` import 任何東西。
+- `scripts/` 裡的腳本透過 `Expert` 介面驅動任務；`recorder.py` 不從 `scripted/` import 任何東西。
 
-有一個模組是配合訓練出來的 policy 用的，不單獨使用：`intervention.py` 決定托盤的 policy 何時接手一個回合，並寫下它做了什麼，給 `tools/dagger.py` 的模擬 DAgger 用（[托盤的 DAgger](tray_zh_hant.md#托盤的-dagger模擬)）。
+有一個模組是配合訓練出來的 policy 用的，不單獨使用：`intervention.py` 決定托盤的 policy 何時接手一個回合，並寫下它做了什麼，給 `scripts/dagger.py` 的模擬 DAgger 用（[托盤的 DAgger](tray_zh_hant.md#托盤的-dagger模擬)）。
 
 ## Policy
 
@@ -75,7 +75,7 @@ Expert[P]
 
 ## 工具怎麼驅動任務
 
-`tools/record.py` 和驗收用的 run（`run_reach.py`、`run_tray.py`、`run_stand.py`、`run_rack.py`）為 env 建一個 expert，每個任務都用同樣的方式推進：
+`scripts/record.py` 和驗收用的 run（`run_reach.py`、`run_tray.py`、`run_stand.py`、`run_rack.py`）為 env 建一個 expert，每個任務都用同樣的方式推進：
 
 ```python
 expert = scripted_expert(env, options)  # record.py; the runs build theirs
@@ -89,7 +89,7 @@ while ...:
     started = episodes_ended(terminated, truncated)
 ```
 
-`record.py` 的 `record_step` 就是這一步再加上 recorder 的部分：在實際執行的動作旁邊記下 `intended_actions`，並為剛開始的回合記下 `plan_fields(new_plans)`（[錄製](recording_zh_hant.md)）。`tools/dagger.py` 是例外：接手之前是訓練出來的 policy 在動，所以它透過 `tray_bridge` 的函式直接驅動 `TakeoverPolicy`，不經過 expert。
+`record.py` 的 `record_step` 就是這一步再加上 recorder 的部分：在實際執行的動作旁邊記下 `intended_actions`，並為剛開始的回合記下 `plan_fields(new_plans)`（[錄製](recording_zh_hant.md)）。`scripts/dagger.py` 是例外：接手之前是訓練出來的 policy 在動，所以它透過 `tray_bridge` 的函式直接驅動 `TakeoverPolicy`，不經過 expert。
 
 ## 從哪裡開始讀
 

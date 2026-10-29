@@ -3,7 +3,7 @@ runs the scene: inverse kinematics putting the fixed jaw's tip at a target,
 and the check that a pose does, within the joint limits, with nothing below
 the tip; and, for grasping, inverse kinematics putting any point of the
 gripper's frame at a target with the gripper turned as asked, and its
-check. tools/check_reach.py measures how far the tip reaches with it, and
+check. scripts/check_reach.py measures how far the tip reaches with it, and
 the scripted policies plan their poses with it.
 
 Every pose and point is in the arm's frame, whose axes are the scene's.

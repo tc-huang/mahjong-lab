@@ -1,7 +1,7 @@
 """Acceptance of the stand and rack tasks' scripted policies on the host,
 run by cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/accept_rack.py,
 as accept_tray.py runs the tray task's: each of CONFIGS runs its tool,
-mahjong_lab.tools.run_stand or run_rack, on PhysX, its output to
+mahjong_lab.scripts.run_stand or run_rack, on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS are not
 used, nor FACES: each config names its task and faces. EPISODES is split
 evenly over ENVS environments, unless a config sets its own; {out} in a
@@ -68,7 +68,7 @@ with ExitStack() as logs:
         print(f"[eval] {tool} {run}: {envs} environments x {per_env}", flush=True)
         log = logs.enter_context(open(out / f"{run}.log", "w"))
         proc = subprocess.Popen(
-            [sys.executable, "-m", f"mahjong_lab.tools.{tool}",
+            [sys.executable, "-m", f"mahjong_lab.scripts.{tool}",
              "--physics", "isaacsim_physx", "--device", "cuda:0",
              "--envs", envs, "--episodes", per_env,
              *(a.format(out=out) for a in args), *extra],

@@ -1,6 +1,6 @@
 """The Isaac Lab mahjong tasks as a LeRobot environment, `--env.type=mahjong`.
 
-The task runs in mahjong_lab.tools.serve, in Isaac Lab's Python; this
+The task runs in mahjong_lab.scripts.serve, in Isaac Lab's Python; this
 package runs in the repository's uv environment, with LeRobot, as the two
 cannot share one (see the README). It connects to the server as a
 RemoteVectorEnv. Load it into lerobot-eval with --env.discover_packages_path,

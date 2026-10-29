@@ -38,7 +38,7 @@ def recorded(physics, device, tmp_path_factory):
 
     from mahjong_lab.scripted.bridge import episodes_ended
     from mahjong_lab.scripted.tray_bridge import TrayExpert
-    from mahjong_lab.tools.record import record_step
+    from mahjong_lab.scripts.record import record_step
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
     cfg = task_cfg(TASK, num_envs=1, physics=physics, device=device, seed=SEED)

@@ -14,10 +14,10 @@ from mahjong_lab.layout import read_grasp, read_layout, read_reach, read_stand
 from mahjong_lab.scripted.planning import policy_rng
 from mahjong_lab.scripted.policy import REST
 from mahjong_lab.scripted.stand_policy import END_FOR_END, StandPolicy, State
+from mahjong_lab.scripts.check_stand_tile import simulate
 from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler
 from mahjong_lab.tasks.stand.spec import stand_spec
-from mahjong_lab.tools.check_stand_tile import simulate
 
 EPISODES = 16
 LAYOUT = read_layout()

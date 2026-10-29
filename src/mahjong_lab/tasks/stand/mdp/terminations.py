@@ -36,7 +36,7 @@ class stand_outcome(OutcomeTerm):
         pan = np.array(self.layout.pan_axis_xy)
         spot = pan + np.array(self.spec.spot_from_pan_m)
         assert np.allclose(spot, stand.spot_xy, atol=1e-6), (
-            "stand.json was measured at another spot; rerun tools/check_stand_tile.py"
+            "stand.json was measured at another spot; rerun scripts/check_stand_tile.py"
         )
         self.spot = Spot(
             xy=(float(spot[0]), float(spot[1])),

@@ -21,7 +21,7 @@ from mahjong_lab.scripted.kinematics import (
     tilted,
     top_down,
 )
-from mahjong_lab.tools.check_grasp import stale
+from mahjong_lab.scripts.check_grasp import stale
 
 YAWS = np.radians([0.0, 90.0, -135.0])
 RADII = (0.12, 0.20)

@@ -245,7 +245,7 @@ Each task's directory is laid out alike:
 | `sampling.py`       | how the task lays its tiles out, configuring `common/sampling.py`                                                        |
 | `success.py`        | the judge, one control step at a time, batched over environments                                                         |
 | `tray/pose.py`      | where each environment's tray stands, moved or not (Isaac Lab)                                                           |
-| `tray/variation.py` | the tray task's scene moves, `TrayVariation`; the flags that set them are `tools/variation.py`'s                         |
+| `tray/variation.py` | the tray task's scene moves, `TrayVariation`; the flags that set them are `scripts/variation_args.py`'s                  |
 | `*_env_cfg.py`      | the task's Isaac Lab config: scene, events, terminations (Isaac Lab)                                                     |
 | `mdp/`              | the task's `lay_out`, and the terminations that call the judge (Isaac Lab)                                               |
 | `config/so101/`     | the task's variants, `TASKS`, registered with gymnasium by `common/registration.py`, and a config class each (Isaac Lab) |

@@ -1,4 +1,4 @@
-"""Summarize a v1 reach evaluation's episodes.jsonl (src/mahjong_lab/tools/serve.py).
+"""Summarize a v1 reach evaluation's episodes.jsonl (src/mahjong_lab/scripts/serve.py).
 
 Besides how episodes ended, it tells where the time-outs ended and, with the
 per-tile fields serve.py writes, whether the policy went for the target:

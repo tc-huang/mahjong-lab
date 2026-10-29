@@ -6,8 +6,8 @@ writes rack.json (read by mahjong_lab.layout.read_rack); without it, the
 check reads rack.json and exits with 1 if an episode cannot be planned or
 a measured value moved:
 
-    python -m mahjong_lab.tools.check_rack --write assets/scenes/mahjong/rack.json
-    python -m mahjong_lab.tools.check_rack
+    python -m mahjong_lab.scripts.check_rack --write assets/scenes/mahjong/rack.json
+    python -m mahjong_lab.scripts.check_rack
 
 The policy (scripted.rack_policy) plans EPISODES episodes from about rest,
 each tile standing at the stand spot off by up to OFFSET_M and turned by up
@@ -61,7 +61,7 @@ TRAY_HELD_RAD = 0.098
 """Where the tray task's jaws stop on a held tile (tasks.tray.spec)."""
 RACK_HELD_RAD = 0.026
 """Where the rack grasp's jaws stop on a tile held across its thickness,
-the higher of the two engines': tools/run_rack on PhysX, 2026-10-21,
+the higher of the two engines': scripts/run_rack on PhysX, 2026-10-21,
 0.025 to 0.026 over Rack7TwosFaces' 128 episodes; on Newton, 2026-10-20,
 -0.018 to -0.016 over 16. From Newton's alone, a tile still held in the
 jaws on PhysX counted as let go."""

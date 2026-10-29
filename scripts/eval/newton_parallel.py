@@ -9,7 +9,7 @@ to Newton's renderer drawing the cameras, about 330 ms an environment, and
 Warp runs those kernels on one thread: a container given 1 CPU steps as fast
 as one given 10. So more environments in one server only make each step
 longer; more servers make the run shorter. This starts --shards containers
-of mahjong_lab.tools.serve, one environment each, and a lerobot-eval on the
+of mahjong_lab.scripts.serve, one environment each, and a lerobot-eval on the
 host against each, then merges their episodes.jsonl.
 
     uv run scripts/eval/newton_parallel.py --shards 4 --n-episodes 16 \\
@@ -87,7 +87,7 @@ def serve_command(args, shard: int, n_episodes: int, out: Path, name: str) -> li
         "-v", f"mahjong-newton-cache-{shard}:/root/.cache",
         *(["--cpus", str(args.cpus)] if args.cpus else []),
         args.image,
-        "python", "-m", "mahjong_lab.tools.serve",
+        "python", "-m", "mahjong_lab.scripts.serve",
         "--num-envs", "1",
         "--n-episodes", str(n_episodes),
         "--physics", "newton_mjwarp", "--device", "cpu",

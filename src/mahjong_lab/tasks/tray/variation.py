@@ -2,7 +2,7 @@
 (TrayEnvCfg.arm_pose_range), front_cam (TrayEnvCfg.front_cam_jitter) and
 the tray (TrayEnvCfg.tray_pose_range). TrayEnvCfg.apply_variation turns it
 into the env's reset events; the flags that set it are
-tools.variation's."""
+scripts.variation_args's."""
 
 from dataclasses import dataclass
 

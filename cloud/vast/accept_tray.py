@@ -1,6 +1,6 @@
 """Acceptance of the tray task's scripted policy on the host, run by
 cloud/vast/eval_tray.sh as lab.yaml's CMD with HOST=cloud/vast/accept_tray.py: each
-of CONFIGS runs mahjong_lab.tools.run_tray on PhysX, its output to
+of CONFIGS runs mahjong_lab.scripts.run_tray on PhysX, its output to
 outputs/eval/NAME/<config>.log. REPO, REVISION and N_ACTION_STEPS, which
 eval_tray.sh passes for a model, are not used: the scripted policy reads
 the env's state. EPISODES is split evenly over ENVS environments.
@@ -37,7 +37,7 @@ for config, args in CONFIGS.items():
     print(f"[eval] run_tray {config}: {envs} environments x {per_env}", flush=True)
     with open(out / f"{config}.log", "w") as log:
         rc = subprocess.run(
-            [sys.executable, "-m", "mahjong_lab.tools.run_tray",
+            [sys.executable, "-m", "mahjong_lab.scripts.run_tray",
              "--physics", "isaacsim_physx", "--device", "cuda:0",
              "--faces", faces, "--envs", envs, "--episodes", per_env,
              *args, *extra],

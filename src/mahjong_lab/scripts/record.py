@@ -2,10 +2,10 @@
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.record --num-tiles 5 --episodes 1000 \\
+    python -m mahjong_lab.scripts.record --num-tiles 5 --episodes 1000 \\
         --envs 20 --root dataset/mahjong_v1 \\
         --physics isaacsim_physx --device cuda:0
-    python -m mahjong_lab.tools.record --task tray --faces twos \\
+    python -m mahjong_lab.scripts.record --task tray --faces twos \\
         --episodes 1000 --root dataset/mahjong_v1
 
 A run records one dataset of --episodes successful episodes: for the reach
@@ -81,6 +81,7 @@ from mahjong_lab.runtime import (
     session,
     task_cfg,
 )
+from mahjong_lab.scripts.variation_args import add_variation_args, variation
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
 from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
@@ -91,7 +92,6 @@ from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
 from mahjong_lab.tasks.tray.spec import tray_spec
 from mahjong_lab.tasks.tray.variation import STILL, TrayVariation
-from mahjong_lab.tools.variation import add_variation_args, variation
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv

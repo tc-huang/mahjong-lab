@@ -2,13 +2,13 @@
 pi0.5 tray model from the Hub acting, run by cloud/vast/eval_tray.sh as lab.yaml's
 CMD (HOST=cloud/vast/dagger_tray.py), in Isaac Lab's environment: the checkpoint
 is downloaded into the repository's outputs/hub as eval_tray.py does, and
-mahjong_lab.tools.dagger serves the task, its takeovers' HDF5 files in
+mahjong_lab.scripts.dagger serves the task, its takeovers' HDF5 files in
 ~/dagger/NAME and, converted as each fills, the LeRobot dataset in
 outputs/eval/NAME/lerobot, beside its logs (episodes.jsonl, dagger.jsonl,
 dagger_summary.json), so that eval_tray.sh brings them home together. The
 scripted policy approaches its hovers as the detour recording's does.
 Usage: dagger_tray.py REPO REVISION FACES ENVS EPISODES N_ACTION_STEPS NAME
-[DAGGER_ARG ...], the last passed on to mahjong_lab.tools.dagger; --seed,
+[DAGGER_ARG ...], the last passed on to mahjong_lab.scripts.dagger; --seed,
 which keeps the layouts apart from the recordings' and the evaluations',
 defaults to 2,000,000."""
 
@@ -50,7 +50,7 @@ if not (ckpt / "config.json").exists():
 out = W / "outputs/eval" / name
 print(f"[dagger] {repo}@{rev} on {faces} -> {out} {' '.join(extra)}", flush=True)
 code = subprocess.run(
-    [sys.executable, "-m", "mahjong_lab.tools.dagger", "--faces", faces,
+    [sys.executable, "-m", "mahjong_lab.scripts.dagger", "--faces", faces,
      "--num-envs", envs, "--n-episodes", episodes, "--start-offset-deg", "5",
      "--detour", "--lerobot-eval", str(ckpt), "--eval-output-dir", str(out),
      "--out", str(Path.home() / "dagger" / name), "--root", str(out / "lerobot"),

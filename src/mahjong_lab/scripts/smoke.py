@@ -3,8 +3,8 @@ whole episode, on either physics engine.
 
 Runs in Isaac Lab's environment:
 
-    python -m mahjong_lab.tools.smoke --num-tiles 1 2 17 --envs 1 --seed 0
-    python -m mahjong_lab.tools.smoke --physics isaacsim_physx --device cuda:0
+    python -m mahjong_lab.scripts.smoke --num-tiles 1 2 17 --envs 1 --seed 0
+    python -m mahjong_lab.scripts.smoke --physics isaacsim_physx --device cuda:0
 
 The arm holds its rest pose and touches nothing, so nothing but time_out
 should end an episode: a tile moving as far as a push is the simulation

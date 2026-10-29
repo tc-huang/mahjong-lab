@@ -24,7 +24,7 @@
 # (84), N_ACTION_STEPS (10), SERVE_ARGS (e.g. --action-ema 0.5), MAX_HOURS (3),
 # STATE (evaltray, outputs/vast/STATE.json), HOST (cloud/vast/eval_tray.py, the
 # script the host runs; cloud/vast/dagger_tray.py collects DAgger episodes
-# instead, SERVE_ARGS then going to mahjong_lab.tools.dagger), EARLY_STOP
+# instead, SERVE_ARGS then going to mahjong_lab.scripts.dagger), EARLY_STOP
 # ("MIN MOST": stop once at least MIN episodes ended with at most MOST
 # successes), KEEP=1 (keep the instance at the end, its watchdog stopping
 # rather than destroying it, and bring home only the logs, not lerobot/ or
@@ -138,7 +138,7 @@ EOF
       read -r least most <<<"$EARLY_STOP"
       if [ "$ended" -ge "$least" ] && [ "$wins" -le "$most" ]; then
         say "at most $most successes after $ended episodes: stopping the evaluation"
-        rsh 'pkill -f mahjong_lab.tools.serve'
+        rsh 'pkill -f mahjong_lab.scripts.serve'
         EARLY_STOP=""
         stopped_early="$ended episodes, $wins successes"
       fi

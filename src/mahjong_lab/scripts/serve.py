@@ -4,10 +4,10 @@ policy.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.tools.serve --num-tiles 7 --num-envs 42 \\
+    python -m mahjong_lab.scripts.serve --num-tiles 7 --num-envs 42 \\
         --lerobot-eval <pretrained_model> --n-episodes 126 \\
         --physics isaacsim_physx --device cuda:0
-    python -m mahjong_lab.tools.serve --task tray --faces red --num-envs 25 \\
+    python -m mahjong_lab.scripts.serve --task tray --faces red --num-envs 25 \\
         --lerobot-eval <pretrained_model> --n-episodes 100
 
 lerobot-eval runs in the repository's uv environment, as LeRobot does not
@@ -62,7 +62,7 @@ renders --physics newton_mjwarp only, on a Mac, from mirabilis'
 environment, which has Isaac Lab and runs it natively, once websockets is
 installed into it:
 
-    PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.tools.serve \\
+    PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve \\
         --task tray --faces twos --num-envs 2 --physics newton_mjwarp \\
         --device cpu --renderer mirabilis
 
@@ -134,9 +134,9 @@ from mahjong_lab.runtime import (
     session,
     task_cfg,
 )
+from mahjong_lab.scripts.variation_args import add_variation_args, variation
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.tray.variation import STILL
-from mahjong_lab.tools.variation import add_variation_args, variation
 from mahjong_lab.viser_view import CAMERAS, ServeView, viser_server
 
 if TYPE_CHECKING:

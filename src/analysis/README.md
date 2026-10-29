@@ -31,17 +31,17 @@ its numbers and how to run it; `--help` lists its options.
 
 Stand and Rack have no evaluation analysis here yet; `instruction_probe`,
 `grasp_probe` and `face_probe` take their datasets as they do the others'.
-`mahjong_lab.tools.eval_routes` splits a StandRack evaluation's outcomes
+`mahjong_lab.scripts.eval_routes` splits a StandRack evaluation's outcomes
 by route; it needs Newton, so it lives in the package.
 
 ## Where the inputs come from
 
-| Input            | From                                                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `episodes.jsonl` | `mahjong_lab.tools.serve`, in `outputs/eval/<run>/`; see [Evaluation in simulation](../../README.md#evaluation-in-simulation) |
-| checkpoints      | lerobot-train's `outputs/lerobot/<run>/checkpoints/<step>/pretrained_model`, or a Hub repo where the script takes one         |
-| datasets         | a directory under `dataset/`, or a Hub repo where the script takes one                                                        |
-| `front_cam.npz`  | [`mahjong_lab.tools.capture_faces`](../mahjong_lab/tools/capture_faces.py), which runs in Isaac Lab's environment             |
+| Input            | From                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `episodes.jsonl` | `mahjong_lab.scripts.serve`, in `outputs/eval/<run>/`; see [Evaluation in simulation](../../README.md#evaluation-in-simulation) |
+| checkpoints      | lerobot-train's `outputs/lerobot/<run>/checkpoints/<step>/pretrained_model`, or a Hub repo where the script takes one           |
+| datasets         | a directory under `dataset/`, or a Hub repo where the script takes one                                                          |
+| `front_cam.npz`  | [`mahjong_lab.scripts.capture_faces`](../mahjong_lab/scripts/capture_faces.py), which runs in Isaac Lab's environment           |
 
 ## Tests
 

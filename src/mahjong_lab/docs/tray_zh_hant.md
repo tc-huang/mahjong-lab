@@ -42,7 +42,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ## 夾取搆得到的範圍
 
-`tools/check_grasp.py` 量，寫進 `grasp.json`。
+`scripts/check_grasp.py` 量，寫進 `grasp.json`。
 
 - 格點只取牌中心可能在的位置（離墊子每條邊至少半個牌寬），每 15° 一個 yaw；兩爪可以反過來夾，所以半圈就夠。
 - 每個點、每個 yaw 找最少的傾斜：0° 到 30°，每 3° 一級（`grasp.TILTS`），腕部相機朝上，不行再反過來。夾取姿勢解得出、通過 `grasp.Clear`，再沿手指方向每 1 mm 往後退到 4 cm，整條都成立才算。
@@ -70,7 +70,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 | 選姿勢   | 夾取從傾斜 0° 起每 3° 一級往上試，放牌只用 0°；每一級先試腕部相機朝上（手指朝下時朝外，v0：朝內時在托盤上方撞到肩部外殼），再試反過來。只取通過 `grasp.Clear`、而且整條直線路徑也成立並通過的解，再選關節空間最近的。128 個起點解出的姿勢大多是幾種構形的重複，所以每種構形（關節差 0.01 rad 內）只試一條路徑：全部都試時，一級傾斜不行就要逐點解 5,000 次以上，一個斜夾回合要規劃 24 到 41 s，改後 0.5 到 1.2 s，選到的傾斜相同。探測時只取第一個解，曾選到 `wrist_roll` -145° 的解，路徑走一步就超出限制 |
 | 姿態 IK  | `ArmKinematics.solve_pose`、`solve_tilted`：Newton IK 加姿態目標、解析 Jacobian；姿態容差是讓離夾爪原點 0.1 m 的尖點移動 0.1 mm 的角度                                                                                                                                                                                                                                                                                                                                                                     |
 | 亂數     | 夾取與放牌依序用同一條 policy 亂數流（和 Reach 相同的 spawn key），同一個 seed 可以重現                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 驗收工具 | `tools/run_tray.py`：回合怎麼結束、抬升高度、牌在手中的位置、各傾斜角的夾取數、失敗回合當時在哪一段與被推動的牌；Newton 上加 `--pick-only` 只判定夾起，`--target-radius` 把目標放到更遠                                                                                                                                                                                                                                                                                                                    |
+| 驗收工具 | `scripts/run_tray.py`：回合怎麼結束、抬升高度、牌在手中的位置、各傾斜角的夾取數、失敗回合當時在哪一段與被推動的牌；Newton 上加 `--pick-only` 只判定夾起，`--target-radius` 把目標放到更遠                                                                                                                                                                                                                                                                                                                  |
 
 ## 托盤的懸停擾動
 
@@ -120,7 +120,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 ## 托盤的 DAgger（模擬）
 
-`python -m mahjong_lab.tools.dagger`：像 `serve.py` 一樣把托盤 task 交給 lerobot-eval 跑學習的 policy，遇到下面四種情況時改由 scripted policy 接手做完；回合成功的話，只錄接手之後的段落（HG-DAgger 的做法：只收專家介入的部分，不替 learner 走過的每一步都標專家動作，那樣每一步都要重新規劃）。依據是 [pi0.5 續練到 30K](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md) 的失敗分析：碰牌幾乎都是夾錯牌，夾起後的逾時大多是牌斜卡在槽緣；scripted 示範從來沒示範過「走錯了怎麼改」。
+`python -m mahjong_lab.scripts.dagger`：像 `serve.py` 一樣把托盤 task 交給 lerobot-eval 跑學習的 policy，遇到下面四種情況時改由 scripted policy 接手做完；回合成功的話，只錄接手之後的段落（HG-DAgger 的做法：只收專家介入的部分，不替 learner 走過的每一步都標專家動作，那樣每一步都要重新規劃）。依據是 [pi0.5 續練到 30K](../../../experiments/mahjong/v1_pi05_tray07_twos_detour_30k_zh_hant.md) 的失敗分析：碰牌幾乎都是夾錯牌，夾起後的逾時大多是牌斜卡在槽緣；scripted 示範從來沒示範過「走錯了怎麼改」。
 
 | 規則（`scripted/intervention.py`） | 條件                                                                                                                                 | 依據                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -139,7 +139,7 @@ v0 的 `tray_rect_5x3mm`（凹槽 39 × 28 mm，長軸朝燈箱後牆），固�
 
 `--vary`（`record.py`、`run_tray.py`、`dagger.py`）每次夾取抽三個值：夾爪張開時牌離固定夾爪多遠（5 到 10 mm，`scripted/grasp.py` 的 `TILE_OFF_FIXED_JAW_RANGE`）、從牌上方多高開始下降（25 到 55 mm，`PICK_HOVER_RANGE`）、下降多快（0.035 到 0.07 m/s，`APPROACH_SPEED_RANGE`）；移動之間不停下，下一段在上一段結束前就開始（`Moves.blend`），合爪後立刻抬起。實機上，用移動之間會停下的示範訓練的 pi0.5，會在示範停下的地方懸停不動（[DAgger 模型的實機測試](../../../experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md#示範資料的問題)）。`--vary` 和 `--perturb` 只能二選一，因為推開會停在懸停點。
 
-- **場景移動**（`tasks/tray/variation.py`，由 `tools/variation.py` 的旗標設定，`record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用）：`--arm-shift-mm`、`--arm-turn-deg` 每回合移動手臂底座，`--cam-shift-mm`、`--cam-turn-deg` 移動 `front_cam`，`--tray-shift-mm`、`--tray-turn-deg` 移動托盤。scripted policy 依每個環境底座與托盤實際的位置規劃（`TrayPolicy.set_frame`、`set_tray`），錄製檔把每回合抽到的值記在 `plan/` 底下。
+- **場景移動**（`tasks/tray/variation.py`，由 `scripts/variation_args.py` 的旗標設定，`record.py`、`run_tray.py`、`dagger.py`、`serve.py` 共用）：`--arm-shift-mm`、`--arm-turn-deg` 每回合移動手臂底座，`--cam-shift-mm`、`--cam-turn-deg` 移動 `front_cam`，`--tray-shift-mm`、`--tray-turn-deg` 移動托盤。scripted policy 依每個環境底座與托盤實際的位置規劃（`TrayPolicy.set_frame`、`set_tray`），錄製檔把每回合抽到的值記在 `plan/` 底下。
 - **`--start-still`**（`record.py`）：第一個動作前讓手臂靜止 `--skip-frames` 步，資料集的第一幀就是手臂在起始姿勢、RTX 反鋸齒裡上一回合的牌已經消失的畫面。
 - **資料集**：[`tc-huang/mahjong_v1_tray07_twos_vary`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary) 的底座移動最多 5 mm、3°，PhysX 驗收三次都是 128/128（[vary 資料的錄製](../../../experiments/mahjong/v1_tray07_twos_vary_record_zh_hant.md)）；[`tc-huang/mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary_nodr) 底座不動、加上 `--start-still`。用 vary_nodr 訓練的 pi0.5 成功 57/84，是只用腳本示範訓練的模型裡最好的；用 vary 時，移動的底座讓它學會推牌（[pi0.5 用 vary_nodr](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)）。
 

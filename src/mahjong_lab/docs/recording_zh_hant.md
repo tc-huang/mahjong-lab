@@ -8,7 +8,7 @@
 
 ```bash
 for n in 1 5 17; do
-  python -m mahjong_lab.tools.record --num-tiles "$n" --episodes 1000 --chunk 100 \
+  python -m mahjong_lab.scripts.record --num-tiles "$n" --episodes 1000 --chunk 100 \
     --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 done
 ```
@@ -16,7 +16,7 @@ done
 起始偏移與懸停擾動預設關閉，用 `--start-offset-deg` 和 `--perturb` 打開，例如 twos 牌面：
 
 ```bash
-python -m mahjong_lab.tools.record --num-tiles 7 --faces twos --episodes 1000 \
+python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset/mahjong_v1 \
   --physics isaacsim_physx --device cuda:0
 ```
@@ -24,7 +24,7 @@ python -m mahjong_lab.tools.record --num-tiles 7 --faces twos --episodes 1000 \
 托盤 task 用 `--task tray`，錄 Tray7TwosFaces 到 `tray07_twos`，分檔、續錄與轉換都和 Reach 相同，指令用托盤 task 的句子。MuJoCo-Warp 上放不進托盤、沒有回合成功，所以只在 PhysX 上錄。第一批資料用 5° 起始偏移，不加擾動、不加重試（擁有者決定）：Reach 裡擾動讓走向目標的片段少了一半；用它訓練 20K 的模型，休息姿勢起始時認共同牌面比舊版差（76 % 對 90 %），再訓練 10K 後差距已不顯著（[pi0.5 reach07 DART](../../../experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md#五種共同牌面的比較)）。
 
 ```bash
-python -m mahjong_lab.tools.record --task tray --episodes 1000 --start-offset-deg 5 \
+python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
   --envs 20 --root dataset/mahjong_v1 --physics isaacsim_physx --device cuda:0
 ```
 

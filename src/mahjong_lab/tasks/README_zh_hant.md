@@ -212,7 +212,7 @@ scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_
 | `sampling.py`       | 這個任務怎麼擺牌，設定 `common/sampling.py`                                                               |
 | `success.py`        | 判定，每次一個控制步，對所有環境批次計算                                                                  |
 | `tray/pose.py`      | 每個環境的托盤位置，不論有沒有移動（Isaac Lab）                                                           |
-| `tray/variation.py` | 托盤任務每回合的場景移動 `TrayVariation`；設定它的旗標在 `tools/variation.py`                             |
+| `tray/variation.py` | 托盤任務每回合的場景移動 `TrayVariation`；設定它的旗標在 `scripts/variation_args.py`                      |
 | `*_env_cfg.py`      | 任務的 Isaac Lab 設定：場景、事件、終止條件（Isaac Lab）                                                  |
 | `mdp/`              | 這個任務的 `lay_out`，以及呼叫判定的終止條件（Isaac Lab）                                                 |
 | `config/so101/`     | 這個任務的變體 `TASKS`，由 `common/registration.py` 向 gymnasium 註冊，每個一個 config class（Isaac Lab） |

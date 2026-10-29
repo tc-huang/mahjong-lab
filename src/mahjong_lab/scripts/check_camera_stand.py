@@ -4,7 +4,7 @@ scene leaves out.
 Runs in Isaac Lab's environment, which has Newton, and exits with 1 if a
 planned pose comes within --min-clearance of the stand:
 
-    python -m mahjong_lab.tools.check_camera_stand
+    python -m mahjong_lab.scripts.check_camera_stand
 
 The stand stands beyond the pad's far edge, so the targets nearest it are
 the tiles the sampler can lay farthest out: for each lateral offset across
