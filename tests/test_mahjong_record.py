@@ -107,7 +107,7 @@ def test_a_full_dataset_needs_none():
 
 def test_the_files_name_the_engines_renderer_or_mirabilis():
     assert renderer_name("isaacsim_physx", RecordOptions()) == "isaacsim_rtx"
-    assert renderer_name("ovphysx", RecordOptions()) == "newton_renderer"
+    assert renderer_name("ovphysx", RecordOptions()) == "ovrtx"
     assert (
         renderer_name("newton_mjwarp", RecordOptions(mirabilis="high"))
         == "mirabilis_high"
