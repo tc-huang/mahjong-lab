@@ -119,6 +119,8 @@ Viser 是光柵化，所以用近似補上光柵化做不到的部分：
 | StandRack 評估依路線拆分   | `python -m mahjong_lab.scripts.eval_routes outputs/eval/NAME --faces twos`，寫出 `routes.csv`                                                                                      | Isaac Lab     |
 | 模擬 DAgger                | `python -m mahjong_lab.scripts.dagger --faces twos --lerobot-eval <pretrained_model> ...`，托盤 task；參數見它的 docstring                                                         | Isaac Lab     |
 | 擷取 front_cam 畫面        | `python -m mahjong_lab.scripts.capture_faces --num-tiles 17 --out outputs/faces/front_cam.npz`，給 `src/analysis/face_probe.py` 用                                                 | Isaac Lab     |
+| 擷取同一場景給不同引擎比對 | `python -m mahjong_lab.scripts.capture_scene --task tray --faces twos --out outputs/scenes/tray_physx.npz`，每個引擎各跑一次，再用 `src/analysis/compare_renders.py` 比較          | Isaac Lab     |
+| 用別的引擎重新渲染回合     | `python -m mahjong_lab.scripts.rerender scene.npz --out rerendered.npz`，輸入是 `src/data/export_scene.py` 匯出的檔案，見[錄製](docs/recording_zh_hant.md)                         | Isaac Lab     |
 | 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                  |
 
 ### 測試
