@@ -1,0 +1,158 @@
+"""Run a training command and push each checkpoint it saves to a Hub model
+repo while it trains, so a host that stops or dies mid-run loses at most the
+checkpoint being written. Runs in the repository's uv environment.
+
+    uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo <user>/<model> \\
+        --checkpoints outputs/lerobot/<job>/checkpoints --job <job> \\
+        -- scripts/train_lerobot.sh act --steps=50000
+
+Every --every seconds, each step directory of --checkpoints that lerobot has
+finished saving (checkpoints/last links to a step only once its directory is
+complete) has its pretrained_model pushed to the branch step-<step>, once;
+a push that fails is tried again the next time. Once the command ends, what
+is left is pushed, and the last checkpoint also to main. --card goes to
+main's README.md before the command starts, which also checks that the token
+can write the repo, and --notice to the repo's NOTICE with every push.
+--no-checkpoints pushes the card alone. Without --repo, the command runs
+and nothing is pushed. Exits with the command's code, or 1 if it succeeded
+but a last push failed.
+"""
+
+import argparse
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PUSHED = ".pushed"
+"""Marks a step directory whose pretrained_model is on the Hub."""
+
+
+def ready(checkpoints: Path) -> list[Path]:
+    """The step directories lerobot has finished saving and none has pushed,
+    oldest first."""
+    last = checkpoints / "last"
+    if not last.is_symlink():
+        return []
+    newest = int(last.resolve().name)
+    steps = [p for p in checkpoints.iterdir() if p.name.isdigit()]
+    return sorted(
+        (p for p in steps if int(p.name) <= newest and not (p / PUSHED).exists()),
+        key=lambda p: int(p.name),
+    )
+
+
+class Hub:
+    """Pushes to one model repo, made private unless public says otherwise."""
+
+    def __init__(self, repo: str, private: bool, notice: Path | None, api=None):
+        if api is None:
+            from huggingface_hub import HfApi
+
+            api = HfApi()
+        self.api, self.repo, self.notice = api, repo, notice
+        api.create_repo(repo, private=private, exist_ok=True)
+
+    def push(self, src: Path, revision: str, message: str) -> None:
+        """src, a directory or a card, to revision, with the notice."""
+        if revision != "main":
+            self.api.create_branch(self.repo, branch=revision, exist_ok=True)
+        if src.is_dir():
+            self.api.upload_folder(
+                repo_id=self.repo, folder_path=src, revision=revision,
+                commit_message=message,
+            )  # fmt: skip
+        else:
+            self.api.upload_file(
+                path_or_fileobj=src, path_in_repo="README.md", repo_id=self.repo,
+                revision=revision, commit_message=message,
+            )  # fmt: skip
+        if self.notice is not None:
+            self.api.upload_file(
+                path_or_fileobj=self.notice, path_in_repo="NOTICE", repo_id=self.repo,
+                revision=revision, commit_message="Add the notice",
+            )  # fmt: skip
+
+
+def push_ready(hub: Hub, checkpoints: Path, job: str) -> bool:
+    """Push every ready checkpoint; False if one failed, to be tried again."""
+    ok = True
+    for step in ready(checkpoints):
+        try:
+            hub.push(
+                step / "pretrained_model",
+                f"step-{step.name}",
+                f"{job} step {step.name}",
+            )
+        # Whatever the Hub or the network raised, the next round tries again.
+        except Exception as error:  # noqa: BLE001
+            print(f"[hub] step {step.name} not pushed: {error}", flush=True)
+            ok = False
+            continue
+        (step / PUSHED).touch()
+        print(
+            f"[hub] pushed step {step.name} to {hub.repo}@step-{step.name}", flush=True
+        )
+    return ok
+
+
+def run(args: argparse.Namespace, hub: Hub | None) -> int:
+    """Run the command, pushing as it saves; its exit code, or 1 if it
+    succeeded and a last push failed."""
+    if hub is not None and args.card is not None:
+        hub.push(args.card, "main", f"Card for {args.job}")
+    pushing = hub if args.push_checkpoints else None
+    trainer = subprocess.Popen(args.command)
+    try:
+        while trainer.poll() is None:
+            if pushing is not None:
+                push_ready(pushing, args.checkpoints, args.job)
+            time.sleep(args.every)
+    finally:
+        if trainer.poll() is None:
+            trainer.terminate()
+            trainer.wait()
+    code = trainer.returncode
+    if pushing is None:
+        return code
+    ok = push_ready(pushing, args.checkpoints, args.job)
+    last = args.checkpoints / "last"
+    if last.is_symlink():
+        step = last.resolve()
+        try:
+            pushing.push(
+                step / "pretrained_model", "main", f"{args.job} step {step.name}"
+            )
+        # Whatever the Hub or the network raised, the exit code reports it.
+        except Exception as error:  # noqa: BLE001
+            print(f"[hub] main not pushed: {error}", flush=True)
+            ok = False
+    return code if code or ok else 1
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--repo", default="", help="empty: push nothing")
+    parser.add_argument("--checkpoints", type=Path, required=True)
+    parser.add_argument("--job", required=True)
+    parser.add_argument("--card", type=Path, default=None)
+    parser.add_argument("--notice", type=Path, default=None)
+    parser.add_argument("--public", action="store_true", help="make a new repo public")
+    parser.add_argument(
+        "--no-checkpoints", dest="push_checkpoints", action="store_false"
+    )
+    parser.add_argument("--every", type=float, default=120.0, help="seconds")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if args.command[:1] == ["--"]:
+        args.command = args.command[1:]
+    if not args.command:
+        parser.error("give the training command after --")
+    hub = Hub(args.repo, not args.public, args.notice) if args.repo else None
+    sys.exit(run(args, hub))
+
+
+if __name__ == "__main__":
+    main()

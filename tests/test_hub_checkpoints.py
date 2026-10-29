@@ -1,0 +1,126 @@
+import argparse
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+# A script run from cloud/jobs/, not a package module: load it from its path.
+_SPEC = importlib.util.spec_from_file_location(
+    "hub_checkpoints", Path(__file__).parents[1] / "cloud/jobs/hub_checkpoints.py"
+)
+assert _SPEC is not None and _SPEC.loader is not None
+hub_checkpoints = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(hub_checkpoints)
+
+TRAINER = """
+import os, sys, time
+from pathlib import Path
+ckpts, code = Path(sys.argv[1]), int(sys.argv[2])
+for step in ("000100", "000200"):
+    (ckpts / step / "pretrained_model").mkdir(parents=True)
+    (ckpts / step / "pretrained_model" / "config.json").write_text("{}")
+    (ckpts / "last").unlink(missing_ok=True)
+    os.symlink(step, ckpts / "last")
+    time.sleep(0.3)
+sys.exit(code)
+"""
+"""Saves two checkpoints as lerobot does, linking last to each once saved,
+then exits with its second argument."""
+
+
+class FakeApi:
+    def __init__(self, failures: int = 0):
+        self.calls: list[tuple[str, str]] = []
+        self.failures = failures
+
+    def create_repo(self, repo, private, exist_ok):
+        self.private = private
+
+    def create_branch(self, repo, branch, exist_ok):
+        pass
+
+    def upload_folder(self, repo_id, folder_path, revision, commit_message):
+        if self.failures:
+            self.failures -= 1
+            raise ConnectionError("the Hub went away")
+        self.calls.append(("folder", revision))
+
+    def upload_file(
+        self, path_or_fileobj, path_in_repo, repo_id, revision, commit_message
+    ):
+        self.calls.append((path_in_repo, revision))
+
+
+def train(tmp_path, api, code=0, card=None, notice=None, push=True):
+    ckpts = tmp_path / "checkpoints"
+    ckpts.mkdir()
+    args = argparse.Namespace(
+        checkpoints=ckpts, job="job", card=card, push_checkpoints=push, every=0.05,
+        command=[sys.executable, "-c", TRAINER, str(ckpts), str(code)],
+    )  # fmt: skip
+    hub = hub_checkpoints.Hub("user/model", private=True, notice=notice, api=api)
+    return hub_checkpoints.run(args, hub), ckpts
+
+
+def test_pushes_each_checkpoint_once_as_it_trains_and_the_last_to_main(tmp_path):
+    api = FakeApi()
+    code, ckpts = train(tmp_path, api)
+
+    assert code == 0
+    folders = [rev for kind, rev in api.calls if kind == "folder"]
+    assert folders == ["step-000100", "step-000200", "main"]
+    assert (ckpts / "000100" / hub_checkpoints.PUSHED).exists()
+
+
+def test_the_card_goes_first_and_the_notice_with_every_push(tmp_path):
+    card, notice = tmp_path / "README.md", tmp_path / "NOTICE"
+    card.write_text("card")
+    notice.write_text("terms")
+    api = FakeApi()
+    train(tmp_path, api, card=card, notice=notice)
+
+    assert api.calls[:2] == [("README.md", "main"), ("NOTICE", "main")]
+    assert api.calls.count(("NOTICE", "step-000100")) == 1
+
+
+def test_a_failed_push_is_tried_again(tmp_path):
+    api = FakeApi(failures=1)
+    code, _ = train(tmp_path, api)
+
+    assert code == 0
+    folders = [rev for kind, rev in api.calls if kind == "folder"]
+    assert folders == ["step-000100", "step-000200", "main"]
+
+
+def test_a_failed_training_keeps_its_code_and_what_it_saved(tmp_path):
+    api = FakeApi()
+    code, _ = train(tmp_path, api, code=3)
+
+    assert code == 3
+    assert ("folder", "step-000200") in api.calls
+
+
+def test_without_checkpoints_only_the_card_is_pushed(tmp_path):
+    card = tmp_path / "README.md"
+    card.write_text("card")
+    api = FakeApi()
+    code, _ = train(tmp_path, api, card=card, push=False)
+
+    assert code == 0
+    assert api.calls == [("README.md", "main")]
+
+
+def test_a_step_not_yet_linked_by_last_is_still_being_saved(tmp_path):
+    for step in ("000100", "000200"):
+        (tmp_path / step).mkdir()
+    os.symlink("000100", tmp_path / "last")
+
+    assert [p.name for p in hub_checkpoints.ready(tmp_path)] == ["000100"]
+
+
+def test_without_a_repo_the_command_runs_and_nothing_is_pushed(tmp_path):
+    args = argparse.Namespace(
+        checkpoints=tmp_path, job="job", card=None, push_checkpoints=True, every=0.05,
+        command=[sys.executable, "-c", "raise SystemExit(5)"],
+    )  # fmt: skip
+    assert hub_checkpoints.run(args, None) == 5
