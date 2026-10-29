@@ -14,6 +14,10 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# nvcr.io/nvidia/isaac-lab:3.0.0 sets these for its own /opt/isaaclab-venv
+# on system Python: they would sync Isaac Lab and the repository into that
+# venv, and --managed-python refuses them.
+unset UV_PYTHON UV_PYTHON_PREFERENCE UV_PROJECT_ENVIRONMENT
 if [ "${ACCEPT_EULA:-}" != Y ]; then
   echo "Set ACCEPT_EULA=Y to accept the Isaac Sim license." >&2
   exit 1
