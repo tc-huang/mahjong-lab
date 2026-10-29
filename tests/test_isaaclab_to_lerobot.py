@@ -2,6 +2,7 @@ import json
 
 import h5py
 import numpy as np
+import pytest
 from lerobot.datasets import LeRobotDataset
 
 from data.isaaclab_to_lerobot import convert, frames
@@ -20,7 +21,13 @@ INSTRUCTIONS = ["Reach the first tile.", "Reach the second tile."]
 
 
 def write_file(
-    path, successes, intended_offset=None, targets=None, sim_args=None, active=True
+    path,
+    successes,
+    intended_offset=None,
+    targets=None,
+    sim_args=None,
+    active=True,
+    scene=False,
 ):
     """An HDF5 file laid out as Isaac Lab's recorders write it, at 60 Hz
     control for a 30 fps dataset, its policies acting for the first 7 steps.
@@ -28,7 +35,9 @@ def write_file(
     taken minus that offset. With targets, one per episode, it is a reach
     file: each episode has its target, an index into INSTRUCTIONS, and the
     file no task of its own. sim_args replaces the control rate; without
-    active, the episodes have no policy_active."""
+    active, the episodes have no policy_active. With scene, the file records
+    the arm's base and three tiles as mahjong_lab.recorder does, tiles 2 and
+    0 laid out: after step t, x is t + 1 for each, 0 at the start."""
     with h5py.File(path, "w") as file:
         data = file.create_group("data")
         env_args = {
@@ -40,6 +49,8 @@ def write_file(
             "joint_range": [[-1.0, 1.0]] * 5 + [GRIPPER_RANGE],
             "cameras": ["side_cam"],
         }
+        if scene:
+            env_args["tile_faces"] = [10, 11, 12]
         if targets is not None:
             env_args |= {"task": None, "instructions": INSTRUCTIONS}
         data.attrs["env_args"] = json.dumps(env_args)
@@ -57,6 +68,17 @@ def write_file(
             demo["obs/side_cam"] = np.zeros((STEPS, 64, 64, 3), np.uint8)
             if active:
                 demo["policy_active"] = (np.arange(STEPS) < 7).reshape(-1, 1)
+            if scene:
+                after = np.zeros((STEPS, 7), np.float32)
+                after[:, 0] = np.arange(1, STEPS + 1)
+                arm = "articulation/robot/root_pose"
+                demo[f"initial_state/{arm}"] = np.zeros((1, 7), np.float32)
+                demo[f"states/{arm}"] = after
+                demo["initial_tile_pose"] = np.zeros((1, 3, 7), np.float32)
+                demo["tile_pose"] = np.repeat(after[:, None], 3, axis=1)
+                demo["laid_tiles"] = np.array([[2, 0]], np.int64)
+                demo["episode"] = np.array([[3, e, 0]], np.int64)
+                demo["plan/hover"] = np.array([[0.5]], np.float32)
 
 
 def test_takes_every_other_step_while_the_policy_acts(tmp_path):
@@ -181,3 +203,56 @@ def test_frames_reads_the_chosen_steps_across_chunks(tmp_path):
         chosen = [int(frame[0, 0, 0]) for frame in frames(images, steps)]
 
     assert chosen == [0, 2, 23, 24, 25, 99]
+
+
+def test_each_frame_has_the_scene_it_shows(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    one_step_a_frame = {"dt": 1 / 210, "decimation": 7, "num_envs": 1}
+    write_file(path, [True], sim_args=one_step_a_frame, active=False, scene=True)
+
+    convert([path], "local/test", tmp_path / "dataset", skip_frames=2)
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    first, last = dataset[0], dataset[len(dataset) - 1]
+    # A step's frame is taken before its action: after the step before it.
+    assert first["scene.tile_pose"].shape == (2, 7)
+    assert first["scene.tile_pose"][:, 0].tolist() == [2, 2]
+    assert last["scene.tile_pose"][:, 0].tolist() == [STEPS - 1] * 2
+    assert last["scene.root_pose"][0] == STEPS - 1
+    assert first["scene.tile_face"].tolist() == [12, 10]
+    assert first["scene.episode"].tolist() == [3, 0, 0]
+    assert float(first["scene.plan.hover"]) == 0.5
+    np.testing.assert_allclose(first["scene.joint_pos"][0], 2)
+
+
+def test_a_file_without_tile_poses_gives_no_scene(tmp_path):
+    path = tmp_path / "episodes.hdf5"
+    write_file(path, [True])
+
+    convert([path], "local/test", tmp_path / "dataset")
+
+    features = LeRobotDataset("local/test", root=tmp_path / "dataset").meta.features
+    assert not [key for key in features if key.startswith("scene.")]
+
+
+def test_a_dataset_begun_without_a_scene_is_appended_to_without_one(tmp_path):
+    plain, with_scene = tmp_path / "plain.hdf5", tmp_path / "scene.hdf5"
+    write_file(plain, [True])
+    write_file(with_scene, [True], scene=True)
+
+    convert([plain], "local/test", tmp_path / "dataset")
+    convert([with_scene], "local/test", tmp_path / "dataset")
+
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    assert dataset.meta.total_episodes == 2
+    assert "scene.tile_pose" not in dataset.meta.features
+
+
+def test_a_dataset_with_a_scene_takes_no_file_without_one(tmp_path):
+    plain, with_scene = tmp_path / "plain.hdf5", tmp_path / "scene.hdf5"
+    write_file(with_scene, [True], scene=True)
+    write_file(plain, [True])
+
+    convert([with_scene], "local/test", tmp_path / "dataset")
+    with pytest.raises(ValueError, match="no tile poses"):
+        convert([plain], "local/test", tmp_path / "dataset")

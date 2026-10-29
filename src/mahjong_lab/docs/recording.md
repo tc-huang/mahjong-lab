@@ -159,6 +159,7 @@ What each episode holds in the HDF5 (`recorder.py`):
 | `intended_actions`                 | step                | the demonstration's original targets, which are the training labels; the same as `actions` without perturbations                                         |
 | `states`, `initial_state`          | step, episode       | Isaac Lab's scene state: the arm, and the tray where it moves; not the tiles                                                                             |
 | `tile_pose`, `initial_tile_pose`   | step, episode       | every tile's position from the environment's origin and quaternion, (tiles, 7), which `states` lacks                                                     |
+| `laid_tiles`                       | episode             | the tiles on the pad, by index in the collection, the target first                                                                                       |
 | `target`                           | episode             | the target face's index in `faces()`, which also indexes `env_args["instructions"]`                                                                      |
 | `episode`                          | episode             | `(seed, env, episode)`, the layout's random stream                                                                                                       |
 | `plan/...`                         | episode             | what the policy drew: Reach's two heights, the tray task's grasp tilt, detour, grasp, hover, speed and scene moves; `recorder.py`'s docstring lists them |
@@ -166,10 +167,20 @@ What each episode holds in the HDF5 (`recorder.py`):
 
 The file's `env_args` record `sim_args`, `fps`, `joint_names`, `joint_range`
 (for converting the gripper to LeRobot's 0 to 100), `cameras`,
+`tile_faces` (each tile's face, in the collection's order),
 `instructions`, `num_tiles`, `seed`, `physics`, `start_offset_deg` and
 `perturb`; the tray task's also record its target radius, `detour`, `vary`,
 the scene moves' ranges and `start_still_steps` (`record.py`'s
 `tray_file_args`).
+
+From a file with `tile_pose`, `src/data/isaaclab_to_lerobot.py` also gives
+each dataset frame the scene it shows, as `scene.*` features that LeRobot's
+policies do not take as input (they read only `observation.*` and
+`action`): the joints in radians, the arm's base, the laid-out tiles' poses
+and faces, the tray's pose where it moves, the episode's (seed, env,
+episode) and its `plan/` draws. A frame is taken before its step's action,
+so its scene is the state after the step before. Quaternions are in the
+order Isaac Lab gives them, x, y, z, w in `v3.0.0`.
 
 `record.py` prints how long building the env took, once, and for each
 chunk where the time went: planning, stepping (simulation, rendering,

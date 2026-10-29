@@ -68,12 +68,15 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | `intended_actions`                 | 每步         | 示範原本的目標，也就是訓練的標籤；沒有擾動時和 `actions` 相同                                                                        |
 | `states`、`initial_state`          | 每步、每回合 | Isaac Lab 的場景狀態：手臂，以及會移動時的托盤；不含牌                                                                               |
 | `tile_pose`、`initial_tile_pose`   | 每步、每回合 | 每張牌相對 env 原點的位置與四元數，(牌數, 7)，`states` 沒有的部分                                                                    |
+| `laid_tiles`                       | 每回合       | 擺在墊子上的牌在 collection 的索引，目標牌在前                                                                                       |
 | `target`                           | 每回合       | 目標牌面在 `faces()` 的編號，也是 `env_args["instructions"]` 的索引                                                                  |
 | `episode`                          | 每回合       | `(seed, env, 回合)`，擺牌亂數流的編號                                                                                                |
 | `plan/...`                         | 每回合       | policy 抽到的值：Reach 的兩個高度，托盤 task 的夾取傾斜、detour、夾取點、懸停、速度與場景移動；完整清單見 `recorder.py` 的 docstring |
 | attr `success`                     | 每回合       | 取自 task 的 `success` termination                                                                                                   |
 
-檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`instructions`、`num_tiles`、`seed`、`physics`，以及 `start_offset_deg`、`perturb`；托盤 task 另記目標範圍、`detour`、`vary`、場景移動的範圍與 `start_still_steps`（`record.py` 的 `tray_file_args`）。
+檔案的 `env_args` 記 `sim_args`、`fps`、`joint_names`、`joint_range`（夾爪換算成 LeRobot 0 到 100 用）、`cameras`、`tile_faces`（每張牌的牌面，照 collection 的順序）、`instructions`、`num_tiles`、`seed`、`physics`，以及 `start_offset_deg`、`perturb`；托盤 task 另記目標範圍、`detour`、`vary`、場景移動的範圍與 `start_still_steps`（`record.py` 的 `tray_file_args`）。
+
+檔案有 `tile_pose` 時，`src/data/isaaclab_to_lerobot.py` 也會讓資料集的每一幀記下它拍到的場景，放在 `scene.*` 欄位；LeRobot 的 policy 只讀 `observation.*` 和 `action`，不會把它當成輸入。內容有弧度的關節角度、手臂底座、擺出的牌的位姿與牌面、會移動時的托盤位姿、回合的 (seed, env, 回合)，以及 `plan/` 抽到的值。每一幀在該步的動作之前拍下，所以它的場景是前一步之後的狀態。四元數照 Isaac Lab 給的順序，`v3.0.0` 是 x、y、z、w。
 
 `record.py` 先印一次建 env 的時間，再為每個 chunk 印出耗時分配：規劃、step（模擬、渲染、匯出）、等上一個轉換。2026-10-07 在 RunPod 的 A40 上（PhysX、RTX），每個 chunk 20 回合，當時每個 chunk 各自建 env：
 

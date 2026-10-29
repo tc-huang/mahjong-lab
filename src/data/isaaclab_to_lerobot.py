@@ -14,6 +14,17 @@ about 10 frames, which neither rerendering on reset nor non-temporal
 antialiasing (FXAA, noisy every frame) removed. Run it in
 the repository's uv environment, as LeRobot does not install into Isaac
 Lab's. The dataset is only written to disk; nothing is pushed to the Hub.
+
+Files that record the tiles' poses (mahjong_lab.recorder's tile_pose, from
+2026-10-29) also give each frame the scene it shows, for analysis and
+rendering it again, as scene.* features, which LeRobot's policies do not
+take as input: scene.joint_pos, the joints in radians in SO101_JOINTS'
+order; scene.root_pose, the arm's base from the environment's origin;
+scene.tile_pose (tiles, 7), each laid-out tile's position from the origin
+and its quaternion, the target first, and scene.tile_face its face, an
+index into faces(); scene.tray_pose where the tray moves; scene.episode,
+the episode's (seed, environment, episode); and scene.plan.<name>, what its
+policy drew. A dataset begun without them is appended to without them.
 """
 
 import argparse
@@ -66,7 +77,61 @@ def frames(images: h5py.Dataset, steps: np.ndarray):
             yield from images[start : start + block][chosen - start]
 
 
-def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
+def aligned(initial: np.ndarray, after: np.ndarray, steps: np.ndarray) -> np.ndarray:
+    """What held at each of steps' frames: a step's frame is taken before its
+    action, so after the step before it, or at the start for the first."""
+    return np.concatenate([initial[:1], after[:-1]])[steps]
+
+
+def scene_of(demo: h5py.Group, meta: dict, steps: np.ndarray) -> dict | None:
+    """The scene.* features of steps' frames, or None for a file that records
+    no tile poses."""
+    if "tile_pose" not in demo:
+        return None
+    laid = demo["laid_tiles"][0]
+    n = len(steps)
+    arm = "articulation/robot/root_pose"
+    out = {
+        "scene.joint_pos": demo["obs/joint_pos"][:][steps],
+        "scene.root_pose": aligned(
+            demo[f"initial_state/{arm}"][:], demo[f"states/{arm}"][:], steps
+        ),
+        "scene.tile_pose": aligned(
+            demo["initial_tile_pose"][:], demo["tile_pose"][:], steps
+        )[:, laid],
+        "scene.tile_face": np.broadcast_to(
+            np.asarray(meta["tile_faces"])[laid], (n, len(laid))
+        ),
+        "scene.episode": np.broadcast_to(demo["episode"][0], (n, 3)),
+    }
+    tray = "rigid_object/tray/root_pose"
+    if f"states/{tray}" in demo:
+        out["scene.tray_pose"] = aligned(
+            demo[f"initial_state/{tray}"][:], demo[f"states/{tray}"][:], steps
+        )
+    for name, value in demo["plan"].items() if "plan" in demo else ():
+        out[f"scene.plan.{name}"] = np.broadcast_to(value[0], (n, *value.shape[1:]))
+    return {
+        key: np.asarray(v, dtype=np.int64 if v.dtype.kind in "iu" else np.float32)
+        for key, v in out.items()
+    }
+
+
+def scene_features(scene: dict) -> dict:
+    """The dataset features of scene_of's arrays."""
+    return {
+        key: {
+            "dtype": str(value.dtype),
+            "shape": value.shape[1:],
+            "names": ["seed", "env", "episode"] if key == "scene.episode" else None,
+        }
+        for key, value in scene.items()
+    }
+
+
+def open_dataset(
+    repo_id: str, root: Path, meta: dict, obs: h5py.Group, scene: dict | None = None
+):
     """The dataset at root to append to, or a new one for episodes like the
     file's whose env_args are `meta`. Its PNG frames are written by threads,
     as lerobot-record does. Not streamed to the encoders, though 2.4 times
@@ -82,7 +147,8 @@ def open_dataset(repo_id: str, root: Path, meta: dict, obs: h5py.Group):
         fps=meta["fps"],
         features=lerobot_features(
             meta["joint_names"], {c: obs[c].shape[1:] for c in cameras}
-        ),
+        )
+        | (scene_features(scene) if scene else {}),
         root=root,
         robot_type=ROBOT_TYPE,
         image_writer_threads=8,
@@ -114,7 +180,12 @@ def convert(
                 stride = max(1, round(1 / (meta["fps"] * step_dt)))
                 gripper_range = np.array(meta["joint_range"])[5]
                 if dataset is None:
-                    dataset = open_dataset(repo_id, root, meta, data[names[0]]["obs"])
+                    first = data[names[0]]
+                    scene = scene_of(
+                        first, meta, frame_steps(first, stride, skip_frames)
+                    )
+                    dataset = open_dataset(repo_id, root, meta, first["obs"], scene)
+                    with_scene = "scene.tile_pose" in dataset.meta.features
                 for name in names:
                     if max_episodes and dataset.meta.total_episodes >= max_episodes:
                         return saved
@@ -129,6 +200,9 @@ def convert(
                     action = to_lerobot_units(labels(demo)[:][steps], gripper_range)
                     images = {c: frames(demo["obs"][c], steps) for c in meta["cameras"]}
                     task = task_of(demo, meta)
+                    scene = scene_of(demo, meta, steps) if with_scene else None
+                    if with_scene and scene is None:
+                        raise ValueError(f"{path}:{name} records no tile poses")
                     for i in range(len(steps)):
                         dataset.add_frame(
                             {
@@ -139,6 +213,7 @@ def convert(
                                     for c, camera in images.items()
                                 },
                                 "task": task,
+                                **{k: v[i] for k, v in (scene or {}).items()},
                             }
                         )
                     dataset.save_episode()

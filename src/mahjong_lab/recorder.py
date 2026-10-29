@@ -11,7 +11,8 @@ scene's after the step; and tile_pose (tiles, 7), every tile's position
 from the environment's origin and its quaternion after the step, which
 states leaves out: Isaac Lab's InteractiveScene.get_state skips rigid
 object collections. Once per episode: initial_state and
-initial_tile_pose; target (1,), the target's
+initial_tile_pose; laid_tiles (tiles,), the tiles on the pad by index in
+the collection, the target first; target (1,), the target's
 face as an index into env_args' instructions; episode (3,), its (seed,
 environment, episode) as the layout's random stream numbers them; and
 plan/waypoint_height and plan/hover_height [m], as the reach policy drew
@@ -51,7 +52,7 @@ from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManage
 from isaaclab.utils import configclass
 
 from mahjong_lab.assets import SO101_JOINTS
-from mahjong_lab.faces import faces
+from mahjong_lab.faces import faces, index
 from mahjong_lab.tasks.common.mdp.events import episode_term
 from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
@@ -102,6 +103,14 @@ class TilePosesRecorder(RecorderTerm):
         return (None, None) if poses is None else ("tile_pose", poses)
 
 
+class LaidTilesRecorder(RecorderTerm):
+    """The tiles laid out on the pad, by index in the collection, the
+    target first, as lay_out's on_pad holds them."""
+
+    def record_post_reset(self, env_ids: Sequence[int]):
+        return "laid_tiles", episode_term(self._env).on_pad[env_ids]
+
+
 class TargetRecorder(RecorderTerm):
     def record_post_reset(self, env_ids: Sequence[int]):
         return "target", episode_term(self._env).target_face[env_ids, None]
@@ -122,6 +131,7 @@ class RecorderCfg(RecorderManagerBaseCfg):
     actions = PreStepActionsRecorderCfg()
     obs = RecorderTermCfg(class_type=ObservationsRecorder)
     tiles = RecorderTermCfg(class_type=TilePosesRecorder)
+    laid_tiles = RecorderTermCfg(class_type=LaidTilesRecorder)
     target = RecorderTermCfg(class_type=TargetRecorder)
     episode = RecorderTermCfg(class_type=EpisodeRecorder)
     dataset_export_mode = DatasetExportMode.EXPORT_SUCCEEDED_FAILED_IN_SEPARATE_FILES
@@ -135,6 +145,14 @@ def recorder_cfg(path: Path) -> RecorderCfg:
     return RecorderCfg(
         dataset_export_dir_path=str(path.parent), dataset_filename=path.stem
     )
+
+
+def tile_faces(env: ManagerBasedRLEnv) -> list[int]:
+    """Each tile's face, an index into faces(), in the collection's order."""
+    tiles = env.scene.rigid_object_collections.get("tiles")
+    if tiles is None:
+        return []
+    return [index(name.rsplit("_", 1)[0]) for name in tiles.body_names]
 
 
 def file_args(
@@ -162,6 +180,7 @@ def file_args(
         "joint_names": list(SO101_JOINTS),
         "joint_range": limits.tolist(),
         "cameras": list(env.observation_manager.active_terms["images"]),
+        "tile_faces": tile_faces(env),
         "num_tiles": env.cfg.num_tiles,
         "seed": episode_term(env).seed,
         "physics": physics,

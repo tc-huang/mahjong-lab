@@ -94,6 +94,13 @@ def test_every_step_has_the_tiles_poses_the_states_lack(recorded):
     np.testing.assert_allclose(poses[-1, :, :3], start[0, :, :3], atol=1e-3)
 
 
+def test_the_episode_names_the_tiles_it_laid_the_target_first(recorded):
+    args, _, demo = recorded
+    laid = demo["laid_tiles"]
+    assert laid.shape == (1, NUM_TILES)
+    assert args["tile_faces"][int(laid[0, 0])] == int(demo["target"].ravel()[0])
+
+
 def test_the_episode_names_its_target_and_draws(recorded):
     args, _, demo = recorded
     sampler = Sampler(ReachSpec(num_tiles=NUM_TILES), read_layout(), read_reach())
