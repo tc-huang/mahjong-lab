@@ -172,7 +172,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--envs", type=int, default=4, help="envs simulated at once")
     run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
-    run.add_argument("--physics", choices=PHYSICS, default="newton_mjwarp")
+    run.add_argument(
+        "--physics",
+        choices=PHYSICS,
+        required=True,
+        help="no default: on newton_mjwarp no tray episode succeeds",
+    )
     run.add_argument("--device", default="cpu")
     run.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
     run.add_argument(

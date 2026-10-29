@@ -122,12 +122,18 @@ def record_args(monkeypatch, *flags: str):
 
 
 def test_mirabilis_and_its_quality_reach_the_options(monkeypatch):
+    newton = ("--physics", "newton_mjwarp")
     args = record_args(
-        monkeypatch, "--renderer", "mirabilis", "--mirabilis-quality", "high"
+        monkeypatch, *newton, "--renderer", "mirabilis", "--mirabilis-quality", "high"
     )
 
     assert RecordOptions.from_args(args).mirabilis == "high"
-    assert RecordOptions.from_args(record_args(monkeypatch)).mirabilis is None
+    assert RecordOptions.from_args(record_args(monkeypatch, *newton)).mirabilis is None
+
+
+def test_physics_has_no_default(monkeypatch):
+    with pytest.raises(SystemExit):
+        record_args(monkeypatch)
 
 
 def test_mirabilis_renders_newton_mjwarp_only(monkeypatch):
