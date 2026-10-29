@@ -236,7 +236,7 @@ uv run python src/data/push_to_hub.py dataset/mahjong_isaac/<名稱> tc-huang/<r
 
 **相關檔案**
 
-- `cloud/skypilot/train_act.yaml`：SkyPilot task。`DATASET` 是 `dataset/` 下的目錄，`TRAIN_ARGS` 傳額外的 `lerobot-train` 參數；資料集被 git 忽略，所以用 `file_mounts` 上傳。
+- `cloud/jobs/train_act.yaml`：SkyPilot task。`DATASET` 是 `dataset/` 下的目錄，`TRAIN_ARGS` 傳額外的 `lerobot-train` 參數；資料集被 git 忽略，所以用 `file_mounts` 上傳。
 - `scripts/train_lerobot.sh`：ACT 與 PI0 的 preset。
 
 **指令**
@@ -244,7 +244,7 @@ uv run python src/data/push_to_hub.py dataset/mahjong_isaac/<名稱> tc-huang/<r
 ```sh
 sky launch -c act-mahjong --secret WANDB_API_KEY \
   --env DATASET=mahjong_isaac/tray_round --env TRAIN_ARGS="--steps=50000" \
-  -i 30 --down cloud/skypilot/train_act.yaml
+  -i 30 --down cloud/jobs/train_act.yaml
 ```
 
 | Task      | Policy | Batch | 步數   | Epoch | 速度                          | 訓練時間 | 叢集時間 | 費用     | 最終 loss              |
@@ -281,7 +281,7 @@ sky down act-mahjong
 **1. 訓練**（約 4.6 小時、約 $10）
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/jobs/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 

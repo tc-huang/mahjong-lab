@@ -56,12 +56,12 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 
 These sync this directory as the workdir and run `uv sync` on a stock VM.
 
-| Task              | Runs                                                                                 | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
-| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
-| `train_act.yaml`  | `scripts/train_lerobot.sh act` on the Hub dataset `DATASET_REPO`                     | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
-| `train_pi0.yaml`  | `scripts/train_lerobot.sh pi0` on the Hub dataset `DATASET_REPO`                     | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
-| `train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on the Hub dataset `DATASET_REPO`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
-| `dev.yaml`        | nothing; drive it with `sky exec dev` or `ssh dev`                                   | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
+| Task                         | Runs                                                                                 | RunPod GPUs                          | Cap/hour | Idle stop | `.env`                      | Guide                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------ | -------- | --------- | --------------------------- | --------------------------------------------- |
+| `cloud/jobs/train_act.yaml`  | `scripts/train_lerobot.sh act` on the Hub dataset `DATASET_REPO`                     | RTX PRO 4500                         | $1.00    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `train_pi0.yaml`             | `scripts/train_lerobot.sh pi0` on the Hub dataset `DATASET_REPO`                     | 48 GB: RTX A6000, RTX 6000 Ada, L40S | $1.50    | 5 min     | `WANDB_API_KEY`, `HF_TOKEN` | [Train ACT or PI0](#train-lerobot-act-or-pi0) |
+| `cloud/jobs/train_pi05.yaml` | `scripts/train_lerobot.sh pi05` on the Hub dataset `DATASET_REPO`, pushed to the Hub | 96 GB: RTX PRO 6000                  | $2.50    | 10 min    | `WANDB_API_KEY`, `HF_TOKEN` | [Train pi0.5](#train-pi05)                    |
+| `dev.yaml`                   | nothing; drive it with `sky exec dev` or `ssh dev`                                   | RTX PRO 4500                         | $1.00    | 30 min    | none                        | [Dev cluster](#dev-cluster)                   |
 
 ### Train LeRobot ACT or PI0
 
@@ -107,7 +107,7 @@ recorded in
 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).
 
 ```sh
-cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml \
+cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
   --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=10000" -r cloud/skypilot/train_pi0.yaml \
   --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
@@ -142,7 +142,7 @@ pushes nothing. The run and its evaluation are recorded in
 [experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
   --env DATASET=mahjong_v1_tray07_twos \
   --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
   --env AMP=bf16 --env HUB_REPO=tc-huang/<model repo>

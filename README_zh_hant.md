@@ -75,7 +75,7 @@ policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以
 DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
 
 # 在 96 GB 的雲端 GPU 上訓練 pi0.5，每個 checkpoint 推到 Hub
-cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
   --env AMP=bf16 \

@@ -1,6 +1,6 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
 # scripts/train_lerobot.sh:
-#   cloud/skypilot/launch.sh -r cloud/skypilot/train_act.yaml \
+#   cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
 # does, and setup stops without either; a dataset only on this machine goes

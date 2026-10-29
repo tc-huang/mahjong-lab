@@ -3,7 +3,7 @@ through vast.ai's REST API, without SkyPilot.
 
 SkyPilot 0.13 cannot rent from vast.ai (README). This reads the task's
 envs, setup and run from its yaml as they are, by default
-cloud/skypilot/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
+cloud/jobs/train_pi05.yaml, and runs them on the instance in ~/sky_workdir,
 as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
 change goes along, with each submodule at the commit it pins, from its
 checkout here. The yaml's secrets come from the shell, the
@@ -75,7 +75,7 @@ import yaml
 
 API = "https://console.vast.ai/api/v0"
 REPO = Path(__file__).resolve().parents[2]
-TASK = REPO / "cloud/skypilot/train_pi05.yaml"
+TASK = REPO / "cloud/jobs/train_pi05.yaml"
 OUT = REPO / "outputs/vast"
 STATE = OUT / "instance.json"
 """Reset by --state."""

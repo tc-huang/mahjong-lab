@@ -8,7 +8,7 @@
 2. **我們兩個 tray 資料集都受影響。** 各手臂關節的 state 有 12 到 29 %、action 有 12 到 38 % 落在 [q01, q99] 之外；正確的分位數只會有 2 %。tray07_twos 上的 pi0.5 30K 就是在這組統計值下訓練的。
 3. **pi0.5 的 state token 因此失去資訊。** 正規化不截斷，切格子（`np.digitize`）把超出範圍的值放進兩端的格子：wrist_roll 在原本的範圍下，10°、30°、60° 都是同一格。action 不受截斷，pi0.5 的輸出可以超出 [-1, 1]，影響只在訓練目標的尺度。
 4. **對成功率的影響還沒證實。** 截斷是確定的；它讓 pi0.5 表現變差多少，沒有對照實驗。reach 用同樣有問題的統計值，pi0.5 仍做到 71 到 77 %，所以它不會讓模型學不起來。ACT 用 mean、std 正規化，不受影響。
-5. **修正：** 訓練時改用所有幀的分位數，和 openpi 相同。`src/data/global_quantiles.py` 在訓練機上改寫下載下來的資料集的 `meta/stats.json`，`cloud/skypilot/train_pi05.yaml` 以 `GLOBAL_QUANTILES=1` 打開，預設關閉；Hub 上的資料集不動。
+5. **修正：** 訓練時改用所有幀的分位數，和 openpi 相同。`src/data/global_quantiles.py` 在訓練機上改寫下載下來的資料集的 `meta/stats.json`，`cloud/jobs/train_pi05.yaml` 以 `GLOBAL_QUANTILES=1` 打開，預設關閉；Hub 上的資料集不動。
 
 ## pi0.5 怎麼用 q01、q99
 
@@ -96,7 +96,7 @@ Hub 上的資料集保持 LeRobot 寫出來的樣子：別的工具讀到的仍�
 
 ### 開關
 
-`cloud/skypilot/train_pi05.yaml` 的 `GLOBAL_QUANTILES`，預設 `"0"`。設成 `1` 時，setup 在下載資料集之後執行 `src/data/global_quantiles.py`，log 印出改寫前後各維度落在範圍外的比例；model card 加一句說明。
+`cloud/jobs/train_pi05.yaml` 的 `GLOBAL_QUANTILES`，預設 `"0"`。設成 `1` 時，setup 在下載資料集之後執行 `src/data/global_quantiles.py`，log 印出改寫前後各維度落在範圍外的比例；model card 加一句說明。
 
 ### 驗證
 

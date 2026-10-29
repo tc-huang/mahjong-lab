@@ -133,9 +133,9 @@ Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#r
 
 Guide: [experiments/vlabench](../experiments/vlabench/dataset.md#browsing-the-official-datasets-mahjong-episodes).
 
-| Script                | Runs on | Does                                                                                                                                                                                                               |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links and their total, downloads chosen ones' videos, and renders one as a WebP                                                               |
-| `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `cloud/skypilot/train_pi05.yaml` |
-| `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                               |
-| `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                               |
+| Script                | Runs on | Does                                                                                                                                                                                                           |
+| --------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mahjong_episodes.py` | uv      | lists the mahjong episodes of VLABench's LeRobot dataset with viewer links and their total, downloads chosen ones' videos, and renders one as a WebP                                                           |
+| `finetune_dataset.py` | uv      | builds a local LeRobot dataset of the episodes whose instruction contains `--task`, renamed for LeRobot, its frame ranges fixed and normalized with the authors' pi0.5 stats, for `cloud/jobs/train_pi05.yaml` |
+| `roll_wrap.py`        | uv      | counts, by task, the action chunks whose Euler-angle delta from the state passes pi, for `experiments/vlabench/results/roll_wrap.md`                                                                           |
+| `compare_runs.py`     | uv      | compares evaluation runs per track, and draws one episode from each run side by side                                                                                                                           |

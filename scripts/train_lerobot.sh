@@ -101,7 +101,7 @@ main() {
       # ReachRandom's 1,000 episodes, with the cosine decay over all of them.
       # The processors come from PI05_PATH too, so a copy of pi05_base whose
       # policy_preprocessor.json crops a camera trains, and later evaluates,
-      # on the crop (cloud/skypilot/train_pi05.yaml).
+      # on the crop (cloud/jobs/train_pi05.yaml).
       preset=(
         --policy.type=pi05
         --policy.pretrained_path="${PI05_PATH:-lerobot/pi05_base}"

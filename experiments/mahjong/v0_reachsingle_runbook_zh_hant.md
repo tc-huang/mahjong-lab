@@ -193,7 +193,7 @@ repository 的 uv 專案沒有裝 Feetech 伺服馬達的 SDK（`feetech-servo-s
     ```sh
     sky launch -c act-mahjong --secret WANDB_API_KEY \
       --env DATASET=mahjong_isaac/reach_single --env TRAIN_ARGS="--steps=50000" \
-      -i 30 --down cloud/skypilot/train_act.yaml
+      -i 30 --down cloud/jobs/train_act.yaml
     ```
 
 20. 下載最後一個 checkpoint，再關掉訓練叢集（見 [Checkpoint](v0_pipeline_zh_hant.md#22-checkpoint)）。之後模擬和實機評估都用同一個 `pretrained_model`。

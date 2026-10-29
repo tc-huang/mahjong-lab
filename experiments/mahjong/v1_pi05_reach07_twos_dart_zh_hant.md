@@ -26,7 +26,7 @@
 | 模型     | [tc-huang/pi05_mahjong_v1_reach07_twos_dart](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_twos_dart)（公開），branch `step-005000` 到 `step-020000`，`main` 是最後的 20K         |
 
 ```bash
-cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
   --env CROP_SIDE_CAM=0 --env AMP=bf16 \
@@ -251,7 +251,7 @@ B 去掉成功就結束的條件，每回合跑滿 10 s，看手臂停到目標�
 | W&B      | `team-tc-huang/lerobot/s1sp682c`                                                                                                                                                             |
 
 ```bash
-cloud/skypilot/launch.sh -c pi05-twos30k -i 10 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-twos30k -i 10 --down cloud/jobs/train_pi05.yaml \
   --env BASE_REPO=tc-huang/pi05_mahjong_v1_reach07_twos_dart --env BASE_REVISION=main \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
@@ -362,7 +362,7 @@ twos 七種牌面，84 回合，休息姿勢起始：
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `scripts/lerobot_train_amp.py`                                                   | 用 bf16 autocast、float32 權重的 `lerobot-train` 入口                                                    |
 | `scripts/train_lerobot.sh`                                                       | `AMP=bf16` 時改用上面的入口                                                                              |
-| `cloud/skypilot/train_pi05.yaml`                                                 | `AMP` 環境變數，預設空字串，也就是 float32                                                               |
+| `cloud/jobs/train_pi05.yaml`                                                     | `AMP` 環境變數，預設空字串，也就是 float32                                                               |
 | `src/env/mahjong/tools/serve.py`                                                 | `--start-offset-deg`：評估時每回合的起始姿勢偏移，和 `record.py` 的同名選項相同                          |
 | `outputs/v1_reach07/eval/twos_15k_A/`、`twos_20k_A/`、`twos_20k_B/`              | 各 84 回合的 `episodes.jsonl`、`eval_info.json` 與前 10 回合的影片；`twos_eval_all.log` 是三組的完整輸出 |
 | `outputs/v1_reach07/eval/analyze_twos.py`、`layout_twos.py`、`phase_exposure.py` | 成功率、選對牌、失敗型態、停住後的漂移；用 `Sampler` 重算擺法，看選錯和位置的關係；示範的移動段與懸停段  |

@@ -2,7 +2,7 @@
 # Hugging Face Hub with scripts/train_lerobot.sh:
 #   cloud/skypilot/launch.sh -r cloud/skypilot/train_pi0.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
-# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_act.yaml
+# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as cloud/jobs/train_act.yaml
 # does, and setup stops without either.
 # HF_TOKEN must be an account's that has accepted the
 # google/paligemma-3b-pt-224 license; PI0 loads its tokenizer from there.

@@ -17,7 +17,7 @@ pipeline is
 with `VLABENCH_TASK=mahjong`; see
 [skypilot](../../cloud/skypilot/README.md#train-pi05-on-vlabenchs-data) for how
 to run it. This run used the same steps as `VLABENCH_TASK` of
-`cloud/skypilot/train_pi05.yaml`, before they became a task of their own.
+`cloud/jobs/train_pi05.yaml`, before they became a task of their own.
 
 ## Setup, and why
 

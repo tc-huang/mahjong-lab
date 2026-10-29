@@ -16,7 +16,7 @@
 | 相機        | `side_cam` 先裁到墊子（x 67 到 520、y 30 到 484，下緣超出畫面的 4 px 補黑），再由 pi0.5 自己縮到 224 × 224；`gripper_cam` 不變                          |
 | prompt      | tokenizer 長度從 200 改成 80；指令加上離散化的關節狀態約 46 個 token                                                                                    |
 | 步數、batch | 12,000 步、batch 16，共 19.2 萬個樣本，約 2.5 個 epoch；lr 峰值 2.5e-5、warmup 1,000 步、cosine 在 12,000 步衰減到 2.5e-6；每 4,000 步存一次 checkpoint |
-| 機器        | RunPod 加拿大的 RTX PRO 6000 Blackwell Server Edition（96 GB），`cloud/skypilot/train_pi05.yaml`                                                        |
+| 機器        | RunPod 加拿大的 RTX PRO 6000 Blackwell Server Edition（96 GB），`cloud/jobs/train_pi05.yaml`                                                            |
 
 **為什麼這樣設定**
 
@@ -137,7 +137,7 @@ W&B run `team-tc-huang/lerobot/4gb05r0n`：
 ```sh
 # HF_TOKEN and WANDB_API_KEY in the shell; --secret passes each by name
 sky launch -c pi05-reach --secret HF_TOKEN --secret WANDB_API_KEY -i 10 --down \
-  cloud/skypilot/train_pi05.yaml --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
+  cloud/jobs/train_pi05.yaml --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 
 ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 cloud/skypilot/isaaclab/lab.sh up
 # First download the checkpoint from the Hub to the same path on the pod.
@@ -222,7 +222,7 @@ uv run python src/instruction_probe.py <pretrained_model> \
 評估結果在 `outputs/eval/Mahjong-ReachRandom-SO101-v0_20261005_110254`。
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-vision -i 5 --down cloud/skypilot/train_pi05.yaml \
+cloud/skypilot/launch.sh -c pi05-vision -i 5 --down cloud/jobs/train_pi05.yaml \
   --env BASE_REPO=tc-huang/pi05_mahjong_reach_random_1k --env BASE_REVISION=step-012000 \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k_vision \
   --env TRAIN_ARGS="--policy.freeze_vision_encoder=false --steps=3500 --save_freq=1750 \

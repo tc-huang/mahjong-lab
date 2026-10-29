@@ -171,7 +171,7 @@ uv run lerobot-dataset-viz --repo-id local/tray_round \
 
 ## Training
 
-ACT, trained on the TrayRound dataset with `cloud/skypilot/train_act.yaml` on
+ACT, trained on the TrayRound dataset with `cloud/jobs/train_act.yaml` on
 2026-10-02 on a RunPod RTX PRO 4500 Blackwell (32 GB of VRAM) through
 SkyPilot. It keeps the ACT preset of `scripts/train_lerobot.sh` (ResNet-18
 backbone, 100-step chunks, batch 8) but stops at 50,000 steps:
@@ -179,7 +179,7 @@ backbone, 100-step chunks, batch 8) but stops at 50,000 steps:
 ```sh
 sky launch -c act-mahjong --secret WANDB_API_KEY \
   --env DATASET=mahjong_isaac/tray_round --env TRAIN_ARGS="--steps=50000" \
-  -i 30 --down cloud/skypilot/train_act.yaml
+  -i 30 --down cloud/jobs/train_act.yaml
 ```
 
 | Task      | Policy | Batch | Steps  | Epochs | Speed                       | Training time | Cluster time | Cost        | Final loss            |

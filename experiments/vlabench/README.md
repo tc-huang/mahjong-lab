@@ -71,7 +71,7 @@ sampling error (all five cells together 0.172 against 0.216, p = 0.25).
 | `experiments/vlabench/*.md`                                                  | these records                                                                                                     |
 | `experiments/vlabench/mahjong_episodes.md`                                   | the script-generated list of mahjong episodes                                                                     |
 | `experiments/vlabench/results/...`                                           | this run's small result files                                                                                     |
-| `cloud/skypilot/train_pi05.yaml`                                             | `HUB_PRIVATE` and Gemma's `NOTICE`; also `VLABENCH_TASK`, since moved to `vlabench_train.yaml`                    |
+| `cloud/jobs/train_pi05.yaml`                                                 | `HUB_PRIVATE` and Gemma's `NOTICE`; also `VLABENCH_TASK`, since moved to `vlabench_train.yaml`                    |
 | `cloud/skypilot/vlabench_train.yaml`                                         | training as the authors set it up                                                                                 |
 | `scripts/vlabench/finetune_dataset.py`                                       | builds a local LeRobot dataset of the mahjong subset, fixing the episode table and swapping in the authors' stats |
 | `src/models/openpi_processors.py`, `tests/test_openpi_processors.py`         | openpi's prompt format and image augmentation as LeRobot processor steps                                          |

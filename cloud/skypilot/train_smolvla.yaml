@@ -2,7 +2,7 @@
 # the Hugging Face Hub with scripts/train_lerobot.sh:
 #   cloud/skypilot/launch.sh -i 60 --down cloud/skypilot/train_smolvla.yaml \
 #     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
-# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_act.yaml
+# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as cloud/jobs/train_act.yaml
 # does, and setup stops without either. smolvla_base and its SmolVLM2
 # backbone are public; HF_TOKEN reads a private DATASET_REPO. The preset
 # trains with batch 64 on 512 x 512 images on an A100, or else an L40S.

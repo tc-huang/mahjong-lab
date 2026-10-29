@@ -43,7 +43,7 @@ Track 1、2、4、6 是 `select_mahjong`，track 3 是 `select_unique_type_mahjo
 | `experiments/vlabench/*.md`                                                  | 這幾份紀錄                                                                                         |
 | `experiments/vlabench/mahjong_episodes.md`                                   | 腳本產生的麻將回合清單                                                                             |
 | `experiments/vlabench/results/...`                                           | 這次評測的小型結果檔                                                                               |
-| `cloud/skypilot/train_pi05.yaml`                                             | 新增 `HUB_PRIVATE` 與 Gemma `NOTICE`；`VLABENCH_TASK` 也是加在這裡，之後移到 `vlabench_train.yaml` |
+| `cloud/jobs/train_pi05.yaml`                                                 | 新增 `HUB_PRIVATE` 與 Gemma `NOTICE`；`VLABENCH_TASK` 也是加在這裡，之後移到 `vlabench_train.yaml` |
 | `cloud/skypilot/vlabench_train.yaml`                                         | 照作者設定訓練                                                                                     |
 | `scripts/vlabench/finetune_dataset.py`                                       | 建麻將子集的本機 LeRobot 資料集，修正 episode 表，換上作者的 stats                                 |
 | `src/models/openpi_processors.py`、`tests/test_openpi_processors.py`         | openpi 的 prompt 格式與影像增強，以 LeRobot processor step 實作                                    |

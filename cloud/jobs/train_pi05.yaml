@@ -1,7 +1,7 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
 # Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
 # the Hub.
-#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/skypilot/train_pi05.yaml \
+#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
 #     --env DATASET=mahjong_v1_tray07_twos \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
 #     --env HUB_REPO=tc-huang/<model repo>
