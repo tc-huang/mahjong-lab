@@ -348,3 +348,19 @@ def test_a_recording_of_successes_alone_says_nothing_more(tmp_path):
     write_file(path, [True, False], scene=True)
     convert([path], "local/test", tmp_path / "dataset")
     assert not (tmp_path / "dataset/meta" / OUTCOMES).exists()
+
+
+def test_a_dataset_appended_to_keeps_its_video_codec(tmp_path):
+    """LeRobot resumes a dataset with its default encoder, AV1, whatever
+    the dataset's."""
+    import av
+
+    for name in ("first.hdf5", "second.hdf5"):
+        write_file(tmp_path / name, [True])
+        convert([tmp_path / name], "local/test", tmp_path / "dataset", vcodec="h264")
+    videos = sorted((tmp_path / "dataset" / "videos").rglob("*.mp4"))
+    codecs = set()
+    for path in videos:
+        with av.open(str(path)) as container:
+            codecs.add(container.streams.video[0].codec_context.codec.canonical_name)
+    assert len(videos) == 2 and codecs == {"h264"}

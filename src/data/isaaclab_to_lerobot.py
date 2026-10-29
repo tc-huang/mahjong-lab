@@ -157,10 +157,15 @@ def open_dataset(
     as fast: LeRobot's streaming encoder drops a frame whenever its queue is
     full, as a live camera cannot wait, and on a busy pod it dropped 1 to 4
     frames from about 2 % of the episodes, shifting their later frames
-    against the actions. A new dataset's videos are encoded with vcodec,
-    LeRobot's default if None; one appended to keeps its own."""
+    against the actions. Its videos are encoded with vcodec, LeRobot's
+    default if None: LeRobot resumes a dataset with its default encoder
+    whatever the dataset's, so a dataset appended to takes vcodec too, the
+    one it was made with, which record.py's resume check holds to."""
+    encoder = RGBEncoderConfig(vcodec=vcodec) if vcodec else None
     if (root / "meta" / "info.json").exists():
-        return LeRobotDataset.resume(repo_id, root=root, image_writer_threads=8)
+        return LeRobotDataset.resume(
+            repo_id, root=root, image_writer_threads=8, rgb_encoder=encoder
+        )
     cameras = meta["cameras"]
     return LeRobotDataset.create(
         repo_id=repo_id,
@@ -172,7 +177,7 @@ def open_dataset(
         root=root,
         robot_type=ROBOT_TYPE,
         image_writer_threads=8,
-        rgb_encoder=RGBEncoderConfig(vcodec=vcodec) if vcodec else None,
+        rgb_encoder=encoder,
     )
 
 
@@ -296,7 +301,9 @@ def read_outcomes(path: Path) -> dict[tuple[int, ...], str]:
 
 def check_videos(root: Path, fps: int) -> None:
     """Raise if a camera's video of an episode is not as long as its data:
-    its later frames would then be shifted against the actions."""
+    its later frames would then be shifted against the actions; or if a
+    camera's video file is not in the codec meta/info.json names."""
+    check_codecs(root)
     episodes = pd.concat(
         # Without use_threads=False, pyarrow hung the process at exit on
         # macOS (training_seeds.held_seeds).
@@ -314,6 +321,23 @@ def check_videos(root: Path, fps: int) -> None:
                 f"{root}: {video} differs from the data in episodes "
                 f"{short['episode_index'].tolist()[:20]}"
             )
+
+
+def check_codecs(root: Path) -> None:
+    """Raise if a camera's video file is not in the codec meta/info.json
+    names for it: LeRobot appended AV1 to a dataset of H.264 once."""
+    import av
+
+    features = json.loads((root / "meta" / "info.json").read_text())["features"]
+    for key, feature in features.items():
+        if feature.get("dtype") != "video":
+            continue
+        codec = (feature.get("info") or {}).get("video.codec")
+        for path in sorted((root / "videos" / key).rglob("*.mp4")):
+            with av.open(str(path)) as container:
+                found = container.streams.video[0].codec_context.codec.canonical_name
+            if found != codec:
+                raise RuntimeError(f"{path} is {found}, not {codec}")
 
 
 def main() -> None:
