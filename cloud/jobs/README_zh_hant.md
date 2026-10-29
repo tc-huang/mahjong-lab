@@ -14,6 +14,8 @@ job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 j
 
 job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔案（`git archive`），並把它的完整 SHA 設成 `GIT_COMMIT`；`launch.sh` 和 `community.sh` 送的是 HEAD，所以 working tree 有未 commit 的修改時會拒絕啟動。accept、record、eval、dagger 和訓練 job 拿不到 commit 就在一開始停下（`git_commit.py`，Isaac Lab job 的結束碼是 8），並把 commit 記進產出：驗收紀錄、評估與 DAgger 結果旁的 `run.json`（含 seed）、每個 checkpoint 在 Hub 上的 commit message，以及 pi0.5 的 card。test job 是用來檢查程式碼本身的，不需要。
 
+每個 checkpoint 都附上 `training_seeds.json`，記錄訓練資料用過的 seed（`src/data/training_seeds.py`）。eval 和 dagger job 要用的 seed 如果在其中，就在執行前以結束碼 10 停下，因為那會抽到模型訓練時看過的場景；`run.json` 記下是否重疊，沒有這個檔案的舊模型記為 null。
+
 各 job 是平行的，彼此不互相呼叫。record job 只錄 accept job 驗收通過的 policy，用相同的 `RECORD_ARGS`、`PHYSICS` 和程式碼找到驗收紀錄；訓練 job 在 Hub 資料集上訓練。
 
 | Job               | 內容                                                                                                       |

@@ -21,9 +21,10 @@ results then come home in minutes. RECORD=1 also records every episode,
 the failed ones too, in <the evaluation's directory>/episodes (serve.py
 --record-dir), for src/data/isaaclab_to_lerobot.py to make a dataset with
 each frame's scene, named <REPO's name>_eval[_<REV>] (run.json's dataset,
-mahjong_lab.dataset_names.run_name). DEVICE is cuda:0 by default. Exits with the first
-failed evaluation's code, after running them all, or 8 before any if the
-code's commit is unknown.
+mahjong_lab.dataset_names.run_name). DEVICE is cuda:0 by default. Exits
+with the first failed evaluation's code, after running them all, 8 before
+any if the code's commit is unknown, or 10 before an evaluation whose seed
+the model trained on (run_record.py), the others after it left unrun.
 """
 
 import os
@@ -37,7 +38,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint, evict, policy_type
-from run_record import write_run
+from run_record import run_seed, seed_overlap, stop_on_overlap, write_run
 
 from mahjong_lab.dataset_names import run_name
 
@@ -106,7 +107,9 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
         cmd += ["--seed", str(EVAL_SEED)]
     cmd += serve_args
     dataset = run_name(repo, rev, "eval") if env.get("RECORD") == "1" else None
-    write_run(out, sha, repo, rev, cmd, dataset)
+    overlap = seed_overlap(ckpt, run_seed(cmd))
+    write_run(out, sha, repo, rev, cmd, dataset, overlap)
+    stop_on_overlap(overlap, run_seed(cmd), f"{repo}@{rev}", "eval")
     print(
         f"[eval] {repo}@{rev}, n_action_steps {steps}, on {task} -> {out}", flush=True
     )

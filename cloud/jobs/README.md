@@ -26,6 +26,12 @@ Isaac Lab jobs), and name it in what they make: the acceptance record,
 `run.json` beside an evaluation's or a DAgger collection's results, with its seed, each checkpoint's Hub commit
 message and pi0.5's card. The test job, which checks the code, needs none.
 
+A checkpoint carries `training_seeds.json`, the seeds its training
+episodes drew from (`src/data/training_seeds.py`), and the eval and dagger
+jobs stop with exit code 10 before a run from one of them, which would lay
+scenes out the model was shown; `run.json` records whether it overlaps,
+null for a model without the file.
+
 The jobs are peers: none runs another. The record job records only a
 policy the accept job passed, finding its record by the same `RECORD_ARGS`,
 `PHYSICS` and code; the training jobs train on a Hub dataset.

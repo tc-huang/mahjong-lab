@@ -59,7 +59,9 @@
 # go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
 #
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
-# step-<step> of HUB_REPO, the last one also to main with a card. HUB_REPO
+# step-<step> of HUB_REPO, the last one also to main with a card, each with
+# training_seeds.json, the seeds the training episodes drew from
+# (src/data/training_seeds.py), which the eval and dagger jobs stay off. HUB_REPO
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
 # the token can write the repo. HUB_CARD=0 keeps the README a repo already
 # has, e.g. one carrying the terms a public repo's weights are under.
@@ -165,6 +167,10 @@ setup: |
     PYTHONPATH=src uv run --no-dev python src/data/hover_dwell.py \
       "$HOME/datasets/$DATASET" $HOVER_DWELL_ARGS || exit 1
   fi
+  # The seeds the training episodes drew from go beside every checkpoint,
+  # for an evaluation or a DAgger collection to stay off them.
+  uv run --no-dev python src/data/training_seeds.py "$HOME/datasets/$DATASET" \
+    "$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)" --out "$HOME/training_seeds.json" || exit 1
   uv run --no-dev python - <<'EOF'
   import json
   import os
@@ -206,6 +212,8 @@ run: |
     exit 1
   fi
   export DATASET_ROOT="$HOME/datasets/$DATASET"
+  dataset_source="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
+  export DATASET_REPO_ID="${dataset_source:-local/$DATASET}"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   export PI05_PATH="$HOME/pi05_base"
   if [ "$DROP_HOVER_DWELL" = 1 ]; then
@@ -281,6 +289,7 @@ run: |
   printf '%s\n' "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms" \
     > "$HOME/NOTICE"
   hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
+  hub+=(--attach "$HOME/training_seeds.json")
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
   [ "$HUB_PRIVATE" = 0 ] && hub+=(--public)

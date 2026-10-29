@@ -100,23 +100,13 @@ def differences(kept: dict, now: dict) -> list[str]:
     return out
 
 
-SEEDS = """
-import json, sys
-from pathlib import Path
-import pandas as pd
-seeds = set()
-for path in sorted(Path(sys.argv[1], "data").rglob("*.parquet")):
-    try:
-        frames = pd.read_parquet(path, columns=["scene.episode"])
-    except (KeyError, ValueError):
-        print("null")
-        sys.exit()
-    seeds.update(int(e[0]) for e in frames["scene.episode"])
-print(json.dumps(sorted(seeds)))
-"""
-"""Prints the seeds a dataset's episodes drew from, or null if they do not
-say (no scene.episode); run with pandas, in the project's uv environment,
-as Isaac Lab's lacks it."""
+SEEDS = (
+    "import json, sys; from pathlib import Path;"
+    " from data.training_seeds import held_seeds;"
+    " print(json.dumps(held_seeds(Path(sys.argv[1]))))"
+)
+"""Prints src/data/training_seeds.py's held_seeds of a dataset, or null;
+run in the project's uv environment, as Isaac Lab's lacks pandas."""
 
 
 def held_seeds(dataset_dir: Path, python: list[str]) -> set[int] | None:

@@ -363,3 +363,39 @@ def test_a_run_names_its_commit_model_and_seed(tmp_path):
     assert run["seed"] == 7 and run["module"] == "mahjong_lab.scripts.serve"
     assert run["args"] == ["--task", "tray", "--seed", "7"]
     assert run["dataset"] == "m_eval"
+
+
+def test_a_run_tells_whether_the_model_trained_on_its_seed(tmp_path):
+    import json
+
+    assert run_record.seed_overlap(tmp_path, 7) is None
+    (tmp_path / "training_seeds.json").write_text(json.dumps({"seeds": [0, 1, 7]}))
+    assert run_record.seed_overlap(tmp_path, 7) is True
+    assert run_record.seed_overlap(tmp_path, 1_000_000) is False
+    assert run_record.seed_overlap(tmp_path, None) is None
+    (tmp_path / "training_seeds.json").write_text(json.dumps({"seeds": None}))
+    assert run_record.seed_overlap(tmp_path, 7) is None
+
+
+def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monkeypatch):
+    import json
+
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    (ckpt / "training_seeds.json").write_text(
+        json.dumps({"seeds": [evaluation.EVAL_SEED]})
+    )
+    monkeypatch.setattr(evaluation, "ROOT", tmp_path)
+    monkeypatch.setattr(evaluation, "checkpoint", lambda repo, rev: ckpt)
+    monkeypatch.setattr(evaluation, "policy_type", lambda ckpt: "act")
+
+    def never(*args, **kwargs):
+        raise AssertionError("the evaluation ran")
+
+    monkeypatch.setattr(evaluation, "evict", never)
+    monkeypatch.setattr(evaluation.subprocess, "run", never)
+    with pytest.raises(SystemExit) as stopped:
+        evaluation.evaluate({"NAME": "run"}, "u/m", "main", "10", "run", "abc123")
+    assert stopped.value.code == run_record.SEED_OVERLAP
+    run = json.loads((tmp_path / "outputs/eval/run/run.json").read_text())
+    assert run["seed"] == evaluation.EVAL_SEED and run["seed_overlap"] is True

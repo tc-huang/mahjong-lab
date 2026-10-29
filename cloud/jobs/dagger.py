@@ -14,8 +14,9 @@ dataset made of them to outputs/eval/NAME/<REPO's name>_dagger[_<REV>]
 code's commit (git_commit.py), the model, the seed and dagger.py's command
 (run_record.py). --seed defaults to
 2,000,000, which keeps the layouts apart from the recordings' and the
-evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code, or 8 if the
-code's commit is unknown.
+evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code, 8 if the code's
+commit is unknown, or 10 before it starts if the model trained on
+episodes of its --seed (run_record.py).
 """
 
 import os
@@ -27,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint
-from run_record import write_run
+from run_record import run_seed, seed_overlap, stop_on_overlap, write_run
 
 from mahjong_lab.dataset_names import run_name
 
@@ -53,7 +54,9 @@ def main() -> None:
     cmd += ["--eval-arg=--policy.compile_model=false"]
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
     cmd += ["--device", env.get("DEVICE") or "cuda:0", *extra]
-    write_run(out, sha, env["REPO"], env["REV"], cmd, dataset)
+    overlap = seed_overlap(ckpt, run_seed(cmd))
+    write_run(out, sha, env["REPO"], env["REV"], cmd, dataset, overlap)
+    stop_on_overlap(overlap, run_seed(cmd), f"{env['REPO']}@{env['REV']}", "dagger")
     print(
         f"[dagger] {env['REPO']}@{env['REV']} on {env.get('FACES') or 'twos'} -> {out}",
         flush=True,

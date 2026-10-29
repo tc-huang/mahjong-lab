@@ -137,3 +137,21 @@ def test_each_push_names_the_codes_commit(tmp_path, monkeypatch):
     hub = hub_checkpoints.Hub("user/model", private=True, notice=None, api=Recording())
     hub.push(tmp_path, "step-000100", "job step 000100")
     assert messages == ["job step 000100 (code abc123)"]
+
+
+def test_each_checkpoint_carries_the_attached_files(tmp_path):
+    seeds = tmp_path / "training_seeds.json"
+    seeds.write_text("{}")
+    api = FakeApi()
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=None, api=api, attach=(seeds,)
+    )
+    hub.push(tmp_path, "step-000100", "job step 000100")
+    card = tmp_path / "card.md"
+    card.write_text("card")
+    hub.push(card, "main", "card")
+    assert api.calls == [
+        ("folder", "step-000100"),
+        ("training_seeds.json", "step-000100"),
+        ("README.md", "main"),
+    ]

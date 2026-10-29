@@ -12,7 +12,8 @@ complete) has its pretrained_model pushed to the branch step-<step>, once;
 a push that fails is tried again the next time. Once the command ends, what
 is left is pushed, and the last checkpoint also to main. --card goes to
 main's README.md before the command starts, which also checks that the token
-can write the repo, and --notice to the repo's NOTICE with every push.
+can write the repo, and --notice to the repo's NOTICE with every push, and each --attach beside
+every checkpoint, e.g. training_seeds.json (src/data/training_seeds.py).
 --no-checkpoints pushes the card alone. Each push's commit message names
 GIT_COMMIT, the code's commit, if set. Without --repo, the command runs
 and nothing is pushed. Exits with the command's code, or 1 if it succeeded
@@ -47,12 +48,20 @@ def ready(checkpoints: Path) -> list[Path]:
 class Hub:
     """Pushes to one model repo, made private unless public says otherwise."""
 
-    def __init__(self, repo: str, private: bool, notice: Path | None, api=None):
+    def __init__(
+        self,
+        repo: str,
+        private: bool,
+        notice: Path | None,
+        api=None,
+        attach: tuple[Path, ...] = (),
+    ):
         if api is None:
             from huggingface_hub import HfApi
 
             api = HfApi()
         self.api, self.repo, self.notice = api, repo, notice
+        self.attach = attach
         api.create_repo(repo, private=private, exist_ok=True)
 
     def push(self, src: Path, revision: str, message: str) -> None:
@@ -66,6 +75,11 @@ class Hub:
                 repo_id=self.repo, folder_path=src, revision=revision,
                 commit_message=message,
             )  # fmt: skip
+            for path in self.attach:
+                self.api.upload_file(
+                    path_or_fileobj=path, path_in_repo=path.name, repo_id=self.repo,
+                    revision=revision, commit_message=f"Add {path.name}",
+                )  # fmt: skip
         else:
             self.api.upload_file(
                 path_or_fileobj=src, path_in_repo="README.md", repo_id=self.repo,
@@ -143,6 +157,13 @@ def main() -> None:
     parser.add_argument("--job", required=True)
     parser.add_argument("--card", type=Path, default=None)
     parser.add_argument("--notice", type=Path, default=None)
+    parser.add_argument(
+        "--attach",
+        type=Path,
+        action="append",
+        default=[],
+        help="a file each checkpoint carries beside it, e.g. training_seeds.json",
+    )
     parser.add_argument("--public", action="store_true", help="make a new repo public")
     parser.add_argument(
         "--no-checkpoints", dest="push_checkpoints", action="store_false"
@@ -154,7 +175,11 @@ def main() -> None:
         args.command = args.command[1:]
     if not args.command:
         parser.error("give the training command after --")
-    hub = Hub(args.repo, not args.public, args.notice) if args.repo else None
+    hub = (
+        Hub(args.repo, not args.public, args.notice, attach=tuple(args.attach))
+        if args.repo
+        else None
+    )
     sys.exit(run(args, hub))
 
 
