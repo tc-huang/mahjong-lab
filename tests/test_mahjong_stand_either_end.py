@@ -67,6 +67,7 @@ def test_a_tile_turned_back_is_taken_by_its_other_end(starts):
     assert 0 < turned
 
 
+@pytest.mark.sim
 def test_without_either_end_up_no_tile_is_turned(starts):
     p = policy(either_end_up=False)
     for e, state, _ in starts:
@@ -83,6 +84,7 @@ def test_within_reach_every_target_is_taken_straight_off_the_pad(starts):
         assert p.picks[0] is not None and p.picks[0].stand_grasp, e
 
 
+@pytest.mark.sim
 def test_a_far_target_either_end_reaches_is_taken_straight_off_the_pad(starts):
     p = policy(either_end_up=True)
     far = [(e, state) for e, state, radius in starts if radius > WITHIN_M]
@@ -97,6 +99,7 @@ def test_a_far_target_either_end_reaches_is_taken_straight_off_the_pad(starts):
         assert p.picks[0] is not None and p.picks[0].stand_grasp == reach, e
 
 
+@pytest.mark.sim
 def test_a_tile_taken_by_its_other_end_is_stood_to_the_end(starts):
     p = policy(either_end_up=True)
     turned = [(e, state) for e, state, radius in starts if p.turned_back(state)]

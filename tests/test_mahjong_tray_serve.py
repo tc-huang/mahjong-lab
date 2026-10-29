@@ -14,6 +14,8 @@ import numpy as np
 
 from mahjong_lab.runtime import task_cfg
 
+pytestmark = pytest.mark.sim
+
 TASK = "Mahjong-Tray1RedFaces-SO101-v1"
 STEPS = 150
 """Enough for the scripted pick to grasp and lift its tile."""

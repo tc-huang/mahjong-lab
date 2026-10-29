@@ -163,6 +163,7 @@ def test_the_place_lowers_the_tile_into_the_pocket_without_stopping(varied):
         assert turn[4:-4].min() > STILL_RAD
 
 
+@pytest.mark.sim
 def test_a_varying_takeover_rises_into_the_pick_without_stopping():
     policy = TakeoverPolicy(LAYOUT, 1, coulomb=True, detour=True, vary=True)
     for e, (center, yaw) in enumerate(targets(0.01)):

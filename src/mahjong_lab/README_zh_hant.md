@@ -140,6 +140,8 @@ docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-c
 
 需要 Isaac Lab 的測試預設用 Newton MuJoCo-Warp 和 CPU。在裝了 Isaac Sim、有 GPU 的環境換成 PhysX：`pytest tests/test_mahjong_*.py --physics isaacsim_physx --device cuda:0`；Kit 由 Isaac Lab 的 `launch_simulation` 視需要啟動，整個測試行程只啟動一次。`--physics ovphysx` 是不需要 Kit 的 PhysX，相機改用 OVRTX；要裝 Isaac Lab 的 `ov` extra，而且不能和 Kit 在同一個行程。
 
+標成 `sim` 的測試會建 env 或規劃完整的回合，在 CPU image 上每個要 5 秒以上，沒加 `--run-sim` 時會跳過。不加時 CPU image 跑其餘的測試約 2 分鐘（2026-10-29 實測 129 秒），加上則全部約 23 分鐘。改動碰到 task、scripted policy 或 recorder 時加 `--run-sim`；改名這類不碰它們的改動，只跑預設即可。CPU image 只跑 `tests/test_mahjong_*.py`：其他測試檔需要 LeRobot 或 OpenCV，image 裡沒有。
+
 ## 範圍
 
 | 項目                 | 決定                                                                                                                                                                                                                 |

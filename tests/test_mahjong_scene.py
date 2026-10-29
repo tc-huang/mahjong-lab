@@ -39,6 +39,8 @@ from mahjong_lab.tasks.common.spec import MAX_TILES
 from mahjong_lab.tasks.common.success import face_corners
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
+pytestmark = pytest.mark.sim
+
 NUM_ENVS = 2
 SECONDS = 2
 SPEC = ReachSpec(num_tiles=MAX_TILES)

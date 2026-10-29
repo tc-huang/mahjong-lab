@@ -28,6 +28,8 @@ from mahjong_lab.tasks.common.sampling import episode_rng
 from mahjong_lab.tasks.stand.sampling import sampler
 from mahjong_lab.tasks.stand.spec import stand_spec
 
+pytestmark = pytest.mark.sim
+
 EPISODES = 8
 LAYOUT = read_layout()
 SPEC = stand_spec(7, "twos")

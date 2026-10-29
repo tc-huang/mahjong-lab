@@ -11,6 +11,8 @@ import torch
 
 from mahjong_lab.runtime import reach_cfg
 
+pytestmark = pytest.mark.sim
+
 STILL = 5.0
 """The most two front_cam frames of a held arm differ, as the mean absolute
 difference of their 0 to 255 values; a stale frame differs by about 36."""

@@ -52,6 +52,7 @@ def digest(path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@pytest.mark.sim
 def test_another_process_can_open_a_recorded_chunk(make_env, physics, tmp_path):
     """The conversion opens the file from another process, which HDF5's file
     lock refuses while the recording process still has it open."""
@@ -68,6 +69,7 @@ def test_another_process_can_open_a_recorded_chunk(make_env, physics, tmp_path):
     assert opened.returncode == 0, opened.stderr
 
 
+@pytest.mark.sim
 def test_a_chunk_after_another_in_one_env_is_the_chunk_of_a_new_env(
     make_env, physics, tmp_path
 ):

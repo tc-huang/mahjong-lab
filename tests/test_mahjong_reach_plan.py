@@ -138,6 +138,7 @@ def test_no_joint_outruns_the_planned_speed_while_pushed(pushed):
         assert np.abs(plan.perturbation.qd).max() <= top + FLOAT_TOLERANCE
 
 
+@pytest.mark.sim
 def test_the_labels_are_the_unpushed_goals(pushed):
     layout = read_layout()
     plain = run(ReachPolicy(layout, 1, coulomb=True), layout)

@@ -196,6 +196,15 @@ Isaac Lab's `launch_simulation` starts Kit as needed, once for the whole test
 process. `--physics ovphysx` runs PhysX without Kit, its cameras on OVRTX;
 it needs Isaac Lab's `ov` extra and cannot share a process with Kit.
 
+The tests marked `sim` build an env or plan whole episodes, 5 s or more each
+on the CPU image, and skip unless `--run-sim` is given. Without it the CPU
+image runs the others in about 2 minutes (129 s on 2026-10-29); with it, the
+whole set takes about 23 minutes. Add `--run-sim` when a change touches a
+task, a scripted policy or the recorder; a rename or any change that leaves
+them alone needs only the default run. In the CPU image run only
+`tests/test_mahjong_*.py`: the other test files need LeRobot or OpenCV, which
+it lacks.
+
 ## Scope
 
 | Item                 | Decision                                                                                                                                                                                                                                               |

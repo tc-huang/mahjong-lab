@@ -13,6 +13,7 @@ def test_no_collider_of_newtons_gripper_sits_below_the_tip():
     assert ArmKinematics(read_layout(), batch=1).tip_is_lowest()
 
 
+@pytest.mark.sim
 def test_the_tip_reaches_a_5_mm_grid_within_the_radius():
     # On a 20 mm grid, starting from a neighbor's pose no longer helps, and
     # one point within the radius the 1 mm grid reaches went unreached.

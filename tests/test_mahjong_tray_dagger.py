@@ -17,6 +17,8 @@ import numpy as np
 
 from mahjong_lab.runtime import task_cfg
 
+pytestmark = pytest.mark.sim
+
 TASK = "Mahjong-Tray7TwosFaces-SO101-v1"
 STEPS = 260
 """Enough for the stand-in to come down on the decoy, and for the scripted

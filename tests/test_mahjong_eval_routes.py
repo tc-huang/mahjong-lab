@@ -37,6 +37,7 @@ def run(tmp_path, monkeypatch, rows, *flags):
         return list(csv.DictReader(f))
 
 
+@pytest.mark.sim
 def test_every_episode_gets_a_route_and_keeps_its_outcome(tmp_path, monkeypatch):
     rows = [
         {"episode": list(e), "target": target(e), "outcome": o}

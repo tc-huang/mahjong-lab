@@ -119,11 +119,13 @@ def longest_still(q: np.ndarray) -> int:
     return longest
 
 
+@pytest.mark.sim
 def test_every_varied_episode_is_planned_to_its_end(varied):
     _, episodes = varied
     assert [why for _, why, _ in episodes] == [None] * EPISODES
 
 
+@pytest.mark.sim
 def test_a_stand_grasp_off_the_pad_draws_its_grasp_hover_and_speed(varied):
     p, episodes = varied
     offs, hovers, speeds = [], [], []
@@ -142,6 +144,7 @@ def test_a_stand_grasp_off_the_pad_draws_its_grasp_hover_and_speed(varied):
         assert len(set(np.round(values, 6))) == len(values) > 1
 
 
+@pytest.mark.sim
 def test_no_goal_is_held_longer_than_a_policy_replans(plain, varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
@@ -157,6 +160,7 @@ def test_no_goal_is_held_longer_than_a_policy_replans(plain, varied):
     )
 
 
+@pytest.mark.sim
 def test_a_tray_grasp_off_the_pad_is_not_varied(varied):
     p, episodes = varied
     trays = [pick for _, _, pick in episodes if not pick.stand_grasp]
@@ -167,6 +171,7 @@ def test_a_tray_grasp_off_the_pad_is_not_varied(varied):
         assert math.isclose(pick.hover, PICK_HOVER, abs_tol=1e-9)
 
 
+@pytest.mark.sim
 def test_the_closed_jaws_grip_before_they_lift(varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
@@ -174,6 +179,7 @@ def test_the_closed_jaws_grip_before_they_lift(varied):
         assert first[first.index("close") + 1 :][:2] == ["grip", "lift"]
 
 
+@pytest.mark.sim
 def test_the_parted_jaws_wait_no_longer_than_a_policy_replans(varied):
     _, episodes = varied
     for moves_list, _, _ in episodes:
@@ -197,6 +203,7 @@ def in_hand_state(p: StandPolicy, q: np.ndarray) -> State:
     )
 
 
+@pytest.mark.sim
 def test_the_lay_down_ends_and_the_tip_up_goes_as_unvaried(plain):
     unvaried, varying = policy(), policy(vary=True)
     # Episode 1 takes the tile in the stand grasp: pick, lay down, tip up.
@@ -217,6 +224,7 @@ def test_the_lay_down_ends_and_the_tip_up_goes_as_unvaried(plain):
     np.testing.assert_array_equal(tipped[1].q, tipped[0].q)
 
 
+@pytest.mark.sim
 def test_detours_change_only_the_way_to_the_first_descent(plain, detoured):
     picked = 0
     for (plain_list, _, _), (moves_list, why, pick) in zip(
@@ -243,6 +251,7 @@ def test_detours_change_only_the_way_to_the_first_descent(plain, detoured):
     assert 0 < picked < EPISODES
 
 
+@pytest.mark.sim
 def test_the_arm_holds_still_then_moves_at_once():
     still = plan(policy(detour=True, vary=True, start_still_steps=STILL), 2)
     moved = plan(policy(detour=True, vary=True), 2)
@@ -270,6 +279,7 @@ class Chained(StandPolicy):
         yield Moves.join([("there", self.free(state.q, state.q, GRIPPER_OPEN))])
 
 
+@pytest.mark.sim
 @pytest.mark.parametrize("vary", [False, True])
 def test_a_policy_chained_onto_the_stand_goes_on_from_the_zero_pose(vary):
     chained = Chained(LAYOUT, SPEC.spot_from_pan_m, 1, coulomb=True, vary=vary)
@@ -286,6 +296,7 @@ def test_a_policy_chained_onto_the_stand_goes_on_from_the_zero_pose(vary):
         np.testing.assert_allclose(leave.q[to_zero - 1], chained.cleared(goal))
 
 
+@pytest.mark.sim
 def test_the_side_step_moves_the_hand_off_the_fixed_jaw_turned_as_it_was():
     chained = Chained(LAYOUT, SPEC.spot_from_pan_m, 1, coulomb=True)
     moves_list, why = simulate(chained, policy_rng(0, 0, 1), next(starts()))

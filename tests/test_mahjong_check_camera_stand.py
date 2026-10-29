@@ -37,6 +37,7 @@ def test_far_targets_lie_where_the_sampler_lays_tiles_and_no_farther():
         assert not lays(layout, radius, np.array([t.x + X_STEP, t.y]), t.yaw)
 
 
+@pytest.mark.sim
 def test_the_arm_clears_the_stand_at_the_middle_of_the_far_edge():
     # The center line's targets come nearest the post; the full check, every
     # 2 cm across the pad, takes minutes.

@@ -21,6 +21,8 @@ from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.common.scene_cfg import PHYSICS_HZ, MahjongSceneCfg, PhysicsCfg
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
+pytestmark = pytest.mark.sim
+
 EPISODES = 8
 HOVER_M = 0.0045
 """The middle of the height band, until the scripted policy draws one."""

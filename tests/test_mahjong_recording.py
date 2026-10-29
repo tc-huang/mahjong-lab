@@ -24,6 +24,8 @@ from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
 from mahjong_lab.tasks.reach.instruction import instruction
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
+pytestmark = pytest.mark.sim
+
 NUM_TILES = 1
 SEED = 3
 

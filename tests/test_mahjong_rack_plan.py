@@ -12,6 +12,7 @@ from mahjong_lab.scripted.rack_policy import SLIDE_IN, SLIDE_PRESS, groove
 from mahjong_lab.scripts.check_rack import EPISODES, STILL_STEPS, plan
 
 
+@pytest.mark.sim
 @pytest.mark.parametrize("mode", ["plain", "detour", "vary"])
 def test_every_standing_tile_is_planned_into_the_rack(mode):
     seconds, failures, still = plan(mode)

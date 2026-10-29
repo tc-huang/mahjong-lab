@@ -14,6 +14,11 @@ def pytest_addoption(parser):
         help="isaacsim_physx needs Isaac Sim; newton_mjwarp and ovphysx run kit-less",
     )
     parser.addoption("--device", default="cpu", help="e.g. cuda:0")
+    parser.addoption(
+        "--run-sim",
+        action="store_true",
+        help="also run the tests marked sim, 5 s or more each on the CPU image",
+    )
 
 
 def pytest_configure(config):
@@ -30,6 +35,17 @@ def pytest_configure(config):
 
 def pytest_unconfigure(config):
     _kit.close()
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--run-sim"):
+        return
+    skip = pytest.mark.skip(
+        reason="steps a simulation for 5 s or more; --run-sim runs it"
+    )
+    for item in items:
+        if item.get_closest_marker("sim"):
+            item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")

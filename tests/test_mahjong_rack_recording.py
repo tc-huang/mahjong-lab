@@ -26,6 +26,8 @@ from mahjong_lab.scripts.record import (
 )
 from mahjong_lab.tasks.rack.instruction import instruction
 
+pytestmark = pytest.mark.sim
+
 SEED = 5
 STILL = 10
 OPTIONS = RecordOptions(

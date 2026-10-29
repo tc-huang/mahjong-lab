@@ -26,6 +26,8 @@ from mahjong_lab.tasks.tray.instruction import instruction
 from mahjong_lab.tasks.tray.sampling import sampler
 from mahjong_lab.tasks.tray.spec import tray_spec
 
+pytestmark = pytest.mark.sim
+
 TASK = "Mahjong-Tray7TwosFaces-SO101-v1"
 SEED = 5
 EPISODE_S = 4.0

@@ -17,6 +17,8 @@ from mahjong_lab.scripted.bridge import episodes_ended, joint_positions
 from mahjong_lab.scripted.reach_bridge import ReachExpert
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
+pytestmark = pytest.mark.sim
+
 NUM_TILES = 3
 NUM_ENVS = 2
 SEED = 0

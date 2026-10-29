@@ -71,6 +71,7 @@ def fingers(plan) -> np.ndarray:
     return Rotation.from_quat(plan.grasp_rotation).apply([0.0, 0.0, -1.0])
 
 
+@pytest.mark.sim
 def test_the_grasp_point_comes_along_the_fingers_onto_the_tile(planned):
     policy, plans = planned
     assert any(plan.grasp_tilt == 0 for plan, _, _ in plans)
@@ -87,6 +88,7 @@ def test_the_grasp_point_comes_along_the_fingers_onto_the_tile(planned):
         assert points[:, 2].min() >= center[2] - IK_TOLERANCE
 
 
+@pytest.mark.sim
 def test_the_fingers_lean_as_planned_with_the_jaws_across_the_tile(planned):
     policy, plans = planned
     for plan, _, yaw in plans:
@@ -100,6 +102,7 @@ def test_the_fingers_lean_as_planned_with_the_jaws_across_the_tile(planned):
         assert across > math.cos(plan.grasp_tilt) - 1e-3
 
 
+@pytest.mark.sim
 def test_every_step_keeps_to_the_joint_limits(planned):
     policy, plans = planned
     lower, upper = policy.kinematics.lower, policy.kinematics.upper
@@ -109,6 +112,7 @@ def test_every_step_keeps_to_the_joint_limits(planned):
             assert (moves.q[:, :-1] <= upper[:-1] + 1e-6).all()
 
 
+@pytest.mark.sim
 def test_the_tile_comes_straight_down_into_the_pocket_and_is_let_go(planned):
     policy, plans = planned
     for plan, _, _ in plans:
@@ -124,6 +128,7 @@ def test_the_tile_comes_straight_down_into_the_pocket_and_is_let_go(planned):
         assert math.isclose(plan.place.q[-1, -1], POCKET_RELEASE, abs_tol=1e-6)
 
 
+@pytest.mark.sim
 def test_the_planned_lift_holds_the_tile_where_the_grasp_does(planned):
     policy, plans = planned
     for plan, center, _ in plans:
@@ -132,6 +137,7 @@ def test_the_planned_lift_holds_the_tile_where_the_grasp_does(planned):
         assert np.abs(points[0] - lifted).max() < IK_TOLERANCE
 
 
+@pytest.mark.sim
 def test_a_far_tile_is_grasped_with_the_fingers_leaning_out(planned):
     policy, _ = planned
     pan = policy.kinematics.pan
@@ -174,6 +180,7 @@ def without(moves, phase):
     return np.concatenate([moves.q[:start], moves.q[ends[phase] :]])
 
 
+@pytest.mark.sim
 def test_pushes_leave_the_moves_as_planned_without_them(planned, pushed):
     _, plans = planned
     _, pushed_plans = pushed
@@ -184,6 +191,7 @@ def test_pushes_leave_the_moves_as_planned_without_them(planned, pushed):
         )
 
 
+@pytest.mark.sim
 def test_every_episode_is_pushed_off_its_pick_hover_and_held_there(pushed):
     _, plans = pushed
     for plan in plans:
@@ -196,6 +204,7 @@ def test_every_episode_is_pushed_off_its_pick_hover_and_held_there(pushed):
         assert (p.start, p.end) == (start, end)
 
 
+@pytest.mark.sim
 def test_pushes_stay_within_their_ranges_and_never_go_lower(pushed):
     from mahjong_lab.scripted.moves import PICK_PUSHES, PLACE_PUSHES
 
@@ -259,6 +268,7 @@ def longest_still(moves) -> int:
     return longest
 
 
+@pytest.mark.sim
 def test_detours_change_only_the_way_to_each_descent(planned, detoured):
     _, plans = planned
     _, detoured_plans = detoured
@@ -283,6 +293,7 @@ def test_detours_change_only_the_way_to_each_descent(planned, detoured):
     assert any("place" in d.detours for d in detoured_plans)
 
 
+@pytest.mark.sim
 def test_a_detour_goes_off_the_hover_within_a_pushs_ranges(planned, detoured):
     from mahjong_lab.scripted.moves import PICK_PUSHES
 
@@ -300,6 +311,7 @@ def test_a_detour_goes_off_the_hover_within_a_pushs_ranges(planned, detoured):
         np.testing.assert_allclose(offset, d.detours["pick"][:3], atol=0.002)
 
 
+@pytest.mark.sim
 def test_a_detour_comes_back_through_the_hover_without_stopping(planned, detoured):
     policy, plans = planned
     _, detoured_plans = detoured
@@ -330,6 +342,7 @@ def test_a_detour_comes_back_through_the_hover_without_stopping(planned, detoure
         )
 
 
+@pytest.mark.sim
 def test_no_pose_is_held_longer_than_a_policy_replans(planned, detoured):
     _, plans = planned
     _, detoured_plans = detoured
@@ -339,6 +352,7 @@ def test_no_pose_is_held_longer_than_a_policy_replans(planned, detoured):
             assert longest_still(moves) <= 10
 
 
+@pytest.mark.sim
 def test_a_detouring_policy_labels_each_step_with_the_goals_it_sends(detoured):
     policy, _ = detoured
     policy.steps[0] = 0
