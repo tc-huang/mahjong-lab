@@ -2,13 +2,15 @@ import argparse
 
 import pytest
 
-from mahjong_lab.dataset_names import dataset_name, hub_name_mismatch
+from mahjong_lab.dataset_names import MOVES, dataset_name, hub_name_mismatch, run_name
 
 
 def args(**changed) -> argparse.Namespace:
     base = {
         "task": "tray", "num_tiles": 7, "faces": "twos", "physics": "isaacsim_physx",
-        "detour": False, "vary": False, "start_offset_deg": 0.0,
+        "perturb": False, "detour": False, "vary": False, "start_offset_deg": 0.0,
+        "seed": 0, "arm_shift_mm": 0.0, "arm_turn_deg": 0.0, "cam_shift_mm": 0.0,
+        "cam_turn_deg": 0.0, "tray_shift_mm": 0.0, "tray_turn_deg": 0.0,
         "renderer": "engine", "mirabilis_quality": "newton",
     }  # fmt: skip
     return argparse.Namespace(**(base | changed))
@@ -23,6 +25,16 @@ def args(**changed) -> argparse.Namespace:
             "mahjong_v1_tray07_twos_physx_detour_vary_off5",
         ),
         ({"start_offset_deg": 2.5}, "mahjong_v1_tray07_twos_physx_off2.5"),
+        (
+            {"perturb": True, "start_offset_deg": 5.0},
+            "mahjong_v1_tray07_twos_physx_perturb_off5",
+        ),
+        (
+            {"vary": True, "arm_shift_mm": 10.0, "start_offset_deg": 5.0},
+            "mahjong_v1_tray07_twos_physx_vary_moves_off5",
+        ),
+        ({"tray_turn_deg": 3.0}, "mahjong_v1_tray07_twos_physx_moves"),
+        ({"seed": 400}, "mahjong_v1_tray07_twos_physx_seed400"),
         ({"task": "reach", "faces": None}, "mahjong_v1_reach07_physx"),
         ({"task": "stand_rack"}, "mahjong_v1_stand_rack07_twos_physx"),
         ({"physics": "ovphysx"}, "mahjong_v1_tray07_twos_ovphysx"),
@@ -49,3 +61,20 @@ def test_the_hub_repo_is_named_as_the_dataset():
     name = "mahjong_v1_tray07_twos_physx"
     assert hub_name_mismatch(f"u/{name}", name) is None
     assert f"u/{name}" in hub_name_mismatch("u/mahjong_v1_tray07_twos", name)
+
+
+def test_every_scene_move_is_a_move():
+    for move in MOVES:
+        assert dataset_name(args(**{move: 1.0})).endswith("_moves")
+
+
+def test_a_models_runs_take_its_name():
+    model = "tc-huang/pi05_mahjong_v1_tray07_twos_physx_vary_off5"
+    assert run_name(model, "main", "dagger") == (
+        "pi05_mahjong_v1_tray07_twos_physx_vary_off5_dagger"
+    )
+    assert run_name(model, "step-030000", "eval") == (
+        "pi05_mahjong_v1_tray07_twos_physx_vary_off5_eval_step-030000"
+    )
+    with pytest.raises(ValueError):
+        run_name(model, "main", "record")

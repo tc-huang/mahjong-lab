@@ -1,15 +1,25 @@
 """A recorded dataset's name, read off record.py's arguments, the same for
 its directory under --root and its Hub repo:
 
-    mahjong_v1_<task><NN>[_<faces>]_<physics>[_detour][_vary][_off<N>][_mirabilis-<quality>]
+    mahjong_v1_<task><NN>[_<faces>]_<physics>[_perturb][_detour][_vary]
+        [_moves][_off<N>][_seed<N>][_mirabilis-<quality>]
 
-e.g. mahjong_v1_tray07_twos_physx_detour_vary_off5. The engine is always
-named, the policy's options that set datasets apart most often only when
-on, and mirabilis only when it renders in place of the engine's renderer.
-The other arguments that change the episodes are left out to keep the
-name short; meta/recording.json keeps them all (recording_meta), so a
-dataset of the same name recorded otherwise is not added to. No Isaac Lab
-import, so the tests run without it.
+e.g. mahjong_v1_tray07_twos_physx_vary_moves_off5. The engine is always
+named; the policy's options that set datasets apart most often only when
+on; moves when any of the tray task's scene moves is, its sizes left to
+meta/recording.json; the first chunk's seed when not 0, as recordings run
+side by side on several hosts draw from seeds of their own; and mirabilis
+only when it renders in place of the engine's renderer. The other
+arguments that change the episodes are left out to keep the name short;
+meta/recording.json keeps them all (recording_meta), so a dataset of the
+same name recorded otherwise is not added to.
+
+A dataset a model's runs make takes the model's repo name, e.g.
+pi05_mahjong_v1_tray07_twos_physx_vary_off5: <model>_dagger for a DAgger
+collection, <model>_eval for an evaluation's recorded episodes, with
+_<revision> after it unless the revision is main (run_name). Their
+seeds go to run.json and the card, not the name. No Isaac Lab import, so
+the tests run without it.
 """
 
 import argparse
@@ -21,6 +31,16 @@ PHYSICS = {
     "ovphysx": "ovphysx",
 }
 """runtime.PHYSICS's engines, as a name gives them."""
+MOVES = (
+    "arm_shift_mm",
+    "arm_turn_deg",
+    "cam_shift_mm",
+    "cam_turn_deg",
+    "tray_shift_mm",
+    "tray_turn_deg",
+)
+"""The tray task's scene moves, as variation_args names them."""
+RUNS = ("dagger", "eval")
 
 
 def dataset_name(args: argparse.Namespace) -> str:
@@ -30,15 +50,27 @@ def dataset_name(args: argparse.Namespace) -> str:
     if args.faces is not None:
         parts.append(args.faces)
     parts.append(PHYSICS[args.physics])
-    if args.detour:
-        parts.append("detour")
-    if args.vary:
-        parts.append("vary")
+    for option in ("perturb", "detour", "vary"):
+        if getattr(args, option):
+            parts.append(option)
+    if any(getattr(args, move) for move in MOVES):
+        parts.append("moves")
     if args.start_offset_deg:
         parts.append(f"off{args.start_offset_deg:g}")
+    if args.seed:
+        parts.append(f"seed{args.seed}")
     if args.renderer == "mirabilis":
         parts.append(f"mirabilis-{args.mirabilis_quality}")
     return "_".join(parts)
+
+
+def run_name(model_repo: str, revision: str, kind: str) -> str:
+    """The name of the dataset a kind run, one of RUNS, makes with
+    model_repo's checkpoint at revision."""
+    if kind not in RUNS:
+        raise ValueError(f"a run is one of {RUNS}, not {kind}")
+    name = f"{model_repo.rsplit('/', 1)[-1]}_{kind}"
+    return name if revision == "main" else f"{name}_{revision}"
 
 
 def hub_name_mismatch(hub_dataset: str, name: str) -> str | None:

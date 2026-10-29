@@ -20,7 +20,8 @@ and actions staying either way: the frames are most of a trace, and the
 results then come home in minutes. RECORD=1 also records every episode,
 the failed ones too, in <the evaluation's directory>/episodes (serve.py
 --record-dir), for src/data/isaaclab_to_lerobot.py to make a dataset with
-each frame's scene. DEVICE is cuda:0 by default. Exits with the first
+each frame's scene, named <REPO's name>_eval[_<REV>] (run.json's dataset,
+mahjong_lab.dataset_names.run_name). DEVICE is cuda:0 by default. Exits with the first
 failed evaluation's code, after running them all, or 8 before any if the
 code's commit is unknown.
 """
@@ -37,6 +38,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint, evict, policy_type
 from run_record import write_run
+
+from mahjong_lab.dataset_names import run_name
 
 CAMERAS = ("front_cam", "gripper_cam")
 EVAL_SEED = 1_000_000
@@ -102,7 +105,8 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     if "--seed" not in serve_args:
         cmd += ["--seed", str(EVAL_SEED)]
     cmd += serve_args
-    write_run(out, sha, repo, rev, cmd)
+    dataset = run_name(repo, rev, "eval") if env.get("RECORD") == "1" else None
+    write_run(out, sha, repo, rev, cmd, dataset)
     print(
         f"[eval] {repo}@{rev}, n_action_steps {steps}, on {task} -> {out}", flush=True
     )

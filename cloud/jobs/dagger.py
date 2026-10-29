@@ -8,7 +8,8 @@ ENVS environments run EPISODES episodes of FACES from a 5 degree start
 offset, the policy acting N_ACTION_STEPS steps of each chunk, the scripted
 policy approaching its hovers as the detour recording's does; DAGGER_ARGS
 go to dagger.py last. The takeovers' HDF5 files go to ~/dagger/NAME and the
-dataset made of them to outputs/eval/NAME/lerobot, beside the logs
+dataset made of them to outputs/eval/NAME/<REPO's name>_dagger[_<REV>]
+(mahjong_lab.dataset_names.run_name), beside the logs
 (episodes.jsonl, dagger.jsonl, dagger_summary.json) and run.json, the
 code's commit (git_commit.py), the model, the seed and dagger.py's command
 (run_record.py). --seed defaults to
@@ -28,6 +29,8 @@ from git_commit import commit
 from policy_checkpoint import ROOT, checkpoint
 from run_record import write_run
 
+from mahjong_lab.dataset_names import run_name
+
 
 def main() -> None:
     env = os.environ
@@ -44,12 +47,13 @@ def main() -> None:
     cmd += ["--start-offset-deg", "5", "--detour", "--lerobot-eval", str(ckpt)]
     cmd += ["--eval-output-dir", str(out)]
     cmd += ["--out", str(Path.home() / "dagger" / env["NAME"])]
-    cmd += ["--root", str(out / "lerobot")]
+    dataset = run_name(env["REPO"], env["REV"], "dagger")
+    cmd += ["--root", str(out / dataset)]
     cmd += [f"--eval-arg=--policy.n_action_steps={env.get('N_ACTION_STEPS') or 10}"]
     cmd += ["--eval-arg=--policy.compile_model=false"]
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
     cmd += ["--device", env.get("DEVICE") or "cuda:0", *extra]
-    write_run(out, sha, env["REPO"], env["REV"], cmd)
+    write_run(out, sha, env["REPO"], env["REV"], cmd, dataset)
     print(
         f"[dagger] {env['REPO']}@{env['REV']} on {env.get('FACES') or 'twos'} -> {out}",
         flush=True,
