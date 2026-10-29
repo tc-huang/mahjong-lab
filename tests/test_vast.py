@@ -534,3 +534,40 @@ def test_the_host_gets_the_organizations_token(vast, task, monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "org")
     files = vast.scripts(task, {})
     assert files["secrets.sh"] == "export HF_TOKEN=org\n"
+
+
+def offer(id_, machine, dph=0.5):
+    return {
+        "id": id_, "machine_id": machine, "dph_total": dph, "storage_cost": 0,
+        "gpu_name": "RTX 3090", "reliability2": 0.99, "cpu_ram": 32768,
+    }  # fmt: skip
+
+
+def test_a_taken_offer_gives_way_to_the_next_machines(vast, monkeypatch):
+    rented = []
+
+    def api(method, path, body=None, query=None):
+        rented.append(path)
+        if path in ("/asks/1/", "/asks/2/"):
+            raise SystemExit(f"PUT {path}: 400 no_such_ask")
+        return {"success": True, "new_contract": 9}
+
+    monkeypatch.setattr(vast, "api", api)
+    args = type("Args", (), {"disk": 100, "max_hours": 1.0})()
+    # 2 is the machine 1 was on; 3 costs more than the credit.
+    offers = [offer(1, 10), offer(2, 10), offer(3, 30, dph=5.0), offer(4, 40)]
+    made, chosen = vast.rent(offers, {}, credit=2.0, args=args)
+    assert rented == ["/asks/1/", "/asks/4/"]
+    assert chosen["id"] == 4 and made["new_contract"] == 9
+
+
+def test_renting_stops_at_other_errors_and_after_its_tries(vast, monkeypatch):
+    monkeypatch.setattr(vast, "RENT_TRIES", 2)
+
+    def api(method, path, body=None, query=None):
+        raise SystemExit(f"PUT {path}: 400 no_such_ask")
+
+    monkeypatch.setattr(vast, "api", api)
+    args = type("Args", (), {"disk": 100, "max_hours": 1.0})()
+    with pytest.raises(SystemExit, match="/asks/2/"):
+        vast.rent([offer(1, 10), offer(2, 20), offer(3, 30)], {}, 9.0, args)

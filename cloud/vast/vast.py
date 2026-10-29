@@ -107,6 +107,10 @@ SSH_MINUTES = 5
 destroyed: on 2026-10-23 the hosts that answered did within a minute of
 running, and three that had not after 5 minutes never did, in 12 to 20;
 on 2026-10-30 two answered within 30 s and one had not in 8 minutes."""
+RENT_TRIES = 4
+"""How many machines' offers launch tries: vast.ai's listing keeps offers
+already taken, and renting one is refused with no_such_ask; on 2026-10-30
+the two cheapest were refused that way for half an hour."""
 STATUS_MINUTES = 10
 """A new instance with no status at all this long is destroyed: hosts that
 started showed loading or running within a minute; one showed nothing for
@@ -170,6 +174,30 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
                 continue
             raise SystemExit(f"{method} {path}: {e.code} {text[:500]}") from e
     raise AssertionError("unreachable")
+
+
+def rent(
+    offers: list[dict], body: dict, credit: float, args: argparse.Namespace
+) -> tuple[dict, dict]:
+    """Rent the first of offers whose machine is not tried yet and whose
+    --max-hours credit covers, and the reply with the offer rented: an offer
+    taken already is refused with no_such_ask, and the next is tried, up to
+    RENT_TRIES machines."""
+    tried: set[int] = set()
+    for offer in offers:
+        cost = hourly(offer, args.disk) * args.max_hours
+        if offer["machine_id"] in tried or cost > credit:
+            continue
+        tried.add(offer["machine_id"])
+        if len(tried) > 1:
+            print("offer:", describe(offer, args.disk))
+        try:
+            return api("PUT", f"/asks/{offer['id']}/", body), offer
+        except SystemExit as e:
+            if "no_such_ask" not in str(e) or len(tried) >= RENT_TRIES:
+                raise
+            print(f"offer {offer['id']} is taken; trying the next machine's")
+    sys.exit("no offer left to rent within the credit")
 
 
 def driver_floor(task_path: Path, given: str | None) -> tuple[int, int]:
@@ -830,12 +858,9 @@ def launch(args) -> None:
     print("offer:", describe(chosen, args.disk))
     # vast.ai stops an account's instances when its credit runs out, a run
     # cut short with whatever it had not pushed.
-    need = hourly(chosen, args.disk) * args.max_hours
     credit = api("GET", "/users/current/").get("credit", 0)
+    need = hourly(chosen, args.disk) * args.max_hours
     print(f"credit ${credit:.2f}; --max-hours {args.max_hours} takes up to ${need:.2f}")
-    # What the host costs, for a recording's stretches (recording_meta).
-    price = round(hourly(chosen, args.disk), 3)
-    files["env.sh"] += f"export HOURLY_USD={price}\n"
     if credit < need and args.yes:
         sys.exit("credit short of --max-hours: add credit or lower --max-hours")
     if not args.yes:
@@ -855,9 +880,15 @@ def launch(args) -> None:
     }
     if login:
         body["image_login"] = login
-    made = api("PUT", f"/asks/{chosen['id']}/", {**body, "label": args.label})
+    # --machine or --offer names the one to rent; otherwise, an offer taken
+    # already gives way to the next machine's.
+    others = [] if args.machine or args.offer else found
+    made, offer = rent([chosen, *others], {**body, "label": args.label}, credit, args)
     if not made.get("success"):
         sys.exit(f"create failed: {made}")
+    # What the host costs, for a recording's stretches (recording_meta).
+    price = round(hourly(offer, args.disk), 3)
+    files["env.sh"] += f"export HOURLY_USD={price}\n"
     state = {
         "id": made["new_contract"],
         "created": time.time(),
