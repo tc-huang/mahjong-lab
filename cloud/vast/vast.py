@@ -102,11 +102,11 @@ takes 91.7 GB."""
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
-SSH_MINUTES = 8
+SSH_MINUTES = 5
 """A new instance whose container has run this long with ssh refused is
 destroyed: on 2026-10-23 the hosts that answered did within a minute of
-running, and three that had not after 5 minutes never did, in 12 to 20.
-Eight leaves slower hosts some room for 3 minutes more of rent."""
+running, and three that had not after 5 minutes never did, in 12 to 20;
+on 2026-10-30 two answered within 30 s and one had not in 8 minutes."""
 STATUS_MINUTES = 10
 """A new instance with no status at all this long is destroyed: hosts that
 started showed loading or running within a minute; one showed nothing for
