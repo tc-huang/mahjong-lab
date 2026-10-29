@@ -282,7 +282,9 @@ def check_videos(root: Path, fps: int) -> None:
     """Raise if a camera's video of an episode is not as long as its data:
     its later frames would then be shifted against the actions."""
     episodes = pd.concat(
-        pd.read_parquet(p)
+        # Without use_threads=False, pyarrow hung the process at exit on
+        # macOS (training_seeds.held_seeds).
+        pd.read_parquet(p, use_threads=False)
         for p in sorted((root / "meta" / "episodes").rglob("*.parquet"))
     )
     for key in [c for c in episodes.columns if c.endswith("/from_timestamp")]:

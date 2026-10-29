@@ -30,7 +30,9 @@ def held_seeds(root: Path) -> list[int] | None:
     seeds: set[int] = set()
     for path in sorted((root / "data").rglob("*.parquet")):
         try:
-            frames = pd.read_parquet(path, columns=["scene.episode"])
+            # pyarrow's threads hung this process at exit on macOS, one run
+            # in three; the column is small enough to read on one thread.
+            frames = pd.read_parquet(path, columns=["scene.episode"], use_threads=False)
         except (KeyError, ValueError):
             return None
         seeds.update(int(e[0]) for e in frames["scene.episode"])
