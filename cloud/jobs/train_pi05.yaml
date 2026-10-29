@@ -2,12 +2,13 @@
 # Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
 # the Hub.
 #   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
-#     --env DATASET=mahjong_v1_tray07_twos \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
-#     --env HUB_REPO=tc-huang/<model repo>
-# DATASET names the dataset's directory on the pod, ~/datasets/$DATASET, and
-# DATASET_REPO the Hub dataset downloaded there; setup stops without them,
-# unless the dataset is there already. A dataset
+#     --env HUB_REPO=tc-huang/pi05_mahjong_v1_tray07_twos_<variant>
+# DATASET_REPO names the Hub dataset downloaded to ~/datasets/$DATASET,
+# DATASET defaulting to its name; setup stops without DATASET_REPO unless
+# the dataset is there already. HUB_REPO's name is <POLICY>_<DATASET>, then
+# _<variant> if any, for the datasets the model's runs make to be named
+# after it (mahjong_lab.dataset_names). A dataset
 # only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
@@ -118,7 +119,15 @@ secrets:
 
 setup: |
   [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
-  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  # DATASET defaults to DATASET_REPO's name, the dataset's own.
+  DATASET="${DATASET:-${DATASET_REPO##*/}}"
+  [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  # A model is named after what it trained on, for the datasets its runs
+  # make to be named after it (mahjong_lab.dataset_names.run_name).
+  case "${HUB_REPO##*/}" in
+    "" | "${POLICY}_${DATASET}" | "${POLICY}_${DATASET}"_*) ;;
+    *) echo "HUB_REPO is to be <owner>/${POLICY}_${DATASET}[_<variant>]" >&2; exit 1 ;;
+  esac
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
@@ -205,6 +214,8 @@ setup: |
   fi
 
 run: |
+  # DATASET defaults to DATASET_REPO's name, the dataset's own.
+  DATASET="${DATASET:-${DATASET_REPO##*/}}"
   export PATH="$HOME/.local/bin:$PATH"
   # As in setup, which a launch with --no-setup skips.
   if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then

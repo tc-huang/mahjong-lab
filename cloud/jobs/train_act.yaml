@@ -1,7 +1,9 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
 # scripts/train_lerobot.sh:
 #   cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
-#     --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+#     --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
+# DATASET, the dataset's directory under ~/datasets, defaults to
+# DATASET_REPO's name, and HUB_REPO's name is act_<DATASET>[_<variant>].
 # The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
 # does, each checkpoint carrying training_seeds.json as there, and setup
 # stops without either; a dataset only on this machine goes
@@ -51,7 +53,15 @@ secrets:
 
 setup: |
   [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
-  [ -n "$DATASET" ] || { echo "Set DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  # DATASET defaults to DATASET_REPO's name, the dataset's own.
+  DATASET="${DATASET:-${DATASET_REPO##*/}}"
+  [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
+  # A model is named after what it trained on, for the datasets its runs
+  # make to be named after it (mahjong_lab.dataset_names.run_name).
+  case "${HUB_REPO##*/}" in
+    "" | "${POLICY}_${DATASET}" | "${POLICY}_${DATASET}"_*) ;;
+    *) echo "HUB_REPO is to be <owner>/${POLICY}_${DATASET}[_<variant>]" >&2; exit 1 ;;
+  esac
   [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
@@ -69,6 +79,8 @@ setup: |
     "$DATASET_REPO" --out "$HOME/training_seeds.json" || exit 1
 
 run: |
+  # DATASET defaults to DATASET_REPO's name, the dataset's own.
+  DATASET="${DATASET:-${DATASET_REPO##*/}}"
   export PATH="$HOME/.local/bin:$PATH"
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export DATASET_REPO_ID="$DATASET_REPO"

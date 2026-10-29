@@ -399,3 +399,40 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
     assert stopped.value.code == run_record.SEED_OVERLAP
     run = json.loads((tmp_path / "outputs/eval/run/run.json").read_text())
     assert run["seed"] == evaluation.EVAL_SEED and run["seed_overlap"] is True
+
+
+@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
+@pytest.mark.parametrize(
+    "hub_repo, ok",
+    [
+        ("", True),
+        ("u/{policy}_mahjong_v1_tray07_twos_physx", True),
+        ("u/{policy}_mahjong_v1_tray07_twos_physx_split", True),
+        ("u/{policy}_mahjong_v1_tray07_twos", False),
+        ("u/{policy}_mahjong_v1_tray07_twos_physxsplit", False),
+        ("u/other_mahjong_v1_tray07_twos_physx", False),
+    ],
+)
+def test_a_model_is_named_after_its_dataset(job, hub_repo, ok):
+    """The train job's setup up to its HUB_REPO check, DATASET taken from
+    DATASET_REPO."""
+    import subprocess
+
+    spec = job_yaml(job)
+    setup = spec["setup"]
+    head = setup[: setup.index("esac") + len("esac")]
+    policy = spec["envs"]["POLICY"]
+    env = {
+        "GIT_COMMIT": "abc123",
+        "POLICY": policy,
+        "DATASET_REPO": "u/mahjong_v1_tray07_twos_physx",
+        "HUB_REPO": hub_repo.format(policy=policy),
+        "PATH": "/usr/bin:/bin",
+    }
+    script = head + '\necho "$DATASET"\n'
+    done = subprocess.run(
+        ["bash", "-c", script], env=env, capture_output=True, text=True, check=False
+    )
+    assert (done.returncode == 0) == ok, done.stderr
+    if ok:
+        assert done.stdout.strip() == "mahjong_v1_tray07_twos_physx"
