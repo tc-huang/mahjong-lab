@@ -1,0 +1,63 @@
+# Evaluate REPO's checkpoint at REV on TASK (tray by default) with lerobot-eval,
+# serve.py serving the task on PHYSICS (eval.py): ENVS environments of
+# EPISODES episodes of FACES, N_ACTION_STEPS steps of each chunk, SERVE_ARGS
+# going to serve.py last. Results in outputs/eval/NAME; RECORD=1 records
+# every episode too, for a dataset with each frame's scene.
+#   uv run python cloud/vast/vast_train.py --state eval launch --commit <sha> \
+#     --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
+#     --env REV=step-030000 --env NAME=<run> --env SERVE_ARGS="--settle-steps 10"
+resources:
+  # As cloud/skypilot/isaaclab/lab.yaml's: the private copy of
+  # nvcr.io/nvidia/isaac-lab:3.0.0, for what the host needs to expose to it.
+  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
+  cpus: 4+
+  memory: 24+
+  disk_size: 150
+  use_spot: false
+  max_hourly_cost: 2.0
+  autostop:
+    idle_minutes: 20
+    down: true
+  any_of:
+    - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTX3090:1}
+    - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: RTX4090:1}
+    - {infra: runpod, accelerators: L40:1}
+    - {infra: runpod, accelerators: RTX6000-Ada:1}
+    - {infra: runpod, accelerators: RTX5090:1}
+    - {infra: runpod, accelerators: L40S:1}
+
+envs:
+  # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
+  ACCEPT_EULA: null
+  MIN_DRIVER: "580.95.05"
+  # The v3.0.0 tag's commit.
+  ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
+  REPO: ""
+  REV: main
+  TASK: tray
+  FACES: twos
+  ENVS: "14"
+  EPISODES: "84"
+  N_ACTION_STEPS: "10"
+  NAME: ""
+  SERVE_ARGS: ""
+  PHYSICS: isaacsim_physx
+  RECORD: "0"
+
+secrets:
+  # Registry pull credentials; SkyPilot requires all three in one block.
+  SKYPILOT_DOCKER_SERVER: ghcr.io
+  SKYPILOT_DOCKER_USERNAME: tc-huang
+  SKYPILOT_DOCKER_PASSWORD: null
+  # Reads a private REPO and PaliGemma's gated tokenizer.
+  HF_TOKEN: null
+
+workdir: .
+
+setup: |
+  bash cloud/jobs/setup_lab.sh
+
+run: |
+  bash cloud/jobs/run_lab.sh cloud/jobs/eval.py

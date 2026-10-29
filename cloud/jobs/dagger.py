@@ -1,0 +1,54 @@
+"""The dagger job's run (cloud/jobs/dagger.yaml): collect simulated DAgger
+episodes on the tray task with REPO's checkpoint at REV acting and the
+scripted policy taking over (mahjong_lab.scripts.dagger), as
+cloud/vast/dagger_tray.py does. Runs in Isaac Lab's environment from the
+repository's root.
+
+ENVS environments run EPISODES episodes of FACES from a 5 degree start
+offset, the policy acting N_ACTION_STEPS steps of each chunk, the scripted
+policy approaching its hovers as the detour recording's does; DAGGER_ARGS
+go to dagger.py last. The takeovers' HDF5 files go to ~/dagger/NAME and the
+dataset made of them to outputs/eval/NAME/lerobot, beside the logs
+(episodes.jsonl, dagger.jsonl, dagger_summary.json). --seed defaults to
+2,000,000, which keeps the layouts apart from the recordings' and the
+evaluations'. DEVICE is cuda:0 by default. Exits with dagger.py's code.
+"""
+
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from policy_checkpoint import ROOT, checkpoint
+
+
+def main() -> None:
+    env = os.environ
+    ckpt = checkpoint(env["REPO"], env["REV"])
+    out = ROOT / "outputs/eval" / env["NAME"]
+    extra = shlex.split(env.get("DAGGER_ARGS", ""))
+    if "--seed" not in extra:
+        extra += ["--seed", "2000000"]
+    cmd = [sys.executable, "-m", "mahjong_lab.scripts.dagger"]
+    cmd += ["--faces", env.get("FACES") or "twos"]
+    cmd += ["--num-envs", env.get("ENVS") or "14"]
+    cmd += ["--n-episodes", env.get("EPISODES") or "84"]
+    cmd += ["--start-offset-deg", "5", "--detour", "--lerobot-eval", str(ckpt)]
+    cmd += ["--eval-output-dir", str(out)]
+    cmd += ["--out", str(Path.home() / "dagger" / env["NAME"])]
+    cmd += ["--root", str(out / "lerobot")]
+    cmd += [f"--eval-arg=--policy.n_action_steps={env.get('N_ACTION_STEPS') or 10}"]
+    cmd += ["--eval-arg=--policy.compile_model=false"]
+    cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
+    cmd += ["--device", env.get("DEVICE") or "cuda:0", *extra]
+    print(
+        f"[dagger] {env['REPO']}@{env['REV']} on {env.get('FACES') or 'twos'} -> {out}",
+        flush=True,
+    )
+    sys.exit(subprocess.run(cmd, cwd=ROOT, check=False).returncode)
+
+
+if __name__ == "__main__":
+    main()

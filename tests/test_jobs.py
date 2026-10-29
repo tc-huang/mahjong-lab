@@ -183,3 +183,41 @@ def test_a_stretch_records_to_its_episodes():
     argv = ["--task", "tray", "--episodes", "1000", "--root", "dataset/x"]
     assert record.with_episodes(argv, 25)[3] == "25"
     assert argv[3] == "1000"
+
+
+LAB_JOBS = ("accept", "record", "eval", "dagger", "test")
+LOCAL_ONLY = {"DEVICE"}
+"""Read by the jobs but meant for a run in the CPU image, not a host."""
+
+
+def job_yaml(name: str) -> dict:
+    import yaml
+
+    return yaml.safe_load((JOBS / f"{name}.yaml").read_text())
+
+
+@pytest.mark.parametrize("job", LAB_JOBS)
+def test_a_lab_job_declares_every_env_its_script_reads(job):
+    import re
+
+    source = (JOBS / f"{job}.py").read_text()
+    read = set(re.findall(r"""env(?:iron)?(?:\.get)?[\[(]["'](\w+)["']""", source))
+    assert read, f"{job}.py reads no env"
+    assert read - LOCAL_ONLY <= set(job_yaml(job)["envs"])
+
+
+@pytest.mark.parametrize("job", LAB_JOBS)
+def test_the_lab_jobs_share_the_hosts_setup(job):
+    first, this = job_yaml("accept"), job_yaml(job)
+    lab = __import__("yaml").safe_load(
+        (JOBS.parent / "skypilot/isaaclab/lab.yaml").read_text()
+    )
+    assert this["resources"] == first["resources"]
+    assert this["resources"]["image_id"] == lab["resources"]["image_id"]
+    for env in ("MIN_DRIVER", "ISAACLAB_REF"):
+        assert this["envs"][env] == lab["envs"][env]
+    registry = {k: v for k, v in this["secrets"].items() if k.startswith("SKYPILOT")}
+    assert registry == {k: v for k, v in lab["secrets"].items()}
+    assert this["setup"].strip() == "bash cloud/jobs/setup_lab.sh"
+    script = this["run"].split()[-1]
+    assert (JOBS.parents[1] / script).exists()

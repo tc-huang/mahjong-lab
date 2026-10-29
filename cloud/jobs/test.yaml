@@ -1,0 +1,51 @@
+# The Isaac Lab tests on a GPU, the sim-marked ones too, on PHYSICS (test.py),
+# e.g. ovphysx, which the CPU image cannot run; PYTEST_ARGS go to pytest
+# last. The junit report in outputs/test/NAME.
+#   uv run python cloud/vast/vast_train.py --state test launch --commit <sha> \
+#     --task cloud/jobs/test.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
+#     --env NAME=ovphysx --env PYTEST_ARGS="-k feedforward"
+resources:
+  # As cloud/skypilot/isaaclab/lab.yaml's: the private copy of
+  # nvcr.io/nvidia/isaac-lab:3.0.0, for what the host needs to expose to it.
+  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
+  cpus: 4+
+  memory: 24+
+  disk_size: 150
+  use_spot: false
+  max_hourly_cost: 2.0
+  autostop:
+    idle_minutes: 20
+    down: true
+  any_of:
+    - {infra: runpod, accelerators: A40:1}
+    - {infra: runpod, accelerators: RTX3090:1}
+    - {infra: runpod, accelerators: RTXA6000:1}
+    - {infra: runpod, accelerators: RTX4090:1}
+    - {infra: runpod, accelerators: L40:1}
+    - {infra: runpod, accelerators: RTX6000-Ada:1}
+    - {infra: runpod, accelerators: RTX5090:1}
+    - {infra: runpod, accelerators: L40S:1}
+
+envs:
+  # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
+  ACCEPT_EULA: null
+  MIN_DRIVER: "580.95.05"
+  # The v3.0.0 tag's commit.
+  ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
+  PHYSICS: isaacsim_physx
+  NAME: test
+  PYTEST_ARGS: ""
+
+secrets:
+  # Registry pull credentials; SkyPilot requires all three in one block.
+  SKYPILOT_DOCKER_SERVER: ghcr.io
+  SKYPILOT_DOCKER_USERNAME: tc-huang
+  SKYPILOT_DOCKER_PASSWORD: null
+
+workdir: .
+
+setup: |
+  bash cloud/jobs/setup_lab.sh
+
+run: |
+  bash cloud/jobs/run_lab.sh cloud/jobs/test.py
