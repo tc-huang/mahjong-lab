@@ -31,7 +31,7 @@ TAKES_A_SECOND = [sys.executable, "-c", "import time; time.sleep(1)"]
 
 
 @pytest.fixture
-def make_env(physics, device):
+def make_env(physics, device, mirabilis):
     """Builds the reach task with one tile and envs environments, seeded with
     seed, first closing the one built before: a process holds one env at a
     time. The last is closed once the test ends."""
@@ -42,7 +42,10 @@ def make_env(physics, device):
     def make(envs: int, seed: int):
         if made:
             made.pop().close()
-        made.append(ManagerBasedRLEnv(create_env_cfg(1, envs, physics, device, seed)))
+        options = RecordOptions(mirabilis=mirabilis)
+        made.append(
+            ManagerBasedRLEnv(create_env_cfg(1, envs, physics, device, seed, options))
+        )
         return made[-1]
 
     yield make
@@ -77,6 +80,10 @@ def test_a_chunk_after_another_in_one_env_is_the_chunk_of_a_new_env(
 ):
     """With two environments, one is still mid-episode when the first chunk
     ends, so the second chunk starts from a reseeded, reset env."""
+    if physics != "newton_mjwarp":
+        # Bit for bit on Newton alone: on PhysX a chunk's motions differ
+        # slightly from a new env's (scripts/record.py).
+        pytest.skip("the same chunk bit for bit is Newton's alone")
     shared, own = tmp_path / "shared", tmp_path / "own"
     env = make_env(2, 0)
     record_chunk(env, 1, Chunk(0, 0, 1), shared / "seed0.hdf5", physics)

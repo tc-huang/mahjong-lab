@@ -19,13 +19,15 @@ difference of their 0 to 255 values; a stale frame differs by about 36."""
 
 
 @pytest.fixture(scope="module")
-def frames(physics, device):
+def frames(physics, device, mirabilis):
     """front_cam frames of an env whose episode ends after 6 control steps,
     from its reset on, the arm held where the reset puts it, and the step
     whose reset began the second episode."""
     from isaaclab.envs import ManagerBasedRLEnv
 
-    cfg = reach_cfg(5, num_envs=1, physics=physics, device=device, seed=11)
+    cfg = reach_cfg(
+        5, num_envs=1, physics=physics, device=device, seed=11, mirabilis=mirabilis
+    )
     cfg.episode_length_s = 0.2
     env = ManagerBasedRLEnv(cfg)
     try:

@@ -7,6 +7,7 @@ file; its plan is the stand's first pick, as the rack's comes only once the
 tile stands."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -42,7 +43,7 @@ OPTIONS = RecordOptions(
 
 
 @pytest.fixture(scope="module")
-def recorded(physics, device, tmp_path_factory):
+def recorded(physics, device, mirabilis, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays, and the
     name of the expert record.py drove it with."""
     from isaaclab.envs import ManagerBasedRLEnv
@@ -51,7 +52,9 @@ def recorded(physics, device, tmp_path_factory):
     from mahjong_lab.scripted.bridge import episodes_ended
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
-    cfg = create_env_cfg(1, 1, physics, device, SEED, OPTIONS)
+    cfg = create_env_cfg(
+        1, 1, physics, device, SEED, replace(OPTIONS, mirabilis=mirabilis)
+    )
     cfg.episode_length_s = EPISODE_S
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)

@@ -23,9 +23,14 @@ SEED = 7
 
 
 @pytest.fixture(scope="module")
-def reach(physics, device):
+def reach(physics, device, mirabilis):
     env = make_reach_env(
-        NUM_TILES, num_envs=NUM_ENVS, physics=physics, device=device, seed=SEED
+        NUM_TILES,
+        num_envs=NUM_ENVS,
+        physics=physics,
+        device=device,
+        seed=SEED,
+        mirabilis=mirabilis,
     )
     try:
         obs, extras = env.reset()

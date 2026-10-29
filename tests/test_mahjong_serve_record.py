@@ -17,7 +17,7 @@ SEED = 3
 
 
 @pytest.fixture(scope="module")
-def recorded(physics, device, tmp_path_factory):
+def recorded(physics, device, mirabilis, tmp_path_factory):
     """The recorded episodes' (seed, env, episode) and lengths, and the
     episodes' time limit [steps], after two batches whose episodes time out
     within them, cut short to half a second: in the first, two more run on
@@ -29,7 +29,9 @@ def recorded(physics, device, tmp_path_factory):
     from mahjong_lab.tasks.reach.instruction import instruction
 
     out = tmp_path_factory.mktemp("serve_record")
-    cfg = reach_cfg(1, num_envs=2, physics=physics, device=device, seed=SEED)
+    cfg = reach_cfg(
+        1, num_envs=2, physics=physics, device=device, seed=SEED, mirabilis=mirabilis
+    )
     cfg.episode_length_s = 0.5
     env = ManagerBasedRLEnv(cfg)
     try:

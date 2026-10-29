@@ -43,7 +43,7 @@ def decoy(env, layout, env_id: int):
 
 
 @pytest.fixture(scope="module")
-def served(physics, device, tmp_path_factory):
+def served(physics, device, mirabilis, tmp_path_factory):
     from isaaclab.envs import ManagerBasedRLEnv
 
     from mahjong_lab.recorder import file_args
@@ -56,7 +56,9 @@ def served(physics, device, tmp_path_factory):
     from mahjong_lab.tasks.tray.instruction import instruction
 
     out = tmp_path_factory.mktemp("dagger")
-    cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=5)
+    cfg = task_cfg(
+        TASK, num_envs=2, physics=physics, device=device, seed=5, mirabilis=mirabilis
+    )
     env = ManagerBasedRLEnv(cfg)
     filled = []
     try:

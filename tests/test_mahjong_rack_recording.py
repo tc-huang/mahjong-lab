@@ -4,6 +4,7 @@ Mahjong-Rack1RedFaces-SO101-v1 as record.py --task rack --detour --vary
 and --device, and read the file back."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -41,7 +42,7 @@ OPTIONS = RecordOptions(
 
 
 @pytest.fixture(scope="module")
-def recorded(physics, device, tmp_path_factory):
+def recorded(physics, device, mirabilis, tmp_path_factory):
     """The file's env_args and its one episode, as arrays, and whether it
     went to the successful file."""
     from isaaclab.envs import ManagerBasedRLEnv
@@ -50,7 +51,9 @@ def recorded(physics, device, tmp_path_factory):
     from mahjong_lab.scripted.bridge import episodes_ended
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
-    cfg = create_env_cfg(1, 1, physics, device, SEED, OPTIONS)
+    cfg = create_env_cfg(
+        1, 1, physics, device, SEED, replace(OPTIONS, mirabilis=mirabilis)
+    )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:

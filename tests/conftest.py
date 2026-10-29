@@ -69,3 +69,10 @@ def physics(request) -> str:
 @pytest.fixture(scope="session")
 def device(request) -> str:
     return request.config.getoption("--device")
+
+
+@pytest.fixture(scope="session")
+def mirabilis(request) -> str | None:
+    """--mirabilis: the quality the tests' cameras render in with mirabilis,
+    or None for the engine's renderer."""
+    return request.config.getoption("--mirabilis")

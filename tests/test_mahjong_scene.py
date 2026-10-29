@@ -135,9 +135,14 @@ def gripper_pose(settled: Settled) -> tuple[np.ndarray, np.ndarray]:
 
 
 @pytest.fixture(scope="module")
-def settled(physics, device):
+def settled(physics, device, mirabilis):
     """The scene after SECONDS of nothing touching the tiles."""
     cfg = resolve_presets(MahjongSceneCfg(num_envs=NUM_ENVS), presets(physics))
+    if mirabilis:
+        from isaaclab_mirabilis.renderer import MirabilisRendererCfg
+
+        cfg.front_cam.renderer_cfg = MirabilisRendererCfg(quality=mirabilis)
+        cfg.gripper_cam.renderer_cfg = MirabilisRendererCfg(quality=mirabilis)
     cfg.tiles = tiles_cfg(SPEC.copies_per_face)
     sim_cfg = resolve_presets(
         SimulationCfg(dt=1 / PHYSICS_HZ, physics=PhysicsCfg()), (physics,)

@@ -6,6 +6,7 @@ the tile stands, so it ends by time and goes to the failed file, which
 holds what the successful one would."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -52,7 +53,7 @@ OPTIONS = RecordOptions(
 
 
 @pytest.fixture(scope="module")
-def recorded(physics, device, tmp_path_factory):
+def recorded(physics, device, mirabilis, tmp_path_factory):
     """The failed file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
@@ -62,7 +63,9 @@ def recorded(physics, device, tmp_path_factory):
     from mahjong_lab.scripted.kinematics import ArmKinematics
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
-    cfg = create_env_cfg(1, 1, physics, device, SEED, OPTIONS)
+    cfg = create_env_cfg(
+        1, 1, physics, device, SEED, replace(OPTIONS, mirabilis=mirabilis)
+    )
     cfg.episode_length_s = EPISODE_S
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)

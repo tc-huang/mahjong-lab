@@ -13,9 +13,15 @@ NUM_ENVS = 2
 
 
 @pytest.fixture(scope="module")
-def reach(physics, device):
+def reach(physics, device, mirabilis):
     env = make_reach_env(
-        7, num_envs=NUM_ENVS, physics=physics, device=device, seed=7, faces="v0"
+        7,
+        num_envs=NUM_ENVS,
+        physics=physics,
+        device=device,
+        seed=7,
+        faces="v0",
+        mirabilis=mirabilis,
     )
     try:
         env.reset()

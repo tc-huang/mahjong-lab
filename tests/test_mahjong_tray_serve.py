@@ -23,7 +23,7 @@ TRACE_EVERY = 50
 
 
 @pytest.fixture(scope="module")
-def served(physics, device, tmp_path_factory):
+def served(physics, device, mirabilis, tmp_path_factory):
     """The served env's episode rows after the scripted policy picked, its
     diagnostics just before, and its trace."""
     from isaaclab.envs import ManagerBasedRLEnv
@@ -35,7 +35,9 @@ def served(physics, device, tmp_path_factory):
     from mahjong_lab.scripts.serve import TrayVectorEnv
 
     log = tmp_path_factory.mktemp("serve") / "episodes.jsonl"
-    cfg = task_cfg(TASK, num_envs=2, physics=physics, device=device, seed=3)
+    cfg = task_cfg(
+        TASK, num_envs=2, physics=physics, device=device, seed=3, mirabilis=mirabilis
+    )
     env = ManagerBasedRLEnv(cfg)
     try:
         vector = TrayVectorEnv(

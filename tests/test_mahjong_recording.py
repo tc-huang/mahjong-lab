@@ -31,12 +31,19 @@ SEED = 3
 
 
 @pytest.fixture(scope="module")
-def recorded(physics, device, tmp_path_factory):
+def recorded(physics, device, mirabilis, tmp_path_factory):
     """The file's env_args and its one episode, as arrays."""
     from isaaclab.envs import ManagerBasedRLEnv
 
     path = tmp_path_factory.mktemp("recording") / "episodes.hdf5"
-    cfg = reach_cfg(NUM_TILES, num_envs=1, physics=physics, device=device, seed=SEED)
+    cfg = reach_cfg(
+        NUM_TILES,
+        num_envs=1,
+        physics=physics,
+        device=device,
+        seed=SEED,
+        mirabilis=mirabilis,
+    )
     cfg.recorders = recorder_cfg(path)
     env = ManagerBasedRLEnv(cfg)
     try:
