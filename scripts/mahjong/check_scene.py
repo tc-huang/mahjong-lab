@@ -183,7 +183,9 @@ def check_layout() -> None:
     thickness = layout["tile_size_m"][2]
     for x, y, z in slots:
         assert abs(x) < light_box.DEPTH / 2 and abs(y) < light_box.LENGTH / 2
-        assert abs(z - light_box.ROOF_TOP - thickness / 2) < TOLERANCE
+        assert (
+            abs(z - light_box.ROOF_TOP - thickness / 2 - parking.CLEARANCE) < TOLERANCE
+        )
 
 
 def main() -> None:

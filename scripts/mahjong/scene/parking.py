@@ -7,14 +7,20 @@ have all its copies spawned.
 
 SLOTS_PER_SIDE = 12
 SPACING = 0.04
+CLEARANCE = 0.0001
+"""How far above the roof a parked tile starts. Spawned exactly touching
+it, a tile can come up overlapping the roof by a rounding error, and
+PhysX, as OvPhysX's official build does too, pushes such a tile off at
+reset, up to a centimetre; 0.02 mm stops that, 0.1 mm leaves room."""
 
 
 def slots(
     center_xy: tuple[float, float], roof_top: float, tile_thickness: float
 ) -> list[tuple[float, float, float]]:
-    """Centers of the parked tiles, face up, row by row along y."""
+    """Centers of the parked tiles, face up, row by row along y, CLEARANCE
+    above the roof."""
     offset = (SLOTS_PER_SIDE - 1) / 2
-    z = roof_top + tile_thickness / 2
+    z = roof_top + tile_thickness / 2 + CLEARANCE
     return [
         (
             center_xy[0] + (i - offset) * SPACING,
