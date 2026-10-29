@@ -22,10 +22,10 @@ from pathlib import Path
 
 RECORDING = "recording.json"
 """The file in a dataset's meta/."""
-VARIABLE = frozenset({"episodes", "out", "root", "device"})
+VARIABLE = frozenset({"episodes", "out", "root", "device", "workers", "worker_chunks"})
 """record.py's arguments that may differ between a dataset's stretches:
-how many episodes it is to hold, where files go and what simulates; every
-other one, a new one included, has to match."""
+how many episodes it is to hold, where files go, what simulates and in how
+many processes; every other one, a new one included, has to match."""
 DATA_CODE = ("src/mahjong_lab", "src/data", "assets", "pyproject.toml", "uv.lock")
 """What the episodes depend on, under the project's root."""
 NOT_DATA_DIRS = frozenset({"__pycache__", "docs", "media"})

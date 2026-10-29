@@ -85,10 +85,11 @@ def plural(count, noun: str) -> str:
 
 
 def speed(stretch: dict) -> dict | None:
-    """How fast the stretch recorded, from its timing, if it has one:
-    successful episodes an hour of recording, of planning, stepping and
-    waiting, and of its whole wall time, and, with the host's price, the
-    dollars each 1000 of them cost over that wall time."""
+    """How fast the stretch recorded, from its timing, if it has one: its
+    --workers, successful episodes an hour of recording, of planning,
+    stepping and waiting, a worker's, and of its whole wall time, and, with
+    the host's price, the dollars each 1000 of them cost over that wall
+    time."""
     timing = stretch.get("timing")
     if not timing or not timing.get("chunks"):
         return None
@@ -103,7 +104,12 @@ def speed(stretch: dict) -> dict | None:
     ).total_seconds()
     per_hour = episodes * 3600 / wall_s if wall_s > 0 else None
     hourly = (stretch.get("environment") or {}).get("hourly_usd")
+    argv = stretch.get("argv") or []
+    workers = flag_value(argv, "--workers") or next(
+        (a.split("=", 1)[1] for a in argv if a.startswith("--workers=")), "1"
+    )
     return {
+        "workers": int(workers),
         "episodes": episodes,
         "build_s": timing.get("build_s"),
         "recording_per_hour": episodes * 3600 / recording_s if recording_s else None,
@@ -295,19 +301,20 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
             "",
             (
                 f"With `--envs {args.get('envs')}`: successful episodes an hour of"
-                " recording (planning, stepping and waiting on the conversion) and"
-                " of the stretch's wall time, and what 1000 of them cost at the"
-                " host's price over that wall time."
+                " a worker's recording (planning, stepping and waiting on the"
+                " conversion) and of the stretch's wall time, and what 1000 of them"
+                " cost at the host's price over that wall time."
             ),
             "",
             (
-                "| # | GPU | Build [s] | Episodes/h recording | Episodes/h wall"
-                " | $ per 1000 |"
+                "| # | GPU | Workers | Build [s] | Episodes/h recording"
+                " | Episodes/h wall | $ per 1000 |"
             ),
-            "| --- | --- | --- | --- | --- | --- |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
             *(
                 f"| {n} | {gpu_text((s.get('environment') or {}).get('gpu'))}"
-                f" | {number(v['build_s'])} | {number(v['recording_per_hour'])}"
+                f" | {v['workers']} | {number(v['build_s'])}"
+                f" | {number(v['recording_per_hour'])}"
                 f" | {number(v['wall_per_hour'])} | {number(v['usd_per_1000'], 2)} |"
                 for n, s, v in speeds
                 if v

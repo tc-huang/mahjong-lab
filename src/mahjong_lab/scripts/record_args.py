@@ -77,6 +77,17 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
         "--chunk", type=int, default=100, help="successful episodes per chunk"
     )
     run.add_argument("--envs", type=int, default=4, help="envs simulated at once")
+    run.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="processes recording chunks at once, each with --envs envs and"
+        " chunks in turn, the dataset's as one process's would be (record.py's"
+        " Chunks). Needs --root",
+    )
+    # A worker's share of the chunks, index:successes, comma-separated, which
+    # record.py gives each of --workers processes.
+    run.add_argument("--worker-chunks", default=None, help=argparse.SUPPRESS)
     run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
     run.add_argument(
         "--physics",
@@ -147,9 +158,12 @@ def parse_args(
         ("--episodes", args.episodes),
         ("--chunk", args.chunk),
         ("--envs", args.envs),
+        ("--workers", args.workers),
     ):
         if value < 1:
             parser.error(f"{flag} takes 1 or more, not {value}")
+    if args.workers > 1 and args.root is None:
+        parser.error("--workers needs --root: record.py converts what they record")
     if args.task in REGISTERED:
         registered = REGISTERED[args.task]
         if args.num_tiles is not None:

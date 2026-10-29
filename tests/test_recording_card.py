@@ -164,7 +164,7 @@ def test_a_timed_stretch_shows_its_speed_and_cost(tmp_path):
     # 50 episodes in 3600 s of recording, and in the stretch's hour of wall time.
     assert "With `--envs 16`" in card
     assert (
-        "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 31 | 50 | 50 | 9.00 |"
+        "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 1 | 31 | 50 | 50 | 9.00 |"
         in card
     )
     assert (

@@ -17,12 +17,19 @@ from mahjong_lab.scripts.record import (
     Chunk,
     Converter,
     RecordOptions,
+    WorkerFailed,
     chunks_left,
     create_env_cfg,
     dataset_name,
+    done_path,
     parse_args,
+    parse_share,
     record_chunk,
     renderer_name,
+    share_arg,
+    wait_recorded,
+    worker_argv,
+    worker_shares,
 )
 
 SUCCEEDS = [sys.executable, "-c", "pass"]
@@ -214,3 +221,47 @@ def test_every_engine_names_its_datasets():
 def test_the_name_follows_the_parsed_arguments(monkeypatch):
     args = record_args(monkeypatch, "--physics", "isaacsim_physx")
     assert dataset_name(args) == "mahjong_v1_reach01_physx"
+
+
+def test_workers_take_the_chunks_in_turn():
+    todo = chunks_left(0, 120, 25, 7)
+    shares = worker_shares(todo, 3)
+    assert [[c.index for c in share] for share in shares] == [[0, 3], [1, 4], [2]]
+    assert parse_share(share_arg(shares[1]), 7) == shares[1]
+    assert worker_shares(todo[:1], 3) == [todo[:1]]
+
+
+def test_a_worker_neither_spawns_workers_nor_converts():
+    argv = [
+        "--task",
+        "tray",
+        "--workers",
+        "3",
+        "--root",
+        "d",
+        "--root=e",
+        "--envs",
+        "16",
+    ]
+    assert worker_argv(argv) == ["--task", "tray", "--envs", "16"]
+
+
+def test_workers_need_root(monkeypatch):
+    argv = ["--task", "tray", "--episodes", "4", "--physics", "ovphysx"]
+    with pytest.raises(SystemExit):
+        parse_args([*argv, "--workers", "2"])
+    assert parse_args([*argv, "--workers", "2", "--root", "d"]).workers == 2
+
+
+def test_a_chunk_its_worker_left_unrecorded_fails(tmp_path):
+    worker = subprocess.Popen(FAILS)
+    with pytest.raises(WorkerFailed):
+        wait_recorded(tmp_path / "seed3.hdf5", worker)
+
+
+def test_a_recorded_chunk_reads_its_done_file_once(tmp_path):
+    path = tmp_path / "seed3.hdf5"
+    done_path(path).write_text('{"build_s": 4.0, "succeeded": 2}')
+    worker = subprocess.Popen(SUCCEEDS)
+    assert wait_recorded(path, worker) == {"build_s": 4.0, "succeeded": 2}
+    assert not done_path(path).exists()

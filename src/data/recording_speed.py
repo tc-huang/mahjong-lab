@@ -76,13 +76,14 @@ def table(found: list[dict]) -> str:
             "### " + ", ".join(f"{k}={v}" for k, v in work if v not in (None, False)),
             "",
             (
-                "| Dataset | GPU | CPU quota | Envs | Episodes | Build [s]"
+                "| Dataset | GPU | CPU quota | Envs | Workers | Episodes | Build [s]"
                 " | Episodes/h recording | Episodes/h wall | $ per 1000 |"
             ),
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
             *(
                 f"| {r['dataset']} | {r['gpu']} | {number(r['cpu_quota'], 1)}"
-                f" | {r['envs']} | {r['episodes']} | {number(r['build_s'])}"
+                f" | {r['envs']} | {r['workers']} | {r['episodes']}"
+                f" | {number(r['build_s'])}"
                 f" | {number(r['recording_per_hour'])}"
                 f" | {number(r['wall_per_hour'])} | {number(r['usd_per_1000'], 2)} |"
                 for r in mine

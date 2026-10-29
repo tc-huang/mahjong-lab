@@ -43,6 +43,16 @@ often as well, and each run's count of them to the dataset's
 meta/recording.json. Without --root, the files are kept and nothing is
 converted.
 
+Workers: --workers N records in N processes at once, each with its own
+env and --envs envs, chunk i in worker i % N, while this process, which
+simulates nothing, converts the chunks in their order. A worker starts a
+chunk only once its last is converted, so the disk holds two chunks a
+worker. The dataset is the one a single process records, its chunks drawn
+from the same seeds; as above, on PhysX a chunk's motions differ slightly
+as whether its env is new differs. Planning runs on the CPU and stalls the
+simulation, so on an RTX 5090 three workers of 16 envs recorded 2.6 times
+as fast as one of 32 (2026-10-30). A worker that fails stops the others.
+
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
 seed, rather than recorded again, so no episode is recorded twice. Its
@@ -77,7 +87,8 @@ import time
 from collections.abc import Generator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
@@ -595,6 +606,139 @@ class Converter:
         return time.perf_counter() - start
 
 
+# Recording in workers.
+
+WORKER_POLL_S = 2.0
+"""How often a worker and record.py look at the files to see a chunk done
+or converted [s]."""
+
+
+class WorkerFailed(RuntimeError):
+    """A worker exited before recording a chunk of its share."""
+
+
+def done_path(path: Path) -> Path:
+    """The file a worker writes once the chunk at path is recorded: its
+    ChunkResult and how long the worker's env took to build."""
+    return path.with_suffix(".done.json")
+
+
+def worker_shares(todo: list[Chunk], workers: int) -> list[list[Chunk]]:
+    """todo dealt in turn to up to workers workers: chunk i to i % workers."""
+    return [share for k in range(workers) if (share := todo[k::workers])]
+
+
+def share_arg(share: list[Chunk]) -> str:
+    """share as --worker-chunks takes it: index:successes, comma-separated."""
+    return ",".join(f"{chunk.index}:{chunk.successes}" for chunk in share)
+
+
+def parse_share(text: str, first_seed: int) -> list[Chunk]:
+    """--worker-chunks' chunks, chunk i drawing from first_seed + i."""
+    chunks = []
+    for item in text.split(","):
+        index, successes = (int(v) for v in item.split(":"))
+        chunks.append(Chunk(index, first_seed + index, successes))
+    return chunks
+
+
+def worker_argv(argv: list[str]) -> list[str]:
+    """record.py's argv for a worker: argv without --workers and --root, so
+    that it records and converts nothing itself."""
+    out: list[str] = []
+    skip = False
+    for arg in argv:
+        if skip:
+            skip = False
+        elif arg in ("--workers", "--root"):
+            skip = True
+        elif not arg.startswith(("--workers=", "--root=")):
+            out.append(arg)
+    return out
+
+
+def wait_converted(path: Path) -> None:
+    """Wait for the chunk at path to be converted, its file deleted, so a
+    worker keeps no more than it and the chunk it records on the disk; exit
+    if record.py, the parent, is gone."""
+    parent = os.getppid()
+    while path.exists():
+        if os.getppid() != parent:
+            sys.exit(f"record.py is gone; {path} not converted")
+        time.sleep(WORKER_POLL_S)
+
+
+def wait_recorded(path: Path, worker: subprocess.Popen) -> dict:
+    """The done file of the chunk at path once worker writes it, removed;
+    raises WorkerFailed if worker exits first."""
+    done = done_path(path)
+    while not done.exists():
+        if worker.poll() is not None and not done.exists():
+            raise WorkerFailed(
+                f"worker {worker.pid} exited {worker.returncode} before {path.name}"
+            )
+        time.sleep(WORKER_POLL_S)
+    result = json.loads(done.read_text())
+    done.unlink()
+    return result
+
+
+def record_in_workers(
+    args: argparse.Namespace,
+    argv: list[str],
+    name: str,
+    dataset_dir: Path | None,
+    todo: list[Chunk],
+    timing: dict | None = None,
+) -> None:
+    """Record todo as record_chunks does, in args.workers processes at once,
+    each with its own env and share of the chunks (worker_shares), as
+    record.py run with argv and --worker-chunks. Each chunk is converted
+    here in the chunks' order, so the dataset is the one record_chunks
+    makes. A worker starts a chunk only once its last one is converted. A
+    worker that fails stops the others; the chunks before the one it
+    failed are converted, its failed episodes too."""
+    shares = worker_shares(todo, args.workers)
+    base = [sys.executable, "-m", "mahjong_lab.scripts.record", *worker_argv(argv)]
+    workers = [
+        subprocess.Popen([*base, "--worker-chunks", share_arg(share)], cwd=REPO)
+        for share in shares
+    ]
+    owner = {
+        c.index: w for w, share in zip(workers, shares, strict=True) for c in share
+    }
+    if timing is not None:
+        timing.update(build_s=None, chunks=[])
+    try:
+        with Converter() as converter:
+            for chunk in todo:
+                path = chunk_path(args.out.resolve(), name, chunk)
+                try:
+                    done = wait_recorded(path, owner[chunk.index])
+                except WorkerFailed:
+                    if dataset_dir is not None:
+                        converter.submit_all(failed_conversion(args, dataset_dir, path))
+                    raise
+                build_s = done.pop("build_s")
+                recorded = ChunkResult(**done)
+                size_gb = path.stat().st_size / 1e9
+                waiting_s = 0.0
+                if dataset_dir is not None:
+                    waiting_s = convert_chunk(converter, args, dataset_dir, name, path)
+                if timing is not None:
+                    timing["build_s"] = round(max(timing["build_s"] or 0, build_s), 1)
+                    timing["chunks"].append(chunk_timing(chunk, recorded, waiting_s))
+                report(name, chunk, recorded, size_gb, waiting_s)
+        for worker in workers:
+            if worker.wait():
+                raise WorkerFailed(f"worker {worker.pid} exited {worker.returncode}")
+    finally:
+        for worker in workers:
+            if worker.poll() is None:
+                worker.terminate()
+                worker.wait()
+
+
 # Recording the dataset.
 
 
@@ -652,9 +796,17 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
     came from, and its episodes that failed go to failed_dataset, logged
     alike."""
     name = dataset_name(args)
+    if args.worker_chunks:
+        record_chunks(args, name, None, parse_share(args.worker_chunks, args.seed))
+        return
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
     todo = chunks_left(held, args.episodes, args.chunk, args.seed)
+    record = (
+        partial(record_in_workers, args, argv)
+        if args.workers > 1
+        else partial(record_chunks, args)
+    )
     if todo and dataset_dir is not None:
         identity = recording_meta.identity(args, REPO)
         seeds_before: set[int] | None = set()
@@ -671,7 +823,7 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
         )
         timing: dict = {}
         try:
-            record_chunks(args, name, dataset_dir, todo, timing)
+            record(name, dataset_dir, todo, timing)
         finally:
             if (failed_after := episodes_held(failed_dir)) > failed_held:
                 failed_seeds = recording_meta.held_seeds(failed_dir, UV_PYTHON)
@@ -704,7 +856,7 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
                     timing,
                 )
     elif todo:
-        record_chunks(args, name, dataset_dir, todo)
+        record(name, dataset_dir, todo)
     if dataset_dir is not None:
         held = episodes_held(dataset_dir)
         print(f"[record] {dataset_dir}: {held}/{args.episodes} episodes")
@@ -712,6 +864,48 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
             raise ShortOfEpisodes(
                 f"{dataset_dir} holds {held} of {args.episodes} episodes"
             )
+
+
+def convert_chunk(
+    converter: Converter,
+    args: argparse.Namespace,
+    dataset_dir: Path,
+    name: str,
+    path: Path,
+) -> float:
+    """Convert the chunk at path, its failed episodes too, into the dataset
+    at dataset_dir and failed_dataset, once the conversion running ends;
+    returns how long that took [s]."""
+    command = conversion_command(
+        path, dataset_dir, f"local/{name}", args.episodes, args.skip_frames
+    )
+    return converter.submit_all(
+        [(command, path), *failed_conversion(args, dataset_dir, path)]
+    )
+
+
+def chunk_timing(chunk: Chunk, recorded: ChunkResult, waiting_s: float) -> dict:
+    """The chunk's entry in a stretch's timing (recording_meta.log_stretch)."""
+    return {
+        "seed": chunk.seed,
+        "succeeded": recorded.succeeded,
+        "failed": recorded.failed,
+        "planning_s": round(recorded.planning_s, 1),
+        "stepping_s": round(recorded.stepping_s, 1),
+        "waiting_s": round(waiting_s, 1),
+    }
+
+
+def report(
+    name: str, chunk: Chunk, recorded: ChunkResult, size_gb: float, waiting_s: float
+) -> None:
+    print(
+        f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
+        f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
+        f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
+        f"stepping {recorded.stepping_s:.0f} s, waiting {waiting_s:.0f} s",
+        flush=True,
+    )
 
 
 def record_chunks(
@@ -744,8 +938,11 @@ def record_chunks(
         timing.update(build_s=round(build_s, 1), chunks=[])
     with Converter() as converter:
         try:
+            previous = None
             for chunk in todo:
                 path = chunk_path(args.out.resolve(), name, chunk)
+                if args.worker_chunks and previous is not None:
+                    wait_converted(previous)
                 try:
                     recorded = record_chunk(
                         env, args.num_tiles, chunk, path, args.physics, options
@@ -759,47 +956,26 @@ def record_chunks(
                 size_gb = path.stat().st_size / 1e9
                 waiting_s = 0.0
                 if dataset_dir is not None:
-                    repo_id = f"local/{name}"
-                    waiting_s = converter.submit_all(
-                        [
-                            (
-                                conversion_command(
-                                    path,
-                                    dataset_dir,
-                                    repo_id,
-                                    args.episodes,
-                                    args.skip_frames,
-                                ),
-                                path,
-                            ),
-                            *failed_conversion(args, dataset_dir, path),
-                        ]
+                    waiting_s = convert_chunk(converter, args, dataset_dir, name, path)
+                if args.worker_chunks:
+                    done_path(path).write_text(
+                        json.dumps({"build_s": build_s, **asdict(recorded)})
                     )
                 if timing is not None:
-                    timing["chunks"].append(
-                        {
-                            "seed": chunk.seed,
-                            "succeeded": recorded.succeeded,
-                            "failed": recorded.failed,
-                            "planning_s": round(recorded.planning_s, 1),
-                            "stepping_s": round(recorded.stepping_s, 1),
-                            "waiting_s": round(waiting_s, 1),
-                        }
-                    )
-                print(
-                    f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
-                    f"{recorded.succeeded} succeeded, {recorded.failed} failed, "
-                    f"{size_gb:.1f} GB; planning {recorded.planning_s:.0f} s, "
-                    f"stepping {recorded.stepping_s:.0f} s, "
-                    f"waiting {waiting_s:.0f} s",
-                    flush=True,
-                )
+                    timing["chunks"].append(chunk_timing(chunk, recorded, waiting_s))
+                if not args.worker_chunks:
+                    report(name, chunk, recorded, size_gb, waiting_s)
+                previous = path
         finally:
             env.close()
 
 
 def main() -> None:
     args = parse_args(description=__doc__)
+    if args.workers > 1 and not args.worker_chunks:
+        # The workers simulate; this process only converts.
+        record_dataset(args, sys.argv[1:])
+        return
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.
     mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
