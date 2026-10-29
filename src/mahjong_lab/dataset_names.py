@@ -12,7 +12,8 @@ side by side on several hosts draw from seeds of their own; and mirabilis
 only when it renders in place of the engine's renderer. The other
 arguments that change the episodes are left out to keep the name short;
 meta/recording.json keeps them all (recording_meta), so a dataset of the
-same name recorded otherwise is not added to.
+same name recorded otherwise is not added to. The episodes a recording
+fails go to <name>_failed beside it (FAILED).
 
 A dataset a model's runs make takes the model's repo name, e.g.
 pi05_mahjong_v1_tray07_twos_physx_vary_off5: <model>_dagger for a DAgger
@@ -42,6 +43,8 @@ MOVES = (
     "tray_turn_deg",
 )
 """The tray task's scene moves, as variation_args names them."""
+FAILED = "_failed"
+"""What a recording's failed episodes' dataset adds to its name."""
 RUNS = ("dagger", "eval")
 N_ACTION_STEPS = "10"
 """The eval and dagger jobs' default N_ACTION_STEPS, which a run's name

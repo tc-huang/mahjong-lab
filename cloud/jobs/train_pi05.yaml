@@ -66,7 +66,7 @@
 # empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
 # the token can write the repo. HUB_CARD=0 keeps the README a repo already
 # has, e.g. one carrying the terms a public repo's weights are under.
-# HUB_PRIVATE=0 creates the repo public; an existing repo keeps its
+# HUB_PRIVATE=1 creates the repo private; an existing repo keeps its
 # visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
 # push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
 # a distribution, and the card links the terms.
@@ -98,7 +98,7 @@ envs:
   HUB_REPO: ""
   HUB_UPLOAD_CKPTS: "1"
   HUB_CARD: "1"
-  HUB_PRIVATE: "1"
+  HUB_PRIVATE: "0"
   CROP_SIDE_CAM: "0"
   GLOBAL_QUANTILES: "0"
   DROP_HOVER_DWELL: "0"
@@ -303,7 +303,7 @@ run: |
   hub+=(--attach "$HOME/training_seeds.json")
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
-  [ "$HUB_PRIVATE" = 0 ] && hub+=(--public)
+  [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)
   # Pushes each checkpoint as it is saved, the last also to main.
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- \

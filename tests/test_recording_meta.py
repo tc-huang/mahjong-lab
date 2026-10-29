@@ -94,12 +94,13 @@ def test_each_stretch_is_logged_under_the_first_identity(tmp_path, monkeypatch):
         "cuda": "12.8",
     }
     argv = ["--task", "tray", "--episodes", "2", "--physics", "isaacsim_physx"]
-    rm.log_stretch(path, {"other": 1}, ROOT, rm.now(), (1, 2), [1], argv, gpu)
+    rm.log_stretch(path, {"other": 1}, ROOT, rm.now(), (1, 2), [1], argv, gpu, 3)
     kept = json.loads((path / "meta" / rm.RECORDING).read_text())
     assert kept["identity"] == ident
     assert [s["episodes"] for s in kept["stretches"]] == [[0, 1], [1, 2]]
     assert kept["stretches"][1]["commit"] == "abc123"
     second = kept["stretches"][1]
+    assert second["failed"] == 3
     assert second["argv"] == argv
     assert second["environment"]["gpu"] == gpu
     assert second["environment"]["image"] == "ghcr.io/x/isaac-lab:3.0.0"

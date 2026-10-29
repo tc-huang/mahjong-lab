@@ -14,10 +14,11 @@ training is the same as on SkyPilot.
   writes it.
 - The SSH key is vast's: `~/.ssh/id_ed25519`, or `VAST_SSH_KEY`. Its public
   key goes to the pod as `PUBLIC_KEY`.
-- The task's secrets come as vast's do. Community hosts are run by
-  individuals: leave the account's secrets off with `--no-secret` and pass a
-  fine-grained token that can write only the run's repository with
-  `--secret HF_TOKEN=<its name in .env>`.
+- The task's secrets come as vast's do, `HF_TOKEN` being `HF_TOKEN_JOBS`,
+  the organization's token, which also opens the job's repos before the
+  pod is rented ([jobs](../jobs/README.md#hub-repos-and-the-token)).
+  Community hosts are run by individuals: leave the other secrets off with
+  `--no-secret`.
 
 ## Usage
 

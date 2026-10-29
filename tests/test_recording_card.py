@@ -100,3 +100,18 @@ def test_a_runs_dataset_gets_its_run_on_the_card(tmp_path):
     assert "an evaluation of [u/pi05_m]" in card and "seed 1000000" in card
     assert "did not train on" in card
     assert "python -m mahjong_lab.scripts.serve --task tray --seed 1000000" in card
+
+
+def test_the_cards_link_a_dataset_and_its_failed_episodes(tmp_path):
+    root = dataset(tmp_path / "d", None)
+    recording = json.loads((root / "meta/recording.json").read_text())
+    for stretch, failed in zip(recording["stretches"], (3, 2), strict=True):
+        stretch["failed"] = failed
+    (root / "meta/recording.json").write_text(json.dumps(recording))
+    card = recording_card(root, "u/d")
+    assert card is not None
+    assert "5 more episodes failed, 95.2 % succeeding" in card
+    assert "[u/d_failed](https://huggingface.co/datasets/u/d_failed)" in card
+    failed_card = recording_card(root, "u/d_failed")
+    assert failed_card is not None
+    assert "failed in the recording of [u/d]" in failed_card

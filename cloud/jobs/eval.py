@@ -25,8 +25,9 @@ each frame's scene, named
 dataset, mahjong_lab.dataset_names.run_name). The job makes it once the
 evaluation ends, failed episodes too and how each ended in its
 meta/outcomes.jsonl, at <the evaluation's directory>/<that name> and,
-with HUB_OWNER, pushes it to a new private Hub repo <HUB_OWNER>/<that
-name>, with a card saying how it ran (run_record.publish_run). DEVICE is cuda:0 by default. Exits with the
+with HUB_OWNER, pushes it to the Hub repo <HUB_OWNER>/<that name>,
+public unless HUB_PRIVATE=1, with a card saying how it ran
+(run_record.publish_run). DEVICE is cuda:0 by default. Exits with the
 first failed evaluation's code, after running them all, 8 before any if
 the code's commit is unknown, 10 before an evaluation whose seed the
 model trained on (run_record.py), the others after it left unrun, or 11
@@ -133,7 +134,9 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     trim(out / "trace", env.get("TRACE") or "all")
     print(f"[eval] {repo}@{rev}, n_action_steps {steps} ended with {code}", flush=True)
     if record and dataset and code == 0:
-        code = publish_run(out, dataset, env.get("HUB_OWNER", ""))
+        code = publish_run(
+            out, dataset, env.get("HUB_OWNER", ""), env.get("HUB_PRIVATE") == "1"
+        )
     return code
 
 

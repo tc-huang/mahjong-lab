@@ -497,3 +497,28 @@ def test_a_run_without_an_owner_stays_on_the_host(ran, monkeypatch):
     calls = fake_uv(monkeypatch)
     assert run_record.publish_run(ran, "m_eval", "") == 0
     assert len(calls) == 1
+
+
+def test_a_recording_pushes_its_failed_episodes_too(tmp_path, monkeypatch):
+    root = tmp_path / "mahjong_v1_x"
+    failed = tmp_path / "mahjong_v1_x_failed"
+    for d in (root, failed):
+        (d / "meta").mkdir(parents=True)
+        (d / "meta/info.json").write_text("{}")
+    calls = []
+
+    class Done:
+        returncode = 0
+
+    def uv_python(*args, check=False):
+        calls.append(args)
+        return Done()
+
+    monkeypatch.setattr(record, "uv_python", uv_python)
+    monkeypatch.delenv("HUB_PRIVATE", raising=False)
+    record.publish(root, 10, "o/mahjong_v1_x")
+    pushes = [c for c in calls if c[0] == "src/data/push_to_hub.py"]
+    assert pushes == [
+        ("src/data/push_to_hub.py", str(root), "o/mahjong_v1_x"),
+        ("src/data/push_to_hub.py", str(failed), "o/mahjong_v1_x_failed"),
+    ]

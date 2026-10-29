@@ -45,21 +45,21 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 - 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
 
-### 推送 checkpoint：只能寫一個 repo 的 token
+### 推送 checkpoint：organization 的 token
 
-訓練要把 checkpoint 推上 Hub，但帳號層級的 `HF_TOKEN` 不能放到 community 主機上。在 Hugging Face 建一個 fine-grained token，只給「寫入這一個 model repo」的權限，放進 `.env`（例如 `HF_TOKEN_SPLIT_MODEL`），再用 `--secret` 換掉 task 的 `HF_TOKEN`：
+訓練要把 checkpoint 推上 Hub，但帳號層級的 token 不能放到任何主機上。每個啟動器都把 `.env` 裡的 `HF_TOKEN_JOBS` 當成主機的 `HF_TOKEN`，這是一把只限定 `tc-huang-mahjong` organization 的 fine-grained token，啟動器也在租機器前用它開好 job 要寫的 repo（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）：
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
-  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
-  --max-hours 8 --env HUB_REPO=<那個 repo> --env BASE_REPO=lerobot/pi05_base \
+  --no-secret WANDB_API_KEY \
+  --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
   uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
 uv run python cloud/vast/vast.py --state split launch --commit <sha> <同樣的參數> --resume
-uv run python cloud/vast/vast.py --state split finish --repo <那個 repo>
+uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<模型>
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。

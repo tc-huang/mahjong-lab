@@ -40,3 +40,16 @@ Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 ya
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                     |
 
 PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README_zh_hant.md)。
+
+## Hub repo 與 token
+
+每個 job 都用 `.env` 裡的 `HF_TOKEN_JOBS` 寫入 Hub：這是一把只限定 `tc-huang-mahjong` organization 的 fine-grained token，能開、能寫這個 organization 的 repo，碰不到個人帳號的 repo。每個啟動器都把它當成主機的 `HF_TOKEN`，並在租機器前用它開好 job 要寫的 repo、確認寫得進去（`hub_repos.py`），名稱或 token 有問題時在本機就會停下：
+
+| Job      | Repo                                                                  |
+| -------- | --------------------------------------------------------------------- |
+| `record` | `HUB_DATASET`，以及失敗回合的 `<HUB_DATASET>_failed`                  |
+| `accept` | `HUB_DATASET`，record job 會讀它的 `acceptance/`                      |
+| 訓練     | `HUB_REPO`                                                            |
+| `eval`   | `RECORD=1` 且有 `HUB_OWNER` 時，每次評估的 `<HUB_OWNER>/<模型>_eval…` |
+
+`HUB_DATASET` 可以只給 owner，例如 `HUB_DATASET=tc-huang-mahjong`，啟動器會補上資料集的名稱。repo 預設開成公開，`HUB_PRIVATE=1` 才是 private；已經存在的 repo 保留原本的可見度。pi0.5 需要的 PaliGemma tokenizer 是 gated repo，token 要有讀取帳號可存取的公開 gated repo 的權限才讀得到。

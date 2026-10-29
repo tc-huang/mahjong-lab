@@ -13,7 +13,7 @@
 # Extra lerobot-train flags go through TRAIN_ARGS:
 #   cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=50000" -r ...
 # With HUB_REPO, each checkpoint's pretrained_model is pushed as it is
-# saved to its branch step-<step> of that private model repo, and the last
+# saved to its branch step-<step> of that model repo, and the last
 # also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab pod to
 # evaluate without passing through this machine, and so that a host lost
 # mid-run loses at most the checkpoint being saved.
@@ -39,6 +39,8 @@ envs:
   DATASET_REPO: ""
   TRAIN_ARGS: ""
   HUB_REPO: ""
+  # 1: the model repo is opened private, else public (cloud/jobs/hub_repos.py).
+  HUB_PRIVATE: "0"
   # The code's commit, which launch.sh and vast.py set; every checkpoint's
   # push names it.
   GIT_COMMIT: ""
@@ -87,7 +89,9 @@ run: |
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   # Pushes each checkpoint as it is saved, the last also to main.
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
-  uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" \
+  public=(--public)
+  [ "$HUB_PRIVATE" = 1 ] && public=()
+  uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
     --attach "$HOME/training_seeds.json" -- \
     scripts/train_lerobot.sh "$POLICY" \

@@ -37,7 +37,7 @@ from accept import gpu
 from git_commit import commit
 from policy_options import code_hash, key, policy
 
-from mahjong_lab.dataset_names import hub_name_mismatch
+from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCEPTED = ROOT / "outputs/accept"
@@ -77,7 +77,7 @@ def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
     """Where record.py, given argv on physics, puts the dataset (--root and
     its name, dataset_names) and how many episodes it is to hold."""
     from mahjong_lab.dataset_names import dataset_name
-    from mahjong_lab.scripts.record import parse_args
+    from mahjong_lab.scripts.record_args import parse_args
 
     args = parse_args([*argv, "--physics", physics])
     if args.root is None:
@@ -91,17 +91,25 @@ def recorded(root: Path) -> int:
 
 
 def publish(root: Path, episodes: int, hub_dataset: str) -> None:
-    """Check the dataset's episodes and, with hub_dataset, push it; exits
-    4, 5 or 6 if that fails."""
+    """Check the dataset's episodes and, with hub_dataset, push it, and its
+    failed episodes' dataset, if any, to <hub_dataset>_failed; exits 4, 5
+    or 6 if that fails."""
     say(f"check {root}: {episodes} episodes")
     if uv_python("src/data/hover_dwell.py", str(root), "--check").returncode:
         sys.exit(4)
     if uv_python("src/data/check_dataset.py", str(root), str(episodes)).returncode:
         sys.exit(5)
     if hub_dataset:
-        say(f"push {root} to {hub_dataset}")
-        if uv_python("src/data/push_to_hub.py", str(root), hub_dataset).returncode:
-            sys.exit(6)
+        private = ["--private"] if os.environ.get("HUB_PRIVATE") == "1" else []
+        failed = root.with_name(root.name + FAILED)
+        for local, repo in ((root, hub_dataset), (failed, hub_dataset + FAILED)):
+            if not (local / "meta/info.json").exists():
+                continue
+            say(f"push {local} to {repo}")
+            if uv_python(
+                "src/data/push_to_hub.py", str(local), repo, *private
+            ).returncode:
+                sys.exit(6)
         say(f"pushed {episodes} episodes")
 
 
@@ -139,7 +147,10 @@ def main() -> None:
     if hub_dataset and (why := hub_name_mismatch(hub_dataset, root.name)):
         say(why)
         sys.exit(9)
-    if hub_dataset and not (root / "meta/info.json").exists():
+    failed = root.with_name(root.name + FAILED)
+    for local, repo in ((root, hub_dataset), (failed, hub_dataset + FAILED)):
+        if not hub_dataset or (local / "meta/info.json").exists():
+            continue
         resume = (
             "import sys; from huggingface_hub import HfApi, snapshot_download\n"
             "repo, root = sys.argv[1:3]\n"
@@ -148,7 +159,7 @@ def main() -> None:
             "                      ignore_patterns=['acceptance/*'])\n"
             "    print(f'[rec] resuming from {repo}', flush=True)\n"
         )
-        if uv_python("-c", resume, hub_dataset, str(root)).returncode:
+        if uv_python("-c", resume, repo, str(local)).returncode:
             sys.exit(7)
     step = int(os.environ.get("PUSH_EVERY") or episodes)
     target = recorded(root)

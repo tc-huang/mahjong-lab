@@ -49,6 +49,9 @@ envs:
   # The code's commit, which vast.py and cloud/skypilot/launch.sh set
   # (git_commit.py).
   GIT_COMMIT: ""
+  # 1: the Hub repos the job writes are opened private, else public
+  # (cloud/jobs/hub_repos.py).
+  HUB_PRIVATE: "0"
 
 secrets:
   # Registry pull credentials; SkyPilot requires all three in one block.

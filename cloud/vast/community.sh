@@ -14,8 +14,9 @@
 # The task is the yaml made fit for such a host, written to
 # outputs/vast/STATE_community.yaml: on vast.py's public base image in
 # place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
-# token, and with none of its secrets, HF_TOKEN left out unless HF_SECRET
-# names in .env a token scoped to what the run reads or writes;
+# token, and with none of its secrets but HF_TOKEN, which is HF_SECRET's
+# token in .env, by default HF_TOKEN_JOBS, the organization's
+# (cloud/jobs/hub_repos.py);
 # cloud/jobs/setup_lab.sh installs the system libraries Kit loads that the
 # Isaac Sim image carries. With TOKENIZER=1 (eval, dagger and lab.yaml by
 # default) the gated PaliGemma tokenizer goes from this machine's Hub cache
@@ -53,7 +54,7 @@ MAX_HOURS=${MAX_HOURS:-3}
 STATE=${STATE:-$JOB}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
-HF_SECRET=${HF_SECRET:-}
+HF_SECRET=${HF_SECRET:-HF_TOKEN_JOBS}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
 RAM=${RAM:-64}

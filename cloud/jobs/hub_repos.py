@@ -1,0 +1,161 @@
+"""The Hub repos a job writes, opened before a host is rented, so that the
+host needs no more than to write them and a wrong name or a token that
+cannot write them stops the launch here rather than on a billing host.
+
+Every repo is opened, and written, with HF_TOKEN_JOBS, a fine-grained
+token of the organization ORG alone: it can open and write the
+organization's repos and none of the account's, and is the HF_TOKEN the
+launchers give the host. A repo is public unless HUB_PRIVATE=1; one there
+already keeps its visibility.
+
+What a job writes follows its envs, the task yaml's with the launch's
+over them, and what its run runs:
+
+- the record job, with HUB_DATASET: the dataset and its failed episodes'
+  <dataset>_failed (record.py); the accept job, the dataset, whose
+  acceptance/ the record job reads. HUB_DATASET may name the owner alone,
+  e.g. tc-huang-mahjong, and is then made <owner>/<the dataset's name>,
+  which RECORD_ARGS and PHYSICS set (mahjong_lab.dataset_names);
+- a training job, HUB_REPO;
+- the eval job, with RECORD=1 and HUB_OWNER, each evaluation's recorded
+  episodes' <HUB_OWNER>/<model>_eval[...] (eval.py).
+
+Run by vast.py and runpod.py before they rent, and by
+cloud/skypilot/launch.sh as
+
+    uv run python cloud/jobs/hub_repos.py <task.yaml> [KEY=VALUE ...]
+
+which prints the envs it set, KEY=VALUE a line, for the launch to pass.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+import yaml
+
+JOBS = Path(__file__).resolve().parent
+REPO = JOBS.parents[1]
+ORG = "tc-huang-mahjong"
+TOKEN = "HF_TOKEN_JOBS"
+
+sys.path.insert(0, str(JOBS))
+
+
+def job_of(task: dict) -> str:
+    """Which job the task is, by what its run runs."""
+    run = task.get("run") or ""
+    for job in ("record", "accept", "eval"):
+        if f"cloud/jobs/{job}.py" in run:
+            return job
+    if "hub_checkpoints.py" in run:
+        return "train"
+    return "other"
+
+
+def dataset_of(envs: dict[str, str]) -> str:
+    """The name of the dataset RECORD_ARGS record on PHYSICS."""
+    import shlex
+
+    from mahjong_lab.dataset_names import dataset_name
+    from mahjong_lab.scripts.record_args import parse_args
+
+    argv = shlex.split(envs.get("RECORD_ARGS", ""))
+    # --episodes, which the name leaves out, is the record job's to give.
+    argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "isaacsim_physx"]
+    return dataset_name(parse_args(argv))
+
+
+def plan(
+    task: dict, envs: dict[str, str]
+) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """The envs to set over envs, and the (repo, repo type) the job writes."""
+    job = job_of(task)
+    if job in ("record", "accept") and envs.get("HUB_DATASET"):
+        from mahjong_lab.dataset_names import hub_name_mismatch
+
+        name = dataset_of(envs)
+        hub = envs["HUB_DATASET"]
+        if "/" not in hub:
+            hub = f"{hub}/{name}"
+        if why := hub_name_mismatch(hub, name):
+            sys.exit(why)
+        repos = [(hub, "dataset")]
+        if job == "record":
+            from mahjong_lab.dataset_names import FAILED
+
+            repos.append((hub + FAILED, "dataset"))
+        return {"HUB_DATASET": hub}, repos
+    if job == "train" and envs.get("HUB_REPO"):
+        return {}, [(envs["HUB_REPO"], "model")]
+    if job == "eval" and envs.get("RECORD") == "1" and envs.get("HUB_OWNER"):
+        from eval import runs
+
+        from mahjong_lab.dataset_names import run_name
+
+        owner = envs["HUB_OWNER"]
+        return {}, [
+            (f"{owner}/{run_name(repo, rev, 'eval', steps)}", "dataset")
+            for repo, rev, steps, _ in runs(envs)
+        ]
+    return {}, []
+
+
+def token() -> str:
+    """HF_TOKEN_JOBS from the shell, else the repository's .env."""
+    value = os.environ.get(TOKEN)
+    env_file = REPO / ".env"
+    if not value and env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if line.startswith(f"{TOKEN}="):
+                value = line.split("=", 1)[1].strip().strip("'\"")
+    if not value:
+        sys.exit(f"{TOKEN}, a token of {ORG}, is not in the shell or .env")
+    return value
+
+
+def open_repos(
+    repos: list[tuple[str, str]], private: bool, api=None, dry: bool = False
+) -> None:
+    """Open each of repos that is not there yet, private or public, and
+    exit unless the token can write each; with dry, only say which."""
+    if dry:
+        for repo, kind in repos:
+            print(f"[hub] {kind} {repo}: to open", file=sys.stderr, flush=True)
+        return
+    if api is None:
+        from huggingface_hub import HfApi
+
+        api = HfApi(token=token())
+    for repo, kind in repos:
+        api.create_repo(repo, repo_type=kind, private=private, exist_ok=True)
+        try:
+            api.auth_check(repo, repo_type=kind, write=True)
+        except Exception as error:  # noqa: BLE001
+            sys.exit(f"{TOKEN} cannot write {kind} {repo}: {error}")
+        print(f"[hub] {kind} {repo}: ready", file=sys.stderr, flush=True)
+
+
+def prepare(
+    task_path: Path, overrides: dict[str, str], api=None, dry: bool = False
+) -> dict[str, str]:
+    """Open the repos the task with overrides writes, or with dry only say
+    which; the envs to set over overrides."""
+    task = yaml.safe_load(task_path.read_text())
+    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
+    envs.update(overrides)
+    updates, repos = plan(task, envs)
+    open_repos(repos, envs.get("HUB_PRIVATE") == "1", api, dry)
+    return updates
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    overrides = dict(pair.split("=", 1) for pair in sys.argv[2:])
+    for key, value in prepare(Path(sys.argv[1]), overrides).items():
+        print(f"{key}={value}")
+
+
+if __name__ == "__main__":
+    main()

@@ -35,7 +35,7 @@ def task(tmp_path):
 
 
 def test_scripts_take_the_task_as_it_is(vast, task, monkeypatch):
-    monkeypatch.setenv("HF_TOKEN", "hf_x y")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "hf_x y")
     files = vast.scripts(task, {"TRAIN_ARGS": "--steps=5 --a='b c'"})
     assert files["setup.sh"] == "echo setup\n"
     assert files["run.sh"] == 'echo "$POLICY $TRAIN_ARGS"\n'
@@ -50,13 +50,13 @@ def test_scripts_take_the_task_as_it_is(vast, task, monkeypatch):
 
 
 def test_scripts_refuse_an_env_the_task_lacks(vast, task, monkeypatch):
-    monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "x")
     with pytest.raises(SystemExit):
         vast.scripts(task, {"STATE_NOISE": "4"})
 
 
 def test_scripts_set_the_commit_whatever_the_overrides(vast, task, monkeypatch):
-    monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "x")
     spec = yaml.safe_load(task.read_text())
     spec["envs"]["GIT_COMMIT"] = ""
     task.write_text(yaml.safe_dump(spec))
@@ -79,7 +79,7 @@ def test_a_commit_resolves_to_its_full_sha(vast):
 
 
 def test_the_training_task_scripts(vast, monkeypatch):
-    monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "x")
     monkeypatch.setenv("WANDB_API_KEY", "y")
     files = vast.scripts(vast.TASK, {"STATE_NOISE_DEG": "4"})
     task = yaml.safe_load(vast.TASK.read_text())
@@ -524,6 +524,13 @@ def test_the_task_is_read_as_the_commit_has_it(vast, tmp_path, monkeypatch):
 
 
 def test_scripts_name_the_image(vast, task, monkeypatch):
-    monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "x")
     files = vast.scripts(task, {}, image="ghcr.io/x/isaac-lab:3.0.0")
     assert "export IMAGE=ghcr.io/x/isaac-lab:3.0.0\n" in files["env.sh"]
+
+
+def test_the_host_gets_the_organizations_token(vast, task, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "account")
+    monkeypatch.setenv("HF_TOKEN_JOBS", "org")
+    files = vast.scripts(task, {})
+    assert files["secrets.sh"] == "export HF_TOKEN=org\n"

@@ -77,8 +77,14 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jobs"))
+import hub_repos
+
 API = "https://console.vast.ai/api/v0"
 REPO = Path(__file__).resolve().parents[2]
+SOURCES = {"HF_TOKEN": "HF_TOKEN_JOBS"}
+"""The shell or .env name each secret is read from where it differs: the
+host gets the organization's token for HF_TOKEN (cloud/jobs/hub_repos.py)."""
 TASK = REPO / "cloud/jobs/train_pi05.yaml"
 OUT = REPO / "outputs/vast"
 STATE = OUT / "instance.json"
@@ -498,8 +504,9 @@ def scripts(
     wanted = {
         k: v for k, v in declared.items() if k not in left_out and k not in REGISTRY
     }
-    found = secrets(wanted)
-    for name, source in (extra or {}).items():
+    extra = {**{k: v for k, v in SOURCES.items() if k in wanted}, **(extra or {})}
+    found = secrets({k: v for k, v in wanted.items() if k not in extra})
+    for name, source in extra.items():
         found[name] = secrets({source: None})[source]
     return {
         "env.sh": "".join(f"export {k}={shlex.quote(v)}\n" for k, v in envs.items()),
@@ -769,9 +776,11 @@ def launch(args) -> None:
     args.task = at_commit(args.task, commit)
     args.run = at_commit(args.run, commit)
     name, login = (args.image, None) if args.image else image(args.task)
+    overrides = dict(e.split("=", 1) for e in args.env)
+    overrides.update(hub_repos.prepare(args.task, overrides, dry=not args.yes))
     files = scripts(
         args.task,
-        dict(e.split("=", 1) for e in args.env),
+        overrides,
         tuple(args.no_secret),
         args.run,
         dict(e.split("=", 1) for e in args.secret),

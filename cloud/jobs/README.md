@@ -62,3 +62,25 @@ they also run in the CPU image.
 | `hub_checkpoints.py`   | the training jobs: runs the training, pushing each checkpoint saved            |
 
 PI0, SmolVLA and the VLABench tasks stay in [`cloud/skypilot`](../skypilot/README.md).
+
+## Hub repos and the token
+
+Every job writes the Hub with `HF_TOKEN_JOBS`, kept in `.env`: a
+fine-grained token of the `tc-huang-mahjong` organization alone, which can
+open and write its repos and none of the account's. Every launcher gives it
+to the host as `HF_TOKEN`, and, before renting, opens the repos the job
+writes with it and checks it can write each (`hub_repos.py`), so a wrong
+name or token stops the launch on this machine:
+
+| Job      | Repos                                                                          |
+| -------- | ------------------------------------------------------------------------------ |
+| `record` | `HUB_DATASET` and its failed episodes' `<HUB_DATASET>_failed`                  |
+| `accept` | `HUB_DATASET`, whose `acceptance/` the record job reads                        |
+| training | `HUB_REPO`                                                                     |
+| `eval`   | with `RECORD=1` and `HUB_OWNER`, each evaluation's `<HUB_OWNER>/<model>_eval…` |
+
+`HUB_DATASET` may name the owner alone, `HUB_DATASET=tc-huang-mahjong`, and
+is then given the dataset's name. A repo is opened public unless
+`HUB_PRIVATE=1`; one there already keeps its visibility. Reading
+PaliGemma's gated tokenizer, which pi0.5 needs, takes the token's
+permission to read the public gated repos the account can.

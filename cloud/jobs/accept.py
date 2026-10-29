@@ -65,8 +65,9 @@ def push(path: Path, repo: str) -> None:
     """path to the Hub dataset repo's acceptance/, from the uv environment."""
     uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
     upload = (
-        "import sys; from huggingface_hub import HfApi; api = HfApi(); "
-        "api.create_repo(sys.argv[2], repo_type='dataset', private=True, exist_ok=True); "
+        "import os, sys; from huggingface_hub import HfApi; api = HfApi(); "
+        "api.create_repo(sys.argv[2], repo_type='dataset', exist_ok=True,"
+        " private=os.environ.get('HUB_PRIVATE') == '1'); "
         "api.upload_file(path_or_fileobj=sys.argv[1], repo_id=sys.argv[2], "
         "repo_type='dataset', path_in_repo='acceptance/' + sys.argv[3])"
     )
@@ -80,7 +81,7 @@ def hub_name(record_args: str, physics: str, hub_dataset: str) -> None:
     """Exit with 9 unless hub_dataset is <owner>/<the name of the dataset
     record_args record on physics>, where the record job looks."""
     from mahjong_lab.dataset_names import dataset_name, hub_name_mismatch
-    from mahjong_lab.scripts.record import parse_args
+    from mahjong_lab.scripts.record_args import parse_args
 
     # --episodes, which the name leaves out, is the record job's to give.
     argv = [*shlex.split(record_args), "--episodes", "1", "--physics", physics]

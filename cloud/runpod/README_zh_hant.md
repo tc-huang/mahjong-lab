@@ -8,7 +8,7 @@
 
 - RunPod 的 API key 放在 `~/.runpod/config.toml`（`runpodctl config` 會寫在這裡）。
 - SSH 金鑰和 vast 相同：`~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`。公鑰以 `PUBLIC_KEY` 傳給 pod。
-- task 的 secrets 和 vast 的取法相同。community 的主機由個人經營：用 `--no-secret` 不帶帳號的 secrets，再用 `--secret HF_TOKEN=<.env 裡的名稱>` 傳一把只能寫這次 repo 的 fine-grained token。
+- task 的 secrets 和 vast 的取法相同，`HF_TOKEN` 是 organization 的 token `HF_TOKEN_JOBS`，租 pod 前也用它開好 job 要寫的 repo（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）。community 的主機由個人經營：其他 secrets 用 `--no-secret` 不帶上去。
 
 ## 用法
 

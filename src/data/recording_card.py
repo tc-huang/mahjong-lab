@@ -11,6 +11,8 @@ import json
 import shlex
 from pathlib import Path
 
+from mahjong_lab.dataset_names import FAILED
+
 REPO_URL = "https://github.com/tc-huang/hands-on-robot-learning"
 LAUNCHED = ("--physics", "--device")
 """record.py's flags the record job adds to RECORD_ARGS, from PHYSICS and
@@ -91,6 +93,33 @@ def commit_link(sha: str | None) -> str:
     return f"[`{sha[:12]}`]({REPO_URL}/tree/{sha})"
 
 
+def dataset_link(repo_id: str) -> str:
+    return f"[{repo_id}](https://huggingface.co/datasets/{repo_id})"
+
+
+def failed_note(repo_id: str, episodes: int, stretches: list[dict]) -> str:
+    """What the dataset is of its recording's failed episodes: those of
+    another dataset, for a <name>_failed one, else how many failed and
+    where they are."""
+    if repo_id.endswith(FAILED):
+        return (
+            "These are the episodes that failed in the recording of"
+            f" {dataset_link(repo_id.removesuffix(FAILED))}, each kept as it"
+            " ended, for seeing what went wrong; they are not demonstrations to"
+            " train on. `meta/outcomes.jsonl` lists them by `episode_index`."
+        )
+    if any(s.get("failed") is None for s in stretches):
+        return "How many episodes failed was not recorded for every stretch."
+    failed = sum(int(s["failed"]) for s in stretches)
+    if not failed:
+        return "No episode failed."
+    rate = 100 * episodes / (episodes + failed)
+    return (
+        f"{failed} more episodes failed, {rate:.1f} % succeeding; they are in"
+        f" {dataset_link(repo_id + FAILED)}."
+    )
+
+
 def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
     """The recording section of the dataset at dataset_dir, to go to the
     Hub as repo_id; None without meta/recording.json."""
@@ -112,6 +141,8 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
         + (f" of the {args['faces']} faces" if args.get("faces") else "")
         + f", recorded with `mahjong_lab.scripts.record` of [{REPO_URL}]({REPO_URL})"
         " (`mahjong/`) and converted with `src/data/isaaclab_to_lerobot.py`.",
+        "",
+        failed_note(repo_id, episodes, stretches),
         "",
         "### Arguments",
         "",

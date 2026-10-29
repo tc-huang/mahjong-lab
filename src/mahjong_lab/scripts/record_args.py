@@ -1,0 +1,184 @@
+"""record.py's command line, read and checked without Isaac Lab, for the
+launchers to name the dataset a job records (dataset_names) before they
+rent a host, and record.py to run it."""
+
+import argparse
+from pathlib import Path
+
+from mahjong_lab.engines import MIRABILIS_QUALITIES, PHYSICS
+from mahjong_lab.scripts.variation_args import add_variation_args, variation
+from mahjong_lab.tasks.common.spec import FACE_SETS
+from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
+from mahjong_lab.tasks.stand.config.so101 import TASKS as STAND_TASKS
+from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
+from mahjong_lab.tasks.tray.variation import STILL
+
+REPO = Path(__file__).resolve().parents[3]
+"""mahjong/, under which the chunks' files go by default."""
+RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
+"""--task's rack tasks, and the kind each registers (tasks.rack.config)."""
+REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
+    "tray": TRAY_TASKS,
+    "stand": STAND_TASKS,
+    **{
+        name: tuple((n, faces) for k, n, faces in RACK_TASKS if k == kind)
+        for name, kind in RACK_KINDS.items()
+    },
+}
+"""The registered tasks, (tiles, face set), of each --task but reach."""
+
+
+def build_parser(description: str | None = None) -> argparse.ArgumentParser:
+    """record.py's flags; parse_args checks how they combine."""
+    parser = argparse.ArgumentParser(
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+
+    dataset = parser.add_argument_group("the dataset")
+    dataset.add_argument("--task", choices=("reach", *REGISTERED), default="reach")
+    dataset.add_argument(
+        "--num-tiles",
+        type=int,
+        default=None,
+        help="reach only, and required there: the tiles laid out",
+    )
+    dataset.add_argument(
+        "--faces",
+        choices=FACE_SETS,
+        default=None,
+        help="lay out one tile of each face of this set;"
+        " for a task but reach, the set picks the task, the first registered's"
+        " if none",
+    )
+    dataset.add_argument(
+        "--episodes", type=int, required=True, help="successful episodes to hold"
+    )
+    dataset.add_argument(
+        "--out",
+        type=Path,
+        default=REPO / "dataset/mahjong_v1_hdf5",
+        help="the chunks' HDF5 files",
+    )
+    dataset.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="the LeRobot datasets; without it nothing is converted",
+    )
+    dataset.add_argument(
+        "--skip-frames",
+        type=int,
+        default=0,
+        help="frames dropped at each episode's start when converting",
+    )
+
+    run = parser.add_argument_group("running")
+    run.add_argument(
+        "--chunk", type=int, default=100, help="successful episodes per chunk"
+    )
+    run.add_argument("--envs", type=int, default=4, help="envs simulated at once")
+    run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
+    run.add_argument(
+        "--physics",
+        choices=PHYSICS,
+        required=True,
+        help="no default: on newton_mjwarp no tray episode succeeds",
+    )
+    run.add_argument("--device", default="cpu")
+    run.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
+    run.add_argument(
+        "--mirabilis-quality", choices=MIRABILIS_QUALITIES, default="newton"
+    )
+
+    policy = parser.add_argument_group("the scripted policy")
+    policy.add_argument(
+        "--start-offset-deg",
+        type=float,
+        default=0.0,
+        help="start each episode's arm off its rest pose by up to this much per joint",
+    )
+    policy.add_argument(
+        "--perturb",
+        action="store_true",
+        help="push the arm off each hover and back, labeling the steps with the"
+        " goals the demonstration intends (scripted.perturbation)",
+    )
+    policy.add_argument(
+        "--detour",
+        action="store_true",
+        help="tray, stand and rack: approach the hovers off them at times and come back"
+        " through them without a stop, each step labeled with the goal the"
+        " servos were sent",
+    )
+    policy.add_argument(
+        "--vary",
+        action="store_true",
+        help="tray, stand and rack: draw each pick's grasp, hover and descent speed; never"
+        " stop between moves",
+    )
+    policy.add_argument(
+        "--start-still",
+        action="store_true",
+        help="tray, stand and rack: hold the arm still for --skip-frames steps before the"
+        " first move, so the dataset's first frame shows the arm at its start"
+        " with the last episode's tiles gone from RTX's antialiasing",
+    )
+    policy.add_argument(
+        "--target-radius",
+        type=float,
+        default=None,
+        help="tray, stand and rack: lay targets out to this far from the pan axis [m],"
+        " short of where the arm grasps (grasp.json)",
+    )
+    add_variation_args(parser)
+    return parser
+
+
+def parse_args(
+    argv: list[str] | None = None, description: str | None = None
+) -> argparse.Namespace:
+    """The command line, or argv, checked; for a task but reach, --num-tiles
+    and --faces are those of the registered task --faces picks."""
+    parser = build_parser(description)
+    args = parser.parse_args(argv)
+    # A --chunk of 0 divides by zero in chunks_left, and a negative one never
+    # ends it; fail here instead, before Kit starts.
+    for flag, value in (
+        ("--episodes", args.episodes),
+        ("--chunk", args.chunk),
+        ("--envs", args.envs),
+    ):
+        if value < 1:
+            parser.error(f"{flag} takes 1 or more, not {value}")
+    if args.task in REGISTERED:
+        registered = REGISTERED[args.task]
+        if args.num_tiles is not None:
+            parser.error(f"the {args.task} task's --faces picks its number of tiles")
+        faces = args.faces or registered[0][1]
+        # Each task registers one per face set.
+        tiles = [n for n, f in registered if f == faces]
+        if not tiles:
+            parser.error(f"no {args.task} task lays out the {faces} set")
+        args.num_tiles, args.faces = tiles[0], faces
+        if args.task != "tray" and variation(args) != STILL:
+            parser.error("the arm's, front_cam's and tray's moves are the tray task's")
+        if args.task != "tray" and args.perturb:
+            parser.error("--perturb is the reach and tray tasks'")
+    elif args.num_tiles is None:
+        parser.error("the reach task needs --num-tiles")
+    elif args.target_radius is not None:
+        parser.error("--target-radius is not the reach task's")
+    elif args.detour or args.vary or args.start_still or variation(args) != STILL:
+        parser.error(
+            "--detour, --vary, --start-still and the arm's, front_cam's and"
+            " tray's moves are not the reach task's"
+        )
+    if args.start_still and not args.skip_frames:
+        parser.error("--start-still holds the arm for --skip-frames steps: give some")
+    if args.perturb and args.detour:
+        parser.error("--perturb and --detour are either-or")
+    if args.perturb and args.vary:
+        parser.error("--perturb and --vary are either-or")
+    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
+        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
+    return args

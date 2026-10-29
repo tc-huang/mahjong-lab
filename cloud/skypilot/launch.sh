@@ -166,15 +166,18 @@ main() {
   local key value
   while read -r key; do
     [[ -n "${key}" ]] || continue
-    value="${!key:-}"
-    [[ -n "${value}" ]] || value="$(from_dotenv "${key}")"
+    # The host's HF_TOKEN is the organization's (cloud/jobs/hub_repos.py).
+    local source="${key}"
+    [[ "${key}" == HF_TOKEN ]] && source=HF_TOKEN_JOBS
+    value="${!source:-}"
+    [[ -n "${value}" ]] || value="$(from_dotenv "${source}")"
     if [[ -z "${value}" && "${key}" == WANDB_API_KEY ]]; then
       value="$(from_netrc)"
     fi
     if [[ -z "${value}" ]]; then
       local hint=""
       [[ "${key}" == WANDB_API_KEY ]] && hint=", or run wandb login"
-      err "${task} needs ${key}: export it or add ${key}=... to .env${hint}"
+      err "${task} needs ${source}: export it or add ${source}=... to .env${hint}"
       exit 1
     fi
     export "${key}=${value}"
@@ -185,6 +188,49 @@ main() {
     err "uncommitted changes in ${REPO_ROOT}: commit them first."
     exit 1
   fi
+  # The Hub repos the job writes are opened here, before anything is
+  # rented, with the organization's token (cloud/jobs/hub_repos.py), and
+  # the envs it sets, e.g. HUB_DATASET's full name, go to the task.
+  local -a env_args=() pairs=()
+  local i=1
+  while ((i <= $#)); do
+    if [[ "${!i}" == --env ]]; then
+      ((i++))
+      pairs+=("${!i}")
+    elif [[ "${!i}" == --env=* ]]; then
+      pairs+=("${!i#--env=}")
+    fi
+    ((i++))
+  done
+  local updates line updated=" "
+  updates="$(uv run --no-dev --project "${REPO_ROOT}" python \
+    "${REPO_ROOT}/cloud/jobs/hub_repos.py" "${task}" ${pairs[@]+"${pairs[@]}"})" || exit 1
+  while read -r line; do
+    [[ -n "${line}" ]] || continue
+    env_args+=(--env "${line}")
+    updated+="${line%%=*} "
+  done <<<"${updates}"
+  # An env set here takes the place of the one given: SkyPilot refuses a
+  # key given twice.
+  local -a args=()
+  local pair
+  i=1
+  while ((i <= $#)); do
+    pair=""
+    if [[ "${!i}" == --env ]] && ((i < $#)); then
+      ((i++))
+      pair="${!i}"
+    elif [[ "${!i}" == --env=* ]]; then
+      pair="${!i#--env=}"
+    fi
+    if [[ -z "${pair}" ]]; then
+      args+=("${!i}")
+    elif [[ "${updated}" != *" ${pair%%=*} "* ]]; then
+      args+=(--env "${pair}")
+    fi
+    ((i++))
+  done
+
   local commit workdir image
   commit="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
   workdir="$(commit_workdir "${commit}")"
@@ -193,9 +239,9 @@ main() {
   [[ -n "${image}" ]] && image_args=(--env "IMAGE=${image}")
 
   echo "secrets: ${secret_args[*]:-none}; GIT_COMMIT=${commit}; IMAGE=${image:-none}" >&2
-  exec sky "${verb}" "$@" ${secret_args[@]+"${secret_args[@]}"} \
+  exec sky "${verb}" "${args[@]}" ${secret_args[@]+"${secret_args[@]}"} \
     --workdir "${workdir}" --env "GIT_COMMIT=${commit}" \
-    ${image_args[@]+"${image_args[@]}"}
+    ${image_args[@]+"${image_args[@]}"} ${env_args[@]+"${env_args[@]}"}
 }
 
 main "$@"

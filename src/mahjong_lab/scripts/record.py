@@ -37,7 +37,11 @@ Lab's environment, while the next chunk records; the file is deleted once
 converted. The disk thus holds one chunk being recorded and one being
 converted: a tray chunk of 50 episodes is about 22 GB. A run that fails
 still waits for the chunk being converted, which is then in the dataset and
-off the disk. Without --root, the files are kept and nothing is converted.
+off the disk. Its failed episodes go to <root>/<dataset>_failed alike, how
+each ended in its meta/outcomes.jsonl, those of a chunk that failed too
+often as well, and each run's count of them to the dataset's
+meta/recording.json. Without --root, the files are kept and nothing is
+converted.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
@@ -80,23 +84,18 @@ from typing import TYPE_CHECKING, Any, Self
 import torch
 
 from mahjong_lab import recording_meta
-from mahjong_lab.dataset_names import dataset_name
+from mahjong_lab.dataset_names import FAILED, dataset_name
 from mahjong_lab.layout import read_grasp, read_layout
 from mahjong_lab.runtime import (
-    MIRABILIS_QUALITIES,
-    PHYSICS,
     RENDERER,
     reach_cfg,
     session,
     task_cfg,
 )
-from mahjong_lab.scripts.variation_args import add_variation_args, variation
-from mahjong_lab.tasks.common.spec import FACE_SETS
-from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
+from mahjong_lab.scripts.record_args import RACK_KINDS, REGISTERED, parse_args
+from mahjong_lab.scripts.variation_args import variation
 from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
-from mahjong_lab.tasks.stand.config.so101 import TASKS as STAND_TASKS
 from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
-from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 from mahjong_lab.tasks.tray.sampling import target_radius as tray_target_radius
 from mahjong_lab.tasks.tray.spec import tray_spec
@@ -114,177 +113,9 @@ REPO = Path(__file__).resolve().parents[3]
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 UV_PYTHON = [UV, "run", "--project", str(REPO), "--frozen", "--no-dev", "python"]
 """Python in the repository's uv environment, where LeRobot and pandas are."""
-RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
-"""--task's rack tasks, and the kind each registers (tasks.rack.config)."""
-REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
-    "tray": TRAY_TASKS,
-    "stand": STAND_TASKS,
-    **{
-        name: tuple((n, faces) for k, n, faces in RACK_TASKS if k == kind)
-        for name, kind in RACK_KINDS.items()
-    },
-}
-"""The registered tasks, (tiles, face set), of each --task but reach."""
 MAX_FAILED_FRACTION = 0.1
 """Of a chunk's episodes, the failures that stop the run: the policy
 succeeds in every acceptance episode, so more means something broke."""
-
-
-# Command line.
-
-
-def build_parser() -> argparse.ArgumentParser:
-    """record.py's flags; parse_args checks how they combine."""
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-
-    dataset = parser.add_argument_group("the dataset")
-    dataset.add_argument("--task", choices=("reach", *REGISTERED), default="reach")
-    dataset.add_argument(
-        "--num-tiles",
-        type=int,
-        default=None,
-        help="reach only, and required there: the tiles laid out",
-    )
-    dataset.add_argument(
-        "--faces",
-        choices=FACE_SETS,
-        default=None,
-        help="lay out one tile of each face of this set;"
-        " for a task but reach, the set picks the task, the first registered's"
-        " if none",
-    )
-    dataset.add_argument(
-        "--episodes", type=int, required=True, help="successful episodes to hold"
-    )
-    dataset.add_argument(
-        "--out",
-        type=Path,
-        default=REPO / "dataset/mahjong_v1_hdf5",
-        help="the chunks' HDF5 files",
-    )
-    dataset.add_argument(
-        "--root",
-        type=Path,
-        default=None,
-        help="the LeRobot datasets; without it nothing is converted",
-    )
-    dataset.add_argument(
-        "--skip-frames",
-        type=int,
-        default=0,
-        help="frames dropped at each episode's start when converting",
-    )
-
-    run = parser.add_argument_group("running")
-    run.add_argument(
-        "--chunk", type=int, default=100, help="successful episodes per chunk"
-    )
-    run.add_argument("--envs", type=int, default=4, help="envs simulated at once")
-    run.add_argument("--seed", type=int, default=0, help="the first chunk's seed")
-    run.add_argument(
-        "--physics",
-        choices=PHYSICS,
-        required=True,
-        help="no default: on newton_mjwarp no tray episode succeeds",
-    )
-    run.add_argument("--device", default="cpu")
-    run.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
-    run.add_argument(
-        "--mirabilis-quality", choices=MIRABILIS_QUALITIES, default="newton"
-    )
-
-    policy = parser.add_argument_group("the scripted policy")
-    policy.add_argument(
-        "--start-offset-deg",
-        type=float,
-        default=0.0,
-        help="start each episode's arm off its rest pose by up to this much per joint",
-    )
-    policy.add_argument(
-        "--perturb",
-        action="store_true",
-        help="push the arm off each hover and back, labeling the steps with the"
-        " goals the demonstration intends (scripted.perturbation)",
-    )
-    policy.add_argument(
-        "--detour",
-        action="store_true",
-        help="tray, stand and rack: approach the hovers off them at times and come back"
-        " through them without a stop, each step labeled with the goal the"
-        " servos were sent",
-    )
-    policy.add_argument(
-        "--vary",
-        action="store_true",
-        help="tray, stand and rack: draw each pick's grasp, hover and descent speed; never"
-        " stop between moves",
-    )
-    policy.add_argument(
-        "--start-still",
-        action="store_true",
-        help="tray, stand and rack: hold the arm still for --skip-frames steps before the"
-        " first move, so the dataset's first frame shows the arm at its start"
-        " with the last episode's tiles gone from RTX's antialiasing",
-    )
-    policy.add_argument(
-        "--target-radius",
-        type=float,
-        default=None,
-        help="tray, stand and rack: lay targets out to this far from the pan axis [m],"
-        " short of where the arm grasps (grasp.json)",
-    )
-    add_variation_args(parser)
-    return parser
-
-
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """The command line, or argv, checked; for a task but reach, --num-tiles
-    and --faces are those of the registered task --faces picks."""
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    # A --chunk of 0 divides by zero in chunks_left, and a negative one never
-    # ends it; fail here instead, before Kit starts.
-    for flag, value in (
-        ("--episodes", args.episodes),
-        ("--chunk", args.chunk),
-        ("--envs", args.envs),
-    ):
-        if value < 1:
-            parser.error(f"{flag} takes 1 or more, not {value}")
-    if args.task in REGISTERED:
-        registered = REGISTERED[args.task]
-        if args.num_tiles is not None:
-            parser.error(f"the {args.task} task's --faces picks its number of tiles")
-        faces = args.faces or registered[0][1]
-        # Each task registers one per face set.
-        tiles = [n for n, f in registered if f == faces]
-        if not tiles:
-            parser.error(f"no {args.task} task lays out the {faces} set")
-        args.num_tiles, args.faces = tiles[0], faces
-        if args.task != "tray" and variation(args) != STILL:
-            parser.error("the arm's, front_cam's and tray's moves are the tray task's")
-        if args.task != "tray" and args.perturb:
-            parser.error("--perturb is the reach and tray tasks'")
-    elif args.num_tiles is None:
-        parser.error("the reach task needs --num-tiles")
-    elif args.target_radius is not None:
-        parser.error("--target-radius is not the reach task's")
-    elif args.detour or args.vary or args.start_still or variation(args) != STILL:
-        parser.error(
-            "--detour, --vary, --start-still and the arm's, front_cam's and"
-            " tray's moves are not the reach task's"
-        )
-    if args.start_still and not args.skip_frames:
-        parser.error("--start-still holds the arm for --skip-frames steps: give some")
-    if args.perturb and args.detour:
-        parser.error("--perturb and --detour are either-or")
-    if args.perturb and args.vary:
-        parser.error("--perturb and --vary are either-or")
-    if args.renderer == "mirabilis" and args.physics != "newton_mjwarp":
-        parser.error("--renderer mirabilis renders --physics newton_mjwarp only")
-    return args
 
 
 # The dataset and its chunks.
@@ -334,6 +165,10 @@ def chunk_path(out: Path, name: str, chunk: Chunk) -> Path:
     """The HDF5 file chunk of the dataset name records into, under out, the
     directory of every dataset's files (--out)."""
     return out / name / f"seed{chunk.seed}.hdf5"
+
+
+class TooManyFailures(RuntimeError):
+    """More of a chunk's episodes failed than MAX_FAILED_FRACTION allows."""
 
 
 def failed_path(path: Path) -> Path:
@@ -656,7 +491,7 @@ def record_chunk(
             result.succeeded = recorder.exported_successful_episode_count
             result.failed = recorder.exported_failed_episode_count
             if result.failed > max_failed:
-                raise RuntimeError(
+                raise TooManyFailures(
                     f"{result.failed} episodes failed in {path}; see "
                     f"{failed_path(path).name}"
                 )
@@ -710,6 +545,11 @@ def convert(command: list[str], path: Path) -> None:
     path.unlink()
 
 
+def convert_all(conversions: list[tuple[list[str], Path]]) -> None:
+    for command, path in conversions:
+        convert(command, path)
+
+
 class Converter:
     """Runs conversions, conversion_command's or another, in the
     background, one at a time: the disk holds the file being converted and
@@ -737,8 +577,12 @@ class Converter:
     def submit(self, command: list[str], path: Path) -> float:
         """Wait for the conversion running, then convert the file at path
         with command and delete it; returns how long it waited [s]."""
+        return self.submit_all([(command, path)])
+
+    def submit_all(self, conversions: list[tuple[list[str], Path]]) -> float:
+        """As submit, for each (command, path) of conversions in turn."""
         waited_s = self.wait()
-        self._running = self._executor.submit(convert, command, path)
+        self._running = self._executor.submit(convert_all, conversions)
         return waited_s
 
     def wait(self) -> float:
@@ -775,6 +619,26 @@ def gpu_info(device: str) -> dict | None:
     }
 
 
+def failed_dataset(dataset_dir: Path) -> Path:
+    """Where the dataset at dataset_dir's failed episodes go."""
+    return dataset_dir.with_name(dataset_dir.name + FAILED)
+
+
+def failed_conversion(
+    args: argparse.Namespace, dataset_dir: Path, path: Path
+) -> list[tuple[list[str], Path]]:
+    """The conversion of the chunk at path's failed episodes, if any, into
+    failed_dataset, how each ended in its meta/outcomes.jsonl."""
+    failed = failed_path(path)
+    if not failed.exists():
+        return []
+    root = failed_dataset(dataset_dir)
+    command = conversion_command(
+        failed, root, f"local/{root.name}", 0, args.skip_frames, include_failed=True
+    )
+    return [(command, failed)]
+
+
 class ShortOfEpisodes(RuntimeError):
     """The dataset holds fewer episodes than asked for."""
 
@@ -785,7 +649,8 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
     recording_meta.Mismatch if it holds episodes recorded otherwise or
     from the seeds to come. What a run adds is logged in its
     meta/recording.json, failed or not, with argv, the command line args
-    came from."""
+    came from, and its episodes that failed go to failed_dataset, logged
+    alike."""
     name = dataset_name(args)
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
@@ -799,9 +664,29 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
             )
             seeds_before = recording_meta.held_seeds(dataset_dir, UV_PYTHON)
         started = recording_meta.now()
+        failed_dir = failed_dataset(dataset_dir)
+        failed_held = episodes_held(failed_dir)
+        failed_seeds_before = (
+            recording_meta.held_seeds(failed_dir, UV_PYTHON) if failed_held else set()
+        )
+        failed: list[int] = []
         try:
-            record_chunks(args, name, dataset_dir, todo)
+            record_chunks(args, name, dataset_dir, todo, failed)
         finally:
+            if (failed_after := episodes_held(failed_dir)) > failed_held:
+                failed_seeds = recording_meta.held_seeds(failed_dir, UV_PYTHON)
+                recording_meta.log_stretch(
+                    failed_dir,
+                    identity,
+                    REPO,
+                    started,
+                    (failed_held, failed_after),
+                    None
+                    if failed_seeds is None or failed_seeds_before is None
+                    else sorted(failed_seeds - failed_seeds_before),
+                    argv,
+                    gpu_info(args.device),
+                )
             if (after := episodes_held(dataset_dir)) > held:
                 seeds_after = recording_meta.held_seeds(dataset_dir, UV_PYTHON)
                 recording_meta.log_stretch(
@@ -815,6 +700,7 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
                     else sorted(seeds_after - seeds_before),
                     argv,
                     gpu_info(args.device),
+                    sum(failed),
                 )
     elif todo:
         record_chunks(args, name, dataset_dir, todo)
@@ -828,11 +714,17 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
 
 
 def record_chunks(
-    args: argparse.Namespace, name: str, dataset_dir: Path | None, todo: list[Chunk]
+    args: argparse.Namespace,
+    name: str,
+    dataset_dir: Path | None,
+    todo: list[Chunk],
+    failed: list[int] | None = None,
 ) -> None:
     """Record todo, chunks of the dataset name, one after another in one env
     as args sets it up; with dataset_dir, convert each into the LeRobot
-    dataset there while the next records."""
+    dataset there while the next records, and its failed episodes into
+    <dataset_dir>_failed (failed_dataset), those of a chunk that failed too
+    often too. Each chunk's count of failed episodes goes to failed."""
     from isaaclab.envs import ManagerBasedRLEnv
 
     options = RecordOptions.from_args(args)
@@ -848,18 +740,36 @@ def record_chunks(
         try:
             for chunk in todo:
                 path = chunk_path(args.out.resolve(), name, chunk)
-                recorded = record_chunk(
-                    env, args.num_tiles, chunk, path, args.physics, options
-                )
+                try:
+                    recorded = record_chunk(
+                        env, args.num_tiles, chunk, path, args.physics, options
+                    )
+                except TooManyFailures:
+                    # They are what tells what broke; the host may go with
+                    # the files.
+                    if dataset_dir is not None:
+                        converter.submit_all(failed_conversion(args, dataset_dir, path))
+                    raise
+                if failed is not None:
+                    failed.append(recorded.failed)
                 size_gb = path.stat().st_size / 1e9
                 waiting_s = 0.0
                 if dataset_dir is not None:
                     repo_id = f"local/{name}"
-                    waiting_s = converter.submit(
-                        conversion_command(
-                            path, dataset_dir, repo_id, args.episodes, args.skip_frames
-                        ),
-                        path,
+                    waiting_s = converter.submit_all(
+                        [
+                            (
+                                conversion_command(
+                                    path,
+                                    dataset_dir,
+                                    repo_id,
+                                    args.episodes,
+                                    args.skip_frames,
+                                ),
+                                path,
+                            ),
+                            *failed_conversion(args, dataset_dir, path),
+                        ]
                     )
                 print(
                     f"[record] {name} chunk {chunk.index} seed {chunk.seed}: "
@@ -874,7 +784,7 @@ def record_chunks(
 
 
 def main() -> None:
-    args = parse_args()
+    args = parse_args(description=__doc__)
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.
     with session(args.physics, args.device):

@@ -251,9 +251,12 @@ def bring_up(
 
 def launch(args) -> None:
     commit = vast.full_sha(args.commit)
+    task = vast.at_commit(args.task, commit)
+    overrides = dict(e.split("=", 1) for e in args.env)
+    overrides.update(vast.hub_repos.prepare(task, overrides, dry=not args.yes))
     files = vast.scripts(
-        vast.at_commit(args.task, commit),
-        dict(e.split("=", 1) for e in args.env),
+        task,
+        overrides,
         tuple(args.no_secret),
         vast.at_commit(args.run, commit),
         dict(e.split("=", 1) for e in args.secret),

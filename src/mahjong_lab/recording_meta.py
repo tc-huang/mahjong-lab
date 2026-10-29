@@ -259,11 +259,12 @@ def log_stretch(
     seeds: list[int] | None,
     argv: list[str],
     gpu: dict | None,
+    failed: int | None = None,
 ) -> None:
     """Add a stretch to the dataset's recording.json, writing it with ident
     if the dataset has none: its commit, when it ran, the episodes it added
-    (from, to), the seeds of its chunks, record.py's argv and what it ran
-    on (environment)."""
+    (from, to), the seeds of its chunks, record.py's argv, what it ran on
+    (environment) and how many episodes failed, if told."""
     path = dataset_dir / "meta" / RECORDING
     kept = read(dataset_dir) or {"identity": ident, "stretches": []}
     kept["stretches"].append(
@@ -275,6 +276,7 @@ def log_stretch(
             "seeds": seeds,
             "argv": argv,
             "environment": environment(root, gpu),
+            "failed": failed,
         }
     )
     path.write_text(json.dumps(kept, indent=2) + "\n")

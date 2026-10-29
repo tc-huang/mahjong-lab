@@ -92,13 +92,14 @@ def uv_python(*args: str) -> int:
     return subprocess.run([*cmd, *args], cwd=root, check=False).returncode
 
 
-def publish_run(out: Path, dataset: str, owner: str) -> int:
+def publish_run(out: Path, dataset: str, owner: str, private: bool = False) -> int:
     """Make the episodes a run recorded under out/episodes the LeRobot
     dataset out/<dataset>, failed ones too, how each ended in its
     meta/outcomes.jsonl, with out's run.json and episodes.jsonl in its
-    meta/, and, with owner, push it to a new Hub repo
-    <owner>/<dataset>, whose card says how it ran (recording_card.py). 0, or
-    NOT_PUBLISHED if a step fails or the repo is there already."""
+    meta/, and, with owner, push it to the Hub repo <owner>/<dataset>,
+    public unless private, whose card says how it ran (recording_card.py).
+    0, or NOT_PUBLISHED if a step fails or the repo holds a dataset
+    already."""
     files = sorted(str(p) for p in (out / "episodes").glob("*.hdf5"))
     root = out / dataset
     if not files:
@@ -121,15 +122,18 @@ def publish_run(out: Path, dataset: str, owner: str) -> int:
         return 0
     repo = f"{owner}/{dataset}"
     # A run's dataset is pushed once: another of the same name would
-    # replace its files.
-    there = (
-        "import sys; from huggingface_hub import HfApi;"
-        " sys.exit(HfApi().repo_exists(sys.argv[1], repo_type='dataset'))"
+    # replace its files. The launcher opens the repo empty
+    # (hub_repos.py), so one holding a dataset is another run's.
+    held = (
+        "import sys; from huggingface_hub import HfApi; api = HfApi();"
+        " sys.exit(api.repo_exists(sys.argv[1], repo_type='dataset') and"
+        " 'meta/info.json' in api.list_repo_files(sys.argv[1], repo_type='dataset'))"
     )
-    if uv_python("-c", there, repo):
-        print(f"[run] {repo} is there already: not pushed", flush=True)
+    if uv_python("-c", held, repo):
+        print(f"[run] {repo} holds a dataset already: not pushed", flush=True)
         return NOT_PUBLISHED
-    if uv_python("src/data/push_to_hub.py", str(root), repo, "--private"):
+    private_flag = ["--private"] if private else []
+    if uv_python("src/data/push_to_hub.py", str(root), repo, *private_flag):
         return NOT_PUBLISHED
     print(f"[run] pushed {root} to {repo}", flush=True)
     return 0

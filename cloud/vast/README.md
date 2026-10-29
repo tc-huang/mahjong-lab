@@ -107,25 +107,25 @@ instance holds. Nothing secret goes to them:
 - Rank offers by what the whole run costs: some hosts charge $0.016 per GB
   downloaded, and Isaac Lab's image and Isaac Sim come to about 50 GB.
 
-### Pushing checkpoints: a token for one repo
+### Pushing checkpoints: the organization's token
 
-Training pushes checkpoints to the Hub, but the account-wide `HF_TOKEN` must
-not reach a community host. Make a fine-grained token on Hugging Face that
-can write only that one model repo, put it in `.env` (e.g.
-`HF_TOKEN_SPLIT_MODEL`) and swap it in for the task's `HF_TOKEN` with
-`--secret`:
+Training pushes checkpoints to the Hub, and the account-wide token must not
+reach any host. Every launcher gives the host `HF_TOKEN_JOBS` from `.env` as
+its `HF_TOKEN`, a fine-grained token of the `tc-huang-mahjong` organization
+alone, and opens the job's repos with it before renting
+([jobs](../jobs/README.md#hub-repos-and-the-token)):
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
-  --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
-  --max-hours 8 --env HUB_REPO=<that repo> --env BASE_REPO=lerobot/pi05_base \
+  --no-secret WANDB_API_KEY \
+  --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<model> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
   uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
 uv run python cloud/vast/vast.py --state split launch --commit <sha> <the same arguments> --resume
-uv run python cloud/vast/vast.py --state split finish --repo <that repo>
+uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<model>
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push,
