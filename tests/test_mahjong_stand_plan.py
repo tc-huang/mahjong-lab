@@ -113,6 +113,11 @@ PLAIN = (
 """Each episode's segments as planned before the detour, vary and start
 still options: steps, sum of q, sum of |qd|. The leave's two segments,
 the release and the turn away, are taken as the one they were then."""
+Q_TOLERANCE = 1e-3
+QD_TOLERANCE = 0.05
+"""Room for the float32 IK's rounding, which differs between platforms:
+macOS planned the same steps as Linux, each sum off by up to 4e-4 and
+0.011."""
 
 
 def test_without_options_the_episodes_are_planned_as_before_them(planned):
@@ -123,5 +128,5 @@ def test_without_options_the_episodes_are_planned_as_before_them(planned):
         assert len(moves_list) == len(pinned)
         for moves, (steps, q, qd) in zip(moves_list, pinned, strict=True):
             assert len(moves.q) == steps
-            assert math.isclose(float(moves.q.sum()), q, abs_tol=1e-4)
-            assert math.isclose(float(np.abs(moves.qd).sum()), qd, abs_tol=1e-4)
+            assert math.isclose(float(moves.q.sum()), q, abs_tol=Q_TOLERANCE)
+            assert math.isclose(float(np.abs(moves.qd).sum()), qd, abs_tol=QD_TOLERANCE)
