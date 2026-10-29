@@ -674,6 +674,8 @@ def bring_up(
     what a run made."""
     deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
     running_since = error_since = None
+    # A fixed beat, whatever the requests and ssh tries in between take.
+    beat = time.monotonic()
     while time.time() < deadline:
         info = instance(state["id"])
         status = info.get("actual_status")
@@ -708,7 +710,8 @@ def bring_up(
         print(
             f"{time.strftime('%H:%M:%S')} {status} {(info.get('status_msg') or '')[:300]}"
         )
-        time.sleep(20)
+        beat += 20
+        time.sleep(max(0.0, beat - time.monotonic()))
     else:
         if resume:
             sys.exit(f"no ssh after {BOOT_MINUTES} minutes; instance left as it is")
