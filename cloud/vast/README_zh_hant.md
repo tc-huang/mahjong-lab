@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast_train.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以訓練流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
+在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的 task yaml（[`cloud/jobs`](../jobs/README_zh_hant.md) 的 job 或其他），不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以 job 的流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
 
 在 community 主機上（不放金鑰）也能訓練（用只能寫一個 repo 的 token 推送），以及透過 `community.sh` 跑 [`cloud/jobs`](../jobs/README_zh_hant.md) 的 Isaac Lab job，見 [community 主機](#community-主機)與[在 community 主機上跑 job](#在-community-主機上跑-job)。
 
@@ -15,14 +15,14 @@
 ## 用法
 
 ```bash
-uv run python cloud/vast/vast_train.py offers          # 符合條件的機器
-uv run python cloud/vast/vast_train.py launch --commit <sha> \
+uv run python cloud/vast/vast.py offers          # 符合條件的機器
+uv run python cloud/vast/vast.py launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # 只印出會租的機器，腳本寫到 outputs/vast/preview_*
-uv run python cloud/vast/vast_train.py launch --commit <sha> --env ... --yes   # 租機器並開始
-uv run python cloud/vast/vast_train.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
-uv run python cloud/vast/vast_train.py status | logs [N] | destroy
-uv run python cloud/vast/vast_train.py exec '<指令>' < 輸入
-uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目的目錄>
+uv run python cloud/vast/vast.py launch --commit <sha> --env ... --yes   # 租機器並開始
+uv run python cloud/vast/vast.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
+uv run python cloud/vast/vast.py status | logs [N] | destroy
+uv run python cloud/vast/vast.py exec '<指令>' < 輸入
+uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目錄>
 ```
 
 `--state NAME` 把機器的狀態存在 `outputs/vast/NAME.json`，錄製和訓練的機器可以同時存在。
@@ -50,16 +50,16 @@ uv run python cloud/vast/vast_train.py --state rec copy <目錄> --to train <目
 訓練要把 checkpoint 推上 Hub，但帳號層級的 `HF_TOKEN` 不能放到 community 主機上。在 Hugging Face 建一個 fine-grained token，只給「寫入這一個 model repo」的權限，放進 `.env`（例如 `HF_TOKEN_SPLIT_MODEL`），再用 `--secret` 換掉 task 的 `HF_TOKEN`：
 
 ```bash
-uv run python cloud/vast/vast_train.py --state split launch --commit <sha> --community \
+uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
   --max-hours 8 --env HUB_REPO=<那個 repo> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python cloud/vast/vast_train.py --state split exec \
+  uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python cloud/vast/vast_train.py --state split launch --commit <sha> <同樣的參數> --resume
-uv run python cloud/vast/vast_train.py --state split finish --repo <那個 repo>
+uv run python cloud/vast/vast.py --state split launch --commit <sha> <同樣的參數> --resume
+uv run python cloud/vast/vast.py --state split finish --repo <那個 repo>
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
@@ -79,7 +79,7 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
   CMD="cloud/vast/eval_tray_sweep.py <repo> step-030000 twos 14 84 5,10 <name>"
 ```
 
-- **task**：由 yaml 產生 `outputs/vast/STATE_community.yaml`（`vast_train.py community-task`）：拿掉私有 image 和 registry 的 secrets，改用 `vast_train.py` 的公開基本 image；`cloud/jobs/setup_lab.sh` 會裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。yaml 的其他 secrets 不放上主機，`HF_TOKEN` 也是，除非 `HF_SECRET` 指定 `.env` 裡一把只能存取這次 repo 的 token。
+- **task**：由 yaml 產生 `outputs/vast/STATE_community.yaml`（`vast.py community-task`）：拿掉私有 image 和 registry 的 secrets，改用 `vast.py` 的公開基本 image；`cloud/jobs/setup_lab.sh` 會裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。yaml 的其他 secrets 不放上主機，`HF_TOKEN` 也是，除非 `HF_SECRET` 指定 `.env` 裡一把只能存取這次 repo 的 token。
 - **tokenizer**：`TOKENIZER=1` 時（eval、dagger job 與 `lab.yaml` 預設如此），PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
 - **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
 - **收尾**：結束後把 `FETCH` 傳回本機，失敗會重試，比對檔案數相同才刪機器；eval、dagger job 與 `lab.yaml` 預設是 `outputs/eval/NAME`，accept、test job 是 `outputs/accept`、`outputs/test/NAME`，會自己推上 Hub 的 job 則不拉。看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。

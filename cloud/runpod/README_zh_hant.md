@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod_train.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../vast/README_zh_hant.md) 的 `vast_train.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
+在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../vast/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
 
 ## 設定
 
@@ -13,13 +13,13 @@
 ## 用法
 
 ```bash
-uv run python cloud/runpod/runpod_train.py offers      # 90 GB 以上的 GPU 和價格
-uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \
+uv run python cloud/runpod/runpod.py offers      # 90 GB 以上的 GPU 和價格
+uv run python cloud/runpod/runpod.py --state NAME launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="... --wandb.enable=false" \
   --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_RUN    # 腳本寫到 outputs/runpod/preview_*
-uv run python cloud/runpod/runpod_train.py --state NAME launch ... --yes   # 租機器並開始
-uv run python cloud/runpod/runpod_train.py --state NAME status | stop | terminate
-uv run python cloud/runpod/runpod_train.py --state NAME exec '<指令>' < input
+uv run python cloud/runpod/runpod.py --state NAME launch ... --yes   # 租機器並開始
+uv run python cloud/runpod/runpod.py --state NAME status | stop | terminate
+uv run python cloud/runpod/runpod.py --state NAME exec '<指令>' < input
 ```
 
 - 一張 RTX PRO 6000 Blackwell Server Edition，community cloud，映像檔 `runpod/base:0.7.0-cuda1281-ubuntu2404`，容器硬碟 40 GB，volume 250 GB 掛在 `/workspace`。2026-10-14 每小時 $1.69 加硬碟，合計 $1.73，pi0.5 每秒 1.59 步。

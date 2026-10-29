@@ -119,7 +119,7 @@
 
 1. **運動學**：仿照 `check_grasp.py`、`check_stand_tile.py`，寫一個量牌架這一段的工具：立牌點偏 ±5 mm、±10° 時，夾取、搬運轉向、放進端擋那一格、滑動、離開整條都解得出、通過 `grasp.Clear`；把夾持位置與牌架的淨空區寫進 json，給 env 判定「牌在手中」與「掉落」。
 2. **Newton**（本機 Docker，CPU）：先跑子 task（`Rack1RedFaces`、`Rack7TwosFaces`），再跑 StandRack。Newton 上夾爪碰到放下的牌會讓牌下沉，放進凹槽和滑動的結果只當參考。
-3. **PhysX**（vast.ai，用 `cloud/vast/vast_train.py`，不經 SkyPilot）：照托盤 task 的 `cloud/vast/accept_tray.py`、`cloud/vast/eval_tray.sh`，每個 task 跑 16 個環境 × 8 回合，標準是 128/128，加上 `--detour --vary --start-still --start-offset-deg 5`；同時用 `src/data/hover_dwell.py --check` 確認每回合最長的停留不超過 10 幀。過了才錄資料。`vast_train.py` 上傳的是 `git archive` 指定的 commit，要先 commit。
+3. **PhysX**（vast.ai，用 `cloud/vast/vast.py`，不經 SkyPilot）：照托盤 task 的 `cloud/vast/accept_tray.py`、`cloud/vast/eval_tray.sh`，每個 task 跑 16 個環境 × 8 回合，標準是 128/128，加上 `--detour --vary --start-still --start-offset-deg 5`；同時用 `src/data/hover_dwell.py --check` 確認每回合最長的停留不超過 10 幀。過了才錄資料。`vast.py` 上傳的是 `git archive` 指定的 commit，要先 commit。
 
 ## 子 task 的起始狀態
 

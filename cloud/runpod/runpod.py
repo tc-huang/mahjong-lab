@@ -1,8 +1,8 @@
-"""Run a SkyPilot training task on a RunPod community-cloud GPU through
-RunPod's GraphQL API, without SkyPilot, whose RunPod catalog holds only the
-secure cloud.
+"""Run a SkyPilot task yaml, a job of cloud/jobs or another, on a RunPod
+community-cloud GPU through RunPod's GraphQL API, without SkyPilot, whose
+RunPod catalog holds only the secure cloud.
 
-The task's envs, setup and run come from its yaml as cloud/vast/vast_train.py
+The task's envs, setup and run come from its yaml as cloud/vast/vast.py
 builds them (scripts(), with --no-secret and --secret alike): community
 hosts are run by individuals, so leave the account's secrets off them and
 pass a token that can write only the run's repository. The code is `git
@@ -18,10 +18,10 @@ itself (self_stop.sh, with the key RunPod gives the pod): 45 minutes after
 the run writes ~/sky_workdir/DONE, or at --max-hours, should this machine
 lose its connection. State goes to outputs/runpod/NAME.json.
 
-    uv run python cloud/runpod/runpod_train.py offers
-    uv run python cloud/runpod/runpod_train.py --state NAME launch --commit <sha> \\
+    uv run python cloud/runpod/runpod.py offers
+    uv run python cloud/runpod/runpod.py --state NAME launch --commit <sha> \\
         --env KEY=VALUE ... [--no-secret NAME] [--secret NAME=SOURCE] [--yes]
-    uv run python cloud/runpod/runpod_train.py --state NAME status | exec '<cmd>' | stop | terminate
+    uv run python cloud/runpod/runpod.py --state NAME status | exec '<cmd>' | stop | terminate
 """
 
 import argparse
@@ -43,9 +43,7 @@ GPU = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
 IMAGE = "runpod/base:0.7.0-cuda1281-ubuntu2404"
 BOOT_MINUTES = 30
 
-_spec = importlib.util.spec_from_file_location(
-    "vast_train", REPO / "cloud/vast/vast_train.py"
-)
+_spec = importlib.util.spec_from_file_location("vast", REPO / "cloud/vast/vast.py")
 assert _spec and _spec.loader
 vast = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vast)

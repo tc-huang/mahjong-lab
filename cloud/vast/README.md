@@ -2,11 +2,11 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-Runs a SkyPilot training task on vast.ai's secure cloud (verified data
-centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
-[skypilot](../skypilot/README.md)). `vast_train.py` talks to vast.ai's REST
-API and runs the task yaml's `envs`, `setup` and `run` as they are, so the
-training is the same as on SkyPilot; SkyPilot's files are left alone.
+Runs a SkyPilot task yaml, a job of [`cloud/jobs`](../jobs/README.md) or
+another, on vast.ai's secure cloud (verified data centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
+[skypilot](../skypilot/README.md)). `vast.py` talks to vast.ai's REST
+API and runs the task yaml's `envs`, `setup` and `run` as they are, so a
+job runs as it does on SkyPilot; SkyPilot's files are left alone.
 On community hosts, with no secret on them, it also trains pushing with a
 token for one repo, and runs the Isaac Lab jobs of
 [`cloud/jobs`](../jobs/README.md) through `community.sh`; see
@@ -26,14 +26,14 @@ token for one repo, and runs the Isaac Lab jobs of
 ## Usage
 
 ```bash
-uv run python cloud/vast/vast_train.py offers          # the offers that pass the filters
-uv run python cloud/vast/vast_train.py launch --commit <sha> \
+uv run python cloud/vast/vast.py offers          # the offers that pass the filters
+uv run python cloud/vast/vast.py launch --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # prints the offer; scripts to outputs/vast/preview_*
-uv run python cloud/vast/vast_train.py launch --commit <sha> --env ... --yes   # rents it and starts
-uv run python cloud/vast/vast_train.py finish --repo <Hub model repo>          # waits, checks the push, destroys
-uv run python cloud/vast/vast_train.py status | logs [N] | destroy
-uv run python cloud/vast/vast_train.py exec '<command>' < input
-uv run python cloud/vast/vast_train.py --state rec copy <dir> --to train <dest dir>
+uv run python cloud/vast/vast.py launch --commit <sha> --env ... --yes   # rents it and starts
+uv run python cloud/vast/vast.py finish --repo <Hub model repo>          # waits, checks the push, destroys
+uv run python cloud/vast/vast.py status | logs [N] | destroy
+uv run python cloud/vast/vast.py exec '<command>' < input
+uv run python cloud/vast/vast.py --state rec copy <dir> --to train <dest dir>
 ```
 
 `--state NAME` keeps an instance's state in `outputs/vast/NAME.json`, so a
@@ -114,16 +114,16 @@ can write only that one model repo, put it in `.env` (e.g.
 `--secret`:
 
 ```bash
-uv run python cloud/vast/vast_train.py --state split launch --commit <sha> --community \
+uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_SPLIT_MODEL \
   --max-hours 8 --env HUB_REPO=<that repo> --env BASE_REPO=lerobot/pi05_base \
   --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python cloud/vast/vast_train.py --state split exec \
+  uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python cloud/vast/vast_train.py --state split launch --commit <sha> <the same arguments> --resume
-uv run python cloud/vast/vast_train.py --state split finish --repo <that repo>
+uv run python cloud/vast/vast.py --state split launch --commit <sha> <the same arguments> --resume
+uv run python cloud/vast/vast.py --state split finish --repo <that repo>
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push,
@@ -151,8 +151,8 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 ```
 
 - **Task**: `outputs/vast/STATE_community.yaml`, written from the yaml
-  (`vast_train.py community-task`) without the private image and its
-  registry secrets, on `vast_train.py`'s public base image;
+  (`vast.py community-task`) without the private image and its
+  registry secrets, on `vast.py`'s public base image;
   `cloud/jobs/setup_lab.sh` installs the system libraries Kit loads that
   the Isaac Sim image carries, and NVIDIA's Vulkan and EGL loader files.
   The yaml's other secrets stay off the host, `HF_TOKEN` too unless

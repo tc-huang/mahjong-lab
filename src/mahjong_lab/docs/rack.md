@@ -183,12 +183,12 @@ recordings, so the stand policy gets the same mechanisms first:
    `Rack7TwosFaces`), then StandRack. On Newton, a set-down tile the jaws
    touch sinks, so placing in the groove and sliding are only indicative
    there.
-3. **PhysX** (vast.ai, with `cloud/vast/vast_train.py`, not through SkyPilot):
+3. **PhysX** (vast.ai, with `cloud/vast/vast.py`, not through SkyPilot):
    as the tray task's `cloud/vast/accept_tray.py` and `cloud/vast/eval_tray.sh`, 16
    environments × 8 episodes per task, 128/128 to pass, with
    `--detour --vary --start-still --start-offset-deg 5`; and
    `src/data/hover_dwell.py --check` confirming no episode holds still for
-   more than 10 frames. Only then record. `vast_train.py` uploads the
+   more than 10 frames. Only then record. `vast.py` uploads the
    commit `git archive` names, so commit first.
 
 ## The sub-task's start state

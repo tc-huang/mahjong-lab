@@ -4,7 +4,7 @@
 # resuming from HUB_DATASET's copy on a new host. PUSH_EVERY checks and
 # pushes that many episodes at a time. SKIP_ACCEPTANCE=1 records without an
 # acceptance. Exit codes: record.py's docstring.
-#   uv run python cloud/vast/vast_train.py --state rec launch --commit <sha> \
+#   uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 #     --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
 #       --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset/<name>" \

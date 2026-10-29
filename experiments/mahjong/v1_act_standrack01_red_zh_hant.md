@@ -15,12 +15,12 @@
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 資料   | [`tc-huang/mahjong_v1_standrack01_red`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack01_red)（公開），500 回合、323,684 幀；示範的機制見 rack 文件的 PhysX 驗收與資料集 |
 | Policy | LeRobot ACT 預設：ResNet-18、chunk 100、batch 8、lr 1e-5（固定，不衰減）；`front_cam`、`gripper_cam` 640 × 480                                                                          |
-| 訓練   | `skypilot/train_act.yaml` 經 `vast_train.py launch --task skypilot/train_act.yaml`，`TRAIN_ARGS="--steps=400000 --save_freq=50000 --wandb.enable=false"`；400K 步約看過資料 10 遍       |
+| 訓練   | `skypilot/train_act.yaml` 經 `vast.py launch --task skypilot/train_act.yaml`，`TRAIN_ARGS="--steps=400000 --save_freq=50000 --wandb.enable=false"`；400K 步約看過資料 10 遍             |
 | 機器   | vast.ai community，美國華盛頓 RTX 4090，$0.574/h；每秒約 13.6 步，10-22 21:54 開始，10-23 06:13 練完                                                                                    |
 | 模型   | [`tc-huang/act_mahjong_v1_standrack01_red`](https://huggingface.co/tc-huang/act_mahjong_v1_standrack01_red)（公開）的 `step-050000` 到 `step-400000`                                    |
 
 - **找機器花了一些時間。** 第一台 RTX 3090 只有每秒 8 步，GPU 用到 94 %、功耗碰到上限，不是讀資料的問題；Tray1Red 那次的 3090 是每秒 22 步，原因沒查。換 4090 前後，有 3 台的 GPU 接不上容器（`failed to inject CDI devices`），1 台 ssh 13 分鐘沒通，都刪掉了。
-- **評估 200K 時訓練還在跑。** ACT 的設定是練完才推 checkpoint，所以 100K、200K 是從訓練主機直接複製到評估主機（`vast_train.py copy`，198 MB，約 1 分鐘）。
+- **評估 200K 時訓練還在跑。** ACT 的設定是練完才推 checkpoint，所以 100K、200K 是從訓練主機直接複製到評估主機（`vast.py copy`，198 MB，約 1 分鐘）。
 
 ## 評估
 

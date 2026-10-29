@@ -5,7 +5,7 @@
 # HUB_DATASET, to that Hub dataset's acceptance/, where the record job of
 # the same RECORD_ARGS, PHYSICS and code finds it. A StandRack acceptance
 # took 76 minutes on PhysX: give the launcher's --max-hours room for it.
-#   uv run python cloud/vast/vast_train.py --state accept launch --commit <sha> \
+#   uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
 #     --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
 #     --env HUB_DATASET=<user>/<dataset>

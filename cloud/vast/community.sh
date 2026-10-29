@@ -10,7 +10,7 @@
 #
 # The arguments after the yaml are its envs, KEY=VALUE, ACCEPT_EULA=Y among
 # them by default. The task is the yaml made fit for such a host, written to
-# outputs/vast/STATE_community.yaml: on vast_train.py's public base image in
+# outputs/vast/STATE_community.yaml: on vast.py's public base image in
 # place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
 # token, and with none of its secrets, HF_TOKEN left out unless HF_SECRET
 # names in .env a token scoped to what the run reads or writes;
@@ -24,7 +24,7 @@
 # the instance. FETCH, a directory under the repository, defaults by the
 # yaml: outputs/eval/NAME for eval, dagger and lab.yaml, outputs/accept for
 # accept, outputs/test/NAME for test, nothing for the jobs that push their
-# results to the Hub. vast_train.py's watchdog destroys the instance after
+# results to the Hub. vast.py's watchdog destroys the instance after
 # MAX_HOURS whatever happens, and the instance stops itself 45 minutes
 # after DONE. Exits 0 once the results are home, an EARLY_STOP's included,
 # whether or not vast.ai still lists the instance; 1 if the run or the copy
@@ -59,7 +59,7 @@ OUT=$R/outputs/vast
 TASK=$OUT/${STATE}_community.yaml
 LOG=$OUT/$STATE.log
 say() { echo "$(date +%H:%M:%S) $*"; }
-vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast_train.py --state "$STATE" "$@"); }
+vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast.py --state "$STATE" "$@"); }
 mkdir -p "$OUT"
 
 envs=(--env ACCEPT_EULA=Y)
@@ -79,7 +79,7 @@ FETCH=${FETCH-$default_fetch}
 TOKENIZER=${TOKENIZER:-$default_tokenizer}
 
 # The yaml's secrets but the registry's, each to go without on this host.
-secrets=$(cd "$R" && uv run -q python cloud/vast/vast_train.py community-task "$R/$SRC" "$TASK") || exit 1
+secrets=$(cd "$R" && uv run -q python cloud/vast/vast.py community-task "$R/$SRC" "$TASK") || exit 1
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" "${envs[@]}")
 for name in $secrets; do
   args+=(--no-secret "$name")
@@ -88,7 +88,7 @@ done
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
-    # Looked up by vast_train.py just before renting: some hosts renumber
+    # Looked up by vast.py just before renting: some hosts renumber
     # their offers faster than the code is packed.
     pick=(--machine "$MACHINE")
     OFFER="of machine $MACHINE"
@@ -191,7 +191,7 @@ if [ -n "$FETCH" ]; then
   fi
 fi
 if [ -n "$KEEP" ]; then
-  say "instance kept (KEEP=1): vast_train.py --state $STATE status | destroy"
+  say "instance kept (KEEP=1): vast.py --state $STATE status | destroy"
   exit 0
 fi
 vt destroy
@@ -200,5 +200,5 @@ for _ in 1 2 3 4 5 6; do
   sleep 20
   gone && { say "instance destroyed"; exit 0; }
 done
-say "instance still listed: vast_train.py --state $STATE status"
+say "instance still listed: vast.py --state $STATE status"
 exit 0

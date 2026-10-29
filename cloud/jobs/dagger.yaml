@@ -2,7 +2,7 @@
 # at REV acting and the scripted policy taking over (dagger.py): ENVS
 # environments of EPISODES episodes of FACES, DAGGER_ARGS going to dagger.py
 # last. The takeovers' dataset and logs in outputs/eval/NAME.
-#   uv run python cloud/vast/vast_train.py --state dagger launch --commit <sha> \
+#   uv run python cloud/vast/vast.py --state dagger launch --commit <sha> \
 #     --task cloud/jobs/dagger.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run>
 resources:

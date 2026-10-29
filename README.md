@@ -120,21 +120,21 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
 
 The cloud tasks, their GPUs and costs are in
 [cloud/skypilot](cloud/skypilot/README.md#training-and-dev-boxes); the same
-tasks run on vast.ai with [`cloud/vast/vast_train.py`](cloud/vast/README.md)
-and on RunPod with [`cloud/runpod/runpod_train.py`](cloud/runpod/README.md).
+tasks run on vast.ai with [`cloud/vast/vast.py`](cloud/vast/README.md)
+and on RunPod with [`cloud/runpod/runpod.py`](cloud/runpod/README.md).
 Each run's settings, cost and results are in
 [experiments/mahjong](experiments/mahjong/README.md).
 
 Files:
 
-| File                                                       | Role                                                                                          |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                 | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
-| `scripts/lerobot_train_amp.py`                             | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
-| `src/models/split_camera.py`                               | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
-| `src/data/global_quantiles.py`, `src/data/hover_dwell.py`  | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
-| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml`  | the training tasks on SkyPilot                                                                |
-| `cloud/vast/vast_train.py`, `cloud/runpod/runpod_train.py` | the same tasks on vast.ai and RunPod                                                          |
+| File                                                      | Role                                                                                          |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
+| `scripts/lerobot_train_amp.py`                            | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
+| `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
+| `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
+| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml` | the training tasks on SkyPilot                                                                |
+| `cloud/vast/vast.py`, `cloud/runpod/runpod.py`            | the same tasks on vast.ai and RunPod                                                          |
 
 ## Evaluation in simulation
 

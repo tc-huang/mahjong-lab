@@ -12,9 +12,7 @@ ROOT = Path(__file__).parents[1]
 
 @pytest.fixture(scope="module")
 def vast():
-    spec = importlib.util.spec_from_file_location(
-        "vast_train", ROOT / "cloud/vast/vast_train.py"
-    )
+    spec = importlib.util.spec_from_file_location("vast", ROOT / "cloud/vast/vast.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

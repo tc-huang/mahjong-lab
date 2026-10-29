@@ -20,8 +20,8 @@
 - **驗收：** PhysX 128/128，每回合 6.0 到 8.9 s（比 vary 多 0.33 s，就是靜止的那段）。
 - **結果：** [`tc-huang/mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary_nodr)，1,000 回合、208,631 幀，沒有失敗的回合；比 vary 多 10,152 幀，正好每回合多 10 幀。Hub 上的回合數、兩台相機的影片與說明在刪除機器前核對過。22:21 開始錄，23:45 錄完。
 - **途中的問題：**
-  - 第一台（日本）的下載只有約 1 MB/s，setup 下載套件 22 分鐘還沒完成，刪除（約 $0.4）。之後 `vast_train.py` 在 ssh 通了以後先測下載速度，低於 20 MB/s 就刪除（`84a2568`）；這一輪後面又擋掉了 12.2 MB/s 和 10.4 MB/s 的主機。
-  - 第二台（加州）的 setup 在 `fetch_so_arm.py` 遇到 GitHub API 的 403 rate limit：匿名額度一小時 60 次、以 IP 計，共用 IP 的主機已經用完。當下從本機上傳手臂的 mesh 繼續；之後 `vast_train.py` 會把本機抓好的 mesh 和程式碼一起上傳（`3e7463f`）。
+  - 第一台（日本）的下載只有約 1 MB/s，setup 下載套件 22 分鐘還沒完成，刪除（約 $0.4）。之後 `vast.py` 在 ssh 通了以後先測下載速度，低於 20 MB/s 就刪除（`84a2568`）；這一輪後面又擋掉了 12.2 MB/s 和 10.4 MB/s 的主機。
+  - 第二台（加州）的 setup 在 `fetch_so_arm.py` 遇到 GitHub API 的 403 rate limit：匿名額度一小時 60 次、以 IP 計，共用 IP 的主機已經用完。當下從本機上傳手臂的 mesh 繼續；之後 `vast.py` 會把本機抓好的 mesh 和程式碼一起上傳（`3e7463f`）。
   - 加州那台的上架期限在 02:03 結束，錄製來得及，但訓練就不夠了。之後 `launch` 只選上架期限比 `--max-hours` 多 1 小時以上的主機（`e8b6a7d`）。
 
 ## 訓練
@@ -72,7 +72,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 | 成功回合的步數中位數 | 287        | 292            |                           | **208**      |                      |
 
 - 前 42 個擺法成功 25、後 42 個成功 32；84 回合的成功率大約在 57% 到 77% 之間。
-- 跑評估的是工作目錄裡還沒 commit 的 `vast_train.py`，所以上面兩個 vast 的修改在這台機器上實際用過：mesh 跟著程式碼上傳，主機上的 `fetch_so_arm.py` 顯示 up to date，沒有呼叫 GitHub API。
+- 跑評估的是工作目錄裡還沒 commit 的 `vast.py`，所以上面兩個 vast 的修改在這台機器上實際用過：mesh 跟著程式碼上傳，主機上的 `fetch_so_arm.py` 顯示 up to date，沒有呼叫 GitHub API。
 
 各牌的成功（每種 12 回合）：
 
@@ -146,7 +146,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `cloud/vast/eval_tray.sh` 開頭從 `cloud/skypilot/isaaclab/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- cloud/vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
 
    ```bash
-   uv run python cloud/vast/vast_train.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \
+   uv run python cloud/vast/vast.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \
      --task outputs/vast/lab_community.yaml --run cloud/vast/record_tray.sh \
      --community --gpus "RTX 6000Ada" --max-dph 0.8 --disk 200 --min-driver 580.95 \
      --max-hours 6 --label tray-rec --secret HF_TOKEN=HF_TOKEN_REC \
@@ -158,7 +158,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 2. **訓練**（約 6 小時，約 $9）：community 的 RTX PRO 6000（96 GB）。主機上沒有能讀 gated 模型的 token，先用 `--hold` 租好，把本機 Hub 快取裡的 PaliGemma tokenizer（`models--google--paligemma-3b-pt-224`）放進主機的 `~/.cache/huggingface/hub`，再 `--resume` 開始；也先看 `nvidia-smi` 的功率上限，300 W 的主機一步要 1.1 s（這兩步在本機的 `outputs/vast/vary_nodr_train/auto_launch.sh`，不在版控）：
 
    ```bash
-   uv run python cloud/vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 \
+   uv run python cloud/vast/vast.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 \
      --community --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.6 --disk 300 --ram 64 --cpus 8 \
      --no-secret WANDB_API_KEY --no-secret HF_TOKEN --secret HF_TOKEN=HF_TOKEN_MODEL \
      --label vary-nodr-train --max-hours 8 \
@@ -169,8 +169,8 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
      --env TRAIN_ARGS="--steps=30000 --batch_size=12 --policy.scheduler_decay_steps=30000 --save_freq=5000 --log_freq=200 --policy.freeze_vision_encoder=false --policy.gradient_checkpointing=false --wandb.enable=false" \
      --hold --yes
    # tokenizer into the host's Hub cache, then:
-   uv run python cloud/vast/vast_train.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 <the same arguments> --resume
-   uv run python cloud/vast/vast_train.py --state train finish --repo <user>/pi05_mahjong_v1_tray07_twos_vary_nodr
+   uv run python cloud/vast/vast.py --state train launch --commit mahjong-tray07-nodr-2026-10-19 <the same arguments> --resume
+   uv run python cloud/vast/vast.py --state train finish --repo <user>/pi05_mahjong_v1_tray07_twos_vary_nodr
    ```
 
 3. **模擬評估**（約 40 分鐘，約 $0.5）：同樣的 84 個擺法，結果應在 57/84 附近；pi0.5 的取樣是隨機的，同一個模型兩次評估可以差 3 到 4 回合。
@@ -207,7 +207,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 | `e8b6a7d` | 主機的上架期限比訓練時間短，vast.ai 到期會收回機器        | 只選上架期限比 `--max-hours` 多 1 小時以上的 offer，列出 offer 時顯示剩餘時數              |
 | `3e7463f` | 共用 IP 的主機 GitHub API 匿名額度用完，setup 抓不到 mesh | 本機抓好的 mesh（約 11 MB）跟著程式碼上傳，主機上的 `fetch_so_arm.py` 看到已是最新就不下載 |
 
-GPU 功率上限的檢查目前只在本機的 `outputs/vast/*/auto_launch.sh`，還沒放進 `vast_train.py`。
+GPU 功率上限的檢查目前只在本機的 `outputs/vast/*/auto_launch.sh`，還沒放進 `vast.py`。
 
 ## 機器與費用
 

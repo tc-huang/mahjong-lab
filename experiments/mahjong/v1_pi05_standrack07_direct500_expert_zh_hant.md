@@ -63,7 +63,7 @@
 
 結果在本機的 `outputs/eval/pi05_standrack07_direct500_30k/`（`episodes.jsonl`、trace、影片；不在版控）。
 
-**更正（10-26）**：當時以為 `EARLY_STOP` 停下後 `eval_tray.sh` 會回傳非 0，讓外層的重試腳本（`analysis/eval_run30k.sh`）再去租一台，就在 `eval_tray.sh` 還在等 destroy 完成時把外層腳本停掉。事後讀程式：結果帶回、destroy 後它回傳 0，外層腳本會照常結束，不會再租。誤會來自結果訊息把提早停止和失敗寫成同一句「stopped early or failed」；現在分開寫，並在開頭註明回傳值。被停掉的只有外層腳本和 vast_train.py 的 watchdog，機器照常 destroy。
+**更正（10-26）**：當時以為 `EARLY_STOP` 停下後 `eval_tray.sh` 會回傳非 0，讓外層的重試腳本（`analysis/eval_run30k.sh`）再去租一台，就在 `eval_tray.sh` 還在等 destroy 完成時把外層腳本停掉。事後讀程式：結果帶回、destroy 後它回傳 0，外層腳本會照常結束，不會再租。誤會來自結果訊息把提早停止和失敗寫成同一句「stopped early or failed」；現在分開寫，並在開頭註明回傳值。被停掉的只有外層腳本和 vast.py 的 watchdog，機器照常 destroy。
 
 ## 失敗分析
 

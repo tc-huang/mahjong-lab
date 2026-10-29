@@ -147,7 +147,7 @@
 
 ## A：訓練時對 state 加雜訊（vast.ai）
 
-2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `cloud/vast/vast_train.py`（`103869d`）照原樣執行 `cloud/jobs/train_pi05.yaml`；評估仍在 RunPod。
+2026-10-13 中午。RunPod 的餘額不夠，訓練改在 vast.ai 的 secure cloud 上跑，用 `cloud/vast/vast.py`（`103869d`）照原樣執行 `cloud/jobs/train_pi05.yaml`；評估仍在 RunPod。
 
 | 項目 | 值                                                                                                                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -256,7 +256,7 @@
 1. **10K 的評估第一次失敗：** 排了 32 GB 的 RTX PRO 4500，沒先確認 fp32 的 pi0.5 加 28 個 env 放不放得下，OOM，浪費約 8 分鐘。改成 14 個 env 重跑。
 2. **評估排程只檢查分支存在：** 訓練機先建 `step-xxxxxx` 分支再上傳權重，分支剛建好時裡面只有 README 和授權檔。改成等到分支上有 `model.safetensors` 才開始評估；這是在 10K 之前發現的，沒有造成損失。
 3. **停損：** 照事先講好的規則，10K 前三批 0/42、都停在懸停點，停掉訓練（約 13K 步），省下到 20K 的約 $2.5。
-4. **vast.ai 的 SSH 金鑰：** 帳號上登記的是 SkyPilot 產生的 RSA 金鑰，新機器拒絕它，約 13 分鐘才查出來；改把 `~/.ssh/id_ed25519` 掛到機器上就連上。`vast_train.py` 現在建好機器就先掛金鑰。
+4. **vast.ai 的 SSH 金鑰：** 帳號上登記的是 SkyPilot 產生的 RSA 金鑰，新機器拒絕它，約 13 分鐘才查出來；改把 `~/.ssh/id_ed25519` 掛到機器上就連上。`vast.py` 現在建好機器就先掛金鑰。
 5. **第一次 noise 訓練在第一批資料就當掉：** LeRobot 用 spawn 啟動 DataLoader 的 worker，要 pickle dataset，而我在函式裡臨時產生的 dataset class 找不到名字。改成模組裡的 class，測試也改用 spawn 的 DataLoader（commit「fix(train): let spawned workers unpickle the noisy dataset」）。機器沒刪，修好後在同一台重跑，setup 只要 8 秒。
 6. **本機下載不了 pi0.5：** 在 Mac 上下載 16.5 GB 的模型只有約 150 KB/s，閉環追蹤的對調實驗改在評估機上跑。
 

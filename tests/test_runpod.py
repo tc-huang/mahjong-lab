@@ -12,7 +12,7 @@ ROOT = Path(__file__).parents[1]
 @pytest.fixture(scope="module")
 def runpod():
     spec = importlib.util.spec_from_file_location(
-        "runpod_train", ROOT / "cloud/runpod/runpod_train.py"
+        "runpod", ROOT / "cloud/runpod/runpod.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

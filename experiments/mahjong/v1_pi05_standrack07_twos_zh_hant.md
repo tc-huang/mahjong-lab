@@ -10,13 +10,13 @@
 
 ## 資料與訓練
 
-| 項目 | 內容                                                                                                                                                                                                                                                                    |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 資料 | [`tc-huang/mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos)（公開），1,000 回合、660,390 幀，回合 487 到 1,044 幀（中位數 603），seed 800 起；錄製見 rack 文件的 PhysX 驗收與資料集                                  |
-| 設定 | 照托盤 nodr 與 Rack1RedFaces：`lerobot/pi05_base` 起，`front_cam` 分切，batch 12，SigLIP 解凍，bf16 autocast，`GLOBAL_QUANTILES=1`，cosine 在 20K 降完，每 5,000 步存一次                                                                                               |
-| 訓練 | `vast_train.py launch`（`skypilot/train_pi05.yaml`），`TRAIN_ARGS="--steps=20000 --batch_size=12 --policy.scheduler_decay_steps=20000 --save_freq=5000 --log_freq=200 --policy.freeze_vision_encoder=false --policy.gradient_checkpointing=false --wandb.enable=false"` |
-| 機器 | vast.ai community，南韓 RTX PRO 6000 WS，$1.572/h（含硬碟），600 W；每秒 1.50 步，GPU 96 %、91.5 GB；10-24 09:27 租下，10:02 開始練，13:51 練完                                                                                                                         |
-| 模型 | [`tc-huang/pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)（公開）的 `step-005000` 到 `step-020000`，`main` 是 20K                                                                                                 |
+| 項目 | 內容                                                                                                                                                                                                                                                              |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 資料 | [`tc-huang/mahjong_v1_standrack07_twos`](https://huggingface.co/datasets/tc-huang/mahjong_v1_standrack07_twos)（公開），1,000 回合、660,390 幀，回合 487 到 1,044 幀（中位數 603），seed 800 起；錄製見 rack 文件的 PhysX 驗收與資料集                            |
+| 設定 | 照托盤 nodr 與 Rack1RedFaces：`lerobot/pi05_base` 起，`front_cam` 分切，batch 12，SigLIP 解凍，bf16 autocast，`GLOBAL_QUANTILES=1`，cosine 在 20K 降完，每 5,000 步存一次                                                                                         |
+| 訓練 | `vast.py launch`（`skypilot/train_pi05.yaml`），`TRAIN_ARGS="--steps=20000 --batch_size=12 --policy.scheduler_decay_steps=20000 --save_freq=5000 --log_freq=200 --policy.freeze_vision_encoder=false --policy.gradient_checkpointing=false --wandb.enable=false"` |
+| 機器 | vast.ai community，南韓 RTX PRO 6000 WS，$1.572/h（含硬碟），600 W；每秒 1.50 步，GPU 96 %、91.5 GB；10-24 09:27 租下，10:02 開始練，13:51 練完                                                                                                                   |
+| 模型 | [`tc-huang/pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)（公開）的 `step-005000` 到 `step-020000`，`main` 是 20K                                                                                           |
 
 ## 評估
 

@@ -1,5 +1,5 @@
-"""Run a SkyPilot training task's setup and run on a vast.ai secure-cloud GPU
-through vast.ai's REST API, without SkyPilot.
+"""Run a SkyPilot task yaml's setup and run, a job of cloud/jobs or another,
+on a vast.ai secure-cloud GPU through vast.ai's REST API, without SkyPilot.
 
 SkyPilot 0.13 cannot rent from vast.ai (README). This reads the task's
 envs, setup and run from its yaml as they are, by default
@@ -44,13 +44,13 @@ destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
 
-    uv run python cloud/vast/vast_train.py offers
-    uv run python cloud/vast/vast_train.py launch --commit <sha> --env KEY=VALUE ... [--yes]
-    uv run python cloud/vast/vast_train.py finish --repo <hub model repo>
-    uv run python cloud/vast/vast_train.py status | logs [N] | destroy
-    uv run python cloud/vast/vast_train.py exec '<command>' < input
-    uv run python cloud/vast/vast_train.py attach-key <public key file>
-    uv run python cloud/vast/vast_train.py --state A copy <dir> --to B <dest dir>
+    uv run python cloud/vast/vast.py offers
+    uv run python cloud/vast/vast.py launch --commit <sha> --env KEY=VALUE ... [--yes]
+    uv run python cloud/vast/vast.py finish --repo <hub model repo>
+    uv run python cloud/vast/vast.py status | logs [N] | destroy
+    uv run python cloud/vast/vast.py exec '<command>' < input
+    uv run python cloud/vast/vast.py attach-key <public key file>
+    uv run python cloud/vast/vast.py --state A copy <dir> --to B <dest dir>
 
 --state NAME keeps an instance's state in outputs/vast/NAME.json, so
 several can run at once; instance.json by default.
@@ -715,7 +715,7 @@ def bring_up(
             break
     else:
         sys.exit("main.sh did not start")
-    print(f"{time.strftime('%H:%M:%S')} started; logs: vast_train.py logs")
+    print(f"{time.strftime('%H:%M:%S')} started; logs: vast.py logs")
 
 
 def launch(args) -> None:

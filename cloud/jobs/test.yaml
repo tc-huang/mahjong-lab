@@ -1,7 +1,7 @@
 # The Isaac Lab tests on a GPU, the sim-marked ones too, on PHYSICS (test.py),
 # e.g. ovphysx, which the CPU image cannot run; PYTEST_ARGS go to pytest
 # last. The junit report in outputs/test/NAME.
-#   uv run python cloud/vast/vast_train.py --state test launch --commit <sha> \
+#   uv run python cloud/vast/vast.py --state test launch --commit <sha> \
 #     --task cloud/jobs/test.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
 #     --env NAME=ovphysx --env PYTEST_ARGS="-k feedforward"
 resources:

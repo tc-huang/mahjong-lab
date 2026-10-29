@@ -4,7 +4,7 @@
 # with HF_SECRET, and a rack model's with SERVE_ARGS="--task rack".
 #
 # The task is cloud/skypilot/isaaclab/lab.yaml made fit for such a host, written
-# to outputs/vast/lab_community.yaml: on vast_train.py's public base image
+# to outputs/vast/lab_community.yaml: on vast.py's public base image
 # in place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
 # token; cloud/jobs/setup_lab.sh installs the system libraries Kit loads
 # that the Isaac Sim image carries and the NVIDIA Vulkan and EGL loader
@@ -14,7 +14,7 @@
 # ~/DONE at the end, so a dropped connection here loses nothing: this polls
 # over ssh, and once ~/DONE is there copies outputs/eval/NAME home,
 # retrying, checks the file count, then destroys the instance.
-# vast_train.py's watchdog destroys it after MAX_HOURS whatever happens.
+# vast.py's watchdog destroys it after MAX_HOURS whatever happens.
 # Exits 0 once the results are home, an EARLY_STOP's included, whether or
 # not vast.ai still lists the instance; 1 if the run or the copy failed.
 #
@@ -56,7 +56,7 @@ TASK=$OUT/lab_community.yaml
 LOG=$OUT/$STATE.eval.log
 CMD="$HOST $REPO $REV $FACES $ENVS $EPISODES $N_ACTION_STEPS $NAME $SERVE_ARGS"
 say() { echo "$(date +%H:%M:%S) $*"; }
-vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast_train.py --state "$STATE" "$@"); }
+vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast.py --state "$STATE" "$@"); }
 mkdir -p "$OUT"
 
 python3 - "$R/cloud/skypilot/isaaclab/lab.yaml" "$TASK" <<'EOF' || exit 1
@@ -72,7 +72,7 @@ args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" --env ACCEPT_EULA=
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then
-    # Looked up by vast_train.py just before renting: some hosts renumber
+    # Looked up by vast.py just before renting: some hosts renumber
     # their offers faster than the code is packed.
     pick=(--machine "$MACHINE")
     OFFER="of machine $MACHINE"
@@ -164,7 +164,7 @@ else
   say "[result] the run ended without eval_info.json; what there was is home"
 fi
 if [ -n "$KEEP" ]; then
-  say "instance kept (KEEP=1): vast_train.py --state $STATE status | destroy"
+  say "instance kept (KEEP=1): vast.py --state $STATE status | destroy"
   exit 0
 fi
 vt destroy
@@ -173,5 +173,5 @@ for _ in 1 2 3 4 5 6; do
   sleep 20
   gone && { say "instance destroyed"; exit 0; }
 done
-say "instance still listed: vast_train.py --state $STATE status"
+say "instance still listed: vast.py --state $STATE status"
 exit 0

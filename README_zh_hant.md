@@ -83,18 +83,18 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
   --env HUB_REPO=tc-huang/<model repo>
 ```
 
-雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast_train.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod_train.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
 相關檔案：
 
-| 檔案                                                       | 用途                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                 | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
-| `scripts/lerobot_train_amp.py`                             | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
-| `src/models/split_camera.py`                               | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
-| `src/data/global_quantiles.py`、`src/data/hover_dwell.py`  | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
-| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml`  | SkyPilot 上的訓練 task                                                          |
-| `cloud/vast/vast_train.py`、`cloud/runpod/runpod_train.py` | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
+| 檔案                                                      | 用途                                                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `scripts/train_lerobot.sh`                                | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/lerobot_train_amp.py`                            | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
+| `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
+| `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
+| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml` | SkyPilot 上的訓練 task                                                          |
+| `cloud/vast/vast.py`、`cloud/runpod/runpod.py`            | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
 
 ## 在模擬中評估
 

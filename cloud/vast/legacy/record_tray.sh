@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast_train.py --run): the
+# A run for cloud/skypilot/isaaclab/lab.yaml on vast.ai (vast.py --run): the
 # PhysX acceptance of the scripted policy of CMD's --task (tray by default;
 # rack and stand_rack through run_rack, stand through run_stand, on CMD's
 # --faces), then src/mahjong_lab/scripts/record.py with
@@ -22,7 +22,7 @@
 # sees, and on a host whose CPU quota was far under them (cloud/vast/README.md)
 # the recording ran a quarter as fast.
 #
-#   vast_train.py --state rec launch --task cloud/skypilot/isaaclab/lab.yaml \
+#   vast.py --state rec launch --task cloud/skypilot/isaaclab/lab.yaml \
 #     --run cloud/vast/record_tray.sh --env ACCEPT_EULA=Y \
 #     --env CMD="--task tray --faces twos --detour ... --root dataset/<name>" \
 #     --env HUB_DATASET=<user>/<repo> --secret HF_TOKEN=<scoped token's name>
