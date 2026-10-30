@@ -51,7 +51,9 @@ worker. The dataset is the one a single process records, its chunks drawn
 from the same seeds; as above, on PhysX a chunk's motions differ slightly
 as whether its env is new differs. Planning runs on the CPU and stalls the
 simulation, so on an RTX 5090 three workers of 16 envs recorded 2.6 times
-as fast as one of 32 (2026-10-30). A worker that fails stops the others.
+as fast as one of 32 (2026-10-30). A worker that fails stops the others;
+one a signal killed, as OVRTX's segfaults do, makes record.py exit
+CRASHED (record_args), for the caller to rerun it and resume.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
@@ -103,7 +105,13 @@ from mahjong_lab.runtime import (
     session,
     task_cfg,
 )
-from mahjong_lab.scripts.record_args import RACK_KINDS, REGISTERED, parse_args
+from mahjong_lab.scripts.record_args import (
+    CRASHED,
+    RACK_KINDS,
+    REGISTERED,
+    crashed,
+    parse_args,
+)
 from mahjong_lab.scripts.variation_args import variation
 from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
 from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
@@ -620,7 +628,11 @@ or converted [s]."""
 
 
 class WorkerFailed(RuntimeError):
-    """A worker exited before recording a chunk of its share."""
+    """A worker exited before recording a chunk of its share, or failed."""
+
+    def __init__(self, message: str, returncode: int):
+        super().__init__(message)
+        self.returncode = returncode
 
 
 def done_path(path: Path) -> Path:
@@ -681,7 +693,8 @@ def wait_recorded(path: Path, worker: subprocess.Popen) -> dict:
     while not done.exists():
         if worker.poll() is not None and not done.exists():
             raise WorkerFailed(
-                f"worker {worker.pid} exited {worker.returncode} before {path.name}"
+                f"worker {worker.pid} exited {worker.returncode} before {path.name}",
+                worker.returncode,
             )
         time.sleep(WORKER_POLL_S)
     result = json.loads(done.read_text())
@@ -737,7 +750,10 @@ def record_in_workers(
                 report(name, chunk, recorded, size_gb, waiting_s)
         for worker in workers:
             if worker.wait():
-                raise WorkerFailed(f"worker {worker.pid} exited {worker.returncode}")
+                raise WorkerFailed(
+                    f"worker {worker.pid} exited {worker.returncode}",
+                    worker.returncode,
+                )
     finally:
         for worker in workers:
             if worker.poll() is None:
@@ -991,7 +1007,13 @@ def main() -> None:
     args = parse_args(description=__doc__)
     if args.workers > 1 and not args.worker_chunks:
         # The workers simulate; this process only converts.
-        record_dataset(args, sys.argv[1:])
+        try:
+            record_dataset(args, sys.argv[1:])
+        except WorkerFailed as failed:
+            if not crashed(failed.returncode):
+                raise
+            print(f"[record] {failed}: rerun to resume", flush=True)
+            sys.exit(CRASHED)
         return
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.

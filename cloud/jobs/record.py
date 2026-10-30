@@ -16,7 +16,11 @@ PUSH_EVERY records that many episodes at a time, each stretch checked
 (src/data/hover_dwell.py's holds, src/data/check_dataset.py's count and
 videos) and pushed before the next, its card written from
 meta/recording.json (src/data/recording_card.py); a recording that fails
-has the episodes it finished checked and pushed before it exits. Exits 3
+has the episodes it finished checked and pushed before it exits. A
+record.py that crashed, killed by a signal or a worker of it killed so
+(record_args' crashed), as OVRTX's segfaults do, is run again and resumes,
+until it crashes CRASH_RETRIES times in a row (3 by default) with no new
+episode. Exits 3
 if the policy was not accepted, 4 or 5 if a check fails, 6 if the push
 does, 7 if HUB_DATASET's copy cannot be fetched, 8 if the code's commit is
 unknown (git_commit.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
@@ -113,6 +117,39 @@ def publish(root: Path, episodes: int, hub_dataset: str) -> None:
         say(f"pushed {episodes} episodes")
 
 
+def run_record(cmd: list[str]) -> int:
+    """Run cmd, record.py, its output here but PhysX's noise; its exit code."""
+    with subprocess.Popen(
+        cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    ) as run:
+        assert run.stdout is not None
+        for line in run.stdout:
+            if QUIET not in line:
+                print(line, end="", flush=True)
+    return run.returncode
+
+
+def record_resuming(cmd: list[str], root: Path, retries: int, run=run_record) -> int:
+    """Run cmd, record.py, and again each time it crashed (record_args'
+    crashed), which resumes after the chunk cut short, until it exits
+    otherwise or crashed retries times in a row with no new episode in the
+    dataset at root; its last exit code."""
+    from mahjong_lab.scripts.record_args import crashed
+
+    stalled = 0
+    while True:
+        held = recorded(root)
+        code = run(cmd)
+        say(f"record exited {code}")
+        if not crashed(code):
+            return code
+        stalled = 0 if recorded(root) > held else stalled + 1
+        if stalled > retries:
+            say(f"crashed {stalled} times in a row with no new episode: giving up")
+            return code
+        say(f"crashed; rerunning to resume ({stalled} of {retries} in a row idle)")
+
+
 def with_episodes(argv: list[str], episodes: int) -> list[str]:
     """argv recording to episodes episodes."""
     out = list(argv)
@@ -162,6 +199,7 @@ def main() -> None:
         if uv_python("-c", resume, repo, str(local)).returncode:
             sys.exit(7)
     step = int(os.environ.get("PUSH_EVERY") or episodes)
+    retries = int(os.environ.get("CRASH_RETRIES") or 3)
     target = recorded(root)
     while target < episodes:
         before = target
@@ -175,21 +213,14 @@ def main() -> None:
             "--device",
             os.environ.get("DEVICE") or "cuda:0",
         ]
-        with subprocess.Popen(
-            cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-        ) as run:
-            assert run.stdout is not None
-            for line in run.stdout:
-                if QUIET not in line:
-                    print(line, end="", flush=True)
-        say(f"record exited {run.returncode}")
-        if run.returncode:
+        code = record_resuming(cmd, root, retries)
+        if code:
             # What was recorded before the failure is pushed, not lost with
             # the host; nothing is pushed if nothing was, e.g. when the
             # dataset was recorded otherwise (recording_meta).
             if (n := recorded(root)) > before:
                 publish(root, n, hub_dataset)
-            sys.exit(run.returncode)
+            sys.exit(code)
         publish(root, target, hub_dataset)
 
 

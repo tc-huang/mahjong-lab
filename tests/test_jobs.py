@@ -202,6 +202,46 @@ def test_a_hub_dataset_of_another_name_is_refused(gate, monkeypatch):
     assert stopped.value.code == 9
 
 
+def resuming(tmp_path, codes, gains, retries=3):
+    """record_resuming over runs exiting codes in turn, each adding gains'
+    episodes to a dataset at tmp_path; the exit code and runs made."""
+    root = tmp_path / "dataset"
+    (root / "meta").mkdir(parents=True)
+    runs = []
+
+    def run(cmd):
+        held = record.recorded(root) + gains[len(runs)]
+        (root / "meta/info.json").write_text(f'{{"total_episodes": {held}}}')
+        runs.append(cmd)
+        return codes[len(runs) - 1]
+
+    return record.record_resuming(["record"], root, retries, run), len(runs)
+
+
+def test_a_crash_is_a_signal_or_a_worker_killed_by_one():
+    from mahjong_lab.scripts.record_args import CRASHED, crashed
+
+    assert all(crashed(code) for code in (-11, 139, CRASHED))
+    assert not any(crashed(code) for code in (0, 1, 3))
+
+
+def test_a_crashed_recording_is_rerun_until_it_ends(tmp_path):
+    assert resuming(tmp_path, [-11, 139, 75, 0], [16, 0, 16, 32]) == (0, 4)
+
+
+def test_a_recording_that_fails_otherwise_is_not_rerun(tmp_path):
+    assert resuming(tmp_path, [1, 0], [16, 16]) == (1, 1)
+
+
+def test_crashes_that_add_nothing_give_up(tmp_path):
+    assert resuming(tmp_path, [-11] * 5, [0] * 5, retries=2) == (-11, 3)
+
+
+def test_a_crash_that_adds_episodes_starts_the_count_again(tmp_path):
+    codes, gains = [-11, -11, -11, -11, 0], [0, 0, 16, 0, 16]
+    assert resuming(tmp_path, codes, gains, retries=2) == (0, 5)
+
+
 def test_a_stretch_records_to_its_episodes():
     argv = ["--task", "tray", "--episodes", "1000", "--root", "dataset/x"]
     assert record.with_episodes(argv, 25)[3] == "25"

@@ -3,7 +3,8 @@
 # PHYSICS with this code; check it and, with HUB_DATASET, push it there,
 # resuming from HUB_DATASET's copy on a new host. PUSH_EVERY checks and
 # pushes that many episodes at a time. SKIP_ACCEPTANCE=1 records without an
-# acceptance. Exit codes: record.py's docstring.
+# acceptance. A crashed recording is rerun and resumes, until CRASH_RETRIES
+# (3) crashes in a row add no episode. Exit codes: record.py's docstring.
 #   uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 #     --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
@@ -44,6 +45,7 @@ envs:
   HUB_DATASET: ""
   PUSH_EVERY: ""
   SKIP_ACCEPTANCE: ""
+  CRASH_RETRIES: ""
   # The code's commit, which vast.py and cloud/skypilot/launch.sh set
   # (git_commit.py).
   GIT_COMMIT: ""

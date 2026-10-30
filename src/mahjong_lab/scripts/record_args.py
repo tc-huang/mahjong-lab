@@ -26,6 +26,17 @@ REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {
     },
 }
 """The registered tasks, (tiles, face set), of each --task but reach."""
+CRASHED = 75
+"""record.py's exit code when a worker died of a signal, as OVRTX's
+segfaults in the NVIDIA driver's shader compiler killed 4 of 13 ovphysx
+runs (2026-10-30): the same command resumes after the chunk cut short."""
+
+
+def crashed(returncode: int) -> bool:
+    """Whether a process exited so: killed by a signal, as Popen says it
+    (negative) or as a crash reporter re-raising it leaves it (128 + the
+    signal), or record.py saying a worker was (CRASHED)."""
+    return returncode < 0 or returncode > 128 or returncode == CRASHED
 
 
 def build_parser(description: str | None = None) -> argparse.ArgumentParser:
