@@ -53,6 +53,8 @@ ENV_ARGS = "isaaclab_env_args.json"
 src/data/export_scene.py needs to lay the scene out again."""
 ROOT = Path(__file__).resolve().parents[2]
 """The project's root, mahjong/; datasets go in its dataset/ by default."""
+NVENC = frozenset({"h264_nvenc", "hevc_nvenc"})
+"""LeRobot's NVIDIA hardware encoders, which encode on the GPU."""
 
 
 def frame_steps(demo: h5py.Group, stride: int, skip: int = 0) -> np.ndarray:
@@ -143,6 +145,15 @@ def scene_features(scene: dict) -> dict:
     }
 
 
+def rgb_encoder(vcodec: str | None) -> RGBEncoderConfig | None:
+    """The cameras' encoder for vcodec, LeRobot's default if None. NVENC
+    encodes without B-frames: with them it refuses LeRobot's GOP of 2."""
+    if not vcodec:
+        return None
+    extra = {"bf": 0} if vcodec in NVENC else {}
+    return RGBEncoderConfig(vcodec=vcodec, extra_options=extra)
+
+
 def open_dataset(
     repo_id: str,
     root: Path,
@@ -161,7 +172,7 @@ def open_dataset(
     default if None: LeRobot resumes a dataset with its default encoder
     whatever the dataset's, so a dataset appended to takes vcodec too, the
     one it was made with, which record.py's resume check holds to."""
-    encoder = RGBEncoderConfig(vcodec=vcodec) if vcodec else None
+    encoder = rgb_encoder(vcodec)
     if (root / "meta" / "info.json").exists():
         return LeRobotDataset.resume(
             repo_id, root=root, image_writer_threads=8, rgb_encoder=encoder

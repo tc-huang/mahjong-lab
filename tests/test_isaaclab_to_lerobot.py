@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from lerobot.datasets import LeRobotDataset
 
+import data.isaaclab_to_lerobot as to_lerobot
 from data.isaaclab_to_lerobot import OUTCOMES, convert, frames, read_outcomes
 
 JOINTS = [
@@ -364,3 +365,11 @@ def test_a_dataset_appended_to_keeps_its_video_codec(tmp_path):
         with av.open(str(path)) as container:
             codecs.add(container.streams.video[0].codec_context.codec.canonical_name)
     assert len(videos) == 2 and codecs == {"h264"}
+
+
+def test_nvenc_encodes_without_b_frames(monkeypatch):
+    """With B-frames, NVENC refuses LeRobot's GOP of 2."""
+    monkeypatch.setattr(to_lerobot, "RGBEncoderConfig", lambda **kwargs: kwargs)
+    assert to_lerobot.rgb_encoder("h264_nvenc")["extra_options"] == {"bf": 0}
+    assert to_lerobot.rgb_encoder("h264")["extra_options"] == {}
+    assert to_lerobot.rgb_encoder(None) is None
