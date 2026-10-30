@@ -237,6 +237,40 @@ def test_crashes_that_add_nothing_give_up(tmp_path):
     assert resuming(tmp_path, [-11] * 5, [0] * 5, retries=2) == (-11, 3)
 
 
+def test_a_crashed_conversion_goes_back_to_the_pushed_copy(tmp_path):
+    root = tmp_path / "dataset"
+    (root / "meta").mkdir(parents=True)
+    restored = []
+
+    def run(cmd):
+        if not restored:
+            (root / "meta/info.json").write_text('{"total_episodes": 470}')
+            return 76
+        (root / "meta/info.json").write_text('{"total_episodes": 500}')
+        return 0
+
+    def restore():
+        (root / "meta/info.json").write_text('{"total_episodes": 250}')
+        restored.append(True)
+        return True
+
+    assert record.record_resuming(["record"], root, 3, run, restore) == 0
+    assert restored == [True]
+
+
+def test_a_crashed_conversion_without_a_pushed_copy_ends_it(tmp_path):
+    root = tmp_path / "dataset"
+    (root / "meta").mkdir(parents=True)
+    calls = []
+
+    def run(cmd):
+        calls.append(cmd)
+        return 76
+
+    assert record.record_resuming(["record"], root, 3, run, lambda: False) == 76
+    assert len(calls) == 1
+
+
 def test_a_crash_that_adds_episodes_starts_the_count_again(tmp_path):
     codes, gains = [-11, -11, -11, -11, 0], [0, 0, 16, 0, 16]
     assert resuming(tmp_path, codes, gains, retries=2) == (0, 5)

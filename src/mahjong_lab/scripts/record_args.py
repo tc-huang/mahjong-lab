@@ -32,11 +32,23 @@ segfaults in the NVIDIA driver's shader compiler killed 4 of 13 ovphysx
 runs (2026-10-30): the same command resumes after the chunk cut short."""
 
 
+CONVERSION_CRASHED = 76
+"""record.py's exit code when a conversion died of a signal, as SVT-AV1
+segfaulted converting a tray chunk 470 episodes in (2026-10-31): the
+dataset it was appending to may be cut short, so a rerun starts from the
+copy last checked and pushed."""
+
+
 def crashed(returncode: int) -> bool:
     """Whether a process exited so: killed by a signal, as Popen says it
     (negative) or as a crash reporter re-raising it leaves it (128 + the
-    signal), or record.py saying a worker was (CRASHED)."""
-    return returncode < 0 or returncode > 128 or returncode == CRASHED
+    signal), or record.py saying a worker or a conversion was (CRASHED,
+    CONVERSION_CRASHED)."""
+    return (
+        returncode < 0
+        or returncode > 128
+        or returncode in (CRASHED, CONVERSION_CRASHED)
+    )
 
 
 def build_parser(description: str | None = None) -> argparse.ArgumentParser:

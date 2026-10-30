@@ -106,6 +106,7 @@ from mahjong_lab.runtime import (
     task_cfg,
 )
 from mahjong_lab.scripts.record_args import (
+    CONVERSION_CRASHED,
     CRASHED,
     RACK_KINDS,
     REGISTERED,
@@ -1028,6 +1029,15 @@ def main() -> None:
                 raise
             print(f"[record] {failed}: rerun to resume", flush=True)
             sys.exit(CRASHED)
+        except subprocess.CalledProcessError as failed:
+            if not crashed(failed.returncode):
+                raise
+            print(
+                f"[record] a conversion exited {failed.returncode}: the dataset may"
+                " be cut short; rerun from its last pushed copy",
+                flush=True,
+            )
+            sys.exit(CONVERSION_CRASHED)
         return
     # A failure ends the session with 1: Kit's shutdown ends the process,
     # with 0 for anything else, sys.exit included.

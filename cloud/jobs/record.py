@@ -122,6 +122,25 @@ def publish(root: Path, episodes: int, hub_dataset: str, total: int = 0) -> None
         say(f"pushed {episodes} episodes")
 
 
+def fetch_pushed(root: Path, hub_dataset: str) -> None:
+    """Fetch hub_dataset's copy of the dataset at root, and of its failed
+    episodes', where there is none here; exits 7 if that fails."""
+    failed = root.with_name(root.name + FAILED)
+    for local, repo in ((root, hub_dataset), (failed, hub_dataset + FAILED)):
+        if not hub_dataset or (local / "meta/info.json").exists():
+            continue
+        resume = (
+            "import sys; from huggingface_hub import HfApi, snapshot_download\n"
+            "repo, root = sys.argv[1:3]\n"
+            "if 'meta/info.json' in HfApi().list_repo_files(repo, repo_type='dataset'):\n"
+            "    snapshot_download(repo, repo_type='dataset', local_dir=root,\n"
+            "                      ignore_patterns=['acceptance/*'])\n"
+            "    print(f'[rec] resuming from {repo}', flush=True)\n"
+        )
+        if uv_python("-c", resume, repo, str(local)).returncode:
+            sys.exit(7)
+
+
 def run_record(cmd: list[str]) -> int:
     """Run cmd, record.py, its output here but PhysX's noise; its exit code."""
     with subprocess.Popen(
@@ -134,12 +153,16 @@ def run_record(cmd: list[str]) -> int:
     return run.returncode
 
 
-def record_resuming(cmd: list[str], root: Path, retries: int, run=run_record) -> int:
+def record_resuming(
+    cmd: list[str], root: Path, retries: int, run=run_record, restore=None
+) -> int:
     """Run cmd, record.py, and again each time it crashed (record_args'
     crashed), which resumes after the chunk cut short, until it exits
     otherwise or crashed retries times in a row with no new episode in the
-    dataset at root; its last exit code."""
-    from mahjong_lab.scripts.record_args import crashed
+    dataset at root; its last exit code. A crashed conversion may have cut
+    the dataset short: restore, if it can, puts back its last pushed copy
+    first, else the code is returned."""
+    from mahjong_lab.scripts.record_args import CONVERSION_CRASHED, crashed
 
     stalled = 0
     while True:
@@ -147,6 +170,8 @@ def record_resuming(cmd: list[str], root: Path, retries: int, run=run_record) ->
         code = run(cmd)
         say(f"record exited {code}")
         if not crashed(code):
+            return code
+        if code == CONVERSION_CRASHED and not (restore and restore()):
             return code
         stalled = 0 if recorded(root) > held else stalled + 1
         if stalled > retries:
@@ -189,20 +214,17 @@ def main() -> None:
     if hub_dataset and (why := hub_name_mismatch(hub_dataset, root.name)):
         say(why)
         sys.exit(9)
-    failed = root.with_name(root.name + FAILED)
-    for local, repo in ((root, hub_dataset), (failed, hub_dataset + FAILED)):
-        if not hub_dataset or (local / "meta/info.json").exists():
-            continue
-        resume = (
-            "import sys; from huggingface_hub import HfApi, snapshot_download\n"
-            "repo, root = sys.argv[1:3]\n"
-            "if 'meta/info.json' in HfApi().list_repo_files(repo, repo_type='dataset'):\n"
-            "    snapshot_download(repo, repo_type='dataset', local_dir=root,\n"
-            "                      ignore_patterns=['acceptance/*'])\n"
-            "    print(f'[rec] resuming from {repo}', flush=True)\n"
-        )
-        if uv_python("-c", resume, repo, str(local)).returncode:
-            sys.exit(7)
+    fetch_pushed(root, hub_dataset)
+
+    def restore() -> bool:
+        if not hub_dataset:
+            return False
+        say(f"back to {hub_dataset}'s copy, the last checked and pushed")
+        for local in (root, root.with_name(root.name + FAILED)):
+            shutil.rmtree(local, ignore_errors=True)
+        fetch_pushed(root, hub_dataset)
+        return True
+
     step = int(os.environ.get("PUSH_EVERY") or episodes)
     retries = int(os.environ.get("CRASH_RETRIES") or 3)
     target = recorded(root)
@@ -218,7 +240,7 @@ def main() -> None:
             "--device",
             os.environ.get("DEVICE") or "cuda:0",
         ]
-        code = record_resuming(cmd, root, retries)
+        code = record_resuming(cmd, root, retries, restore=restore)
         if code:
             # What was recorded before the failure is pushed, not lost with
             # the host; nothing is pushed if nothing was, e.g. when the
