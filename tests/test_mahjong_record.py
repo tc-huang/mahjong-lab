@@ -124,6 +124,13 @@ def test_a_full_dataset_needs_none():
     assert chunks_left(250, 250, 100, first_seed=0) == []
 
 
+def test_stretches_ending_on_short_chunks_resume_after_their_last_seed():
+    """Three pushes of 250 in chunks of 16 drew from seeds 0 to 47."""
+    todo = chunks_left(750, 1000, 16, first_seed=0, first_free=48)
+    assert todo[0] == Chunk(48, 48, 16)
+    assert sum(c.successes for c in todo) == 250
+
+
 def test_the_files_name_the_engines_renderer_or_mirabilis():
     assert renderer_name("isaacsim_physx", RecordOptions()) == "isaacsim_rtx"
     assert renderer_name("ovphysx", RecordOptions()) == "ovrtx"

@@ -154,18 +154,23 @@ class Chunk:
     end another episode or two successfully as well."""
 
 
-def chunks_left(held: int, total: int, chunk_size: int, first_seed: int) -> list[Chunk]:
+def chunks_left(
+    held: int, total: int, chunk_size: int, first_seed: int, first_free: int = 0
+) -> list[Chunk]:
     """The chunks a dataset of total episodes still needs once it holds held
     of them: chunks of chunk_size successful episodes, the last of what is
-    left, chunk i drawing from first_seed + i."""
+    left, chunk i drawing from first_seed + i, from chunk first_free on."""
     todo = []
     # The first chunk with none of its episodes in the dataset, as far as
     # held tells. A chunk cut short by a crash has some: recording it again
     # would draw the same episodes from its seed, so it is skipped and one
     # more chunk at the end makes up its share. A chunk that added a success
     # or two over chunk_size can make this skip a chunk never recorded, which
-    # costs a seed but repeats nothing.
-    index = math.ceil(held / chunk_size)
+    # costs a seed but repeats nothing. Runs that each ended on a short
+    # chunk, as the record job's PUSH_EVERY stretches of 250 in chunks of 16
+    # do, used more chunks than held tells: first_free, the chunk after the
+    # last seed the dataset drew from, comes first then.
+    index = max(math.ceil(held / chunk_size), first_free)
     still_needed = total - held
     while still_needed > 0:
         todo.append(Chunk(index, first_seed + index, min(chunk_size, still_needed)))
@@ -842,7 +847,13 @@ def record_dataset(args: argparse.Namespace, argv: list[str]) -> None:
         return
     dataset_dir = args.root.resolve() / name if args.root else None
     held = episodes_held(dataset_dir) if dataset_dir else 0
-    todo = chunks_left(held, args.episodes, args.chunk, args.seed)
+    drawn = (
+        recording_meta.held_seeds(dataset_dir, UV_PYTHON)
+        if held and dataset_dir is not None
+        else None
+    )
+    first_free = max(drawn) - args.seed + 1 if drawn else 0
+    todo = chunks_left(held, args.episodes, args.chunk, args.seed, first_free)
     record = (
         partial(record_in_workers, args, argv)
         if args.workers > 1
