@@ -80,6 +80,8 @@ markers = [
 [tool.typos.default.extend-identifiers]
 # OpenCV's perspective-n-point solver, read as the typo "Pn".
 solvePnP = "solvePnP"
+# A commit the records cite, read as the typo "abd".
+6620abd5 = "6620abd5"
 
 [tool.ruff]
 # Only src/ holds first-party code. Without this, ruff's default src = [".",

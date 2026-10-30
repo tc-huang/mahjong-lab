@@ -244,11 +244,12 @@ In date order; the Chinese titles are translated here.
 
 **Other**
 
-| Record                                     | Contents                                                                                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Real arm (SO-100)](real_robot_zh_hant.md) | joint calibration, camera comparison, real-arm evaluation, jaw friction; the AR preview moved to archive/v0                                 |
-| [VLABench](../vlabench/README.md)          | someone else's benchmark: the official pi0.5's mahjong success rate reproduced, its dataset, and pi0.5 fine-tuned on its mahjong data alone |
-| [Friction](../todo/friction/README.md)     | a draft of measuring the jaw-tile friction on an incline, not yet run, in `experiments/todo/`                                               |
+| Record                                                                               | Contents                                                                                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Measuring ovphysx's recording settings (10-30)](v1_ovphysx_record_bench_zh_hant.md) | workers and envs per task, OVRTX crashes, streaming conversion twice as fast; an estimate for the 10 datasets                               |
+| [Real arm (SO-100)](real_robot_zh_hant.md)                                           | joint calibration, camera comparison, real-arm evaluation, jaw friction; the AR preview moved to archive/v0                                 |
+| [VLABench](../vlabench/README.md)                                                    | someone else's benchmark: the official pi0.5's mahjong success rate reproduced, its dataset, and pi0.5 fine-tuned on its mahjong data alone |
+| [Friction](../todo/friction/README.md)                                               | a draft of measuring the jaw-tile friction on an incline, not yet run, in `experiments/todo/`                                               |
 
 ## Reproducing
 

@@ -119,15 +119,20 @@ public on the HF Hub (CC BY-SA 4.0), both recorded again on 2026-10-12:
   became the bottleneck (4 to 5 minutes per 25 episodes), and the whole was
   about as fast as one process on an RTX 3090. It went with the process per
   chunk.
-- **Conversion**: it was once changed to feed frames straight into the video
-  encoder (LeRobot's `streaming_encoding`), 2.4 times faster per episode,
-  with 1 episode's images compared and found identical. But its queue drops
-  frames when full (it is meant for real cameras, which cannot wait), it
-  dropped some whenever the CPU was busy during recording, and that only
-  came to light when ACT's training read past the end of a video at 11,000
-  steps. It is back to writing PNG, and conversion now checks the length of
-  every camera's video for every episode at the end, failing on any
-  mismatch.
+- **Conversion**: frames go straight into the video encoder (LeRobot's
+  `streaming_encoding`), not through PNG files. The first time it did, its
+  queue dropped frames when full (it is meant for real cameras, which cannot
+  wait); the default queue holds 30 frames, it dropped some whenever the CPU
+  was busy during recording, and that only came to light when ACT's training
+  read past the end of a video at 11,000 steps, so conversion went back to
+  PNG for a while. On 2026-10-30 it streamed again, with a queue of 2,000
+  frames (`STREAM_QUEUE` in `isaaclab_to_lerobot.py`), longer than any
+  episode, so it never fills: a 16-episode tray chunk converted in 35 s
+  against 71 s, the two conversions' videos decoding to the same 3,302
+  frames a camera, none dropped
+  ([measuring ovphysx's recording settings](../../../experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md)).
+  Conversion still checks the length of every camera's video for every
+  episode at the end, failing on any mismatch.
 - **Ghosts at the start**: for a few frames after a reset, RTX still shows
   the previous episode's tiles, fading out over about 10 frames. Measured on
   the A40 with the arm still: 10 rerenders after a reset give exactly the
