@@ -734,8 +734,10 @@ def record_in_workers(
                 path = chunk_path(args.out.resolve(), name, chunk)
                 try:
                     done = wait_recorded(path, owner[chunk.index])
-                except WorkerFailed:
-                    if dataset_dir is not None:
+                except WorkerFailed as failed:
+                    # A crashed worker's files are cut short; a rerun
+                    # removes them (remove_stale).
+                    if dataset_dir is not None and not crashed(failed.returncode):
                         converter.submit_all(failed_conversion(args, dataset_dir, path))
                     raise
                 build_s = done.pop("build_s")
@@ -788,6 +790,16 @@ def gpu_info(device: str) -> dict | None:
 def failed_dataset(dataset_dir: Path) -> Path:
     """Where the dataset at dataset_dir's failed episodes go."""
     return dataset_dir.with_name(dataset_dir.name + FAILED)
+
+
+def remove_stale(path: Path) -> None:
+    """Delete what a crash left of the chunk at path before it is recorded:
+    a converted chunk's files are gone, so any still there are a crashed
+    run's, cut short, and h5py fails opening such a file again."""
+    for stale in (path, failed_path(path), done_path(path)):
+        if stale.exists():
+            print(f"[record] removing {stale.name}, left by a crash", flush=True)
+            stale.unlink()
 
 
 def failed_conversion(
@@ -976,6 +988,8 @@ def record_chunks(
                 path = chunk_path(args.out.resolve(), name, chunk)
                 if args.worker_chunks and previous is not None:
                     wait_converted(previous)
+                if args.root is not None or args.worker_chunks:
+                    remove_stale(path)
                 try:
                     recorded = record_chunk(
                         env, args.num_tiles, chunk, path, args.physics, options

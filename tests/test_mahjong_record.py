@@ -25,6 +25,7 @@ from mahjong_lab.scripts.record import (
     parse_args,
     parse_share,
     record_chunk,
+    remove_stale,
     renderer_name,
     share_arg,
     wait_recorded,
@@ -168,6 +169,17 @@ def recorded_file(tmp_path, name: str = "seed0.hdf5"):
     path = tmp_path / name
     path.touch()
     return path
+
+
+def test_a_crashed_chunks_files_go_before_it_is_recorded_again(tmp_path):
+    path = tmp_path / "seed0.hdf5"
+    left = [path, tmp_path / "seed0_failed.hdf5", done_path(path)]
+    for stale in left:
+        stale.write_bytes(b"\x89HDF cut short")
+    (tmp_path / "seed1.hdf5").write_bytes(b"another chunk")
+    remove_stale(path)
+    assert not any(p.exists() for p in left)
+    assert (tmp_path / "seed1.hdf5").exists()
 
 
 def test_a_converted_file_is_deleted(tmp_path):
