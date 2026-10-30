@@ -379,59 +379,136 @@ def Xform "so101" (
 
     over "Materials"
     {
-        over "base_motor_holder_so101_v1_material"
+        over "base_motor_holder_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "base_so101_v2_material"
+        over "base_so101_v2_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "waveshare_mounting_plate_so101_v2_material"
+        over "waveshare_mounting_plate_so101_v2_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "motor_holder_so101_base_v1_material"
+        over "motor_holder_so101_base_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "rotation_pitch_so101_v1_material"
+        over "rotation_pitch_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "upper_arm_so101_v1_material"
+        over "upper_arm_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "under_arm_so101_v1_material"
+        over "under_arm_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "motor_holder_so101_wrist_v1_material"
+        over "motor_holder_so101_wrist_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "wrist_roll_pitch_so101_v2_material"
+        over "wrist_roll_pitch_so101_v2_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "wrist_roll_follower_so101_v1_material"
+        over "wrist_roll_follower_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
 
-        over "moving_jaw_so101_v1_material"
+        over "moving_jaw_so101_v1_material" (
+            instanceable = false
+        )
         {
             color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+            }
         }
     }
 

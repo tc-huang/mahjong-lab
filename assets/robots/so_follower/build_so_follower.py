@@ -710,16 +710,27 @@ def write_joint_limits(stage, arm):
 
 
 def write_gold(stage, arm):
-    """Color every so101.usda material but the black STS3215 servos' gold."""
+    """Color every so101.usda material but the black STS3215 servos' gold,
+    on the material and on its PreviewSurface shader too: the shader takes
+    the material's input by a connection inside an instanced reference,
+    which Kit's RTX follows and OVRTX does not, leaving the arm the
+    shader's default gray (2026-10-31). The material is made not
+    instanceable so its shader can be written."""
     gold = Gf.Vec3f(
         *(srgb_to_linear(int(GOLD_SRGB_HEX[i : i + 2], 16) / 255) for i in (1, 3, 5))
     )
     for material in arm.GetPrimAtPath("/so101/Materials").GetChildren():
         if material.GetName().startswith("sts3215"):
             continue
-        stage.OverridePrim(material.GetPath()).CreateAttribute(
-            "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
-        ).Set(gold)
+        over = stage.OverridePrim(material.GetPath())
+        over.SetInstanceable(False)
+        for prim in (
+            over,
+            stage.OverridePrim(material.GetPath().AppendChild("PreviewSurface")),
+        ):
+            prim.CreateAttribute(
+                "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
+            ).Set(gold)
 
 
 def write_jaw_friction(stage, arm):
