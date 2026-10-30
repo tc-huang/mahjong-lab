@@ -1,6 +1,6 @@
-"""Serve a reach task, or with --task tray a tray task, with --task rack or
-stand_rack a rack task, to lerobot-eval over WebSocket, to evaluate a
-policy.
+"""Serve a reach task, or with --task tray a tray task, with --task stand a
+stand task, with --task rack or stand_rack a rack task, to lerobot-eval over
+WebSocket, to evaluate a policy.
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
@@ -37,7 +37,7 @@ that much per joint, as record.py's does, drawn from the episode's own
 stream. With --task tray, --arm-shift-mm, --arm-turn-deg, --cam-shift-mm,
 --cam-turn-deg, --tray-shift-mm and --tray-turn-deg move the arm's base,
 front_cam and the tray per episode, as record.py's do, to evaluate a policy
-against them. --target-radius, with a tray or rack task, lays the targets
+against them. --target-radius, with a tray, stand or rack task, lays the targets
 out only that far from the pan axis [m], as record.py's does, to evaluate
 a policy on the range its demonstrations took.
 
@@ -113,7 +113,9 @@ long the target was in the hand and how high it rose, how near the pocket it
 came and whether it sat in it, and where it ended. A rack episode's says
 the same of the rack's stop slot, where the target is to sit, and how it
 sat at the end against the rack's judge: its gap to the stop, its height
-off the groove's floor, its lean and its face's turn.
+off the groove's floor, its lean and its face's turn. A stand episode's says
+the same of the stand spot, and how many steps the target stood there as the
+stand task's judge has it.
 """
 
 import _thread
@@ -807,6 +809,82 @@ class TrayVectorEnv(ReachVectorEnv):
         return row
 
 
+class StandVectorEnv(TrayVectorEnv):
+    """A stand env, its episodes logged as the tray's, the pocket being the
+    stand spot and the grasp the nearer of the stand grasp's held center and
+    the tray grasp's point, as stand_outcome judges; the row says how long
+    the target stood there."""
+
+    def _setup_metrics(self) -> None:
+        from isaaclab.managers import SceneEntityCfg
+
+        from mahjong_lab.layout import read_grasp, read_layout, read_stand
+        from mahjong_lab.tasks.stand.spec import StandSpec
+        from mahjong_lab.tasks.stand.success import Spot
+
+        spec = self.term.spec
+        assert isinstance(spec, StandSpec)
+        self.stand_spec = spec
+        self.in_hand_mm = spec.in_hand_m * 1000
+        self.lift_mm = spec.lift_m * 1000
+        self.layout = read_layout()
+        stand = read_stand()
+        pan = self.layout.pan_axis_xy
+        spot = (pan[0] + spec.spot_from_pan_m[0], pan[1] + spec.spot_from_pan_m[1])
+        self.spot = Spot(
+            xy=spot,
+            pan_xy=pan,
+            floor_z=self.layout.table_top_z,
+            room=stand.keep_out,
+        )
+        self.held = torch.tensor(
+            [stand.held_center_in_gripper, read_grasp().grasp_point_in_gripper],
+            device=self.device,
+        )
+        self.gripper = SceneEntityCfg("robot", body_names=["gripper"])
+        self.gripper.resolve(self.env.scene)
+        self.gripper_joint = self.joint_names.index("gripper")
+        self.pocket_xy = torch.tensor(spot, device=self.device)
+
+    def _metrics(self) -> dict[str, np.ndarray]:
+        from isaaclab.utils.math import matrix_from_quat
+
+        from mahjong_lab.tasks.common.mdp.state import body_points, laid_target
+        from mahjong_lab.tasks.stand.success import either_end, standing
+
+        robot, tiles = self.env.scene["robot"], self.env.scene["tiles"]
+        origins = self.env.scene.env_origins
+        held = body_points(self.env, self.gripper, self.held) - origins[:, None]
+        target = self.term.on_pad[:, 0]
+        rows = torch.arange(self.num_envs, device=self.device)
+        tile_pos = tiles.data.body_link_pos_w.torch[rows, target] - origins
+        tile_rot = matrix_from_quat(tiles.data.body_link_quat_w.torch[rows, target])
+        size = self.layout.tile_size
+        laid_z = laid_target(self.term, size)[:, 2] - origins[:, 2]
+        upright = either_end(tile_rot) if self.stand_spec.either_end_up else tile_rot
+        spot_mm = (tile_pos[:, :2] - self.pocket_xy).norm(dim=1) * 1000
+        joints = robot.data.joint_pos.torch[:, self.robot.joint_ids]
+        values = {
+            "grasp_mm": (tile_pos[:, None] - held).norm(dim=-1).amin(dim=1) * 1000,
+            "lift_mm": (tile_pos[:, 2] - laid_z) * 1000,
+            "pocket_mm": spot_mm,
+            # The glyph's up off the vertical, on whichever end counts.
+            "tilt_deg": torch.rad2deg(torch.arccos(upright[:, 2, 1].clamp(-1.0, 1.0))),
+            "gripper_rad": joints[:, self.gripper_joint],
+            "in_pocket": spot_mm <= self.stand_spec.max_position_error_m * 1000,
+            "seated": standing(self.stand_spec, size, self.spot, tile_pos, tile_rot),
+        }
+        return {k: v.cpu().numpy() for k, v in values.items()}
+
+    def _row(self, env_id: int, how: str) -> dict:
+        row = {
+            key.replace("pocket", "spot"): value
+            for key, value in super()._row(env_id, how).items()
+        }
+        row["standing_steps"] = row.pop("seated_steps")
+        return row
+
+
 class RackVectorEnv(TrayVectorEnv):
     """A rack env as EnvServer serves it, its episodes logged as the tray's,
     the pocket being the rack's stop slot, where a tile seated against the
@@ -995,12 +1073,14 @@ def stop_serving_when_done(
 def main() -> None:
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", choices=("reach", "tray", *RACKS), default="reach")
+    parser.add_argument(
+        "--task", choices=("reach", "tray", "stand", *RACKS), default="reach"
+    )
     parser.add_argument(
         "--num-tiles",
         type=int,
         default=None,
-        help="reach only; tray and rack: by --faces",
+        help="reach only; tray, stand and rack: by --faces",
     )
     parser.add_argument("--num-envs", type=int, default=42)
     parser.add_argument("--faces", choices=FACE_SETS, default=None)
@@ -1016,7 +1096,7 @@ def main() -> None:
         type=float,
         default=None,
         metavar="M",
-        help="tray and rack: lay targets out to this far from the pan axis",
+        help="tray, stand and rack: lay targets out to this far from the pan axis",
     )
     add_variation_args(parser)
     parser.add_argument("--action-ema", type=float, default=None, metavar="ALPHA")
@@ -1053,6 +1133,8 @@ def main() -> None:
     from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
     from mahjong_lab.tasks.rack.config.so101 import task_id as rack_task_id
     from mahjong_lab.tasks.reach.config.so101 import task_id
+    from mahjong_lab.tasks.stand.config.so101 import TASKS as STAND_TASKS
+    from mahjong_lab.tasks.stand.config.so101 import task_id as stand_task_id
     from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
     from mahjong_lab.tasks.tray.config.so101 import task_id as tray_task_id
 
@@ -1075,6 +1157,15 @@ def main() -> None:
             parser.error(f"no {kind} task lays out the {args.faces} set")
         args.num_tiles = racks[0]
         task = rack_task_id(kind, args.num_tiles, args.faces)
+    elif args.task == "stand":
+        if args.full_length:
+            parser.error("--full-length is the reach task's")
+        args.faces = args.faces or "red"
+        stands = [n for n, f in STAND_TASKS if f == args.faces]
+        if not stands:
+            parser.error(f"no stand task lays out the {args.faces} set")
+        args.num_tiles = stands[0]
+        task = stand_task_id(args.num_tiles, args.faces)
     elif args.task == "tray":
         if args.full_length:
             parser.error("--full-length is the reach task's")
@@ -1114,11 +1205,11 @@ def main() -> None:
                 variation=variation(args),
                 mirabilis=mirabilis,
             )
-        elif args.task in RACKS:
+        elif args.task in RACKS or args.task == "stand":
             from mahjong_lab.scripted.grasp import VARY_SPREAD_M
 
-            # The rack datasets were recorded with --vary, whose grasps
-            # the layout keeps room for.
+            # The stand and rack datasets were recorded with --vary, whose
+            # grasps the layout keeps room for.
             cfg = task_cfg(
                 task,
                 num_envs=args.num_envs,
@@ -1148,9 +1239,11 @@ def main() -> None:
             from mahjong_lab.tasks.common.spec import CONTROL_HZ
 
             cfg.episode_length_s += args.settle_steps / CONTROL_HZ
-        vector = {"tray": TrayVectorEnv, **dict.fromkeys(RACKS, RackVectorEnv)}.get(
-            args.task, ReachVectorEnv
-        )
+        vector = {
+            "tray": TrayVectorEnv,
+            "stand": StandVectorEnv,
+            **dict.fromkeys(RACKS, RackVectorEnv),
+        }.get(args.task, ReachVectorEnv)
         with contextlib.closing(ManagerBasedRLEnv(cfg)) as env:
             if args.record_dir:
                 record_episodes(env, args, mirabilis)
