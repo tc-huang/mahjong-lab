@@ -55,6 +55,10 @@ ROOT = Path(__file__).resolve().parents[2]
 """The project's root, mahjong/; datasets go in its dataset/ by default."""
 NVENC = frozenset({"h264_nvenc", "hevc_nvenc"})
 """LeRobot's NVIDIA hardware encoders, which encode on the GPU."""
+STREAM_QUEUE = 2000
+"""Frames a camera's streaming encoder buffers, more than any episode
+holds: a tray episode is about 250 frames, a StandRack one up to about
+1,020 steps, so a full queue, which drops a frame, never comes."""
 
 
 def frame_steps(demo: h5py.Group, stride: int, skip: int = 0) -> np.ndarray:
@@ -170,21 +174,29 @@ def open_dataset(
     obs: h5py.Group,
     scene: dict | None = None,
     vcodec: str | None = None,
+    streaming: bool = False,
 ):
     """The dataset at root to append to, or a new one for episodes like the
     file's whose env_args are `meta`. Its PNG frames are written by threads,
-    as lerobot-record does. Not streamed to the encoders, though 2.4 times
-    as fast: LeRobot's streaming encoder drops a frame whenever its queue is
-    full, as a live camera cannot wait, and on a busy pod it dropped 1 to 4
-    frames from about 2 % of the episodes, shifting their later frames
-    against the actions. Its videos are encoded with vcodec, LeRobot's
-    default if None: LeRobot resumes a dataset with its default encoder
-    whatever the dataset's, so a dataset appended to takes vcodec too, the
-    one it was made with, which record.py's resume check holds to."""
+    as lerobot-record does, unless streaming: then each frame goes straight
+    to its camera's encoder, 2.4 times as fast. LeRobot's streaming encoder
+    drops a frame whenever its queue is full, as a live camera cannot wait,
+    and with its default queue on a busy pod it dropped 1 to 4 frames from
+    about 2 % of the episodes, shifting their later frames against the
+    actions; a queue of STREAM_QUEUE holds a whole episode instead. Its
+    videos are encoded with vcodec, LeRobot's default if None: LeRobot
+    resumes a dataset with its default encoder whatever the dataset's, so a
+    dataset appended to takes vcodec too, the one it was made with, which
+    record.py's resume check holds to."""
     encoder = rgb_encoder(vcodec)
+    stream = (
+        {"streaming_encoding": True, "encoder_queue_maxsize": STREAM_QUEUE}
+        if streaming
+        else {}
+    )
     if (root / "meta" / "info.json").exists():
         return LeRobotDataset.resume(
-            repo_id, root=root, image_writer_threads=8, rgb_encoder=encoder
+            repo_id, root=root, image_writer_threads=8, rgb_encoder=encoder, **stream
         )
     cameras = meta["cameras"]
     return LeRobotDataset.create(
@@ -198,6 +210,7 @@ def open_dataset(
         robot_type=ROBOT_TYPE,
         image_writer_threads=8,
         rgb_encoder=encoder,
+        **stream,
     )
 
 
@@ -210,9 +223,11 @@ def convert(
     skip_frames: int = 0,
     outcomes: dict[tuple[int, ...], str] | None = None,
     vcodec: str | None = None,
+    streaming: bool = False,
 ) -> int:
     """Append the files' episodes to the dataset at root, made if need be,
-    until it holds max_episodes; returns how many were added. With
+    until it holds max_episodes, streaming the frames to the encoders if
+    streaming (open_dataset); returns how many were added. With
     include_failed, each one's row goes to meta/OUTCOMES: its success, and
     its outcome, the demo's own (recorder.py's) or the one outcomes gives its
     (seed, environment, episode), as serve.py's episodes.jsonl does."""
@@ -237,7 +252,7 @@ def convert(
                         first, meta, frame_steps(first, stride, skip_frames)
                     )
                     dataset = open_dataset(
-                        repo_id, root, meta, first["obs"], scene, vcodec
+                        repo_id, root, meta, first["obs"], scene, vcodec, streaming
                     )
                     with_scene = "scene.tile_pose" in dataset.meta.features
                     described = root / "meta" / ENV_ARGS
@@ -375,6 +390,11 @@ def main() -> None:
     parser.add_argument(
         "--vcodec", default=None, help="a new dataset's video encoder, e.g. h264"
     )
+    parser.add_argument(
+        "--streaming",
+        action="store_true",
+        help="stream the frames to the encoders rather than through PNG files",
+    )
     args = parser.parse_args()
     repo_id = args.repo_id or f"local/{args.hdf5_files[0].stem}"
     root = args.root or ROOT / "dataset" / repo_id.split("/")[-1]
@@ -387,6 +407,7 @@ def main() -> None:
         args.skip_frames,
         read_outcomes(args.outcomes) if args.outcomes else None,
         args.vcodec,
+        args.streaming,
     )
     print(f"{saved} episodes added to {root}")
 

@@ -532,7 +532,9 @@ def conversion_command(
     environment. max_episodes caps the dataset's episodes, not the file's,
     0 for no cap; skip_frames frames are dropped at each episode's start;
     include_failed converts the failed episodes too; vcodec encodes a new
-    dataset's videos, LeRobot's default if None."""
+    dataset's videos, LeRobot's default if None. The frames stream to the
+    encoders: a 16-episode tray chunk converted in 35 s against 71 s through
+    PNG files, its videos decoding to the same frames (2026-10-30)."""
     # fmt: off
     return [
         UV, "run", "--frozen", "--no-dev", "python",
@@ -540,6 +542,7 @@ def conversion_command(
         "--repo-id", repo_id, "--root", str(dataset_dir),
         "--max-episodes", str(max_episodes),
         "--skip-frames", str(skip_frames),
+        "--streaming",
         *(["--include-failed"] if include_failed else []),
         *(["--vcodec", vcodec] if vcodec else []),
     ]

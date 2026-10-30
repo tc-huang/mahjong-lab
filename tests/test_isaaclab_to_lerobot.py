@@ -375,6 +375,17 @@ def test_nvenc_encodes_without_b_frames(monkeypatch):
     assert to_lerobot.rgb_encoder(None) is None
 
 
+def test_streams_each_frame_to_the_encoders(tmp_path):
+    """The conversion fails if a camera's video is short of its frames."""
+    write_file(tmp_path / "episodes.hdf5", [True, True])
+    saved = convert(
+        [tmp_path / "episodes.hdf5"], "local/test", tmp_path / "dataset", streaming=True
+    )
+    dataset = LeRobotDataset("local/test", root=tmp_path / "dataset")
+    assert saved == 2 and dataset.meta.total_episodes == 2
+    assert not list((tmp_path / "dataset").rglob("*.png"))
+
+
 def test_nvenc_encodes_the_cameras_in_this_process(monkeypatch):
     monkeypatch.setattr(to_lerobot.sys, "platform", "linux")
     assert not to_lerobot.parallel_encoding("h264_nvenc")
