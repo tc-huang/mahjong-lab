@@ -9,7 +9,7 @@ results; everything they came from is in this directory.
 
 ## Installation
 
-The project needs two Python environments, as LeRobot 0.6.1 and Isaac Lab
+The project needs two Python environments, as the pinned LeRobot main commit and Isaac Lab
 want different torch and numpy (see
 [Why two environments](#why-two-environments)):
 
@@ -40,10 +40,10 @@ Cloud GPUs need the one-time setup in
 LeRobot and Isaac Lab cannot be installed into the same Python environment:
 LeRobot pins `numpy` below the version Isaac Lab ships with.
 
-| Package | LeRobot 0.6.1 requires | Isaac Lab venv (`v3.0.0`) |
-| ------- | ---------------------- | ------------------------- |
-| `torch` | `>=2.7,<2.12.0`        | 2.11.0                    |
-| `numpy` | `>=2.0.0,<2.3.0`       | 2.5.1                     |
+| Package | Pinned LeRobot requires | Isaac Lab venv (`v3.0.0`) |
+| ------- | ----------------------- | ------------------------- |
+| `torch` | `>=2.7,<2.12.0`         | 2.11.0                    |
+| `numpy` | `>=2.0.0,<2.3.0`        | 2.5.1                     |
 
 Installing LeRobot with `--no-deps` might run, but untested, so a wrong
 result could look like a policy that is just bad. The project therefore
@@ -130,7 +130,7 @@ Files:
 | File                                                      | Role                                                                                          |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `scripts/train_lerobot.sh`                                | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
-| `scripts/lerobot_train_amp.py`                            | lerobot-train under bf16 autocast with float32 weights, with `AMP=bf16`                       |
+| `scripts/lerobot_train_mahjong.py`                        | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
 | `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
 | `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml` | the training tasks on SkyPilot                                                                |

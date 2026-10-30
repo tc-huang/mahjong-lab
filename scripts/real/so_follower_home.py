@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["lerobot[feetech]==0.6.1", "usd-core==26.8"]
+# dependencies = ["lerobot[feetech] @ git+https://github.com/huggingface/lerobot@38b975c5bca0db0ce11a65705419cca001c6dafa", "usd-core==26.8"]
 # ///
 """Calibrate a real SO arm so that LeRobot reads the simulator's angles.
 

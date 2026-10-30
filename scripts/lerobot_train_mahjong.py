@@ -1,0 +1,109 @@
+"""Mahjong-specific LeRobot training support for split images and MPS.
+
+The pinned LeRobot supports bf16 autocast natively through
+--accelerator.mixed_precision=bf16. This entry point only registers the
+split-camera preprocessor and applies the measured MPS training fixes.
+Arguments are passed through to lerobot-train.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import torch
+from accelerate import Accelerator
+from lerobot.configs.types import FeatureType, PolicyFeature
+from lerobot.scripts import lerobot_train
+from lerobot.utils.feature_utils import dataset_to_policy_features
+
+# Also registers the preprocessor step a checkpoint may name.
+from models import split_camera
+
+
+def clip_grad_norm_by_dot(parameters, max_norm: float) -> torch.Tensor:
+    """Clip the MPS gradients using dot products instead of per-tensor norms."""
+    grads = [p.grad for p in parameters if p.grad is not None]
+    squares = torch.stack([torch.dot(g.reshape(-1), g.reshape(-1)) for g in grads])
+    total = squares.sum().sqrt()
+    coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)
+    for g in grads:
+        g.mul_(coef)
+    return total
+
+
+ACCELERATOR_CLIP = Accelerator.clip_grad_norm_
+
+
+def clip_on_mps(self: Accelerator, parameters, max_norm, norm_type=2):
+    """Use dot-product clipping on MPS and the original method elsewhere."""
+    if self.device.type != "mps" or norm_type != 2:
+        return ACCELERATOR_CLIP(self, parameters, max_norm, norm_type)
+    self.unscale_gradients()
+    return clip_grad_norm_by_dot(parameters, max_norm)
+
+
+def emptying_mps_cache(save):
+    """Free cached MPS memory before copying a checkpoint to the CPU."""
+
+    def wrapped(*args, **kwargs):
+        torch.mps.synchronize()
+        torch.mps.empty_cache()
+        return save(*args, **kwargs)
+
+    return wrapped
+
+
+def with_split_images(make):
+    """Add images created by a checkpoint's split_camera preprocessor.
+
+    With --policy.type and --policy.pretrained_path, LeRobot fills empty
+    input_features from the dataset. The extra image exists only after the
+    preprocessor runs, so it must be added to the model's input features.
+    """
+
+    def wrapped(*args, **kwargs):
+        cfg = kwargs["cfg"] if "cfg" in kwargs else args[0]
+        ds_meta = kwargs.get("ds_meta")
+        pre = (
+            Path(cfg.pretrained_path) / "policy_preprocessor.json"
+            if cfg.pretrained_path
+            else None
+        )
+        if not cfg.input_features and ds_meta is not None and pre and pre.exists():
+            steps = json.loads(pre.read_text())["steps"]
+            split = [s for s in steps if s["registry_name"] == split_camera.NAME]
+            if split:
+                step = split_camera.SplitCameraProcessorStep(**split[0]["config"])
+                image = (3, *step.size)
+                features = {}
+                for key, f in dataset_to_policy_features(ds_meta.features).items():
+                    if f.type is FeatureType.ACTION:
+                        continue
+                    if key == step.source or key in step.padded:
+                        f = PolicyFeature(type=f.type, shape=image)
+                    features[key] = f
+                    if key == step.source:
+                        for region in step.regions:
+                            features[region] = PolicyFeature(FeatureType.VISUAL, image)
+                cfg.input_features = features
+                print(
+                    f"Input features with the split images: {list(features)}",
+                    flush=True,
+                )
+        return make(*args, **kwargs)
+
+    return wrapped
+
+
+def main() -> None:
+    lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
+    if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
+        Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
+        lerobot_train.save_checkpoint = emptying_mps_cache(
+            lerobot_train.save_checkpoint
+        )
+    lerobot_train.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -45,10 +45,10 @@ SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 export DATASET_ROOT=dataset/mahjong_v1/reach07_twos
 scripts/train_lerobot.sh act
 scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
-scripts/train_lerobot.sh pi0 --wandb.enable=true
+scripts/train_lerobot.sh pi0 --trackio.enable=true
 ```
 
-本機執行時，只有加上 `--wandb.enable=true` 才會記錄到 wandb，這需要先執行一次 `uv run wandb login`。
+本機執行時加上 `--trackio.enable=true` 會把紀錄存到 `outputs/lerobot/<job name>/trackio/`。
 
 PI0 會 fine-tune `lerobot/pi0_base`（下載 14 GB，Gemma 授權），並從需要申請存取的 `google/paligemma-3b-pt-224` 載入 tokenizer：請在 Hugging Face 上接受該授權，並設定 `HF_TOKEN`。預設設定需要 48 GB 的 GPU；用 24 GB 的 GPU 時，請加上 `--policy.train_expert_only=true` 或調低 `--batch_size`。
 
@@ -62,7 +62,7 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）：它以離線模式記錄 W&B，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`；訓練結束後在本機用 `cloud/jobs/sync_wandb.py <模型 repo>` 同步到 W&B。`train_pi0.yaml` 照舊線上記錄，還需要 `WANDB_API_KEY`，最後一個 checkpoint 會以 artifact `lerobot/<job name>` 上傳到 wandb。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
+在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）：它以 Trackio 記錄，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`。`train_pi0.yaml` 還需要 `WANDB_API_KEY`，最後一個 checkpoint 和 Trackio 紀錄會以 artifact `lerobot/<job name>` 上傳到 W&B。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
 
 ```sh
 cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \

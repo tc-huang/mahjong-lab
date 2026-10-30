@@ -48,9 +48,7 @@ envs:
 workdir: .
 
 # HF_TOKEN, the organization's token, reads DATASET_REPO and writes
-# HUB_REPO (cloud/jobs/README.md). No W&B key: the run logs offline, its
-# files pushed beside each checkpoint for cloud/jobs/sync_wandb.py to sync
-# from a machine that holds one.
+# HUB_REPO (cloud/jobs/README.md). Trackio logs are pushed with checkpoints.
 secrets:
   HF_TOKEN: null
 
@@ -94,11 +92,10 @@ run: |
   [ "$HUB_PRIVATE" = 1 ] && public=()
   uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
-    --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/wandb" -- \
+    --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio" -- \
     scripts/train_lerobot.sh "$POLICY" \
-    --wandb.enable=true \
-    --wandb.mode=offline \
-    --wandb.disable_artifact=true \
+    --trackio.enable=true \
+    --trackio.disable_artifact=true \
     --num_workers=8 \
     $TRAIN_ARGS
   train_rc=$?

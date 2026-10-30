@@ -40,24 +40,14 @@
 # place of LeRobot 0.6.1's average of each episode's, which pi0.5's
 # normalization and state bins clip; the Hub copy is left as it is.
 #
-# DROP_HOVER_DWELL=1 leaves out of training the frames where a perturbed
-# tray demonstration waits at a hover for its descent
-# (src/data/hover_dwell.py): how long it waits shows nowhere, and pi0.5
-# learned from them to hold over the tile for good. AMP=bf16 only, through
-# scripts/lerobot_train_amp.py. HOVER_DWELL_ARGS goes to hover_dwell.py,
-# e.g. "--whole-hover --keep 15".
-#
 # SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as its two overlapping halves,
 # each its own 224 x 224 image shrunk with antialiasing, so a tile spans
 # about 1.6 times the pixels, and gripper_cam shrunk with antialiasing too
 # (src/models/split_camera.py): setup puts
 # the step into the base checkpoint's preprocessor and the new image into
-# its config; the checkpoints carry both, so lerobot-eval splits alike. A
+# its config; train_lerobot.sh detects the step and loads the custom processor.
+# The checkpoints carry both, so lerobot-eval splits alike. A
 # base checkpoint that already splits is left as it is.
-#
-# STATE_NOISE_DEG, e.g. 4, adds normal noise of that standard deviation in
-# degrees to each training sample's arm joint states, so the policy cannot
-# go by the exact state alone (scripts/lerobot_train_amp.py); AMP=bf16 only.
 #
 # Each checkpoint's pretrained_model is pushed, once saved, to the branch
 # step-<step> of HUB_REPO, the last one also to main with a card, each with
@@ -101,9 +91,6 @@ envs:
   HUB_PRIVATE: "0"
   CROP_SIDE_CAM: "0"
   GLOBAL_QUANTILES: "0"
-  DROP_HOVER_DWELL: "0"
-  HOVER_DWELL_ARGS: ""
-  STATE_NOISE_DEG: ""
   SPLIT_FRONT_CAM: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
@@ -113,8 +100,7 @@ envs:
 
 workdir: .
 
-# No W&B key: the run logs offline, its files pushed beside each checkpoint
-# for cloud/jobs/sync_wandb.py to sync from a machine that holds one.
+# No tracking key: Trackio logs are pushed beside each checkpoint.
 secrets:
   HF_TOKEN: null
 
@@ -132,10 +118,6 @@ setup: |
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
-    exit 1
-  fi
-  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
-    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
     exit 1
   fi
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -171,11 +153,6 @@ setup: |
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
       "$HOME/datasets/$DATASET" || exit 1
-  fi
-  if [ "$DROP_HOVER_DWELL" = 1 ]; then
-    # HOVER_DWELL_ARGS is left unquoted on purpose so it splits into flags.
-    PYTHONPATH=src uv run --no-dev python src/data/hover_dwell.py \
-      "$HOME/datasets/$DATASET" $HOVER_DWELL_ARGS || exit 1
   fi
   # The seeds the training episodes drew from go beside every checkpoint,
   # for an evaluation or a DAgger collection to stay off them.
@@ -218,19 +195,11 @@ run: |
   # DATASET defaults to DATASET_REPO's name, the dataset's own.
   DATASET="${DATASET:-${DATASET_REPO##*/}}"
   export PATH="$HOME/.local/bin:$PATH"
-  # As in setup, which a launch with --no-setup skips.
-  if [ "$AMP" != bf16 ] && { [ "$DROP_HOVER_DWELL" = 1 ] || [ -n "$STATE_NOISE_DEG" ]; }; then
-    echo "DROP_HOVER_DWELL and STATE_NOISE_DEG take effect only with AMP=bf16 (scripts/lerobot_train_amp.py)" >&2
-    exit 1
-  fi
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   dataset_source="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
   export DATASET_REPO_ID="${dataset_source:-local/$DATASET}"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   export PI05_PATH="$HOME/pi05_base"
-  if [ "$DROP_HOVER_DWELL" = 1 ]; then
-    export DROP_ANCHORS="$DATASET_ROOT/meta/dropped_anchors.json"
-  fi
   ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
   mkdir -p outputs/gpu
   nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
@@ -246,14 +215,8 @@ run: |
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
   fi
-  if [ "$DROP_HOVER_DWELL" = 1 ]; then
-    crop_note="$crop_note"' Frames where a demonstration waits at a hover for its descent are left out as training samples.'
-  fi
   if [ "$SPLIT_FRONT_CAM" = 1 ]; then
     crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224, and shrinks `observation.images.gripper_cam` with antialiasing (src/models/split_camera.py).'
-  fi
-  if [ -n "$STATE_NOISE_DEG" ]; then
-    crop_note="$crop_note Each training sample's arm joint states carry normal noise of $STATE_NOISE_DEG degrees."
   fi
   dataset_repo="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
   # The dataset is taken to be one of this repository's, whose frames show
@@ -278,12 +241,13 @@ run: |
   # pi0.5 fine-tuned on ${DATASET}
 
   Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
-  (revision \`${BASE_REVISION}\`) with LeRobot 0.6.1 on the LeRobot dataset
+  (revision \`${BASE_REVISION}\`) with pinned LeRobot main commit 38b975c5 on the LeRobot dataset
   \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
   [\`${GIT_COMMIT}\`](https://github.com/tc-huang/hands-on-robot-learning/tree/${GIT_COMMIT})),
   with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
-  in float32, the vision encoder frozen unless those arguments unfreeze it.
+  with float32 weights and optimizer state${AMP:+ and bf16 autocast}, the vision
+  encoder frozen unless those arguments unfreeze it.
   ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
@@ -301,7 +265,7 @@ run: |
   printf '%s\n' "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms" \
     > "$HOME/NOTICE"
   hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
-  hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/wandb")
+  hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio")
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
   [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)
@@ -309,8 +273,7 @@ run: |
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- \
     scripts/train_lerobot.sh "$POLICY" \
-    --wandb.enable=true \
-    --wandb.mode=offline \
-    --wandb.disable_artifact=true \
+    --trackio.enable=true \
+    --trackio.disable_artifact=true \
     --num_workers=8 \
     $TRAIN_ARGS

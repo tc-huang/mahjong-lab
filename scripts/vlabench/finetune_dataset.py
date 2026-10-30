@@ -6,7 +6,7 @@
 
 Downloads VLABench's LeRobot fine-tuning dataset and the normalization stats
 of the authors' pi0.5 checkpoint, both at pinned revisions, and writes to
---out a copy that LeRobot 0.6.1 trains on as the authors' openpi config
+--out a copy that the pinned LeRobot main commit trains on as the authors' openpi config
 pi05_ft_vlabench_primitive does:
 
 - every episode's frame table, but the videos only of the episodes whose

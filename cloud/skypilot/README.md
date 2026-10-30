@@ -78,11 +78,11 @@ name override the presets in the script. Checkpoints go to
 export DATASET_ROOT=dataset/mahjong_v1/reach07_twos
 scripts/train_lerobot.sh act
 scripts/train_lerobot.sh act --steps=2 --batch_size=2 --num_workers=0  # smoke test
-scripts/train_lerobot.sh pi0 --wandb.enable=true
+scripts/train_lerobot.sh pi0 --trackio.enable=true
 ```
 
-Local runs log to wandb only with `--wandb.enable=true`, which needs a one-time
-`uv run wandb login`.
+Local runs use Trackio with `--trackio.enable=true`; the store is under
+`outputs/lerobot/<job name>/trackio/`.
 
 PI0 fine-tunes `lerobot/pi0_base` (14 GB download, Gemma license) and loads
 its tokenizer from the gated `google/paligemma-3b-pt-224`: accept that license
@@ -105,12 +105,11 @@ On cloud GPUs, the pod downloads the Hub dataset `DATASET_REPO` to
 `~/datasets/$DATASET`, and setup stops without either; a dataset only on this
 machine goes to the Hub first (`src/data/push_to_hub.py`). `train_act.yaml`
 needs only `HF_TOKEN`, the organization's token
-([jobs](../jobs/README.md#hub-repos-and-the-token)): it logs to W&B offline
+([jobs](../jobs/README.md#hub-repos-and-the-token)): it logs to Trackio
 and pushes the run beside each checkpoint of `HUB_REPO`, the last one's
-`training_state` to `main`'s `training_state/` too, and
-`cloud/jobs/sync_wandb.py <model repo>` syncs the run to W&B from this
-machine. `train_pi0.yaml` logs online and needs `WANDB_API_KEY` as well, its
-last checkpoint going to wandb as the artifact `lerobot/<job name>`. Extra
+`training_state` to `main`'s `training_state/` too. `train_pi0.yaml`
+also needs `WANDB_API_KEY` to publish its last checkpoint and Trackio store
+as the W&B artifact `lerobot/<job name>`. Extra
 flags go through `TRAIN_ARGS`. The v1 ACT run is
 recorded in
 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).

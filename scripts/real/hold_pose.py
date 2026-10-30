@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["lerobot[feetech]==0.6.1", "numpy==2.2.6", "pyarrow==25.0.1"]
+# dependencies = ["lerobot[feetech] @ git+https://github.com/huggingface/lerobot@38b975c5bca0db0ce11a65705419cca001c6dafa", "numpy==2.2.6", "pyarrow==25.0.1"]
 # ///
 """Hold the real SO follower at the joint state of a frame of a sim dataset.
 

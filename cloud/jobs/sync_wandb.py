@@ -1,7 +1,6 @@
-"""Sync a training's offline W&B run to W&B from this machine, the only one
-that holds a W&B key: the training jobs log offline and push the run's
-files beside each checkpoint to the model repo's wandb/
-(hub_checkpoints.py --logs), so no host needs the key.
+"""Sync a W&B run saved by a LeRobot 0.6.1 training job.
+
+Those historical jobs pushed offline run files to the model repo's wandb/.
 
     uv run python cloud/jobs/sync_wandb.py tc-huang-mahjong/<model> [--revision main]
 
@@ -20,6 +19,7 @@ from pathlib import Path
 
 JOBS = Path(__file__).resolve().parent
 REPO = JOBS.parents[1]
+LOGS = "wandb"
 sys.path.insert(0, str(JOBS))
 
 
@@ -36,7 +36,6 @@ def main() -> None:
     parser.add_argument("--revision", default="main")
     args = parser.parse_args()
 
-    from hub_checkpoints import LOGS
     from hub_repos import token
     from huggingface_hub import snapshot_download
 

@@ -14,8 +14,7 @@ is left is pushed, and the last checkpoint also to main. --card goes to
 main's README.md before the command starts, which also checks that the token
 can write the repo, and --notice to the repo's NOTICE with every push, each --attach beside every
 checkpoint, e.g. training_seeds.json (src/data/training_seeds.py), and
---logs, the training's offline W&B run, to its wandb/, for
-sync_wandb.py to sync from a machine with a W&B key.
+--logs, the training's local Trackio store, to its trackio/.
 --no-checkpoints pushes the card alone. Each push's commit message names
 GIT_COMMIT, the code's commit, if set. Without --repo, the command runs
 and nothing is pushed. Exits with the command's code, or 1 if it succeeded
@@ -24,14 +23,16 @@ but a last push failed.
 
 import argparse
 import os
+import shutil
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
-LOGS = "wandb"
-"""Where in the repo the training's offline W&B run goes, for
-sync_wandb.py to sync from this machine."""
+LOGS = "trackio"
+"""Where in the model repo the training's local Trackio store goes."""
 PUSHED = ".pushed"
 """Marks a step directory whose pretrained_model is on the Hub."""
 
@@ -87,10 +88,27 @@ class Hub:
                     revision=revision, commit_message=f"Add {path.name}",
                 )  # fmt: skip
             if self.logs is not None and self.logs.is_dir():
-                self.api.upload_folder(
-                    repo_id=self.repo, folder_path=self.logs, path_in_repo=LOGS,
-                    revision=revision, commit_message="Add the W&B run so far",
-                )  # fmt: skip
+                with tempfile.TemporaryDirectory() as temporary:
+                    snapshot = Path(temporary) / LOGS
+                    shutil.copytree(
+                        self.logs,
+                        snapshot,
+                        ignore=shutil.ignore_patterns("*.db", "*.db-wal", "*.db-shm"),
+                    )
+                    for db in self.logs.glob("*.db"):
+                        source = sqlite3.connect(
+                            f"{db.resolve().as_uri()}?mode=ro", uri=True
+                        )
+                        destination = sqlite3.connect(snapshot / db.name)
+                        try:
+                            source.backup(destination)
+                        finally:
+                            destination.close()
+                            source.close()
+                    self.api.upload_folder(
+                        repo_id=self.repo, folder_path=snapshot, path_in_repo=LOGS,
+                        revision=revision, commit_message="Add the Trackio run so far",
+                    )  # fmt: skip
         else:
             self.api.upload_file(
                 path_or_fileobj=src, path_in_repo="README.md", repo_id=self.repo,
@@ -179,7 +197,7 @@ def main() -> None:
         "--logs",
         type=Path,
         default=None,
-        help="the offline W&B run's directory, pushed to wandb/ with each checkpoint",
+        help="the local Trackio directory, pushed to trackio/ with each checkpoint",
     )
     parser.add_argument("--public", action="store_true", help="make a new repo public")
     parser.add_argument(

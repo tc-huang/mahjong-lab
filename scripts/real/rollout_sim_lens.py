@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "lerobot[dataset,feetech,pi]==0.6.1",
+#     "lerobot[dataset,feetech,pi] @ git+https://github.com/huggingface/lerobot@38b975c5bca0db0ce11a65705419cca001c6dafa",
 #     "pyarrow==25.0.1",
 #     "usd-core==26.8",
 # ]
@@ -46,12 +46,10 @@ pose's own (StartPose); and each episode's first frame then reports the pose
 itself when the arm reads within --snap-within (0.5) of it (StartSnapStep).
 
 Use --inference.type=sync with the policy's evaluation n_action_steps (10 for
-the mahjong pi0.5 checkpoints), or --inference.type=rtc. As LeRobot ships
-it, RTC skips as many actions at a chunk's start as the inference took
-steps, assuming the arm ran the previous chunk meanwhile; at an episode's
-first chunk it stood still, and the first inference on MPS takes about 16
-steps, so the arm leapt to the chunk's 16th action. With rtc this patches
-that and the rest of patch_rtc's list. RTC's prefix guidance pulls each new
+the mahjong pi0.5 checkpoints), or --inference.type=rtc. The pinned LeRobot
+caps skipped actions by those actually consumed while inference ran, so the
+first chunk retains its initial actions when the arm stood still. RTC's
+prefix guidance pulls each new
 chunk toward what is left of the last one, so a step the last chunk planned
 some way ahead, such as the descent onto a tile that a sync replan every 10
 steps keeps putting off, is not planned anew each time: set
@@ -80,20 +78,16 @@ os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")
 
 import cv2
 import numpy as np
-import torch
 from calibrate_camera import HEIGHT, WIDTH
 from compare_camera import KEYS, ROOT, lens_matrix, rotated_180
 from huggingface_hub import snapshot_download
-from lerobot.policies.rtc import ActionQueue, LatencyTracker
+from lerobot.inference.rtc import RTCInferenceEngine
 from lerobot.processor import RobotProcessorPipeline
 from lerobot.processor.converters import (
     observation_to_transition,
     transition_to_observation,
 )
 from lerobot.processor.pipeline import ObservationProcessorStep
-from lerobot.rollout.inference import rtc as rtc_inference
-from lerobot.rollout.inference.rtc import RTCInferenceEngine
-from lerobot.rollout.inference.sync import SyncInferenceEngine
 from lerobot.rollout.strategies.core import RolloutStrategy
 from lerobot.scripts import lerobot_rollout
 from safetensors.numpy import load_file
@@ -256,11 +250,14 @@ def let_go(robot, fps: int) -> None:
     time.sleep(RELEASE_WAIT_S)
 
 
-def return_to_initial_position(hw, duration_s: float = 3.0, fps: int = 50) -> None:
-    """In place of RolloutStrategy._return_to_initial_position: ramp to the
+def return_to_initial_position(hw, duration_s: float = 3.0, fps: int = 50) -> bool:
+    """In place of RolloutStrategy.return_to_initial_position: ramp to the
     start at RETURN_DEG_PER_S, whatever duration_s it is called with, then
     send the start until every joint is within RETURN_TOLERANCE of it."""
     robot, target = hw.robot_wrapper, hw.initial_position
+    if not target:
+        logger.warning("Could not return to initial position: none was captured")
+        return False
     try:
         let_go(robot, fps)
         ramp(robot, target, fps)
@@ -269,12 +266,13 @@ def return_to_initial_position(hw, duration_s: float = 3.0, fps: int = 50) -> No
             observation = robot.get_observation()
             off = max(abs(target[k] - observation[k]) for k in target)
             if off <= RETURN_TOLERANCE:
-                return
+                return True
             robot.send_action(dict(target))
             time.sleep(1 / fps)
         logger.warning("the arm stopped %.1f short of where it started", off)
     except (OSError, RuntimeError, KeyError) as e:
         logger.warning("Could not return to initial position: %s", e)
+    return False
 
 
 class StartPose:
@@ -329,7 +327,7 @@ class StartPose:
             if not low <= observation[k] < high
         }
 
-    def bring(self, robot, fps: int = 30) -> None:
+    def bring(self, robot, fps: int = 30) -> bool:
         """Bring the arm to the start pose, nudging each goal by the error as
         hold_pose.py does, until every joint reads inside its window."""
         let_go(robot, fps)
@@ -339,7 +337,7 @@ class StartPose:
             observation = robot.get_observation()
             if not self.outside(observation):
                 logger.info("the arm stands at the start pose")
-                return
+                return True
             for k, target in self.targets.items():
                 goal[k] = min(
                     max(
@@ -354,14 +352,16 @@ class StartPose:
             "joints outside the start pose's windows: %s",
             self.outside(robot.get_observation()),
         )
+        return False
 
-    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> None:
-        """bring, in place of RolloutStrategy._return_to_initial_position,
+    def settle(self, hw, duration_s: float = 3.0, fps: int = 30) -> bool:
+        """bring, in place of RolloutStrategy.return_to_initial_position,
         whatever duration_s; a failure is logged, as LeRobot's is."""
         try:
-            self.bring(hw.robot_wrapper, fps)
+            return self.bring(hw.robot_wrapper, fps)
         except (OSError, RuntimeError, KeyError) as e:
             logger.warning("Could not bring the arm to the start pose: %s", e)
+            return False
 
 
 @dataclass
@@ -372,7 +372,7 @@ class StartSnapStep(ObservationProcessorStep):
     fraction of a degree being what no settling can remove; the dataset
     records it so too. With hold_snap, under RTC, whose background thread
     may plan the first chunk from any frame before the arm moves, every
-    frame snaps until the first chunk arrives (patch_rtc clears snap_next).
+    frame snaps until the first action arrives.
     Without start it passes every frame on as it is."""
 
     start: dict[str, float] | None = None
@@ -411,133 +411,35 @@ class StartSnapStep(ObservationProcessorStep):
         return features
 
 
-def snapping_reset(reset, step: StartSnapStep):
-    """An inference engine's reset that also marks the next frame as an
-    episode's first."""
+def prepare_start_snap(engine, step: StartSnapStep) -> None:
+    """Mark the first frame after each episode reset and hold it for RTC."""
+    reset = engine.reset
 
     @functools.wraps(reset)
-    def wrapped(self, *args, **kwargs):
-        reset(self, *args, **kwargs)
+    def reset_and_snap(*args, **kwargs):
+        result = reset(*args, **kwargs)
         step.snap_next = True
         step.logged = False
+        return result
 
-    return wrapped
+    engine.reset = reset_and_snap
+    if isinstance(engine, RTCInferenceEngine):
+        step.hold_snap = True
+        get_action = engine.get_action
 
+        @functools.wraps(get_action)
+        def get_action_and_end_snap(*args, **kwargs):
+            action = get_action(*args, **kwargs)
+            if action is not None:
+                step.snap_next = False
+            return action
 
-def hold_last_action(prev_actions: torch.Tensor, target_steps: int) -> torch.Tensor:
-    """Pad (holding the last action) or truncate an RTC prefix to target_steps.
-
-    LeRobot 0.6.1 pads with zeros, which decode to the dataset's mean inside
-    the guided region. This is huggingface/lerobot#4454's
-    _normalize_prev_actions_length."""
-    if prev_actions.ndim != 2:
-        raise ValueError(
-            f"Expected 2D [T, A] tensor, got shape={tuple(prev_actions.shape)}"
-        )
-    steps = prev_actions.shape[0]
-    if steps >= target_steps:
-        return prev_actions[:target_steps]
-    if steps == 0:
-        raise ValueError("Cannot pad an empty prefix: no last action to hold.")
-    hold = prev_actions[-1:].expand(target_steps - steps, -1)
-    return torch.cat([prev_actions, hold], dim=0)
-
-
-def patch_rtc(step: StartSnapStep) -> None:
-    """Fit LeRobot 0.6.1's RTC engine to episodes that start from rest.
-
-    The first four follow fixes LeRobot made after 0.6.1, as its main
-    branch has them; drop each once the pinned release has it.
-
-    - A chunk drops no more of its actions than the arm ran while it was
-      planned: none at an episode's first, when the arm stood still,
-      rather than as many as the inference took control steps.
-      huggingface/lerobot#4454, in _check_and_resolve_delays.
-    - The first inference is left out of the latency the next delays are
-      sized from: on MPS it is slow, and the tracker's running maximum
-      would hold it for the rest of the run. #4454.
-    - A prefix shorter than the execution horizon holds its last action
-      instead of padding with zeros (hold_last_action); an empty one, from
-      a drained queue, goes to the policy as no prefix. #4454.
-    - The engine is never paused between episodes, so its thread may still
-      be planning from the previous episode's last frame when the next one
-      resets the queue: the reset forgets that frame, and a chunk planned
-      before it is dropped. #4380's reset epoch, counted in the queue, as
-      0.6.1's loop cannot be reached: a chunk is dated when its leftover
-      is taken, a moment after its frame.
-    - Frames snap to the start pose until the first chunk arrives
-      (StartSnapStep.hold_snap)."""
-    step.hold_snap = True
-    add, reset = LatencyTracker.add, RTCInferenceEngine.reset
-
-    def check_and_resolve_delays(self, real_delay, action_index_before_inference=None):
-        delay = max(0, real_delay)
-        if action_index_before_inference is None:
-            return delay
-        ran = max(0, self.last_index - action_index_before_inference)
-        if ran != delay:
-            logger.info(
-                "Indexes diff is not equal to real delay. indexes_diff=%d, real_delay=%d",
-                ran,
-                delay,
-            )
-        return min(delay, ran)
-
-    def add_after_first(self, latency):
-        # Under torch.compile 0.6.1 already resets the tracker over its
-        # warmup, so this leaves out one more, ordinary, inference.
-        if not getattr(self, "first_left_out", False):
-            self.first_left_out = True
-            return
-        add(self, latency)
-
-    def planned_from(self):
-        with self.lock:
-            self.planned_generation = getattr(self, "generation", 0)
-            if self.original_queue is None:
-                return None
-            left = self.original_queue[self.last_index :].clone()
-        return left if len(left) else None
-
-    def cleared(self):
-        with self.lock:
-            self.queue = None
-            self.original_queue = None
-            self.last_index = 0
-            self.generation = getattr(self, "generation", 0) + 1
-
-    def forget_frame(self):
-        with self._obs_lock:
-            reset(self)
-            self._obs_holder["obs"] = None
-
-    def merge(self, original, processed, real_delay, index_before=None):
-        with self.lock:
-            if getattr(self, "planned_generation", 0) != getattr(self, "generation", 0):
-                logger.info("dropped a chunk planned before the episode reset")
-                return
-            first = self.queue is None
-            delay = self._check_and_resolve_delays(real_delay, index_before)
-            if self.cfg.enabled:
-                self._replace_actions_queue(original, processed, delay)
-            else:
-                self._append_actions_queue(original, processed)
-        if first:
-            step.snap_next = False
-
-    ActionQueue._check_and_resolve_delays = check_and_resolve_delays
-    LatencyTracker.add = add_after_first
-    rtc_inference._normalize_prev_actions_length = hold_last_action
-    ActionQueue.get_left_over = planned_from
-    ActionQueue.clear = cleared
-    RTCInferenceEngine.reset = forget_frame
-    ActionQueue.merge = merge
+        engine.get_action = get_action_and_end_snap
 
 
 def patch_rollout_context(lens: SimLensProcessorStep, snap: StartSnapStep, start):
     """Hand lerobot-rollout the observation processor, which its command line
-    cannot name, and with start bring the arm to it before the first
-    episode, stopping the run if that fails."""
+    cannot name, and with start bring the arm to it before the first episode."""
     processor = RobotProcessorPipeline(
         steps=[lens, snap],
         to_transition=observation_to_transition,
@@ -551,6 +453,7 @@ def patch_rollout_context(lens: SimLensProcessorStep, snap: StartSnapStep, start
         )
         if start:
             start.bring(ctx.hardware.robot_wrapper)
+            prepare_start_snap(ctx.policy.inference, snap)
         return ctx
 
     lerobot_rollout.build_rollout_context = build_rollout_context
@@ -572,16 +475,9 @@ def main():
     if start:
         snap.start, snap.windows = start.pose, start.windows
 
-    if rollout_arg(rest, "--inference.type") == "rtc":
-        patch_rtc(snap)
-    if start:
-        RolloutStrategy._return_to_initial_position = staticmethod(start.settle)
-        for engine in (SyncInferenceEngine, RTCInferenceEngine):
-            engine.reset = snapping_reset(engine.reset, snap)
-    else:
-        RolloutStrategy._return_to_initial_position = staticmethod(
-            return_to_initial_position
-        )
+    RolloutStrategy.return_to_initial_position = staticmethod(
+        start.settle if start else return_to_initial_position
+    )
     patch_rollout_context(lens, snap, start)
 
     sys.argv = [sys.argv[0], *rest]

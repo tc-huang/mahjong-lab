@@ -1,5 +1,5 @@
-"""List the training anchors where a perturbed tray demonstration waits at a
-hover before its descent, for lerobot-train to leave out.
+"""Inspect the anchors where a perturbed tray demonstration waits at a
+hover before its descent.
 
 The tray pushes (src/mahjong_lab/scripted/perturbation.py) hold the arm's
 action at the hover before the pick's and the place's descent while the arm
@@ -24,7 +24,8 @@ descent found then starts with the carry; the lift's short hold before
 it, the same in every episode, loses its first frames too.
 
 The list goes to the dataset's meta/dropped_anchors.json, the frames' index
-in the dataset; scripts/lerobot_train_amp.py reads it from DROP_ANCHORS.
+in the dataset. The training-time anchor exclusion experiment is documented in
+experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md.
 
 --check writes nothing and checks a dataset for such waits instead: the
 longest each episode holds every action still, the gripper's too, before

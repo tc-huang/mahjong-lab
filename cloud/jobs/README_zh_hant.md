@@ -55,4 +55,4 @@ PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README
 
 `HUB_DATASET` 可以只給 owner，例如 `HUB_DATASET=tc-huang-mahjong`，啟動器會補上資料集的名稱。repo 預設開成公開，`HUB_PRIVATE=1` 才是 private；已經存在的 repo 保留原本的可見度。pi0.5 需要的 PaliGemma tokenizer 是 gated repo，token 要有讀取帳號可存取的公開 gated repo 的權限才讀得到。
 
-任何主機都拿不到 W&B 的 key。訓練 job 以離線模式記錄 W&B，每個 checkpoint 都把目前的紀錄推到模型 repo 的 `wandb/`（`hub_checkpoints.py --logs`）；訓練結束後，在本機用自己的 `wandb login` 執行 `uv run python cloud/jobs/sync_wandb.py <模型 repo>`，同步到 W&B。
+這些訓練 job 使用本機 Trackio；每次推送 checkpoint 時，都把一致的紀錄快照放到模型 repo 的 `trackio/`（`hub_checkpoints.py --logs`）。`sync_wandb.py` 保留給先前存在 `wandb/` 的 LeRobot 0.6.1 訓練紀錄。

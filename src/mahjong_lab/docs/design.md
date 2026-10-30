@@ -294,15 +294,15 @@ Isaac Sim) was deleted.
 ## Python environments
 
 Isaac Lab and LeRobot are in two environments for now. To share one later,
-keep LeRobot 0.6.1 and lift its upper bounds with uv's
+keep the pinned LeRobot main commit and lift its upper bounds with uv's
 `override-dependencies`:
 
-| Package     | LeRobot 0.6.1 declares | Version when shared                   |
-| ----------- | ---------------------- | ------------------------------------- |
-| torch       | `<2.12.0`              | 2.12.0                                |
-| torchvision | `<0.27.0`              | 0.27.0                                |
-| torchcodec  | `<0.12.0`              | 0.12.x                                |
-| numpy       | `<2.3.0`               | 2.3.1, the version Isaac Sim 6.1 pins |
+| Package     | Pinned LeRobot declares | Version when shared                   |
+| ----------- | ----------------------- | ------------------------------------- |
+| torch       | `<2.12.0`               | 2.12.0                                |
+| torchvision | `<0.27.0`               | 0.27.0                                |
+| torchcodec  | `<0.12.0`               | 0.12.x                                |
+| numpy       | `<2.3.0`                | 2.3.1, the version Isaac Sim 6.1 pins |
 
 On 2026-10-06 `uv pip compile` (Linux x86_64, Python 3.12) confirmed this
 set resolves, but it has not been installed and run. LeRobot's numpy bound

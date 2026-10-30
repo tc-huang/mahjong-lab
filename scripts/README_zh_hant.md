@@ -4,7 +4,7 @@
 
 獨立工具，一律在 `mahjong/` 執行，各自使用不同的 interpreter。有兩個會從 `src/` import：
 
-- `lerobot_train_amp.py` import `models.split_camera`。它透過 `train_lerobot.sh` 在專案本身的環境執行，所以專案裝得到的套件都能用。
+- `lerobot_train_mahjong.py` import `models.split_camera`。它透過 `train_lerobot.sh` 在專案本身的環境執行，所以專案裝得到的套件都能用。
 - `real/rollout_sim_lens.py` 在自己的 PEP 723 標頭下 import `models.split_camera`、`data.lerobot_format` 和 `mahjong_lab.assets`，所以這幾個模組只能用到標頭會安裝的套件。`tests/test_script_pins.py` 會檢查它和 `pyproject.toml` 都鎖定的套件版本一致。
 
 interpreter 有這幾種：
@@ -74,10 +74,10 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 
 ## 訓練
 
-| 腳本                   | 執行環境                                         | 用途                                                                                                | 說明文件                                                                |
-| ---------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `train_lerobot.sh`     | host                                             | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
-| `lerobot_train_amp.py` | host，由 `train_lerobot.sh` 在 `AMP=bf16` 時呼叫 | 在 bf16 autocast 下執行 lerobot-train，權重維持 float32                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
+| 腳本                       | 執行環境                                    | 用途                                                                                                | 說明文件                                                                |
+| -------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `train_lerobot.sh`         | host                                        | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
+| `lerobot_train_mahjong.py` | host，分切相機 checkpoint 或 MPS 訓練時呼叫 | 註冊分切相機 processor，並處理 MPS 梯度裁剪與存檔記憶體                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
 
 ## 在 Newton CPU 上評估：`eval/`
 

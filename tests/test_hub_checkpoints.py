@@ -1,6 +1,7 @@
 import argparse
 import importlib.util
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -157,22 +158,40 @@ def test_each_checkpoint_carries_the_attached_files(tmp_path):
     ]
 
 
-def test_each_checkpoint_carries_the_offline_wandb_run(tmp_path):
-    logs = tmp_path / "wandb"
-    (logs / "offline-run-1").mkdir(parents=True)
+def test_each_checkpoint_carries_a_consistent_trackio_snapshot(tmp_path):
+    logs = tmp_path / "trackio"
+    logs.mkdir()
+    db = sqlite3.connect(logs / "lerobot.db")
+    db.execute("pragma journal_mode=WAL")
+    db.execute("create table metrics (value integer)")
+    db.execute("insert into metrics values (7)")
+    db.commit()
     calls = []
 
     class Logging(FakeApi):
         def upload_folder(
             self, repo_id, folder_path, revision, commit_message, path_in_repo=None
         ):
-            calls.append((str(folder_path), path_in_repo, revision))
+            if path_in_repo == "trackio":
+                with sqlite3.connect(Path(folder_path) / "lerobot.db") as db:
+                    calls.append(
+                        (
+                            db.execute("select value from metrics").fetchone()[0],
+                            path_in_repo,
+                            revision,
+                        )
+                    )
+            else:
+                calls.append((str(folder_path), path_in_repo, revision))
 
     hub = hub_checkpoints.Hub(
         "user/model", private=True, notice=None, api=Logging(), logs=logs
     )
-    hub.push(tmp_path, "step-000100", "job step 000100")
+    try:
+        hub.push(tmp_path, "step-000100", "job step 000100")
+    finally:
+        db.close()
     assert calls == [
         (str(tmp_path), None, "step-000100"),
-        (str(logs), "wandb", "step-000100"),
+        (7, "trackio", "step-000100"),
     ]

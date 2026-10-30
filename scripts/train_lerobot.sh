@@ -24,8 +24,8 @@
 #   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
 #                    accepted the google/paligemma-3b-pt-224 license
 #                    (tokenizer).
-#   AMP              bf16: run under bf16 autocast with the weights kept in
-#                    float32 (scripts/lerobot_train_amp.py); empty: as set.
+#   AMP              bf16: use LeRobot's native bf16 autocast and fused AdamW;
+#                    empty: use the policy's default precision.
 
 set -euo pipefail
 
@@ -64,6 +64,38 @@ main() {
   local job_name="${JOB_NAME:-${policy}_${dataset_name}}"
   local output_dir="${OUTPUT_DIR:-${REPO_ROOT}/outputs/lerobot/${job_name}}"
 
+  local requested_device=""
+  local previous_device=0
+  local pretrained_path="${PI05_PATH:-lerobot/pi05_base}"
+  local previous_pretrained_path=0
+  local arg
+  for arg in "$@"; do
+    if ((previous_device)); then
+      requested_device="${arg}"
+      previous_device=0
+    elif ((previous_pretrained_path)); then
+      pretrained_path="${arg}"
+      previous_pretrained_path=0
+    elif [[ "${arg}" == --policy.device ]]; then
+      previous_device=1
+    elif [[ "${arg}" == --policy.device=* ]]; then
+      requested_device="${arg#*=}"
+    elif [[ "${arg}" == --policy.pretrained_path ]]; then
+      previous_pretrained_path=1
+    elif [[ "${arg}" == --policy.pretrained_path=* ]]; then
+      pretrained_path="${arg#*=}"
+    fi
+  done
+  local mps_training=0
+  if [[ "${requested_device}" == mps ]] || \
+    { [[ -z "${requested_device}" ]] && [[ "$(uname -s)" == Darwin ]]; }; then
+    mps_training=1
+  fi
+
+  local compile_model=true
+  if ((mps_training)); then
+    compile_model=false
+  fi
   local -a preset
   case "${policy}" in
     act)
@@ -104,10 +136,10 @@ main() {
       # on the crop (cloud/jobs/train_pi05.yaml).
       preset=(
         --policy.type=pi05
-        --policy.pretrained_path="${PI05_PATH:-lerobot/pi05_base}"
+        --policy.pretrained_path="${pretrained_path}"
         --policy.freeze_vision_encoder=true
         --policy.gradient_checkpointing=true
-        --policy.compile_model=true
+        --policy.compile_model="${compile_model}"
         --policy.compile_mode=default
         --policy.scheduler_decay_steps=12000
         --batch_size=16
@@ -153,23 +185,35 @@ main() {
   esac
 
   local entry=(lerobot-train)
+  local use_bf16=0
   if [[ "${AMP:-}" == bf16 ]]; then
-    entry=(python scripts/lerobot_train_amp.py)
+    use_bf16=1
   elif [[ -n "${AMP:-}" ]]; then
     err "unknown AMP: ${AMP} (expected bf16 or empty)"
     exit 2
   fi
 
   cd "${REPO_ROOT}"
-  exec uv run --no-dev "${entry[@]}" \
+  local preprocessor="${pretrained_path}/policy_preprocessor.json"
+  if ((mps_training)) || \
+    { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
+      grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
+    entry=(python scripts/lerobot_train_mahjong.py)
+  fi
+  export MAHJONG_MPS_TRAINING="${mps_training}"
+  export TRACKIO_DIR="${TRACKIO_DIR:-${output_dir}/trackio}"
+  local -a cmd=(uv run --no-dev "${entry[@]}" \
     --dataset.repo_id="${repo_id}" \
     --dataset.root="${dataset_root}" \
     --output_dir="${output_dir}" \
     --job_name="${job_name}" \
     --policy.push_to_hub=false \
-    --wandb.project=lerobot \
-    "${preset[@]}" \
-    "$@"
+    --trackio.project=lerobot)
+  if ((use_bf16)); then
+    cmd+=(--accelerator.mixed_precision=bf16 --optimizer.fused=true)
+  fi
+  cmd+=("${preset[@]}" "$@")
+  exec "${cmd[@]}"
 }
 
 main "$@"

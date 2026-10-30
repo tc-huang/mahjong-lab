@@ -55,14 +55,13 @@ run: |
   export PATH="$HOME/.local/bin:$PATH"
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
-  # lerobot's own wandb artifact holds only the weights; the upload below
-  # keeps the whole last checkpoint: pretrained_model, with the config and
+  # The upload below keeps the whole last checkpoint: pretrained_model, with the config and
   # normalization stats needed to run the policy, and training_state, with
   # the optimizer state needed to resume.
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   scripts/train_lerobot.sh "$POLICY" \
-    --wandb.enable=true \
-    --wandb.disable_artifact=true \
+    --trackio.enable=true \
+    --trackio.disable_artifact=true \
     --num_workers=6 \
     $TRAIN_ARGS
   train_rc=$?
@@ -70,9 +69,13 @@ run: |
   ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last"
   if [ -d "$ckpt" ]; then
     ckpt=$(readlink -f "$ckpt")
+    if [ -d "outputs/lerobot/$JOB_NAME/trackio" ]; then
+      mkdir -p "$ckpt/trackio"
+      cp -a "outputs/lerobot/$JOB_NAME/trackio/." "$ckpt/trackio/" || train_rc=1
+    fi
     uv run --no-dev wandb artifact put \
       --name "lerobot/$JOB_NAME" \
       --type model \
-      "$ckpt"
+      "$ckpt" || train_rc=1
   fi
   exit $train_rc

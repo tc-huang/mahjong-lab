@@ -2,7 +2,7 @@
 
 [English](recording.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
-用 scripted policy 錄示範資料：Reach 每個 N 一個 LeRobot 資料集，托盤、立牌與牌架 task 每個牌面組一個。LeRobot 0.6.1 要求 `numpy<2.3.0`，Isaac Lab 的環境是 numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#為什麼要兩個環境)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
+用 scripted policy 錄示範資料：Reach 每個 N 一個 LeRobot 資料集，托盤、立牌與牌架 task 每個牌面組一個。目前釘住的 LeRobot 要求 `numpy<2.3.0`，Isaac Lab 的環境是 numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#為什麼要兩個環境)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
 
 一次執行錄一個資料集；要錄多個 N 就每個 N 跑一次：
 

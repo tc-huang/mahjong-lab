@@ -1,109 +1,94 @@
 import importlib.util
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 
-# compare_camera.py, which the script imports, reads the scene's lenses with
-# usd-core, a dependency of the script's PEP 723 environment only.
-pytest.importorskip("pxr")
+# The lens loader uses USD only when reading a scene; these tests use raw maps.
+pxr = ModuleType("pxr")
+pxr.Usd = ModuleType("Usd")
+pxr.UsdGeom = ModuleType("UsdGeom")
+had_pxr = "pxr" in sys.modules
+if not had_pxr:
+    sys.modules["pxr"] = pxr
 
 _REAL = Path(__file__).parents[1] / "scripts/real"
 sys.path.insert(0, str(_REAL))
-# A PEP 723 script, not a package module: load it from its path.
 _SPEC = importlib.util.spec_from_file_location(
     "rollout_sim_lens", _REAL / "rollout_sim_lens.py"
 )
 assert _SPEC is not None and _SPEC.loader is not None
 rollout_sim_lens = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(rollout_sim_lens)
+sys.modules[_SPEC.name] = rollout_sim_lens
+try:
+    _SPEC.loader.exec_module(rollout_sim_lens)
+finally:
+    if not had_pxr:
+        del sys.modules["pxr"]
+        sys.modules.pop("compare_camera", None)
 
-from lerobot.policies.rtc import ActionQueue, LatencyTracker, RTCConfig
+from lerobot.inference.prediction import _prepare_continuation
+from lerobot.policies.rtc import ActionQueue, RTCConfig
 
 CHUNK = torch.arange(20.0).reshape(10, 2)
 
 
-@pytest.fixture
-def step(monkeypatch):
-    """patch_rtc's step, with every class it patches restored afterwards."""
-    for owner, name in [
-        (ActionQueue, "_check_and_resolve_delays"),
-        (ActionQueue, "clear"),
-        (ActionQueue, "get_left_over"),
-        (ActionQueue, "merge"),
-        (LatencyTracker, "add"),
-        (rollout_sim_lens.RTCInferenceEngine, "reset"),
-        (rollout_sim_lens.rtc_inference, "_normalize_prev_actions_length"),
-    ]:
-        monkeypatch.setattr(owner, name, getattr(owner, name))
-    step = rollout_sim_lens.StartSnapStep()
-    rollout_sim_lens.patch_rtc(step)
-    return step
-
-
-def plan_and_merge(queue, real_delay, ran=0):
-    """One inference: take the leftover, let the arm run ran actions, merge."""
-    index_before = queue.get_action_index()
-    queue.get_left_over()
-    for _ in range(ran):
-        queue.get()
-    queue.merge(CHUNK, CHUNK, real_delay, index_before)
-
-
-def test_first_chunk_keeps_every_action(step):
+def test_upstream_first_chunk_does_not_skip_actions():
     queue = ActionQueue(RTCConfig(enabled=True))
-    step.snap_next = True
-    plan_and_merge(queue, real_delay=16)
+    assert queue.merge(CHUNK, CHUNK, 16, queue.get_action_index())
     assert queue.qsize() == len(CHUNK)
-    assert not step.snap_next
 
 
-@pytest.mark.usefixtures("step")
-def test_later_chunk_drops_what_the_arm_ran():
+def test_upstream_drops_chunk_planned_before_reset():
     queue = ActionQueue(RTCConfig(enabled=True))
-    plan_and_merge(queue, real_delay=0)
-    plan_and_merge(queue, real_delay=4, ran=2)
-    assert queue.qsize() == len(CHUNK) - 2
-    assert torch.equal(queue.get(), CHUNK[2])
-
-
-@pytest.mark.usefixtures("step")
-def test_chunk_planned_before_a_reset_is_dropped():
-    queue = ActionQueue(RTCConfig(enabled=True))
-    index_before = queue.get_action_index()
-    queue.get_left_over()
+    snapshot = queue.snapshot()
     queue.clear()
-    queue.merge(CHUNK, CHUNK, 0, index_before)
+    assert not queue.merge(CHUNK, CHUNK, 0, snapshot=snapshot)
     assert queue.qsize() == 0
 
 
-@pytest.mark.usefixtures("step")
-def test_drained_queue_leaves_no_prefix():
-    queue = ActionQueue(RTCConfig(enabled=True))
-    plan_and_merge(queue, real_delay=0)
-    while queue.get() is not None:
-        pass
-    assert queue.get_left_over() is None
-
-
-@pytest.mark.usefixtures("step")
-def test_first_latency_is_left_out():
-    tracker = LatencyTracker()
-    tracker.add(0.9)
-    tracker.add(0.3)
-    assert len(tracker) == 1
-    assert tracker.max() == pytest.approx(0.3)
-
-
-def test_short_prefix_holds_its_last_action():
-    padded = rollout_sim_lens.hold_last_action(CHUNK[:3], 5)
+def test_upstream_short_prefix_holds_last_action():
+    padded = _prepare_continuation(
+        CHUNK[:3],
+        None,
+        model_action_dim=2,
+        horizon=5,
+        device="cpu",
+        relative_step=None,
+        normalizer_step=None,
+    )
     assert torch.equal(padded[:3], CHUNK[:3])
     assert torch.equal(padded[3:], CHUNK[2:3].expand(2, -1))
-    assert torch.equal(rollout_sim_lens.hold_last_action(CHUNK, 4), CHUNK[:4])
-    with pytest.raises(ValueError):
-        rollout_sim_lens.hold_last_action(CHUNK[:0], 4)
+
+
+def test_start_snap_tracks_engine_reset_and_first_rtc_action():
+    engine = object.__new__(rollout_sim_lens.RTCInferenceEngine)
+    engine.reset = lambda: None
+    actions = iter((None, CHUNK[0]))
+    engine.get_action = lambda obs: next(actions)
+    step = rollout_sim_lens.StartSnapStep(start={"shoulder_pan.pos": 0.0})
+    rollout_sim_lens.prepare_start_snap(engine, step)
+    engine.reset()
+    assert step.snap_next and step.hold_snap
+    assert engine.get_action({}) is None
+    assert step.snap_next
+    torch.testing.assert_close(engine.get_action({}), CHUNK[0])
+    assert not step.snap_next
+
+
+def test_return_to_start_reports_success_to_new_strategy_api(monkeypatch):
+    monkeypatch.setattr(rollout_sim_lens, "let_go", lambda robot, fps: None)
+    monkeypatch.setattr(rollout_sim_lens, "ramp", lambda robot, target, fps: None)
+    robot = SimpleNamespace(get_observation=lambda: {"shoulder_pan.pos": 0.0})
+    hw = SimpleNamespace(
+        robot_wrapper=robot, initial_position={"shoulder_pan.pos": 0.0}
+    )
+    assert rollout_sim_lens.return_to_initial_position(hw)
+    hw.initial_position = None
+    assert not rollout_sim_lens.return_to_initial_position(hw)
 
 
 START = {"shoulder_pan.pos": 0.0, "elbow_flex.pos": 90.0}

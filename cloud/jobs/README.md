@@ -86,8 +86,7 @@ is then given the dataset's name. A repo is opened public unless
 PaliGemma's gated tokenizer, which pi0.5 needs, takes the token's
 permission to read the public gated repos the account can.
 
-No host gets a W&B key. The training jobs log to W&B offline and push the
-run beside each checkpoint to the model repo's `wandb/`
-(`hub_checkpoints.py --logs`); once a training has ended,
-`uv run python cloud/jobs/sync_wandb.py <model repo>` syncs it to W&B from
-this machine, with its own `wandb login`.
+These training jobs use local Trackio. Each checkpoint push includes a consistent
+snapshot of the run under the model repo's `trackio/`
+(`hub_checkpoints.py --logs`). `sync_wandb.py` is retained for historical
+LeRobot 0.6.1 runs stored under `wandb/`.

@@ -1,10 +1,7 @@
-import importlib.util
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from data.hover_dwell import (
     KEEP_FRAMES,
@@ -122,34 +119,6 @@ def test_write_lists_dataset_indices(tmp_path):
         "descents": 4,
         "dropped": 2 * len(one),
     }
-
-
-@pytest.fixture(scope="module")
-def train_amp():
-    path = Path(__file__).parents[1] / "scripts" / "lerobot_train_amp.py"
-    spec = importlib.util.spec_from_file_location("lerobot_train_amp", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_sampler_leaves_out_the_dropped_frames(train_amp):
-    sampler = train_amp.dropping_sampler({1, 2, 5})([0, 4], [4, 8], shuffle=False)
-    assert list(sampler) == [0, 3, 4, 6, 7]
-    assert len(sampler) == 5
-    shuffled = train_amp.dropping_sampler({1, 2, 5})(
-        [0, 4], [4, 8], shuffle=True, seed=3
-    )
-    assert sorted(shuffled) == [0, 3, 4, 6, 7]
-
-
-def test_sampler_maps_kept_frames_to_the_selected_episodes(train_amp):
-    # Only episode 1 selected: its frames 4 to 7 sit at 0 to 3.
-    relative = {4: 0, 5: 1, 6: 2, 7: 3}
-    sampler = train_amp.dropping_sampler({5})(
-        [0, 4], [4, 8], episode_indices_to_use=[1], absolute_to_relative_idx=relative
-    )
-    assert list(sampler) == [0, 2, 3]
 
 
 def test_longest_hold_leaves_out_the_rest_at_the_end():

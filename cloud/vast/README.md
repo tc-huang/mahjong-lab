@@ -82,7 +82,7 @@ individuals cost about half as much, but whoever runs one can read what the
 instance holds. Nothing secret goes to them:
 
 - `--no-secret NAME` leaves a task's secret out; the training task then
-  needs `HUB_REPO=` (no pushes), `--wandb.enable=false` in `TRAIN_ARGS` and a
+  needs `HUB_REPO=` (no pushes), `--trackio.enable=false` in `TRAIN_ARGS` and a
   public base checkpoint. PaliGemma's tokenizer, gated, loads from the Hub
   cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
   over (5 MB).
@@ -119,7 +119,7 @@ alone, and opens the job's repos with it before renting
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<model> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
+  --env TRAIN_ARGS="--batch_size=12 ... --trackio.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
   uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
@@ -134,9 +134,8 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<m
 - `--max-hours` has to cover the training and the uploads. With little
   credit, a loop here that reads it every 2 minutes stops (not destroys)
   the instance under a threshold, keeping its disk and checkpoints.
-- No W&B key goes to any host: the training logs offline and pushes the
-  run beside each checkpoint; `cloud/jobs/sync_wandb.py <model repo>`
-  syncs it to W&B from this machine once it has ended.
+- These Hub training jobs need no W&B key: local Trackio logs are pushed
+  beside each checkpoint.
 
 ## Running a job on a community host
 

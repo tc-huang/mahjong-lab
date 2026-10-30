@@ -262,13 +262,13 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 
 ## Python 環境
 
-Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留 LeRobot 0.6.1，用 uv 的 `override-dependencies` 放寬它的上限：
+Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留目前釘住的 LeRobot main commit，用 uv 的 `override-dependencies` 放寬它的上限：
 
-| 套件        | LeRobot 0.6.1 宣告 | 共用時的版本                       |
-| ----------- | ------------------ | ---------------------------------- |
-| torch       | `<2.12.0`          | 2.12.0                             |
-| torchvision | `<0.27.0`          | 0.27.0                             |
-| torchcodec  | `<0.12.0`          | 0.12.x                             |
-| numpy       | `<2.3.0`           | 2.3.1，等於 Isaac Sim 6.1 釘的版本 |
+| 套件        | 目前釘住的 LeRobot 宣告 | 共用時的版本                       |
+| ----------- | ----------------------- | ---------------------------------- |
+| torch       | `<2.12.0`               | 2.12.0                             |
+| torchvision | `<0.27.0`               | 0.27.0                             |
+| torchcodec  | `<0.12.0`               | 0.12.x                             |
+| numpy       | `<2.3.0`                | 2.3.1，等於 Isaac Sim 6.1 釘的版本 |
 
 2026-10-06 用 `uv pip compile`（Linux x86_64、Python 3.12）確認這組版本解得出來，但還沒實際安裝執行。LeRobot 的 numpy 上限來自 `opencv-python-headless` 4.12，4.13 已經沒有限制；torch 的上限有 [PR #4837](https://github.com/huggingface/lerobot/pull/4837) 在放寬。Mac 上用 MPS 訓練的環境無論如何要分開，因為 Isaac Sim 沒有 macOS 版。

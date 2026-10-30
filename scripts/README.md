@@ -5,7 +5,7 @@ English | [繁體中文](README_zh_hant.md)
 Standalone tools, run from `mahjong/`. They run on different
 interpreters. Two import from `src/`:
 
-- `lerobot_train_amp.py` imports `models.split_camera`; it runs in the
+- `lerobot_train_mahjong.py` imports `models.split_camera`; it runs in the
   project's own environment, through `train_lerobot.sh`, so it may use
   anything that installs.
 - `real/rollout_sim_lens.py` imports `models.split_camera`,
@@ -92,10 +92,10 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 
 ## Training
 
-| Script                 | Runs on                                          | Does                                                                                                           | Guide                                                          |
-| ---------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `train_lerobot.sh`     | host                                             | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
-| `lerobot_train_amp.py` | host, through `train_lerobot.sh` with `AMP=bf16` | runs lerobot-train under bf16 autocast, the weights kept in float32                                            | [README](../cloud/skypilot/README.md#train-pi05)               |
+| Script                     | Runs on                                            | Does                                                                                                           | Guide                                                          |
+| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `train_lerobot.sh`         | host                                               | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
+| `lerobot_train_mahjong.py` | host, for split-camera checkpoints or MPS training | registers the split-camera processor and applies MPS gradient clipping and checkpoint memory fixes             | [README](../cloud/skypilot/README.md#train-pi05)               |
 
 ## Evaluation on Newton CPU: `eval/`
 

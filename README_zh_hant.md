@@ -6,7 +6,7 @@ SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 Le
 
 ## 安裝
 
-LeRobot 0.6.1 和 Isaac Lab 要的 torch、numpy 版本不同（見[為什麼要兩個環境](#為什麼要兩個環境)），所以專案用兩個 Python 環境：
+目前釘住的 LeRobot main commit 和 Isaac Lab 要的 torch、numpy 版本不同（見[為什麼要兩個環境](#為什麼要兩個環境)），所以專案用兩個 Python 環境：
 
 | 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                                     |
 | -------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,10 +27,10 @@ docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 
 LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 限制在 Isaac Lab 所附版本以下。
 
-| 套件    | LeRobot 0.6.1 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） |
-| ------- | -------------------- | -------------------------------- |
-| `torch` | `>=2.7,<2.12.0`      | 2.11.0                           |
-| `numpy` | `>=2.0.0,<2.3.0`     | 2.5.1                            |
+| 套件    | 目前釘住的 LeRobot 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） |
+| ------- | ------------------------- | -------------------------------- |
+| `torch` | `>=2.7,<2.12.0`           | 2.11.0                           |
+| `numpy` | `>=2.0.0,<2.3.0`          | 2.5.1                            |
 
 用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
@@ -90,7 +90,7 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
 | 檔案                                                      | 用途                                                                            |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `scripts/train_lerobot.sh`                                | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
-| `scripts/lerobot_train_amp.py`                            | `AMP=bf16` 時，在 bf16 autocast 下執行 lerobot-train，權重維持 float32          |
+| `scripts/lerobot_train_mahjong.py`                        | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
 | `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
 | `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml` | SkyPilot 上的訓練 task                                                          |

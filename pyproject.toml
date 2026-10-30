@@ -12,6 +12,8 @@ dependencies = [
     "shapely>=2.1.2",
     "torch>=2.7,<2.12.0",
     "torchvision>=0.22.0,<0.27.0",
+    # PI0 and SmolVLA cloud jobs still publish their last checkpoint as a W&B artifact.
+    "wandb>=0.25,<0.27",
     "websockets>=17.1",
 ]
 

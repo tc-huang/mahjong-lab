@@ -39,7 +39,7 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 
 `--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但主機方看得到機器上的所有東西，所以不放任何金鑰：
 
-- `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--wandb.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
+- `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--trackio.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
 - `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
 - 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續；資料集的 `meta/recording.json` 必須顯示當初用的參數和影響資料的程式碼都相同，且用過的 seed 都在接下來的之前，才會接續。結束碼 3 到 8 見 `cloud/jobs/record.py` 的開頭。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
@@ -53,7 +53,7 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ... --wandb.enable=false" --env ... --hold --yes
+  --env TRAIN_ARGS="--batch_size=12 ... --trackio.enable=false" --env ... --hold --yes
 COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
   uv run python cloud/vast/vast.py --state split exec \
     'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
@@ -64,7 +64,7 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<�
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
 - pi0.5 帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
 - `--max-hours` 要涵蓋訓練加上傳；餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
-- 任何主機都不放 W&B 的金鑰：訓練以離線模式記錄，每個 checkpoint 都附上目前的紀錄；訓練結束後，在本機用 `cloud/jobs/sync_wandb.py <模型 repo>` 同步到 W&B。
+- 不需在主機放 W&B 金鑰：訓練以本機 Trackio 記錄，每個 checkpoint 都附上目前的紀錄。
 
 ## 在 community 主機上跑 job
 

@@ -80,11 +80,10 @@ def test_a_commit_resolves_to_its_full_sha(vast):
 
 def test_the_training_task_scripts(vast, monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "x")
-    monkeypatch.setenv("WANDB_API_KEY", "y")
-    files = vast.scripts(vast.TASK, {"STATE_NOISE_DEG": "4"})
+    files = vast.scripts(vast.TASK, {"SPLIT_FRONT_CAM": "1"})
     task = yaml.safe_load(vast.TASK.read_text())
     assert files["run.sh"] == task["run"]
-    assert "export STATE_NOISE_DEG=4\n" in files["env.sh"]
+    assert "export SPLIT_FRONT_CAM=1\n" in files["env.sh"]
 
 
 def test_wandb_key_from_netrc(vast, monkeypatch, tmp_path):

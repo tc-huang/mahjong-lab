@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "lerobot[feetech]==0.6.1",
+#     "lerobot[feetech] @ git+https://github.com/huggingface/lerobot@38b975c5bca0db0ce11a65705419cca001c6dafa",
 #     "pyarrow==25.0.1",
 #     "usd-core==26.8",
 # ]
