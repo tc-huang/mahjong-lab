@@ -154,6 +154,15 @@ def rgb_encoder(vcodec: str | None) -> RGBEncoderConfig | None:
     return RGBEncoderConfig(vcodec=vcodec, extra_options=extra)
 
 
+def parallel_encoding(vcodec: str | None) -> bool:
+    """Whether LeRobot encodes an episode's cameras in a process pool of its
+    own. Not on macOS, which spawns the pool anew for each episode: 6.7 s
+    of an 8 s save. Not on NVENC: the pool's forked workers failed to open
+    it on an RTX 4090 host (2026-10-30), where this process opened it, and
+    it encodes a camera in a few seconds anyway."""
+    return sys.platform != "darwin" and vcodec not in NVENC
+
+
 def open_dataset(
     repo_id: str,
     root: Path,
@@ -264,9 +273,7 @@ def convert(
                                 **{k: v[i] for k, v in (scene or {}).items()},
                             }
                         )
-                    # macOS spawns the process pool LeRobot encodes the cameras
-                    # in, anew for each episode: 6.7 s of an 8 s save.
-                    dataset.save_episode(parallel_encoding=sys.platform != "darwin")
+                    dataset.save_episode(parallel_encoding=parallel_encoding(vcodec))
                     saved += 1
                     if include_failed:
                         rows.append(outcome_row(demo, meta, dataset, outcomes or {}))

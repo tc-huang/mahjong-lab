@@ -373,3 +373,10 @@ def test_nvenc_encodes_without_b_frames(monkeypatch):
     assert to_lerobot.rgb_encoder("h264_nvenc")["extra_options"] == {"bf": 0}
     assert to_lerobot.rgb_encoder("h264")["extra_options"] == {}
     assert to_lerobot.rgb_encoder(None) is None
+
+
+def test_nvenc_encodes_the_cameras_in_this_process(monkeypatch):
+    monkeypatch.setattr(to_lerobot.sys, "platform", "linux")
+    assert not to_lerobot.parallel_encoding("h264_nvenc")
+    assert to_lerobot.parallel_encoding("libsvtav1")
+    assert to_lerobot.parallel_encoding(None)
