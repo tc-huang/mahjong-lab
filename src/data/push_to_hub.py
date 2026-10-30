@@ -20,7 +20,7 @@ from pathlib import Path
 
 from lerobot.datasets import LeRobotDataset
 
-from data.recording_card import recording_card, run_card
+from data.recording_card import REPO_URL, recording_card, run_card
 
 LICENSE = "cc-by-sa-4.0"
 TAGS = ["mahjong", "so101", "simulation", "isaac-lab"]
@@ -35,11 +35,24 @@ dataset is shared under CC BY-SA 4.0 as well. No endorsement by the source
 author is implied."""
 
 
-def card_description(root: Path, repo_id: str) -> str:
-    """The card's description: the dataset's recording or run, if it has
-    one, then the attribution."""
-    made = recording_card(root, repo_id) or run_card(root)
+def card_description(root: Path, repo_id: str, target: int | None = None) -> str:
+    """The card's description: the dataset's recording, of target episodes
+    once done, or run, if it has one, then the attribution."""
+    made = recording_card(root, repo_id, target) or run_card(root)
     return "\n\n".join(p for p in (made, ATTRIBUTION) if p)
+
+
+def citation(repo_id: str) -> str:
+    """The dataset's BibTeX entry: the Hub repo, by its owner."""
+    owner, name = repo_id.split("/", 1)
+    return (
+        f"@misc{{{name},\n"
+        f"  author = {{{owner}}},\n"
+        f"  title = {{{name}}},\n"
+        f"  howpublished = {{\\url{{https://huggingface.co/datasets/{repo_id}}}}},\n"
+        f"  note = {{Recorded with {REPO_URL}}}\n"
+        "}"
+    )
 
 
 def main() -> None:
@@ -49,6 +62,9 @@ def main() -> None:
     parser.add_argument("root", type=Path, help="the dataset's directory")
     parser.add_argument("repo_id", help="e.g. tc-huang/mahjong_reach_random_1k")
     parser.add_argument("--private", action="store_true")
+    parser.add_argument(
+        "--target", type=int, help="the episodes the recording is to hold"
+    )
     args = parser.parse_args()
 
     dataset = LeRobotDataset(args.repo_id, root=args.root)
@@ -56,7 +72,10 @@ def main() -> None:
         tags=TAGS,
         license=LICENSE,
         private=args.private,
-        dataset_description=card_description(args.root, args.repo_id),
+        dataset_description=card_description(args.root, args.repo_id, args.target),
+        url=REPO_URL,
+        paper="none; the experiments are recorded in the repository's `mahjong/experiments/`",
+        citation_bibtex=citation(args.repo_id),
     )
     print(f"pushed {args.root} to https://huggingface.co/datasets/{args.repo_id}")
 

@@ -94,8 +94,9 @@ def recorded(root: Path) -> int:
     return json.loads(info.read_text())["total_episodes"] if info.exists() else 0
 
 
-def publish(root: Path, episodes: int, hub_dataset: str) -> None:
-    """Check the dataset's episodes and, with hub_dataset, push it, and its
+def publish(root: Path, episodes: int, hub_dataset: str, total: int = 0) -> None:
+    """Check the dataset's episodes and, with hub_dataset, push it, its card
+    saying so while it holds fewer than total, and its
     failed episodes' dataset, if any, to <hub_dataset>_failed; exits 4, 5
     or 6 if that fails."""
     say(f"check {root}: {episodes} episodes")
@@ -111,7 +112,11 @@ def publish(root: Path, episodes: int, hub_dataset: str) -> None:
                 continue
             say(f"push {local} to {repo}")
             if uv_python(
-                "src/data/push_to_hub.py", str(local), repo, *private
+                "src/data/push_to_hub.py",
+                str(local),
+                repo,
+                *private,
+                *(["--target", str(total)] if total and local == root else []),
             ).returncode:
                 sys.exit(6)
         say(f"pushed {episodes} episodes")
@@ -219,9 +224,9 @@ def main() -> None:
             # the host; nothing is pushed if nothing was, e.g. when the
             # dataset was recorded otherwise (recording_meta).
             if (n := recorded(root)) > before:
-                publish(root, n, hub_dataset)
+                publish(root, n, hub_dataset, episodes)
             sys.exit(code)
-        publish(root, target, hub_dataset)
+        publish(root, target, hub_dataset, episodes)
 
 
 if __name__ == "__main__":

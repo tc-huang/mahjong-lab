@@ -69,7 +69,7 @@ def test_a_dataset_without_its_recording_gets_the_attribution_alone(tmp_path):
     assert recording_card(tmp_path, "u/d") is None
     assert card_description(tmp_path, "u/d") == ATTRIBUTION
     full = card_description(dataset(tmp_path / "d", None), "u/d")
-    assert full.startswith("## Recording") and full.endswith(ATTRIBUTION)
+    assert "\n## Recording\n" in full and full.endswith(ATTRIBUTION)
 
 
 def test_a_runs_dataset_gets_its_run_on_the_card(tmp_path):
@@ -164,8 +164,8 @@ def test_a_timed_stretch_shows_its_speed_and_cost(tmp_path):
     # 50 episodes in 3600 s of recording, and in the stretch's hour of wall time.
     assert "With `--envs 16`" in card
     assert (
-        "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 1 | 31 | 50 | 50 | 9.00 |"
-        in card
+        "| 2 | NVIDIA A40, 44.4 GB, driver 580.95.05, CUDA 12.8 | 1 | 31 | 50 | 50 | 50"
+        " | 9.00 |" in card
     )
     assert (
         "| CPU | EPYC, 16 cores on the host | EPYC, 16 cores on the host, 5.8 allowed |"
@@ -183,3 +183,46 @@ def test_the_arguments_name_the_renderer_that_drew_the_frames(tmp_path):
     assert card is not None
     assert "| `--renderer` | `isaacsim_rtx` |" in card
     assert "--mirabilis-quality" not in card.split("### Recording it again")[0]
+
+
+def test_the_card_says_what_the_episodes_show(tmp_path):
+    import pandas as pd
+
+    root = dataset(tmp_path, None)
+    info = json.loads((root / "meta/info.json").read_text())
+    info["features"] = {
+        "observation.images.front_cam": {}, "observation.images.gripper_cam": {},
+        "scene.tile_pose": {},
+    }  # fmt: skip
+    (root / "meta/info.json").write_text(json.dumps(info))
+    told = [
+        "Put the Two Dots tile in the tray.",
+        "Put the Red Dragon tile in the tray.",
+    ]
+    pd.DataFrame({"task_index": [1, 0]}, index=told[::-1]).to_parquet(
+        root / "meta/tasks.parquet"
+    )
+    card = recording_card(root, "u/d")
+    assert card is not None
+    assert card.index("set it in the tray") < card.index("## Recording")
+    assert "one of 2 instructions" in card and "among 7 tiles on the pad" in card
+    assert "- 0: Put the Two Dots tile in the tray." in card
+    assert "`front_cam`, `gripper_cam`" in card and "`scene.tile_pose`" in card
+
+
+def test_a_recording_short_of_its_target_says_it_is_not_done(tmp_path):
+    card = recording_card(dataset(tmp_path, None), "u/d", target=1000)
+    assert card is not None and "**Not done:** 100 of 1000 episodes" in card
+    done = recording_card(tmp_path, "u/d", target=100)
+    assert done is not None and "Not done" not in done
+
+
+def test_an_ovphysx_recording_names_ovrtx(tmp_path):
+    recording = dataset(tmp_path, None) / "meta/recording.json"
+    kept = json.loads(recording.read_text())
+    kept["identity"]["args"] |= {"physics": "ovphysx", "renderer": "engine"}
+    recording.write_text(json.dumps(kept))
+    card = recording_card(tmp_path, "u/d")
+    assert card is not None
+    assert "OvPhysX's motions" in card and "OVRTX's images differ" in card
+    assert "PhysX's motions" not in card.replace("OvPhysX's motions", "")

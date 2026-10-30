@@ -118,6 +118,12 @@ def speed(stretch: dict) -> dict | None:
     }
 
 
+def all_workers(rate: dict) -> float | None:
+    """A speed's episodes an hour of all its workers' recording at once."""
+    each = rate["recording_per_hour"]
+    return None if each is None else each * rate["workers"]
+
+
 def number(value, digits: int = 0) -> str:
     return "unknown" if value is None else f"{value:.{digits}f}"
 
@@ -130,10 +136,84 @@ def same_again(physics: str, renderer: str | None) -> str:
     )
     if physics == "newton_mjwarp":
         return text + ", and Newton steps them the same bit for bit."
-    text += "; PhysX's motions may still differ slightly on another GPU"
-    if renderer in (None, "engine"):
-        text += ", and RTX's images differ from run to run"
+    engine = "OvPhysX's" if physics == "ovphysx" else "PhysX's"
+    text += f"; {engine} motions may still differ slightly on another GPU"
+    drawn = RENDERER.get(physics) if renderer in (None, "engine") else renderer
+    if drawn in ("isaacsim_rtx", "ovrtx"):
+        name = "OVRTX's" if drawn == "ovrtx" else "RTX's"
+        text += f", and {name} images differ from run to run"
     return text + "."
+
+
+TASKS = {
+    "reach": "move the gripper to hover over the tile the instruction names",
+    "tray": "pick the tile the instruction names off the pad and set it in the tray",
+    "stand": "pick the tile the instruction names off the pad and stand it up",
+    "stand_rack": (
+        "pick the tile the instruction names off the pad, stand it up, and set it"
+        " in the rack"
+    ),
+    "rack": "pick the standing tile the instruction names and set it in the rack",
+}
+"""What the SO-101 arm does in each --task's episodes."""
+
+
+def instructions(dataset_dir: Path) -> list[str]:
+    """The dataset's instructions, LeRobot's tasks, in task_index order."""
+    path = dataset_dir / "meta" / "tasks.parquet"
+    if not path.exists():
+        return []
+    import pandas as pd
+
+    tasks = pd.read_parquet(path)
+    return [str(t) for t in tasks.sort_values("task_index").index]
+
+
+def task_section(dataset_dir: Path, args: dict, info: dict) -> list[str]:
+    """What the episodes show: the task, its instructions, the cameras and
+    the scene.* columns."""
+    cameras = [
+        k.removeprefix("observation.images.")
+        for k in info.get("features", {})
+        if k.startswith("observation.images.")
+    ]
+    told = instructions(dataset_dir)
+    lines = [
+        "Simulated demonstrations by a scripted policy: an SO-101 arm, given"
+        + (f" one of {plural(len(told), 'instruction')}" if told else " an instruction")
+        + ", must"
+        f" {TASKS.get(args['task'], 'do the task')}"
+        + (
+            f" among {plural(args['num_tiles'], 'tile')} on the pad."
+            if args.get("num_tiles")
+            else "."
+        ),
+        (
+            "An episode is kept when the task's success term ends it; the policy"
+            " reads `observation.state` (the joints, in the SO-101 datasets' units)"
+            f" and the cameras ({', '.join(f'`{c}`' for c in cameras) or 'none'}),"
+            " and `action` holds the servo targets the demonstration meant."
+        ),
+    ]
+    if told:
+        lines += ["", "Instructions (`task_index`: task):", ""]
+        lines += [f"- {i}: {t}" for i, t in enumerate(told)]
+    if any(k.startswith("scene.") for k in info.get("features", {})):
+        lines += [
+            "",
+            (
+                "The `scene.*` columns hold what each frame shows, not inputs for a"
+                " policy: the joints in radians (`scene.joint_pos`), the arm's base"
+                " (`scene.root_pose`), each laid tile's position and quaternion"
+                " relative to its environment's origin, in Isaac Lab's x, y, z, w"
+                " order (`scene.tile_pose`), its index and face"
+                " (`scene.tile_index`, `scene.tile_face`), the episode's seed,"
+                " environment and number (`scene.episode`), and what the scripted"
+                " policy drew (`scene.plan.*`). `mahjong_lab.scripts.rerender`"
+                " renders an episode again from them."
+            ),
+        ]
+    return lines
 
 
 def shown_args(args: dict) -> dict:
@@ -210,9 +290,13 @@ def failed_note(repo_id: str, episodes: int, stretches: list[dict]) -> str:
     )
 
 
-def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
+def recording_card(
+    dataset_dir: Path, repo_id: str, target: int | None = None
+) -> str | None:
     """The recording section of the dataset at dataset_dir, to go to the
-    Hub as repo_id; None without meta/recording.json."""
+    Hub as repo_id, after what its episodes show; one short of target
+    episodes says the recording is not done. None without
+    meta/recording.json."""
     path = dataset_dir / "meta" / "recording.json"
     if not path.exists():
         return None
@@ -223,9 +307,23 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
     episodes = info["total_episodes"]
     last = stretches[-1]
     argv = portable(with_episodes(last["argv"], episodes))
-    lines = [
+    lines = []
+    if not repo_id.endswith(FAILED):
+        lines += [*task_section(dataset_dir, args, info), ""]
+    lines += [
         "## Recording",
         "",
+        *(
+            [
+                (
+                    f"**Not done:** {episodes} of {target} episodes so far; the"
+                    " recording goes on and pushes the rest here."
+                ),
+                "",
+            ]
+            if target and episodes < target
+            else []
+        ),
         f"{episodes} episodes, {info['total_frames']} frames at {info['fps']} fps,"
         f" of the {args['task']} task with {plural(args['num_tiles'], 'tile')}"
         + (f" of the {args['faces']} faces" if args.get("faces") else "")
@@ -302,19 +400,21 @@ def recording_card(dataset_dir: Path, repo_id: str) -> str | None:
             (
                 f"With `--envs {args.get('envs')}`: successful episodes an hour of"
                 " a worker's recording (planning, stepping and waiting on the"
-                " conversion) and of the stretch's wall time, and what 1000 of them"
-                " cost at the host's price over that wall time."
+                " conversion), of all its workers', and of the stretch's wall time,"
+                " which counts building the envs and converting the last chunk, and"
+                " what 1000 of them cost at the host's price over that wall time."
             ),
             "",
             (
-                "| # | GPU | Workers | Build [s] | Episodes/h recording"
-                " | Episodes/h wall | $ per 1000 |"
+                "| # | GPU | Workers | Build [s] | Episodes/h a worker"
+                " | Episodes/h all workers | Episodes/h wall | $ per 1000 |"
             ),
-            "| --- | --- | --- | --- | --- | --- | --- |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
             *(
                 f"| {n} | {gpu_text((s.get('environment') or {}).get('gpu'))}"
                 f" | {v['workers']} | {number(v['build_s'])}"
                 f" | {number(v['recording_per_hour'])}"
+                f" | {number(all_workers(v))}"
                 f" | {number(v['wall_per_hour'])} | {number(v['usd_per_1000'], 2)} |"
                 for n, s, v in speeds
                 if v
