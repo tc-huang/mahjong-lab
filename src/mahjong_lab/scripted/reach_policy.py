@@ -45,6 +45,9 @@ WAYPOINT_HEIGHT_M = (0.05, 0.10)
 HOVER_HEIGHT_M = (0.003, 0.008)
 """Over the face, inside the height band by the tip's measured error after
 the feedforward."""
+PLAN_TRIES = 4
+"""Draws of IK starts a plan makes, the next only if no hover of the last
+descends: one draw in about 2,000 found none, and ended a recording."""
 
 
 @dataclass
@@ -178,12 +181,14 @@ class ReachPolicy(PlannedPolicy[Plan]):
     ) -> Plan:
         """The moves from start, (joints,), to waypoint_height above the
         target's face, its center and its normal both (3,), then straight
-        down to hover_height above it; rng draws the IK's starts."""
+        down to hover_height above it; rng draws the IK's starts, again up
+        to PLAN_TRIES times if none of a draw's hovers descends."""
         above = face + waypoint_height * normal
         target = face + hover_height * normal
         descent = next(
             (
                 path
+                for _ in range(PLAN_TRIES)
                 for hover in self.hovers(target, rng, start)
                 if (path := self.descent(hover, above, target)) is not None
             ),

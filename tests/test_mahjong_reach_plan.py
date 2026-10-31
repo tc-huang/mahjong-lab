@@ -10,10 +10,12 @@ pytest.importorskip("newton")
 
 from mahjong_lab.assets import SO101_JOINTS, SO101_REST_DEG
 from mahjong_lab.layout import read_layout, read_reach
+from mahjong_lab.scripted import reach_policy
 from mahjong_lab.scripted.kinematics import FLOAT_TOLERANCE, IK_TOLERANCE
 from mahjong_lab.scripted.planning import SPEED_FRACTION, policy_rng
 from mahjong_lab.scripted.reach_policy import ReachPolicy
 from mahjong_lab.tasks.common.sampling import Sampler, episode_rng
+from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.reach.spec import ReachSpec
 
 EPISODES = 8
@@ -149,3 +151,23 @@ def test_the_labels_are_the_unpushed_goals(pushed):
         np.testing.assert_array_equal(sent, unpushed)
         np.testing.assert_array_equal(intended, unpushed)
         assert np.abs(taken - intended).max() > 0
+
+
+def test_a_draw_with_no_descending_hover_is_drawn_again(monkeypatch):
+    """The first episode of environment 4 at seed 13 of Reach1RedFaces: its
+    first draw of IK starts has no hover that descends, and the recording
+    of 500 episodes stopped there."""
+    layout = read_layout()
+    spec = ReachSpec(num_tiles=1, faces=FACE_SETS["red"])
+    target = Sampler(spec, layout, read_reach()).sample(episode_rng(13, 4, 0)).target
+    face = np.array([*target.xy, layout.pad.top_z + layout.tile_size[2]])
+    face -= np.array(layout.arm.pos)
+    policy = ReachPolicy(layout, 1, coulomb=True)
+
+    with monkeypatch.context() as once:
+        once.setattr(reach_policy, "PLAN_TRIES", 1)
+        with pytest.raises(RuntimeError, match="no pose descends"):
+            policy.reset(0, policy_rng(13, 4, 0), REST, face, UP)
+
+    plan = policy.reset(0, policy_rng(13, 4, 0), REST, face, UP)
+    assert np.isfinite(plan.q).all()
