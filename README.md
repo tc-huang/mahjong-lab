@@ -40,10 +40,15 @@ Cloud GPUs need the one-time setup in
 LeRobot and Isaac Lab cannot be installed into the same Python environment:
 LeRobot pins `numpy` below the version Isaac Lab ships with.
 
-| Package | Pinned LeRobot requires | Isaac Lab venv (`v3.0.0`) |
-| ------- | ----------------------- | ------------------------- |
-| `torch` | `>=2.7,<2.12.0`         | 2.11.0                    |
-| `numpy` | `>=2.0.0,<2.3.0`        | 2.5.1                     |
+| Package | Pinned LeRobot requires | Isaac Lab venv (`v3.0.0`) | Isaac Lab venv (`develop`) |
+| ------- | ----------------------- | ------------------------- | -------------------------- |
+| `torch` | `>=2.7,<2.12.0`         | 2.11.0                    | 2.12.0                     |
+| `numpy` | `>=2.0.0,<2.3.0`        | 2.5.1                     | 2.5.1                      |
+
+`numpy` is the conflict on both. `torch` fits on `v3.0.0` but not on
+`develop`, which is the newer image. Checked 2026-10-31: the versions are
+what the two local CPU images import, and the bounds are the same in
+LeRobot's `pyproject.toml` at the pinned commit and on its `main`.
 
 Installing LeRobot with `--no-deps` might run, but untested, so a wrong
 result could look like a policy that is just bad. The project therefore

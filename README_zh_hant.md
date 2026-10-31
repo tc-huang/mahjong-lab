@@ -27,10 +27,12 @@ docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 
 LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 限制在 Isaac Lab 所附版本以下。
 
-| 套件    | 目前釘住的 LeRobot 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） |
-| ------- | ------------------------- | -------------------------------- |
-| `torch` | `>=2.7,<2.12.0`           | 2.11.0                           |
-| `numpy` | `>=2.0.0,<2.3.0`          | 2.5.1                            |
+| 套件    | 目前釘住的 LeRobot 的要求 | Isaac Lab 的 uv 專案（`v3.0.0`） | Isaac Lab 的 uv 專案（`develop`） |
+| ------- | ------------------------- | -------------------------------- | --------------------------------- |
+| `torch` | `>=2.7,<2.12.0`           | 2.11.0                           | 2.12.0                            |
+| `numpy` | `>=2.0.0,<2.3.0`          | 2.5.1                            | 2.5.1                             |
+
+兩個版本都在 `numpy` 衝突。`torch` 在 `v3.0.0` 相容，在較新的 `develop` 映像檔則不相容。2026-10-31 檢查：版本是兩個本機 CPU 映像檔實際 import 到的，要求上限在釘住的 commit 和 LeRobot 的 `main` 上的 `pyproject.toml` 相同。
 
 用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
