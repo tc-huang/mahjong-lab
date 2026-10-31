@@ -144,8 +144,9 @@ A tray moved per episode is judged in its own frame.
 
 On Newton MuJoCo-Warp a tile the jaws touch while it rests in the pocket
 sinks through the tray, so the place fails there whatever the policy does.
-To check the scripted policy there, run [`run_tray`](../scripts/run_tray.py)
-with `--pick-only`, which judges the lifts alone: every tile picked up,
+To check the scripted policy there, [`run_tray`](../scripts/run_tray.py)
+turns on `--pick-only` by itself on Newton, which judges the lifts alone
+(`--no-pick-only` turns it off, to see the place fail): every tile picked up,
 risen and held within `held_m` (20 mm) of the grasp point. The tile slides in
 the jaws on Newton, so this is looser than the 11 mm of "in the hand".
 

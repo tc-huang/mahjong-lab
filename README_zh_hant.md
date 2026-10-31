@@ -142,22 +142,22 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
-  --start-offset-deg 5 --detour --vary --pick-only --physics newton_mjwarp --device cpu
+  --start-offset-deg 5 --detour --vary --physics newton_mjwarp --device cpu
 ```
 
 指令的各部分，以及可以換成什麼：
 
-| 部分                   | 意思                                                                                                                                     | 可以換成                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `run_tray`             | 要驗收的任務                                                                                                                             | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
-| `--faces`              | 牌面集合                                                                                                                                 | `twos`（七張）、`red`（一張）                                          |
-| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合                                                                                                     | 任意正整數                                                             |
-| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）                                                                                                                 | 預設 0                                                                 |
-| `--detour`             | 有時偏離懸停點接近，再穿過它                                                                                                             | 不加就是直接接近                                                       |
-| `--vary`               | 每次夾取抽樣夾法、懸停和速度                                                                                                             | 不加就是固定值                                                         |
-| `--pick-only`          | 只判斷夾取：牌被拿起、升高，並停在離夾取點 20 mm 以內；Newton 上托盤任務需要，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤) | 只有 `run_tray` 有                                                     |
-| `--physics`            | 物理引擎                                                                                                                                 | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
-| `--device`             | 跑在哪個裝置                                                                                                                             | `cpu`（預設）                                                          |
+| 部分                          | 意思                                                                                                                                                                        | 可以換成                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `run_tray`                    | 要驗收的任務                                                                                                                                                                | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
+| `--faces`                     | 牌面集合                                                                                                                                                                    | `twos`（七張）、`red`（一張）                                          |
+| `--envs`、`--episodes`        | 平行的環境數，以及每個環境跑幾個回合                                                                                                                                        | 任意正整數                                                             |
+| `--start-offset-deg`          | 手臂起始姿勢的偏移（度）                                                                                                                                                    | 預設 0                                                                 |
+| `--detour`                    | 有時偏離懸停點接近，再穿過它                                                                                                                                                | 不加就是直接接近                                                       |
+| `--vary`                      | 每次夾取抽樣夾法、懸停和速度                                                                                                                                                | 不加就是固定值                                                         |
+| `--pick-only`（沒寫在指令裡） | 只判斷夾取：牌被拿起、升高，並停在離夾取點 20 mm 以內。`newton_mjwarp` 上自動開，因為牌會穿過托盤、放置一定失敗，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤) | `--no-pick-only` 在 Newton 上連放置也判斷；只有 `run_tray` 有          |
+| `--physics`                   | 物理引擎                                                                                                                                                                    | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
+| `--device`                    | 跑在哪個裝置                                                                                                                                                                | `cpu`（預設）                                                          |
 
 各任務的指令模組，以及各自有哪些選項（沒列的選項該腳本沒有，加了會報錯）：
 
