@@ -303,6 +303,23 @@ def describe(o: dict, disk: int = DISK_GB) -> str:
     )
 
 
+def commit_to_run(given: str | None) -> str:
+    """The full SHA of the commit to run: given's, or, if none is, HEAD's,
+    which a working tree with uncommitted changes, untracked files among
+    them, refuses, as they would not go up with it."""
+    if given is None:
+        dirty = subprocess.run(
+            ["git", "-C", str(REPO), "status", "--porcelain", "--", "."],
+            check=False,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if dirty:
+            sys.exit(f"uncommitted changes in {REPO}: commit them, or name --commit")
+        given = "HEAD"
+    return full_sha(given)
+
+
 def full_sha(commit: str) -> str:
     """commit, a SHA, its prefix, a branch or a tag, as its full SHA."""
     out = subprocess.run(
@@ -808,7 +825,7 @@ def bring_up(
 
 
 def launch(args) -> None:
-    commit = full_sha(args.commit)
+    commit = commit_to_run(args.commit)
     args.task = at_commit(args.task, commit)
     args.run = at_commit(args.run, commit)
     name = image(args.task)
@@ -1037,7 +1054,10 @@ def main() -> None:
     )
     p.add_argument("--run", type=Path, help="a script to run in place of the task's")
     p.add_argument("--hold", action="store_true", help="upload, start nothing")
-    p.add_argument("--commit", required=True)
+    p.add_argument(
+        "--commit",
+        help="the code to run: a SHA, branch or tag; HEAD, if the working tree is clean, by default",
+    )
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--offer", type=int)

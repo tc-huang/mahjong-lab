@@ -65,6 +65,30 @@ def test_scripts_set_the_commit_whatever_the_overrides(vast, task, monkeypatch):
     assert "made-up" not in files["env.sh"]
 
 
+def test_no_commit_means_the_head_of_a_clean_tree(vast, tmp_path, monkeypatch):
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    (tmp_path / "a.txt").write_text("a\n")
+    git("add", "a.txt")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a")
+    head = git("rev-parse", "HEAD")
+    monkeypatch.setattr(vast, "REPO", tmp_path)
+    assert vast.commit_to_run(None) == head
+    assert vast.commit_to_run("HEAD") == head
+
+    (tmp_path / "b.txt").write_text("b\n")
+    with pytest.raises(SystemExit, match="uncommitted"):
+        vast.commit_to_run(None)
+    assert vast.commit_to_run(head[:7]) == head
+
+
 def test_a_commit_resolves_to_its_full_sha(vast):
     head = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
