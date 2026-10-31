@@ -1,8 +1,59 @@
-# mahjong
+# mahjong-lab
 
 [English](README.md) | 繁體中文
 
-SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 LeRobot 資料集、用這些資料訓練的 policy，以及實機測試。[最上層的 README](../README_zh_hant.md) 整理了結果；產生這些結果的東西都在這個資料夾裡。
+[![test](https://github.com/tc-huang/mahjong-lab/actions/workflows/test.yml/badge.svg)](https://github.com/tc-huang/mahjong-lab/actions/workflows/test.yml)
+
+**只用模擬示範訓練的 SO-100 手臂，從七張相似的麻將牌裡夾起指定的那張，放進每邊只剩約 3 mm 的托盤凹槽。**
+
+這個 repository 就是這個專案：在 Isaac Lab 裡建任務，用 scripted policy 錄示範，用 LeRobot 拿來訓練 ACT、SmolVLA 和 pi0.5，再把最好的 checkpoint 放到實體 SO-100 上跑。大部分的工作是找出 policy 為什麼失敗，再拿每個修正和前一個比；[實驗紀錄](experiments/mahjong/README_zh_hant.md)保留了每一次執行，包括失敗的和它們的費用。
+
+|                                       Reach7TwosFaces：指向指定的牌                                        |                                 Tray1RedFaces：把紅中放進托盤                                  |                                    Tray7TwosFaces：把指定的牌放進托盤                                     |
+| :--------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------: |
+| ![手臂停在七張牌中的東風上方，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_reach07_twos.webp) | ![夾起紅中放進托盤，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_tray01_red.webp) | ![從七張牌中夾起白板放進托盤，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_tray07_twos.webp) |
+
+<sub>scripted 示範，取自 Hugging Face 集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations) 各資料集的第 0 回合：左邊是 `front_cam`，右邊是 `gripper_cam`，是 policy 看到的畫面，實際速度播放。牌面圖以 CC BY-SA 4.0 授權（[出處](assets/objects/mahjong/ARTWORK_NOTICE.md)）。實機的 rollout 也公開了，包括失敗的回合：[最好的托盤模型的 13 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)。</sub>
+
+## 結果
+
+成功回合數／回合數，括號內是 Wilson 95 % 信賴區間。模擬是在 Isaac Lab（PhysX、RTX 渲染）裡、訓練沒看過的擺法上做閉迴路評估。
+
+| 任務                                           | Policy | 模擬                        | 實體 SO-100               |
+| ---------------------------------------------- | ------ | --------------------------- | ------------------------- |
+| Reach7TwosFaces：從 7 張牌中指向指定的牌       | pi0.5  | 60/84（71 %，61 到 80 %）   |                           |
+| Tray1RedFaces：把唯一的紅中放進托盤            | ACT    | 31/50（62 %，48 到 74 %）   |                           |
+| Tray7TwosFaces：從 7 張中夾起指定的牌放進托盤  | pi0.5  | 57/84（68 %，57 到 77 %）   | 10/13（77 %，50 到 92 %） |
+| Rack1RedFaces：把立著的紅中放進牌架            | ACT    | 84/84（100 %，96 到 100 %） |                           |
+| StandRack1RedFaces：把躺著的牌立起來再放進牌架 | ACT    | 22/48（46 %，33 到 60 %）   |                           |
+| StandRack7TwosFaces：同上，7 張中指定的那張    | pi0.5  | 0/19，尚未解決              |                           |
+
+這些數字還沒有說明的：
+
+- 每個結果都只來自一次訓練；同一個模型在同樣的擺法上再評估一次，可以差 3 到 4 回合。
+- 實機的 10/13 只測一種目標牌（二筒），七張牌每回合由我手擺成不同擺法，每回合都從模擬的起始姿勢開始（`--sim-start`）。
+
+## 發現
+
+1. **起始姿勢偏幾度，pi0.5 就不看指令。** pi0.5 把關節 state 分成 256 格寫進 prompt，而模擬裡每個回合都從同一個姿勢開始。實機手臂偏了 0.3 到 4.2°，7 句指令預測的終點全擠在同一處；同樣的實機畫面，只把 state 換成精確的模擬起始姿勢，模型就又會讀指令。錄製時加上 5° 起始偏移和懸停推動後，起始偏 5° 時共同牌面的成績從 19/90 提高到 69/90。（[第一次實機測試](experiments/mahjong/v1_pi05_real_first_test_zh_hant.md)、[twos 資料](experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md)）
+2. **示範裡的停頓讓 policy 懸停不下。** 每段 scripted 移動都從靜止開始、到靜止結束，所以 50 步的 chunk 把下降排在第 10 步之後，每 10 步重新規劃一次就又往後延。閉迴路追蹤顯示，要不要下降幾乎只看關節 state，把相機畫面塗黑也不變；改用不停頓的示範後才有第一批成功，22/84。（[懸停推動資料](experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)、[DAgger 模型上實機](experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md)）
+3. **瓶頸是認牌，細到筆畫。** 在 pi0.5 的 224 × 224 輸入裡一張牌約 18 像素寬，萬子的數字選對的機率和三選一亂猜差不多。把 `front_cam` 切成兩張 224 的畫面（另外多訓練 15K 步），夾錯牌從 30 回合降到 5 回合。（[主要發現](experiments/mahjong/README_zh_hant.md#主要發現)）
+4. **環境和工具的 bug 看起來就像 policy 很差。** LeRobot 0.6.1 把各回合的 quantile 取平均，讓 20 到 30 % 的 state 在邊界被截斷；RTX 在第一幀顯示上一回合的畫面；CPU 忙時串流影片編碼會掉幀。每份紀錄都寫了怎麼追出來的。（[quantile 統計](experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）
+
+## 對上游的貢獻
+
+從這個專案出來、已併入 LeRobot 的：
+
+- [huggingface/lerobot#5023](https://github.com/huggingface/lerobot/pull/5023)：可選用的 fused Adam/AdamW；pi0.5 完整微調每步少花 15.6 % 的時間。
+- [huggingface/lerobot#5022](https://github.com/huggingface/lerobot/pull/5022)：`VLABenchEnv` 原本把 task 名稱（例如 `select_fruit`）當成指令送給 policy，而不是 VLABench 產生的指令。
+
+| 想看的內容                               | 位置                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| 任務、場景、scripted policy 與錄製       | [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md)                                   |
+| 每個實驗的結果與費用，以及為什麼牌面最難 | [experiments/mahjong](experiments/mahjong/README_zh_hant.md)                           |
+| Hub 上各 task 的資料集與模型             | [各 task 的資料集與模型](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型) |
+| 官方 pi0.5 在 VLABench 麻將任務上的復現  | [experiments/vlabench](experiments/vlabench/README_zh_hant.md)                         |
+| 手臂、相機與燈箱                         | [硬體](#硬體)                                                                          |
+| 安裝、錄製、訓練與評估                   | [安裝](#安裝)                                                                          |
 
 ## 流程
 
@@ -49,7 +100,7 @@ docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab list_envs
 ```
 
-這個 image 含 CPU 上的 Isaac Lab（做法同 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md)，複製過來讓這個目錄能獨立建置）和這個專案的套件，`isaaclab` 才找得到任務。掛載的原始碼變更會直接生效；套件中繼資料、依賴和 image 內容變更則需要重建。vast.ai 的 job 不需要安裝：它們把 `src/` 加進 Python 路徑。在其他 Isaac Lab 環境裡，只安裝 `mahjong_lab` 套件：`uv pip install --python <isaaclab python> --no-deps -e .`。
+這個 image 含 CPU 上的 Isaac Lab（做法同 [`docker/isaaclab-newton-cpu`](https://github.com/tc-huang/isaac-lab-notes/blob/main/docker/isaaclab-newton-cpu/README_zh_hant.md)，複製過來讓這個目錄能獨立建置）和這個專案的套件，`isaaclab` 才找得到任務。掛載的原始碼變更會直接生效；套件中繼資料、依賴和 image 內容變更則需要重建。vast.ai 的 job 不需要安裝：它們把 `src/` 加進 Python 路徑。在其他 Isaac Lab 環境裡，只安裝 `mahjong_lab` 套件：`uv pip install --python <isaaclab python> --no-deps -e .`。
 
 ### 為什麼要兩個環境
 
@@ -569,7 +620,7 @@ uv run scripts/real/rollout_sim_lens.py \
 ## 目錄
 
 ```text
-mahjong/
+mahjong-lab/
 ├── src/
 │   ├── mahjong_lab/   v1 麻將任務、scripted policy 與錄製，給 Isaac Lab 用
 │   │   └── remote/    WebSocket 評估的 server、client 與傳輸格式
@@ -585,3 +636,18 @@ mahjong/
 ├── docker/            裝好本專案的 CPU Isaac Lab image
 └── tests/             pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過
 ```
+
+## 由來
+
+這個 repository 在 2026-11-01 從 [hands-on-robot-learning](https://github.com/tc-huang/hands-on-robot-learning) 拆出來，保留了完整的 history。實驗紀錄裡寫的 commit hash，以及拆分前做的資料集與模型在 Hub 卡片上的 commit，都是那個 repository 的 commit。
+
+## 運算資源
+
+日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上：寫程式、建立 3D 資產、處理資料、操作實體手臂，以及不需要 CUDA 的 policy 推論。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑，速度不快，但足以先驗證想法。訓練和高畫質渲染則用 SkyPilot 租雲端 GPU：它在價格上限內挑便宜的機器，閒置後自動刪除，不會一直計費。
+
+## 授權
+
+- 程式碼採用 [Apache License 2.0](LICENSE)。
+- 麻將牌面圖案改作自 Cangjie6 以 CC BY-SA 4.0 授權的 [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)，改作的圖案與由它衍生的檔案同樣採用 CC BY-SA 4.0，見 [ARTWORK_NOTICE.md](assets/objects/mahjong/ARTWORK_NOTICE.md)。Hugging Face Hub 上的資料集含有渲染出的牌面，也採用 CC BY-SA 4.0。
+- SO-100 與 SO-101 的模型來自 TheRobotStudio 的 SO-ARM100 與 newton-assets（Apache-2.0），由 `assets/robots/so_follower/fetch_so_arm.py` 下載，這個 repository 不重新散布。
+- 執行 Isaac Sim 需要接受 NVIDIA 的授權（`ACCEPT_EULA=Y`）。

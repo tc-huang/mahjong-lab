@@ -145,7 +145,7 @@ included). Which runs each one holds and how they went is in the records:
 5. **Conclusions rest on paired comparisons, not averages alone.** Models
    are compared on the same layouts episode by episode (sign tests, Fisher
    tests), the headline results carry Wilson 95 % intervals
-   ([top-level README](../../../README.md#results)), and where no difference
+   ([README](../../README.md#results)), and where no difference
    can be told, the record says so.
 
 ## Against published results

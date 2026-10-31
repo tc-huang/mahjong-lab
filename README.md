@@ -1,11 +1,110 @@
-# mahjong
+# mahjong-lab
 
 English | [繁體中文](README_zh_hant.md)
 
-The SO-101 mahjong project: Isaac Lab tasks, scripted demonstrations, the
-LeRobot datasets recorded from them, the policies trained on those, and the
-tests on the real arm. The [top-level README](../README.md) sums up the
-results; everything they came from is in this directory.
+[![test](https://github.com/tc-huang/mahjong-lab/actions/workflows/test.yml/badge.svg)](https://github.com/tc-huang/mahjong-lab/actions/workflows/test.yml)
+
+**An SO-100 arm, trained only on simulated demonstrations, picks the named
+one of seven similar mahjong tiles and seats it in a tray with about 3 mm to
+spare on each side.**
+
+This repository is that project: the
+tasks built in Isaac Lab, demonstrations recorded by scripted policies, ACT,
+SmolVLA and pi0.5 trained on them with LeRobot, and the best checkpoint run on
+a real SO-100. Most of the work went into finding out why a policy fails and
+testing each fix against the one before it; the
+[experiment records](experiments/mahjong/README.md) keep every run,
+the failed ones and their cost included.
+
+|                                                Reach7TwosFaces: point at the named tile                                                 |                                             Tray1RedFaces: seat the red dragon in the tray                                              |                                                      Tray7TwosFaces: seat the named tile in the tray                                                       |
+| :-------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| ![The arm points at the East Wind tile among seven tiles, through front_cam and gripper_cam](assets/media/mahjong_v1_reach07_twos.webp) | ![The arm picks up the Red Dragon and seats it in the tray, through front_cam and gripper_cam](assets/media/mahjong_v1_tray01_red.webp) | ![The arm picks the White Dragon out of seven tiles and seats it in the tray, through front_cam and gripper_cam](assets/media/mahjong_v1_tray07_twos.webp) |
+
+<sub>Scripted demonstrations, episode 0 of the datasets in the Hugging Face
+collection [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations):
+`front_cam` on the left and `gripper_cam` on the right, as the policy sees them,
+in real time. The tile artwork is CC BY-SA
+4.0 ([attribution](assets/objects/mahjong/ARTWORK_NOTICE.md)). The
+real-arm rollouts, failures included, are public as well:
+[the 13 episodes of the best tray model](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10).</sub>
+
+## Results
+
+Successes over episodes, with Wilson 95 % intervals. Simulation is closed
+loop in Isaac Lab (PhysX, RTX rendering) on layouts training never saw.
+
+| Task                                                    | Policy | Simulation                 | Real SO-100              |
+| ------------------------------------------------------- | ------ | -------------------------- | ------------------------ |
+| Reach7TwosFaces: point at the named one of 7 tiles      | pi0.5  | 60/84 (71 %, 61 to 80 %)   |                          |
+| Tray1RedFaces: seat a lone red dragon in the tray       | ACT    | 31/50 (62 %, 48 to 74 %)   |                          |
+| Tray7TwosFaces: pick the named one of 7, seat it        | pi0.5  | 57/84 (68 %, 57 to 77 %)   | 10/13 (77 %, 50 to 92 %) |
+| Rack1RedFaces: put a standing red dragon in the rack    | ACT    | 84/84 (100 %, 96 to 100 %) |                          |
+| StandRack1RedFaces: stand a lying tile up, then rack it | ACT    | 22/48 (46 %, 33 to 60 %)   |                          |
+| StandRack7TwosFaces: the same, the named one of 7       | pi0.5  | 0/19, open                 |                          |
+
+What these numbers do not yet show:
+
+- Each comes from one training run; a second evaluation of the same model on
+  the same layouts can differ by 3 or 4 episodes.
+- The real-arm 10/13 is one target, the Two Dots, among seven tiles placed by
+  hand in a different layout each episode, with each episode started from the
+  simulator's start pose (`--sim-start`).
+
+## What I found
+
+1. **A start pose a few degrees off makes pi0.5 ignore the instruction.**
+   pi0.5 writes the joint state into its prompt in 256 bins, and every
+   simulated episode started from the same pose. On the real arm, 0.3 to 4.2°
+   off, all 7 instructions predicted the same endpoint; swapping in the exact
+   simulated state brought the instruction back, on the same real images.
+   Recording with a 5° start offset and hover pushes took the shared faces
+   under a 5° offset from 19/90 to 69/90.
+   ([first real test](experiments/mahjong/v1_pi05_real_first_test_zh_hant.md),
+   [twos data](experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md))
+2. **Pauses in the demonstrations make the policy hover.** Every scripted move
+   starts and ends at rest, so the 50-step chunks plan the descent after
+   step 10, and replanning every 10 steps postpones it again each time.
+   Closed-loop traces show that whether to descend depends almost only on the
+   joint state, unchanged with the cameras blacked out; demonstrations that
+   keep moving gave the first successes,
+   22/84.
+   ([hover push data](experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md),
+   [DAgger model on the real arm](experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md))
+3. **Reading the tile is the bottleneck, down to the strokes.** A tile is
+   about 18 pixels wide in pi0.5's 224 × 224 input, and the characters'
+   numerals are right about as often as chance among three. Showing
+   `front_cam` as two 224 crops, with 15K more training steps, cut wrong-tile
+   grasps from 30 episodes to 5.
+   ([what was learned](experiments/mahjong/README.md#what-was-learned))
+4. **Bugs in the tools look like a bad policy.** LeRobot 0.6.1 averages
+   per-episode quantiles, which clipped 20 to 30 % of the states at the
+   edges; RTX showed the previous episode in the first frame; streaming video
+   encoding dropped frames on a busy CPU. Each record shows how it was traced.
+   ([quantile statistics](experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md))
+
+The detailed records are in Traditional Chinese, each starting with its
+conclusions; [the experiments page](experiments/mahjong/README.md)
+summarizes them in English.
+
+## Upstream contributions
+
+From this project, merged into LeRobot:
+
+- [huggingface/lerobot#5023](https://github.com/huggingface/lerobot/pull/5023):
+  an opt-in fused Adam/AdamW flag; pi0.5 full fine-tuning takes 15.6 % less
+  time per step.
+- [huggingface/lerobot#5022](https://github.com/huggingface/lerobot/pull/5022):
+  `VLABenchEnv` sent the task name, such as `select_fruit`, to the policy in
+  place of VLABench's instruction.
+
+| To read                                                                         | Where                                                                                    |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| the tasks, their scenes, scripted policies and recording                        | [src/mahjong_lab](src/mahjong_lab/README.md)                                             |
+| every experiment, its result and cost, and why the tile faces are the hard part | [experiments/mahjong](experiments/mahjong/README.md)                                     |
+| the datasets and models on the Hub, by task                                     | [datasets and models by task](experiments/mahjong/README.md#datasets-and-models-by-task) |
+| the official pi0.5 on VLABench's mahjong tasks                                  | [experiments/vlabench](experiments/vlabench/README.md)                                   |
+| the arms, cameras and light box                                                 | [hardware](#hardware)                                                                    |
+| installing, recording, training and evaluating                                  | [Installation](#installation)                                                            |
 
 ## Workflow
 
@@ -57,7 +156,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab list_envs
 ```
 
 The image carries Isaac Lab on CPU (the setup of
-[`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md), copied
+[`docker/isaaclab-newton-cpu`](https://github.com/tc-huang/isaac-lab-notes/blob/main/docker/isaaclab-newton-cpu/README.md), copied
 here so this directory builds on its own) and this project's package, so
 `isaaclab` finds the tasks. Source changes appear through the mounted checkout;
 package metadata, dependencies, and image changes need a rebuild.
@@ -327,7 +426,7 @@ whose table says which tasks have which.
 On a Mac, ovphysx simulates on the CPU and [mirabilis](https://github.com/tc-huang/mirabilis)
 renders the cameras with Metal's ray tracing; the datasets of the Hub
 collection were recorded so, about 900 tray episodes an hour on an M5 Max.
-From `mahjong/`, with the Python of an Isaac Lab that has the macOS
+From the repository root, with the Python of an Isaac Lab that has the macOS
 `ovphysx` runtime, and mirabilis' `mirabilis` and `isaaclab_mirabilis`
 packages on `PYTHONPATH`:
 
@@ -679,7 +778,7 @@ so far, and what went wrong, are in
 ## Layout
 
 ```text
-mahjong/
+mahjong-lab/
 ├── src/
 │   ├── mahjong_lab/   the v1 mahjong tasks, scripted policies and recording, for Isaac Lab
 │   │   └── remote/    the WebSocket server, client and wire format of evaluation
@@ -695,3 +794,34 @@ mahjong/
 ├── docker/            the CPU Isaac Lab image with this project installed
 └── tests/             pytest; the tests that need Isaac Lab skip themselves outside it
 ```
+
+## Where this came from
+
+This repository was split out of
+[hands-on-robot-learning](https://github.com/tc-huang/hands-on-robot-learning) on 2026-11-01, history included.
+The commit hashes written in the experiment records, and in the Hub cards of
+the datasets and models made before the split, are commits of that repository.
+
+## Compute
+
+Day-to-day work runs on a MacBook Pro (M5 Max, 128 GB of memory): code, 3D
+assets, data, the real arm, and inference for policies that do not need CUDA.
+With no NVIDIA GPU, simulation there runs on the CPU, slowly but enough to
+try an idea. Training and high-quality rendering run on cloud GPUs rented
+through SkyPilot, which picks a cheap machine within a price cap and deletes
+it once idle, so nothing keeps billing.
+
+## License
+
+- The code is under the [Apache License 2.0](LICENSE).
+- The mahjong tile artwork is adapted from Cangjie6's
+  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
+  under CC BY-SA 4.0, and the adapted artwork and files derived from it stay
+  under CC BY-SA 4.0; see [ARTWORK_NOTICE.md](assets/objects/mahjong/ARTWORK_NOTICE.md).
+  The datasets on the Hugging Face Hub, which render it, are CC BY-SA 4.0
+  too.
+- The SO-100 and SO-101 models come from TheRobotStudio's SO-ARM100 and
+  newton-assets (Apache-2.0); they are downloaded by
+  `assets/robots/so_follower/fetch_so_arm.py` and not redistributed
+  here.
+- Running Isaac Sim means accepting NVIDIA's license (`ACCEPT_EULA=Y`).
