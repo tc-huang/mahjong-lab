@@ -725,16 +725,20 @@ so far, and what went wrong, are in
 
 ## Layout
 
-| Directory                                             | What                                                                                             |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/mahjong_lab/`                                    | the v1 mahjong tasks, scripted policies and recording, for Isaac Lab                             |
-| `archive/v0/`                                         | v0, the first light box environment on Newton and Isaac Lab, archived and no longer run          |
-| `src/mahjong_lab/remote/`, `src/data/`, `src/models/` | the LeRobot side: evaluation over WebSocket, dataset conversion, what the VLA policies are given |
-| `src/analysis/`                                       | offline probes of trained policies, and evaluation summaries                                     |
-| `src/vlabench/`                                       | evaluating LeRobot checkpoints on VLABench                                                       |
-| `experiments/`                                        | experiment records: setup, results, cost and what went wrong; drafts not yet run in `todo/`      |
-| `assets/`                                             | the arm, tiles, trays, rack and scenes as USD and STL                                            |
-| `scripts/`                                            | asset builds, real-arm calibration and rollout, training wrappers                                |
-| `cloud/`                                              | cloud GPUs for training, recording and evaluation, on vast.ai                                    |
-| `docker/`                                             | the CPU Isaac Lab image with this project installed, for tests and plumbing checks               |
-| `tests/`                                              | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
+```text
+mahjong/
+├── src/
+│   ├── mahjong_lab/   the v1 mahjong tasks, scripted policies and recording, for Isaac Lab
+│   │   └── remote/    the WebSocket server, client and wire format of evaluation
+│   ├── data/          dataset conversion
+│   ├── models/        what the VLA policies are given
+│   ├── analysis/      offline probes of trained policies, and evaluation summaries
+│   └── vlabench/      evaluating LeRobot checkpoints on VLABench
+├── archive/v0/        v0, the first light box environment, archived and no longer run
+├── experiments/       experiment records; drafts not yet run in todo/
+├── assets/            the arm, tiles, trays, rack and scenes as USD and STL
+├── scripts/           asset builds, real-arm calibration and rollout, training wrappers
+├── cloud/             cloud GPUs for training, recording and evaluation, on vast.ai
+├── docker/            the CPU Isaac Lab image with this project installed
+└── tests/             pytest; the tests that need Isaac Lab skip themselves outside it
+```
