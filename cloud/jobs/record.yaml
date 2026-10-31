@@ -1,8 +1,10 @@
 # Record a dataset with mahjong_lab.scripts.record and RECORD_ARGS on PHYSICS
 # (record.py), once the accept job passed the same RECORD_ARGS' policy on
 # PHYSICS with this code; check it and, with HUB_DATASET, push it there,
-# resuming from HUB_DATASET's copy on a new host. PUSH_EVERY checks and
-# pushes that many episodes at a time. SKIP_ACCEPTANCE=1 records without an
+# resuming from HUB_DATASET's copy on a new host. It checks and pushes about
+# 1/PUSHES of the episodes at a time (4; 8 for hours-long Stand and
+# StandRack recordings), or PUSH_EVERY's many, in whole rounds of the
+# workers' chunks. SKIP_ACCEPTANCE=1 records without an
 # acceptance. A crashed recording is rerun and resumes, until CRASH_RETRIES
 # (3) crashes in a row add no episode. Exit codes: record.py's docstring.
 #   uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
@@ -43,6 +45,7 @@ envs:
   RECORD_ARGS: ""
   PHYSICS: isaacsim_physx
   HUB_DATASET: ""
+  PUSHES: ""
   PUSH_EVERY: ""
   SKIP_ACCEPTANCE: ""
   CRASH_RETRIES: ""

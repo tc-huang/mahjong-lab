@@ -12,7 +12,9 @@ exits 3 before recording anything, unless SKIP_ACCEPTANCE=1. DEVICE
 A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
 record.py resumes from a dataset's count, if its meta/recording.json says
 it was recorded alike and from earlier seeds (mahjong_lab.recording_meta).
-PUSH_EVERY records that many episodes at a time, each stretch checked
+It records about 1/PUSHES of the episodes at a time (4 by default), or
+PUSH_EVERY's many, either in whole rounds of the workers' chunks
+(push_step), each stretch checked
 (src/data/hover_dwell.py's holds, src/data/check_dataset.py's count and
 videos) and pushed before the next, its card written from
 meta/recording.json (src/data/recording_card.py); a recording that fails
@@ -87,6 +89,25 @@ def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
     if args.root is None:
         raise SystemExit("RECORD_ARGS needs --root, the datasets' directory")
     return ROOT / args.root / dataset_name(args), args.episodes
+
+
+PUSHES = 4
+"""How many stretches a recording is pushed in by default, the PUSHES env
+saying otherwise and PUSH_EVERY over both: a host lost loses at most about
+a quarter, for a few more checks and env builds. Hours-long recordings, as
+Stand and StandRack's, do better with more, e.g. 8."""
+
+
+def push_step(push_every: float, argv: list[str], physics: str) -> int:
+    """push_every rounded to the nearest whole number of rounds, a round
+    being one chunk in each worker, at least one: a stretch ending midway
+    through a round leaves the other workers idle while one records a short
+    chunk."""
+    from mahjong_lab.scripts.record_args import parse_args
+
+    args = parse_args([*argv, "--physics", physics])
+    rounds = args.workers * args.chunk
+    return max(1, round(push_every / rounds)) * rounds
 
 
 def recorded(root: Path) -> int:
@@ -225,7 +246,15 @@ def main() -> None:
         fetch_pushed(root, hub_dataset)
         return True
 
-    step = int(os.environ.get("PUSH_EVERY") or episodes)
+    asked = int(os.environ.get("PUSH_EVERY") or 0)
+    pushes = int(os.environ.get("PUSHES") or PUSHES)
+    step = push_step(asked or episodes / pushes, argv, physics)
+    if asked and step != asked:
+        say(
+            f"PUSH_EVERY {asked} rounded to {step}, whole rounds of the workers' chunks"
+        )
+    elif not asked:
+        say(f"pushing every {step} episodes, about 1/{pushes} of {episodes}")
     retries = int(os.environ.get("CRASH_RETRIES") or 3)
     target = recorded(root)
     while target < episodes:

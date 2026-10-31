@@ -276,6 +276,18 @@ def test_a_crash_that_adds_episodes_starts_the_count_again(tmp_path):
     assert resuming(tmp_path, codes, gains, retries=2) == (0, 5)
 
 
+def test_a_push_comes_after_whole_rounds_of_the_workers_chunks():
+    argv = TRAY.replace("--chunk 25", "--chunk 16 --workers 3").split()
+    assert record.push_step(250, argv, "ovphysx") == 240
+    assert record.push_step(270, argv, "ovphysx") == 288
+    assert record.push_step(10, argv, "ovphysx") == 48
+    # Without PUSH_EVERY: about a quarter of the recording.
+    assert record.push_step(1000 / record.PUSHES, argv, "ovphysx") == 240
+    assert record.push_step(500 / record.PUSHES, argv, "ovphysx") == 144
+    # PUSHES=8, as for an hours-long StandRack recording.
+    assert record.push_step(1000 / 8, argv, "ovphysx") == 144
+
+
 def test_a_stretch_records_to_its_episodes():
     argv = ["--task", "tray", "--episodes", "1000", "--root", "dataset/x"]
     assert record.with_episodes(argv, 25)[3] == "25"
