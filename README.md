@@ -325,16 +325,16 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 
 The parts only a local run has:
 
-| Part                                  | Meaning                                                                             | Can be                                                                           |
-| ------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `PYTHONPATH=src:<mirabilis packages>` | lets Python find `mahjong_lab` and mirabilis' two packages                          | as written                                                                       |
-| `<isaaclab python>`                   | the Python of an Isaac Lab that has the macOS `ovphysx` runtime                     | your path                                                                        |
-| `--physics ovphysx`                   | the physics engine (required, no default)                                           | `newton_mjwarp`, `isaacsim_physx`, `ovphysx`; no tray episode succeeds on Newton |
-| `--device cpu`                        | where it runs                                                                       | `cpu` (default)                                                                  |
-| `--renderer mirabilis`                | what renders the cameras                                                            | `engine` (default, the engine's own), `mirabilis`                                |
-| `--mirabilis-quality mac`             | mirabilis' quality                                                                  | `newton` (default), `high`, `mac`                                                |
-| `--vcodec h264_videotoolbox`          | the videos' encoder                                                                 | LeRobot's default, `libsvtav1`, if not given                                     |
-| `--workers 2`                         | processes recording chunks at once, each with `--envs` environments; needs `--root` | 1 by default                                                                     |
+| Part                                  | Meaning                                                                             | Can be                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `PYTHONPATH=src:<mirabilis packages>` | lets Python find `mahjong_lab` and mirabilis' two packages                          | as written                                        |
+| `<isaaclab python>`                   | the Python of an Isaac Lab that has the macOS `ovphysx` runtime                     | your path                                         |
+| `--physics ovphysx`                   | the physics engine (required, no default)                                           | `newton_mjwarp`, `isaacsim_physx`, `ovphysx`      |
+| `--device cpu`                        | where it runs                                                                       | `cpu` (default)                                   |
+| `--renderer mirabilis`                | what renders the cameras                                                            | `engine` (default, the engine's own), `mirabilis` |
+| `--mirabilis-quality mac`             | mirabilis' quality                                                                  | `newton` (default), `high`, `mac`                 |
+| `--vcodec h264_videotoolbox`          | the videos' encoder                                                                 | LeRobot's default, `libsvtav1`, if not given      |
+| `--workers 2`                         | processes recording chunks at once, each with `--envs` environments; needs `--root` | 1 by default                                      |
 
 `src/data/push_to_hub.py` puts the dataset on the Hugging Face Hub.
 
