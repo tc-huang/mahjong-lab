@@ -9,31 +9,37 @@ results; everything they came from is in this directory.
 
 ## Installation
 
-The project needs two Python environments, as the pinned LeRobot main commit and Isaac Lab
-want different numpy (see
+The project uses two Python environments, because the pinned LeRobot and
+Isaac Lab require different `numpy` versions (see
 [Why two environments](#why-two-environments)):
 
-| Environment                 | For                                                                 | Where                                                                                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| this directory's uv project | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                                                                                                                                            |
-| Isaac Lab                   | the tasks, recording, the evaluation server                         | a vast.ai GPU with Isaac Sim, [`cloud/vast`](cloud/vast/README.md); locally, for the tests, the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md) |
+| Environment                 | For                                                                 | Setup                                                          |
+| --------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| uv project (this directory) | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                      |
+| Isaac Lab, local CPU        | tests and plumbing checks on Newton MuJoCo-Warp                     | the Docker images below                                        |
+| Isaac Lab, vast.ai GPU      | recording, acceptance and evaluation on PhysX                       | the one-time setup in [cloud/vast](cloud/vast/README.md#setup) |
+
+From this directory:
 
 ```sh
 uv sync
-uv run pytest
 uv run assets/robots/so_follower/fetch_so_arm.py        # the arm's upstream files, not committed
 uv run assets/robots/so_follower/build_so_follower.py   # the arm's generated files the scene needs
-docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
+uv run pytest
 ```
 
-In Isaac Lab's environment, install only this project's `mahjong_lab` package, as
-in [src/mahjong_lab](src/mahjong_lab/README.md#running-a-task):
-`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`.
-`isaaclab list_envs` lists only the mahjong tasks when it runs from this
-directory, since it reads the nearest `pyproject.toml`; from the git
-repository's root it lists every task Isaac Lab has, and `--keyword Mahjong` narrows them.
-vast.ai needs the one-time setup in
-[cloud/vast](cloud/vast/README.md#setup).
+The local Isaac Lab environment is a CPU image with this project installed:
+
+```sh
+docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
+docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab list_envs
+```
+
+The image is based on [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md).
+The vast.ai jobs need no installation: they put `src/` on the Python path.
+In any other Isaac Lab environment, install only the `mahjong_lab` package:
+`uv pip install --python <isaaclab python> --no-deps -e .`.
 
 ### Why two environments
 
@@ -72,9 +78,15 @@ the instruction names which one:
 | Rack      | puts a tile that already stands at the stand point in the rack | `Put the {name} tile in the rack.`                  |
 | StandRack | stands the named tile up, then puts it in the rack             | `Put the {name} tile in the rack.`                  |
 
-| Reach, 7 tiles                                                                                                                      | Tray, 1 tile                                                                                                                   | Tray, 7 tiles                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320"> | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks up the named tile of seven and seats it in the tray" width="320"> |
+| Task      | 1 tile (Red Dragon)                                                                                      | 7 tiles (twos)                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Reach     |                                                                                                          | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach, 7 tiles: East Wind" width="400">  |
+| Tray      | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray, 1 tile: Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray, 7 tiles: White Dragon" width="400"> |
+| Stand     | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand, 1 tile: Red Dragon" width="400">         | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand, 7 tiles: East Wind" width="400">  |
+| Rack      | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack, 1 tile: Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="400">    |
+| StandRack | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="400"> |                                                                                                    |
+
+Episode 0 of each dataset in the collection: `front_cam` on the left, `gripper_cam` on the right, as the policy sees them, in real time.
 
 The scripted demonstrations of all ten are in the Hub collection
 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations);
@@ -83,18 +95,54 @@ the models trained on them are in
 Each task's definition, success and failure are in
 [tasks](src/mahjong_lab/tasks/README.md).
 
-| Task      | Task ID                                | Tiles | Demonstrations                                                                                                                  |
-| --------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                        |
-| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)          |
-| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
-| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)  |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac) |
+| Task      | Task ID                                | Tiles | Demonstrations                                                                                                                 |
+| --------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                       |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         |
+| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
+| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      |
+| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     |                                                                                                                                |
+
+## Camera calibration
+
+The frames are rendered through lenses calibrated on the real cameras, so a
+policy sees the field of view the real cameras give. Each camera is
+calibrated once at 640 × 480 with a chessboard; the results are committed in
+[`experiments/mahjong/results/camera_calib`](experiments/mahjong/results/camera_calib).
+
+| Camera        | Real camera           | Calibrated                      | Simulated lens                        |
+| ------------- | --------------------- | ------------------------------- | ------------------------------------- |
+| `front_cam`   | Logitech C920         | vertical field of view 42.36°   | `assets/scenes/mahjong/layout.json`   |
+| `gripper_cam` | Vinmooog 1080p webcam | horizontal field of view 41.25° | 3.6 mm focal length, 2.71 mm aperture |
+
+The simulated lenses are pinhole: the real lenses' distortion and
+off-centre principal point are not modelled. The real-robot rollout removes
+them instead, by remapping each real frame through the simulated lens with
+the same intrinsics ([Real-robot rollout](#real-robot-rollout)).
+
+```sh
+uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
+  --camera 0 --square-mm 20.0
+```
+
+Save 20 to 30 views of the board; `q` calibrates and writes `intrinsics.json`
+next to them. The procedure is in [scripts/real](scripts/real/README.md).
+Calibrating is only needed for another camera or lens: the simulation reads
+the committed values.
+
+Files:
+
+| File                                                    | Role                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------- |
+| `scripts/real/calibrate_camera.py`                      | a webcam's intrinsics from chessboard views                     |
+| `scripts/real/compare_camera.py`, `locate_front_cam.py` | the live frame over the simulated one; where `front_cam` stands |
+| `assets/scenes/mahjong/layout.json`                     | the simulated lenses and the cameras' placement                 |
+| `experiments/mahjong/results/camera_calib/`             | the calibrated intrinsics of both cameras                       |
 
 ## Physics acceptance
 
