@@ -195,7 +195,7 @@ plumbing, not the data; the tray task judges only the lifts on Newton, why is in
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
-  --start-offset-deg 5 --detour --vary --physics newton_mjwarp --device cpu
+  --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
 What each part of the command is, and what it can be swapped for:
@@ -209,7 +209,6 @@ What each part of the command is, and what it can be swapped for:
 | `--detour`             | at times approach the hovers off them, then back through | leave out to approach directly                                                                                              |
 | `--vary`               | draw each pick's grasp, hover and speed                  | leave out for the fixed values                                                                                              |
 | `--physics`            | the physics engine                                       | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`                                               |
-| `--device`             | where it runs                                            | `cpu` (default)                                                                                                             |
 
 The options differ by task, and a flag a script lacks fails if passed: Reach has no `--detour` or `--vary`, only Reach and the tray have `--perturb`, and only the rack has `--start-still`.
 
@@ -309,7 +308,7 @@ packages on `PYTHONPATH`:
 
 ```sh
 PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.record \
-  --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
+  --physics ovphysx --renderer mirabilis --mirabilis-quality mac \
   --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
   --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
   --episodes 1000 --root dataset
@@ -322,7 +321,6 @@ The parts only a local run has:
 | `PYTHONPATH=src:<mirabilis packages>` | lets Python find `mahjong_lab` and mirabilis' two packages                          | as written                                        |
 | `<isaaclab python>`                   | the Python of an Isaac Lab that has the macOS `ovphysx` runtime                     | your path                                         |
 | `--physics ovphysx`                   | the physics engine (required, no default)                                           | `newton_mjwarp`, `isaacsim_physx`, `ovphysx`      |
-| `--device cpu`                        | where it runs                                                                       | `cpu` (default)                                   |
 | `--renderer mirabilis`                | what renders the cameras                                                            | `engine` (default, the engine's own), `mirabilis` |
 | `--mirabilis-quality mac`             | mirabilis' quality                                                                  | `newton` (default), `high`, `mac`                 |
 | `--vcodec h264_videotoolbox`          | the videos' encoder                                                                 | LeRobot's default, `libsvtav1`, if not given      |

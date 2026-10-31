@@ -142,7 +142,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
-  --start-offset-deg 5 --detour --vary --physics newton_mjwarp --device cpu
+  --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
 指令的各部分，以及可以換成什麼：
@@ -156,7 +156,6 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 | `--detour`             | 有時偏離懸停點接近，再穿過它         | 不加就是直接接近                                                                                                 |
 | `--vary`               | 每次夾取抽樣夾法、懸停和速度         | 不加就是固定值                                                                                                   |
 | `--physics`            | 物理引擎                             | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx`                                           |
-| `--device`             | 跑在哪個裝置                         | `cpu`（預設）                                                                                                    |
 
 選項依任務而異，腳本沒有的選項加了會報錯：`--detour`、`--vary` Reach 沒有，`--perturb` 只有 Reach 和托盤有，`--start-still` 只有牌架有。
 
@@ -236,7 +235,7 @@ scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製�
 
 ```sh
 PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.record \
-  --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
+  --physics ovphysx --renderer mirabilis --mirabilis-quality mac \
   --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
   --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
   --episodes 1000 --root dataset
@@ -249,7 +248,6 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 | `PYTHONPATH=src:<mirabilis packages>` | 讓 Python 找到 `mahjong_lab` 和 mirabilis 的兩個套件    | 固定這樣                                     |
 | `<isaaclab python>`                   | 裝了 macOS 版 `ovphysx` 的 Isaac Lab 的 Python          | 你的路徑                                     |
 | `--physics ovphysx`                   | 物理引擎（必填，沒有預設）                              | `newton_mjwarp`、`isaacsim_physx`、`ovphysx` |
-| `--device cpu`                        | 跑在哪個裝置                                            | `cpu`（預設）                                |
 | `--renderer mirabilis`                | 相機的渲染器                                            | `engine`（預設，用引擎自己的）、`mirabilis`  |
 | `--mirabilis-quality mac`             | mirabilis 的畫質                                        | `newton`（預設）、`high`、`mac`              |
 | `--vcodec h264_videotoolbox`          | 影片的編碼器                                            | 不給就用 LeRobot 預設的 `libsvtav1`          |
