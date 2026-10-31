@@ -151,19 +151,33 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
 
 ## 資料蒐集
 
-示範資料由任務的 scripted policy 在 GPU 上用 PhysX 錄製，目前所有的資料集都是這樣錄的。Isaac Lab 的 recorder 分批寫出 HDF5；加上 `--root` 時，uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。
+scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
+
+### 本機
+
+在 Mac 上，ovphysx 用 CPU 模擬，[mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機；Hub 集合裡的資料集就是這樣錄的，在 M5 Max 上托盤任務每小時約 900 個回合。在 `mahjong/` 下，用 mirabilis 的環境：
 
 ```sh
-# Reach：twos 牌面的 7 張牌，加上起始姿勢偏移與懸停擾動
-python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset \
-  --physics isaacsim_physx --device cuda:0
-# 托盤任務，Tray7TwosFaces
-python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
+PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.record \
+  --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
+  --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
+  --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
+  --episodes 1000 --root dataset
 ```
 
-各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），由 `cloud/vast/vast.py` 啟動，community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
+`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
+
+### 在 vast.ai 上
+
+record job 只錄 accept job 以相同的 `RECORD_ARGS`、引擎和程式驗收通過的 policy（見[物理驗收](#物理驗收)），錄的同時檢查資料集並推到 Hub，當機後會接著錄：
+
+```sh
+uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
+  --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
+    --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
+  --env HUB_DATASET=tc-huang-mahjong --yes
+```
 
 <details>
 <summary>相關檔案</summary>
@@ -186,21 +200,26 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 
 ## 模型訓練
 
-policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以在 Hub 上。ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。
+policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+### 本機
+
+用本機的資料集，在 CPU 或 Mac 的 MPS 上訓練。PI0 和 PI0.5 需要已同意 `google/paligemma-3b-pt-224` 授權的帳號的 `HF_TOKEN`。
 
 ```sh
-# 本機
-DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
-
-# 在 96 GB 的 vast.ai GPU 上訓練 pi0.5，每個 checkpoint 推到 Hub
-uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_pi05.yaml \
-  --env DATASET=mahjong_v1_reach07_twos_dart \
-  --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
-  --env AMP=bf16 \
-  --env HUB_REPO=tc-huang/<model repo> --yes
+DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
 ```
 
-雲端 task 用 [`cloud/vast/vast.py`](cloud/vast/README_zh_hant.md) 在 vast.ai 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+### 在 vast.ai 上
+
+訓練 job 從 Hub 下載資料集，每個 checkpoint 推到模型 repo 的 `step-<n>` 分支；`finish` 會等最後一個 checkpoint、檢查上傳並銷毀主機。`train_act.yaml` 用同樣方式訓練 ACT。
+
+```sh
+uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+  --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
+  --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
+uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
+```
 
 <details>
 <summary>相關檔案</summary>
@@ -217,26 +236,11 @@ uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_p
 
 ## 在模擬中評估
 
-`mahjong_lab.scripts.serve` 在 Isaac Lab 的環境裡執行任務，uv 環境的 `lerobot-eval` 透過 WebSocket 連過來評估；`serve` 會自己啟動 `lerobot-eval`，並把每個回合的結果寫進 `outputs/eval/<task>_<時間>/episodes.jsonl`，或 `--eval-output-dir` 指定的位置。
+`mahjong_lab.scripts.serve` 在 Isaac Lab 的環境裡執行任務，uv 環境的 `lerobot-eval` 透過 WebSocket 連過來評估；它把每個回合的結果寫進 `outputs/eval/<task>_<時間>/episodes.jsonl`，或 `--eval-output-dir`。評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。任務照 LeRobot 的模擬器慣例提供（[`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)），plugin 會拒絕描述其他慣例的 server。其他選項見 [`serve.py`](src/mahjong_lab/scripts/serve.py) 的 docstring。
 
-```sh
-# Reach，在 GPU pod 上：7 張牌、42 個環境、126 回合
-python -m mahjong_lab.scripts.serve --num-tiles 7 --num-envs 42 \
-  --lerobot-eval <pretrained_model> --n-episodes 126 \
-  --physics isaacsim_physx --device cuda:0
-# 只有一張紅中的托盤任務
-python -m mahjong_lab.scripts.serve --task tray --faces red --num-envs 25 \
-  --lerobot-eval <pretrained_model> --n-episodes 100 \
-  --physics isaacsim_physx --device cuda:0
+### 本機
 
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
-```
-
-評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。其他選項見 [`serve.py`](src/mahjong_lab/scripts/serve.py) 的 docstring。模型也可以用 eval job（`cloud/jobs/eval.yaml`）評估，在 vast.ai 的 community 主機上則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）。
-
-任務照 LeRobot 的慣例提供，和 LeRobot 的 simulator server（[huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888)）提供模擬器的方式相同：觀測和控制的關節都用 SO-101 資料集的單位，已結束的回合凍結到整個 batch reset 為止（[`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)）。rollout 開始前，plugin 會拒絕宣告其他慣例的 server，例如這個慣例之前、用弧度的舊版 server。
-
-在這台電腦上，可以用 CPU 映像檔（[src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)）提供任務，給 uv 環境裡的 policy 評估：不加 `--lerobot-eval` 時，`serve.py` 會等待 host 上啟動的 `lerobot-eval` 連進來。MuJoCo-Warp 和 Newton 的 renderer 跟目前所有資料集錄製時用的 PhysX、RTX 不同，所以這只能檢查 policy 的整條管線，不能看成功率；兩個環境每步約 0.8 秒。加上 `--viz viser` 可以即時看（[即時看評估](#即時看評估)）。
+[CPU 映像檔](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)在 Newton MuJoCo-Warp 上提供任務，給 uv 環境裡的 policy 評估；不加 `--lerobot-eval` 時，`serve.py` 會等待 host 上啟動的 `lerobot-eval`。Newton 的物理和 renderer 與資料集錄製時不同，所以這只檢查 policy 的流程，不代表成功率；兩個環境每步約 0.8 秒。`--viz viser` 可以即時看評估（見[即時看評估](#即時看評估)）。
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
@@ -250,7 +254,7 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
 
-在 Mac 上，可以加 `--renderer mirabilis` 改用 [mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機。它預設的 `newton` 畫質和 Newton 的 renderer 逐像素相同，兩個環境每步從約 0.8 秒降到約 0.08 秒，因為原本九成的時間花在渲染。物理仍是 MuJoCo-Warp，所以一樣只能檢查整條管線。server 直接在 mirabilis 的環境裡執行，這個環境有 Isaac Lab，但沒有 `websockets`（在那裡執行 `uv sync` 會再把它移除）；`lerobot-eval` 的連法同上。
+在 Mac 上，`--renderer mirabilis` 改用 [mirabilis](https://github.com/tc-huang/mirabilis) 取代 Newton 的 renderer 渲染相機，每步約 0.08 秒。server 在 mirabilis 的環境裡直接執行，那個環境有 Isaac Lab 但沒有 `websockets`；`lerobot-eval` 的連法同上。
 
 ```sh
 uv pip install --python <mirabilis>/.venv/bin/python websockets==17.1
@@ -259,9 +263,9 @@ PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve --task 
   --renderer mirabilis --eval-output-dir outputs/eval/<run>
 ```
 
-`--mirabilis-quality high` 和 `mac` 是實驗用的。兩者都會加上軟陰影、dome light 和 USD 材質，兩個環境每步的渲染比 `newton` 分別多約 15 和 8 毫秒；畫面因此離訓練用的 RTX 影像多近，還沒量過。`mac` 會跨 frame 降噪與放大，所以每個 frame 都受前面的 frame 影響，reset 後的前幾個 frame 也比較雜。
+`--mirabilis-quality high` 和 `mac` 會加上軟陰影和 dome light，每步多花幾毫秒，是實驗用的；`mac` 會跨幀去雜訊，所以重設後最初幾幀比較雜。
 
-### 即時看評估
+#### 即時看評估
 
 ![評估時的 Viser：手臂停在用橘色外框標出的目標牌上方，側邊欄有 task、預設視角和 policy 的兩支相機畫面](assets/media/mahjong_viser_eval.webp)
 
@@ -308,6 +312,17 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 再把 `outputs/recordings/still.png` 縮成 1200 px 寬的 WebP。
 
 </details>
+
+### 在 vast.ai 上
+
+eval job 在主機上提供任務並對它執行 `lerobot-eval`，可依序評估多個模型或多組 `n_action_steps`，並把結果複製回 `outputs/eval/<name>`。在 community 主機上跑：
+
+```sh
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
+  PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
+  SERVE_ARGS="--settle-steps 10"
+uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+```
 
 <details>
 <summary>相關檔案</summary>

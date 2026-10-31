@@ -199,30 +199,42 @@ dataset's `acceptance/`, where the record job on another host finds it.
 
 ## Data collection
 
-The tasks' scripted policies record the demonstrations, on PhysX with a
-GPU, as every dataset so far was. Isaac Lab's recorder writes HDF5 in
-chunks, and with `--root` the uv environment converts each to a LeRobot
-dataset while the next one records.
+The scripted policies record the demonstrations as HDF5 chunks; the uv
+environment converts each chunk to a LeRobot dataset while the next one
+records. The options, the public datasets and what recording costs are in
+[Recording](src/mahjong_lab/docs/recording.md).
+
+### Locally
+
+On a Mac, ovphysx simulates on the CPU and [mirabilis](https://github.com/tc-huang/mirabilis)
+renders the cameras with Metal's ray tracing; the datasets of the Hub
+collection were recorded so, about 900 tray episodes an hour on an M5 Max.
+From `mahjong/`, in mirabilis' environment:
 
 ```sh
-# Reach, 7 tiles of the twos faces, with the start offset and hover perturbations
-python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
-  --start-offset-deg 5 --perturb --envs 20 --root dataset \
-  --physics isaacsim_physx --device cuda:0
-# The tray task, Tray7TwosFaces
-python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-deg 5 \
-  --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
+PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.record \
+  --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
+  --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
+  --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
+  --episodes 1000 --root dataset
 ```
 
-The options, the public datasets and what recording costs are in
-[Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record
-with the accept job, then the record job ([jobs](cloud/jobs/README.md)),
-which `cloud/vast/vast.py` launches, on a community host through
-`cloud/vast/community.sh` ([vast](cloud/vast/README.md#running-a-job-on-a-community-host)).
-`src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub. On a Mac,
-`--renderer mirabilis` renders the cameras with mirabilis, as for
-[evaluation](#evaluation-in-simulation); MuJoCo-Warp's tray place fails, so
-only the reach task records there.
+`src/data/push_to_hub.py` puts the dataset on the Hugging Face Hub.
+
+### On vast.ai
+
+The record job records a policy that the accept job passed with the same
+`RECORD_ARGS`, engine and code (see [Physics acceptance](#physics-acceptance)),
+checks the dataset and pushes it to the Hub as it goes, and resumes after a
+crash:
+
+```sh
+uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
+  --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
+    --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
+  --env HUB_DATASET=tc-huang-mahjong --yes
+```
 
 <details>
 <summary>Files</summary>
@@ -245,25 +257,31 @@ only the reach task records there.
 
 ## Training
 
-Policies train with LeRobot in the uv environment, on a local dataset or one
-from the Hub. ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT go through
-`scripts/train_lerobot.sh`.
+Policies train with LeRobot in the uv environment: ACT, PI0, PI0.5, SmolVLA
+and Multi-Task DiT go through `scripts/train_lerobot.sh`. Each run's
+settings, cost and results are in [experiments/mahjong](experiments/mahjong/README.md).
+
+### Locally
+
+On a local dataset, on CPU or a Mac's MPS. PI0 and PI0.5 need an
+`HF_TOKEN` whose account accepted the `google/paligemma-3b-pt-224` license.
 
 ```sh
-# Locally
-DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
-
-# pi0.5 on a 96 GB vast.ai GPU, each checkpoint pushed to the Hub
-uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_pi05.yaml \
-  --env DATASET=mahjong_v1_reach07_twos_dart \
-  --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
-  --env AMP=bf16 \
-  --env HUB_REPO=tc-huang/<model repo> --yes
+DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
 ```
 
-The cloud tasks run on vast.ai with [`cloud/vast/vast.py`](cloud/vast/README.md).
-Each run's settings, cost and results are in
-[experiments/mahjong](experiments/mahjong/README.md).
+### On vast.ai
+
+The training job downloads the dataset from the Hub, pushes each checkpoint
+to its model repo as `step-<n>` and `finish` waits for the last, checks the
+push and destroys the instance. `train_act.yaml` trains ACT the same way.
+
+```sh
+uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+  --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
+  --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
+uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
+```
 
 <details>
 <summary>Files</summary>
@@ -281,44 +299,22 @@ Each run's settings, cost and results are in
 ## Evaluation in simulation
 
 `mahjong_lab.scripts.serve` runs a task in Isaac Lab's environment and
-`lerobot-eval` from the uv environment against it over WebSocket; it starts
-`lerobot-eval` itself and writes each episode's outcome to
-`outputs/eval/<task>_<time>/episodes.jsonl`, or to `--eval-output-dir`.
+`lerobot-eval` from the uv environment against it over WebSocket; it writes
+each episode's outcome to `outputs/eval/<task>_<time>/episodes.jsonl`, or to
+`--eval-output-dir`. Evaluation seeds start at 1,000,000, apart from
+recording's, and with `--stratify`, the default, every face is the target
+equally often. The task is served in LeRobot's simulator conventions
+([`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)): the plugin refuses a
+server that describes other ones. The options are in
+[`serve.py`](src/mahjong_lab/scripts/serve.py)'s docstring.
 
-```sh
-# Reach, on a GPU pod: 7 tiles, 42 environments, 126 episodes
-python -m mahjong_lab.scripts.serve --num-tiles 7 --num-envs 42 \
-  --lerobot-eval <pretrained_model> --n-episodes 126 \
-  --physics isaacsim_physx --device cuda:0
-# The tray task with the lone red dragon
-python -m mahjong_lab.scripts.serve --task tray --faces red --num-envs 25 \
-  --lerobot-eval <pretrained_model> --n-episodes 100 \
-  --physics isaacsim_physx --device cuda:0
+### Locally
 
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
-```
-
-Evaluation seeds start at 1,000,000, apart from recording's, and with
-`--stratify`, the default, every face is the target equally often. The
-options are in [`serve.py`](src/mahjong_lab/scripts/serve.py)'s docstring. A
-model can also be evaluated by the eval job (`cloud/jobs/eval.yaml`), on a
-vast.ai community host through `cloud/vast/community.sh`
-([vast](cloud/vast/README.md#running-a-job-on-a-community-host)).
-
-The task is served in LeRobot's conventions, as its simulator server
-([huggingface/lerobot#4888](https://github.com/huggingface/lerobot/pull/4888))
-serves a simulator: the joints observed and commanded in the SO-101
-datasets' units, and an ended episode frozen until the batch resets
-([`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)). Before the rollout,
-the plugin refuses a server that describes other conventions, such as one
-from before them, which took radians.
-
-On this machine, the CPU image
-([src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser))
-serves a task to a policy in the uv environment: without `--lerobot-eval`,
-`serve.py` waits for a `lerobot-eval` started on the host. MuJoCo-Warp and
-Newton's renderer differ from the PhysX and RTX every dataset so far was
-recorded on, so this checks a policy's plumbing, not its success rate; two
+The [CPU image](src/mahjong_lab/README.md#previewing-a-task-in-the-browser)
+serves a task on Newton MuJoCo-Warp to a policy in the uv environment; without
+`--lerobot-eval`, `serve.py` waits for a `lerobot-eval` started on the host.
+Newton's physics and renderer differ from what the datasets were recorded
+on, so this checks a policy's plumbing, not its success rate. Two
 environments take about 0.8 s a step. `--viz viser` shows the run live
 ([Watching an evaluation live](#watching-an-evaluation-live)).
 
@@ -334,14 +330,11 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
 
-On a Mac, [mirabilis](https://github.com/tc-huang/mirabilis) can render the
-cameras instead, with Metal's ray tracing: `--renderer mirabilis`. In its
-default quality, `newton`, its frames are Newton's renderer's to the pixel,
-and two environments take about 0.08 s a step instead of 0.8, rendering
-having taken nine tenths of it. The physics is still MuJoCo-Warp, so this
-too checks the plumbing only. The server runs natively, in mirabilis'
-environment, which has Isaac Lab but not `websockets` (a `uv sync` there
-removes it again); `lerobot-eval` connects as above.
+On a Mac, `--renderer mirabilis` renders the cameras with
+[mirabilis](https://github.com/tc-huang/mirabilis) in place of Newton's
+renderer, about 0.08 s a step. The server runs natively, in mirabilis'
+environment, which has Isaac Lab but not `websockets`; `lerobot-eval` connects
+as above.
 
 ```sh
 uv pip install --python <mirabilis>/.venv/bin/python websockets==17.1
@@ -350,14 +343,11 @@ PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve --task 
   --renderer mirabilis --eval-output-dir outputs/eval/<run>
 ```
 
-`--mirabilis-quality high` and `mac` are for trying out. Both add soft
-shadows, the dome light and the USD materials, for about 15 and 8 ms more
-rendering a step than `newton` with two environments; how near that brings
-the frames to the RTX ones the policies were trained on is not yet
-measured. `mac` denoises and upscales over frames, so each frame depends
-on the ones before, and a reset's first frames are noisier.
+`--mirabilis-quality high` and `mac` add soft shadows and the dome light for
+a few milliseconds more a step; they are for trying out, and `mac` denoises over
+frames, so a reset's first frames are noisier.
 
-### Watching an evaluation live
+#### Watching an evaluation live
 
 ![Viser during an evaluation: the arm over the outlined target tile, with the task, preset views and the policy's two camera frames in the sidebar](assets/media/mahjong_viser_eval.webp)
 
@@ -427,6 +417,19 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
 
 </details>
+
+### On vast.ai
+
+The eval job serves the task on the host and runs `lerobot-eval` against it,
+several models or `n_action_steps` one after another, and copies the results
+home to `outputs/eval/<name>`. It runs on a community host:
+
+```sh
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
+  PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
+  SERVE_ARGS="--settle-steps 10"
+uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+```
 
 <details>
 <summary>Files</summary>
