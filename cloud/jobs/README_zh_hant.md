@@ -8,7 +8,7 @@
 | ------------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
 | RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README_zh_hant.md)                                   | 2026-10-13，已凍結      |
 | vast.ai             | [`cloud/vast/vast.py`](../vast/README_zh_hant.md)；community 主機用 `cloud/vast/community.sh` | 2026-10-30（community） |
-| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README_zh_hant.md)                                       | 2026-10-14，已凍結      |
+| RunPod community    | [`cloud/runpod/runpod.py`](../skypilot/README_zh_hant.md#runpod-community-cloud)              | 2026-10-14，已凍結      |
 
 已凍結的啟動器不再加功能，只靠離線測試檢查；job 的開發都在 vast.ai 上。
 

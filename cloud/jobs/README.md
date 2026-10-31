@@ -10,7 +10,7 @@ SkyPilot task yaml (`envs`, `secrets`, `setup`, `run`) and the scripts its
 | ------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
 | RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)                                      | 2026-10-13, frozen     |
 | vast.ai             | [`cloud/vast/vast.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` | 2026-10-30 (community) |
-| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README.md)                                          | 2026-10-14, frozen     |
+| RunPod community    | [`cloud/runpod/runpod.py`](../skypilot/README.md#runpod-community-cloud)                 | 2026-10-14, frozen     |
 
 A frozen launcher gets no new features, and only offline tests check it;
 the jobs are developed on vast.ai.

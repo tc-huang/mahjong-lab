@@ -153,6 +153,29 @@ python scripts/mahjong/rebuild_mahjong.py \
   --reference assets/objects/mahjong --rebuilt /absolute/path/to/empty-output
 ```
 
+### 離線重建來源：`source/`
+
+`Mahjong_eg_TW.jpg.part-a`、`part-b`、`part-c` 是同一張原始 JPEG 的依序分段，
+沒有重新編碼或改動影像。分段是為了符合 repository 單檔 1 MiB 上限。
+`scripts/mahjong/extract_mahjong_faces.py` 會在記憶體中串接 a、b、c，檢查完整 SHA-256 後使用，不需要網路或 `/private/tmp` 檔案。
+
+原檔：2811 × 2109 pixels，SHA-256：
+`135ffd0c91bb5ccae3ad12da583d361854c8fd1e68827d72d1337b5302d2ffd8`。
+
+作者 Cangjie6，2020-12-20，[Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)，
+授權 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。分段保留原始內容，
+模型中的字形擷取、色彩與凹刻修改另見 [藝術資產授權](ARTWORK_NOTICE.md)。
+
+### 已核准字形的回歸測試資料：`test_fixtures/`
+
+四張灰階 PNG 保留原先核准的中、發、伍萬、東試作圖的 alpha 遮罩。
+沒有重畫輪廓；正式測試會縮放至 512 × 512，檢查與重建字形的 IoU 大於 0.95。
+舊版彩圖與比較圖可清理，這四張遮罩仍是驗證所需的輸入。
+
+藝術改作自 Cangjie6 的 Mahjong_eg_TW.jpg，2020-12-20，CC BY-SA 4.0。
+改作包括透視校正、輪廓擷取與去除小雜點，此處另取 alpha 通道供測試。
+完整來源、授權連結與聲明見 [ARTWORK_NOTICE.md](ARTWORK_NOTICE.md)。
+
 ## 已清理的試作
 
 已退役的配色比較、早期字型試作、兩張凹刻試作、舊字型與其專用程式不屬於正式重建流程。
