@@ -88,25 +88,25 @@ dragons; the one tile is the Red Dragon:
 | Rack      | puts a tile that already stands at the stand point in the rack | `Put the {name} tile in the rack.`                  |
 | StandRack | stands the named tile up, then puts it in the rack             | `Put the {name} tile in the rack.`                  |
 
-The scripted demonstrations of all ten are in the Hub collection
+The published scripted demonstrations are in the Hub collection
 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations);
 the models trained on them are in
 [experiments/mahjong](experiments/mahjong/README.md#datasets-and-models-by-task).
 Each task's definition, success and failure are in
 [tasks](src/mahjong_lab/tasks/README.md).
 
-| Task ID                                | Tiles | Demonstrations                                                                                                                 | Episode 0: `front_cam` left, `gripper_cam` right                                                         |
-| -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                       |                                                                                                          |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach, 7 tiles: East Wind" width="320">        |
-| `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray, 1 tile: Red Dragon" width="320">           |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray, 7 tiles: White Dragon" width="320">       |
-| `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand, 1 tile: Red Dragon" width="320">         |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand, 7 tiles: East Wind" width="320">        |
-| `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack, 1 tile: Red Dragon" width="320">           |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="320">          |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="320"> |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     |                                                                                                                                |                                                                                                          |
+| Task ID                                | Tiles | Demonstrations                                                                                                                 | Episode 0: `front_cam` left, `gripper_cam` right                                                          |
+| -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | 500 episodes recorded locally; no matching Hub dataset                                                                         | <img src="assets/media/mahjong_v1_reach01_red.webp" alt="Reach, 1 tile: Red Dragon" width="320">          |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach, 7 tiles: East Wind" width="320">         |
+| `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray, 1 tile: Red Dragon" width="320">            |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray, 7 tiles: White Dragon" width="320">        |
+| `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand, 1 tile: Red Dragon" width="320">          |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand, 7 tiles: East Wind" width="320">         |
+| `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack, 1 tile: Red Dragon" width="320">            |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="320">           |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="320">  |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     | 1,000 episodes recorded locally; Mac Hub repo has no dataset files yet                                                         | <img src="assets/media/mahjong_v1_standrack07_twos.webp" alt="StandRack, 7 tiles: East Wind" width="320"> |
 
 ## Camera calibration
 

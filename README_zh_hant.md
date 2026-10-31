@@ -62,11 +62,11 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 | Rack      | 把已經立在立牌點的牌放進牌架 | `Put the {name} tile in the rack.`                  |
 | StandRack | 把指名的牌立起來，再放進牌架 | `Put the {name} tile in the rack.`                  |
 
-這十個任務的 scripted 示範都在 Hub 的集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations)；用它們訓練的模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。各任務的定義、成功與失敗見 [tasks](src/mahjong_lab/tasks/README_zh_hant.md)。
+已發布的 scripted 示範在 Hub 的集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations)；用它們訓練的模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。各任務的定義、成功與失敗見 [tasks](src/mahjong_lab/tasks/README_zh_hant.md)。
 
 | Task ID                                | 牌數 | 示範資料                                                                                                                      | 第 0 回合：左 `front_cam`，右 `gripper_cam`                                                              |
 | -------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | 1    | 尚無                                                                                                                          |                                                                                                          |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | 1    | 本地已錄 500 回合；Hub 尚無對應資料集                                                                                         | <img src="assets/media/mahjong_v1_reach01_red.webp" alt="Reach，1 張牌：Red Dragon" width="320">         |
 | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach，7 張牌：East Wind" width="320">         |
 | `Mahjong-Tray1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray，1 張牌：Red Dragon" width="320">           |
 | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray，7 張牌：White Dragon" width="320">        |
@@ -75,7 +75,7 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 | `Mahjong-Rack1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack，1 張牌：Red Dragon" width="320">           |
 | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack，7 張牌：East Wind" width="320">           |
 | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack，1 張牌：Red Dragon" width="320"> |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    |                                                                                                                               |                                                                                                          |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    | 本地已錄 1,000 回合；Mac 的 Hub repo 目前沒有資料檔                                                                           | <img src="assets/media/mahjong_v1_standrack07_twos.webp" alt="StandRack，7 張牌：East Wind" width="320"> |
 
 ## 相機校正
 
