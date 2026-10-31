@@ -59,6 +59,63 @@ episodes as HDF5), and for evaluation the task runs as a server in Isaac
 Lab's environment while `lerobot-eval` drives it from this project through
 `src/mahjong_lab/remote/`, sending tensors as safetensors over WebSocket.
 
+## Physics acceptance
+
+Before a scripted policy records anything, it is accepted on the physics
+engine the dataset will be recorded on. The policy runs the task in many
+environments and passes if all but 3 of its episodes succeed (`ACCEPT_MIN` sets the
+minimum) and none pushes a tile. PhysX is the engine that counts: Newton
+MuJoCo-Warp differs in contact and friction, so its runs check the code, not
+the data. The tray tile sinks through the tray there, for one, so Newton
+checks only the pick.
+
+| Task  | PhysX              | Newton MuJoCo-Warp |
+| ----- | ------------------ | ------------------ |
+| Reach | 136/136            | 136/136            |
+| Tray  | 128/128            | the pick only      |
+| Stand | 128/128            | 62/64 and 64/64    |
+| Rack  | 125/128 to 128/128 | none listed        |
+
+The runs and what each found are in
+[Acceptance results](src/mahjong_lab/docs/implementation.md#acceptance-results)
+and each task's document, [Status](src/mahjong_lab/README.md#status) has the
+dates.
+
+```sh
+# On a vast.ai host: the same RECORD_ARGS as the record job
+uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
+  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
+  --env HUB_DATASET=<owner>
+```
+
+The accept job writes `outputs/accept/<key>.json`: the policy, the engine,
+the code's commit, the GPU and how the episodes ended. It also puts the file
+in the Hub dataset's `acceptance/`. The record job looks for that file for
+its own `RECORD_ARGS`, engine and code, and exits with 3 before recording
+if there is none or it failed, unless `SKIP_ACCEPTANCE=1`. A StandRack
+acceptance took 76 minutes on PhysX.
+
+Smaller checks that run by themselves:
+
+- `pytest` runs against an engine with `--physics isaacsim_physx --device cuda:0`
+  in Isaac Lab's environment; the tests that need Isaac Lab skip themselves
+  elsewhere.
+- `python -m mahjong_lab.scripts.smoke` rests the arm at its rest pose and
+  measures how far the tiles drift and how many contact constraints the engine
+  uses against its limit.
+- `python -m mahjong_lab.scripts.run_{reach,tray,stand,rack}` is the
+  acceptance without the job, on any engine.
+
+Files:
+
+| File                                           | Role                                                                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `cloud/jobs/accept.py`, `accept.yaml`          | the acceptance as a job on any platform, and its record                                                        |
+| `src/mahjong_lab/scripts/run_*.py`, `smoke.py` | the scripted policy per task, and the resting arm's drift and constraint check                                 |
+| `src/mahjong_lab/scripts/check_*.py`           | geometry checks of the reach, grasp, stand tile, rack and camera stand, writing `assets/scenes/mahjong/*.json` |
+| `src/mahjong_lab/docs/implementation.md`       | every acceptance run, with its engine, date and cost                                                           |
+
 ## Data collection
 
 The tasks' scripted policies record the demonstrations, on PhysX with a

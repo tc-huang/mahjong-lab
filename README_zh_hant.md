@@ -36,6 +36,44 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 
 
 用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
+## 物理驗收
+
+scripted policy 在錄任何資料之前，要先在資料集將錄製的物理引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（可用 `ACCEPT_MIN` 調整），而且沒有推動任何一張牌，才算通過。PhysX 是算數的引擎；Newton MuJoCo-Warp 的接觸和摩擦不同，所以它的結果只檢查程式，不代表資料。例如托盤任務的牌在 Newton 裡會穿過托盤，所以 Newton 只檢查夾取。
+
+| 任務  | PhysX              | Newton MuJoCo-Warp |
+| ----- | ------------------ | ------------------ |
+| Reach | 136/136            | 136/136            |
+| Tray  | 128/128            | 只檢查夾取         |
+| Stand | 128/128            | 62/64 與 64/64     |
+| Rack  | 125/128 到 128/128 | 狀態表沒有列       |
+
+每次執行的內容和發現的問題在[驗收結果](src/mahjong_lab/docs/implementation_zh_hant.md#驗收結果)和各任務的文件，日期見[狀態](src/mahjong_lab/README_zh_hant.md#狀態)。
+
+```sh
+# 在 vast.ai 主機上：RECORD_ARGS 和錄製 job 相同
+uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
+  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
+  --env HUB_DATASET=<owner>
+```
+
+accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU，以及回合怎麼結束；同一份檔案也會放進 Hub 資料集的 `acceptance/`。錄製 job 會依自己的 `RECORD_ARGS`、引擎和程式去找這份檔案，找不到或驗收失敗時，會在錄製之前以 3 結束，除非設定 `SKIP_ACCEPTANCE=1`。StandRack 的驗收在 PhysX 上花了 76 分鐘。
+
+可以單獨執行的小檢查：
+
+- 在 Isaac Lab 的環境裡用 `--physics isaacsim_physx --device cuda:0` 對指定引擎跑 `pytest`；需要 Isaac Lab 的測試在其他環境會自動跳過。
+- `python -m mahjong_lab.scripts.smoke`：手臂停在休息姿勢，量牌漂移多少，以及引擎用了多少接觸約束、離上限多遠。
+- `python -m mahjong_lab.scripts.run_{reach,tray,stand,rack}`：不透過 job 的驗收，可在任何引擎上跑。
+
+檔案：
+
+| 檔案                                             | 角色                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `cloud/jobs/accept.py`、`accept.yaml`            | 在任何平台上以 job 執行的驗收，和它的紀錄                                      |
+| `src/mahjong_lab/scripts/run_*.py`、`smoke.py`   | 各任務的 scripted policy，以及靜止手臂的漂移和約束檢查                         |
+| `src/mahjong_lab/scripts/check_*.py`             | reach、夾取、立牌、牌架和相機架的幾何檢查，寫入 `assets/scenes/mahjong/*.json` |
+| `src/mahjong_lab/docs/implementation_zh_hant.md` | 每次驗收的執行，附引擎、日期和費用                                             |
+
 ## 資料蒐集
 
 示範資料由任務的 scripted policy 在 GPU 上用 PhysX 錄製，目前所有的資料集都是這樣錄的。Isaac Lab 的 recorder 分批寫出 HDF5；加上 `--root` 時，uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。
