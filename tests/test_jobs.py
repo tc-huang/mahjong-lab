@@ -84,30 +84,6 @@ def test_a_reach_acceptance_lays_out_its_tiles():
     assert "--perturb" in cmd
 
 
-def test_the_key_changes_with_the_policy_the_engine_and_the_code():
-    p = policy_options.policy(TRAY)
-    k = policy_options.key(p, "isaacsim_physx", "abc")
-    assert k.startswith("tray_twos_")
-    assert k == policy_options.key(dict(p), "isaacsim_physx", "abc")
-    assert k != policy_options.key(p, "ovphysx", "abc")
-    assert k != policy_options.key(p, "isaacsim_physx", "xyz")
-    assert k != policy_options.key(
-        policy_options.policy(TRAY + " --perturb"), "isaacsim_physx", "abc"
-    )
-
-
-def test_the_code_hash_follows_the_package_files(tmp_path):
-    package = tmp_path / "src/mahjong_lab"
-    package.mkdir(parents=True)
-    (package / "a.py").write_text("x = 1\n")
-    before = policy_options.code_hash(tmp_path)
-    (package / "__pycache__").mkdir()
-    (package / "__pycache__/a.pyc").write_bytes(b"cache")
-    assert policy_options.code_hash(tmp_path) == before
-    (package / "a.py").write_text("x = 2\n")
-    assert policy_options.code_hash(tmp_path) != before
-
-
 def test_the_tally_is_the_tools_last_ended_line():
     log = "ended: success 3\n...\nended: success 125, time_out 2, pushed 1\n"
     assert accept.tally(log) == {"success": 125, "time_out": 2, "pushed": 1}
@@ -122,11 +98,8 @@ class Recording(Exception):
 
 
 @pytest.fixture
-def gate(monkeypatch, tmp_path):
-    """The record job up to its recording: an acceptance record of the
-    tray RECORD_ARGS written there passes or fails it."""
-    monkeypatch.setattr(record, "ACCEPTED", tmp_path / "accept")
-    monkeypatch.setattr(record, "code_hash", lambda root: "code")
+def job(monkeypatch):
+    """The record job up to its recording."""
     monkeypatch.setattr(record, "uv_python", lambda *a, **k: None)
 
     def recording(argv, physics):
@@ -134,55 +107,16 @@ def gate(monkeypatch, tmp_path):
 
     monkeypatch.setattr(record, "dataset_dir", recording)
     monkeypatch.setenv("RECORD_ARGS", TRAY)
-    monkeypatch.delenv("SKIP_ACCEPTANCE", raising=False)
     monkeypatch.delenv("HUB_DATASET", raising=False)
     monkeypatch.setenv("GIT_COMMIT", "abc123")
-    name = policy_options.key(policy_options.policy(TRAY), "isaacsim_physx", "code")
-
-    def accept_as(passed: bool) -> None:
-        (tmp_path / "accept").mkdir(exist_ok=True)
-        (tmp_path / "accept" / f"{name}.json").write_text(
-            f'{{"passed": {str(passed).lower()}, "ended": {{}}}}'
-        )
-
-    return accept_as
 
 
-def test_nothing_is_recorded_without_an_acceptance(gate):
-    with pytest.raises(SystemExit) as stopped:
-        record.main()
-    assert stopped.value.code == 3
-
-
-def test_nothing_is_recorded_after_a_failed_acceptance(gate):
-    gate(False)
-    with pytest.raises(SystemExit) as stopped:
-        record.main()
-    assert stopped.value.code == 3
-
-
-def test_a_passed_acceptance_lets_it_record(gate):
-    gate(True)
+def test_it_records_with_no_acceptance(job):
     with pytest.raises(Recording):
         record.main()
 
 
-def test_an_acceptance_of_another_engine_does_not_count(gate, monkeypatch):
-    gate(True)
-    monkeypatch.setenv("PHYSICS", "ovphysx")
-    with pytest.raises(SystemExit) as stopped:
-        record.main()
-    assert stopped.value.code == 3
-
-
-def test_skip_acceptance_records_without_one(gate, monkeypatch):
-    monkeypatch.setenv("SKIP_ACCEPTANCE", "1")
-    with pytest.raises(Recording):
-        record.main()
-
-
-def test_nothing_is_recorded_without_a_commit(gate, monkeypatch, tmp_path):
-    gate(True)
+def test_nothing_is_recorded_without_a_commit(job, monkeypatch, tmp_path):
     monkeypatch.delenv("GIT_COMMIT")
     monkeypatch.setattr(record, "ROOT", tmp_path)
     with pytest.raises(SystemExit) as stopped:
@@ -190,8 +124,7 @@ def test_nothing_is_recorded_without_a_commit(gate, monkeypatch, tmp_path):
     assert stopped.value.code == git_commit.NO_COMMIT
 
 
-def test_a_hub_dataset_of_another_name_is_refused(gate, monkeypatch):
-    gate(True)
+def test_a_hub_dataset_of_another_name_is_refused(job, monkeypatch):
     name = "mahjong_v1_tray07_twos_physx_detour_vary_off5"
     monkeypatch.setattr(
         record, "dataset_dir", lambda argv, physics: (Path("dataset") / name, 10)

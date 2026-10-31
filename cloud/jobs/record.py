@@ -3,11 +3,7 @@ mahjong_lab.scripts.record and RECORD_ARGS on PHYSICS, check it and, with
 HUB_DATASET, push it there. Runs in Isaac Lab's environment from the
 repository's root.
 
-It records only a policy the accept job passed, of the same RECORD_ARGS'
-policy, PHYSICS and code (policy_options.key): its record in
-outputs/accept/ or, failing that, HUB_DATASET's acceptance/. Without one it
-exits 3 before recording anything, unless SKIP_ACCEPTANCE=1. DEVICE
-(cuda:0 by default) records elsewhere, e.g. cpu in the CPU image.
+DEVICE (cuda:0 by default) records elsewhere, e.g. cpu in the CPU image.
 
 A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
 record.py resumes from a dataset's count, if its meta/recording.json says
@@ -22,8 +18,7 @@ has the episodes it finished checked and pushed before it exits. A
 record.py that crashed, killed by a signal or a worker of it killed so
 (record_args' crashed), as OVRTX's segfaults do, is run again and resumes,
 until it crashes CRASH_RETRIES times in a row (3 by default) with no new
-episode. Exits 3
-if the policy was not accepted, 4 or 5 if a check fails, 6 if the push
+episode. Exits 4 or 5 if a check fails, 6 if the push
 does, 7 if HUB_DATASET's copy cannot be fetched, 8 if the code's commit is
 unknown (git_commit.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
 name>, which follows RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names),
@@ -39,14 +34,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from accept import gpu
 from git_commit import commit
-from policy_options import code_hash, key, policy
 
 from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
 
 ROOT = Path(__file__).resolve().parents[2]
-ACCEPTED = ROOT / "outputs/accept"
 QUIET = "Failed to find rigid body at"
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 
@@ -60,23 +52,6 @@ def uv_python(*args: str, check: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(
         [UV, "run", "--frozen", "--no-dev", "python", *args], cwd=ROOT, check=check
     )
-
-
-def accepted(name: str, hub_dataset: str) -> dict | None:
-    """The acceptance named name: here, or fetched from hub_dataset's."""
-    path = ACCEPTED / f"{name}.json"
-    if not path.exists() and hub_dataset:
-        fetch = (
-            "import sys; from huggingface_hub import hf_hub_download; "
-            "hf_hub_download(sys.argv[1], 'acceptance/' + sys.argv[2] + '.json', "
-            "repo_type='dataset', local_dir=sys.argv[3])"
-        )
-        uv_python("-c", fetch, hub_dataset, name, str(ACCEPTED.parent))
-        fetched = ACCEPTED.parent / "acceptance" / f"{name}.json"
-        if fetched.exists():
-            ACCEPTED.mkdir(parents=True, exist_ok=True)
-            fetched.replace(path)
-    return json.loads(path.read_text()) if path.exists() else None
 
 
 def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
@@ -154,8 +129,7 @@ def fetch_pushed(root: Path, hub_dataset: str) -> None:
             "import sys; from huggingface_hub import HfApi, snapshot_download\n"
             "repo, root = sys.argv[1:3]\n"
             "if 'meta/info.json' in HfApi().list_repo_files(repo, repo_type='dataset'):\n"
-            "    snapshot_download(repo, repo_type='dataset', local_dir=root,\n"
-            "                      ignore_patterns=['acceptance/*'])\n"
+            "    snapshot_download(repo, repo_type='dataset', local_dir=root)\n"
             "    print(f'[rec] resuming from {repo}', flush=True)\n"
         )
         if uv_python("-c", resume, repo, str(local)).returncode:
@@ -214,23 +188,6 @@ def main() -> None:
     physics = os.environ.get("PHYSICS") or "isaacsim_physx"
     hub_dataset = os.environ.get("HUB_DATASET", "")
     commit(ROOT)
-    name = key(policy(record_args), physics, code_hash(ROOT))
-    acceptance = accepted(name, hub_dataset)
-    if acceptance is None or not acceptance["passed"]:
-        if os.environ.get("SKIP_ACCEPTANCE") != "1":
-            how = "failed" if acceptance else "found"
-            say(f"no passed acceptance {name} {how}: run the accept job with these")
-            say("RECORD_ARGS and PHYSICS first, or set SKIP_ACCEPTANCE=1")
-            sys.exit(3)
-        say(f"SKIP_ACCEPTANCE=1: recording without the acceptance {name}")
-    else:
-        say(f"accepted: {name}, {acceptance['ended'] or 'exit 0'}")
-        # The key leaves the GPU out, as a Stand acceptance ended alike on
-        # two GPUs (docs/stand.md); PhysX's contacts may still differ on
-        # another, so it is said.
-        if acceptance.get("gpu", "").split(",")[0] != gpu().split(",")[0]:
-            say(f"accepted on {acceptance.get('gpu')}, recording on {gpu()}")
-
     root, episodes = dataset_dir(argv, physics)
     if hub_dataset and (why := hub_name_mismatch(hub_dataset, root.name)):
         say(why)

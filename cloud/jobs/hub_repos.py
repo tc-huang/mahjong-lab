@@ -12,8 +12,7 @@ What a job writes follows its envs, the task yaml's with the launch's
 over them, and what its run runs:
 
 - the record job, with HUB_DATASET: the dataset and its failed episodes'
-  <dataset>_failed (record.py); the accept job, the dataset, whose
-  acceptance/ the record job reads. HUB_DATASET may name the owner alone,
+  <dataset>_failed (record.py). HUB_DATASET may name the owner alone,
   e.g. tc-huang-mahjong, and is then made <owner>/<the dataset's name>,
   which RECORD_ARGS and PHYSICS set (mahjong_lab.dataset_names);
 - a training job, HUB_REPO;
@@ -46,7 +45,7 @@ sys.path.insert(0, str(JOBS))
 def job_of(task: dict) -> str:
     """Which job the task is, by what its run runs."""
     run = task.get("run") or ""
-    for job in ("record", "accept", "eval", "dagger"):
+    for job in ("record", "eval", "dagger"):
         if f"cloud/jobs/{job}.py" in run:
             return job
     if "hub_checkpoints.py" in run:
@@ -72,7 +71,7 @@ def plan(
 ) -> tuple[dict[str, str], list[tuple[str, str]]]:
     """The envs to set over envs, and the (repo, repo type) the job writes."""
     job = job_of(task)
-    if job in ("record", "accept") and envs.get("HUB_DATASET"):
+    if job == "record" and envs.get("HUB_DATASET"):
         from mahjong_lab.dataset_names import hub_name_mismatch
 
         name = dataset_of(envs)

@@ -1,16 +1,11 @@
-# Accept the scripted policy that record.py's RECORD_ARGS run, on PHYSICS,
-# before the record job records with it (accept.py): ENVS environments of
-# EPISODES episodes each, passing with ACCEPT_MIN successes (all but 3 by
-# default) and no tile pushed. The record goes to outputs/accept/ and, with
-# HUB_DATASET, to that Hub dataset's acceptance/, where the record job of
-# the same RECORD_ARGS, PHYSICS and code finds it. A StandRack acceptance
+# Accept the scripted policy that record.py's RECORD_ARGS run, on PHYSICS
+# (accept.py), apart from any recording: ENVS environments of EPISODES
+# episodes each, passing with ACCEPT_MIN successes (all but 3 by default)
+# and no tile pushed. The record goes to outputs/accept/. A StandRack acceptance
 # took 76 minutes on PhysX: give the launcher's --max-hours room for it.
 #   uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
 #     --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
-#     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
-#     --env HUB_DATASET=tc-huang-mahjong
-# The launcher makes HUB_DATASET <owner>/<the dataset's name>, which follows
-# RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names; cloud/jobs/hub_repos.py).
+#     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5"
 resources:
   cpus: 4+
   memory: 24+
@@ -42,17 +37,9 @@ envs:
   EPISODES: "8"
   ACCEPT_MIN: ""
   ACCEPT_ARGS: ""
-  HUB_DATASET: ""
   # The code's commit, which vast.py and cloud/skypilot/launch.sh set
   # (git_commit.py).
   GIT_COMMIT: ""
-  # 1: the Hub repos the job writes are opened private, else public
-  # (cloud/jobs/hub_repos.py).
-  HUB_PRIVATE: "0"
-
-secrets:
-  # Writes HUB_DATASET's acceptance/.
-  HF_TOKEN: null
 
 workdir: .
 

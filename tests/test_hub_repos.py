@@ -46,11 +46,6 @@ def test_a_recording_owner_alone_takes_the_datasets_name():
     ]
 
 
-def test_an_acceptance_writes_the_dataset_alone():
-    envs = {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": f"o/{NAME}"}
-    assert hub_repos.plan(task("accept"), envs)[1] == [(f"o/{NAME}", "dataset")]
-
-
 def test_a_hub_dataset_of_another_name_stops_the_launch():
     envs = {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": "o/other"}
     with pytest.raises(SystemExit):
