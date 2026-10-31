@@ -127,9 +127,11 @@ next to them. The procedure is in [scripts/real](scripts/real/README.md).
 Calibrating is only needed for another camera or lens: the simulation reads
 the committed values.
 
-<img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="The chessboard as the gripper webcam sees it, one of the views saved for calibration" width="320">
+<img src="assets/media/mahjong_calibration_corners.webp" alt="The chessboard as the gripper webcam sees it, with the 70 detected inner corners drawn" width="320">
 
-`calibrate_camera.py` shows each view with its detected corners.
+`calibrate_camera.py` draws the detected corners on each view before it is
+saved. The image is one of the saved views, `gripper_cam/019.png`, with the
+corners found by the tool's own OpenCV calls; 65 of the 66 saved views detect.
 
 <details>
 <summary>Files</summary>

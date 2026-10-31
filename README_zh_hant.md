@@ -90,9 +90,9 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 棋盤格用 A4、11 × 8 格、每格 20 mm 的版本（[`calib.io_CHECKERBOARD_297x210_8x11_20.pdf`](experiments/mahjong/results/camera_calib/calib.io_CHECKERBOARD_297x210_8x11_20.pdf)），以 100 % 比例印出並貼在平面上；實機[前置準備](#前置準備)的場景和相機步驟用的是同一塊。拍 20 到 30 張，按 `q` 校正並在旁邊寫出 `intrinsics.json`。完整步驟見 [scripts/real](scripts/real/README_zh_hant.md)。只有換相機或鏡頭才需要重新校正：模擬直接讀已提交的數值。
 
-<img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="夾爪 webcam 看到的棋盤格，是校正時存下的畫面之一" width="320">
+<img src="assets/media/mahjong_calibration_corners.webp" alt="夾爪 webcam 看到的棋盤格，畫出偵測到的 70 個內角點" width="320">
 
-`calibrate_camera.py` 會在每張畫面上畫出偵測到的角點。
+`calibrate_camera.py` 會在每張畫面存下之前畫出偵測到的角點。圖是存下的畫面之一（`gripper_cam/019.png`），角點用工具自己的 OpenCV 呼叫重新偵測；存下的 66 張裡有 65 張偵測得到。
 
 <details>
 <summary>相關檔案</summary>
