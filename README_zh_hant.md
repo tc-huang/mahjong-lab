@@ -100,20 +100,17 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 拍 20 到 30 張棋盤格，按 `q` 校正並在旁邊寫出 `intrinsics.json`。完整步驟見 [scripts/real](scripts/real/README_zh_hant.md)。只有換相機或鏡頭才需要重新校正：模擬直接讀已提交的數值。
 
-| 校正用的畫面                                                                                                                                | 擺放 `front_cam`                                                                                                                                                                       | 檢查 `gripper_cam`                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| <img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="夾爪 webcam 看到的棋盤格，是校正時存下的畫面之一" width="320"> | <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py：偵測到的紅色角點疊在綠色的模擬角點上，並顯示對齊要做的移動" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py：真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上" width="320"> |
+<img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="夾爪 webcam 看到的棋盤格，是校正時存下的畫面之一" width="320">
 
-`calibrate_camera.py` 會在每張畫面上畫出偵測到的角點；`locate_front_cam.py` 會印出真實 `front_cam` 要移動、傾斜多少才能讓角點對上模擬角點；`compare_camera.py` 把真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上。
+`calibrate_camera.py` 會在每張畫面上畫出偵測到的角點。
 
 相關檔案：
 
-| 檔案                                                    | 角色                                       |
-| ------------------------------------------------------- | ------------------------------------------ |
-| `scripts/real/calibrate_camera.py`                      | 用棋盤格影像算 webcam 的內參               |
-| `scripts/real/compare_camera.py`、`locate_front_cam.py` | 即時畫面疊在模擬畫面上；`front_cam` 的位置 |
-| `assets/scenes/mahjong/layout.json`                     | 模擬鏡頭和相機的擺放                       |
-| `experiments/mahjong/results/camera_calib/`             | 兩台相機校正出的內參                       |
+| 檔案                                        | 角色                         |
+| ------------------------------------------- | ---------------------------- |
+| `scripts/real/calibrate_camera.py`          | 用棋盤格影像算 webcam 的內參 |
+| `assets/scenes/mahjong/layout.json`         | 模擬鏡頭和相機的擺放         |
+| `experiments/mahjong/results/camera_calib/` | 兩台相機校正出的內參         |
 
 ## 物理驗收
 
@@ -380,7 +377,14 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。第一次 rollout 之前：
 
 1. 校正手臂，讓 LeRobot 讀到的角度和模擬一致：把手臂放在零點治具上，以取代 `lerobot-calibrate`：`uv run scripts/real/so_follower_home.py --port <port> --id so100_sim`（[experiments/mahjong](experiments/mahjong/real_robot_zh_hant.md#41-關節校正)）。
-2. 校正兩台相機的內參，並把 `front_cam` 擺到模擬裡那台相機的位置（[scripts/real](scripts/real/README_zh_hant.md#對照實機相機)）。
+2. 校正兩台相機的內參（見[相機校正](#相機校正)）。
+3. 用 `locate_front_cam.py` 把 `front_cam` 擺到模擬裡那台相機的位置，並用 `compare_camera.py` 把 `gripper_cam` 的畫面和模擬畫面對照（[scripts/real](scripts/real/README_zh_hant.md#對照實機相機)）。
+
+| 擺放 `front_cam`                                                                                                                                                                       | 檢查 `gripper_cam`                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py：偵測到的紅色角點疊在綠色的模擬角點上，並顯示對齊要做的移動" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py：真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上" width="320"> |
+
+`locate_front_cam.py` 會印出真實相機要移動、傾斜多少才能讓角點對上模擬角點；`compare_camera.py` 把真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上。
 
 接著用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：每台相機的畫面先換算到模擬的鏡頭，加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
 

@@ -134,23 +134,17 @@ next to them. The procedure is in [scripts/real](scripts/real/README.md).
 Calibrating is only needed for another camera or lens: the simulation reads
 the committed values.
 
-| A calibration view                                                                                                                                                              | Placing `front_cam`                                                                                                                                                                                                        | Checking `gripper_cam`                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="The chessboard as the gripper webcam sees it, one of the views saved for calibration" width="320"> | <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py: the detected corners in red over the simulated ones in green, with the move that lines them up" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py: the real frame, remapped through the simulated lens, blended over the simulated frame" width="320"> |
+<img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="The chessboard as the gripper webcam sees it, one of the views saved for calibration" width="320">
 
-`calibrate_camera.py` shows each view with its detected corners; `locate_front_cam.py`
-prints how far to move and tilt the real `front_cam` so the corners match the
-simulated ones; `compare_camera.py` blends the real frame, remapped through the
-simulated lens, over the simulated frame.
+`calibrate_camera.py` shows each view with its detected corners.
 
 Files:
 
-| File                                                    | Role                                                            |
-| ------------------------------------------------------- | --------------------------------------------------------------- |
-| `scripts/real/calibrate_camera.py`                      | a webcam's intrinsics from chessboard views                     |
-| `scripts/real/compare_camera.py`, `locate_front_cam.py` | the live frame over the simulated one; where `front_cam` stands |
-| `assets/scenes/mahjong/layout.json`                     | the simulated lenses and the cameras' placement                 |
-| `experiments/mahjong/results/camera_calib/`             | the calibrated intrinsics of both cameras                       |
+| File                                        | Role                                            |
+| ------------------------------------------- | ----------------------------------------------- |
+| `scripts/real/calibrate_camera.py`          | a webcam's intrinsics from chessboard views     |
+| `assets/scenes/mahjong/layout.json`         | the simulated lenses and the cameras' placement |
+| `experiments/mahjong/results/camera_calib/` | the calibrated intrinsics of both cameras       |
 
 ## Physics acceptance
 
@@ -520,8 +514,18 @@ in the uv environment; so far a Mac, on MPS. Before the first rollout:
    arm on the zero jig, in place of `lerobot-calibrate`:
    `uv run scripts/real/so_follower_home.py --port <port> --id so100_sim`
    ([experiments/mahjong](experiments/mahjong/real_robot_zh_hant.md#41-關節校正), Traditional Chinese only).
-2. Calibrate both cameras' intrinsics and set `front_cam` where the
-   simulated one stands ([scripts/real](scripts/real/README.md#comparing-the-real-cameras)).
+2. Calibrate both cameras' intrinsics ([Camera calibration](#camera-calibration)).
+3. Set `front_cam` where the simulated one stands, with `locate_front_cam.py`,
+   and check `gripper_cam` against the simulated frame, with
+   `compare_camera.py` ([scripts/real](scripts/real/README.md#comparing-the-real-cameras)).
+
+| Placing `front_cam`                                                                                                                                                                                                        | Checking `gripper_cam`                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py: the detected corners in red over the simulated ones in green, with the move that lines them up" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py: the real frame, remapped through the simulated lens, blended over the simulated frame" width="320"> |
+
+`locate_front_cam.py` prints how far to move and tilt the real camera so its
+corners match the simulated ones; `compare_camera.py` blends the real frame,
+remapped through the simulated lens, over the simulated frame.
 
 `scripts/real/rollout_sim_lens.py` then runs `lerobot-rollout` with each
 camera's frames remapped into the simulated lens, and with `--sim-start`
