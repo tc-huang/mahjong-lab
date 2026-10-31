@@ -8,7 +8,7 @@ checkpoint already holds.
 
 ## Running
 
-From `mahjong/`, in the repository's uv environment:
+From the repository root, in its uv environment:
 
 ```sh
 uv run python -m analysis.<name> ...

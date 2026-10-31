@@ -23,7 +23,7 @@ VIEWS = {
 }
 """Eye, look-at point, in metres from environment 0's origin, and vertical
 field of view in degrees. "Arm's left" is where the CPU image's Viser
-starts (mahjong/docker/sitecustomize.py); a front_cam button
+starts (docker/sitecustomize.py); a front_cam button
 takes the camera's own pose."""
 
 

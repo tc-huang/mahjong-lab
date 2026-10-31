@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Develop the mahjong Isaac Lab tasks (src/mahjong_lab) on RunPod via SkyPilot.
-# Run from mahjong/. Modules take Isaac Lab's launcher arguments and
+# Run from the repository root. Modules take Isaac Lab's launcher arguments and
 # presets, so the physics and the display are chosen per command:
 #
 #   ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.sh up        provision, install, smoke test
@@ -180,7 +180,7 @@ vnc() {
     }
     sleep 1
   done
-  # Tight + JPEG keeps a full-screen update near 76 KB (../../../../skypilot/isaac/README.md).
+  # Tight + JPEG keeps a full-screen update near 76 KB (https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md).
   "${VIEWER}" -AutoSelect=0 -PreferredEncoding=Tight -QualityLevel=5 \
     -CompressLevel=6 -RemoteResize=0 -passwd "${passwd}" localhost:5901
 }

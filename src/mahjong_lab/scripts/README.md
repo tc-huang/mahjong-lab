@@ -2,7 +2,7 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-The v1 environment's command-line entry points, run from `mahjong/` as
+The v1 environment's command-line entry points, run from the repository root as
 `python -m mahjong_lab.scripts.<name>`. All but `tile_viewer.py` run in
 Isaac Lab's environment. The [Tools](../README.md#tools) table lists what
 each one is for and a command to start from; each script's docstring says

@@ -102,7 +102,7 @@ Rack) or `time_out` with
 
 The image in [`docker/Dockerfile`](../../docker/Dockerfile)
 has Isaac Lab on CPU and this project, so Isaac Lab's CLI runs the tasks
-directly. From `mahjong/`:
+directly. From the repository root:
 
 ```bash
 docker build -t mahjong-newton-cpu -f docker/Dockerfile .
@@ -154,7 +154,7 @@ at `step-030000` (57/84 on PhysX;
 on the first evaluation episode of Tray7TwosFaces in the CPU image, at
 about step 220: the jaws over the target, the Two Characters. Download the
 model as the record's reproduction does; the PaliGemma tokenizer must
-already be in the Hub cache for `HF_HUB_OFFLINE=1`. Run the commands from `mahjong/`.
+already be in the Hub cache for `HF_HUB_OFFLINE=1`. Run the commands from the repository root.
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
@@ -198,7 +198,7 @@ environment under `lerobot-eval`.
 
 The image is a headless Chromium screenshot taken while that ran, with
 `scripts/media/record_page.py` from a container in the server's network
-namespace ([recipe](../../../docker/isaaclab-newton-cpu/README.md#recording-the-gifs));
+namespace ([recipe](https://github.com/tc-huang/isaac-lab-notes/blob/main/docker/isaaclab-newton-cpu/README.md#recording-the-gifs));
 `REC_CLICKS` closes Chromium's software-WebGL notice:
 
 ```sh

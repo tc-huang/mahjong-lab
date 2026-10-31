@@ -12,7 +12,7 @@ English | [繁體中文](README_zh_hant.md)
 > `cloud/jobs/test.yaml` once, and date the run here.
 
 The mahjong project's SkyPilot tasks for cloud GPUs, launched from
-`mahjong/` with the SkyPilot CLI of its uv project. Set it up once as in
+the repository root with the SkyPilot CLI of its uv project. Set it up once as in
 [One-time setup](#one-time-setup). Launch the
 training tasks with `cloud/skypilot/launch.sh`: it passes, by name with `--secret`,
 only the keys a task lists under `secrets:` with the value `null`, each taken
@@ -31,10 +31,10 @@ task tears its cluster down after it goes idle.
 
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
 2026-10-12 it rented a far larger machine than the task asked for, so no task
-lists Vast any more; see [isaac](../../../skypilot/isaac/README.md#limits). A training task can run on vast.ai
+lists Vast any more; see [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md#limits). A training task can run on vast.ai
 as it is without SkyPilot; see [vast](../vast/README.md). The tasks
 that the courses share, such as the Isaac Lab image's own Isaac Lab 2.3.2,
-are in [skypilot](../../../skypilot/README.md).
+are in [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README.md).
 
 ## One-time setup
 
@@ -263,7 +263,7 @@ vast.ai jobs do not, and was not checked on RunPod's default image.
 
 `isaaclab/` installs Isaac Lab at the commit `docker/Dockerfile` also pins, so the
 mahjong tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
-NVIDIA's image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
+NVIDIA's image runs through [skypilot/isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md).
 
 v0's replay renderer, `render_replay.yaml`, is archived in
 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml).

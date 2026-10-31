@@ -7,7 +7,7 @@ environment, so keep its imports to what that header installs.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-"""The project's root, mahjong/, which assets/ is in."""
+"""The repository root, which assets/ is in."""
 
 MAHJONG_ASSETS_DIR = ROOT / "assets/scenes/mahjong"
 

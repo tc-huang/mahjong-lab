@@ -2,7 +2,7 @@
 
 English | [繁體中文](README_zh_hant.md)
 
-Standalone tools, run from `mahjong/`. They run on different
+Standalone tools, run from the repository root. They run on different
 interpreters. Two import from `src/`:
 
 - `lerobot_train_mahjong.py` imports `models.split_camera`; it runs in the
@@ -121,7 +121,7 @@ Guide: the script's docstring.
 
 ## README GIFs: `media/`
 
-Guide: [docker/isaaclab-newton-cpu](../../docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
+Guide: [docker/isaaclab-newton-cpu](https://github.com/tc-huang/isaac-lab-notes/blob/main/docker/isaaclab-newton-cpu/README.md#recording-the-gifs).
 
 | Script           | Runs on              | Does                                                           |
 | ---------------- | -------------------- | -------------------------------------------------------------- |

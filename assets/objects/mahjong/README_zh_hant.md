@@ -110,7 +110,7 @@ scripts/mahjong/view_tiles.sh
 入口不會下載素材、安裝套件、啟動 Docker 服務或修改系統環境。
 本次使用 `main/.venv` 的 Python 3.13.13（當時根專案仍是 3.13，之後已改為 3.12）與 Blender 內建 Python。
 
-在 `mahjong/` 執行以下入口。正式輸出預設為 `assets/objects/mahjong`，會重建其中同名產生檔案；
+在 repo 根目錄執行以下入口。正式輸出預設為 `assets/objects/mahjong`，會重建其中同名產生檔案；
 用 `--output /absolute/path/to/empty-output` 可在獨立空目錄驗證，不影響正式資產。
 完整流程約 2～5 分鐘，Blender 限定 2 CPU。執行前依環境的 Confirmation Gate 確認。
 

@@ -1,5 +1,5 @@
 # Kit-less Isaac Lab 3.0 (Newton backend) on CPU with the mahjong tasks installed,
-# for linux/arm64 hosts without CUDA. Self-contained: build from mahjong/, so
+# for linux/arm64 hosts without CUDA. Self-contained: build from the repository root, so
 # Isaac Lab's CLI runs the tasks directly from the mounted checkout:
 #
 #   docker build -t mahjong-newton-cpu -f docker/Dockerfile .

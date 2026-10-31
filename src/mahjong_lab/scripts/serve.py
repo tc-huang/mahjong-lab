@@ -74,7 +74,7 @@ ones before and a reset's first frames are noisier.
 
 --viz names Isaac Lab visualizers to watch the run in, as Isaac Lab's CLI's
 --viz does: --viz viser serves a 3D view at http://localhost:8080, which
-the CPU image (mahjong/docker) lights as the stage is lit. It
+the CPU image (docker/) lights as the stage is lit. It
 shows the physics, not what the policy sees, which is the cameras' frames.
 Its sidebar adds environment 0's task, preset views and camera frames, and
 its target tile is marked, in Viser only (mahjong_lab.viser_view).

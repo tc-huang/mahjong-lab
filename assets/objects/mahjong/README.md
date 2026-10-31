@@ -220,7 +220,7 @@ download assets, install packages, start Docker services or change the system.
 The last rebuild used Python 3.13.13 from `main/.venv`, from before the root
 project moved to Python 3.12, and Blender's bundled Python.
 
-Run the entry point below from `mahjong/`. The output defaults to
+Run the entry point below from the repository root. The output defaults to
 `assets/objects/mahjong`, where it rebuilds the generated files of the same name; pass
 `--output /absolute/path/to/empty-output` to verify in a separate empty
 directory without touching the official assets. A full run takes about 2 to 5

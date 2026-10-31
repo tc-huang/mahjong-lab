@@ -11,7 +11,7 @@ English | [繁體中文](README_zh_hant.md)
 Measures the static and kinetic friction coefficients between the SO
 follower's PLA jaws and a mahjong tile on an incline, to replace the values in
 the simulation that have no source. Unless noted otherwise, commands run from
-`mahjong/`.
+the repository root.
 
 ## Why measure it
 

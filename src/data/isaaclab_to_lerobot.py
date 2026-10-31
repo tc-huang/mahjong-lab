@@ -52,7 +52,7 @@ ENV_ARGS = "isaaclab_env_args.json"
 """The file in a dataset's meta/ keeping the recordings' env_args, which
 src/data/export_scene.py needs to lay the scene out again."""
 ROOT = Path(__file__).resolve().parents[2]
-"""The project's root, mahjong/; datasets go in its dataset/ by default."""
+"""The repository root; datasets go in its dataset/ by default."""
 NVENC = frozenset({"h264_nvenc", "hevc_nvenc"})
 """LeRobot's NVIDIA hardware encoders, which encode on the GPU."""
 STREAM_QUEUE = 2000

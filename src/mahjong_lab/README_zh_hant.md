@@ -72,7 +72,7 @@ obs, extras = env.reset()
 
 ### 在瀏覽器預覽 task
 
-[`docker/Dockerfile`](../../docker/Dockerfile) 的映像檔含 CPU 上的 Isaac Lab 和本專案，Isaac Lab 的 CLI 就能直接跑這些 task。在 `mahjong/` 下執行：
+[`docker/Dockerfile`](../../docker/Dockerfile) 的映像檔含 CPU 上的 Isaac Lab 和本專案，Isaac Lab 的 CLI 就能直接跑這些 task。在 repo 根目錄執行：
 
 ```bash
 docker build -t mahjong-newton-cpu -f docker/Dockerfile .
@@ -130,7 +130,7 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
 <details>
 <summary>這張圖怎麼截的</summary>
 
-這張圖是評估進行時，用 `scripts/media/record_page.py` 從共用 server 網路的 container 以 headless Chromium 截的（[做法](../../../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)）；`REC_CLICKS` 關掉 Chromium 的 software WebGL 提示：
+這張圖是評估進行時，用 `scripts/media/record_page.py` 從共用 server 網路的 container 以 headless Chromium 截的（[做法](https://github.com/tc-huang/isaac-lab-notes/blob/main/docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)）；`REC_CLICKS` 關掉 Chromium 的 software WebGL 提示：
 
 ```sh
 REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \

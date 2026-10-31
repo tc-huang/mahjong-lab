@@ -132,7 +132,7 @@ if TYPE_CHECKING:
     from mahjong_lab.tasks.tray.tray_env_cfg import TrayEnvCfg
 
 REPO = Path(__file__).resolve().parents[3]
-"""mahjong/, the uv project the conversion runs in."""
+"""The repository root, the uv project the conversion runs in."""
 UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 UV_PYTHON = [UV, "run", "--project", str(REPO), "--frozen", "--no-dev", "python"]
 """Python in the repository's uv environment, where LeRobot and pandas are."""

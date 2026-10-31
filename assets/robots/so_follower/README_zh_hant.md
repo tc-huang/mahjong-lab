@@ -14,7 +14,7 @@ uv run assets/robots/so_follower/check_so_follower.py   # re-measure the inputs,
 
 載入任何場景之前，都要先跑前兩行：手臂引用了抓下來的 `so101.usda`，而支架的 mesh 是 build 出來的，沒有 commit。
 
-產生和檢查手臂的 script 就放在手臂旁邊，從 `mahjong/` 用 uv 執行，例如 `uv run assets/robots/so_follower/<name>.py`：
+產生和檢查手臂的 script 就放在手臂旁邊，從 repo 根目錄用 uv 執行，例如 `uv run assets/robots/so_follower/<name>.py`：
 
 | 腳本                   | 用途                                                                |
 | ---------------------- | ------------------------------------------------------------------- |

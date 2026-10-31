@@ -6,7 +6,7 @@
 
 ## 執行
 
-在 `mahjong/` 底下，用 repo 的 uv 環境：
+在 repo 根目錄，用 repo 的 uv 環境：
 
 ```sh
 uv run python -m analysis.<name> ...

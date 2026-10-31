@@ -14,7 +14,7 @@ from mahjong_lab.tasks.tray.config.so101 import TASKS as TRAY_TASKS
 from mahjong_lab.tasks.tray.variation import STILL
 
 REPO = Path(__file__).resolve().parents[3]
-"""mahjong/, under which the chunks' files go by default."""
+"""The repository root, under which the chunks' files go by default."""
 RACK_KINDS = {"stand_rack": "StandRack", "rack": "Rack"}
 """--task's rack tasks, and the kind each registers (tasks.rack.config)."""
 REGISTERED: dict[str, tuple[tuple[int, str | None], ...]] = {

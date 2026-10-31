@@ -7,7 +7,7 @@
 # Usage:
 #   scripts/mahjong/view_tiles.sh [--layout single|catalog|full] [--headless]
 #
-# Build the image from mahjong/: docker build -t mahjong-newton-cpu -f docker/Dockerfile .
+# Build the image from the repository root: docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 
 set -euo pipefail
 
