@@ -164,10 +164,10 @@ A task's scripted policy is accepted before it records anything, on the
 engine that will record it: it runs the task in several environments and
 passes if all but 3 episodes succeed (`ACCEPT_MIN`) and none pushes a tile.
 
-### Locally: Newton MuJoCo-Warp
+### Locally
 
 The CPU image of [`docker/Dockerfile`](docker/Dockerfile)
-(built in [Installation](#installation)) runs the policy on CPU. Newton's
+(built in [Installation](#installation)) runs the policy on CPU, on Newton MuJoCo-Warp. Newton's
 contact differs from the engine that records, so this checks the code and the
 plumbing, not the data.
 
@@ -179,17 +179,17 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 What each part of the command is, and what it can be swapped for:
 
-| Part                   | Meaning                                                                                                          | Can be                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `run_tray`             | the task to accept                                                                                               | `run_reach`, `run_stand`, `run_rack --task rack\|stand_rack`; see the next table |
-| `--faces`              | the face set                                                                                                     | `twos` (seven tiles), `red` (one tile)                                           |
-| `--envs`, `--episodes` | parallel environments, and episodes run in each                                                                  | any positive integer                                                             |
-| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees                                                               | 0 by default                                                                     |
-| `--detour`             | at times approach the hovers off them, then back through                                                         | leave out to approach directly                                                   |
-| `--vary`               | draw each pick's grasp, hover and speed                                                                          | leave out for the fixed values                                                   |
-| `--pick-only`          | judge the lifts alone; the tray task needs it on Newton, why is in [Tasks](src/mahjong_lab/tasks/README.md#tray) | only `run_tray` has it                                                           |
-| `--physics`            | the physics engine                                                                                               | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`    |
-| `--device`             | where it runs                                                                                                    | `cpu` (default)                                                                  |
+| Part                   | Meaning                                                                                                                                                                         | Can be                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `run_tray`             | the task to accept                                                                                                                                                              | `run_reach`, `run_stand`, `run_rack --task rack\|stand_rack`; see the next table |
+| `--faces`              | the face set                                                                                                                                                                    | `twos` (seven tiles), `red` (one tile)                                           |
+| `--envs`, `--episodes` | parallel environments, and episodes run in each                                                                                                                                 | any positive integer                                                             |
+| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees                                                                                                                              | 0 by default                                                                     |
+| `--detour`             | at times approach the hovers off them, then back through                                                                                                                        | leave out to approach directly                                                   |
+| `--vary`               | draw each pick's grasp, hover and speed                                                                                                                                         | leave out for the fixed values                                                   |
+| `--pick-only`          | judge the lifts alone: the tile picked up, risen and within 20 mm of the grasp point; the tray task needs it on Newton, why is in [Tasks](src/mahjong_lab/tasks/README.md#tray) | only `run_tray` has it                                                           |
+| `--physics`            | the physics engine                                                                                                                                                              | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`    |
+| `--device`             | where it runs                                                                                                                                                                   | `cpu` (default)                                                                  |
 
 Each task's module, and the options it has; a flag not listed is not in that script and fails if passed:
 
@@ -202,7 +202,7 @@ Each task's module, and the options it has; a flag not listed is not in that scr
 
 Each tool prints how the episodes ended and exits with 1 if one did not succeed.
 
-### On vast.ai: ovphysx
+### On vast.ai
 
 The accept job runs the same tool on a rented GPU with `PHYSICS=ovphysx`,
 which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
@@ -326,7 +326,7 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 ```
 
 The record job's environment variables; `vast.py`'s parts are in
-[Physics acceptance](#on-vastai-ovphysx):
+[Physics acceptance](#on-vastai):
 
 | Variable                       | Meaning                                                                                                                                                | Can be                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
@@ -573,12 +573,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 `SERVE_ARGS` are in the table above:
 
-| Part                          | Meaning                                                                                              | Can be                                                                |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                                 |
-| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Physics acceptance](#on-vastai-ovphysx) |
-| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`                  |
-| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                            |
+| Part                          | Meaning                                                                                              | Can be                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                         |
+| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Physics acceptance](#on-vastai) |
+| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`          |
+| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                    |
 
 <details>
 <summary>Files</summary>

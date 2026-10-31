@@ -116,9 +116,9 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（`ACCEPT_MIN`），而且沒有推動任何一張牌。
 
-### 本機：Newton MuJoCo-Warp
+### 本機
 
-[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
+[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）用 Newton MuJoCo-Warp 在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -128,17 +128,17 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 指令的各部分，以及可以換成什麼：
 
-| 部分                   | 意思                                                                                          | 可以換成                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `run_tray`             | 要驗收的任務                                                                                  | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
-| `--faces`              | 牌面集合                                                                                      | `twos`（七張）、`red`（一張）                                          |
-| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合                                                          | 任意正整數                                                             |
-| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）                                                                      | 預設 0                                                                 |
-| `--detour`             | 有時偏離懸停點接近，再穿過它                                                                  | 不加就是直接接近                                                       |
-| `--vary`               | 每次夾取抽樣夾法、懸停和速度                                                                  | 不加就是固定值                                                         |
-| `--pick-only`          | 只判斷夾取；Newton 上托盤任務需要，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤) | 只有 `run_tray` 有                                                     |
-| `--physics`            | 物理引擎                                                                                      | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
-| `--device`             | 跑在哪個裝置                                                                                  | `cpu`（預設）                                                          |
+| 部分                   | 意思                                                                                                                                     | 可以換成                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `run_tray`             | 要驗收的任務                                                                                                                             | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
+| `--faces`              | 牌面集合                                                                                                                                 | `twos`（七張）、`red`（一張）                                          |
+| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合                                                                                                     | 任意正整數                                                             |
+| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）                                                                                                                 | 預設 0                                                                 |
+| `--detour`             | 有時偏離懸停點接近，再穿過它                                                                                                             | 不加就是直接接近                                                       |
+| `--vary`               | 每次夾取抽樣夾法、懸停和速度                                                                                                             | 不加就是固定值                                                         |
+| `--pick-only`          | 只判斷夾取：牌被拿起、升高，並停在離夾取點 20 mm 以內；Newton 上托盤任務需要，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤) | 只有 `run_tray` 有                                                     |
+| `--physics`            | 物理引擎                                                                                                                                 | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
+| `--device`             | 跑在哪個裝置                                                                                                                             | `cpu`（預設）                                                          |
 
 各任務的指令模組，以及各自有哪些選項（沒列的選項該腳本沒有，加了會報錯）：
 
@@ -151,7 +151,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 每個工具都會印出回合怎麼結束，有回合沒成功就以 1 結束。
 
-### 在 vast.ai 上：ovphysx
+### 在 vast.ai 上
 
 accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
 
@@ -253,7 +253,7 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-record job 的環境變數；`vast.py` 的部分見[物理驗收](#在-vastai-上ovphysx)：
+record job 的環境變數；`vast.py` 的部分見[物理驗收](#在-vastai-上)：
 
 | 變數                           | 意思                                                                                                           | 可以是                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -448,12 +448,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
 
-| 部分                          | 意思                                                                      | 可以換成                                                |
-| ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                                   |
-| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[物理驗收](#在-vastai-上ovphysx) |
-| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job                 |
-| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                                  |
+| 部分                          | 意思                                                                      | 可以換成                                         |
+| ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                            |
+| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[物理驗收](#在-vastai-上) |
+| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job          |
+| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                           |
 
 <details>
 <summary>相關檔案</summary>
