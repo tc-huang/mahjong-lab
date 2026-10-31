@@ -16,7 +16,7 @@ buffer would have overflowed.
 Under MuJoCo-Warp a tile the jaws touch while it rests in the pocket sinks
 through it (scripts/mahjong/scene/tray.py), so there the place fails
 whatever the policy does; --pick-only then judges the lifts alone: every
-tile picked up, risen and held where the grasp holds it.
+tile picked up, risen and held within held_m of the grasp point.
 
 --perturb pushes the arm off its hovers and back, as record.py --perturb
 does, to check that the pushed demonstrations still succeed; --detour
@@ -394,7 +394,10 @@ def report(r: Result, args, spec, num_tiles: int, faces: str | None) -> bool:
         print(f"failed: {failure}")
     print(f"wall s: {r.wall:.0f}")
     total = args.envs * args.episodes
-    held = all(np.linalg.norm(o) <= spec.in_hand_m for o in r.in_hand)
+    # The tile slides in the jaws under MuJoCo-Warp, more with --vary's grasps,
+    # so --pick-only holds it to held_m, not the tighter in_hand_m.
+    reach = spec.held_m if args.pick_only else spec.in_hand_m
+    held = all(np.linalg.norm(o) <= reach for o in r.in_hand)
     picked = len(r.rises) == total and held and min(r.rises) >= spec.lift_m
     within = used is None or used.within
     ok = picked if args.pick_only else r.ended.get("success", 0) == total

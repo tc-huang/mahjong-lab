@@ -146,7 +146,8 @@ On Newton MuJoCo-Warp a tile the jaws touch while it rests in the pocket
 sinks through the tray, so the place fails there whatever the policy does.
 To check the scripted policy there, run [`run_tray`](../scripts/run_tray.py)
 with `--pick-only`, which judges the lifts alone: every tile picked up,
-risen and held where the grasp holds it.
+risen and held within `held_m` (20 mm) of the grasp point. The tile slides in
+the jaws on Newton, so this is looser than the 11 mm of "in the hand".
 
 ## Stand
 
