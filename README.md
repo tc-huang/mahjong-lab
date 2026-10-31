@@ -212,10 +212,12 @@ records. The options, the public datasets and what recording costs are in
 On a Mac, ovphysx simulates on the CPU and [mirabilis](https://github.com/tc-huang/mirabilis)
 renders the cameras with Metal's ray tracing; the datasets of the Hub
 collection were recorded so, about 900 tray episodes an hour on an M5 Max.
-From `mahjong/`, in mirabilis' environment:
+From `mahjong/`, with the Python of an Isaac Lab that has the macOS
+`ovphysx` runtime, and mirabilis' `mirabilis` and `isaaclab_mirabilis`
+packages on `PYTHONPATH`:
 
 ```sh
-PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.record \
+PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.record \
   --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
   --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
   --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
@@ -431,6 +433,7 @@ home to `outputs/eval/<name>`. It runs on a community host:
 MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
   PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
   SERVE_ARGS="--settle-steps 10"
+# A Reach evaluation, with `TASK=reach`, is summarized by
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 

@@ -155,10 +155,10 @@ scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製�
 
 ### 本機
 
-在 Mac 上，ovphysx 用 CPU 模擬，[mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機；Hub 集合裡的資料集就是這樣錄的，在 M5 Max 上托盤任務每小時約 900 個回合。在 `mahjong/` 下，用 mirabilis 的環境：
+在 Mac 上，ovphysx 用 CPU 模擬，[mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機；Hub 集合裡的資料集就是這樣錄的，在 M5 Max 上托盤任務每小時約 900 個回合。在 `mahjong/` 下，用裝了 macOS 版 `ovphysx` 的 Isaac Lab 的 Python，並把 mirabilis 的 `mirabilis` 和 `isaaclab_mirabilis` 套件放進 `PYTHONPATH`：
 
 ```sh
-PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.record \
+PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.record \
   --physics ovphysx --device cpu --renderer mirabilis --mirabilis-quality mac \
   --vcodec h264_videotoolbox --task tray --faces twos --detour --vary \
   --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
@@ -321,6 +321,7 @@ eval job 在主機上提供任務並對它執行 `lerobot-eval`，可依序評�
 MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
   PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
   SERVE_ARGS="--settle-steps 10"
+# Reach 的評估（`TASK=reach`）用下面這條整理
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 
