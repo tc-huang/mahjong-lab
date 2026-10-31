@@ -210,8 +210,13 @@ def test_bring_up_has_the_instance_stop_itself_before_the_run(
     commands = [command for command, _ in sent]
     upload = commands.index("rm -f ~/DONE && cat > ~/self_stop.sh")
     assert sent[upload][1] == vast.SELF_STOP.encode()
-    assert "self_stop.sh 2700 " in commands[upload + 1]
+    assert "self_stop.sh 900 " in commands[upload + 1]
     assert "main.sh" in commands[-1] and upload < len(commands) - 1
+    sent.clear()
+    vast.bring_up(
+        state, {"run.sh": "x"}, b"", resume=True, max_hours=2.0, self_stop_minutes=3
+    )
+    assert any("self_stop.sh 180 " in command for command, _ in sent)
 
 
 def test_watchdog_runs_the_given_action(vast):

@@ -51,7 +51,7 @@ volume:
 
 - A watchdog on this machine stops it after `--max-hours` (4.5 by default).
 - The pod stops itself, should this machine lose its connection:
-  `~/sky_workdir/self_stop.sh` stops it 45 minutes after `DONE`, or at
+  `~/sky_workdir/self_stop.sh` stops it 15 minutes after `DONE`, or at
   `--max-hours`, with the key RunPod puts in each pod's environment. On
   2026-10-14 that key read its own pod through the GraphQL API, and
   `runpodctl get pod` with it was refused; its `podStop` has not yet run on a

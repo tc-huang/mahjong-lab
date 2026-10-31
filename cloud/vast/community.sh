@@ -28,10 +28,11 @@
 # yaml: outputs/eval/NAME for eval, dagger and lab.yaml, outputs/accept for
 # accept, outputs/test/NAME for test, nothing for the jobs that push their
 # results to the Hub. vast.py's watchdog destroys the instance after
-# MAX_HOURS whatever happens, and the instance stops itself 45 minutes
-# after DONE. Exits 0 once the results are home, an EARLY_STOP's included,
-# whether or not vast.ai still lists the instance; 1 if the run or the copy
-# failed.
+# MAX_HOURS whatever happens, and the instance stops itself after DONE:
+# 3 minutes after for a job with no FETCH and no KEEP, whose results are on
+# the Hub already, else vast.py's default, time for FETCH to come home.
+# Exits 0 once the results are home, an EARLY_STOP's included, whether or
+# not vast.ai still lists the instance; 1 if the run or the copy failed.
 #
 # Required: OFFER (an offer id) or MACHINE (a machine id, whose offer id is
 # read just before renting: some hosts renumber their offers every minute).
@@ -92,6 +93,7 @@ for name in $secrets; do
   args+=(--no-secret "$name")
 done
 [ -n "$HF_SECRET" ] && args+=(--secret "HF_TOKEN=$HF_SECRET")
+[ -z "$FETCH" ] && [ -z "$KEEP" ] && args+=(--self-stop-minutes 3)
 
 if [ -z "$ATTACH" ]; then
   if [ -n "${MACHINE:-}" ]; then

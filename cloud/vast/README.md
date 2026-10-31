@@ -66,8 +66,11 @@ recording and a training instance can run at once.
   look, the watchdog still bounding it. After a fix is committed,
   `launch --resume --commit <new sha>` reruns on the same instance, whose
   setup then takes seconds.
-- The instance also stops itself, whatever becomes of this machine: 45
-  minutes after the run ends, or at `--max-hours` (`self_stop.sh`, with the
+- The instance also stops itself, whatever becomes of this machine:
+  `--self-stop-minutes` after the run ends (15 by default, time to bring an
+  evaluation's results home; `community.sh` gives 3 to a job that pushes
+  all it makes, as a recording host stopped 45 minutes after it had billed
+  40 of them idle on 2026-10-30), or at `--max-hours` (`self_stop.sh`, with the
   key vast.ai puts in each instance, `CONTAINER_API_KEY`,
   [docs](https://docs.vast.ai/guides/instances/docker-environment)). Its
   log is `~/self_stop.log` there; without the key it says so and leaves

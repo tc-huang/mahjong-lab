@@ -30,4 +30,4 @@ uv run python cloud/runpod/runpod.py --state NAME exec '<指令>' < input
 這裡沒有任何東西會刪除 pod：結果逐檔核對、確定存在別處後，才手動 `terminate`。會暫停 pod（保留 volume）的有兩個：
 
 - 本機的看門狗：`--max-hours`（預設 4.5）到了就暫停。
-- pod 自己停機，以免本機斷線：`~/sky_workdir/self_stop.sh` 在 `DONE` 後 45 分鐘，或 `--max-hours` 到了，用 RunPod 放進每台 pod 環境變數的 key 暫停它。2026-10-14 這把 key 透過 GraphQL API 讀得到自己這台 pod，用它跑 `runpodctl get pod` 則被拒；它的 `podStop` 還沒在真的 pod 上跑過，所以本機的看門狗照樣保留。log 是 `~/sky_workdir/self_stop.log`。
+- pod 自己停機，以免本機斷線：`~/sky_workdir/self_stop.sh` 在 `DONE` 後 15 分鐘，或 `--max-hours` 到了，用 RunPod 放進每台 pod 環境變數的 key 暫停它。2026-10-14 這把 key 透過 GraphQL API 讀得到自己這台 pod，用它跑 `runpodctl get pod` 則被拒；它的 `podStop` 還沒在真的 pod 上跑過，所以本機的看門狗照樣保留。log 是 `~/sky_workdir/self_stop.log`。

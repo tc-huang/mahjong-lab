@@ -36,7 +36,7 @@ destroyed once held a checkpoint not yet pushed); an offer whose host's
 listing ends before then, and an hour more, is passed over, as vast.ai
 takes the instance back when the listing ends. The instance also stops
 itself (self_stop.sh, with the key vast.ai gives it, CONTAINER_API_KEY):
-SELF_STOP_GRACE_MINUTES after the run writes DONE, or at --max-hours,
+--self-stop-minutes after the run writes DONE, or at --max-hours,
 should this machine sleep or lose its connection. The arm's meshes that
 fetch_so_arm.py fetched here go along with the code, so lab.yaml's setup
 finds them up to date: hosts sharing an IP had used up GitHub's
@@ -462,9 +462,11 @@ while true; do
   sleep 60
 done
 """
-SELF_STOP_GRACE_MINUTES = 45
-"""How long after DONE the instance stops itself: time for the launching
-machine to bring the results home or check the Hub, and destroy it."""
+SELF_STOP_GRACE_MINUTES = 15
+"""How long after DONE the instance stops itself by default: time for the
+launching machine to bring an evaluation's results home (about 320 MB) and
+destroy it. A job that pushes all it makes needs less (community.sh); 45
+minutes billed a recording host idle for 40 on 2026-10-30."""
 
 
 def self_stop_command(grace_s: float, cap: float) -> str:
@@ -693,6 +695,7 @@ def bring_up(
     resume: bool = False,
     min_down_mbps: float = MIN_DOWN_MBPS,
     max_hours: float | None = None,
+    self_stop_minutes: float = SELF_STOP_GRACE_MINUTES,
 ) -> None:
     """Attach SSH_KEY, wait for ssh, upload the code and scripts and, unless
     hold, start main.sh in the background. A new instance gets BOOT_MINUTES
@@ -779,10 +782,10 @@ def bring_up(
         # is a new one, its cap counting from now.
         ssh(state, "rm -f ~/DONE && cat > ~/self_stop.sh", data=SELF_STOP.encode())
         cap = (time.time() if resume else state["created"]) + max_hours * 3600
-        ssh(state, self_stop_command(SELF_STOP_GRACE_MINUTES * 60, cap))
+        ssh(state, self_stop_command(self_stop_minutes * 60, cap))
         print(
             time.strftime("%H:%M:%S"),
-            f"self-stop: {SELF_STOP_GRACE_MINUTES} min after DONE or at "
+            f"self-stop: {self_stop_minutes:g} min after DONE or at "
             + time.strftime("%H:%M", time.localtime(cap)),
         )
     if hold:
@@ -825,7 +828,13 @@ def launch(args) -> None:
             files["env.sh"] += f"export HOURLY_USD={state['hourly_usd']}\n"
         print(f"resuming instance {state['id']} with {commit}")
         bring_up(
-            state, files, archive, args.hold, resume=True, max_hours=args.max_hours
+            state,
+            files,
+            archive,
+            args.hold,
+            resume=True,
+            max_hours=args.max_hours,
+            self_stop_minutes=args.self_stop_minutes,
         )
         return
     found = offers(
@@ -911,6 +920,7 @@ def launch(args) -> None:
         args.hold,
         min_down_mbps=args.min_down_mbps,
         max_hours=args.max_hours,
+        self_stop_minutes=args.self_stop_minutes,
     )
 
 
@@ -1035,6 +1045,12 @@ def main() -> None:
     p.add_argument("--machine", type=int, help="rent this machine's offer")
     p.add_argument("--label", default="pi05-train")
     p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument(
+        "--self-stop-minutes",
+        type=float,
+        default=SELF_STOP_GRACE_MINUTES,
+        help="the instance stops itself this long after the run ends",
+    )
     p.add_argument(
         "--min-down-mbps",
         type=float,

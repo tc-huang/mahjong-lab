@@ -15,7 +15,7 @@ so the work goes on the volume: ~/sky_workdir, ~/datasets, ~/pi05_base and
 keeps its checkpoints. A watchdog started with the pod stops it after
 --max-hours, never terminates it; `terminate` does, by hand, once its
 results are safe elsewhere. The watchdog runs here, so the pod also stops
-itself (self_stop.sh, with the key RunPod gives the pod): 45 minutes after
+itself (self_stop.sh, with the key RunPod gives the pod): 15 minutes after
 the run writes ~/sky_workdir/DONE, or at --max-hours, should this machine
 lose its connection. State goes to outputs/runpod/NAME.json.
 
@@ -94,7 +94,7 @@ while true; do
   sleep 60
 done
 """
-SELF_STOP_GRACE_MINUTES = 45
+SELF_STOP_GRACE_MINUTES = 15
 """How long after DONE the pod stops itself: time to check its checkpoints
 on the Hub from the launching machine and terminate it."""
 
