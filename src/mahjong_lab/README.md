@@ -143,6 +143,77 @@ The camera starts inside the box, on the arm's left;
 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` moves it, in metres in the scene
 frame, and `-e VISER_FOV_DEG=` sets its vertical field of view.
 
+### Watching an evaluation live
+
+![Viser during an evaluation: the arm over the outlined target tile, with the task, preset views and the policy's two camera frames in the sidebar](../../assets/media/mahjong_viser_eval.webp)
+
+The best tray model so far,
+[`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr)
+at `step-030000` (57/84 on PhysX;
+[record, in Chinese](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)),
+on the first evaluation episode of Tray7TwosFaces in the CPU image, at
+about step 220: the jaws over the target, the Two Characters. Download the
+model as the record's reproduction does; the PaliGemma tokenizer must
+already be in the Hub cache for `HF_HUB_OFFLINE=1`. Run the commands from `mahjong/`.
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
+  -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
+  python -m mahjong_lab.scripts.serve --task tray --faces twos --num-envs 1 \
+  --physics newton_mjwarp --device cpu --start-offset-deg 5 --settle-steps 10 \
+  --host 0.0.0.0 --viz viser --eval-output-dir /workspace/outputs/eval/<run>
+# In another terminal, on the host; then open http://localhost:8080
+HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
+  --policy.path=outputs/hub/pi05_mahjong_v1_tray07_twos_vary_nodr/step-030000 \
+  --policy.device=mps --policy.dtype=bfloat16 --policy.compile_model=false \
+  --policy.n_action_steps=10 \
+  --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+  --eval.batch_size=1 --eval.n_episodes=1 --output_dir=outputs/eval/<run>_policy
+```
+
+The view appears once `lerobot-eval` starts stepping. The 3D view is the
+physics, lit as the stage is
+([src/mahjong_lab](README.md#previewing-a-task-in-the-browser));
+the sidebar adds, for environment 0
+([`viser_view.py`](viser_view.py)):
+
+- **Task**: the instruction, the target's face and the batch, and how the
+  episode ended.
+- **Views**: preset cameras: the arm's left (the start), behind the arm, over
+  the pad, the tray, and `front_cam`'s own pose.
+- **Policy cameras**: the `front_cam` and `gripper_cam` frames the policy
+  gets, at half size and before its processors, up to 10 a second.
+- The target tile outlined in orange under an arrow.
+
+None of it is on the USD stage, so no camera sees it and the policy's
+observations are unchanged. The episode runs up to 600 steps at about 1.75
+steps a second on an M5 Max, so about 6 minutes. Its outcome here says
+nothing of the model: this one timed out, as MuJoCo-Warp and Newton's
+renderer are not what it was trained on. Leave **Reset Episode** and
+**Pause Simulation** alone during an evaluation: they act on the
+environment under `lerobot-eval`.
+
+<details>
+<summary>How the image was taken</summary>
+
+The image is a headless Chromium screenshot taken while that ran, with
+`scripts/media/record_page.py` from a container in the server's network
+namespace ([recipe](../../../docker/isaaclab-newton-cpu/README.md#recording-the-gifs));
+`REC_CLICKS` closes Chromium's software-WebGL notice:
+
+```sh
+REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
+  --network container:<serve container> -e REC_WIDTH -e REC_HEIGHT -e REC_CLICKS \
+  -v "$PWD/scripts/media:/scripts:ro" -v "$PWD/outputs/recordings:/out" \
+  mcr.microsoft.com/playwright/python:v1.58.0-noble bash -c '
+    pip install -q --target /tmp/pw --break-system-packages playwright==1.58.0
+    PYTHONPATH=/tmp/pw python3 /scripts/record_page.py http://localhost:8080 /out 15 1'
+```
+
+It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
+
+</details>
+
 ### Tools
 
 | Use                                   | Command                                                                                                                                                                                                                                         | Environment  |

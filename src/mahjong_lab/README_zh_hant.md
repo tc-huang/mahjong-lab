@@ -97,6 +97,54 @@ Viser 是光柵化，所以用近似補上光柵化做不到的部分：
 
 視角一開始在燈箱裡、手臂的左側；用 `-e VISER_EYE=x,y,z -e VISER_LOOKAT=x,y,z` 移動，單位是公尺，座標是場景座標系，`-e VISER_FOV_DEG=` 改垂直視角。
 
+### 即時看評估
+
+![評估時的 Viser：手臂停在用橘色外框標出的目標牌上方，側邊欄有 task、預設視角和 policy 的兩支相機畫面](../../assets/media/mahjong_viser_eval.webp)
+
+圖中是目前最好的托盤模型 [`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr) 的 `step-030000`（PhysX 上 57/84，[紀錄](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），在 CPU 映像檔上跑 Tray7TwosFaces 第一個評估回合的第 220 步左右：夾爪停在目標牌二萬上方。模型照紀錄裡的重現步驟下載；用 `HF_HUB_OFFLINE=1` 時，PaliGemma 的 tokenizer 要先在 Hub cache 裡。指令在 `mahjong/` 下執行。
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \
+  -v "$PWD/outputs":/workspace/outputs mahjong-newton-cpu \
+  python -m mahjong_lab.scripts.serve --task tray --faces twos --num-envs 1 \
+  --physics newton_mjwarp --device cpu --start-offset-deg 5 --settle-steps 10 \
+  --host 0.0.0.0 --viz viser --eval-output-dir /workspace/outputs/eval/<run>
+# 在 host 的另一個終端機，然後打開 http://localhost:8080
+HF_HUB_OFFLINE=1 PYTHONPATH=src uv run lerobot-eval \
+  --policy.path=outputs/hub/pi05_mahjong_v1_tray07_twos_vary_nodr/step-030000 \
+  --policy.device=mps --policy.dtype=bfloat16 --policy.compile_model=false \
+  --policy.n_action_steps=10 \
+  --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
+  --eval.batch_size=1 --eval.n_episodes=1 --output_dir=outputs/eval/<run>_policy
+```
+
+畫面要等 `lerobot-eval` 開始 step 才會出現。3D 畫面是物理模擬的狀態，打光照 stage 的方式做（[上一節](#在瀏覽器預覽-task)）；側邊欄另外顯示第 0 個環境的（[`viser_view.py`](viser_view.py)）：
+
+- **Task**：指令、目標牌的牌面和 batch，以及回合怎麼結束。
+- **Views**：預設視角：手臂左側（一開始的視角）、手臂後方、墊子上方、托盤，以及 `front_cam` 本身的位置。
+- **Policy cameras**：policy 收到的 `front_cam` 和 `gripper_cam` 畫面，半尺寸、經 policy 的 processor 之前，每秒最多 10 張。
+- 目標牌用橘色外框和上方的箭頭標出。
+
+這些都不在 USD stage 上，任何相機都拍不到，policy 的觀測不受影響。一個回合最多 600 步，在 M5 Max 上每秒約 1.75 步，大約 6 分鐘。這裡的結果不代表模型的表現：這個回合 time out，因為 MuJoCo-Warp 和 Newton 的 renderer 不是它訓練時用的。評估進行時不要按 **Reset Episode** 和 **Pause Simulation**：它們會直接作用在 `lerobot-eval` 正在跑的環境上。
+
+<details>
+<summary>這張圖怎麼截的</summary>
+
+這張圖是評估進行時，用 `scripts/media/record_page.py` 從共用 server 網路的 container 以 headless Chromium 截的（[做法](../../../docker/isaaclab-newton-cpu/README_zh_hant.md#錄製-gif)）；`REC_CLICKS` 關掉 Chromium 的 software WebGL 提示：
+
+```sh
+REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
+  --network container:<serve container> -e REC_WIDTH -e REC_HEIGHT -e REC_CLICKS \
+  -v "$PWD/scripts/media:/scripts:ro" -v "$PWD/outputs/recordings:/out" \
+  mcr.microsoft.com/playwright/python:v1.58.0-noble bash -c '
+    pip install -q --target /tmp/pw --break-system-packages playwright==1.58.0
+    PYTHONPATH=/tmp/pw python3 /scripts/record_page.py http://localhost:8080 /out 15 1'
+```
+
+再把 `outputs/recordings/still.png` 縮成 1200 px 寬的 WebP。
+
+</details>
+
 ### 工具
 
 | 用途                       | 指令                                                                                                                                                                               | 環境          |
