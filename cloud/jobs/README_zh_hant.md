@@ -4,11 +4,13 @@
 
 在雲端 GPU 主機上執行的工作，不論由哪個平台租用。一個 job 是一份 SkyPilot task yaml（`envs`、`secrets`、`setup`、`run`），加上它的 `run` 呼叫的腳本；各平台的啟動器執行同一份 yaml：
 
-| 平台                | 啟動器                                                                                        |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README_zh_hant.md)                                   |
-| vast.ai             | [`cloud/vast/vast.py`](../vast/README_zh_hant.md)；community 主機用 `cloud/vast/community.sh` |
-| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README_zh_hant.md)                                       |
+| 平台                | 啟動器                                                                                        | 最後一次實機            |
+| ------------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README_zh_hant.md)                                   | 2026-10-13，已凍結      |
+| vast.ai             | [`cloud/vast/vast.py`](../vast/README_zh_hant.md)；community 主機用 `cloud/vast/community.sh` | 2026-10-30（community） |
+| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README_zh_hant.md)                                       | 2026-10-14，已凍結      |
+
+已凍結的啟動器不再加功能，只靠離線測試檢查；job 的開發都在 vast.ai 上。
 
 job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 job 每存一個 checkpoint 就推上 Hub（`hub_checkpoints.py`），所以主機中途不見時，最多只遺失正在寫的那一個。
 

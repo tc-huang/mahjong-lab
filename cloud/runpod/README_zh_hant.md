@@ -2,6 +2,8 @@
 
 [English](README.md) | 繁體中文
 
+> **已凍結。** `runpod.py` 最後一次在實機上跑是 2026-10-14；之後的修改，包括組織的 token（2026-10-29）和 15 分鐘自動停機，只跑過 `tests/test_runpod.py`。它用到的 `vast.py` 程式被改壞時，這些測試也會失敗。這裡不再加功能；要再用它租機器前，先跑一個短的 job，例如 `cloud/jobs/test.yaml`，並把日期記在這裡。
+
 在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../vast/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
 
 ## 設定

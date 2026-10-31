@@ -2,6 +2,13 @@
 
 English | [繁體中文](README_zh_hant.md)
 
+> **Frozen.** `runpod.py` last ran on a real pod on 2026-10-14; later
+> changes, the organization's token (2026-10-29) and the 15-minute
+> self-stop among them, ran only `tests/test_runpod.py`, which also fails
+> when a change to the `vast.py` code it uses breaks it. Add no features
+> here; before renting with it again, run a short job first, e.g.
+> `cloud/jobs/test.yaml`, and date the run here.
+
 Runs a SkyPilot training task on RunPod's community cloud without SkyPilot,
 whose RunPod catalog holds only the secure cloud. `runpod.py` rents a
 pod through RunPod's GraphQL API and runs the task yaml's `envs`, `setup`

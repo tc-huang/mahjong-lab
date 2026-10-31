@@ -6,11 +6,14 @@ What runs on a cloud GPU host, whichever platform rents it. A job is a
 SkyPilot task yaml (`envs`, `secrets`, `setup`, `run`) and the scripts its
 `run` calls; the platforms' launchers run the same yaml:
 
-| Platform            | Launcher                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)                                      |
-| vast.ai             | [`cloud/vast/vast.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` |
-| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README.md)                                          |
+| Platform            | Launcher                                                                                 | Last on a real host    |
+| ------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
+| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)                                      | 2026-10-13, frozen     |
+| vast.ai             | [`cloud/vast/vast.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` | 2026-10-30 (community) |
+| RunPod community    | [`cloud/runpod/runpod.py`](../runpod/README.md)                                          | 2026-10-14, frozen     |
+
+A frozen launcher gets no new features, and only offline tests check it;
+the jobs are developed on vast.ai.
 
 A job takes its inputs from its `envs` only, and keeps what it makes off
 the host as it goes: a training job pushes each checkpoint to the Hub as it

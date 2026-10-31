@@ -2,6 +2,15 @@
 
 English | [繁體中文](README_zh_hant.md)
 
+> **Frozen.** `launch.sh` and the tasks here last ran on a real host on
+> 2026-10-13 (pi0.5's training on a RunPod RTX PRO 6000,
+> [quantile stats](../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md));
+> jobs run on [vast](../vast/README.md) now, and later changes here ran
+> only the offline tests. The task yaml format stays maintained:
+> `cloud/jobs` and `isaaclab/lab.yaml`, which `vast.py` runs, are written
+> in it. Add no features here; before launching with it again, run
+> `cloud/jobs/test.yaml` once, and date the run here.
+
 The mahjong project's SkyPilot tasks for cloud GPUs, launched from
 `mahjong/` with the SkyPilot CLI of its uv project. Set it up once as in
 [One-time setup](#one-time-setup). Launch the

@@ -2,6 +2,8 @@
 
 [English](README.md) | 繁體中文
 
+> **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../vast/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
+
 麻將專案在雲端 GPU 上用的 SkyPilot task，在 `mahjong/` 用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。workdir 同步的是 `git archive` 取出的 HEAD 檔案，不是整個 checkout，所以上傳哪些檔案不再由 `.skyignore` 決定；working tree 有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動，並把 HEAD 的 SHA 以 `GIT_COMMIT` 傳給 task。叢集閒置後會自動關閉。
 
 目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](../../../skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](../../../skypilot/README_zh_hant.md)。
