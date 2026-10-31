@@ -54,7 +54,10 @@ recording and a training instance can run at once.
   580.95) or else 580.65, at most $2.1 an hour, the cheapest first,
   and a host's listing lasting at least `--max-hours` and an hour more:
   vast.ai takes the instance back when the listing ends.
-  Image `vastai/base-image:cuda-12.8.1-auto`, 220 GB of disk.
+  Image `vastai/base-image:cuda-12.8.1-auto`, 220 GB of disk. Host
+  memory of 64 GB, or for the record job what `RECORD_ARGS`' `--workers`
+  take with a fifth more (`ram_floor`): stand_rack's 3 workers peaked at
+  100 GB on 2026-10-30; `--ram` says otherwise.
 - A watchdog started with the instance stops it after `--max-hours`
   (2.5 by default) whatever else happens: the GPU is released and only
   the disk is billed, so a checkpoint or recording not yet pushed is kept.

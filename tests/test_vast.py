@@ -410,6 +410,18 @@ def test_finish_stops_waiting_on_a_stopped_instance(vast, monkeypatch, capsys):
     assert "instance exited" in capsys.readouterr().out
 
 
+def test_ram_floor_grows_with_a_recording_s_workers(vast, task):
+    assert vast.ram_floor(task, {}) == vast.RAM_GB
+    record = ROOT / "cloud/jobs/record.yaml"
+    args = "--task stand_rack --faces twos --episodes 1000 --chunk 16 --root dataset"
+    assert vast.ram_floor(record, {"RECORD_ARGS": args}) == vast.RAM_GB
+    three = {"RECORD_ARGS": args + " --workers 3", "PHYSICS": "ovphysx"}
+    # Above the 100 GB stand_rack's 3 workers peaked at on 2026-10-30.
+    assert vast.ram_floor(record, three) == 123
+    tray = {"RECORD_ARGS": args.replace("stand_rack", "tray") + " --workers 3"}
+    assert vast.ram_floor(record, tray) == 72
+
+
 def test_driver_floor_follows_the_task(vast, task):
     assert vast.driver_floor(task, None) == vast.MIN_DRIVER
     assert vast.driver_floor(task, "590.10") == (590, 10)

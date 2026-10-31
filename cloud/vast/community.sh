@@ -37,9 +37,10 @@
 # Required: OFFER (an offer id) or MACHINE (a machine id, whose offer id is
 # read just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), MAX_HOURS (3), DISK (150 GB), RAM
-# (64 GB), STATE (the yaml's name, outputs/vast/STATE.json), HF_SECRET,
-# TOKENIZER, FETCH, EARLY_STOP ("MIN MOST": stop an evaluation once at
-# least MIN episodes ended with at most MOST successes), KEEP=1 (keep the
+# (GB; vast.py's ram_floor by default, more for a recording's workers),
+# STATE (the yaml's name, outputs/vast/STATE.json), HF_SECRET, TOKENIZER,
+# FETCH, EARLY_STOP ("MIN MOST": stop an evaluation once at least MIN
+# episodes ended with at most MOST successes), KEEP=1 (keep the
 # instance at the end, its watchdog stopping rather than destroying it, and
 # bring home only the logs, not lerobot/ or videos/, for what is to run
 # there next), ATTACH=1 (watch the run already started on STATE's instance,
@@ -58,7 +59,7 @@ ATTACH=${ATTACH:-}
 HF_SECRET=${HF_SECRET:-HF_TOKEN_JOBS}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
-RAM=${RAM:-64}
+RAM=${RAM:-}
 OUT=$R/outputs/vast
 TASK=$OUT/${STATE}_community.yaml
 LOG=$OUT/$STATE.log
@@ -107,7 +108,7 @@ if [ -z "$ATTACH" ]; then
   say "renting offer $OFFER ($GPUS) for $SRC"
   hold=()
   [ "$TOKENIZER" = 1 ] && hold=(--hold)
-  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" --ram "$RAM" \
+  vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" ${RAM:+--ram "$RAM"} \
     --min-driver 580.95 "${pick[@]}" --label "$JOB" --max-hours "$MAX_HOURS" \
     --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" "${hold[@]}" --yes ||
     { say "launch failed"; exit 1; }

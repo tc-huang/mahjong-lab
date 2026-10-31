@@ -63,6 +63,7 @@ scripts it would run to outputs/vast/preview_*, secrets left out.
 import argparse
 import io
 import json
+import math
 import os
 import shlex
 import subprocess
@@ -211,6 +212,39 @@ def driver_floor(task_path: Path, given: str | None) -> tuple[int, int]:
     return int(major), int(minor)
 
 
+RAM_GB = 64
+"""The host memory to rent but for a recording's (ram_floor)."""
+RECORD_RAM_GB = {
+    "reach": 9,
+    "tray": 12,
+    "rack": 10,
+    "stand": 20,
+    "stand_rack": 26,
+}
+"""The host memory each worker of a recording takes [GB], over about 24 GB
+that do not grow with them: peaks of 3 workers of 16 envs on ovphysx were
+49 GB (reach), 56 (tray), 79 (stand) and 100 (stand_rack), 1 worker's 32
+(tray) and 49 (stand_rack); 4 rack workers' 50
+(experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md)."""
+
+
+def ram_floor(task_path: Path, overrides: dict[str, str]) -> int:
+    """The host memory to rent for the task with overrides [GB]: RAM_GB, or
+    for a recording what its workers take, a fifth more for headroom."""
+    task = yaml.safe_load(task_path.read_text())
+    if hub_repos.job_of(task) != "record":
+        return RAM_GB
+    from mahjong_lab.scripts.record_args import parse_args
+
+    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
+    envs.update(overrides)
+    argv = shlex.split(envs.get("RECORD_ARGS", ""))
+    argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "isaacsim_physx"]
+    args = parse_args(argv)
+    need = 1.2 * (24 + RECORD_RAM_GB[args.task] * args.workers)
+    return max(RAM_GB, math.ceil(need))
+
+
 def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
     try:
         major, minor = (int(x) for x in (version or "0.0").split(".")[:2])
@@ -224,7 +258,7 @@ def offers(
     community: bool = False,
     max_dph: float = MAX_DPH,
     disk: int = DISK_GB,
-    ram_gb: int = 64,
+    ram_gb: int = RAM_GB,
     cpus: int = 8,
     driver: tuple[int, int] = MIN_DRIVER,
     min_listed_hours: float = 0,
@@ -842,7 +876,7 @@ def launch(args) -> None:
         args.community,
         args.max_dph,
         args.disk,
-        args.ram,
+        args.ram or ram_floor(args.task, overrides),
         args.cpus,
         driver_floor(args.task, args.min_driver),
         args.max_hours + LISTED_MARGIN_HOURS,
@@ -1022,7 +1056,7 @@ def main() -> None:
     p.add_argument("--community", action="store_true")
     p.add_argument("--max-dph", type=float, default=MAX_DPH)
     p.add_argument("--disk", type=int, default=DISK_GB)
-    p.add_argument("--ram", type=int, default=64, help="GB")
+    p.add_argument("--ram", type=int, help="GB; default: ram_floor's")
     p.add_argument("--cpus", type=int, default=8)
     p.add_argument(
         "--min-driver", help="default: the task's MIN_DRIVER env, else 580.65"
