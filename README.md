@@ -22,6 +22,13 @@ output is the next one's input:
 
 ## Installation
 
+What you need:
+
+- uv. `uv sync` prepares Python 3.12, which `pyproject.toml` pins as `>=3.12,<3.13`.
+- Docker, to build the local Newton CPU image. [`docker/Dockerfile`](docker/Dockerfile) is made for linux/arm64 hosts without CUDA, such as an Apple Silicon Mac; other platforms are not verified.
+- macOS, to record locally: the local way in [Data collection](#data-collection) uses the macOS `ovphysx` runtime and mirabilis, which renders with Metal.
+- No local GPU: the GPU work goes to the vast.ai jobs.
+
 The project uses two Python environments, because the pinned LeRobot and
 Isaac Lab require different `numpy` versions (see
 [Why two environments](#why-two-environments)):
@@ -216,6 +223,14 @@ Each task's module, and the options it has; a flag not listed is not in that scr
 Each tool prints how the episodes ended and exits with 1 if one did not succeed.
 
 ### On vast.ai
+
+The vast.ai jobs need three tokens; `vast.py` reads them from the shell, then
+from the repository root's `.env` (the SSH key and the rest are in
+[cloud/vast](cloud/vast/README.md#setup)):
+
+- The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
+- `HF_TOKEN`: reads and writes the Hub's datasets, acceptance records and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
+- `SKYPILOT_DOCKER_PASSWORD`: pulls the private Isaac Lab image on ghcr.io, for the acceptance, recording, evaluation and DAgger jobs; the training jobs do not need it, nor does `community.sh`, which uses a public image.
 
 The accept job runs the same tool on a rented GPU with `PHYSICS=ovphysx`,
 which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
@@ -433,18 +448,18 @@ server that describes other ones. The options are in
 The parameters, side by side; locally they are the options of `serve` and
 `lerobot-eval`, on vast.ai the eval job's environment variables:
 
-| Parameter               | Locally                                                                                                                               | On vast.ai                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Task                    | `serve --task`                                                                                                                        | `TASK` (`tray` by default)                                                                                          |
-| Faces                   | `serve --faces`                                                                                                                       | `FACES` (`twos` by default)                                                                                         |
-| Environments            | `serve --num-envs`, the same as `lerobot-eval --eval.batch_size`                                                                      | `ENVS` (14 by default)                                                                                              |
-| Episodes                | `lerobot-eval --eval.n_episodes`                                                                                                      | `EPISODES` (84 by default)                                                                                          |
-| Model                   | `lerobot-eval --policy.path=<pretrained_model>`                                                                                       | `REPO=<owner>/<model>` and `REV=step-030000`; `REPO` may list `REPO@REV` models, comma-separated, evaluated in turn |
-| Steps run of each chunk | `lerobot-eval --policy.n_action_steps`                                                                                                | `N_ACTION_STEPS` (10 by default); may list numbers, comma-separated, evaluated in turn                              |
-| Engine                  | `serve --physics`                                                                                                                     | `PHYSICS` (`isaacsim_physx` by default)                                                                             |
-| Start offset            | `serve --start-offset-deg` (0 by default)                                                                                             | fixed at 5 degrees                                                                                                  |
-| Other `serve` options   | straight after `serve`, e.g. `--settle-steps 10`: hold the arms still for 10 steps after a reset, past the last episode's ghost tiles | `SERVE_ARGS="--settle-steps 10"`                                                                                    |
-| Where the results go    | `serve --eval-output-dir` and `lerobot-eval --output_dir`                                                                             | `NAME`: written to `outputs/eval/<NAME>`                                                                            |
+| Parameter                      | Locally                                                                                                                               | On vast.ai                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Task                           | `serve --task`                                                                                                                        | `TASK` (`tray` by default)                                                                                          |
+| Faces                          | `serve --faces`                                                                                                                       | `FACES` (`twos` by default)                                                                                         |
+| Environments                   | `serve --num-envs`, the same as `lerobot-eval --eval.batch_size`                                                                      | `ENVS` (14 by default)                                                                                              |
+| Episodes                       | `lerobot-eval --eval.n_episodes`                                                                                                      | `EPISODES` (84 by default)                                                                                          |
+| Model                          | `lerobot-eval --policy.path=<pretrained_model>`                                                                                       | `REPO=<owner>/<model>` and `REV=step-030000`; `REPO` may list `REPO@REV` models, comma-separated, evaluated in turn |
+| Steps run of each action chunk | `lerobot-eval --policy.n_action_steps`                                                                                                | `N_ACTION_STEPS` (10 by default); may list numbers, comma-separated, evaluated in turn                              |
+| Engine                         | `serve --physics`                                                                                                                     | `PHYSICS` (`isaacsim_physx` by default)                                                                             |
+| Start offset                   | `serve --start-offset-deg` (0 by default)                                                                                             | fixed at 5 degrees                                                                                                  |
+| Other `serve` options          | straight after `serve`, e.g. `--settle-steps 10`: hold the arms still for 10 steps after a reset, past the last episode's ghost tiles | `SERVE_ARGS="--settle-steps 10"`                                                                                    |
+| Where the results go           | `serve --eval-output-dir` and `lerobot-eval --output_dir`                                                                             | `NAME`: written to `outputs/eval/<NAME>`                                                                            |
 
 ### Locally
 

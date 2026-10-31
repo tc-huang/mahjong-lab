@@ -18,6 +18,13 @@ SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 Le
 
 ## 安裝
 
+需要的工具：
+
+- uv。Python 3.12 由 `uv sync` 準備，`pyproject.toml` 限定 `>=3.12,<3.13`。
+- Docker，用來建本機的 Newton CPU image。[`docker/Dockerfile`](docker/Dockerfile) 為 linux/arm64 且沒有 CUDA 的主機設計，例如 Apple Silicon 的 Mac；其他平台沒有驗證過。
+- macOS，如果要在本機錄製：[資料蒐集](#資料蒐集)的本機做法用 macOS 版的 `ovphysx` 和以 Metal 渲染的 mirabilis。
+- 不需要本機 GPU：GPU 的工作交給 vast.ai 的 job。
+
 專案使用兩個 Python 環境，因為目前釘住的 LeRobot 和 Isaac Lab 要求不同版本的 `numpy`（見[為什麼要兩個環境](#為什麼要兩個環境)）：
 
 | 環境                   | 用途                                                | 設定方式                                                     |
@@ -165,6 +172,12 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 ### 在 vast.ai 上
 
+用 vast.ai 的 job 前要備好三個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
+
+- vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
+- `HF_TOKEN`：讀寫 Hub 上的資料集、驗收紀錄與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
+- `SKYPILOT_DOCKER_PASSWORD`：拉 ghcr.io 上私有的 Isaac Lab image，驗收、錄製、評估和 DAgger 用；訓練 job 不需要，`community.sh` 改用公開的 image，也不需要。
+
 accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
 
 - Reach：`--faces <red|twos> --perturb --start-offset-deg 5`
@@ -217,14 +230,14 @@ scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製�
 
 `record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收](#物理驗收)相同，各任務有哪些見那裡的表。
 
-| 選項            | 意思                                                            | 可以是                                                                 |
-| --------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `--task`        | 錄哪個任務                                                      | `reach`（預設，要加 `--faces`）、`tray`、`stand`、`rack`、`stand_rack` |
-| `--episodes`    | 要錄到幾個成功的回合（必填）                                    | 任意正整數                                                             |
-| `--chunk`       | 每一批幾個成功的回合；一批寫成一個 HDF5，轉換和上傳都以批為單位 | 預設 100                                                               |
-| `--envs`        | 同時模擬的環境數                                                | 預設 4                                                                 |
-| `--skip-frames` | 轉成 LeRobot 時，每個回合開頭丟掉的幀數                         | 預設 0；`--start-still` 需要它                                         |
-| `--root`        | 放 LeRobot 資料集的目錄；沒給就只寫 HDF5、不轉換                | 任意目錄                                                               |
+| 選項            | 意思                                                                     | 可以是                                                                 |
+| --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `--task`        | 錄哪個任務                                                               | `reach`（預設，要加 `--faces`）、`tray`、`stand`、`rack`、`stand_rack` |
+| `--episodes`    | 要錄到幾個成功的回合（必填）                                             | 任意正整數                                                             |
+| `--chunk`       | 每一批（chunk）幾個成功的回合；一批寫成一個 HDF5，轉換和上傳都以批為單位 | 預設 100                                                               |
+| `--envs`        | 同時模擬的環境數                                                         | 預設 4                                                                 |
+| `--skip-frames` | 轉成 LeRobot 時，每個回合開頭丟掉的幀數                                  | 預設 0；`--start-still` 需要它                                         |
+| `--root`        | 放 LeRobot 資料集的目錄；沒給就只寫 HDF5、不轉換                         | 任意目錄                                                               |
 
 ### 本機
 
@@ -345,18 +358,18 @@ uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
 
 兩邊的參數對照；本機是 `serve` 加 `lerobot-eval` 的選項，vast.ai 是 eval job 的環境變數：
 
-| 參數                | 本機                                                                                              | 在 vast.ai 上                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 任務                | `serve --task`                                                                                    | `TASK`（預設 `tray`）                                                                         |
-| 牌面                | `serve --faces`                                                                                   | `FACES`（預設 `twos`）                                                                        |
-| 環境數              | `serve --num-envs`，和 `lerobot-eval --eval.batch_size` 要相同                                    | `ENVS`（預設 14）                                                                             |
-| 回合數              | `lerobot-eval --eval.n_episodes`                                                                  | `EPISODES`（預設 84）                                                                         |
-| 模型                | `lerobot-eval --policy.path=<pretrained_model>`                                                   | `REPO=<owner>/<model>` 加 `REV=step-030000`；`REPO` 可列多個 `REPO@REV`，用逗號分開，依序評估 |
-| 每個 chunk 執行幾步 | `lerobot-eval --policy.n_action_steps`                                                            | `N_ACTION_STEPS`（預設 10）；可列多個，用逗號分開，依序評估                                   |
-| 引擎                | `serve --physics`                                                                                 | `PHYSICS`（預設 `isaacsim_physx`）                                                            |
-| 起始偏移            | `serve --start-offset-deg`（預設 0）                                                              | 固定 5 度                                                                                     |
-| 其他 `serve` 選項   | 直接加在 `serve` 後面，例如 `--settle-steps 10`：reset 後先讓手臂停住 10 步，避開上一回合牌的殘影 | `SERVE_ARGS="--settle-steps 10"`                                                              |
-| 結果的位置          | `serve --eval-output-dir` 和 `lerobot-eval --output_dir`                                          | `NAME`：寫到 `outputs/eval/<NAME>`                                                            |
+| 參數                       | 本機                                                                                              | 在 vast.ai 上                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 任務                       | `serve --task`                                                                                    | `TASK`（預設 `tray`）                                                                         |
+| 牌面                       | `serve --faces`                                                                                   | `FACES`（預設 `twos`）                                                                        |
+| 環境數                     | `serve --num-envs`，和 `lerobot-eval --eval.batch_size` 要相同                                    | `ENVS`（預設 14）                                                                             |
+| 回合數                     | `lerobot-eval --eval.n_episodes`                                                                  | `EPISODES`（預設 84）                                                                         |
+| 模型                       | `lerobot-eval --policy.path=<pretrained_model>`                                                   | `REPO=<owner>/<model>` 加 `REV=step-030000`；`REPO` 可列多個 `REPO@REV`，用逗號分開，依序評估 |
+| 每個 action chunk 執行幾步 | `lerobot-eval --policy.n_action_steps`                                                            | `N_ACTION_STEPS`（預設 10）；可列多個，用逗號分開，依序評估                                   |
+| 引擎                       | `serve --physics`                                                                                 | `PHYSICS`（預設 `isaacsim_physx`）                                                            |
+| 起始偏移                   | `serve --start-offset-deg`（預設 0）                                                              | 固定 5 度                                                                                     |
+| 其他 `serve` 選項          | 直接加在 `serve` 後面，例如 `--settle-steps 10`：reset 後先讓手臂停住 10 步，避開上一回合牌的殘影 | `SERVE_ARGS="--settle-steps 10"`                                                              |
+| 結果的位置                 | `serve --eval-output-dir` 和 `lerobot-eval --output_dir`                                          | `NAME`：寫到 `outputs/eval/<NAME>`                                                            |
 
 ### 本機
 
