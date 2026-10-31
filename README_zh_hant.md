@@ -165,7 +165,27 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-主機跑的是 `--commit` 那一版程式，所以啟動前要先 commit。job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`，讓另一台主機上的錄製 job 找得到。
+指令的各部分。`vast.py` 的部分在錄製、訓練、評估 job 也一樣，之後不再重列：
+
+| 部分              | 意思                                                                                   | 可以換成                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--state accept`  | 這次租用的紀錄，存在 `outputs/vast/accept.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；錄製用 `rec`、訓練用 `train`                                                                           |
+| `launch`          | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
+| `--commit <sha>`  | 主機跑的程式版本，所以啟動前要先 commit                                                | 任何已 commit 的版本                                                                                             |
+| `--task`          | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
+| `--env KEY=VALUE` | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
+| `--yes`           | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
+
+其他旗標（`--max-hours`、`--gpus`、`--max-dph` 等）見 `vast.py launch --help`。accept job 的環境變數：
+
+| 變數                           | 意思                                                                                                         | 可以是                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `ACCEPT_EULA=Y`                | 同意 NVIDIA Isaac Sim 的授權條款                                                                             | 只能是 `Y`                  |
+| `PHYSICS=ovphysx`              | 驗收用的引擎，要和之後錄製用的相同                                                                           | `ovphysx`、`isaacsim_physx` |
+| `RECORD_ARGS`                  | 要驗收的 policy，寫法和錄製 job 的相同                                                                       | 上面兩種寫法                |
+| `HUB_DATASET=tc-huang-mahjong` | 驗收紀錄上傳到哪個 Hub 帳號；launcher 會補成 `<帳號>/<資料集名>`，資料集名由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織         |
+
+job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`，讓另一台主機上的錄製 job 找得到。
 
 <details>
 <summary>相關檔案</summary>
@@ -183,6 +203,17 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收](#物理驗收)相同，各任務有哪些見那裡的表。
+
+| 選項            | 意思                                                            | 可以是                                                                 |
+| --------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `--task`        | 錄哪個任務                                                      | `reach`（預設，要加 `--faces`）、`tray`、`stand`、`rack`、`stand_rack` |
+| `--episodes`    | 要錄到幾個成功的回合（必填）                                    | 任意正整數                                                             |
+| `--chunk`       | 每一批幾個成功的回合；一批寫成一個 HDF5，轉換和上傳都以批為單位 | 預設 100                                                               |
+| `--envs`        | 同時模擬的環境數                                                | 預設 4                                                                 |
+| `--skip-frames` | 轉成 LeRobot 時，每個回合開頭丟掉的幀數                         | 預設 0；`--start-still` 需要它                                         |
+| `--root`        | 放 LeRobot 資料集的目錄；沒給就只寫 HDF5、不轉換                | 任意目錄                                                               |
+
 ### 本機
 
 在 Mac 上，ovphysx 用 CPU 模擬，[mirabilis](https://github.com/tc-huang/mirabilis) 以 Metal 光線追蹤渲染相機；Hub 集合裡的資料集就是這樣錄的，在 M5 Max 上托盤任務每小時約 900 個回合。在 `mahjong/` 下，用裝了 macOS 版 `ovphysx` 的 Isaac Lab 的 Python，並把 mirabilis 的 `mirabilis` 和 `isaaclab_mirabilis` 套件放進 `PYTHONPATH`：
@@ -194,6 +225,19 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
   --start-offset-deg 5 --skip-frames 10 --workers 2 --envs 8 --chunk 16 \
   --episodes 1000 --root dataset
 ```
+
+只有本機才有的部分：
+
+| 部分                                  | 意思                                                    | 可以換成                                                                  |
+| ------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `PYTHONPATH=src:<mirabilis packages>` | 讓 Python 找到 `mahjong_lab` 和 mirabilis 的兩個套件    | 固定這樣                                                                  |
+| `<isaaclab python>`                   | 裝了 macOS 版 `ovphysx` 的 Isaac Lab 的 Python          | 你的路徑                                                                  |
+| `--physics ovphysx`                   | 物理引擎（必填，沒有預設）                              | `newton_mjwarp`、`isaacsim_physx`、`ovphysx`；Newton 上托盤沒有成功的回合 |
+| `--device cpu`                        | 跑在哪個裝置                                            | `cpu`（預設）                                                             |
+| `--renderer mirabilis`                | 相機的渲染器                                            | `engine`（預設，用引擎自己的）、`mirabilis`                               |
+| `--mirabilis-quality mac`             | mirabilis 的畫質                                        | `newton`（預設）、`high`、`mac`                                           |
+| `--vcodec h264_videotoolbox`          | 影片的編碼器                                            | 不給就用 LeRobot 預設的 `libsvtav1`                                       |
+| `--workers 2`                         | 同時錄批次的行程數，各有 `--envs` 個環境；需要 `--root` | 預設 1                                                                    |
 
 `src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
 
@@ -208,6 +252,15 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
+
+record job 的環境變數；`vast.py` 的部分見[物理驗收](#在-vastai-上ovphysx)：
+
+| 變數                           | 意思                                                                                                           | 可以是                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `ACCEPT_EULA=Y`                | 同意 NVIDIA Isaac Sim 的授權條款                                                                               | 只能是 `Y`                  |
+| `PHYSICS=ovphysx`              | 錄製用的引擎，即本機的 `--physics`；要和驗收的相同                                                             | `ovphysx`、`isaacsim_physx` |
+| `RECORD_ARGS`                  | 上表的 `record` 選項；影響 policy 的（`--task`、`--faces`、`--detour` 等）要和驗收時給的一致，才找得到驗收紀錄 | 見上表                      |
+| `HUB_DATASET=tc-huang-mahjong` | 資料集推到哪個 Hub 帳號；資料集名同樣由 `RECORD_ARGS` 和 `PHYSICS` 決定                                        | 你的 Hub 帳號或組織         |
 
 <details>
 <summary>相關檔案</summary>
@@ -231,6 +284,16 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 ## 模型訓練
 
 policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+
+兩邊的參數對照：
+
+| 參數         | 本機                                                                             | 在 vast.ai 上                                                                                             |
+| ------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 資料集       | `DATASET_ROOT=dataset/<dataset>`：本機的 LeRobot 資料集目錄                      | `DATASET_REPO=<owner>/<dataset>`：從 Hub 下載                                                             |
+| policy       | 指令最後的名稱：`act`、`pi0`、`pi05`、`smolvla`、`multi_task_dit`                | `--task` 的 yaml：`train_act.yaml`、`train_pi05.yaml`                                                     |
+| 精度         | `AMP=bf16`：用 LeRobot 原生的 bf16 autocast 和 fused AdamW；不給就用 policy 預設 | 同左                                                                                                      |
+| 輸出         | `OUTPUT_DIR`：預設 `outputs/lerobot/<JOB_NAME>`，不能已經存在                    | `HUB_REPO=<owner>/<model>`：每個 checkpoint 推到 `step-<n>` 分支；名稱要是 `<policy>_<資料集名>[_<變體>]` |
+| 其他訓練參數 | 接在 policy 名稱後面，會蓋過預設                                                 | `TRAIN_ARGS`                                                                                              |
 
 ### 本機
 
@@ -268,6 +331,21 @@ uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
 
 `mahjong_lab.scripts.serve` 在 Isaac Lab 的環境裡執行任務，uv 環境的 `lerobot-eval` 透過 WebSocket 連過來評估；它把每個回合的結果寫進 `outputs/eval/<task>_<時間>/episodes.jsonl`，或 `--eval-output-dir`。評估的 seed 從 1,000,000 起，和錄製的分開；預設的 `--stratify` 讓每種牌面當目標的次數相同。任務照 LeRobot 的模擬器慣例提供（[`lerobot_sim.py`](src/mahjong_lab/lerobot_sim.py)），plugin 會拒絕描述其他慣例的 server。其他選項見 [`serve.py`](src/mahjong_lab/scripts/serve.py) 的 docstring。
 
+兩邊的參數對照；本機是 `serve` 加 `lerobot-eval` 的選項，vast.ai 是 eval job 的環境變數：
+
+| 參數                | 本機                                                                                              | 在 vast.ai 上                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 任務                | `serve --task`                                                                                    | `TASK`（預設 `tray`）                                                                         |
+| 牌面                | `serve --faces`                                                                                   | `FACES`（預設 `twos`）                                                                        |
+| 環境數              | `serve --num-envs`，和 `lerobot-eval --eval.batch_size` 要相同                                    | `ENVS`（預設 14）                                                                             |
+| 回合數              | `lerobot-eval --eval.n_episodes`                                                                  | `EPISODES`（預設 84）                                                                         |
+| 模型                | `lerobot-eval --policy.path=<pretrained_model>`                                                   | `REPO=<owner>/<model>` 加 `REV=step-030000`；`REPO` 可列多個 `REPO@REV`，用逗號分開，依序評估 |
+| 每個 chunk 執行幾步 | `lerobot-eval --policy.n_action_steps`                                                            | `N_ACTION_STEPS`（預設 10）；可列多個，用逗號分開，依序評估                                   |
+| 引擎                | `serve --physics`                                                                                 | `PHYSICS`（預設 `isaacsim_physx`）                                                            |
+| 起始偏移            | `serve --start-offset-deg`（預設 0）                                                              | 固定 5 度                                                                                     |
+| 其他 `serve` 選項   | 直接加在 `serve` 後面，例如 `--settle-steps 10`：reset 後先讓手臂停住 10 步，避開上一回合牌的殘影 | `SERVE_ARGS="--settle-steps 10"`                                                              |
+| 結果的位置          | `serve --eval-output-dir` 和 `lerobot-eval --output_dir`                                          | `NAME`：寫到 `outputs/eval/<NAME>`                                                            |
+
 ### 本機
 
 [CPU 映像檔](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)在 Newton MuJoCo-Warp 上提供任務，給 uv 環境裡的 policy 評估；不加 `--lerobot-eval` 時，`serve.py` 會等待 host 上啟動的 `lerobot-eval`。Newton 的物理和 renderer 與資料集錄製時不同，所以這只檢查 policy 的流程，不代表成功率；兩個環境每步約 0.8 秒。`--viz viser` 可以即時看評估（見[即時看評估](#即時看評估)）。
@@ -283,6 +361,19 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
+
+只有本機才有的部分：
+
+| 部分                                                                            | 意思                                                    | 可以換成                |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------- |
+| `-p 127.0.0.1:8765:8765`                                                        | 把 `serve` 的 WebSocket 埠開給 host 上的 `lerobot-eval` | 固定這樣                |
+| `-p 127.0.0.1:8080:8080`                                                        | Viser 的網頁埠                                          | 不用 `--viz` 時可以拿掉 |
+| `-v "$PWD":/workspace:ro`、`-v "$PWD/outputs":/workspace/outputs`               | 程式唯讀掛進去，結果寫回 host 的 `outputs/`             | 固定這樣                |
+| `--physics newton_mjwarp --device cpu`                                          | CPU image 的引擎和裝置                                  | 固定這樣                |
+| `--host 0.0.0.0`                                                                | 讓 container 外的 `lerobot-eval` 連得到                 | 預設 `127.0.0.1`        |
+| `--viz viser`                                                                   | 在 `http://localhost:8080` 看 3D 畫面                   | 不加就沒有畫面          |
+| `--env.discover_packages_path=mahjong_lab.lerobot_plugin`、`--env.type=mahjong` | 讓 `lerobot-eval` 載入並使用本專案的環境                | 固定這樣                |
+| `--policy.device=mps`                                                           | policy 跑在哪個裝置                                     | `cpu`、`mps`、`cuda`    |
 
 在 Mac 上，`--renderer mirabilis` 改用 [mirabilis](https://github.com/tc-huang/mirabilis) 取代 Newton 的 renderer 渲染相機，每步約 0.08 秒。server 在 mirabilis 的環境裡直接執行，那個環境有 Isaac Lab 但沒有 `websockets`；`lerobot-eval` 的連法同上。
 
@@ -354,6 +445,15 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
 # Reach 的評估（`TASK=reach`）用下面這條整理
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
+
+和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
+
+| 部分                          | 意思                                                                      | 可以換成                                                |
+| ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                                   |
+| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[物理驗收](#在-vastai-上ovphysx) |
+| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job                 |
+| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                                  |
 
 <details>
 <summary>相關檔案</summary>

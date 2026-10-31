@@ -219,8 +219,29 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-The host runs the code of `--commit`, so commit before launching. The job
-writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit,
+The parts of the command. `vast.py`'s are the same for the record, training
+and eval jobs, and are not listed again:
+
+| Part              | Meaning                                                                                                   | Can be                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--state accept`  | this rental's record, in `outputs/vast/accept.json`; one name per job so they do not overwrite each other | any name; `rec` for recording, `train` for training                                                               |
+| `launch`          | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                 |
+| `--commit <sha>`  | the code the host runs, so commit before launching                                                        | any committed version                                                                                             |
+| `--task`          | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/` |
+| `--env KEY=VALUE` | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                             |
+| `--yes`           | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                     |
+
+Other flags (`--max-hours`, `--gpus`, `--max-dph` and more) are in
+`vast.py launch --help`. The accept job's environment variables:
+
+| Variable                       | Meaning                                                                                                                                         | Can be                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `ACCEPT_EULA=Y`                | accept the NVIDIA Isaac Sim license terms                                                                                                       | only `Y`                         |
+| `PHYSICS=ovphysx`              | the engine to accept on, the same as the recording's                                                                                            | `ovphysx`, `isaacsim_physx`      |
+| `RECORD_ARGS`                  | the policy to accept, written as the record job's are                                                                                           | the two forms above              |
+| `HUB_DATASET=tc-huang-mahjong` | the Hub account the acceptance is uploaded to; the launcher makes it `<account>/<dataset name>`, the name following `RECORD_ARGS` and `PHYSICS` | your Hub account or organization |
+
+The job writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit,
 the GPU and how the episodes ended. It also uploads the file to the Hub
 dataset's `acceptance/`, where the record job on another host finds it.
 
@@ -243,6 +264,20 @@ environment converts each chunk to a LeRobot dataset while the next one
 records. The options, the public datasets and what recording costs are in
 [Recording](src/mahjong_lab/docs/recording.md).
 
+The `record` options are given directly locally, and inside `RECORD_ARGS` on
+vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
+and `--start-still` mean what they do in [Physics acceptance](#physics-acceptance),
+whose table says which tasks have which.
+
+| Option          | Meaning                                                                                        | Can be                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `--task`        | the task to record                                                                             | `reach` (default; add `--faces`), `tray`, `stand`, `rack`, `stand_rack` |
+| `--episodes`    | the successful episodes to hold (required)                                                     | any positive integer                                                    |
+| `--chunk`       | successful episodes per chunk; a chunk is one HDF5 file, and conversion and upload go by chunk | 100 by default                                                          |
+| `--envs`        | environments simulated at once                                                                 | 4 by default                                                            |
+| `--skip-frames` | frames dropped at each episode's start when converting to LeRobot                              | 0 by default; `--start-still` needs it                                  |
+| `--root`        | the directory for the LeRobot datasets; without it only HDF5 is written and nothing converts   | any directory                                                           |
+
 ### Locally
 
 On a Mac, ovphysx simulates on the CPU and [mirabilis](https://github.com/tc-huang/mirabilis)
@@ -260,6 +295,19 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
   --episodes 1000 --root dataset
 ```
 
+The parts only a local run has:
+
+| Part                                  | Meaning                                                                             | Can be                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `PYTHONPATH=src:<mirabilis packages>` | lets Python find `mahjong_lab` and mirabilis' two packages                          | as written                                                                       |
+| `<isaaclab python>`                   | the Python of an Isaac Lab that has the macOS `ovphysx` runtime                     | your path                                                                        |
+| `--physics ovphysx`                   | the physics engine (required, no default)                                           | `newton_mjwarp`, `isaacsim_physx`, `ovphysx`; no tray episode succeeds on Newton |
+| `--device cpu`                        | where it runs                                                                       | `cpu` (default)                                                                  |
+| `--renderer mirabilis`                | what renders the cameras                                                            | `engine` (default, the engine's own), `mirabilis`                                |
+| `--mirabilis-quality mac`             | mirabilis' quality                                                                  | `newton` (default), `high`, `mac`                                                |
+| `--vcodec h264_videotoolbox`          | the videos' encoder                                                                 | LeRobot's default, `libsvtav1`, if not given                                     |
+| `--workers 2`                         | processes recording chunks at once, each with `--envs` environments; needs `--root` | 1 by default                                                                     |
+
 `src/data/push_to_hub.py` puts the dataset on the Hugging Face Hub.
 
 ### On vast.ai
@@ -276,6 +324,16 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
+
+The record job's environment variables; `vast.py`'s parts are in
+[Physics acceptance](#on-vastai-ovphysx):
+
+| Variable                       | Meaning                                                                                                                                                | Can be                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `ACCEPT_EULA=Y`                | accept the NVIDIA Isaac Sim license terms                                                                                                              | only `Y`                         |
+| `PHYSICS=ovphysx`              | the engine to record on, a local run's `--physics`; the same as the acceptance's                                                                       | `ovphysx`, `isaacsim_physx`      |
+| `RECORD_ARGS`                  | the options of the table above; those that shape the policy (`--task`, `--faces`, `--detour` and so on) must match the acceptance's for it to be found | see the table above              |
+| `HUB_DATASET=tc-huang-mahjong` | the Hub account the dataset is pushed to; its name follows `RECORD_ARGS` and `PHYSICS` too                                                             | your Hub account or organization |
 
 <details>
 <summary>Files</summary>
@@ -301,6 +359,16 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 Policies train with LeRobot in the uv environment: ACT, PI0, PI0.5, SmolVLA
 and Multi-Task DiT go through `scripts/train_lerobot.sh`. Each run's
 settings, cost and results are in [experiments/mahjong](experiments/mahjong/README.md).
+
+The parameters, side by side:
+
+| Parameter           | Locally                                                                                       | On vast.ai                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Dataset             | `DATASET_ROOT=dataset/<dataset>`: a local LeRobot dataset directory                           | `DATASET_REPO=<owner>/<dataset>`: downloaded from the Hub                                                                    |
+| Policy              | the name last in the command: `act`, `pi0`, `pi05`, `smolvla`, `multi_task_dit`               | the `--task` yaml: `train_act.yaml`, `train_pi05.yaml`                                                                       |
+| Precision           | `AMP=bf16`: LeRobot's native bf16 autocast and fused AdamW; the policy's default if not given | as locally                                                                                                                   |
+| Output              | `OUTPUT_DIR`: `outputs/lerobot/<JOB_NAME>` by default, which must not exist yet               | `HUB_REPO=<owner>/<model>`: each checkpoint goes to the branch `step-<n>`; the name is `<policy>_<dataset name>[_<variant>]` |
+| Other training args | after the policy name, overriding the presets                                                 | `TRAIN_ARGS`                                                                                                                 |
 
 ### Locally
 
@@ -349,6 +417,22 @@ equally often. The task is served in LeRobot's simulator conventions
 server that describes other ones. The options are in
 [`serve.py`](src/mahjong_lab/scripts/serve.py)'s docstring.
 
+The parameters, side by side; locally they are the options of `serve` and
+`lerobot-eval`, on vast.ai the eval job's environment variables:
+
+| Parameter               | Locally                                                                                                                               | On vast.ai                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Task                    | `serve --task`                                                                                                                        | `TASK` (`tray` by default)                                                                                          |
+| Faces                   | `serve --faces`                                                                                                                       | `FACES` (`twos` by default)                                                                                         |
+| Environments            | `serve --num-envs`, the same as `lerobot-eval --eval.batch_size`                                                                      | `ENVS` (14 by default)                                                                                              |
+| Episodes                | `lerobot-eval --eval.n_episodes`                                                                                                      | `EPISODES` (84 by default)                                                                                          |
+| Model                   | `lerobot-eval --policy.path=<pretrained_model>`                                                                                       | `REPO=<owner>/<model>` and `REV=step-030000`; `REPO` may list `REPO@REV` models, comma-separated, evaluated in turn |
+| Steps run of each chunk | `lerobot-eval --policy.n_action_steps`                                                                                                | `N_ACTION_STEPS` (10 by default); may list numbers, comma-separated, evaluated in turn                              |
+| Engine                  | `serve --physics`                                                                                                                     | `PHYSICS` (`isaacsim_physx` by default)                                                                             |
+| Start offset            | `serve --start-offset-deg` (0 by default)                                                                                             | fixed at 5 degrees                                                                                                  |
+| Other `serve` options   | straight after `serve`, e.g. `--settle-steps 10`: hold the arms still for 10 steps after a reset, past the last episode's ghost tiles | `SERVE_ARGS="--settle-steps 10"`                                                                                    |
+| Where the results go    | `serve --eval-output-dir` and `lerobot-eval --output_dir`                                                                             | `NAME`: written to `outputs/eval/<NAME>`                                                                            |
+
 ### Locally
 
 The [CPU image](src/mahjong_lab/README.md#previewing-a-task-in-the-browser)
@@ -370,6 +454,19 @@ PYTHONPATH=src uv run lerobot-eval --policy.path=<pretrained_model> --policy.dev
   --env.discover_packages_path=mahjong_lab.lerobot_plugin --env.type=mahjong \
   --eval.batch_size=2 --eval.n_episodes=2 --output_dir=outputs/eval/<run>_policy
 ```
+
+The parts only a local run has:
+
+| Part                                                                            | Meaning                                                                  | Can be                      |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------- |
+| `-p 127.0.0.1:8765:8765`                                                        | opens `serve`'s WebSocket port to `lerobot-eval` on the host             | as written                  |
+| `-p 127.0.0.1:8080:8080`                                                        | Viser's web port                                                         | leave out without `--viz`   |
+| `-v "$PWD":/workspace:ro`, `-v "$PWD/outputs":/workspace/outputs`               | the code mounted read-only, the results written to the host's `outputs/` | as written                  |
+| `--physics newton_mjwarp --device cpu`                                          | the CPU image's engine and device                                        | as written                  |
+| `--host 0.0.0.0`                                                                | lets `lerobot-eval` outside the container connect                        | `127.0.0.1` by default      |
+| `--viz viser`                                                                   | a 3D view at `http://localhost:8080`                                     | without it there is no view |
+| `--env.discover_packages_path=mahjong_lab.lerobot_plugin`, `--env.type=mahjong` | have `lerobot-eval` load and use this project's environment              | as written                  |
+| `--policy.device=mps`                                                           | where the policy runs                                                    | `cpu`, `mps`, `cuda`        |
 
 On a Mac, `--renderer mirabilis` renders the cameras with
 [mirabilis](https://github.com/tc-huang/mirabilis) in place of Newton's
@@ -472,6 +569,16 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
 # A Reach evaluation, with `TASK=reach`, is summarized by
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
+
+The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
+`SERVE_ARGS` are in the table above:
+
+| Part                          | Meaning                                                                                              | Can be                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                                 |
+| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Physics acceptance](#on-vastai-ovphysx) |
+| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`                  |
+| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                            |
 
 <details>
 <summary>Files</summary>
