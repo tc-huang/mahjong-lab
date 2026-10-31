@@ -137,7 +137,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ### 本機
 
-[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）用 Newton MuJoCo-Warp 在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
+[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）用 Newton MuJoCo-Warp 在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料；托盤任務在 Newton 上只判斷夾取，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤)。
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -147,26 +147,25 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 指令的各部分，以及可以換成什麼：
 
-| 部分                          | 意思                                                                                                                                                                        | 可以換成                                                               |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `run_tray`                    | 要驗收的任務                                                                                                                                                                | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
-| `--faces`                     | 牌面集合                                                                                                                                                                    | `twos`（七張）、`red`（一張）                                          |
-| `--envs`、`--episodes`        | 平行的環境數，以及每個環境跑幾個回合                                                                                                                                        | 任意正整數                                                             |
-| `--start-offset-deg`          | 手臂起始姿勢的偏移（度）                                                                                                                                                    | 預設 0                                                                 |
-| `--detour`                    | 有時偏離懸停點接近，再穿過它                                                                                                                                                | 不加就是直接接近                                                       |
-| `--vary`                      | 每次夾取抽樣夾法、懸停和速度                                                                                                                                                | 不加就是固定值                                                         |
-| `--pick-only`（沒寫在指令裡） | 只判斷夾取：牌被拿起、升高，並停在離夾取點 20 mm 以內。`newton_mjwarp` 上自動開，因為牌會穿過托盤、放置一定失敗，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤) | `--no-pick-only` 在 Newton 上連放置也判斷；只有 `run_tray` 有          |
-| `--physics`                   | 物理引擎                                                                                                                                                                    | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
-| `--device`                    | 跑在哪個裝置                                                                                                                                                                | `cpu`（預設）                                                          |
+| 部分                   | 意思                                 | 可以換成                                                               |
+| ---------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `run_tray`             | 要驗收的任務                         | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
+| `--faces`              | 牌面集合                             | `twos`（七張）、`red`（一張）                                          |
+| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合 | 任意正整數                                                             |
+| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）             | 預設 0                                                                 |
+| `--detour`             | 有時偏離懸停點接近，再穿過它         | 不加就是直接接近                                                       |
+| `--vary`               | 每次夾取抽樣夾法、懸停和速度         | 不加就是固定值                                                         |
+| `--physics`            | 物理引擎                             | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
+| `--device`             | 跑在哪個裝置                         | `cpu`（預設）                                                          |
 
 各任務的指令模組，以及各自有哪些選項（沒列的選項該腳本沒有，加了會報錯）：
 
-| 任務            | 指令模組                           | `--faces`／牌數                                           | 可用的選項                                       |
-| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------ |
-| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`、`--faces red --num-tiles 1` | `--perturb`                                      |
-| 托盤            | `run_tray`                         | `--faces twos`、`--faces red`                             | `--perturb`、`--detour`、`--vary`、`--pick-only` |
-| 立牌            | `run_stand`                        | `--faces twos`、`--faces red`                             | `--detour`、`--vary`                             |
-| 牌架、StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`、`--faces red`（預設）                     | `--detour`、`--vary`、`--start-still`            |
+| 任務            | 指令模組                           | `--faces`／牌數                                           | 可用的選項                            |
+| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------- |
+| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`、`--faces red --num-tiles 1` | `--perturb`                           |
+| 托盤            | `run_tray`                         | `--faces twos`、`--faces red`                             | `--perturb`、`--detour`、`--vary`     |
+| 立牌            | `run_stand`                        | `--faces twos`、`--faces red`                             | `--detour`、`--vary`                  |
+| 牌架、StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`、`--faces red`（預設）                     | `--detour`、`--vary`、`--start-still` |
 
 每個工具都會印出回合怎麼結束，有回合沒成功就以 1 結束。
 

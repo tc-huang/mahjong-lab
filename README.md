@@ -189,7 +189,8 @@ passes if all but 3 episodes succeed (`ACCEPT_MIN`) and none pushes a tile.
 The CPU image of [`docker/Dockerfile`](docker/Dockerfile)
 (built in [Installation](#installation)) runs the policy on CPU, on Newton MuJoCo-Warp. Newton's
 contact differs from the engine that records, so this checks the code and the
-plumbing, not the data.
+plumbing, not the data; the tray task judges only the lifts on Newton, why is in
+[Tasks](src/mahjong_lab/tasks/README.md#tray).
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -199,26 +200,25 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 What each part of the command is, and what it can be swapped for:
 
-| Part                               | Meaning                                                                                                                                                                                                                                             | Can be                                                                           |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `run_tray`                         | the task to accept                                                                                                                                                                                                                                  | `run_reach`, `run_stand`, `run_rack --task rack\|stand_rack`; see the next table |
-| `--faces`                          | the face set                                                                                                                                                                                                                                        | `twos` (seven tiles), `red` (one tile)                                           |
-| `--envs`, `--episodes`             | parallel environments, and episodes run in each                                                                                                                                                                                                     | any positive integer                                                             |
-| `--start-offset-deg`               | how far the arm's start pose is offset, in degrees                                                                                                                                                                                                  | 0 by default                                                                     |
-| `--detour`                         | at times approach the hovers off them, then back through                                                                                                                                                                                            | leave out to approach directly                                                   |
-| `--vary`                           | draw each pick's grasp, hover and speed                                                                                                                                                                                                             | leave out for the fixed values                                                   |
-| `--pick-only` (not in the command) | judge the lifts alone: the tile picked up, risen and within 20 mm of the grasp point. On by default on `newton_mjwarp`, where the tile sinks through the tray and the place cannot succeed, why is in [Tasks](src/mahjong_lab/tasks/README.md#tray) | `--no-pick-only` judges the place on Newton too; only `run_tray` has it          |
-| `--physics`                        | the physics engine                                                                                                                                                                                                                                  | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`    |
-| `--device`                         | where it runs                                                                                                                                                                                                                                       | `cpu` (default)                                                                  |
+| Part                   | Meaning                                                  | Can be                                                                           |
+| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `run_tray`             | the task to accept                                       | `run_reach`, `run_stand`, `run_rack --task rack\|stand_rack`; see the next table |
+| `--faces`              | the face set                                             | `twos` (seven tiles), `red` (one tile)                                           |
+| `--envs`, `--episodes` | parallel environments, and episodes run in each          | any positive integer                                                             |
+| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees       | 0 by default                                                                     |
+| `--detour`             | at times approach the hovers off them, then back through | leave out to approach directly                                                   |
+| `--vary`               | draw each pick's grasp, hover and speed                  | leave out for the fixed values                                                   |
+| `--physics`            | the physics engine                                       | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`    |
+| `--device`             | where it runs                                            | `cpu` (default)                                                                  |
 
 Each task's module, and the options it has; a flag not listed is not in that script and fails if passed:
 
-| Task            | Module                             | `--faces` / tiles                                         | Options                                          |
-| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------ |
-| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`, `--faces red --num-tiles 1` | `--perturb`                                      |
-| Tray            | `run_tray`                         | `--faces twos`, `--faces red`                             | `--perturb`, `--detour`, `--vary`, `--pick-only` |
-| Stand           | `run_stand`                        | `--faces twos`, `--faces red`                             | `--detour`, `--vary`                             |
-| Rack, StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`, `--faces red` (default)                   | `--detour`, `--vary`, `--start-still`            |
+| Task            | Module                             | `--faces` / tiles                                         | Options                               |
+| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------- |
+| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`, `--faces red --num-tiles 1` | `--perturb`                           |
+| Tray            | `run_tray`                         | `--faces twos`, `--faces red`                             | `--perturb`, `--detour`, `--vary`     |
+| Stand           | `run_stand`                        | `--faces twos`, `--faces red`                             | `--detour`, `--vary`                  |
+| Rack, StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`, `--faces red` (default)                   | `--detour`, `--vary`, `--start-still` |
 
 Each tool prints how the episodes ended and exits with 1 if one did not succeed.
 
