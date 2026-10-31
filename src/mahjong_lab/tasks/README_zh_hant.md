@@ -53,9 +53,9 @@ v1 的任務：reach、托盤、立牌與牌架，內容以這個資料夾裡的
 
 讓固定側夾爪的尖點停在指定的牌上方（[`reach/`](reach/)）。
 
-<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="七張牌中指向二萬" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="手臂停在七張牌中的東風上方，左為 front_cam，右為 gripper_cam" width="480">
 
-`Mahjong-Reach7TwosFaces-SO101-v1` 的 scripted 示範，取自 `tc-huang/mahjong_v1_reach07_twos_dart`，`front_cam` 的畫面，實際速度播放。
+`Mahjong-Reach7TwosFaces-SO101-v1` 的 scripted 示範，取自 `tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac` 的第 0 回合：左邊是 `front_cam`，右邊是 `gripper_cam`，實際速度播放。
 
 | 設定             | 定義                                                            |
 | ---------------- | --------------------------------------------------------------- |
@@ -80,11 +80,11 @@ v1 的任務：reach、托盤、立牌與牌架，內容以這個資料夾裡的
 
 把指定的牌從墊子上拿起來，放進托盤的凹槽（[`tray/`](tray/)）。
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                          |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起二筒放進托盤" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                  | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="夾起紅中放進托盤，左為 front_cam，右為 gripper_cam" width="480"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="從七張牌中夾起白板放進托盤，左為 front_cam，右為 gripper_cam" width="480"> |
 
-scripted 示範，取自 `tc-huang/mahjong_v1_tray01_red` 和 `tc-huang/mahjong_v1_tray07_twos`，`front_cam` 的畫面，實際速度播放；托盤在畫面右上角。
+scripted 示範，取自[集合](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations)中 `tray01_red` 和 `tray07_twos` 資料集的第 0 回合：左邊是 `front_cam`，右邊是 `gripper_cam`，實際速度播放；托盤在 `front_cam` 畫面的右上角。
 
 | 空的托盤                                                                                      | 紅中放進凹槽                                                                                         |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |

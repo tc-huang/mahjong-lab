@@ -64,10 +64,11 @@ The `twos` faces as the tiles print them, from `assets/objects/mahjong/textures/
 Point the fixed jaw's tip at the named tile and hold it there
 ([`reach/`](reach/)).
 
-<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320">
+<img src="../../../assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the East Wind tile among seven tiles, through front_cam and gripper_cam" width="480">
 
-A scripted demonstration of `Mahjong-Reach7TwosFaces-SO101-v1` from
-`tc-huang/mahjong_v1_reach07_twos_dart`, through `front_cam`, in real time.
+A scripted demonstration of `Mahjong-Reach7TwosFaces-SO101-v1`, episode 0 of
+`tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac`:
+`front_cam` on the left, `gripper_cam` on the right, in real time.
 
 | Setup                 | Definition                                                      |
 | --------------------- | --------------------------------------------------------------- |
@@ -94,13 +95,14 @@ so that the dwell counts only after its pushes end.
 Pick the named tile up off the pad and put it in the tray's pocket
 ([`tray/`](tray/)).
 
-| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                        | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the Two Dots tile out of seven and seats it in the tray" width="320"> |
+| `Mahjong-Tray1RedFaces-SO101-v1`                                                                                                                                           | `Mahjong-Tray7TwosFaces-SO101-v1`                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="../../../assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the Red Dragon and seats it in the tray, through front_cam and gripper_cam" width="480"> | <img src="../../../assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks the White Dragon out of seven tiles and seats it in the tray, through front_cam and gripper_cam" width="480"> |
 
-Scripted demonstrations from `tc-huang/mahjong_v1_tray01_red` and
-`tc-huang/mahjong_v1_tray07_twos`, through `front_cam`, in real time; the
-tray is at the frame's top right.
+Scripted demonstrations, episode 0 of the `tray01_red` and `tray07_twos`
+datasets of the [collection](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations):
+`front_cam` on the left, `gripper_cam` on the right, in real time; the tray is
+at the top right of `front_cam`.
 
 | The tray, empty                                                                                               | The Red Dragon seated in its pocket                                                                               |
 | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
