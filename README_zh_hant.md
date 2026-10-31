@@ -164,7 +164,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 主機在租到之後才準備，沒有預先建好的 image：
 
 1. 容器跑 `vast.py` 的公開基本 image `vastai/base-image:cuda-12.8.1-auto`，並設 `NVIDIA_DRIVER_CAPABILITIES=all`，讓主機提供 RTX 渲染要用的圖形函式庫。
-2. 上傳 `--commit` 那一版的程式，所以啟動前要先 commit。
+2. 上傳 `--commit` 那一版的程式，沒給就是 `HEAD`；工作樹有未 commit 的修改時會拒絕啟動，所以啟動前要先 commit。
 3. `cloud/jobs/setup_lab.sh` 補上 Kit 需要的系統函式庫，確認 NVIDIA driver 不舊於 `MIN_DRIVER`（580.95.05），裝 uv 和手臂的 mesh，再把 Isaac Lab 裝在 `ISAACLAB_REF` 那個 commit。`PHYSICS=ovphysx` 不跑 Kit，所以不裝 Isaac Sim。
 
 `vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，所以不放任何 secret，用 `cloud/vast/community.sh` 啟動（見[在模擬中評估](#在模擬中評估)）。
@@ -172,7 +172,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 ### 啟動
 
 ```sh
-uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
+uv run python cloud/vast/vast.py --state <name> launch \
   --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
 ```
 
@@ -180,25 +180,12 @@ uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
 | ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`  | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
 | `launch`          | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
-| `--commit <sha>`  | 主機跑的程式版本                                                                       | 任何已 commit 的版本                                                                                             |
+| `--commit <sha>`  | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
 | `--task`          | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
 | `--env KEY=VALUE` | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
 | `--yes`           | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
 
-`--max-hours`（預設 2.5）一到，看門狗會暫停機器，避免忘了關而持續計費；其他旗標（`--gpus`、`--max-dph` 等）見 `vast.py launch --help`。
-
-### 時間與費用
-
-下面是 2026 年 10 月在 community 主機上的紀錄，價格隨主機不同；`vast.py launch` 租之前會印出 `--max-hours` 的費用上限，不加 `--yes` 只預覽、不計費。
-
-| Job  | 規模                                              | 時間                                                                                | 費用                                                               |
-| ---- | ------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 驗收 | StandRack，預設的 128 個回合（`isaacsim_physx`）  | 約 76 分鐘                                                                          | 沒有單獨記錄；其他任務也沒有量過                                   |
-| 錄製 | 1,000 個回合（RTX 4090，3 個 worker × 16 個環境） | Reach 約 0.4 小時、托盤 0.7、Rack 0.8、Stand 2.3、StandRack 3.2                     | 主機 $0.74 每小時，約 $0.3、0.5、0.6、1.7、2.4（由量測的速度推算） |
-| 訓練 | pi0.5，30K 步（RTX PRO 6000，96 GB）              | 約 6 小時                                                                           | 約 $9                                                              |
-| 評估 | 托盤 84 個回合                                    | 開機到第一個回合 15 到 25 分鐘，84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘 | $0.6 到 $0.9                                                       |
-
-錄製的速度見[量測](experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md)，訓練見[托盤 pi0.5 的紀錄](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)，評估見 [cloud/vast](cloud/vast/README_zh_hant.md)。`ovphysx` 不裝 Isaac Sim，setup 約 1 分鐘；`isaacsim_physx` 要多下載 Isaac Sim，開機慢很多。
+`--max-hours`（預設 2.5）一到，看門狗會暫停機器，避免忘了關而持續計費；其他旗標（`--gpus`、`--max-dph` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)。
 
 ## 物理驗收
 
@@ -260,7 +247,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 accept job 在租來的 GPU 上跑同一個工具。啟動方式和 token 見[在 vast.ai 上跑 job](#在-vastai-上跑-job)。
 
 ```sh
-uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
+uv run python cloud/vast/vast.py --state accept launch \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
   --env HUB_DATASET=tc-huang-mahjong --yes
@@ -334,7 +321,7 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 record job 只錄 accept job 以相同的 `RECORD_ARGS`、引擎和程式驗收通過的 policy（見[物理驗收](#物理驗收)），錄的同時檢查資料集並推到 Hub，當機後會接著錄：
 
 ```sh
-uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
+uv run python cloud/vast/vast.py --state rec launch \
   --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
@@ -396,7 +383,7 @@ DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
 訓練 job 從 Hub 下載資料集，每個 checkpoint 推到模型 repo 的 `step-<n>` 分支；`finish` 會等最後一個 checkpoint、檢查上傳並銷毀主機。`train_act.yaml` 用同樣方式訓練 ACT。
 
 ```sh
-uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+uv run python cloud/vast/vast.py --state train launch \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
   --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
 uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>

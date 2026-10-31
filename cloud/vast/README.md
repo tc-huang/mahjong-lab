@@ -42,6 +42,8 @@ recording and a training instance can run at once.
 - `--env` sets the task's `envs` as `sky launch --env` does, and refuses a
   key the task lacks.
 - The code is `git archive` of the commit: nothing uncommitted goes along.
+  Without `--commit` it is `HEAD`, and a working tree with uncommitted changes,
+  untracked files among them, is refused.
   A commit from before 2026-10-23 pins a submodule, which goes at that
   commit, from its checkout here (`git submodule update --init` first):
   `git archive` leaves it empty, and `uv sync` fails on that commit's
@@ -246,6 +248,19 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 - **Network**: the code goes up, and the model and Isaac Sim come down; a
   host downloading at about 5 MB/s is not worth keeping, and an upload here
   of about 1 MB/s makes the code's upload take minutes.
+
+## Time and cost
+
+These are October 2026 runs on community hosts, and prices differ by host; `vast.py launch` prints the cost ceiling of `--max-hours` before renting, and without `--yes` it only previews and bills nothing.
+
+| Job        | Size                                                   | Time                                                                                                         | Cost                                                                                     |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Acceptance | StandRack, the default 128 episodes (`isaacsim_physx`) | about 76 minutes                                                                                             | not recorded on its own; nor was any other task's                                        |
+| Recording  | 1,000 episodes (RTX 4090, 3 workers × 16 environments) | Reach about 0.4 hours, tray 0.7, Rack 0.8, Stand 2.3, StandRack 3.2                                          | host $0.74 an hour, so about $0.3, 0.5, 0.6, 1.7, 2.4 (derived from the measured speeds) |
+| Training   | pi0.5, 30K steps (RTX PRO 6000, 96 GB)                 | about 6 hours                                                                                                | about $9                                                                                 |
+| Evaluation | tray, 84 episodes                                      | 15 to 25 minutes from renting to the first episode, then 20 minutes on an RTX PRO 5000 or about 40 on an A40 | $0.6 to $0.9                                                                             |
+
+The recording speeds are in the [measurements](../../experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md), the training in the [tray pi0.5 record](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md), the evaluation under "Running a job on a community host" below. `ovphysx` installs no Isaac Sim, so setup takes about a minute; `isaacsim_physx` downloads it too, and starts much slower.
 
 ## Log
 

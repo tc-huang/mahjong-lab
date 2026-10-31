@@ -211,7 +211,7 @@ Two tokens are needed; `vast.py` reads them from the shell, then from the reposi
 The host is prepared after it is rented; there is no image built ahead:
 
 1. The container runs `vast.py`'s public base image `vastai/base-image:cuda-12.8.1-auto`, with `NVIDIA_DRIVER_CAPABILITIES=all` so the host exposes the graphics libraries RTX rendering uses.
-2. The code of `--commit` is uploaded, so commit before launching.
+2. The code of `--commit` is uploaded, `HEAD` if none is given; a working tree with uncommitted changes is refused, so commit before launching.
 3. `cloud/jobs/setup_lab.sh` adds the system libraries Kit loads, checks that the NVIDIA driver is no older than `MIN_DRIVER` (580.95.05), installs uv and the arm's meshes, and puts Isaac Lab at the commit `ISAACLAB_REF`. `PHYSICS=ovphysx` runs no Kit, so Isaac Sim is not installed.
 
 `vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, so no secret goes there and the job is started with `cloud/vast/community.sh` (see [Evaluation in simulation](#evaluation-in-simulation)).
@@ -219,7 +219,7 @@ The host is prepared after it is rented; there is no image built ahead:
 ### Launching
 
 ```sh
-uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
+uv run python cloud/vast/vast.py --state <name> launch \
   --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
 ```
 
@@ -227,25 +227,12 @@ uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
 | ----------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`  | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                        |
 | `launch`          | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                 |
-| `--commit <sha>`  | the code the host runs                                                                                    | any committed version                                                                                             |
+| `--commit <sha>`  | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                        |
 | `--task`          | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/` |
 | `--env KEY=VALUE` | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                             |
 | `--yes`           | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                     |
 
-After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left running does not keep billing; the other flags (`--gpus`, `--max-dph` and more) are in `vast.py launch --help`.
-
-### Time and cost
-
-These are October 2026 runs on community hosts, and prices differ by host; `vast.py launch` prints the cost ceiling of `--max-hours` before renting, and without `--yes` it only previews and bills nothing.
-
-| Job        | Size                                                   | Time                                                                                                         | Cost                                                                                     |
-| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Acceptance | StandRack, the default 128 episodes (`isaacsim_physx`) | about 76 minutes                                                                                             | not recorded on its own; nor was any other task's                                        |
-| Recording  | 1,000 episodes (RTX 4090, 3 workers × 16 environments) | Reach about 0.4 hours, tray 0.7, Rack 0.8, Stand 2.3, StandRack 3.2                                          | host $0.74 an hour, so about $0.3, 0.5, 0.6, 1.7, 2.4 (derived from the measured speeds) |
-| Training   | pi0.5, 30K steps (RTX PRO 6000, 96 GB)                 | about 6 hours                                                                                                | about $9                                                                                 |
-| Evaluation | tray, 84 episodes                                      | 15 to 25 minutes from renting to the first episode, then 20 minutes on an RTX PRO 5000 or about 40 on an A40 | $0.6 to $0.9                                                                             |
-
-The recording speeds are in the [measurements](experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md), the training in the [tray pi0.5 record](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md), the evaluation in [cloud/vast](cloud/vast/README.md). `ovphysx` installs no Isaac Sim, so setup takes about a minute; `isaacsim_physx` downloads it too, and starts much slower.
+After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left running does not keep billing; the other flags (`--gpus`, `--max-dph` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud/vast](cloud/vast/README.md#time-and-cost).
 
 ## Physics acceptance
 
@@ -307,7 +294,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 The accept job runs the same tool on a rented GPU. How to launch and the tokens are in [Running jobs on vast.ai](#running-jobs-on-vastai).
 
 ```sh
-uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
+uv run python cloud/vast/vast.py --state accept launch \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
   --env HUB_DATASET=tc-huang-mahjong --yes
@@ -395,7 +382,7 @@ checks the dataset and pushes it to the Hub as it goes, and resumes after a
 crash:
 
 ```sh
-uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
+uv run python cloud/vast/vast.py --state rec launch \
   --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
@@ -463,7 +450,7 @@ to its model repo as `step-<n>` and `finish` waits for the last, checks the
 push and destroys the instance. `train_act.yaml` trains ACT the same way.
 
 ```sh
-uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+uv run python cloud/vast/vast.py --state train launch \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
   --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
 uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>

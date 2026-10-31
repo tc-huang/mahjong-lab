@@ -28,7 +28,7 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 `--state NAME` 把機器的狀態存在 `outputs/vast/NAME.json`，錄製和訓練的機器可以同時存在。
 
 - `--env` 和 `sky launch --env` 一樣覆蓋 task 的 `envs`，task 沒有的 key 會被拒絕。
-- 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。2026-10-23 以前的 commit 釘了一個 submodule，會依釘住的版本從本機的 checkout 一起打包（先 `git submodule update --init`）：`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。本機用 `fetch_so_arm.py` 抓好的手臂 mesh 不在 git 裡，會跟程式碼一起上傳，lab.yaml 的 setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
+- 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。沒給 `--commit` 就是 `HEAD`，工作樹有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動。2026-10-23 以前的 commit 釘了一個 submodule，會依釘住的版本從本機的 checkout 一起打包（先 `git submodule update --init`）：`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。本機用 `fetch_so_arm.py` 抓好的手臂 mesh 不在 git 裡，會跟程式碼一起上傳，lab.yaml 的 setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
 - 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 不舊於 task 的 `MIN_DRIVER` env（lab.yaml 是 580.95），沒有的話 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。主機記憶體 64 GB；record job 則依 `RECORD_ARGS` 的 `--workers` 算，再多留兩成（`ram_floor`）：2026-10-30 stand_rack 3 個 worker 的峰值是 100 GB。`--ram` 可以另外指定。
 - 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
 - `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時暫停它。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
@@ -104,6 +104,19 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 
 - **CPU 配額比容器看到的核心少**：有些主機讓容器看到整台機器的核心，卻只給其中幾個的配額。OpenMP 依看到的核心數開 thread pool，閒著的 thread 空轉吃掉配額，真正在做事的 thread 只分到一小部分。比對 `nproc` 和 `/sys/fs/cgroup/cpu/cpu.cfs_quota_us` 除以 `cpu.cfs_period_us`，看 `cpu.stat` 的 `nr_throttled` 是否跟著 `nr_periods` 一起增加。2026-10-23 在 RTX 4090 主機（荷蘭，AMD EPYC 7742）錄 StandRack7TwosFaces 時遇到：看到 255 核、配額 30.6 核，每個錄製 process 625 個 thread，容器每個週期都被 throttle，每個 process 的 main thread 只拿到約四分之一個核心。一批 25 回合花了約 1 小時 55 分（StandRack1RedFaces 約 23 分）：Kit 啟動 425 到 476 s（原本 16 到 22），規劃 2,170 到 2,683 s（884 到 1,018），stepping 3,972 到 4,067 s（277 到 392）。加上 `--env OMP_NUM_THREADS=4` 後每個 process 降到 362 個 thread，不再被 throttle，main thread 拿到整個核心，之後的批次和 StandRack1RedFaces 一樣快：規劃 856 到 958 s，stepping 293 到 316 s。不開相機的驗收速度不受影響，一樣 76 分鐘。`launch` 在 ssh 連上後會印出看到的核心數與配額，`cloud/jobs/run_lab.sh` 預設 `OMP_NUM_THREADS=4`。
 - **網路**：要上傳程式碼、下載模型與 Isaac Sim，主機下載太慢（例如約 5 MB/s）就換一台；本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
+
+## 時間與費用
+
+下面是 2026 年 10 月在 community 主機上的紀錄，價格隨主機不同；`vast.py launch` 租之前會印出 `--max-hours` 的費用上限，不加 `--yes` 只預覽、不計費。
+
+| Job  | 規模                                              | 時間                                                                                | 費用                                                               |
+| ---- | ------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 驗收 | StandRack，預設的 128 個回合（`isaacsim_physx`）  | 約 76 分鐘                                                                          | 沒有單獨記錄；其他任務也沒有量過                                   |
+| 錄製 | 1,000 個回合（RTX 4090，3 個 worker × 16 個環境） | Reach 約 0.4 小時、托盤 0.7、Rack 0.8、Stand 2.3、StandRack 3.2                     | 主機 $0.74 每小時，約 $0.3、0.5、0.6、1.7、2.4（由量測的速度推算） |
+| 訓練 | pi0.5，30K 步（RTX PRO 6000，96 GB）              | 約 6 小時                                                                           | 約 $9                                                              |
+| 評估 | 托盤 84 個回合                                    | 開機到第一個回合 15 到 25 分鐘，84 回合在 RTX PRO 5000 上 20 分鐘、A40 上約 40 分鐘 | $0.6 到 $0.9                                                       |
+
+錄製的速度見[量測](../../experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md)，訓練見[托盤 pi0.5 的紀錄](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)，評估見下面「在 community 主機上跑 job」。`ovphysx` 不裝 Isaac Sim，setup 約 1 分鐘；`isaacsim_physx` 要多下載 Isaac Sim，開機慢很多。
 
 ## 紀錄
 
