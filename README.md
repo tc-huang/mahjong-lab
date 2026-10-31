@@ -119,7 +119,10 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
   --camera 0 --square-mm 20.0
 ```
 
-Save 20 to 30 views of the board; `q` calibrates and writes `intrinsics.json`
+Print the chessboard, A4 with 11 × 8 squares of 20 mm
+([`calib.io_CHECKERBOARD_297x210_8x11_20.pdf`](experiments/mahjong/results/camera_calib/calib.io_CHECKERBOARD_297x210_8x11_20.pdf)), at 100 % scale on
+something flat, and the same board serves the scene and camera steps of the
+[rollout preparation](#preparation). Save 20 to 30 views of it; `q` calibrates and writes `intrinsics.json`
 next to them. The procedure is in [scripts/real](scripts/real/README.md).
 Calibrating is only needed for another camera or lens: the simulation reads
 the committed values.
@@ -462,29 +465,68 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The simulation models an SO-101; how far the real SO-100 differs is not yet
 measured.
 
-### Running a policy
+The tray and the rack print in Bambu Lab PLA Basic Black, flat on the bed, with
+no supports:
 
-The policies run on the real SO-100 from the computer it is plugged into,
-in the uv environment; so far a Mac, on MPS. Before the first rollout:
+| Part               | Files                                                                                                                                                                                                                                                      | Preview                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tray               | [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl), [`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf); [notes](assets/objects/tray/README.md)                                                                                                | <img src="assets/media/mahjong_tray_model.webp" alt="The tray: a pocket with finger reliefs in its long walls" width="240">                      |
+| Rack               | [`rack7.stl`](assets/objects/rack/rack7.stl), seven slots; [notes](assets/objects/rack/README.md)                                                                                                                                                          | <img src="assets/media/mahjong_rack7_model.webp" alt="The rack: a sloping groove with a low front lip, a back wall and an end stop" width="240"> |
+| Zero-pose jig      | two stands, `zero_jig_rear.stl` and `zero_jig_front.stl`, written by [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py); [notes](assets/robots/so_follower/docs/zero_pose_jig.md)                                                          | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="The SO-100 at its zero pose on the two stands" width="240">                         |
+| Wrist camera mount | upstream's `Webcam_Mount_Wrist.stl`, in [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md); [notes](assets/robots/so_follower/docs/wrist_camera.md) |                                                                                                                                                  |
 
-1. Calibrate the arm so that LeRobot reads the simulator's angles, with the
-   arm on the zero jig, in place of `lerobot-calibrate`:
-   `uv run scripts/real/so_follower_home.py --port <port> --id so100_sim`
-   ([experiments/mahjong](experiments/mahjong/real_robot_zh_hant.md#41-關節校正), Traditional Chinese only).
-2. Calibrate both cameras' intrinsics ([Camera calibration](#camera-calibration)).
-3. Set `front_cam` where the simulated one stands, with `locate_front_cam.py`,
-   and check `gripper_cam` against the simulated frame, with
-   `compare_camera.py` ([scripts/real](scripts/real/README.md#comparing-the-real-cameras)).
+### Preparation
 
-| Placing `front_cam`                                                                                                                                                                                                        | Checking `gripper_cam`                                                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py: the detected corners in red over the simulated ones in green, with the move that lines them up" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py: the real frame, remapped through the simulated lens, blended over the simulated frame" width="320"> |
+Before the first rollout, in this order:
+
+1. **Arm.** Hold the arm on the zero-pose jig and calibrate it so that
+   LeRobot reads the simulator's angles, in place of `lerobot-calibrate`
+   ([record](experiments/mahjong/real_robot_zh_hant.md#41-關節校正), Traditional Chinese only):
+
+   ```sh
+   uv run scripts/real/so_follower_home.py --port <port> --id so100_sim
+   ```
+
+2. **Scene.** Lay out the pad, tray and rack as
+   `assets/scenes/mahjong/layout.json` places them in the light box. To check
+   where the arm stands against the pad, touch the corners of the
+   [checkerboard](experiments/mahjong/results/camera_calib/calib.io_CHECKERBOARD_297x210_8x11_20.pdf) laid on it with the fixed jaw's tip; `touch_pad.py` prints the
+   move that puts the arm back:
+
+   ```sh
+   uv run scripts/real/touch_pad.py --port <port> --id so100_sim --margins-mm 45 40 28 28
+   ```
+
+3. **Cameras.** Calibrate both intrinsics once ([Camera calibration](#camera-calibration)),
+   then line the real cameras up with the simulated ones
+   ([scripts/real](scripts/real/README.md#comparing-the-real-cameras)):
+
+   ```sh
+   uv run scripts/real/locate_front_cam.py --camera 0 \
+     --intrinsics experiments/mahjong/results/camera_calib/front_cam/intrinsics.json \
+     --margins-mm 45 40 28 28
+   uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
+     --intrinsics experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
+     --dataset <dataset> --episode 0 --frame 0
+   ```
+
+| Placing `front_cam`                                                                                                                                                                                                        | Checking `gripper_cam`, aligned                                                                                                                                                                                                                                        | Checking `gripper_cam`, not aligned                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py: the detected corners in red over the simulated ones in green, with the move that lines them up" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py: the real frame, remapped through the simulated lens, blended over the simulated frame, the jaws and the squares on top of each other" width="320"> | <img src="assets/media/mahjong_gripper_cam_misaligned.webp" alt="The same blend with the real frame shifted: the jaws and the squares show twice" width="320"> |
 
 `locate_front_cam.py` prints how far to move and tilt the real camera so its
-corners match the simulated ones; `compare_camera.py` blends the real frame,
-remapped through the simulated lens, over the simulated frame.
+corners match the simulated ones. `compare_camera.py` blends the real frame,
+remapped through the simulated lens, over the simulated one; aligned, the jaws
+and the squares coincide. The third image is the aligned one with the real
+frame shifted by hand (26 px right, 16 px down), to show what a loose mount
+looks like; it is not a capture.
 
-`scripts/real/rollout_sim_lens.py` then runs `lerobot-rollout` with each
+### Running a policy
+
+The policies run on the real SO-100 from the computer it is plugged into, in
+the uv environment; so far a Mac, on MPS.
+
+`scripts/real/rollout_sim_lens.py` runs `lerobot-rollout` with each
 camera's frames remapped into the simulated lens, and with `--sim-start`
 starts every episode from the simulator's rest pose, which pi0.5 needs:
 

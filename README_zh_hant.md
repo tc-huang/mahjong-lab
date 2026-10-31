@@ -88,7 +88,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
   --camera 0 --square-mm 20.0
 ```
 
-拍 20 到 30 張棋盤格，按 `q` 校正並在旁邊寫出 `intrinsics.json`。完整步驟見 [scripts/real](scripts/real/README_zh_hant.md)。只有換相機或鏡頭才需要重新校正：模擬直接讀已提交的數值。
+棋盤格用 A4、11 × 8 格、每格 20 mm 的版本（[`calib.io_CHECKERBOARD_297x210_8x11_20.pdf`](experiments/mahjong/results/camera_calib/calib.io_CHECKERBOARD_297x210_8x11_20.pdf)），以 100 % 比例印出並貼在平面上；實機[前置準備](#前置準備)的場景和相機步驟用的是同一塊。拍 20 到 30 張，按 `q` 校正並在旁邊寫出 `intrinsics.json`。完整步驟見 [scripts/real](scripts/real/README_zh_hant.md)。只有換相機或鏡頭才需要重新校正：模擬直接讀已提交的數值。
 
 <img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="夾爪 webcam 看到的棋盤格，是校正時存下的畫面之一" width="320">
 
@@ -354,21 +354,53 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 模擬用的是 SO-101，和實體 SO-100 的落差還沒量過。
 
+托盤和牌架用 Bambu Lab PLA Basic Black 平放列印，不需要支撐：
+
+| 零件         | 檔案                                                                                                                                                                                                                                                          | 預覽                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 托盤         | [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl)、[`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf)；[說明](assets/objects/tray/README_zh_hant.md)                                                                                            | <img src="assets/media/mahjong_tray_model.webp" alt="托盤：長邊牆有手指讓位的凹槽" width="240">            |
+| 牌架         | [`rack7.stl`](assets/objects/rack/rack7.stl)，七個牌位；[說明](assets/objects/rack/README_zh_hant.md)                                                                                                                                                         | <img src="assets/media/mahjong_rack7_model.webp" alt="牌架：有低矮前緣、後牆和擋塊的斜坡凹槽" width="240"> |
+| 歸零支架     | 兩個支架 `zero_jig_rear.stl` 和 `zero_jig_front.stl`，由 [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) 產生；[說明](assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md)                                                             | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="SO-100 放在兩個支架上的零點姿勢" width="240"> |
+| 腕部相機支架 | 上游的 `Webcam_Mount_Wrist.stl`，在 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md)；[說明](assets/robots/so_follower/docs/wrist_camera_zh_hant.md) |                                                                                                            |
+
+### 前置準備
+
+第一次 rollout 之前，依序：
+
+1. **手臂。** 把手臂放在歸零支架上校正，讓 LeRobot 讀到的角度和模擬一致，以取代 `lerobot-calibrate`（[紀錄](experiments/mahjong/real_robot_zh_hant.md#41-關節校正)）：
+
+   ```sh
+   uv run scripts/real/so_follower_home.py --port <port> --id so100_sim
+   ```
+
+2. **場景。** 墊子、托盤和牌架照 `assets/scenes/mahjong/layout.json` 的位置擺進燈箱。要檢查手臂相對墊子站的位置，就用固定夾爪的尖端去碰墊子上[棋盤格](experiments/mahjong/results/camera_calib/calib.io_CHECKERBOARD_297x210_8x11_20.pdf)的角；`touch_pad.py` 會印出把手臂擺回去要做的移動：
+
+   ```sh
+   uv run scripts/real/touch_pad.py --port <port> --id so100_sim --margins-mm 45 40 28 28
+   ```
+
+3. **相機。** 兩台相機的內參各校正一次（見[相機校正](#相機校正)），再把真實相機和模擬的對齊（[scripts/real](scripts/real/README_zh_hant.md#對照實機相機)）：
+
+   ```sh
+   uv run scripts/real/locate_front_cam.py --camera 0 \
+     --intrinsics experiments/mahjong/results/camera_calib/front_cam/intrinsics.json \
+     --margins-mm 45 40 28 28
+   uv run scripts/real/compare_camera.py --camera 1 --key gripper_cam \
+     --intrinsics experiments/mahjong/results/camera_calib/gripper_cam/intrinsics.json --rotate-180 \
+     --dataset <dataset> --episode 0 --frame 0
+   ```
+
+| 擺放 `front_cam`                                                                                                                                                                       | 檢查 `gripper_cam`，已對齊                                                                                                                                                                     | 檢查 `gripper_cam`，沒對齊                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py：偵測到的紅色角點疊在綠色的模擬角點上，並顯示對齊要做的移動" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py：真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上，夾爪和方格重合" width="320"> | <img src="assets/media/mahjong_gripper_cam_misaligned.webp" alt="同一張疊圖但真實畫面被移位：夾爪和方格出現兩次" width="320"> |
+
+`locate_front_cam.py` 會印出真實相機要移動、傾斜多少才能讓角點對上模擬角點。`compare_camera.py` 把真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上；對齊時夾爪和方格會重合。第三張是把已對齊的那張的真實畫面手動移位（右 26 px、下 16 px），用來呈現支架鬆動時的樣子，不是實拍。
+
 ### 執行 policy
 
-policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。第一次 rollout 之前：
+policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。
 
-1. 校正手臂，讓 LeRobot 讀到的角度和模擬一致：把手臂放在零點治具上，以取代 `lerobot-calibrate`：`uv run scripts/real/so_follower_home.py --port <port> --id so100_sim`（[experiments/mahjong](experiments/mahjong/real_robot_zh_hant.md#41-關節校正)）。
-2. 校正兩台相機的內參（見[相機校正](#相機校正)）。
-3. 用 `locate_front_cam.py` 把 `front_cam` 擺到模擬裡那台相機的位置，並用 `compare_camera.py` 把 `gripper_cam` 的畫面和模擬畫面對照（[scripts/real](scripts/real/README_zh_hant.md#對照實機相機)）。
-
-| 擺放 `front_cam`                                                                                                                                                                       | 檢查 `gripper_cam`                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py：偵測到的紅色角點疊在綠色的模擬角點上，並顯示對齊要做的移動" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py：真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上" width="320"> |
-
-`locate_front_cam.py` 會印出真實相機要移動、傾斜多少才能讓角點對上模擬角點；`compare_camera.py` 把真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上。
-
-接著用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：每台相機的畫面先換算到模擬的鏡頭，加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
+用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：每台相機的畫面先換算到模擬的鏡頭，加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
 
 ```sh
 uv run scripts/real/rollout_sim_lens.py \
