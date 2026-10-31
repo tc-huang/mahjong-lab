@@ -13,10 +13,10 @@ The project needs two Python environments, as the pinned LeRobot main commit and
 want different numpy (see
 [Why two environments](#why-two-environments)):
 
-| Environment                 | For                                                                 | Where                                                                                                                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| this directory's uv project | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                                                                                                                                                                        |
-| Isaac Lab                   | the tasks, recording, the evaluation server                         | a cloud GPU with Isaac Sim, [`cloud/skypilot`](cloud/skypilot/README.md#the-isaac-lab-cluster); locally, for the tests, the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md) |
+| Environment                 | For                                                                 | Where                                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| this directory's uv project | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                                                                                                                                            |
+| Isaac Lab                   | the tasks, recording, the evaluation server                         | a vast.ai GPU with Isaac Sim, [`cloud/vast`](cloud/vast/README.md); locally, for the tests, the CPU image of [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md) |
 
 ```sh
 uv sync
@@ -32,8 +32,8 @@ in [src/mahjong_lab](src/mahjong_lab/README.md#running-a-task):
 `isaaclab list_envs` lists only the mahjong tasks when it runs from this
 directory, since it reads the nearest `pyproject.toml`; from the git
 repository's root it lists every task Isaac Lab has, and `--keyword Mahjong` narrows them.
-Cloud GPUs need the one-time setup in
-[cloud/skypilot](cloud/skypilot/README.md#one-time-setup).
+vast.ai needs the one-time setup in
+[cloud/vast](cloud/vast/README.md#setup).
 
 ### Why two environments
 
@@ -57,6 +57,45 @@ episodes as HDF5), and for evaluation the task runs as a server in Isaac
 Lab's environment while `lerobot-eval` drives it from this project through
 `src/mahjong_lab/remote/`, sending tensors as safetensors over WebSocket.
 
+## Tasks
+
+The SO-101 handles mahjong tiles in the light box as an instruction says.
+There are five tasks, each with a version of one tile, the Red Dragon
+(`1RedFaces`), and one of seven tiles, the twos faces (`7TwosFaces`), where
+the instruction names which one:
+
+| Task      | What the arm does                                              | Instruction                                         |
+| --------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| Reach     | stops over the named tile                                      | `Point at the {name} tile.`                         |
+| Tray      | picks the named tile up and seats it in the tray               | `Pick up the {name} tile and place it in the tray.` |
+| Stand     | picks the named tile up and stands it                          | `Stand the {name} tile up.`                         |
+| Rack      | puts a tile that already stands at the stand point in the rack | `Put the {name} tile in the rack.`                  |
+| StandRack | stands the named tile up, then puts it in the rack             | `Put the {name} tile in the rack.`                  |
+
+| Reach, 7 tiles                                                                                                                      | Tray, 1 tile                                                                                                                   | Tray, 7 tiles                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="The arm points at the Two Characters tile among seven tiles" width="320"> | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="The arm picks up the red dragon and seats it in the tray" width="320"> | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="The arm picks up the named tile of seven and seats it in the tray" width="320"> |
+
+The scripted demonstrations of all ten are in the Hub collection
+[Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations);
+the models trained on them are in
+[experiments/mahjong](experiments/mahjong/README.md#datasets-and-models-by-task).
+Each task's definition, success and failure are in
+[tasks](src/mahjong_lab/tasks/README.md).
+
+| Task      | Task ID                                | Tiles | Demonstrations                                                                                                                  |
+| --------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                        |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)          |
+| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
+| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)  |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac) |
+
 ## Physics acceptance
 
 Before a scripted policy records anything, it is accepted on the physics
@@ -64,28 +103,81 @@ engine the dataset will be recorded on. The policy runs the task in many
 environments and passes if all but 3 of its episodes succeed (`ACCEPT_MIN` sets the
 minimum) and none pushes a tile. PhysX is the engine that counts: Newton
 MuJoCo-Warp differs in contact and friction, so its runs check the code, not
-the data. The tray tile sinks through the tray there, for one, so Newton
-checks only the pick.
+the data.
 
-| Task  | PhysX              | Newton MuJoCo-Warp |
-| ----- | ------------------ | ------------------ |
-| Reach | 136/136            | 136/136            |
-| Tray  | 128/128            | the pick only      |
-| Stand | 128/128            | 62/64 and 64/64    |
-| Rack  | 125/128 to 128/128 | none listed        |
+Successful episodes over episodes run, one run of the accept job per task ID
+with the same options. Cells stay empty until that run is done:
 
-The runs and what each found are in
+| Task ID                                | PhysX | Newton MuJoCo-Warp |
+| -------------------------------------- | ----- | ------------------ |
+| `Mahjong-Reach1RedFaces-SO101-v1`      |       |                    |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     |       |                    |
+| `Mahjong-Tray1RedFaces-SO101-v1`       |       |                    |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      |       |                    |
+| `Mahjong-Stand1RedFaces-SO101-v1`      |       |                    |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     |       |                    |
+| `Mahjong-Rack1RedFaces-SO101-v1`       |       |                    |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      |       |                    |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  |       |                    |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` |       |                    |
+
+Earlier runs, many on the superseded `Reach{N}` tasks, are in
 [Acceptance results](src/mahjong_lab/docs/implementation.md#acceptance-results)
-and each task's document, [Status](src/mahjong_lab/README.md#status) has the
-dates.
+and each task's document.
+
+### Locally
+
+The CPU image of [`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile)
+runs the scripted policy on Newton MuJoCo-Warp, which checks the code and
+the plumbing, not the data. Build it as in
+[src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser),
+then, from `mahjong/`:
 
 ```sh
-# On a vast.ai host: the same RECORD_ARGS as the record job
+# The tray task's policy; --pick-only judges the lifts alone, as the tile sinks through the tray on Newton
+docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
+  python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
+  --start-offset-deg 5 --detour --vary --pick-only --physics newton_mjwarp --device cpu
+# The tests that run without Isaac Lab
+uv run pytest
+```
+
+The other tasks take the same flags with their own tool: `run_reach.py`,
+`run_stand.py`, and `run_rack.py --task rack` or `--task stand_rack`. Each
+prints how the episodes ended and exits with 1 if one did not succeed.
+
+### On vast.ai
+
+The accept job runs the same tool on PhysX, on a rented GPU. Its
+`RECORD_ARGS` are the record job's, so the acceptance it writes is the one
+the record job looks for:
+
+| Task ID                                | `RECORD_ARGS`                                                         |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | `--num-tiles 1 --faces red --perturb --start-offset-deg 5`            |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     | `--num-tiles 7 --faces twos --perturb --start-offset-deg 5`           |
+| `Mahjong-Tray1RedFaces-SO101-v1`       | `--task tray --faces red --detour --vary --start-offset-deg 5`        |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      | `--task tray --faces twos --detour --vary --start-offset-deg 5`       |
+| `Mahjong-Stand1RedFaces-SO101-v1`      | `--task stand --faces red --detour --vary --start-offset-deg 5`       |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     | `--task stand --faces twos --detour --vary --start-offset-deg 5`      |
+| `Mahjong-Rack1RedFaces-SO101-v1`       | `--task rack --faces red --detour --vary --start-offset-deg 5`        |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      | `--task rack --faces twos --detour --vary --start-offset-deg 5`       |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  | `--task stand_rack --faces red --detour --vary --start-offset-deg 5`  |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | `--task stand_rack --faces twos --detour --vary --start-offset-deg 5` |
+
+```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
-  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
-  --env HUB_DATASET=<owner>
+  --env RECORD_ARGS="<RECORD_ARGS of the task>" \
+  --env HUB_DATASET=tc-huang-mahjong --yes
+# On a community host, with its results copied home to outputs/accept
+MACHINE=<id> cloud/vast/community.sh cloud/jobs/accept.yaml \
+  RECORD_ARGS="<RECORD_ARGS of the task>" HUB_DATASET=tc-huang-mahjong
 ```
+
+`--env PHYSICS=newton_mjwarp` accepts on Newton instead. The code is the
+`--commit`'s, so commit before launching; nothing uncommitted goes along,
+and `community.sh` refuses a working tree with uncommitted changes.
 
 The accept job writes `outputs/accept/<key>.json`: the policy, the engine,
 the code's commit, the GPU and how the episodes ended. It also puts the file
@@ -102,8 +194,6 @@ Smaller checks that run by themselves:
 - `python -m mahjong_lab.scripts.smoke` rests the arm at its rest pose and
   measures how far the tiles drift and how many contact constraints the engine
   uses against its limit.
-- `python -m mahjong_lab.scripts.run_{reach,tray,stand,rack}` is the
-  acceptance without the job, on any engine.
 
 Files:
 
@@ -134,10 +224,8 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 The options, the public datasets and what recording costs are in
 [Recording](src/mahjong_lab/docs/recording.md). On a rented GPU, record
 with the accept job, then the record job ([jobs](cloud/jobs/README.md)),
-which any platform's launcher runs, a vast.ai community host's through
-`cloud/vast/community.sh` ([vast](cloud/vast/README.md#running-a-job-on-a-community-host));
-the Isaac Lab cluster's `cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...`
-records without the acceptance or the checks.
+which `cloud/vast/vast.py` launches, on a community host through
+`cloud/vast/community.sh` ([vast](cloud/vast/README.md#running-a-job-on-a-community-host)).
 `src/data/push_to_hub.py` puts a dataset on the Hugging Face Hub. On a Mac,
 `--renderer mirabilis` renders the cameras with mirabilis, as for
 [evaluation](#evaluation-in-simulation); MuJoCo-Warp's tray place fails, so
@@ -156,8 +244,7 @@ Files:
 | `src/data/check_dataset.py`                                                     | checks a dataset's episode count, video lengths and sampled frames before it is pushed                                                                      |
 | `src/data/push_to_hub.py`                                                       | puts a dataset on the Hugging Face Hub                                                                                                                      |
 | `src/mahjong_lab/scripts/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
-| `cloud/skypilot/isaaclab/lab.sh`, `lab.yaml`                                    | the Isaac Lab cluster on RunPod                                                                                                                             |
-| `cloud/jobs/accept.yaml`, `record.yaml`, `dagger.yaml`                          | the acceptance, the recording, checked and pushed, and DAgger, as jobs any platform runs                                                                    |
+| `cloud/jobs/accept.yaml`, `record.yaml`, `dagger.yaml`                          | the acceptance, the recording, checked and pushed, and DAgger, as jobs vast.ai runs                                                                         |
 | `cloud/vast/community.sh`                                                       | a job on a vast.ai community host                                                                                                                           |
 
 ## Training
@@ -170,18 +257,15 @@ from the Hub. ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT go through
 # Locally
 DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
 
-# pi0.5 on a 96 GB cloud GPU, each checkpoint pushed to the Hub
-cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
+# pi0.5 on a 96 GB vast.ai GPU, each checkpoint pushed to the Hub
+uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
   --env AMP=bf16 \
-  --env HUB_REPO=tc-huang/<model repo>
+  --env HUB_REPO=tc-huang/<model repo> --yes
 ```
 
-The cloud tasks, their GPUs and costs are in
-[cloud/skypilot](cloud/skypilot/README.md#training-and-dev-boxes); the same
-tasks run on vast.ai with [`cloud/vast/vast.py`](cloud/vast/README.md)
-and on RunPod with [`cloud/runpod/runpod.py`](cloud/runpod/README.md).
+The cloud tasks run on vast.ai with [`cloud/vast/vast.py`](cloud/vast/README.md).
 Each run's settings, cost and results are in
 [experiments/mahjong](experiments/mahjong/README.md).
 
@@ -193,8 +277,7 @@ Files:
 | `scripts/lerobot_train_mahjong.py`                        | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
 | `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
-| `cloud/skypilot/launch.sh`, `cloud/skypilot/train_*.yaml` | the training tasks on SkyPilot                                                                |
-| `cloud/vast/vast.py`, `cloud/runpod/runpod.py`            | the same tasks on vast.ai and RunPod                                                          |
+| `cloud/vast/vast.py`, `cloud/jobs/train_*.yaml`           | the training tasks on vast.ai                                                                 |
 
 ## Evaluation in simulation
 
@@ -428,7 +511,7 @@ Files:
 | `experiments/`                                        | experiment records: setup, results, cost and what went wrong; drafts not yet run in `todo/`      |
 | `assets/`                                             | the arm, tiles, trays, rack and scenes as USD and STL                                            |
 | `scripts/`                                            | asset builds, real-arm calibration and rollout, training wrappers                                |
-| `cloud/`                                              | cloud GPUs for training, recording and evaluation, on SkyPilot, vast.ai and RunPod               |
+| `cloud/`                                              | cloud GPUs for training, recording and evaluation, on vast.ai                                    |
 | `tests/`                                              | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
 
 The Isaac Lab images and the Isaac Lab task on RunPod that the courses share

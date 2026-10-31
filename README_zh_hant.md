@@ -8,10 +8,10 @@ SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 Le
 
 目前釘住的 LeRobot main commit 和 Isaac Lab 要的 numpy 版本不同（見[為什麼要兩個環境](#為什麼要兩個環境)），所以專案用兩個 Python 環境：
 
-| 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                                     |
-| -------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 這個資料夾的 uv 專案 | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                                                                                                                                                                  |
-| Isaac Lab            | 任務、錄製、評估用的 server                         | 有 Isaac Sim 的雲端 GPU，見 [`cloud/skypilot`](cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)；本機跑測試用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image |
+| 環境                 | 用途                                                | 在哪裡                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 這個資料夾的 uv 專案 | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                                                                                                                                               |
+| Isaac Lab            | 任務、錄製、評估用的 server                         | 有 Isaac Sim 的 vast.ai GPU，見 [`cloud/vast`](cloud/vast/README_zh_hant.md)；本機跑測試用 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 的 CPU image |
 
 ```sh
 uv sync
@@ -21,7 +21,7 @@ uv run assets/robots/so_follower/build_so_follower.py   # 場景需要的手臂�
 docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
 ```
 
-在 Isaac Lab 的環境裡只安裝這個專案的 `mahjong_lab` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 git repository 的根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用雲端 GPU 之前，先做 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#一次性設定) 的一次性設定。
+在 Isaac Lab 的環境裡只安裝這個專案的 `mahjong_lab` 套件，做法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#執行-task)：`uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .`。`isaaclab list_envs` 會讀最近的 `pyproject.toml`，所以在這裡執行時只列出麻將任務；在 git repository 的根目錄執行會列出 Isaac Lab 所有的任務，可以加 `--keyword Mahjong` 篩選。用 vast.ai 之前，先做 [cloud/vast](cloud/vast/README_zh_hant.md#設定) 的一次性設定。
 
 ### 為什麼要兩個環境
 
@@ -35,26 +35,101 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 
 
 用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
+## 任務
+
+SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個任務都有一張牌（紅中，`1RedFaces`）和七張牌（二的牌面，`7TwosFaces`）兩個版本，七張牌的版本由指令指名要處理哪一張：
+
+| 任務      | 手臂做什麼                   | 指令                                                |
+| --------- | ---------------------------- | --------------------------------------------------- |
+| Reach     | 停在指名的牌上方             | `Point at the {name} tile.`                         |
+| Tray      | 夾起指名的牌，放進托盤       | `Pick up the {name} tile and place it in the tray.` |
+| Stand     | 夾起指名的牌，把它立起來     | `Stand the {name} tile up.`                         |
+| Rack      | 把已經立在立牌點的牌放進牌架 | `Put the {name} tile in the rack.`                  |
+| StandRack | 把指名的牌立起來，再放進牌架 | `Put the {name} tile in the rack.`                  |
+
+| Reach，七張牌                                                                                      | Tray，一張牌                                                                                 | Tray，七張牌                                                                                                |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="手臂停在七張牌中的二萬上方" width="320"> | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="手臂夾起紅中，放進托盤" width="320"> | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="手臂夾起七張牌中被指名的牌，放進托盤" width="320"> |
+
+這十個任務的 scripted 示範都在 Hub 的集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations)；用它們訓練的模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。各任務的定義、成功與失敗見 [tasks](src/mahjong_lab/tasks/README_zh_hant.md)。
+
+| 任務      | Task ID                                | 牌數 | 示範資料                                                                                                                       |
+| --------- | -------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1    | 尚無                                                                                                                           |
+| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)          |
+| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
+| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
+| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)        |
+| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       |
+| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)  |
+| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac) |
+
 ## 物理驗收
 
-scripted policy 在錄任何資料之前，要先在資料集將錄製的物理引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（可用 `ACCEPT_MIN` 調整），而且沒有推動任何一張牌，才算通過。PhysX 是算數的引擎；Newton MuJoCo-Warp 的接觸和摩擦不同，所以它的結果只檢查程式，不代表資料。例如托盤任務的牌在 Newton 裡會穿過托盤，所以 Newton 只檢查夾取。
+scripted policy 在錄任何資料之前，要先在資料集將錄製的物理引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（可用 `ACCEPT_MIN` 調整），而且沒有推動任何一張牌，才算通過。PhysX 是算數的引擎；Newton MuJoCo-Warp 的接觸和摩擦不同，所以它的結果只檢查程式，不代表資料。
 
-| 任務  | PhysX              | Newton MuJoCo-Warp |
-| ----- | ------------------ | ------------------ |
-| Reach | 136/136            | 136/136            |
-| Tray  | 128/128            | 只檢查夾取         |
-| Stand | 128/128            | 62/64 與 64/64     |
-| Rack  | 125/128 到 128/128 | 狀態表沒有列       |
+下表是成功回合數除以執行回合數，每個 task ID 用相同選項跑一次 accept job；還沒跑的格子留空：
 
-每次執行的內容和發現的問題在[驗收結果](src/mahjong_lab/docs/implementation_zh_hant.md#驗收結果)和各任務的文件，日期見[狀態](src/mahjong_lab/README_zh_hant.md#狀態)。
+| Task ID                                | PhysX | Newton MuJoCo-Warp |
+| -------------------------------------- | ----- | ------------------ |
+| `Mahjong-Reach1RedFaces-SO101-v1`      |       |                    |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     |       |                    |
+| `Mahjong-Tray1RedFaces-SO101-v1`       |       |                    |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      |       |                    |
+| `Mahjong-Stand1RedFaces-SO101-v1`      |       |                    |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     |       |                    |
+| `Mahjong-Rack1RedFaces-SO101-v1`       |       |                    |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      |       |                    |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  |       |                    |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` |       |                    |
+
+更早的執行（多半是已被取代的 `Reach{N}` 任務）在[驗收結果](src/mahjong_lab/docs/implementation_zh_hant.md#驗收結果)和各任務的文件。
+
+### 本機
+
+[`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile) 的 CPU image 在 Newton MuJoCo-Warp 上跑 scripted policy，檢查的是程式和流程，不代表資料。image 的建法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)，然後在 `mahjong/` 下：
 
 ```sh
-# 在 vast.ai 主機上：RECORD_ARGS 和錄製 job 相同
+# 托盤任務的 policy；Newton 上牌會穿過托盤，所以用 --pick-only 只判斷夾取
+docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
+  python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
+  --start-offset-deg 5 --detour --vary --pick-only --physics newton_mjwarp --device cpu
+# 不需要 Isaac Lab 的測試
+uv run pytest
+```
+
+其他任務用同樣的選項，換成各自的工具：`run_reach.py`、`run_stand.py`，以及 `run_rack.py --task rack` 或 `--task stand_rack`。每個都會印出回合怎麼結束，有回合沒成功就以 1 結束。
+
+### 在 vast.ai 上
+
+accept job 在租來的 GPU 上用 PhysX 跑同一個工具。它的 `RECORD_ARGS` 和錄製 job 相同，所以寫出的驗收紀錄就是錄製 job 要找的那一份：
+
+| Task ID                                | `RECORD_ARGS`                                                         |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | `--num-tiles 1 --faces red --perturb --start-offset-deg 5`            |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     | `--num-tiles 7 --faces twos --perturb --start-offset-deg 5`           |
+| `Mahjong-Tray1RedFaces-SO101-v1`       | `--task tray --faces red --detour --vary --start-offset-deg 5`        |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      | `--task tray --faces twos --detour --vary --start-offset-deg 5`       |
+| `Mahjong-Stand1RedFaces-SO101-v1`      | `--task stand --faces red --detour --vary --start-offset-deg 5`       |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     | `--task stand --faces twos --detour --vary --start-offset-deg 5`      |
+| `Mahjong-Rack1RedFaces-SO101-v1`       | `--task rack --faces red --detour --vary --start-offset-deg 5`        |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      | `--task rack --faces twos --detour --vary --start-offset-deg 5`       |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  | `--task stand_rack --faces red --detour --vary --start-offset-deg 5`  |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | `--task stand_rack --faces twos --detour --vary --start-offset-deg 5` |
+
+```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
-  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
-  --env HUB_DATASET=<owner>
+  --env RECORD_ARGS="<該任務的 RECORD_ARGS>" \
+  --env HUB_DATASET=tc-huang-mahjong --yes
+# 在 community 主機上跑，結果會複製回 outputs/accept
+MACHINE=<id> cloud/vast/community.sh cloud/jobs/accept.yaml \
+  RECORD_ARGS="<該任務的 RECORD_ARGS>" HUB_DATASET=tc-huang-mahjong
 ```
+
+加上 `--env PHYSICS=newton_mjwarp` 就改在 Newton 上驗收。程式碼是 `--commit` 那一版，所以啟動前要先 commit，沒 commit 的東西不會帶上去，`community.sh` 遇到有未 commit 修改的工作目錄會直接拒絕。
 
 accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU，以及回合怎麼結束；同一份檔案也會放進 Hub 資料集的 `acceptance/`。錄製 job 會依自己的 `RECORD_ARGS`、引擎和程式去找這份檔案，找不到或驗收失敗時，會在錄製之前以 3 結束，除非設定 `SKIP_ACCEPTANCE=1`。StandRack 的驗收在 PhysX 上花了 76 分鐘。
 
@@ -62,7 +137,6 @@ accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程�
 
 - 在 Isaac Lab 的環境裡用 `--physics isaacsim_physx --device cuda:0` 對指定引擎跑 `pytest`；需要 Isaac Lab 的測試在其他環境會自動跳過。
 - `python -m mahjong_lab.scripts.smoke`：手臂停在休息姿勢，量牌漂移多少，以及引擎用了多少接觸約束、離上限多遠。
-- `python -m mahjong_lab.scripts.run_{reach,tray,stand,rack}`：不透過 job 的驗收，可在任何引擎上跑。
 
 檔案：
 
@@ -87,7 +161,7 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
   --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 ```
 
-各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），任何平台的啟動器都能跑，vast.ai 的 community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）；Isaac Lab 叢集的 `cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.record ...` 會跳過驗收與檢查直接錄。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
+各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），由 `cloud/vast/vast.py` 啟動，community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
 
 相關檔案：
 
@@ -102,7 +176,6 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | `src/data/check_dataset.py`                                                     | 上傳前檢查資料集的回合數、影片長度與抽樣畫面                                                                                  |
 | `src/data/push_to_hub.py`                                                       | 把資料集上傳到 Hugging Face Hub                                                                                               |
 | `src/mahjong_lab/scripts/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
-| `cloud/skypilot/isaaclab/lab.sh`、`lab.yaml`                                    | RunPod 上的 Isaac Lab 叢集                                                                                                    |
 | `cloud/jobs/accept.yaml`、`record.yaml`、`dagger.yaml`                          | 驗收、錄製（含檢查與上傳）與 DAgger，任何平台都能跑的 job                                                                     |
 | `cloud/vast/community.sh`                                                       | 在 vast.ai 的 community 主機上跑 job                                                                                          |
 
@@ -114,15 +187,15 @@ policy 在 uv 環境裡用 LeRobot 訓練，資料集可以在本機，也可以
 # 本機
 DATASET_ROOT=dataset/mahjong_v1/reach07_twos scripts/train_lerobot.sh act
 
-# 在 96 GB 的雲端 GPU 上訓練 pi0.5，每個 checkpoint 推到 Hub
-cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
+# 在 96 GB 的 vast.ai GPU 上訓練 pi0.5，每個 checkpoint 推到 Hub
+uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_pi05.yaml \
   --env DATASET=mahjong_v1_reach07_twos_dart \
   --env DATASET_REPO=tc-huang/mahjong_v1_reach07_twos_dart \
   --env AMP=bf16 \
-  --env HUB_REPO=tc-huang/<model repo>
+  --env HUB_REPO=tc-huang/<model repo> --yes
 ```
 
-雲端 task、用的 GPU 和費用見 [cloud/skypilot](cloud/skypilot/README_zh_hant.md#訓練與開發機)；同樣的 task 也能用 [`cloud/vast/vast.py`](cloud/vast/README_zh_hant.md) 在 vast.ai、用 [`cloud/runpod/runpod.py`](cloud/runpod/README_zh_hant.md) 在 RunPod 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+雲端 task 用 [`cloud/vast/vast.py`](cloud/vast/README_zh_hant.md) 在 vast.ai 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
 相關檔案：
 
@@ -132,8 +205,7 @@ cloud/skypilot/launch.sh -c pi05-twos -i 10 --down cloud/jobs/train_pi05.yaml \
 | `scripts/lerobot_train_mahjong.py`                        | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
 | `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
-| `cloud/skypilot/launch.sh`、`cloud/skypilot/train_*.yaml` | SkyPilot 上的訓練 task                                                          |
-| `cloud/vast/vast.py`、`cloud/runpod/runpod.py`            | 在 vast.ai 與 RunPod 上跑同樣的 task                                            |
+| `cloud/vast/vast.py`、`cloud/jobs/train_*.yaml`           | vast.ai 上的訓練 task                                                           |
 
 ## 在模擬中評估
 
@@ -300,7 +372,7 @@ uv run scripts/real/rollout_sim_lens.py \
 | `experiments/`                                        | 實驗紀錄：設定、結果、費用與出過的問題；還沒做的草稿在 `todo/`         |
 | `assets/`                                             | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                |
 | `scripts/`                                            | 素材建置、實機校正與 rollout、訓練的包裝腳本                           |
-| `cloud/`                                              | 雲端 GPU 上的訓練、錄製與評估，透過 SkyPilot、vast.ai 與 RunPod        |
+| `cloud/`                                              | 雲端 GPU 上的訓練、錄製與評估，用 vast.ai                              |
 | `tests/`                                              | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過               |
 
 courses 共用的 Isaac Lab 映像檔，以及 RunPod 上的 Isaac Lab task，留在外面的 [`../docker`](../docker) 與 [`../skypilot/isaac`](../skypilot/isaac)。
