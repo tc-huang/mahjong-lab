@@ -51,7 +51,9 @@ policy the accept job passed, finding its record by the same `RECORD_ARGS`,
 
 The Isaac Lab jobs (all but training) set up and run alike, each with its
 own yaml; `tests/test_jobs.py` keeps their hosts' setup equal to one
-another's and to `cloud/skypilot/isaaclab/lab.yaml`'s. Their scripts take
+another's, and their driver and Isaac Lab versions to `cloud/skypilot/isaaclab/lab.yaml`'s.
+They run on `vast.py`'s public base image, and `setup_lab.sh` gives them what Kit
+needs. Their scripts take
 `DEVICE` (`cuda:0` by default), so that, like `accept.py` and `test.py`,
 they also run in the CPU image.
 

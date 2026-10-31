@@ -30,7 +30,7 @@ job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔
 | `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                              |
 | `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                                       |
 
-Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，也和 `cloud/skypilot/isaaclab/lab.yaml` 一致。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
+Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，driver 和 Isaac Lab 的版本也和 `cloud/skypilot/isaaclab/lab.yaml` 一致。它們跑在 `vast.py` 的公開基本 image 上，需要的函式庫由 `setup_lab.sh` 補齊。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
 
 | 腳本                   | 使用者                                                                 |
 | ---------------------- | ---------------------------------------------------------------------- |

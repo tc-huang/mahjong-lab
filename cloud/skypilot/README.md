@@ -18,10 +18,7 @@ training tasks with `cloud/skypilot/launch.sh`: it passes, by name with `--secre
 only the keys a task lists under `secrets:` with the value `null`, each taken
 from the shell, else from `.env` (see [One-time setup](#one-time-setup)), else, for
 `WANDB_API_KEY`, from the `uv run wandb login` entry in `~/.netrc`. Do not use
-`--secret-file .env` for them: it sends every key in `.env`, and with the
-Isaac Lab image's `SKYPILOT_DOCKER_PASSWORD` there SkyPilot asks for the
-registry server and user too and refuses to launch. `isaaclab/lab.sh` still
-launches the Isaac Lab tasks with `--secret-file .env`. `launch.sh` also
+`--secret-file .env` for them: it sends every key in `.env`. `launch.sh` also
 refuses a task that would upload more than 200 MB (`LAUNCH_MAX_UPLOAD_MB`)
 from this machine through `file_mounts`: a 0.9 GB dataset took over 45
 minutes from a home connection while the cluster billed. Put the data on the
@@ -47,15 +44,6 @@ source .venv/bin/activate
 sky check runpod
 brew install --cask tigervnc-viewer   # only for the Isaac Lab GUI
 uv run pytest                         # run the unit tests before launching
-```
-
-The Isaac Lab tasks pull a private image: put a read-only GHCR token in
-`.env` at the git repository's root (gitignored), which the courses read too,
-and link it into `mahjong/` once, from there, with `ln -s ../.env .env`. `isaaclab/lab.sh` uses `--secret-file`, which sends
-every key in `.env` to the pod, so keep only what is needed there:
-
-```sh
-SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 ```
 
 - `ACCEPT_EULA=Y` accepts the NVIDIA Isaac Sim license; without it the Isaac
@@ -261,23 +249,21 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_t
   --env HUB_REPO=tc-huang/<model repo>
 ```
 
-## Isaac Sim and Isaac Lab (private image)
+## Isaac Sim and Isaac Lab (RunPod)
 
-These run on a private copy of NVIDIA's Isaac Lab image, built from
-[docker/isaac-lab](../../../docker/isaac-lab/README.md), on RunPod only. They need
-`--env ACCEPT_EULA=Y` to accept the Isaac Sim license, and
-`SKYPILOT_DOCKER_PASSWORD` in `.env` is a read-only GHCR token for pulling the
-image. `setup` refuses hosts with an old NVIDIA driver or without NVIDIA's
-graphics libraries.
+These run on RunPod only. They need `--env ACCEPT_EULA=Y` to accept the Isaac
+Sim license. `setup` refuses hosts with an old NVIDIA driver or without
+NVIDIA's graphics libraries. `lab.sh` is frozen with the other
+RunPod launchers: it no longer runs on a private copy of NVIDIA's image, as the
+vast.ai jobs do not, and was not checked on RunPod's default image.
 
-| Task                | Runs                                                                    | Image   | RunPod GPUs                        | Cap/hour | Idle stop | `.env`                     | Guide                                              |
-| ------------------- | ----------------------------------------------------------------------- | ------- | ---------------------------------- | -------- | --------- | -------------------------- | -------------------------------------------------- |
-| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | `3.0.0` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
+| Task                | Runs                                                                    | RunPod GPUs                        | Cap/hour | Idle stop | Guide                                              |
+| ------------------- | ----------------------------------------------------------------------- | ---------------------------------- | -------- | --------- | -------------------------------------------------- |
+| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
 
-`isaaclab/` uses the 3.0 image only for its system libraries, and installs
-Isaac Lab at the commit `docker/Dockerfile` also pins, so the
+`isaaclab/` installs Isaac Lab at the commit `docker/Dockerfile` also pins, so the
 mahjong tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
-the image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
+NVIDIA's image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
 
 v0's replay renderer, `render_replay.yaml`, is archived in
 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml).
@@ -292,7 +278,7 @@ the launch only print the Python version instead of running `lab.yaml`'s
 default `CMD`:
 
 ```sh
-sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
+sky launch -c isaaclab --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
 ```
 
 Run Python in Isaac Lab's uv project on the pod. Quote the whole command, and
@@ -307,7 +293,7 @@ through the yaml: `sky exec` syncs first, then runs `python $CMD` from the
 synced copy of this directory with `PYTHONPATH=src`; replace the path with your script:
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py"
 ```
 
@@ -344,7 +330,7 @@ no password to type.
 Run with `DISPLAY=:1`, and the Isaac Sim window opens on the VNC display:
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py --viz kit"
 ```
 

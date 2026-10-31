@@ -92,12 +92,6 @@ instance holds. Nothing secret goes to them:
   public base checkpoint. PaliGemma's tokenizer, gated, loads from the Hub
   cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
   over (5 MB).
-- `--image nvcr.io/nvidia/isaac-lab:3.0.0` runs
-  `cloud/skypilot/isaaclab/lab.yaml` on NVIDIA's public image instead of the
-  private copy, which needs the registry token. vast.ai's SSH mode replaces
-  the image's entrypoint and logs in as root, and with
-  `NVIDIA_DRIVER_CAPABILITIES=all` the host exposes the NVIDIA graphics and
-  Vulkan libraries Isaac Sim renders with.
 - A recording is two jobs: `cloud/jobs/accept.yaml` accepts the policy, and
   `cloud/jobs/record.yaml`, which records only a policy accepted with the
   same `RECORD_ARGS`, `PHYSICS` and code, records, runs `hover_dwell.py
@@ -111,7 +105,8 @@ instance holds. Nothing secret goes to them:
   copy, and compares both sides' files and sizes. The training task uses a
   dataset already in `~/datasets/$DATASET` instead of downloading it.
 - Rank offers by what the whole run costs: some hosts charge $0.016 per GB
-  downloaded, and Isaac Lab's image and Isaac Sim come to about 50 GB.
+  downloaded, and the base image, Isaac Lab's packages and Isaac Sim's wheels
+  came to about 50 GB when the jobs still ran on the private image.
 
 ### Pushing checkpoints: the organization's token
 
@@ -159,13 +154,11 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
   CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
-- **Task**: `outputs/vast/STATE_community.yaml`, written from the yaml
-  (`vast.py community-task`) without the private image and its
-  registry secrets, on `vast.py`'s public base image;
-  `cloud/jobs/setup_lab.sh` installs the system libraries Kit loads that
-  the Isaac Sim image carries, and NVIDIA's Vulkan and EGL loader files.
-  The yaml's other secrets stay off the host, `HF_TOKEN` too unless
-  `HF_SECRET` names a token in `.env` scoped to the run's repository.
+- **Task**: the yaml itself, on `vast.py`'s public base image like any other
+  job; `cloud/jobs/setup_lab.sh` installs the system libraries Kit loads that
+  the base image lacks, and NVIDIA's Vulkan and EGL loader files. All the
+  yaml's secrets stay off the host, `HF_TOKEN` too unless `HF_SECRET` names a
+  token in `.env` scoped to the run's repository.
 - **Tokenizer**: with `TOKENIZER=1`, the default for the eval and dagger
   jobs and `lab.yaml`, PaliGemma's goes from this machine's Hub cache into
   the host's.

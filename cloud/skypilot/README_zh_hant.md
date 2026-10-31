@@ -4,7 +4,7 @@
 
 > **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../vast/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
 
-麻將專案在雲端 GPU 上用的 SkyPilot task，在 `mahjong/` 用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key，`.env` 裡有給 Isaac Lab image 用的 `SKYPILOT_DOCKER_PASSWORD` 時，SkyPilot 會要求另外兩個 Docker 登入變數而拒絕啟動。Isaac Lab 的 task 由 `isaaclab/lab.sh` 啟動，它照舊用 `--secret-file .env`。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。workdir 同步的是 `git archive` 取出的 HEAD 檔案，不是整個 checkout，所以上傳哪些檔案不再由 `.skyignore` 決定；working tree 有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動，並把 HEAD 的 SHA 以 `GIT_COMMIT` 傳給 task。叢集閒置後會自動關閉。
+麻將專案在雲端 GPU 上用的 SkyPilot task，在 `mahjong/` 用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。workdir 同步的是 `git archive` 取出的 HEAD 檔案，不是整個 checkout，所以上傳哪些檔案不再由 `.skyignore` 決定；working tree 有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動，並把 HEAD 的 SHA 以 `GIT_COMMIT` 傳給 task。叢集閒置後會自動關閉。
 
 目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](../../../skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](../../../skypilot/README_zh_hant.md)。
 
@@ -16,12 +16,6 @@ source .venv/bin/activate
 sky check runpod
 brew install --cask tigervnc-viewer   # only for the Isaac Lab GUI
 uv run pytest                         # run the unit tests before launching
-```
-
-Isaac Lab 的 task 要拉私有 image：在 git repository 根目錄的 `.env`（已被 git 忽略，courses 也會讀）放 GHCR 唯讀 token，並在 `mahjong/` 執行一次 `ln -s ../.env .env` 連過來。`isaaclab/lab.sh` 用 `--secret-file`，會把 `.env` 的每個 key 都送到 pod，所以只放需要的：
-
-```sh
-SKYPILOT_DOCKER_PASSWORD=<classic PAT, read:packages only>
 ```
 
 - `ACCEPT_EULA=Y` 表示接受 NVIDIA Isaac Sim 授權，沒設定時 Isaac Lab 的 setup 會直接失敗。
@@ -148,15 +142,15 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_t
   --env HUB_REPO=tc-huang/<model repo>
 ```
 
-## Isaac Sim 與 Isaac Lab（私有 image）
+## Isaac Sim 與 Isaac Lab（RunPod）
 
-這些 task 只在 RunPod 上執行，用的是 NVIDIA Isaac Lab image 的私有複本，由 [docker/isaac-lab](../../../docker/isaac-lab/README_zh_hant.md) 建置。需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權，`.env` 裡的 `SKYPILOT_DOCKER_PASSWORD` 是拉取 image 用的 GHCR 唯讀 token。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。
+這些 task 只在 RunPod 上執行，需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。`lab.sh` 和其他 RunPod launcher 一樣已經凍結：它不再跑在 NVIDIA image 的私有複本上，vast.ai 的 job 也一樣，也沒有在 RunPod 的預設 image 上檢查過。
 
-| Task                | 執行內容                                                           | Image   | RunPod GPU                         | 每小時上限 | 閒置關機 | `.env`                     | 指南                                                       |
-| ------------------- | ------------------------------------------------------------------ | ------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
-| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | `3.0.0` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
+| Task                | 執行內容                                                           | RunPod GPU                         | 每小時上限 | 閒置關機 | 指南                                                       |
+| ------------------- | ------------------------------------------------------------------ | ---------------------------------- | ---------- | -------- | ---------------------------------------------------------- |
+| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
 
-`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/Dockerfile` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
+`isaaclab/` 把 Isaac Lab 安裝在和 `docker/Dockerfile` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。NVIDIA image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
 
 v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml)。
 
@@ -167,7 +161,7 @@ v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot]
 開機，安裝 `v3.0.0` 的 Isaac Lab 與 Isaac Sim。`CMD=-V` 讓 launch 只印出 Python 版本，不跑 `lab.yaml` 預設的 `CMD`：
 
 ```sh
-sky launch -c isaaclab --secret-file .env --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
+sky launch -c isaaclab --env ACCEPT_EULA=Y --env CMD=-V cloud/skypilot/isaaclab/lab.yaml
 ```
 
 在 pod 上用 Isaac Lab 的 uv 專案執行 Python。整段指令要加引號；python 要寫絕對路徑，`~` 會在本機就被展開：
@@ -179,7 +173,7 @@ sky exec isaaclab "/root/IsaacLab/.venv/bin/python -c 'print(\"hello world\")'"
 這種寫法不會同步 working tree。要跑 repository 裡的程式，改用 yaml，`sky exec` 會先同步，再在同步過去的這個資料夾以 `PYTHONPATH=src` 執行 `python $CMD`；把路徑換成你的 script：
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --env ACCEPT_EULA=Y cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py"
 ```
 
@@ -209,7 +203,7 @@ RunPod 不支援 UDP，Isaac Sim 的 WebRTC 串流不能用，所以改用只聽
 帶 `DISPLAY=:1` 執行，Isaac Sim 視窗就會開在 VNC 顯示器上：
 
 ```sh
-sky exec isaaclab --secret-file .env --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
+sky exec isaaclab --env ACCEPT_EULA=Y --env DISPLAY=:1 cloud/skypilot/isaaclab/lab.yaml \
   --env "CMD=path/to/your_script.py --viz kit"
 ```
 

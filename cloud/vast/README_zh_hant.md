@@ -40,10 +40,9 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 `--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但主機方看得到機器上的所有東西，所以不放任何金鑰：
 
 - `--no-secret NAME` 不帶 task 的某個 secret。訓練 task 因此要設 `HUB_REPO=`（不上傳）、在 `TRAIN_ARGS` 加 `--trackio.enable=false`，並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 雖然 gated，但 Hub 快取裡有就不需要 token：把 `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`（5 MB）複製過去。
-- `--image nvcr.io/nvidia/isaac-lab:3.0.0` 用 NVIDIA 公開的 image 跑 `cloud/skypilot/isaaclab/lab.yaml`，不用需要 registry token 的私有 image。vast.ai 的 SSH 模式會取代 image 的 entrypoint、以 root 登入；加上 `NVIDIA_DRIVER_CAPABILITIES=all`，主機會提供 Isaac Sim 渲染需要的 NVIDIA 繪圖與 Vulkan 函式庫。
 - 錄製分成兩個 job：`cloud/jobs/accept.yaml` 驗收 policy；`cloud/jobs/record.yaml` 只錄以相同 `RECORD_ARGS`、`PHYSICS` 和程式碼驗收通過的 policy，錄完跑 `hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就上傳到 Hub，在新機器上重跑時從那裡接續；資料集的 `meta/recording.json` 必須顯示當初用的參數和影響資料的程式碼都相同，且用過的 seed 都在接下來的之前，才會接續。結束碼 3 到 8 見 `cloud/jobs/record.py` 的開頭。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
-- 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，Isaac Lab 的 image 加 Isaac Sim 約 50 GB。
+- 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，基本 image、Isaac Lab 的套件加 Isaac Sim 的 wheel 約 50 GB（這是 job 還跑在私有 image 上時量的）。
 
 ### 推送 checkpoint：organization 的 token
 
@@ -80,7 +79,7 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
   CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
-- **task**：由 yaml 產生 `outputs/vast/STATE_community.yaml`（`vast.py community-task`）：拿掉私有 image 和 registry 的 secrets，改用 `vast.py` 的公開基本 image；`cloud/jobs/setup_lab.sh` 會裝 Kit 需要、Isaac Sim image 本來就有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。yaml 的其他 secrets 不放上主機，`HF_TOKEN` 也是，除非 `HF_SECRET` 指定 `.env` 裡一把只能存取這次 repo 的 token。
+- **task**：就是 yaml 本身，和其他 job 一樣跑在 `vast.py` 的公開基本 image 上；`cloud/jobs/setup_lab.sh` 會裝 Kit 需要、基本 image 沒有的系統函式庫，以及 NVIDIA 的 Vulkan、EGL 載入檔。yaml 的 secrets 全都不放上主機，`HF_TOKEN` 也是，除非 `HF_SECRET` 指定 `.env` 裡一把只能存取這次 repo 的 token。
 - **tokenizer**：`TOKENIZER=1` 時（eval、dagger job 與 `lab.yaml` 預設如此），PaliGemma 的 tokenizer 從本機的 Hub 快取複製到主機的快取。
 - **斷線**：評估在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，評估照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
 - **收尾**：結束後把 `FETCH` 傳回本機，失敗會重試，比對檔案數相同才刪機器；eval、dagger job 與 `lab.yaml` 預設是 `outputs/eval/NAME`，accept、test job 是 `outputs/accept`、`outputs/test/NAME`，會自己推上 Hub 的 job 則不拉。看門狗在 `MAX_HOURS`（預設 3）後不論如何都會刪機器。
