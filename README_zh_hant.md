@@ -147,35 +147,27 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 指令的各部分，以及可以換成什麼：
 
-| 部分                   | 意思                                 | 可以換成                                                               |
-| ---------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| `run_tray`             | 要驗收的任務                         | `run_reach`、`run_stand`、`run_rack --task rack\|stand_rack`，見下表   |
-| `--faces`              | 牌面集合                             | `twos`（七張）、`red`（一張）                                          |
-| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合 | 任意正整數                                                             |
-| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）             | 預設 0                                                                 |
-| `--detour`             | 有時偏離懸停點接近，再穿過它         | 不加就是直接接近                                                       |
-| `--vary`               | 每次夾取抽樣夾法、懸停和速度         | 不加就是固定值                                                         |
-| `--physics`            | 物理引擎                             | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
-| `--device`             | 跑在哪個裝置                         | `cpu`（預設）                                                          |
+| 部分                   | 意思                                 | 可以換成                                                                                                         |
+| ---------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `run_tray`             | 要驗收的任務                         | `run_reach`（用 `--num-tiles` 給牌數：`twos` 是 7，`red` 是 1）、`run_stand`、`run_rack --task rack\|stand_rack` |
+| `--faces`              | 牌面集合                             | `twos`（七張）、`red`（一張）                                                                                    |
+| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合 | 任意正整數                                                                                                       |
+| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）             | 預設 0                                                                                                           |
+| `--detour`             | 有時偏離懸停點接近，再穿過它         | 不加就是直接接近                                                                                                 |
+| `--vary`               | 每次夾取抽樣夾法、懸停和速度         | 不加就是固定值                                                                                                   |
+| `--physics`            | 物理引擎                             | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx`                                           |
+| `--device`             | 跑在哪個裝置                         | `cpu`（預設）                                                                                                    |
 
-各任務的指令模組，以及各自有哪些選項（沒列的選項該腳本沒有，加了會報錯）：
-
-| 任務            | 指令模組                           | `--faces`／牌數                                           | 可用的選項                            |
-| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------- |
-| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`、`--faces red --num-tiles 1` | `--perturb`                           |
-| 托盤            | `run_tray`                         | `--faces twos`、`--faces red`                             | `--perturb`、`--detour`、`--vary`     |
-| 立牌            | `run_stand`                        | `--faces twos`、`--faces red`                             | `--detour`、`--vary`                  |
-| 牌架、StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`、`--faces red`（預設）                     | `--detour`、`--vary`、`--start-still` |
+選項依任務而異，腳本沒有的選項加了會報錯：`--detour`、`--vary` Reach 沒有，`--perturb` 只有 Reach 和托盤有，`--start-still` 只有牌架有。
 
 每個工具都會印出回合怎麼結束，有回合沒成功就以 1 結束。
 
 ### 在 vast.ai 上
 
-用 vast.ai 的 job 前要備好三個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
+用 vast.ai 的 job 前要備好兩個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
 
 - vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
 - `HF_TOKEN`：讀寫 Hub 上的資料集、驗收紀錄與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
-- `SKYPILOT_DOCKER_PASSWORD`：拉 ghcr.io 上私有的 Isaac Lab image，驗收、錄製、評估和 DAgger 用；訓練 job 不需要，`community.sh` 改用公開的 image，也不需要。
 
 accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
 
@@ -227,7 +219,7 @@ job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 c
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
-`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收](#物理驗收)相同，各任務有哪些見那裡的表。
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收](#物理驗收)相同，各任務有哪些見那裡的說明。
 
 | 選項            | 意思                                                                     | 可以是                                                                 |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |

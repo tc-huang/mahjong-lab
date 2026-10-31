@@ -200,37 +200,29 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 What each part of the command is, and what it can be swapped for:
 
-| Part                   | Meaning                                                  | Can be                                                                           |
-| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `run_tray`             | the task to accept                                       | `run_reach`, `run_stand`, `run_rack --task rack\|stand_rack`; see the next table |
-| `--faces`              | the face set                                             | `twos` (seven tiles), `red` (one tile)                                           |
-| `--envs`, `--episodes` | parallel environments, and episodes run in each          | any positive integer                                                             |
-| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees       | 0 by default                                                                     |
-| `--detour`             | at times approach the hovers off them, then back through | leave out to approach directly                                                   |
-| `--vary`               | draw each pick's grasp, hover and speed                  | leave out for the fixed values                                                   |
-| `--physics`            | the physics engine                                       | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`    |
-| `--device`             | where it runs                                            | `cpu` (default)                                                                  |
+| Part                   | Meaning                                                  | Can be                                                                                                                      |
+| ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `run_tray`             | the task to accept                                       | `run_reach` (give its tiles with `--num-tiles`: 7 for `twos`, 1 for `red`), `run_stand`, `run_rack --task rack\|stand_rack` |
+| `--faces`              | the face set                                             | `twos` (seven tiles), `red` (one tile)                                                                                      |
+| `--envs`, `--episodes` | parallel environments, and episodes run in each          | any positive integer                                                                                                        |
+| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees       | 0 by default                                                                                                                |
+| `--detour`             | at times approach the hovers off them, then back through | leave out to approach directly                                                                                              |
+| `--vary`               | draw each pick's grasp, hover and speed                  | leave out for the fixed values                                                                                              |
+| `--physics`            | the physics engine                                       | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`                                               |
+| `--device`             | where it runs                                            | `cpu` (default)                                                                                                             |
 
-Each task's module, and the options it has; a flag not listed is not in that script and fails if passed:
-
-| Task            | Module                             | `--faces` / tiles                                         | Options                               |
-| --------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------- |
-| Reach           | `run_reach`                        | `--faces twos --num-tiles 7`, `--faces red --num-tiles 1` | `--perturb`                           |
-| Tray            | `run_tray`                         | `--faces twos`, `--faces red`                             | `--perturb`, `--detour`, `--vary`     |
-| Stand           | `run_stand`                        | `--faces twos`, `--faces red`                             | `--detour`, `--vary`                  |
-| Rack, StandRack | `run_rack --task rack\|stand_rack` | `--faces twos`, `--faces red` (default)                   | `--detour`, `--vary`, `--start-still` |
+The options differ by task, and a flag a script lacks fails if passed: Reach has no `--detour` or `--vary`, only Reach and the tray have `--perturb`, and only the rack has `--start-still`.
 
 Each tool prints how the episodes ended and exits with 1 if one did not succeed.
 
 ### On vast.ai
 
-The vast.ai jobs need three tokens; `vast.py` reads them from the shell, then
+The vast.ai jobs need two tokens; `vast.py` reads them from the shell, then
 from the repository root's `.env` (the SSH key and the rest are in
 [cloud/vast](cloud/vast/README.md#setup)):
 
 - The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
 - `HF_TOKEN`: reads and writes the Hub's datasets, acceptance records and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
-- `SKYPILOT_DOCKER_PASSWORD`: pulls the private Isaac Lab image on ghcr.io, for the acceptance, recording, evaluation and DAgger jobs; the training jobs do not need it, nor does `community.sh`, which uses a public image.
 
 The accept job runs the same tool on a rented GPU with `PHYSICS=ovphysx`,
 which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
@@ -295,7 +287,7 @@ records. The options, the public datasets and what recording costs are in
 The `record` options are given directly locally, and inside `RECORD_ARGS` on
 vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
 and `--start-still` mean what they do in [Physics acceptance](#physics-acceptance),
-whose table says which tasks have which.
+whose text says which tasks have which.
 
 | Option          | Meaning                                                                                        | Can be                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
