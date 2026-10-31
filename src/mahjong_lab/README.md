@@ -64,8 +64,8 @@ models by task ID are in the
 Install this project into Isaac Lab's Python environment. Only the
 `mahjong_lab` package goes in, leaving Isaac Lab's dependencies alone; Isaac Lab's CLI finds
 the tasks through the `isaaclab.tasks` entry point. Without CUDA locally, use
-the image from [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README.md)
-(`docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu`),
+the image from [`docker/Dockerfile`](../../docker/Dockerfile) (built in
+[Previewing a task in the browser](#previewing-a-task-in-the-browser)),
 with Isaac Lab in `/opt/IsaacLab`.
 
 ```bash
@@ -100,12 +100,12 @@ Rack) or `time_out` with
 
 ### Previewing a task in the browser
 
-The image in [`docker/mahjong-newton-cpu`](../../../docker/mahjong-newton-cpu/Dockerfile)
-adds this project to the CPU image, so Isaac Lab's CLI runs the tasks
-directly. After building the CPU image, from `mahjong/`:
+The image in [`docker/Dockerfile`](../../docker/Dockerfile)
+has Isaac Lab on CPU and this project, so Isaac Lab's CLI runs the tasks
+directly. From `mahjong/`:
 
 ```bash
-docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab zero_agent --task Mahjong-Tray7TwosFaces-SO101-v1 --num_envs 1 --device cpu --viz viser presets=newton_mjwarp,newton_renderer
 ```
 
@@ -185,7 +185,7 @@ uv run assets/robots/so_follower/build_so_follower.py
 
 ```bash
 uv run pytest tests/test_mahjong_*.py
-docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:v3.0.0 -c '
+docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash mahjong-newton-cpu -c '
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python --no-deps -e /work
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python pytest
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'

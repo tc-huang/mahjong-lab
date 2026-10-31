@@ -28,15 +28,19 @@ uv run assets/robots/so_follower/build_so_follower.py   # the arm's generated fi
 uv run pytest
 ```
 
-The local Isaac Lab environment is a CPU image with this project installed:
+The local Isaac Lab environment is one CPU image, built from `docker/Dockerfile`,
+with this project installed:
 
 ```sh
-docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
-docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab list_envs
 ```
 
-The image is based on [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md).
+The image carries Isaac Lab on CPU (the setup of
+[`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README.md), copied
+here so this directory builds on its own) and this project's package, so
+`isaaclab` finds the tasks. Source changes appear through the mounted checkout;
+package metadata, dependencies, and image changes need a rebuild.
 The vast.ai jobs need no installation: they put `src/` on the Python path.
 In any other Isaac Lab environment, install only the `mahjong_lab` package:
 `uv pip install --python <isaaclab python> --no-deps -e .`.
@@ -162,7 +166,7 @@ passes if all but 3 episodes succeed (`ACCEPT_MIN`) and none pushes a tile.
 
 ### Locally: Newton MuJoCo-Warp
 
-The CPU image of [`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile)
+The CPU image of [`docker/Dockerfile`](docker/Dockerfile)
 (built in [Installation](#installation)) runs the policy on CPU. Newton's
 contact differs from the engine that records, so this checks the code and the
 plumbing, not the data.
@@ -589,7 +593,5 @@ so far, and what went wrong, are in
 | `assets/`                                             | the arm, tiles, trays, rack and scenes as USD and STL                                            |
 | `scripts/`                                            | asset builds, real-arm calibration and rollout, training wrappers                                |
 | `cloud/`                                              | cloud GPUs for training, recording and evaluation, on vast.ai                                    |
+| `docker/`                                             | the CPU Isaac Lab image with this project installed, for tests and plumbing checks               |
 | `tests/`                                              | pytest; the tests that need Isaac Lab skip themselves outside it                                 |
-
-The Isaac Lab images and the Isaac Lab task on RunPod that the courses share
-stay outside, in [`../docker`](../docker) and [`../skypilot/isaac`](../skypilot/isaac).

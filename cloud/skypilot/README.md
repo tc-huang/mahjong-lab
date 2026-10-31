@@ -275,7 +275,7 @@ graphics libraries.
 | `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | `3.0.0` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
 
 `isaaclab/` uses the 3.0 image only for its system libraries, and installs
-Isaac Lab at the commit `docker/isaaclab-newton-cpu` also pins, so the
+Isaac Lab at the commit `docker/Dockerfile` also pins, so the
 mahjong tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
 the image runs through [skypilot/isaac](../../../skypilot/isaac/README.md).
 

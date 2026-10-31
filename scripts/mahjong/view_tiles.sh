@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
 # Start the mahjong tile viewer (src/mahjong_lab/scripts/tile_viewer.py) in the
-# isaaclab3-newton-cpu:v3.0.0 image, in the background, on
+# mahjong-newton-cpu image, in the background, on
 # http://localhost:8080. Arguments go to the viewer, e.g. --layout catalog.
 #
 # Usage:
 #   scripts/mahjong/view_tiles.sh [--layout single|catalog|full] [--headless]
 #
-# Build the image as in ../../../docker/isaaclab-newton-cpu/README.md#build-and-smoke-test.
+# Build the image from mahjong/: docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 
 set -euo pipefail
 
@@ -20,7 +20,7 @@ docker run --detach --rm \
   -v "${project_root}:/workspace:ro" \
   -v isaaclab-cpu-cache:/root/.cache \
   -w /workspace -e PYTHONPATH=/workspace/src \
-  isaaclab3-newton-cpu:v3.0.0 \
+  mahjong-newton-cpu \
   /opt/IsaacLab/.venv/bin/python -m mahjong_lab.scripts.tile_viewer "$@"
 echo "Viewer: http://localhost:8080"
 echo "Logs: docker logs -f ${container}"

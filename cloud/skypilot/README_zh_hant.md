@@ -156,7 +156,7 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_t
 | ------------------- | ------------------------------------------------------------------ | ------- | ---------------------------------- | ---------- | -------- | -------------------------- | ---------------------------------------------------------- |
 | `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | `3.0.0` | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | `SKYPILOT_DOCKER_PASSWORD` | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
 
-`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/isaaclab-newton-cpu` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
+`isaaclab/` 只拿 3.0 image 的系統函式庫，Isaac Lab 則另外安裝在和 `docker/Dockerfile` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](../../../skypilot/isaac/README_zh_hant.md) 執行。
 
 v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml)。
 

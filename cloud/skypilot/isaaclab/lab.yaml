@@ -1,6 +1,6 @@
 # Isaac Lab with Isaac Sim on a RunPod GPU, for the mahjong tasks in
 # src/mahjong_lab/. Isaac Lab is the commit
-# ../../../../docker/isaaclab-newton-cpu is built from, so the tasks run
+# ../../../docker/Dockerfile is built from, so the tasks run
 # unchanged on the CPU image (Newton) and here (PhysX or Newton, with Isaac
 # Sim's RTX renderer, or OvPhysX with OVRTX); this adds only Isaac Lab's
 # `isaacsim` and `ov` extras.

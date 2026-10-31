@@ -91,7 +91,7 @@ tile_cfg = RigidObjectCfg(
 
 ## Docker Newton CPU 預覽
 
-重用本專案既有 `isaaclab3-newton-cpu:v3.0.0` 映像：
+重用本專案的 `mahjong-newton-cpu` 映像（`docker/Dockerfile`）：
 
 ```sh
 scripts/mahjong/view_tiles.sh

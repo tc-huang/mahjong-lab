@@ -23,15 +23,14 @@ uv run assets/robots/so_follower/build_so_follower.py   # 場景需要的手臂�
 uv run pytest
 ```
 
-本機的 Isaac Lab 環境是裝好本專案的 CPU image：
+本機的 Isaac Lab 環境是用 `docker/Dockerfile` 建的單一 CPU image，裝好本專案：
 
 ```sh
-docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu
-docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab list_envs
 ```
 
-image 以 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md) 為基礎。vast.ai 的 job 不需要安裝：它們把 `src/` 加進 Python 路徑。在其他 Isaac Lab 環境裡，只安裝 `mahjong_lab` 套件：`uv pip install --python <isaaclab python> --no-deps -e .`。
+這個 image 含 CPU 上的 Isaac Lab（做法同 [`docker/isaaclab-newton-cpu`](../docker/isaaclab-newton-cpu/README_zh_hant.md)，複製過來讓這個目錄能獨立建置）和這個專案的套件，`isaaclab` 才找得到任務。掛載的原始碼變更會直接生效；套件中繼資料、依賴和 image 內容變更則需要重建。vast.ai 的 job 不需要安裝：它們把 `src/` 加進 Python 路徑。在其他 Isaac Lab 環境裡，只安裝 `mahjong_lab` 套件：`uv pip install --python <isaaclab python> --no-deps -e .`。
 
 ### 為什麼要兩個環境
 
@@ -119,7 +118,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ### 本機：Newton MuJoCo-Warp
 
-[`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
+[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -452,6 +451,5 @@ uv run scripts/real/rollout_sim_lens.py \
 | `assets/`                                             | 手臂、牌、托盤、牌架與場景的 USD 與 STL                                |
 | `scripts/`                                            | 素材建置、實機校正與 rollout、訓練的包裝腳本                           |
 | `cloud/`                                              | 雲端 GPU 上的訓練、錄製與評估，用 vast.ai                              |
+| `docker/`                                             | 裝好本專案的 CPU Isaac Lab image，用來跑測試和檢查流程                 |
 | `tests/`                                              | pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過               |
-
-courses 共用的 Isaac Lab 映像檔，以及 RunPod 上的 Isaac Lab task，留在外面的 [`../docker`](../docker) 與 [`../skypilot/isaac`](../skypilot/isaac)。

@@ -2,7 +2,7 @@
 browser viewer: one tile, the 42 faces or the full set of 144, dropped onto
 the ground and held still once they settle.
 
-Runs in the isaaclab3-newton-cpu image, through scripts/mahjong/view_tiles.sh:
+Runs in the mahjong-newton-cpu image, through scripts/mahjong/view_tiles.sh:
 
     scripts/mahjong/view_tiles.sh --layout catalog
 

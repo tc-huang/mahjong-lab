@@ -43,7 +43,7 @@ SO-101 在燈箱裡依指令處理麻將牌：停在指定的牌上方（Reach�
 
 ### 執行 task
 
-在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `mahjong_lab` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/isaaclab-newton-cpu`](../../../docker/isaaclab-newton-cpu/README_zh_hant.md) 的映像檔（`docker build -t isaaclab3-newton-cpu:v3.0.0 ../docker/isaaclab-newton-cpu`），Isaac Lab 在 `/opt/IsaacLab`。
+在 Isaac Lab 的 Python 環境裡安裝本專案。只裝 `mahjong_lab` 套件、不動 Isaac Lab 的依賴；Isaac Lab 的 CLI 透過 entry point `isaaclab.tasks` 找到這些 task。本機沒有 CUDA 時，用 [`docker/Dockerfile`](../../docker/Dockerfile) 的映像檔（建法見[在瀏覽器預覽 task](#在瀏覽器預覽-task)），Isaac Lab 在 `/opt/IsaacLab`。
 
 ```bash
 uv pip install --python /opt/IsaacLab/.venv/bin/python --no-deps -e .
@@ -72,10 +72,10 @@ obs, extras = env.reset()
 
 ### 在瀏覽器預覽 task
 
-[`docker/mahjong-newton-cpu`](../../../docker/mahjong-newton-cpu/Dockerfile) 的映像檔在 CPU 映像檔上裝好本專案，Isaac Lab 的 CLI 就能直接跑這些 task。先建好 CPU 映像檔，再在 `mahjong/` 下執行：
+[`docker/Dockerfile`](../../docker/Dockerfile) 的映像檔含 CPU 上的 Isaac Lab 和本專案，Isaac Lab 的 CLI 就能直接跑這些 task。在 `mahjong/` 下執行：
 
 ```bash
-docker build -t mahjong-newton-cpu --build-context project=. ../docker/mahjong-newton-cpu
+docker build -t mahjong-newton-cpu -f docker/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro mahjong-newton-cpu isaaclab zero_agent --task Mahjong-Tray7TwosFaces-SO101-v1 --num_envs 1 --device cpu --viz viser presets=newton_mjwarp,newton_renderer
 ```
 
@@ -134,7 +134,7 @@ uv run assets/robots/so_follower/build_so_follower.py
 
 ```bash
 uv run pytest tests/test_mahjong_*.py
-docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash isaaclab3-newton-cpu:v3.0.0 -c '
+docker run --rm -v "$PWD":/work:ro -w /work --entrypoint bash mahjong-newton-cpu -c '
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python --no-deps -e /work
   uv pip install -q --python /opt/IsaacLab/.venv/bin/python pytest
   /opt/IsaacLab/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_mahjong_*.py'

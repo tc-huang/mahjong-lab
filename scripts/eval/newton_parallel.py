@@ -4,7 +4,7 @@
 # ///
 """Evaluate a policy on Newton CPU in parallel shards, one environment each.
 
-On the CPU image (docker/mahjong-newton-cpu) a step's time goes almost all
+On the CPU image (mahjong/docker) a step's time goes almost all
 to Newton's renderer drawing the cameras, about 330 ms an environment, and
 Warp runs those kernels on one thread: a container given 1 CPU steps as fast
 as one given 10. So more environments in one server only make each step
