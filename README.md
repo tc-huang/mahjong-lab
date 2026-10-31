@@ -236,12 +236,14 @@ After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left r
 
 ## Physics acceptance
 
-A task's scripted policy is accepted before it records anything, on the engine that will record it: it runs the task in several environments and passes only if both hold:
+A task's scripted policy is accepted before it records anything, on the engine that will record it: it runs several episodes in each of several environments, to see whether it is steady enough.
 
-- at least all but 3 episodes succeed (`ACCEPT_MIN`'s default);
-- none pushes a tile.
+It passes only if both hold:
 
-The reach task's tool prints no tally; it passes if it exits with 0.
+1. The successful episodes are at least the total minus 3. The default is 16 environments × 8 episodes, 128 in all, so at least 125 must succeed (the threshold is `ACCEPT_MIN`'s default).
+2. No episode pushes a tile other than the target.
+
+The reach task is the exception: its tool does not tally successes, and it passes if the program ends normally (exit code 0). The local `run_*` tools are stricter: every episode must succeed, or they exit with 1.
 
 |        | Locally                                        | On vast.ai                                                       |
 | ------ | ---------------------------------------------- | ---------------------------------------------------------------- |
@@ -250,28 +252,7 @@ The reach task's tool prints no tally; it passes if it exits with 0.
 | Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                          |
 | Result | printed; exits with 1 if an episode failed     | `outputs/accept/<key>.json`, also uploaded to the Hub            |
 
-### Policy options
-
-What is accepted is a set of policy options. Locally they go to a `run_*` tool; on vast.ai they go in `RECORD_ARGS`, written as the record job's are (`--task` names the task), so acceptance and recording use the same set. The options each task has:
-
-| Task            | Local tool                         | `--perturb` | `--detour` | `--vary` | Start still                 |
-| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
-| Reach           | `run_reach`                        | yes         | no         | no       | no                          |
-| Tray            | `run_tray`                         | yes         | yes        | yes      | yes (`--start-still-steps`) |
-| Stand           | `run_stand`                        | no          | yes        | yes      | yes (`--start-still-steps`) |
-| Rack, StandRack | `run_rack --task rack\|stand_rack` | no          | yes        | yes      | yes (`--start-still`)       |
-
-A flag a script lacks fails if passed. Every task has `--faces` and `--start-offset-deg`:
-
-| Option               | Meaning                                                  | Can be                                 |
-| -------------------- | -------------------------------------------------------- | -------------------------------------- |
-| `--faces`            | the face set                                             | `twos` (seven tiles), `red` (one tile) |
-| `--start-offset-deg` | how far the arm's start pose is offset, in degrees       | 0 by default                           |
-| `--perturb`          | push the arm off its hovers and back                     | leave out for no pushes                |
-| `--detour`           | at times approach the hovers off them, then back through | leave out to approach directly         |
-| `--vary`             | draw each pick's grasp, hover and speed                  | leave out for the fixed values         |
-
-`run_reach` also takes its tiles with `--num-tiles`: 7 for `twos`, 1 for `red`.
+What is accepted is a set of policy options (`--faces`, `--detour`, `--vary` and so on): locally they go to a `run_*` tool, on vast.ai in `RECORD_ARGS`, written as the record job's are, so acceptance and recording use the same set. The options each task has are in [policy options](src/mahjong_lab/README.md#policy-options).
 
 ### Locally
 
@@ -283,11 +264,11 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
-| Part                   | Meaning                                                                      | Can be                                                                        |
-| ---------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `run_tray`             | the task to accept                                                           | the other tools of the table above                                            |
-| `--envs`, `--episodes` | parallel environments, and episodes run in each (their product is the total) | any positive integer                                                          |
-| `--physics`            | the physics engine                                                           | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx` |
+| Part                   | Meaning                                                                      | Can be                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `run_tray`             | the task to accept                                                           | the other tasks' tools are in the [policy options](src/mahjong_lab/README.md#policy-options) |
+| `--envs`, `--episodes` | parallel environments, and episodes run in each (their product is the total) | any positive integer                                                                         |
+| `--physics`            | the physics engine                                                           | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`                |
 
 ### On vast.ai
 
@@ -304,7 +285,7 @@ uv run python cloud/vast/vast.py --state accept launch \
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ACCEPT_EULA=Y`                         | accept the NVIDIA Isaac Sim license terms                                                                                                       | only `Y`                                                                                                                                                                   |
 | `PHYSICS=ovphysx`                       | the engine to accept on, the same as the recording's                                                                                            | `ovphysx`, `isaacsim_physx`                                                                                                                                                |
-| `RECORD_ARGS`                           | the policy to accept, the policy options above                                                                                                  | Reach: `--faces <red\|twos> --perturb --start-offset-deg 5`; the others: `--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `RECORD_ARGS`                           | the policy to accept, the [policy options](src/mahjong_lab/README.md#policy-options)                                                            | Reach: `--faces <red\|twos> --perturb --start-offset-deg 5`; the others: `--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
 | `HUB_DATASET=tc-huang-mahjong`          | the Hub account the acceptance is uploaded to; the launcher makes it `<account>/<dataset name>`, the name following `RECORD_ARGS` and `PHYSICS` | your Hub account or organization                                                                                                                                           |
 | `ENVS`, `EPISODES` (not in the command) | environments, and episodes run in each                                                                                                          | 16 and 8 by default                                                                                                                                                        |
 
@@ -331,7 +312,7 @@ records. The options, the public datasets and what recording costs are in
 
 The `record` options are given directly locally, and inside `RECORD_ARGS` on
 vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
-and `--start-still` mean what they do in the [policy options of Physics acceptance](#policy-options),
+and `--start-still` mean what they do in the [policy options of Physics acceptance](src/mahjong_lab/README.md#policy-options),
 whose table says which tasks have which.
 
 | Option          | Meaning                                                                                        | Can be                                                                  |

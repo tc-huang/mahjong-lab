@@ -240,6 +240,29 @@ It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
 | Render an episode again               | `python -m mahjong_lab.scripts.rerender scene.npz --out rerendered.npz`, from a file `src/data/export_scene.py` wrote, see [Recording](docs/recording.md)                                                                                       | Isaac Lab    |
 | Preview the tile set                  | `scripts/mahjong/view_tiles.sh` on the host, then http://localhost:8080; see [the tile set](../../assets/objects/mahjong/README.md#docker-newton-cpu-preview)                                                                                   |
 
+### Policy options
+
+What is accepted is a set of policy options. Locally they go to a `run_*` tool; on vast.ai they go in `RECORD_ARGS`, written as the record job's are (`--task` names the task), so acceptance and recording use the same set. The options each task has:
+
+| Task            | Local tool                         | `--perturb` | `--detour` | `--vary` | Start still                 |
+| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
+| Reach           | `run_reach`                        | yes         | no         | no       | no                          |
+| Tray            | `run_tray`                         | yes         | yes        | yes      | yes (`--start-still-steps`) |
+| Stand           | `run_stand`                        | no          | yes        | yes      | yes (`--start-still-steps`) |
+| Rack, StandRack | `run_rack --task rack\|stand_rack` | no          | yes        | yes      | yes (`--start-still`)       |
+
+A flag a script lacks fails if passed. Every task has `--faces` and `--start-offset-deg`:
+
+| Option               | Meaning                                                  | Can be                                 |
+| -------------------- | -------------------------------------------------------- | -------------------------------------- |
+| `--faces`            | the face set                                             | `twos` (seven tiles), `red` (one tile) |
+| `--start-offset-deg` | how far the arm's start pose is offset, in degrees       | 0 by default                           |
+| `--perturb`          | push the arm off its hovers and back                     | leave out for no pushes                |
+| `--detour`           | at times approach the hovers off them, then back through | leave out to approach directly         |
+| `--vary`             | draw each pick's grasp, hover and speed                  | leave out for the fixed values         |
+
+`run_reach` also takes its tiles with `--num-tiles`: 7 for `twos`, 1 for `red`.
+
 ### Tests
 
 The pure-logic tests run in the uv environment, and those that need Isaac

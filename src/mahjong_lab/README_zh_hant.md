@@ -171,6 +171,29 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 | 用別的引擎重新渲染回合     | `python -m mahjong_lab.scripts.rerender scene.npz --out rerendered.npz`，輸入是 `src/data/export_scene.py` 匯出的檔案，見[錄製](docs/recording_zh_hant.md)                         | Isaac Lab     |
 | 預覽整副牌                 | 在 host 執行 `scripts/mahjong/view_tiles.sh`，再打開 http://localhost:8080；見[麻將牌資產](../../assets/objects/mahjong/README_zh_hant.md#docker-newton-cpu-預覽)                  |
 
+### Policy 選項
+
+驗收的是一組 policy 選項。本機直接給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`；`RECORD_ARGS` 和錄製 job 的寫法相同（用 `--task` 指定任務），所以驗收和錄製用的是同一組。各任務有哪些選項：
+
+| 任務            | 本機的工具                         | `--perturb` | `--detour` | `--vary` | 起始靜止                    |
+| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
+| Reach           | `run_reach`                        | 有          | 無         | 無       | 無                          |
+| 托盤            | `run_tray`                         | 有          | 有         | 有       | 有（`--start-still-steps`） |
+| 立牌            | `run_stand`                        | 無          | 有         | 有       | 有（`--start-still-steps`） |
+| 牌架、StandRack | `run_rack --task rack\|stand_rack` | 無          | 有         | 有       | 有（`--start-still`）       |
+
+腳本沒有的選項加了會報錯。每個任務都有 `--faces` 和 `--start-offset-deg`：
+
+| 選項                 | 意思                         | 可以是                        |
+| -------------------- | ---------------------------- | ----------------------------- |
+| `--faces`            | 牌面集合                     | `twos`（七張）、`red`（一張） |
+| `--start-offset-deg` | 手臂起始姿勢的偏移（度）     | 預設 0                        |
+| `--perturb`          | 把手臂從懸停點推開再回來     | 不加就不推                    |
+| `--detour`           | 有時偏離懸停點接近，再穿過它 | 不加就是直接接近              |
+| `--vary`             | 每次夾取抽樣夾法、懸停和速度 | 不加就是固定值                |
+
+`run_reach` 還要用 `--num-tiles` 給牌數：`twos` 是 7，`red` 是 1。
+
 ### 測試
 
 純邏輯的測試在 uv 環境跑，需要 Isaac Lab 的會自動跳過；那些在 Docker 裡跑。場景會引用手臂的產生檔，這些檔案沒有放進 repo，要先建一次，做法見 [assets/robots/so_follower](../../assets/robots/so_follower/README_zh_hant.md)；沒建的話，約 75 個測試會因為找不到 `webcam_mount_wrist.usdc` 而失敗。在 CPU 上約要 12 分鐘。

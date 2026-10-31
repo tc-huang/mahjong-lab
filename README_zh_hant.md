@@ -189,12 +189,14 @@ uv run python cloud/vast/vast.py --state <name> launch \
 
 ## 物理驗收
 
-任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡跑任務，同時滿足兩個條件才算通過：
+任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡各跑幾個回合，看是否夠穩。
 
-- 成功的回合數至少是全部減 3（`ACCEPT_MIN` 的預設）；
-- 沒有推動任何一張牌。
+通過要同時滿足兩個條件：
 
-Reach 的工具不印統計，以結束碼 0 為通過。
+1. 成功的回合數不少於總回合數減 3。預設是 16 個環境 × 8 個回合，共 128 個回合，所以至少 125 個要成功（這個門檻是 `ACCEPT_MIN` 的預設值）。
+2. 沒有任何一個回合推動目標以外的牌。
+
+Reach 例外：它的工具不統計成功回合數，程式正常結束（結束碼 0）就算通過。本機的 `run_*` 工具則更嚴格：每個回合都要成功，否則以結束碼 1 結束。
 
 |      | 本機                              | 在 vast.ai 上                                    |
 | ---- | --------------------------------- | ------------------------------------------------ |
@@ -203,28 +205,7 @@ Reach 的工具不印統計，以結束碼 0 為通過。
 | 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                        |
 | 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/<key>.json`，並上傳到 Hub        |
 
-### Policy 選項
-
-驗收的是一組 policy 選項。本機直接給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`；`RECORD_ARGS` 和錄製 job 的寫法相同（用 `--task` 指定任務），所以驗收和錄製用的是同一組。各任務有哪些選項：
-
-| 任務            | 本機的工具                         | `--perturb` | `--detour` | `--vary` | 起始靜止                    |
-| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
-| Reach           | `run_reach`                        | 有          | 無         | 無       | 無                          |
-| 托盤            | `run_tray`                         | 有          | 有         | 有       | 有（`--start-still-steps`） |
-| 立牌            | `run_stand`                        | 無          | 有         | 有       | 有（`--start-still-steps`） |
-| 牌架、StandRack | `run_rack --task rack\|stand_rack` | 無          | 有         | 有       | 有（`--start-still`）       |
-
-腳本沒有的選項加了會報錯。每個任務都有 `--faces` 和 `--start-offset-deg`：
-
-| 選項                 | 意思                         | 可以是                        |
-| -------------------- | ---------------------------- | ----------------------------- |
-| `--faces`            | 牌面集合                     | `twos`（七張）、`red`（一張） |
-| `--start-offset-deg` | 手臂起始姿勢的偏移（度）     | 預設 0                        |
-| `--perturb`          | 把手臂從懸停點推開再回來     | 不加就不推                    |
-| `--detour`           | 有時偏離懸停點接近，再穿過它 | 不加就是直接接近              |
-| `--vary`             | 每次夾取抽樣夾法、懸停和速度 | 不加就是固定值                |
-
-`run_reach` 還要用 `--num-tiles` 給牌數：`twos` 是 7，`red` 是 1。
+驗收的是一組 policy 選項（`--faces`、`--detour`、`--vary` 等）：本機給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`，和錄製 job 的寫法相同，所以驗收和錄製用同一組。各任務有哪些選項見 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)。
 
 ### 本機
 
@@ -236,11 +217,11 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
-| 部分                   | 意思                                                   | 可以換成                                                               |
-| ---------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `run_tray`             | 要驗收的任務                                           | 上表的其他工具                                                         |
-| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合（相乘是總回合數） | 任意正整數                                                             |
-| `--physics`            | 物理引擎                                               | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
+| 部分                   | 意思                                                   | 可以換成                                                                      |
+| ---------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `run_tray`             | 要驗收的任務                                           | 其他任務的工具見 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項) |
+| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合（相乘是總回合數） | 任意正整數                                                                    |
+| `--physics`            | 物理引擎                                               | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx`        |
 
 ### 在 vast.ai 上
 
@@ -257,7 +238,7 @@ uv run python cloud/vast/vast.py --state accept launch \
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ACCEPT_EULA=Y`                    | 同意 NVIDIA Isaac Sim 的授權條款                                                                             | 只能是 `Y`                                                                                                                                                           |
 | `PHYSICS=ovphysx`                  | 驗收用的引擎，要和之後錄製用的相同                                                                           | `ovphysx`、`isaacsim_physx`                                                                                                                                          |
-| `RECORD_ARGS`                      | 要驗收的 policy，即上面的 policy 選項                                                                        | Reach：`--faces <red\|twos> --perturb --start-offset-deg 5`；其他：`--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `RECORD_ARGS`                      | 要驗收的 policy，即 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)                             | Reach：`--faces <red\|twos> --perturb --start-offset-deg 5`；其他：`--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
 | `HUB_DATASET=tc-huang-mahjong`     | 驗收紀錄上傳到哪個 Hub 帳號；launcher 會補成 `<帳號>/<資料集名>`，資料集名由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織                                                                                                                                                  |
 | `ENVS`、`EPISODES`（沒寫在指令裡） | 環境數，以及每個環境跑幾個回合                                                                               | 預設 16 和 8                                                                                                                                                         |
 
@@ -279,7 +260,7 @@ job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 c
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
-`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收的 policy 選項](#policy-選項)相同，各任務有哪些見那裡的表。
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收的 policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)相同，各任務有哪些見那裡的表。
 
 | 選項            | 意思                                                                     | 可以是                                                                 |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
