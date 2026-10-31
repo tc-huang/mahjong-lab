@@ -225,6 +225,12 @@ def test_a_crash_is_a_signal_or_a_worker_killed_by_one():
     assert not any(crashed(code) for code in (0, 1, 3))
 
 
+def test_an_env_that_failed_to_build_is_a_crash():
+    from mahjong_lab.scripts.record_args import BUILD_FAILED, crashed
+
+    assert crashed(BUILD_FAILED)
+
+
 def test_a_crashed_recording_is_rerun_until_it_ends(tmp_path):
     assert resuming(tmp_path, [-11, 139, 75, 0], [16, 0, 16, 32]) == (0, 4)
 

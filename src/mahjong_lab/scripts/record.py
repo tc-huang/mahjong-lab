@@ -52,8 +52,9 @@ from the same seeds; as above, on PhysX a chunk's motions differ slightly
 as whether its env is new differs. Planning runs on the CPU and stalls the
 simulation, so on an RTX 5090 three workers of 16 envs recorded 2.6 times
 as fast as one of 32 (2026-10-30). A worker that fails stops the others;
-one a signal killed, as OVRTX's segfaults do, makes record.py exit
-CRASHED (record_args), for the caller to rerun it and resume.
+one a signal killed, as OVRTX's segfaults do, or whose env failed to
+build (BUILD_FAILED), makes record.py exit CRASHED (record_args), for the
+caller to rerun it and resume.
 
 Resuming: rerun the same command. The dataset's count of episodes tells
 which chunks are left; a chunk cut short by a crash is skipped, with its
@@ -86,6 +87,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Generator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
@@ -106,6 +108,7 @@ from mahjong_lab.runtime import (
     task_cfg,
 )
 from mahjong_lab.scripts.record_args import (
+    BUILD_FAILED,
     CONVERSION_CRASHED,
     CRASHED,
     RACK_KINDS,
@@ -692,9 +695,14 @@ def wait_converted(path: Path) -> None:
         time.sleep(WORKER_POLL_S)
 
 
-def wait_recorded(path: Path, worker: subprocess.Popen) -> dict:
+def wait_recorded(
+    path: Path, worker: subprocess.Popen, others: tuple[subprocess.Popen, ...] = ()
+) -> dict:
     """The done file of the chunk at path once worker writes it, removed;
-    raises WorkerFailed if worker exits first."""
+    raises WorkerFailed if worker exits first, or any of others crashed
+    (crashed): one whose env failed to build on 2026-10-30 was found two
+    chunks late. Another that failed otherwise is found at its own chunk,
+    whose failed episodes are then converted."""
     done = done_path(path)
     while not done.exists():
         if worker.poll() is not None and not done.exists():
@@ -702,6 +710,13 @@ def wait_recorded(path: Path, worker: subprocess.Popen) -> dict:
                 f"worker {worker.pid} exited {worker.returncode} before {path.name}",
                 worker.returncode,
             )
+        for other in others:
+            if other.poll() is not None and crashed(other.returncode):
+                raise WorkerFailed(
+                    f"worker {other.pid} exited {other.returncode}"
+                    f" while {path.name} was recorded",
+                    other.returncode,
+                )
         time.sleep(WORKER_POLL_S)
     result = json.loads(done.read_text())
     done.unlink()
@@ -739,7 +754,7 @@ def record_in_workers(
             for chunk in todo:
                 path = chunk_path(args.out.resolve(), name, chunk)
                 try:
-                    done = wait_recorded(path, owner[chunk.index])
+                    done = wait_recorded(path, owner[chunk.index], tuple(workers))
                 except WorkerFailed as failed:
                     # A crashed worker's files are cut short; a rerun
                     # removes them (remove_stale).
@@ -984,11 +999,24 @@ def record_chunks(
     options = RecordOptions.from_args(args)
     start = time.perf_counter()
     # Every chunk reseeds the env; the first chunk's seed only starts it.
-    env = ManagerBasedRLEnv(
-        create_env_cfg(
-            args.num_tiles, args.envs, args.physics, args.device, todo[0].seed, options
+    try:
+        env = ManagerBasedRLEnv(
+            create_env_cfg(
+                args.num_tiles,
+                args.envs,
+                args.physics,
+                args.device,
+                todo[0].seed,
+                options,
+            )
         )
-    )
+    except Exception:  # noqa: BLE001
+        # Nothing is recorded yet, so a rerun resumes; os._exit, as Kit ends
+        # the session with 0 or 1 whatever sys.exit says (fail_inside).
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(BUILD_FAILED)
     build_s = time.perf_counter() - start
     print(f"[record] built the env in {build_s:.0f} s")
     if timing is not None:

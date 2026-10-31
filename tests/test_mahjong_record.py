@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("isaaclab_newton")
 
 from mahjong_lab.engines import KITLESS
+from mahjong_lab.scripts import record
 from mahjong_lab.scripts.record import (
     Chunk,
     Converter,
@@ -32,6 +33,7 @@ from mahjong_lab.scripts.record import (
     worker_argv,
     worker_shares,
 )
+from mahjong_lab.scripts.record_args import BUILD_FAILED
 
 SUCCEEDS = [sys.executable, "-c", "pass"]
 FAILS = [sys.executable, "-c", "raise SystemExit(1)"]
@@ -276,6 +278,34 @@ def test_a_chunk_its_worker_left_unrecorded_fails(tmp_path):
     worker = subprocess.Popen(FAILS)
     with pytest.raises(WorkerFailed):
         wait_recorded(tmp_path / "seed3.hdf5", worker)
+
+
+def test_another_worker_crashing_fails_the_wait_at_once(tmp_path):
+    owner = subprocess.Popen(TAKES_A_SECOND)
+    other = subprocess.Popen(
+        [sys.executable, "-c", f"raise SystemExit({BUILD_FAILED})"]
+    )
+    other.wait()
+    with pytest.raises(WorkerFailed) as failed:
+        wait_recorded(tmp_path / "seed3.hdf5", owner, (owner, other))
+    assert failed.value.returncode == BUILD_FAILED and owner.poll() is None
+    owner.wait()
+
+
+def test_another_worker_failing_otherwise_is_left_to_its_own_chunk(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(record, "WORKER_POLL_S", 0.05)
+    path = tmp_path / "seed3.hdf5"
+    other = subprocess.Popen(FAILS)
+    other.wait()
+    writes = (
+        "import sys, time; time.sleep(0.3);"
+        " open(sys.argv[1], 'w').write('{\"build_s\": 4.0, \"succeeded\": 2}')"
+    )
+    owner = subprocess.Popen([sys.executable, "-c", writes, str(done_path(path))])
+    assert wait_recorded(path, owner, (owner, other))["succeeded"] == 2
+    owner.wait()
 
 
 def test_a_recorded_chunk_reads_its_done_file_once(tmp_path):

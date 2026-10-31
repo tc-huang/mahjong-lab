@@ -39,15 +39,22 @@ dataset it was appending to may be cut short, so a rerun starts from the
 copy last checked and pushed."""
 
 
+BUILD_FAILED = 77
+"""A recording process's exit code when building its env raised, as
+gymnasium found NaN in a camera's observation space, whose bounds are
+built of inf alone, in 1 of 6 ovphysx env builds (2026-10-30): nothing
+is recorded yet, so the same command resumes."""
+
+
 def crashed(returncode: int) -> bool:
     """Whether a process exited so: killed by a signal, as Popen says it
     (negative) or as a crash reporter re-raising it leaves it (128 + the
     signal), or record.py saying a worker or a conversion was (CRASHED,
-    CONVERSION_CRASHED)."""
+    CONVERSION_CRASHED), or that an env failed to build (BUILD_FAILED)."""
     return (
         returncode < 0
         or returncode > 128
-        or returncode in (CRASHED, CONVERSION_CRASHED)
+        or returncode in (CRASHED, CONVERSION_CRASHED, BUILD_FAILED)
     )
 
 
