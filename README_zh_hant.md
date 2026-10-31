@@ -8,13 +8,13 @@ SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 Le
 
 驗收 → 錄製 → 訓練 → 評估 → 實機。每一步的產出是下一步的輸入：
 
-| 步驟                          | 做什麼                                             | 產出                                   | 在哪裡跑                              |
-| ----------------------------- | -------------------------------------------------- | -------------------------------------- | ------------------------------------- |
-| [物理驗收](#物理驗收)         | scripted policy 在將錄製的引擎上跑任務，通過才能錄 | `outputs/accept/<key>.json`            | 本機 Newton 檢查流程；vast.ai ovphysx |
-| [資料蒐集](#資料蒐集)         | 錄成 HDF5，轉成 LeRobot 資料集                     | Hub 上的資料集                         | Mac（ovphysx）或 vast.ai              |
-| [模型訓練](#模型訓練)         | 用資料集訓練 ACT、pi0.5 等                         | Hub 模型 repo 的 `step-<n>` checkpoint | 本機 CPU 或 MPS；vast.ai              |
-| [在模擬中評估](#在模擬中評估) | `lerobot-eval` 在模擬裡跑 checkpoint               | `episodes.jsonl`，成功回合數           | 本機 Newton；vast.ai                  |
-| [實機 rollout](#實機-rollout) | 在實體手臂上跑 checkpoint                          | 實機結果                               | 接著手臂的電腦                        |
+| 步驟                          | 做什麼                                           | 產出                                   | 在哪裡跑                              |
+| ----------------------------- | ------------------------------------------------ | -------------------------------------- | ------------------------------------- |
+| [物理驗收](#物理驗收)         | scripted policy 在將錄製的引擎上跑任務，確認夠穩 | `outputs/accept/` 下的 JSON            | 本機 Newton 檢查流程；vast.ai ovphysx |
+| [資料蒐集](#資料蒐集)         | 錄成 HDF5，轉成 LeRobot 資料集                   | Hub 上的資料集                         | Mac（ovphysx）或 vast.ai              |
+| [模型訓練](#模型訓練)         | 用資料集訓練 ACT、pi0.5 等                       | Hub 模型 repo 的 `step-<n>` checkpoint | 本機 CPU 或 MPS；vast.ai              |
+| [在模擬中評估](#在模擬中評估) | `lerobot-eval` 在模擬裡跑 checkpoint             | `episodes.jsonl`，成功回合數           | 本機 Newton；vast.ai                  |
+| [實機 rollout](#實機-rollout) | 在實體手臂上跑 checkpoint                        | 實機結果                               | 接著手臂的電腦                        |
 
 ## 安裝
 
@@ -157,7 +157,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 需要兩個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
 
 - vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
-- `HF_TOKEN`：讀寫 Hub 上的資料集、驗收紀錄與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
+- `HF_TOKEN`：讀寫 Hub 上的資料集與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
 
 ### 主機的環境
 
@@ -189,7 +189,7 @@ uv run python cloud/vast/vast.py --state <name> launch \
 
 ## 物理驗收
 
-任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡各跑幾個回合，看是否夠穩。
+任務的 scripted policy 在錄資料之前，先在將錄製的引擎上驗收：讓它在多個環境裡各跑幾個回合，看是否夠穩。
 
 通過要同時滿足兩個條件：
 
@@ -201,9 +201,9 @@ Reach 例外：它的工具不統計成功回合數，程式正常結束（結�
 |      | 本機                              | 在 vast.ai 上                                    |
 | ---- | --------------------------------- | ------------------------------------------------ |
 | 引擎 | Newton MuJoCo-Warp（CPU 上）      | `ovphysx`（或 `isaacsim_physx`），即將錄製的引擎 |
-| 用途 | 只檢查程式和流程，不代表資料      | 正式驗收，通過了錄製 job 才肯錄                  |
+| 用途 | 只檢查程式和流程，不代表資料      | 在將錄製的引擎上驗收                             |
 | 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                        |
-| 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/<key>.json`，並上傳到 Hub        |
+| 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/` 下的 JSON                      |
 
 驗收的是一組 policy 選項（`--faces`、`--detour`、`--vary` 等）：本機給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`，和錄製 job 的寫法相同，所以驗收和錄製用同一組。各任務有哪些選項見 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)。
 
@@ -230,19 +230,17 @@ accept job 在租來的 GPU 上跑同一個工具。啟動方式和 token 見[�
 ```sh
 uv run python cloud/vast/vast.py --state accept launch \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
-  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
-  --env HUB_DATASET=tc-huang-mahjong --yes
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" --yes
 ```
 
-| 變數                               | 意思                                                                                                         | 可以是                                                                                                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACCEPT_EULA=Y`                    | 同意 NVIDIA Isaac Sim 的授權條款                                                                             | 只能是 `Y`                                                                                                                                                           |
-| `PHYSICS=ovphysx`                  | 驗收用的引擎，要和之後錄製用的相同                                                                           | `ovphysx`、`isaacsim_physx`                                                                                                                                          |
-| `RECORD_ARGS`                      | 要驗收的 policy，即 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)                             | Reach：`--faces <red\|twos> --perturb --start-offset-deg 5`；其他：`--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
-| `HUB_DATASET=tc-huang-mahjong`     | 驗收紀錄上傳到哪個 Hub 帳號；launcher 會補成 `<帳號>/<資料集名>`，資料集名由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織                                                                                                                                                  |
-| `ENVS`、`EPISODES`（沒寫在指令裡） | 環境數，以及每個環境跑幾個回合                                                                               | 預設 16 和 8                                                                                                                                                         |
+| 變數                               | 意思                                                                             | 可以是                                                                                                                                                               |
+| ---------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCEPT_EULA=Y`                    | 同意 NVIDIA Isaac Sim 的授權條款                                                 | 只能是 `Y`                                                                                                                                                           |
+| `PHYSICS=ovphysx`                  | 驗收用的引擎，要和之後錄製用的相同                                               | `ovphysx`、`isaacsim_physx`                                                                                                                                          |
+| `RECORD_ARGS`                      | 要驗收的 policy，即 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項) | Reach：`--faces <red\|twos> --perturb --start-offset-deg 5`；其他：`--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `ENVS`、`EPISODES`（沒寫在指令裡） | 環境數，以及每個環境跑幾個回合                                                   | 預設 16 和 8                                                                                                                                                         |
 
-job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`。錄製 job 依 `RECORD_ARGS`、引擎和程式找這份紀錄，找不到就拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`。
+job 會寫出 `outputs/accept/<任務>_<牌面>_<引擎>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束；結果也印在 log 裡。
 
 <details>
 <summary>相關檔案</summary>
@@ -299,7 +297,7 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 
 ### 在 vast.ai 上
 
-record job 只錄 accept job 以相同的 `RECORD_ARGS`、引擎和程式驗收通過的 policy（見[物理驗收](#物理驗收)），錄的同時檢查資料集並推到 Hub，當機後會接著錄：
+record job 錄製的同時檢查資料集並推到 Hub，當機後會接著錄：
 
 ```sh
 uv run python cloud/vast/vast.py --state rec launch \
@@ -311,12 +309,12 @@ uv run python cloud/vast/vast.py --state rec launch \
 
 record job 的環境變數；`vast.py` 的部分見[在 vast.ai 上跑 job](#在-vastai-上跑-job)：
 
-| 變數                           | 意思                                                                                                           | 可以是                      |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `ACCEPT_EULA=Y`                | 同意 NVIDIA Isaac Sim 的授權條款                                                                               | 只能是 `Y`                  |
-| `PHYSICS=ovphysx`              | 錄製用的引擎，即本機的 `--physics`；要和驗收的相同                                                             | `ovphysx`、`isaacsim_physx` |
-| `RECORD_ARGS`                  | 上表的 `record` 選項；影響 policy 的（`--task`、`--faces`、`--detour` 等）要和驗收時給的一致，才找得到驗收紀錄 | 見上表                      |
-| `HUB_DATASET=tc-huang-mahjong` | 資料集推到哪個 Hub 帳號；資料集名同樣由 `RECORD_ARGS` 和 `PHYSICS` 決定                                        | 你的 Hub 帳號或組織         |
+| 變數                           | 意思                                                                    | 可以是                      |
+| ------------------------------ | ----------------------------------------------------------------------- | --------------------------- |
+| `ACCEPT_EULA=Y`                | 同意 NVIDIA Isaac Sim 的授權條款                                        | 只能是 `Y`                  |
+| `PHYSICS=ovphysx`              | 錄製用的引擎，即本機的 `--physics`；要和驗收的相同                      | `ovphysx`、`isaacsim_physx` |
+| `RECORD_ARGS`                  | 上表的 `record` 選項                                                    | 見上表                      |
+| `HUB_DATASET=tc-huang-mahjong` | 資料集推到哪個 Hub 帳號；資料集名同樣由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織         |
 
 <details>
 <summary>相關檔案</summary>

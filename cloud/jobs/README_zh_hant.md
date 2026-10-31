@@ -18,12 +18,12 @@ job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔
 
 每個 checkpoint 都附上 `training_seeds.json`，記錄訓練資料用過的 seed（`src/data/training_seeds.py`）。eval 和 dagger job 要用的 seed 如果在其中，就在執行前以結束碼 10 停下，因為那會抽到模型訓練時看過的場景；`run.json` 記下是否重疊，沒有這個檔案的舊模型記為 null。
 
-各 job 是平行的，彼此不互相呼叫。record job 只錄 accept job 驗收通過的 policy，用相同的 `RECORD_ARGS`、`PHYSICS` 和程式碼找到驗收紀錄；訓練 job 在 Hub 資料集上訓練。
+各 job 是平行的，彼此不互相呼叫。訓練 job 在 Hub 資料集上訓練。
 
 | Job               | 內容                                                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `accept.yaml`     | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy                                                           |
-| `record.yaml`     | 驗收通過後錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`                                                          |
+| `record.yaml`     | 錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`                                                                    |
 | `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint，可依序評估多個模型或多組 `N_ACTION_STEPS`；`RECORD=1` 同時錄下評估回合並轉成資料集 |
 | `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程                                                               |
 | `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`                                                              |
@@ -36,7 +36,7 @@ Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 ya
 | ---------------------- | ---------------------------------------------------------------------- |
 | `setup_lab.sh`         | 每個 Isaac Lab job 和 `lab.yaml` 的 setup：Kit 的函式庫、uv、Isaac Lab |
 | `run_lab.sh`           | 每個 Isaac Lab job 的 run：用 Isaac Lab 的 Python 執行它的腳本         |
-| `policy_options.py`    | `accept.py`、`record.py`：`RECORD_ARGS` 錄製時的 policy 與它的 key     |
+| `policy_options.py`    | `accept.py`：`RECORD_ARGS` 錄製時的 policy，轉成 `run_*` 工具的參數    |
 | `policy_checkpoint.py` | `eval.py`、`dagger.py`：Hub 上的 checkpoint，只下載一次                |
 | `git_commit.py`        | test 以外的 Isaac Lab job：程式碼的 commit，拿不到就以 8 結束          |
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                     |
@@ -50,7 +50,6 @@ PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README
 | Job      | Repo                                                                  |
 | -------- | --------------------------------------------------------------------- |
 | `record` | `HUB_DATASET`，以及失敗回合的 `<HUB_DATASET>_failed`                  |
-| `accept` | `HUB_DATASET`，record job 會讀它的 `acceptance/`                      |
 | 訓練     | `HUB_REPO`                                                            |
 | `eval`   | `RECORD=1` 且有 `HUB_OWNER` 時，每次評估的 `<HUB_OWNER>/<模型>_eval…` |
 | `dagger` | 有 `HUB_OWNER` 時，這次收集的 `<HUB_OWNER>/<模型>_dagger…`            |

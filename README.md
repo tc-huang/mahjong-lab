@@ -12,13 +12,13 @@ results; everything they came from is in this directory.
 Acceptance → recording → training → evaluation → real robot. Each step's
 output is the next one's input:
 
-| Step                                                  | What                                                                       | Output                                         | Where                                         |
-| ----------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
-| [Physics acceptance](#physics-acceptance)             | the scripted policy runs the task on the engine to record on; it must pass | `outputs/accept/<key>.json`                    | locally on Newton as a check; vast.ai ovphysx |
-| [Data collection](#data-collection)                   | record HDF5, convert it to a LeRobot dataset                               | the dataset on the Hub                         | a Mac (ovphysx) or vast.ai                    |
-| [Training](#training)                                 | train ACT, pi0.5 and others on the dataset                                 | the `step-<n>` checkpoints of a Hub model repo | locally on CPU or MPS; vast.ai                |
-| [Evaluation in simulation](#evaluation-in-simulation) | `lerobot-eval` runs a checkpoint in simulation                             | `episodes.jsonl`, the successful episodes      | locally on Newton; vast.ai                    |
-| [Real-robot rollout](#real-robot-rollout)             | run a checkpoint on the real arm                                           | the real-arm results                           | the computer the arm is plugged into          |
+| Step                                                  | What                                                                              | Output                                         | Where                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| [Physics acceptance](#physics-acceptance)             | the scripted policy runs the task on the engine to record on, to see it is steady | a JSON file in `outputs/accept/`               | locally on Newton as a check; vast.ai ovphysx |
+| [Data collection](#data-collection)                   | record HDF5, convert it to a LeRobot dataset                                      | the dataset on the Hub                         | a Mac (ovphysx) or vast.ai                    |
+| [Training](#training)                                 | train ACT, pi0.5 and others on the dataset                                        | the `step-<n>` checkpoints of a Hub model repo | locally on CPU or MPS; vast.ai                |
+| [Evaluation in simulation](#evaluation-in-simulation) | `lerobot-eval` runs a checkpoint in simulation                                    | `episodes.jsonl`, the successful episodes      | locally on Newton; vast.ai                    |
+| [Real-robot rollout](#real-robot-rollout)             | run a checkpoint on the real arm                                                  | the real-arm results                           | the computer the arm is plugged into          |
 
 ## Installation
 
@@ -204,7 +204,7 @@ Acceptance, recording, training and evaluation each have a vast.ai job, all star
 Two tokens are needed; `vast.py` reads them from the shell, then from the repository root's `.env` (the SSH key and the rest are in [cloud/vast](cloud/vast/README.md#setup)):
 
 - The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
-- `HF_TOKEN`: reads and writes the Hub's datasets, acceptance records and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
+- `HF_TOKEN`: reads and writes the Hub's datasets and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
 
 ### The host's environment
 
@@ -236,7 +236,7 @@ After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left r
 
 ## Physics acceptance
 
-A task's scripted policy is accepted before it records anything, on the engine that will record it: it runs several episodes in each of several environments, to see whether it is steady enough.
+A task's scripted policy is accepted before it records, on the engine that will record it: it runs several episodes in each of several environments, to see whether it is steady enough.
 
 It passes only if both hold:
 
@@ -250,7 +250,7 @@ The reach task is the exception: its tool does not tally successes, and it passe
 | Engine | Newton MuJoCo-Warp, on CPU                     | `ovphysx` (or `isaacsim_physx`), the engine that records         |
 | Use    | checks the code and the plumbing, not the data | the real acceptance; the record job records only after it passed |
 | Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                          |
-| Result | printed; exits with 1 if an episode failed     | `outputs/accept/<key>.json`, also uploaded to the Hub            |
+| Result | printed; exits with 1 if an episode failed     | a JSON file in `outputs/accept/`                                 |
 
 What is accepted is a set of policy options (`--faces`, `--detour`, `--vary` and so on): locally they go to a `run_*` tool, on vast.ai in `RECORD_ARGS`, written as the record job's are, so acceptance and recording use the same set. The options each task has are in [policy options](src/mahjong_lab/README.md#policy-options).
 
@@ -277,19 +277,17 @@ The accept job runs the same tool on a rented GPU. How to launch and the tokens 
 ```sh
 uv run python cloud/vast/vast.py --state accept launch \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
-  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
-  --env HUB_DATASET=tc-huang-mahjong --yes
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" --yes
 ```
 
-| Variable                                | Meaning                                                                                                                                         | Can be                                                                                                                                                                     |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACCEPT_EULA=Y`                         | accept the NVIDIA Isaac Sim license terms                                                                                                       | only `Y`                                                                                                                                                                   |
-| `PHYSICS=ovphysx`                       | the engine to accept on, the same as the recording's                                                                                            | `ovphysx`, `isaacsim_physx`                                                                                                                                                |
-| `RECORD_ARGS`                           | the policy to accept, the [policy options](src/mahjong_lab/README.md#policy-options)                                                            | Reach: `--faces <red\|twos> --perturb --start-offset-deg 5`; the others: `--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
-| `HUB_DATASET=tc-huang-mahjong`          | the Hub account the acceptance is uploaded to; the launcher makes it `<account>/<dataset name>`, the name following `RECORD_ARGS` and `PHYSICS` | your Hub account or organization                                                                                                                                           |
-| `ENVS`, `EPISODES` (not in the command) | environments, and episodes run in each                                                                                                          | 16 and 8 by default                                                                                                                                                        |
+| Variable                                | Meaning                                                                              | Can be                                                                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCEPT_EULA=Y`                         | accept the NVIDIA Isaac Sim license terms                                            | only `Y`                                                                                                                                                                   |
+| `PHYSICS=ovphysx`                       | the engine to accept on, the same as the recording's                                 | `ovphysx`, `isaacsim_physx`                                                                                                                                                |
+| `RECORD_ARGS`                           | the policy to accept, the [policy options](src/mahjong_lab/README.md#policy-options) | Reach: `--faces <red\|twos> --perturb --start-offset-deg 5`; the others: `--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `ENVS`, `EPISODES` (not in the command) | environments, and episodes run in each                                               | 16 and 8 by default                                                                                                                                                        |
 
-The job writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit, the GPU and how the episodes ended. It also uploads the file to the Hub dataset's `acceptance/`. The record job looks for it by `RECORD_ARGS`, engine and code, and refuses to record without it unless `SKIP_ACCEPTANCE=1`.
+The job writes `outputs/accept/<task>_<faces>_<physics>.json`: the policy, the engine, the code's commit, the GPU and how the episodes ended; the result is also in the log.
 
 <details>
 <summary>Files</summary>
@@ -357,10 +355,8 @@ The parts only a local run has:
 
 ### On vast.ai
 
-The record job records a policy that the accept job passed with the same
-`RECORD_ARGS`, engine and code (see [Physics acceptance](#physics-acceptance)),
-checks the dataset and pushes it to the Hub as it goes, and resumes after a
-crash:
+The record job checks the dataset and pushes it to the Hub as it records, and
+resumes after a crash:
 
 ```sh
 uv run python cloud/vast/vast.py --state rec launch \
@@ -373,12 +369,12 @@ uv run python cloud/vast/vast.py --state rec launch \
 The record job's environment variables; `vast.py`'s parts are in
 [Running jobs on vast.ai](#running-jobs-on-vastai):
 
-| Variable                       | Meaning                                                                                                                                                | Can be                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `ACCEPT_EULA=Y`                | accept the NVIDIA Isaac Sim license terms                                                                                                              | only `Y`                         |
-| `PHYSICS=ovphysx`              | the engine to record on, a local run's `--physics`; the same as the acceptance's                                                                       | `ovphysx`, `isaacsim_physx`      |
-| `RECORD_ARGS`                  | the options of the table above; those that shape the policy (`--task`, `--faces`, `--detour` and so on) must match the acceptance's for it to be found | see the table above              |
-| `HUB_DATASET=tc-huang-mahjong` | the Hub account the dataset is pushed to; its name follows `RECORD_ARGS` and `PHYSICS` too                                                             | your Hub account or organization |
+| Variable                       | Meaning                                                                                    | Can be                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------- |
+| `ACCEPT_EULA=Y`                | accept the NVIDIA Isaac Sim license terms                                                  | only `Y`                         |
+| `PHYSICS=ovphysx`              | the engine to record on, a local run's `--physics`; the same as the acceptance's           | `ovphysx`, `isaacsim_physx`      |
+| `RECORD_ARGS`                  | the options of the table above                                                             | see the table above              |
+| `HUB_DATASET=tc-huang-mahjong` | the Hub account the dataset is pushed to; its name follows `RECORD_ARGS` and `PHYSICS` too | your Hub account or organization |
 
 <details>
 <summary>Files</summary>

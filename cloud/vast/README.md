@@ -95,8 +95,7 @@ instance holds. Nothing secret goes to them:
   cache without a token: copy `~/.cache/huggingface/hub/models--google--paligemma-3b-pt-224`
   over (5 MB).
 - A recording is two jobs: `cloud/jobs/accept.yaml` accepts the policy, and
-  `cloud/jobs/record.yaml`, which records only a policy accepted with the
-  same `RECORD_ARGS`, `PHYSICS` and code, records, runs `hover_dwell.py
+  `cloud/jobs/record.yaml`, which does not check for it, records, runs `hover_dwell.py
 --check` and `src/data/check_dataset.py` and, with `HUB_DATASET`, pushes
   to the Hub, from where a rerun on a new instance resumes, if the
   dataset's `meta/recording.json` shows it was recorded with the same
