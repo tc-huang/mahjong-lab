@@ -15,7 +15,7 @@ from pathlib import Path
 from mahjong_lab.dataset_names import FAILED
 from mahjong_lab.engines import RENDERER
 
-REPO_URL = "https://github.com/tc-huang/hands-on-robot-learning"
+REPO_URL = "https://github.com/tc-huang/mahjong-lab"
 LAUNCHED = ("--physics", "--device")
 """record.py's flags the record job adds to RECORD_ARGS, from PHYSICS and
 DEVICE."""
@@ -328,7 +328,7 @@ def recording_card(
         f" of the {args['task']} task with {plural(args['num_tiles'], 'tile')}"
         + (f" of the {args['faces']} faces" if args.get("faces") else "")
         + f", recorded with `mahjong_lab.scripts.record` of [{REPO_URL}]({REPO_URL})"
-        " (`mahjong/`) and converted with `src/data/isaaclab_to_lerobot.py`.",
+        " and converted with `src/data/isaaclab_to_lerobot.py`.",
         "",
         failed_note(repo_id, episodes, stretches),
         "",

@@ -243,7 +243,7 @@ run: |
   Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
   (revision \`${BASE_REVISION}\`) with pinned LeRobot main commit 38b975c5 on the LeRobot dataset
   \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
-  [\`${GIT_COMMIT}\`](https://github.com/tc-huang/hands-on-robot-learning/tree/${GIT_COMMIT})),
+  [\`${GIT_COMMIT}\`](https://github.com/tc-huang/mahjong-lab/tree/${GIT_COMMIT})),
   with the \`pi05\` preset of
   \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   with float32 weights and optimizer state${AMP:+ and bf16 autocast}, the vision

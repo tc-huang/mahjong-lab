@@ -74,7 +74,7 @@ def main() -> None:
         private=args.private,
         dataset_description=card_description(args.root, args.repo_id, args.target),
         url=REPO_URL,
-        paper="none; the experiments are recorded in the repository's `mahjong/experiments/`",
+        paper="none; the experiments are recorded in the repository's `experiments/`",
         citation_bibtex=citation(args.repo_id),
     )
     print(f"pushed {args.root} to https://huggingface.co/datasets/{args.repo_id}")
