@@ -340,7 +340,9 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 </details>
 
-## 硬體
+## 實機 rollout
+
+### 硬體
 
 | 項目     | 內容                                                                                                                 |
 | -------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -352,7 +354,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 模擬用的是 SO-101，和實體 SO-100 的落差還沒量過。
 
-## 實機 rollout
+### 執行 policy
 
 policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。第一次 rollout 之前：
 

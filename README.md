@@ -447,7 +447,9 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 </details>
 
-## Hardware
+## Real-robot rollout
+
+### Hardware
 
 | Item        | Details                                                                                                                                                          |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -460,7 +462,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The simulation models an SO-101; how far the real SO-100 differs is not yet
 measured.
 
-## Real-robot rollout
+### Running a policy
 
 The policies run on the real SO-100 from the computer it is plugged into,
 in the uv environment; so far a Mac, on MPS. Before the first rollout:
