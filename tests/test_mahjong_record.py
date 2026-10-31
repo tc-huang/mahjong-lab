@@ -144,7 +144,7 @@ def test_the_files_name_the_engines_renderer_or_mirabilis():
 
 def record_args(monkeypatch, *flags: str):
     monkeypatch.setattr(
-        sys, "argv", ["record", "--num-tiles", "1", "--episodes", "1", *flags]
+        sys, "argv", ["record", "--faces", "red", "--episodes", "1", *flags]
     )
     return parse_args()
 
@@ -241,7 +241,7 @@ def test_every_engine_names_its_datasets():
 
 def test_the_name_follows_the_parsed_arguments(monkeypatch):
     args = record_args(monkeypatch, "--physics", "isaacsim_physx")
-    assert dataset_name(args) == "mahjong_v1_reach01_physx"
+    assert dataset_name(args) == "mahjong_v1_reach01_red_physx"
 
 
 def test_workers_take_the_chunks_in_turn():

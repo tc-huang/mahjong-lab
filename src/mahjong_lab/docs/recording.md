@@ -11,11 +11,12 @@ and recording takes two steps: Isaac Lab's recorder writes HDF5, and the
 repository's uv environment converts it to LeRobot with
 `src/data/isaaclab_to_lerobot.py`.
 
-A run records one dataset; for several N, run it once per N:
+A run records one dataset; a Reach run lays out one tile of each face of
+`--faces`' set (1 for red, 7 for twos), so for several sets, run it once per set:
 
 ```bash
-for n in 1 5 17; do
-  python -m mahjong_lab.scripts.record --num-tiles "$n" --episodes 1000 --chunk 100 \
+for faces in red twos; do
+  python -m mahjong_lab.scripts.record --faces "$faces" --episodes 1000 --chunk 100 \
     --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 done
 ```
@@ -25,7 +26,7 @@ The start offset and hover perturbations are off by default;
 example:
 
 ```bash
-python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
+python -m mahjong_lab.scripts.record --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 ```

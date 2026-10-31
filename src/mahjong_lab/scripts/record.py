@@ -2,17 +2,17 @@
 
 Runs in Isaac Lab's environment, e.g. on the GPU pod:
 
-    python -m mahjong_lab.scripts.record --num-tiles 5 --episodes 1000 \\
+    python -m mahjong_lab.scripts.record --faces twos --episodes 1000 \\
         --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
     python -m mahjong_lab.scripts.record --task tray --faces twos --detour \\
         --episodes 1000 --root dataset --physics isaacsim_physx --device cuda:0
 
 A run records one dataset of --episodes successful episodes: for the reach
-task, of --num-tiles tiles, with --faces' set if given; for the tray,
+task, of one tile of each face of --faces' set; for the tray,
 stand, stand_rack and rack tasks, of the registered task laying out
 --faces. Its name, the same for its directory under --root and its Hub
 repo, follows the arguments (dataset_names), e.g.
-mahjong_v1_reach05_physx and mahjong_v1_tray07_twos_physx_detour above.
+mahjong_v1_reach07_twos_physx and mahjong_v1_tray07_twos_physx_detour above.
 Run with --help for what each option does. The stand and rack tasks take
 --detour, --vary, --start-still and --target-radius, which their policy
 applies to the first pick off the pad, or, in a Rack task, to the pick of

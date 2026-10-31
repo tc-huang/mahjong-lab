@@ -209,7 +209,7 @@ which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
 acceptance it writes is the one the record job looks for by arguments, engine
 and code, and refuses to record without unless `SKIP_ACCEPTANCE=1`:
 
-- Reach: `--num-tiles <1|7> --faces <red|twos> --perturb --start-offset-deg 5`
+- Reach: `--faces <red|twos> --perturb --start-offset-deg 5`
 - Tray, Stand, Rack, StandRack: `--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
 
 ```sh

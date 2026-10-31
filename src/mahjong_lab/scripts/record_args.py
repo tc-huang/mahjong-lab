@@ -67,18 +67,12 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
     dataset = parser.add_argument_group("the dataset")
     dataset.add_argument("--task", choices=("reach", *REGISTERED), default="reach")
     dataset.add_argument(
-        "--num-tiles",
-        type=int,
-        default=None,
-        help="reach only, and required there: the tiles laid out",
-    )
-    dataset.add_argument(
         "--faces",
         choices=FACE_SETS,
         default=None,
-        help="lay out one tile of each face of this set;"
-        " for a task but reach, the set picks the task, the first registered's"
-        " if none",
+        help="lay out one tile of each face of this set, so red lays out 1 and"
+        " twos 7; required by the reach task; for a task but reach, the set"
+        " picks the task, the first registered's if none",
     )
     dataset.add_argument(
         "--episodes", type=int, required=True, help="successful episodes to hold"
@@ -184,8 +178,8 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
 def parse_args(
     argv: list[str] | None = None, description: str | None = None
 ) -> argparse.Namespace:
-    """The command line, or argv, checked; for a task but reach, --num-tiles
-    and --faces are those of the registered task --faces picks."""
+    """The command line, or argv, checked; args.num_tiles is that of --faces'
+    set, for a task but reach that of the registered task it picks."""
     parser = build_parser(description)
     args = parser.parse_args(argv)
     # A --chunk of 0 divides by zero in chunks_left, and a negative one never
@@ -202,8 +196,6 @@ def parse_args(
         parser.error("--workers needs --root: record.py converts what they record")
     if args.task in REGISTERED:
         registered = REGISTERED[args.task]
-        if args.num_tiles is not None:
-            parser.error(f"the {args.task} task's --faces picks its number of tiles")
         faces = args.faces or registered[0][1]
         # Each task registers one per face set.
         tiles = [n for n, f in registered if f == faces]
@@ -214,8 +206,8 @@ def parse_args(
             parser.error("the arm's, front_cam's and tray's moves are the tray task's")
         if args.task != "tray" and args.perturb:
             parser.error("--perturb is the reach and tray tasks'")
-    elif args.num_tiles is None:
-        parser.error("the reach task needs --num-tiles")
+    elif args.faces is None:
+        parser.error("the reach task needs --faces")
     elif args.target_radius is not None:
         parser.error("--target-radius is not the reach task's")
     elif args.detour or args.vary or args.start_still or variation(args) != STILL:
@@ -223,6 +215,8 @@ def parse_args(
             "--detour, --vary, --start-still and the arm's, front_cam's and"
             " tray's moves are not the reach task's"
         )
+    else:
+        args.num_tiles = len(FACE_SETS[args.faces])
     if args.start_still and not args.skip_frames:
         parser.error("--start-still holds the arm for --skip-frames steps: give some")
     if args.perturb and args.detour:

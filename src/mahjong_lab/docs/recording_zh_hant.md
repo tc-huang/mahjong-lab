@@ -2,13 +2,13 @@
 
 [English](recording.md) | 繁體中文 · [麻將模擬環境 v1](../README_zh_hant.md)
 
-用 scripted policy 錄示範資料：Reach 每個 N 一個 LeRobot 資料集，托盤、立牌與牌架 task 每個牌面組一個。目前釘住的 LeRobot 要求 `numpy<2.3.0`，Isaac Lab 的環境是 numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#為什麼要兩個環境)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
+用 scripted policy 錄示範資料：Reach 每個牌面組一個 LeRobot 資料集，托盤、立牌與牌架 task 每個牌面組一個。目前釘住的 LeRobot 要求 `numpy<2.3.0`，Isaac Lab 的環境是 numpy 2.5.1，兩者裝不進同一個環境（見[依賴衝突](../../../README_zh_hant.md#為什麼要兩個環境)），所以分兩段：Isaac Lab 的 recorder 寫 HDF5，repository 的 uv 環境用 `src/data/isaaclab_to_lerobot.py` 轉成 LeRobot。
 
-一次執行錄一個資料集；要錄多個 N 就每個 N 跑一次：
+一次執行錄一個資料集；Reach 的牌數由 `--faces` 決定（red 一張，twos 七張）；要錄多個牌面組就每組跑一次：
 
 ```bash
-for n in 1 5 17; do
-  python -m mahjong_lab.scripts.record --num-tiles "$n" --episodes 1000 --chunk 100 \
+for faces in red twos; do
+  python -m mahjong_lab.scripts.record --faces "$faces" --episodes 1000 --chunk 100 \
     --envs 20 --root dataset --physics isaacsim_physx --device cuda:0
 done
 ```
@@ -16,7 +16,7 @@ done
 起始偏移與懸停擾動預設關閉，用 `--start-offset-deg` 和 `--perturb` 打開，例如 twos 牌面：
 
 ```bash
-python -m mahjong_lab.scripts.record --num-tiles 7 --faces twos --episodes 1000 \
+python -m mahjong_lab.scripts.record --faces twos --episodes 1000 \
   --start-offset-deg 5 --perturb --envs 20 --root dataset \
   --physics isaacsim_physx --device cuda:0
 ```

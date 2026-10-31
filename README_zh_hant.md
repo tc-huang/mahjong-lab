@@ -155,7 +155,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 
 accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
 
-- Reach：`--num-tiles <1|7> --faces <red|twos> --perturb --start-offset-deg 5`
+- Reach：`--faces <red|twos> --perturb --start-offset-deg 5`
 - Tray、Stand、Rack、StandRack：`--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
 
 ```sh
