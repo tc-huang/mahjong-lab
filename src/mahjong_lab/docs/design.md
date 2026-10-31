@@ -288,7 +288,7 @@ and the template's Docker and pre-commit setup.
 The two files that were in `src/mahjong_lab/` have moved out: `viewer.py`
 (the base class of all of v0's Newton viewers, and also the tile set
 previewer) moved to v0's `newton/mahjong_viewer.py` and went with it; the
-tile set previewer came back as [`scripts/tile_viewer.py`](../tools/tile_viewer.py), and `isaaclab_drop.py` (a drop check for Isaac Lab 2.x never run in
+tile set previewer came back as [`scripts/tile_viewer.py`](../scripts/tile_viewer.py), and `isaaclab_drop.py` (a drop check for Isaac Lab 2.x never run in
 Isaac Sim) was deleted.
 
 ## Python environments

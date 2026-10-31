@@ -258,7 +258,7 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 | 共用資產   | 手臂 `assets/robots/so_follower/`、牌組 `assets/objects/mahjong/`                                                                                                                                                                                                     | 留在原處引用；實機腳本、零點治具也用同一隻手臂，複製會產生兩份；牌面圖案是 CC BY-SA 4.0                                 |
 | 第三方上游 | `assets/robots/so_follower/upstream/`                                                                                                                                                                                                                                 | 不進 git，照舊由 `fetch_so_arm.py` 下載                                                                                 |
 
-`src/mahjong_lab/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 v0 的 `newton/mahjong_viewer.py`，隨 v0 封存；牌組預覽工具之後又移植回來，成為 [`scripts/tile_viewer.py`](../tools/tile_viewer.py)；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
+`src/mahjong_lab/` 原本的兩個檔案已移出：`viewer.py`（v0 所有 Newton viewer 的基底類別，也是牌組預覽工具）移到 v0 的 `newton/mahjong_viewer.py`，隨 v0 封存；牌組預覽工具之後又移植回來，成為 [`scripts/tile_viewer.py`](../scripts/tile_viewer.py)；`isaaclab_drop.py`（給 Isaac Lab 2.x 用、沒在 Isaac Sim 跑過的落地檢查）已刪除。
 
 ## Python 環境
 
