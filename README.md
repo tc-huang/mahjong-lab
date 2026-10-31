@@ -77,16 +77,6 @@ the instruction names which one:
 | Rack      | puts a tile that already stands at the stand point in the rack | `Put the {name} tile in the rack.`                  |
 | StandRack | stands the named tile up, then puts it in the rack             | `Put the {name} tile in the rack.`                  |
 
-| Task      | 1 tile (Red Dragon)                                                                                      | 7 tiles (twos)                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Reach     |                                                                                                          | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach, 7 tiles: East Wind" width="400">  |
-| Tray      | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray, 1 tile: Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray, 7 tiles: White Dragon" width="400"> |
-| Stand     | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand, 1 tile: Red Dragon" width="400">         | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand, 7 tiles: East Wind" width="400">  |
-| Rack      | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack, 1 tile: Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="400">    |
-| StandRack | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="400"> |                                                                                                    |
-
-Episode 0 of each dataset in the collection: `front_cam` on the left, `gripper_cam` on the right, as the policy sees them, in real time.
-
 The scripted demonstrations of all ten are in the Hub collection
 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations);
 the models trained on them are in
@@ -94,18 +84,18 @@ the models trained on them are in
 Each task's definition, success and failure are in
 [tasks](src/mahjong_lab/tasks/README.md).
 
-| Task      | Task ID                                | Tiles | Demonstrations                                                                                                                 |
-| --------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                       |
-| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         |
-| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     |                                                                                                                                |
+| Task ID                                | Tiles | Demonstrations                                                                                                                 | Episode 0: `front_cam` left, `gripper_cam` right                                                         |
+| -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | 1     | none yet                                                                                                                       |                                                                                                          |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach, 7 tiles: East Wind" width="320">        |
+| `Mahjong-Tray1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray, 1 tile: Red Dragon" width="320">           |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray, 7 tiles: White Dragon" width="320">       |
+| `Mahjong-Stand1RedFaces-SO101-v1`      | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand, 1 tile: Red Dragon" width="320">         |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand, 7 tiles: East Wind" width="320">        |
+| `Mahjong-Rack1RedFaces-SO101-v1`       | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack, 1 tile: Red Dragon" width="320">           |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="320">          |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="320"> |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     |                                                                                                                                |                                                                                                          |
 
 ## Camera calibration
 
@@ -138,13 +128,16 @@ the committed values.
 
 `calibrate_camera.py` shows each view with its detected corners.
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                        | Role                                            |
 | ------------------------------------------- | ----------------------------------------------- |
 | `scripts/real/calibrate_camera.py`          | a webcam's intrinsics from chessboard views     |
 | `assets/scenes/mahjong/layout.json`         | the simulated lenses and the cameras' placement |
 | `experiments/mahjong/results/camera_calib/` | the calibrated intrinsics of both cameras       |
+
+</details>
 
 ## Physics acceptance
 
@@ -245,7 +238,8 @@ Smaller checks that run by themselves:
   measures how far the tiles drift and how many contact constraints the engine
   uses against its limit.
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                           | Role                                                                                                           |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -253,6 +247,8 @@ Files:
 | `src/mahjong_lab/scripts/run_*.py`, `smoke.py` | the scripted policy per task, and the resting arm's drift and constraint check                                 |
 | `src/mahjong_lab/scripts/check_*.py`           | geometry checks of the reach, grasp, stand tile, rack and camera stand, writing `assets/scenes/mahjong/*.json` |
 | `src/mahjong_lab/docs/implementation.md`       | every acceptance run, with its engine, date and cost                                                           |
+
+</details>
 
 ## Data collection
 
@@ -281,7 +277,8 @@ which `cloud/vast/vast.py` launches, on a community host through
 [evaluation](#evaluation-in-simulation); MuJoCo-Warp's tray place fails, so
 only the reach task records there.
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                                                            | Role                                                                                                                                                        |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -296,6 +293,8 @@ Files:
 | `src/mahjong_lab/scripts/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
 | `cloud/jobs/accept.yaml`, `record.yaml`, `dagger.yaml`                          | the acceptance, the recording, checked and pushed, and DAgger, as jobs vast.ai runs                                                                         |
 | `cloud/vast/community.sh`                                                       | a job on a vast.ai community host                                                                                                                           |
+
+</details>
 
 ## Training
 
@@ -319,7 +318,8 @@ The cloud tasks run on vast.ai with [`cloud/vast/vast.py`](cloud/vast/README.md)
 Each run's settings, cost and results are in
 [experiments/mahjong](experiments/mahjong/README.md).
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                                      | Role                                                                                          |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -328,6 +328,8 @@ Files:
 | `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
 | `cloud/vast/vast.py`, `cloud/jobs/train_*.yaml`           | the training tasks on vast.ai                                                                 |
+
+</details>
 
 ## Evaluation in simulation
 
@@ -479,7 +481,8 @@ It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
 
 </details>
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                 | Role                                                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -491,6 +494,8 @@ Files:
 | `src/analysis/reach_eval_summary.py` | summarizes a reach evaluation's `episodes.jsonl`                                                                                     |
 | `src/analysis/*_probe.py`            | offline probes of a trained policy: whether it reads its instruction, holds still, and so on; see [analysis](src/analysis/README.md) |
 | `cloud/jobs/eval.yaml`               | models evaluated as a job, several models or `n_action_steps` one after another on one host                                          |
+
+</details>
 
 ## Hardware
 
@@ -547,7 +552,8 @@ other options, RTC among them, are in the script's docstring. The real tests
 so far, and what went wrong, are in
 [experiments/mahjong](experiments/mahjong/README.md).
 
-Files:
+<details>
+<summary>Files</summary>
 
 | File                                                                                  | Role                                                                                   |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -558,6 +564,8 @@ Files:
 | `scripts/real/rollout_sim_lens.py`                                                    | the rollout                                                                            |
 | `src/models/split_camera.py`, `src/data/lerobot_format.py`, `src/mahjong_lab/assets/` | what the rollout takes from `src/`: pi0.5's crops, the datasets' units, the rest pose  |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | the calibration, camera and first rollout records (Traditional Chinese only)           |
+
+</details>
 
 ## Layout
 

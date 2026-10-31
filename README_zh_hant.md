@@ -57,30 +57,20 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 | Rack      | 把已經立在立牌點的牌放進牌架 | `Put the {name} tile in the rack.`                  |
 | StandRack | 把指名的牌立起來，再放進牌架 | `Put the {name} tile in the rack.`                  |
 
-| 任務      | 1 張牌（紅中）                                                                                           | 7 張牌（二的牌面）                                                                                |
-| --------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Reach     |                                                                                                          | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach，7 張牌：East Wind" width="400">  |
-| Tray      | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray，1 張牌：Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray，7 張牌：White Dragon" width="400"> |
-| Stand     | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand，1 張牌：Red Dragon" width="400">         | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand，7 張牌：East Wind" width="400">  |
-| Rack      | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack，1 張牌：Red Dragon" width="400">           | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack，7 張牌：East Wind" width="400">    |
-| StandRack | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack，1 張牌：Red Dragon" width="400"> |                                                                                                   |
-
-每個資料集的第 0 回合：左邊是 `front_cam`，右邊是 `gripper_cam`，是 policy 看到的畫面，實際速度播放。
-
 這十個任務的 scripted 示範都在 Hub 的集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations)；用它們訓練的模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。各任務的定義、成功與失敗見 [tasks](src/mahjong_lab/tasks/README_zh_hant.md)。
 
-| 任務      | Task ID                                | 牌數 | 示範資料                                                                                                                      |
-| --------- | -------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Reach     | `Mahjong-Reach1RedFaces-SO101-v1`      | 1    | 尚無                                                                                                                          |
-| Reach     | `Mahjong-Reach7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         |
-| Tray      | `Mahjong-Tray1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Tray      | `Mahjong-Tray7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| Stand     | `Mahjong-Stand1RedFaces-SO101-v1`      | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| Stand     | `Mahjong-Stand7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     |
-| Rack      | `Mahjong-Rack1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       |
-| Rack      | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      |
-| StandRack | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) |
-| StandRack | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    |                                                                                                                               |
+| Task ID                                | 牌數 | 示範資料                                                                                                                      | 第 0 回合：左 `front_cam`，右 `gripper_cam`                                                              |
+| -------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Mahjong-Reach1RedFaces-SO101-v1`      | 1    | 尚無                                                                                                                          |                                                                                                          |
+| `Mahjong-Reach7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_reach07_twos_ovphysx_perturb_off5_mirabilis-mac)         | <img src="assets/media/mahjong_v1_reach07_twos.webp" alt="Reach，7 張牌：East Wind" width="320">         |
+| `Mahjong-Tray1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_tray01_red.webp" alt="Tray，1 張牌：Red Dragon" width="320">           |
+| `Mahjong-Tray7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_tray07_twos.webp" alt="Tray，7 張牌：White Dragon" width="320">        |
+| `Mahjong-Stand1RedFaces-SO101-v1`      | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand01_red_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_stand01_red.webp" alt="Stand，1 張牌：Red Dragon" width="320">         |
+| `Mahjong-Stand7TwosFaces-SO101-v1`     | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_mirabilis-mac)     | <img src="assets/media/mahjong_v1_stand07_twos.webp" alt="Stand，7 張牌：East Wind" width="320">         |
+| `Mahjong-Rack1RedFaces-SO101-v1`       | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack01_red.webp" alt="Rack，1 張牌：Red Dragon" width="320">           |
+| `Mahjong-Rack7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)      | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack，7 張牌：East Wind" width="320">           |
+| `Mahjong-StandRack1RedFaces-SO101-v1`  | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack，1 張牌：Red Dragon" width="320"> |
+| `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    |                                                                                                                               |                                                                                                          |
 
 ## 相機校正
 
@@ -104,13 +94,16 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 `calibrate_camera.py` 會在每張畫面上畫出偵測到的角點。
 
-相關檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                        | 角色                         |
 | ------------------------------------------- | ---------------------------- |
 | `scripts/real/calibrate_camera.py`          | 用棋盤格影像算 webcam 的內參 |
 | `assets/scenes/mahjong/layout.json`         | 模擬鏡頭和相機的擺放         |
 | `experiments/mahjong/results/camera_calib/` | 兩台相機校正出的內參         |
+
+</details>
 
 ## 物理驗收
 
@@ -184,7 +177,8 @@ accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程�
 - 在 Isaac Lab 的環境裡用 `--physics isaacsim_physx --device cuda:0` 對指定引擎跑 `pytest`；需要 Isaac Lab 的測試在其他環境會自動跳過。
 - `python -m mahjong_lab.scripts.smoke`：手臂停在休息姿勢，量牌漂移多少，以及引擎用了多少接觸約束、離上限多遠。
 
-檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                             | 角色                                                                           |
 | ------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -192,6 +186,8 @@ accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程�
 | `src/mahjong_lab/scripts/run_*.py`、`smoke.py`   | 各任務的 scripted policy，以及靜止手臂的漂移和約束檢查                         |
 | `src/mahjong_lab/scripts/check_*.py`             | reach、夾取、立牌、牌架和相機架的幾何檢查，寫入 `assets/scenes/mahjong/*.json` |
 | `src/mahjong_lab/docs/implementation_zh_hant.md` | 每次驗收的執行，附引擎、日期和費用                                             |
+
+</details>
 
 ## 資料蒐集
 
@@ -209,7 +205,8 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 
 各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。租用 GPU 時，先跑 accept job、再跑 record job（[jobs](cloud/jobs/README_zh_hant.md)），由 `cloud/vast/vast.py` 啟動，community 主機則透過 `cloud/vast/community.sh`（[vast](cloud/vast/README_zh_hant.md#在-community-主機上跑-job)）。`src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。在 Mac 上，加 `--renderer mirabilis` 可以像[評估](#在模擬中評估)時一樣用 mirabilis 渲染相機；MuJoCo-Warp 上托盤放不進去，所以這樣只能錄 reach 任務。
 
-相關檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                                                            | 用途                                                                                                                          |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -224,6 +221,8 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 | `src/mahjong_lab/scripts/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
 | `cloud/jobs/accept.yaml`、`record.yaml`、`dagger.yaml`                          | 驗收、錄製（含檢查與上傳）與 DAgger，任何平台都能跑的 job                                                                     |
 | `cloud/vast/community.sh`                                                       | 在 vast.ai 的 community 主機上跑 job                                                                                          |
+
+</details>
 
 ## 模型訓練
 
@@ -243,7 +242,8 @@ uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_p
 
 雲端 task 用 [`cloud/vast/vast.py`](cloud/vast/README_zh_hant.md) 在 vast.ai 上跑。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
-相關檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                                      | 用途                                                                            |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -252,6 +252,8 @@ uv run python cloud/vast/vast.py launch --commit <sha> --task cloud/jobs/train_p
 | `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
 | `cloud/vast/vast.py`、`cloud/jobs/train_*.yaml`           | vast.ai 上的訓練 task                                                           |
+
+</details>
 
 ## 在模擬中評估
 
@@ -347,7 +349,8 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 
 </details>
 
-相關檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                 | 用途                                                                                               |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
@@ -359,6 +362,8 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 | `src/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                 |
 | `src/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
 | `cloud/jobs/eval.yaml`               | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                             |
+
+</details>
 
 ## 硬體
 
@@ -401,7 +406,8 @@ uv run scripts/real/rollout_sim_lens.py \
 
 除了 `--lens` 和 `--sim-start`，其他參數都是 `lerobot-rollout` 的；RTC 等其他選項見這支腳本的 docstring。目前為止的實機測試和遇到的問題記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
-相關檔案：
+<details>
+<summary>相關檔案</summary>
 
 | 檔案                                                                                  | 用途                                                               |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -412,6 +418,8 @@ uv run scripts/real/rollout_sim_lens.py \
 | `scripts/real/rollout_sim_lens.py`                                                    | 執行 rollout                                                       |
 | `src/models/split_camera.py`、`src/data/lerobot_format.py`、`src/mahjong_lab/assets/` | rollout 從 `src/` 用到的部分：pi0.5 的切圖、資料集的單位、休息姿勢 |
 | `experiments/mahjong/real_robot_zh_hant.md`                                           | 校正、相機與第一次 rollout 的紀錄                                  |
+
+</details>
 
 ## 目錄
 
