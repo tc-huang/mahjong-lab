@@ -54,8 +54,7 @@ Checked 2026-10-31: the version is what the `v3.0.0` CPU image imports, and
 the bound is the same in LeRobot's `pyproject.toml` at the pinned commit and
 on its `main`.
 
-Installing LeRobot with `--no-deps` might run, but untested, so a wrong
-result could look like a policy that is just bad. The project therefore
+The project therefore
 keeps two environments and never imports one from the other: Isaac Lab's
 runs the tasks, scripted policies and recording, and this uv project runs
 LeRobot's dataset conversion and training. They pass files (recorded
@@ -134,6 +133,15 @@ Save 20 to 30 views of the board; `q` calibrates and writes `intrinsics.json`
 next to them. The procedure is in [scripts/real](scripts/real/README.md).
 Calibrating is only needed for another camera or lens: the simulation reads
 the committed values.
+
+| A calibration view                                                                                                                                                              | Placing `front_cam`                                                                                                                                                                                                        | Checking `gripper_cam`                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="The chessboard as the gripper webcam sees it, one of the views saved for calibration" width="320"> | <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py: the detected corners in red over the simulated ones in green, with the move that lines them up" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py: the real frame, remapped through the simulated lens, blended over the simulated frame" width="320"> |
+
+`calibrate_camera.py` shows each view with its detected corners; `locate_front_cam.py`
+prints how far to move and tilt the real `front_cam` so the corners match the
+simulated ones; `compare_camera.py` blends the real frame, remapped through the
+simulated lens, over the simulated frame.
 
 Files:
 

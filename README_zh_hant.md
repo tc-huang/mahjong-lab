@@ -43,7 +43,7 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 
 
 2026-10-31 檢查：版本是 `v3.0.0` CPU 映像檔實際 import 到的，要求上限在釘住的 commit 和 LeRobot 的 `main` 上的 `pyproject.toml` 相同。
 
-用 `--no-deps` 硬裝 LeRobot 也許跑得動，但這種組合沒有經過測試，出錯時看起來可能只像 policy 不好。所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
+所以專案維持兩個環境，彼此不互相 import：Isaac Lab 的環境跑 task、scripted policy 與錄製，這個 uv 專案負責轉換 LeRobot 資料集與訓練。兩邊透過檔案交換資料（錄下的回合存成 HDF5）；評估時，task 在 Isaac Lab 的環境裡當成 server，這個專案的 `lerobot-eval` 透過 `src/mahjong_lab/remote/` 驅動它，tensor 以 safetensors 格式經 WebSocket 傳輸。
 
 ## 任務
 
@@ -99,6 +99,12 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 ```
 
 拍 20 到 30 張棋盤格，按 `q` 校正並在旁邊寫出 `intrinsics.json`。完整步驟見 [scripts/real](scripts/real/README_zh_hant.md)。只有換相機或鏡頭才需要重新校正：模擬直接讀已提交的數值。
+
+| 校正用的畫面                                                                                                                                | 擺放 `front_cam`                                                                                                                                                                       | 檢查 `gripper_cam`                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| <img src="experiments/mahjong/results/camera_calib/gripper_cam/030.png" alt="夾爪 webcam 看到的棋盤格，是校正時存下的畫面之一" width="320"> | <img src="experiments/mahjong/results/locate_front_cam/20261010-160617_located.png" alt="locate_front_cam.py：偵測到的紅色角點疊在綠色的模擬角點上，並顯示對齊要做的移動" width="320"> | <img src="experiments/mahjong/results/compare_camera/20261010-161515_gripper_cam_blend.png" alt="compare_camera.py：真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上" width="320"> |
+
+`calibrate_camera.py` 會在每張畫面上畫出偵測到的角點；`locate_front_cam.py` 會印出真實 `front_cam` 要移動、傾斜多少才能讓角點對上模擬角點；`compare_camera.py` 把真實畫面經模擬鏡頭重新映射後，疊在模擬畫面上。
 
 相關檔案：
 
