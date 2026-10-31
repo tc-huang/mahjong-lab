@@ -297,23 +297,14 @@ Isaac Lab and LeRobot are in two environments for now. To share one later,
 keep the pinned LeRobot main commit and lift its upper bounds with uv's
 `override-dependencies`:
 
-| Package     | Pinned LeRobot declares | Version when shared                                    |
-| ----------- | ----------------------- | ------------------------------------------------------ |
-| torch       | `<2.12.0`               | 2.12.0 on the `develop` image; 2.11.0 on `v3.0.0` fits |
-| torchvision | `<0.27.0`               | 0.27.0                                                 |
-| torchcodec  | `<0.12.0`               | 0.12.x                                                 |
-| numpy       | `<2.3.0`                | 2.5.1, what both Isaac Lab images import (2026-10-31)  |
+| Package | Pinned LeRobot declares | Version when shared |
+| ------- | ----------------------- | ------------------- |
+| numpy   | `<2.3.0`                | 2.5.1               |
 
-On 2026-10-06 `uv pip compile` (Linux x86_64, Python 3.12) confirmed an
-earlier version of this set resolves (numpy 2.3.1, torch 2.12.0); it was
-never installed and run, and the numpy and torch versions in the table are
-newer than that check, so it has to be repeated. The torchvision and
-torchcodec rows are from that check and were not re-measured. On
-2026-10-31 the numpy and torch bounds were the same in LeRobot's
-`pyproject.toml` at the pinned commit and on its `main`. LeRobot's numpy
-bound comes from `opencv-python-headless` 4.12, and 4.13 has none (the
-pinned commit now allows `<4.14.0`, so the cap is LeRobot's own `numpy`
-line); the torch bound is being lifted in
-[PR #4837](https://github.com/huggingface/lerobot/pull/4837).
-A Mac environment that trains on MPS has to stay separate regardless, as
-Isaac Sim has no macOS version.
+Only numpy conflicts with the `v3.0.0` image (2026-10-31); its torch 2.11.0
+is within the bound. The set has not been installed and run: the earlier
+`uv pip compile` of 2026-10-06 (Linux x86_64, Python 3.12) used other
+versions, and torchvision and torchcodec were not checked against the
+image. LeRobot's numpy bound is its own line in `pyproject.toml`, the same
+at the pinned commit and on `main`. A Mac environment that trains on MPS has
+to stay separate regardless, as Isaac Sim has no macOS version.

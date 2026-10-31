@@ -264,11 +264,8 @@ v0 把任務參數寫在場景 USD 的 `customLayerData`，再經 `layout.json` 
 
 Isaac Lab 和 LeRobot 目前分成兩個環境。之後要共用時，保留目前釘住的 LeRobot main commit，用 uv 的 `override-dependencies` 放寬它的上限：
 
-| 套件        | 目前釘住的 LeRobot 宣告 | 共用時的版本                                               |
-| ----------- | ----------------------- | ---------------------------------------------------------- |
-| torch       | `<2.12.0`               | `develop` 映像檔 2.12.0；`v3.0.0` 的 2.11.0 本來就相容     |
-| torchvision | `<0.27.0`               | 0.27.0                                                     |
-| torchcodec  | `<0.12.0`               | 0.12.x                                                     |
-| numpy       | `<2.3.0`                | 2.5.1，兩個 Isaac Lab 映像檔實際 import 到的（2026-10-31） |
+| 套件  | 目前釘住的 LeRobot 宣告 | 共用時的版本 |
+| ----- | ----------------------- | ------------ |
+| numpy | `<2.3.0`                | 2.5.1        |
 
-2026-10-06 用 `uv pip compile`（Linux x86_64、Python 3.12）確認過較早的一組版本解得出來（numpy 2.3.1、torch 2.12.0），但沒有實際安裝執行；表中 numpy 和 torch 的版本比那次檢查新，所以要重做。torchvision 和 torchcodec 兩列來自那次檢查，沒有重新量測。2026-10-31 檢查時，釘住的 commit 和 LeRobot `main` 的 `pyproject.toml` 裡 numpy 和 torch 的上限相同。LeRobot 的 numpy 上限原本來自 `opencv-python-headless` 4.12，4.13 已經沒有限制（釘住的 commit 現在允許 `<4.14.0`，所以上限是 LeRobot 自己的 `numpy` 那一行）；torch 的上限有 [PR #4837](https://github.com/huggingface/lerobot/pull/4837) 在放寬。Mac 上用 MPS 訓練的環境無論如何要分開，因為 Isaac Sim 沒有 macOS 版。
+只有 numpy 和 `v3.0.0` 映像檔衝突（2026-10-31），它的 torch 2.11.0 在上限之內。這組版本沒有實際安裝執行過：2026-10-06 的 `uv pip compile`（Linux x86_64、Python 3.12）用的是其他版本，torchvision 和 torchcodec 也沒有對照映像檔檢查。LeRobot 的 numpy 上限是它 `pyproject.toml` 自己的一行，釘住的 commit 和 `main` 上相同。Mac 上用 MPS 訓練的環境無論如何要分開，因為 Isaac Sim 沒有 macOS 版。
