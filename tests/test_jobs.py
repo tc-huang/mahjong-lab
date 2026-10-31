@@ -328,11 +328,10 @@ def test_the_lab_jobs_share_the_hosts_setup(job):
         (JOBS.parent / "skypilot/isaaclab/lab.yaml").read_text()
     )
     assert this["resources"] == first["resources"]
-    assert this["resources"]["image_id"] == lab["resources"]["image_id"]
+    assert "image_id" not in this["resources"]
     for env in ("MIN_DRIVER", "ISAACLAB_REF"):
         assert this["envs"][env] == lab["envs"][env]
-    registry = {k: v for k, v in this["secrets"].items() if k.startswith("SKYPILOT")}
-    assert registry == {k: v for k, v in lab["secrets"].items()}
+    assert not any(k.startswith("SKYPILOT") for k in this.get("secrets", {}))
     assert this["setup"].strip() == "bash cloud/jobs/setup_lab.sh"
     script = this["run"].split()[-1]
     assert (JOBS.parents[1] / script).exists()

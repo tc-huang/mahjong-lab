@@ -11,14 +11,11 @@
 # The arguments after the yaml are its envs, KEY=VALUE, ACCEPT_EULA=Y among
 # them by default. The code is HEAD's, as vast.py packs it, so a working
 # tree with uncommitted changes, untracked files among them, is refused.
-# The task is the yaml made fit for such a host, written to
-# outputs/vast/STATE_community.yaml: on vast.py's public base image in
-# place of the private copy of nvcr.io/nvidia/isaac-lab, so no registry
-# token, and with none of its secrets but HF_TOKEN, which is HF_SECRET's
-# token in .env, by default HF_TOKEN_JOBS, the organization's
-# (cloud/jobs/hub_repos.py);
+# The task runs on vast.py's public base image, with none of the yaml's
+# secrets but HF_TOKEN, which is HF_SECRET's token in .env, by default
+# HF_TOKEN_JOBS, the organization's (cloud/jobs/hub_repos.py);
 # cloud/jobs/setup_lab.sh installs the system libraries Kit loads that the
-# Isaac Sim image carries. With TOKENIZER=1 (eval, dagger and lab.yaml by
+# base image lacks. With TOKENIZER=1 (eval, dagger and lab.yaml by
 # default) the gated PaliGemma tokenizer goes from this machine's Hub cache
 # into the host's, between a --hold launch and its --resume. The host runs
 # the task in the background and writes ~/DONE at the end, so a dropped
@@ -61,7 +58,7 @@ KEEP=${KEEP:-}
 DISK=${DISK:-150}
 RAM=${RAM:-}
 OUT=$R/outputs/vast
-TASK=$OUT/${STATE}_community.yaml
+TASK=$R/$SRC
 LOG=$OUT/$STATE.log
 say() { echo "$(date +%H:%M:%S) $*"; }
 vt() { (cd "$R" && PYTHONUNBUFFERED=1 uv run -q python cloud/vast/vast.py --state "$STATE" "$@"); }
@@ -83,8 +80,9 @@ esac
 FETCH=${FETCH-$default_fetch}
 TOKENIZER=${TOKENIZER:-$default_tokenizer}
 
-# The yaml's secrets but the registry's, each to go without on this host.
-secrets=$(cd "$R" && uv run -q python cloud/vast/vast.py community-task "$R/$SRC" "$TASK") || exit 1
+# The yaml's secrets, each to go without on this host.
+secrets=$(cd "$R" && uv run -q python -c \
+  'import sys, yaml; print(*(yaml.safe_load(open(sys.argv[1])).get("secrets") or {}))' "$TASK") || exit 1
 if [ -z "$ATTACH" ] && [ -n "$(git -C "$R" status --porcelain -- .)" ]; then
   say "uncommitted changes in $R: commit them first"
   exit 1

@@ -54,9 +54,9 @@ usage() {
   exit 64
 }
 
-# Every sky call passes the same license opt-in and registry secret.
+# Every sky call passes the same license opt-in.
 sky_args() {
-  echo --secret-file .env --env "ACCEPT_EULA=${ACCEPT_EULA:-Y}"
+  echo --env "ACCEPT_EULA=${ACCEPT_EULA:-Y}"
 }
 
 # One sky launch, its output also in $1. Returns 0 once up, 2 if the pod did

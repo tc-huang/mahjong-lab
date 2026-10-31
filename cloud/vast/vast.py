@@ -16,10 +16,8 @@ cloud), reliability 0.98 or more, a driver no older than the task's
 MIN_DRIVER env, which its setup checks, or else 580.65, and no more than
 MAX_DPH an hour; --community drops the data center and verification,
 for hosts run by individuals, which see what the instance holds: leave
-secrets out of it with --no-secret. A task whose resources name an
-image_id, as cloud/skypilot/isaaclab/lab.yaml does, runs on that image, pulled
-with its SKYPILOT_DOCKER_* registry secrets, which stay off the instance's
-files; --image names a public one in its place, pulled with no login. --run
+secrets out of it with --no-secret. A task runs on IMAGE, or on the public
+image its resources name as image_id, pulled with no login. --run
 replaces the task's run with a script of one's own, and --hold uploads
 everything but starts nothing, for what has to reach the instance first;
 `launch --resume` starts it. Each instance gets SSH_KEY attached as soon as
@@ -130,12 +128,6 @@ SPEED_URLS = (
     "https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl",
 )
 """Large files where setup's downloads come from, the Hub and PyTorch's."""
-REGISTRY = (
-    "SKYPILOT_DOCKER_SERVER",
-    "SKYPILOT_DOCKER_USERNAME",
-    "SKYPILOT_DOCKER_PASSWORD",
-)
-"""The secrets SkyPilot pulls a task's image with."""
 UPSTREAM = REPO / "assets/robots/so_follower/upstream"
 """fetch_so_arm.py's destinations, not in git; each it filled holds
 .source.json."""
@@ -327,7 +319,7 @@ def full_sha(commit: str) -> str:
 def at_commit(path: Path | None, commit: str) -> Path | None:
     """path as commit has it, written under OUT, for the task's envs, setup
     and run to be those of the code they run; path itself if commit does not
-    hold it, e.g. a task community.sh wrote from a tracked one."""
+    hold it, e.g. a task outside the repository."""
     if path is None:
         return None
     try:
@@ -565,9 +557,7 @@ def scripts(
     unknown = set(left_out) - set(declared)
     if unknown:
         sys.exit(f"not secrets of {task_path.name}: {sorted(unknown)}")
-    wanted = {
-        k: v for k, v in declared.items() if k not in left_out and k not in REGISTRY
-    }
+    wanted = {k: v for k, v in declared.items() if k not in left_out}
     extra = {**{k: v for k, v in SOURCES.items() if k in wanted}, **(extra or {})}
     found = secrets({k: v for k, v in wanted.items() if k not in extra})
     for name, source in extra.items():
@@ -583,38 +573,16 @@ def scripts(
     }
 
 
-def community_task(src: Path, dst: Path) -> list[str]:
-    """Write to dst the task at src made fit for a community host: on the
-    public base image, without the registry's secrets, which pull the
-    private one. The task's other secrets, which the host is to go without
-    unless one scoped to the run's repository takes their place."""
-    task = yaml.safe_load(src.read_text())
-    task.get("resources", {}).pop("image_id", None)
-    kept = {k: v for k, v in (task.get("secrets") or {}).items() if k not in REGISTRY}
-    if kept:
-        task["secrets"] = kept
-    else:
-        task.pop("secrets", None)
-    with dst.open("w") as f:
-        f.write(f"# Written by cloud/vast/community.sh from {src}; do not edit.\n")
-        yaml.safe_dump(task, f, sort_keys=False)
-    return list(kept)
-
-
-def image(task_path: Path) -> tuple[str, str | None]:
-    """The image the task runs on, and the docker login options vast.ai
-    pulls it with, if its registry needs them."""
+def image(task_path: Path) -> str:
+    """The image the task runs on: the public one its resources name, else
+    IMAGE."""
     task = yaml.safe_load(task_path.read_text())
     name = (task.get("resources") or {}).get("image_id") or ""
     if not name:
-        return IMAGE, None
+        return IMAGE
     if not name.startswith("docker:"):
         sys.exit(f"{task_path.name}: image_id {name} is not docker:")
-    declared = task.get("secrets") or {}
-    if not set(REGISTRY) <= set(declared):
-        return name.removeprefix("docker:"), None
-    server, user, password = secrets({k: declared[k] for k in REGISTRY}).values()
-    return name.removeprefix("docker:"), f"-u {user} -p {password} {server}"
+    return name.removeprefix("docker:")
 
 
 def save(state: dict) -> None:
@@ -843,7 +811,7 @@ def launch(args) -> None:
     commit = full_sha(args.commit)
     args.task = at_commit(args.task, commit)
     args.run = at_commit(args.run, commit)
-    name, login = (args.image, None) if args.image else image(args.task)
+    name = image(args.task)
     overrides = dict(e.split("=", 1) for e in args.env)
     overrides.update(hub_repos.prepare(args.task, overrides, dry=not args.yes))
     files = scripts(
@@ -921,8 +889,6 @@ def launch(args) -> None:
         # Graphics and display libraries as well as CUDA, for RTX rendering.
         "env": {"NVIDIA_DRIVER_CAPABILITIES": "all"},
     }
-    if login:
-        body["image_login"] = login
     # --machine or --offer names the one to rent; otherwise, an offer taken
     # already gives way to the next machine's.
     others = [] if args.machine or args.offer else found
@@ -1071,7 +1037,6 @@ def main() -> None:
     )
     p.add_argument("--run", type=Path, help="a script to run in place of the task's")
     p.add_argument("--hold", action="store_true", help="upload, start nothing")
-    p.add_argument("--image", help="a public image in place of the task's")
     p.add_argument("--commit", required=True)
     p.add_argument("--task", type=Path, default=TASK)
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
@@ -1112,9 +1077,6 @@ def main() -> None:
         )
     sub.add_parser("exec").add_argument("command")
     sub.add_parser("attach-key").add_argument("key", type=Path)
-    p = sub.add_parser("community-task", help="a task for a community host")
-    p.add_argument("src", type=Path)
-    p.add_argument("dst", type=Path)
     p = sub.add_parser("copy", help="a directory from this instance to another's")
     p.add_argument("path")
     p.add_argument("--to", required=True, metavar="STATE")
@@ -1149,8 +1111,6 @@ def main() -> None:
             print(f"{state['id']} already gone")
             return
         (destroy if args.cmd == "destroy" else stop)(state)
-    elif args.cmd == "community-task":
-        print(" ".join(community_task(args.src, args.dst)))
     elif args.cmd == "exec":
         r = ssh(load(), args.command, data=sys.stdin.buffer.read(), check=False)
         sys.stdout.buffer.write(r.stdout)

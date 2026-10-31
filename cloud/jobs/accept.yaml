@@ -12,9 +12,6 @@
 # The launcher makes HUB_DATASET <owner>/<the dataset's name>, which follows
 # RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names; cloud/jobs/hub_repos.py).
 resources:
-  # As cloud/skypilot/isaaclab/lab.yaml's: the private copy of
-  # nvcr.io/nvidia/isaac-lab:3.0.0, for what the host needs to expose to it.
-  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
   cpus: 4+
   memory: 24+
   disk_size: 150
@@ -54,10 +51,6 @@ envs:
   HUB_PRIVATE: "0"
 
 secrets:
-  # Registry pull credentials; SkyPilot requires all three in one block.
-  SKYPILOT_DOCKER_SERVER: ghcr.io
-  SKYPILOT_DOCKER_USERNAME: tc-huang
-  SKYPILOT_DOCKER_PASSWORD: null
   # Writes HUB_DATASET's acceptance/.
   HF_TOKEN: null
 

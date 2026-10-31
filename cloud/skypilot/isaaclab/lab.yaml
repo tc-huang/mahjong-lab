@@ -9,12 +9,6 @@
 #   bash cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.smoke --num-tiles 7 \
 #     --physics isaacsim_physx --device cuda:0
 resources:
-  # Private copy of nvcr.io/nvidia/isaac-lab:3.0.0 with the ENTRYPOINT
-  # cleared and USER root (docker/isaac-lab/Dockerfile.3.0.0), used for
-  # what the host needs to expose to it: NVIDIA_DRIVER_CAPABILITIES=all for
-  # RTX, and Kit's system libraries. Its own Isaac Lab and Isaac Sim are not
-  # used; setup installs the pinned ones below.
-  image_id: docker:ghcr.io/tc-huang/isaac-lab:3.0.0
   cpus: 4+
   memory: 24+
   disk_size: 150
@@ -51,15 +45,6 @@ envs:
   ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
   # The arguments lab.sh run passes to python, from the repository root.
   CMD: -m mahjong_lab.scripts.smoke --num-tiles 7 --physics isaacsim_physx --device cuda:0
-
-secrets:
-  # Registry pull credentials; SkyPilot requires all three in one block. The
-  # read:packages token comes from .env via --secret-file. SkyPilot writes
-  # secrets in plain text into the pod's /tmp/sky_setup_* script: do not print
-  # or share that file.
-  SKYPILOT_DOCKER_SERVER: ghcr.io
-  SKYPILOT_DOCKER_USERNAME: tc-huang
-  SKYPILOT_DOCKER_PASSWORD: null
 
 workdir: .
 

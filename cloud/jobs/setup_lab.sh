@@ -9,9 +9,9 @@
 # takes ACCEPT_EULA, MIN_DRIVER, ISAACLAB_REF and PHYSICS from the job's
 # envs.
 #
-# The private copy of nvcr.io/nvidia/isaac-lab carries the libraries; a
-# public base image, as on a community host, does not, and gets them here,
-# with the NVIDIA Vulkan and EGL loader files.
+# The private copy of nvcr.io/nvidia/isaac-lab that lab.yaml runs on carries
+# the libraries; the public base image the jobs run on does not, and gets
+# them here, with the NVIDIA Vulkan and EGL loader files.
 
 set -euo pipefail
 cd "$(dirname "$0")/../.."

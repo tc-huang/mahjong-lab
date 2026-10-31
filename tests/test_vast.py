@@ -115,16 +115,17 @@ def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
         vast.scripts(task, {}, left_out=("WANDB_API_KEY",))
 
 
-def test_lab_task_image_and_registry(vast, monkeypatch):
-    monkeypatch.setenv("SKYPILOT_DOCKER_PASSWORD", "ghp_x")
-    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
-    name, login = vast.image(lab)
-    assert name == "ghcr.io/tc-huang/isaac-lab:3.0.0"
-    assert login == "-u tc-huang -p ghp_x ghcr.io"
-    files = vast.scripts(lab, {"ACCEPT_EULA": "Y"})
-    assert "SKYPILOT_DOCKER" not in files["secrets.sh"] + files["env.sh"]
+def test_every_task_runs_on_the_public_image_with_no_login(vast):
+    for task in (
+        ROOT / "cloud/skypilot/isaaclab/lab.yaml",
+        *(ROOT / "cloud/jobs").glob("*.yaml"),
+    ):
+        assert vast.image(task) == vast.IMAGE, task.name
+        assert "SKYPILOT_DOCKER" not in task.read_text(), task.name
+    files = vast.scripts(
+        ROOT / "cloud/skypilot/isaaclab/lab.yaml", {"ACCEPT_EULA": "Y"}
+    )
     assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
-    assert vast.image(vast.TASK) == (vast.IMAGE, None)
 
 
 def test_extra_secret_and_run_envs(vast, task, monkeypatch, tmp_path):
@@ -500,26 +501,6 @@ def test_self_stop_command_replaces_a_running_one(vast):
     cmd = vast.self_stop_command(2700.0, 1791963900.4)
     assert cmd.startswith("kill $(cat ~/self_stop.pid")
     assert "self_stop.sh 2700 1791963900 >" in cmd and cmd.endswith("&")
-
-
-def test_a_community_task_drops_the_private_image_and_its_registry(vast, tmp_path):
-    dst = tmp_path / "eval_community.yaml"
-    left = vast.community_task(ROOT / "cloud/jobs/eval.yaml", dst)
-    task = yaml.safe_load(dst.read_text())
-    assert "image_id" not in task["resources"]
-    assert set(task["secrets"]) == {"HF_TOKEN"} and left == ["HF_TOKEN"]
-    # The host runs it with none of the secrets left.
-    files = vast.scripts(dst, {"ACCEPT_EULA": "Y", "REPO": "u/m"}, left_out=tuple(left))
-    assert files["secrets.sh"] == ""
-    assert "cloud/jobs/eval.py" in files["run.sh"]
-
-
-def test_a_community_lab_task_keeps_no_secrets(vast, tmp_path):
-    dst = tmp_path / "lab_community.yaml"
-    left = vast.community_task(ROOT / "cloud/skypilot/isaaclab/lab.yaml", dst)
-    task = yaml.safe_load(dst.read_text())
-    assert left == [] and "secrets" not in task
-    assert task["envs"]["CMD"].startswith("-m mahjong_lab.scripts.smoke")
 
 
 def test_the_task_is_read_as_the_commit_has_it(vast, tmp_path, monkeypatch):
