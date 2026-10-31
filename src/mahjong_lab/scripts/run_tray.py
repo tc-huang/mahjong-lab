@@ -15,8 +15,10 @@ buffer would have overflowed.
 
 Under MuJoCo-Warp a tile the jaws touch while it rests in the pocket sinks
 through it (scripts/mahjong/scene/tray.py), so there the place fails
-whatever the policy does; --pick-only then judges the lifts alone: every
-tile picked up, risen and held within held_m of the grasp point.
+whatever the policy does; so on newton_mjwarp the lifts alone are judged,
+as --pick-only does: every tile picked up, risen and held within held_m of
+the grasp point. --no-pick-only judges the place there too, to see it fail,
+and --pick-only judges the lifts alone on another engine.
 
 --perturb pushes the arm off its hovers and back, as record.py --perturb
 does, to check that the pushed demonstrations still succeed; --detour
@@ -281,7 +283,11 @@ def main() -> None:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument(
-        "--pick-only", action="store_true", help="judge the lifts alone"
+        "--pick-only",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="judge the lifts alone; by default so on newton_mjwarp, where the"
+        " place cannot succeed, and not on another engine",
     )
     parser.add_argument(
         "--perturb", action="store_true", help="push the arm off its hovers and back"
@@ -322,6 +328,8 @@ def main() -> None:
         help="hold the arm still this many steps before the first move",
     )
     args = parser.parse_args()
+    if args.pick_only is None:
+        args.pick_only = args.physics == "newton_mjwarp"
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
     if args.perturb and args.vary:
@@ -393,6 +401,8 @@ def report(r: Result, args, spec, num_tiles: int, faces: str | None) -> bool:
     for failure in r.failures:
         print(f"failed: {failure}")
     print(f"wall s: {r.wall:.0f}")
+    if args.pick_only:
+        print("judged: the lifts alone, not the place (--pick-only)")
     total = args.envs * args.episodes
     # The tile slides in the jaws under MuJoCo-Warp, more with --vary's grasps,
     # so --pick-only holds it to held_m, not the tighter in_hand_m.
