@@ -67,7 +67,14 @@ Lab's environment while `lerobot-eval` drives it from this project through
 The SO-101 handles mahjong tiles in the light box as an instruction says.
 There are five tasks, each with a version of one tile, the Red Dragon
 (`1RedFaces`), and one of seven tiles, the twos faces (`7TwosFaces`), where
-the instruction names which one:
+the instruction names which one.
+
+The seven tiles are the Two of each numbered suit, East Wind and the three
+dragons; the one tile is the Red Dragon:
+
+| Two Characters                                                                               | Two Dots                                                                         | Two Bamboo                                                                           | East Wind                                                                            | Red Dragon                                                                             | Green Dragon                                                                               | White Dragon                                                                               |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| <img src="assets/objects/mahjong/textures/characters_2.png" alt="Two Characters" width="56"> | <img src="assets/objects/mahjong/textures/dots_2.png" alt="Two Dots" width="56"> | <img src="assets/objects/mahjong/textures/bamboo_2.png" alt="Two Bamboo" width="56"> | <img src="assets/objects/mahjong/textures/wind_east.png" alt="East Wind" width="56"> | <img src="assets/objects/mahjong/textures/dragon_red.png" alt="Red Dragon" width="56"> | <img src="assets/objects/mahjong/textures/dragon_green.png" alt="Green Dragon" width="56"> | <img src="assets/objects/mahjong/textures/dragon_white.png" alt="White Dragon" width="56"> |
 
 | Task      | What the arm does                                              | Instruction                                         |
 | --------- | -------------------------------------------------------------- | --------------------------------------------------- |
