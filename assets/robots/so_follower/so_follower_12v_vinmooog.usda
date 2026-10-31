@@ -388,6 +388,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -400,6 +403,22 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
+            }
+        }
+
+        over "sts3215_03a_v1_material" (
+            instanceable = false
+        )
+        {
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.010022826, 0.010022826, 0.010022826)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -412,6 +431,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -424,6 +446,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -436,6 +461,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -448,6 +476,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -460,6 +491,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -472,6 +506,22 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
+            }
+        }
+
+        over "sts3215_03a_no_horn_v1_material" (
+            instanceable = false
+        )
+        {
+            over "PreviewSurface"
+            {
+                color3f inputs:diffuseColor = (0.010022826, 0.010022826, 0.010022826)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -484,6 +534,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -496,6 +549,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
 
@@ -508,6 +564,9 @@ def Xform "so101" (
             over "PreviewSurface"
             {
                 color3f inputs:diffuseColor = (0.7758222, 0.50888133, 0.13843161)
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.5
             }
         }
     }

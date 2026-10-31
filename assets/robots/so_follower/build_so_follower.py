@@ -711,26 +711,29 @@ def write_joint_limits(stage, arm):
 
 def write_gold(stage, arm):
     """Color every so101.usda material but the black STS3215 servos' gold,
-    on the material and on its PreviewSurface shader too: the shader takes
-    the material's input by a connection inside an instanced reference,
-    which Kit's RTX follows and OVRTX does not, leaving the arm the
-    shader's default gray (2026-10-31). The material is made not
-    instanceable so its shader can be written."""
+    and write each material's inputs, the servos' black among them, on its
+    PreviewSurface shader too: the shader takes them by a connection inside
+    an instanced reference, which Kit's RTX follows and OVRTX does not,
+    leaving the arm and the servos the shader's default color (2026-10-31).
+    The material is made not instanceable so its shader can be written."""
     gold = Gf.Vec3f(
         *(srgb_to_linear(int(GOLD_SRGB_HEX[i : i + 2], 16) / 255) for i in (1, 3, 5))
     )
     for material in arm.GetPrimAtPath("/so101/Materials").GetChildren():
-        if material.GetName().startswith("sts3215"):
-            continue
+        values = {i.GetBaseName(): i for i in UsdShade.Material(material).GetInputs()}
         over = stage.OverridePrim(material.GetPath())
         over.SetInstanceable(False)
-        for prim in (
-            over,
-            stage.OverridePrim(material.GetPath().AppendChild("PreviewSurface")),
-        ):
-            prim.CreateAttribute(
-                "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
-            ).Set(gold)
+        shader = stage.OverridePrim(material.GetPath().AppendChild("PreviewSurface"))
+        for name, given in values.items():
+            value = given.Get()
+            if name == "diffuseColor" and not material.GetName().startswith("sts3215"):
+                value = gold
+                over.CreateAttribute(
+                    "inputs:diffuseColor", Sdf.ValueTypeNames.Color3f, custom=False
+                ).Set(gold)
+            shader.CreateAttribute(
+                f"inputs:{name}", given.GetTypeName(), custom=False
+            ).Set(value)
 
 
 def write_jaw_friction(stage, arm):
