@@ -123,6 +123,8 @@ scripted 示範，取自[集合](https://huggingface.co/collections/tc-huang-mah
 
 每回合移動的托盤，在它自己的座標系下判定。
 
+在 Newton MuJoCo-Warp 上，夾爪碰到放在凹槽裡的牌時，牌會穿過托盤，所以那裡的放置一定失敗，與 policy 無關。檢查 scripted policy 的 [`run_tray`](../scripts/run_tray.py) 要加 `--pick-only`，只判斷夾取：每張牌都被拿起、升高，並停在夾取點該在的位置。
+
 ## 立牌
 
 把指定的牌從墊子上拿起來，在立牌點以短邊立起並朝向手臂；字樣朝上或朝下都算（`either_end_up`，預設開啟；[`stand/`](stand/)）。

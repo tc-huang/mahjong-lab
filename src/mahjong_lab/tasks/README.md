@@ -142,6 +142,12 @@ tile written into the pocket and left to settle.
 
 A tray moved per episode is judged in its own frame.
 
+On Newton MuJoCo-Warp a tile the jaws touch while it rests in the pocket
+sinks through the tray, so the place fails there whatever the policy does.
+To check the scripted policy there, run [`run_tray`](../scripts/run_tray.py)
+with `--pick-only`, which judges the lifts alone: every tile picked up,
+risen and held where the grasp holds it.
+
 ## Stand
 
 Pick the named tile up off the pad and stand it on its end at the stand
