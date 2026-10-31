@@ -4,6 +4,18 @@
 
 SO-101 麻將專案：Isaac Lab 任務、scripted 示範、從示範錄成的 LeRobot 資料集、用這些資料訓練的 policy，以及實機測試。[最上層的 README](../README_zh_hant.md) 整理了結果；產生這些結果的東西都在這個資料夾裡。
 
+## 流程
+
+驗收 → 錄製 → 訓練 → 評估 → 實機。每一步的產出是下一步的輸入：
+
+| 步驟                          | 做什麼                                             | 產出                                   | 在哪裡跑                              |
+| ----------------------------- | -------------------------------------------------- | -------------------------------------- | ------------------------------------- |
+| [物理驗收](#物理驗收)         | scripted policy 在將錄製的引擎上跑任務，通過才能錄 | `outputs/accept/<key>.json`            | 本機 Newton 檢查流程；vast.ai ovphysx |
+| [資料蒐集](#資料蒐集)         | 錄成 HDF5，轉成 LeRobot 資料集                     | Hub 上的資料集                         | Mac（ovphysx）或 vast.ai              |
+| [模型訓練](#模型訓練)         | 用資料集訓練 ACT、pi0.5 等                         | Hub 模型 repo 的 `step-<n>` checkpoint | 本機 CPU 或 MPS；vast.ai              |
+| [在模擬中評估](#在模擬中評估) | `lerobot-eval` 在模擬裡跑 checkpoint               | `episodes.jsonl`，成功回合數           | 本機 Newton；vast.ai                  |
+| [實機 rollout](#實機-rollout) | 在實體手臂上跑 checkpoint                          | 實機結果                               | 接著手臂的電腦                        |
+
 ## 安裝
 
 專案使用兩個 Python 環境，因為目前釘住的 LeRobot 和 Isaac Lab 要求不同版本的 `numpy`（見[為什麼要兩個環境](#為什麼要兩個環境)）：

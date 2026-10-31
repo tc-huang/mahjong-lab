@@ -7,6 +7,19 @@ LeRobot datasets recorded from them, the policies trained on those, and the
 tests on the real arm. The [top-level README](../README.md) sums up the
 results; everything they came from is in this directory.
 
+## Workflow
+
+Acceptance → recording → training → evaluation → real robot. Each step's
+output is the next one's input:
+
+| Step                                                  | What                                                                       | Output                                         | Where                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| [Physics acceptance](#physics-acceptance)             | the scripted policy runs the task on the engine to record on; it must pass | `outputs/accept/<key>.json`                    | locally on Newton as a check; vast.ai ovphysx |
+| [Data collection](#data-collection)                   | record HDF5, convert it to a LeRobot dataset                               | the dataset on the Hub                         | a Mac (ovphysx) or vast.ai                    |
+| [Training](#training)                                 | train ACT, pi0.5 and others on the dataset                                 | the `step-<n>` checkpoints of a Hub model repo | locally on CPU or MPS; vast.ai                |
+| [Evaluation in simulation](#evaluation-in-simulation) | `lerobot-eval` runs a checkpoint in simulation                             | `episodes.jsonl`, the successful episodes      | locally on Newton; vast.ai                    |
+| [Real-robot rollout](#real-robot-rollout)             | run a checkpoint on the real arm                                           | the real-arm results                           | the computer the arm is plugged into          |
+
 ## Installation
 
 The project uses two Python environments, because the pinned LeRobot and
