@@ -178,19 +178,87 @@ detect.
 
 </details>
 
+## Running jobs on vast.ai
+
+Acceptance, recording, training and evaluation each have a vast.ai job, all started with the same `vast.py`; a job's own environment variables are in the vast.ai part of its section.
+
+### Setup
+
+Two tokens are needed; `vast.py` reads them from the shell, then from the repository root's `.env` (the SSH key and the rest are in [cloud/vast](cloud/vast/README.md#setup)):
+
+- The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
+- `HF_TOKEN`: reads and writes the Hub's datasets, acceptance records and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
+
+### The host's environment
+
+The host is prepared after it is rented; there is no image built ahead:
+
+1. The container runs `vast.py`'s public base image `vastai/base-image:cuda-12.8.1-auto`, with `NVIDIA_DRIVER_CAPABILITIES=all` so the host exposes the graphics libraries RTX rendering uses.
+2. The code of `--commit` is uploaded, so commit before launching.
+3. `cloud/jobs/setup_lab.sh` adds the system libraries Kit loads, checks that the NVIDIA driver is no older than `MIN_DRIVER` (580.95.05), installs uv and the arm's meshes, and puts Isaac Lab at the commit `ISAACLAB_REF`. `PHYSICS=ovphysx` runs no Kit, so Isaac Sim is not installed.
+
+`vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, so no secret goes there and the job is started with `cloud/vast/community.sh` (see [Evaluation in simulation](#evaluation-in-simulation)).
+
+### Launching
+
+```sh
+uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
+  --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
+```
+
+| Part              | Meaning                                                                                                   | Can be                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--state <name>`  | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                        |
+| `launch`          | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                 |
+| `--commit <sha>`  | the code the host runs                                                                                    | any committed version                                                                                             |
+| `--task`          | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/` |
+| `--env KEY=VALUE` | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                             |
+| `--yes`           | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                     |
+
+After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left running does not keep billing; the other flags (`--gpus`, `--max-dph` and more) are in `vast.py launch --help`.
+
 ## Physics acceptance
 
-A task's scripted policy is accepted before it records anything, on the
-engine that will record it: it runs the task in several environments and
-passes if all but 3 episodes succeed (`ACCEPT_MIN`) and none pushes a tile.
+A task's scripted policy is accepted before it records anything, on the engine that will record it: it runs the task in several environments and passes only if both hold:
+
+- at least all but 3 episodes succeed (`ACCEPT_MIN`'s default);
+- none pushes a tile.
+
+The reach task's tool prints no tally; it passes if it exits with 0.
+
+|        | Locally                                        | On vast.ai                                                       |
+| ------ | ---------------------------------------------- | ---------------------------------------------------------------- |
+| Engine | Newton MuJoCo-Warp, on CPU                     | `ovphysx` (or `isaacsim_physx`), the engine that records         |
+| Use    | checks the code and the plumbing, not the data | the real acceptance; the record job records only after it passed |
+| Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                          |
+| Result | printed; exits with 1 if an episode failed     | `outputs/accept/<key>.json`, also uploaded to the Hub            |
+
+### Policy options
+
+What is accepted is a set of policy options. Locally they go to a `run_*` tool; on vast.ai they go in `RECORD_ARGS`, written as the record job's are (`--task` names the task), so acceptance and recording use the same set. The options each task has:
+
+| Task            | Local tool                         | `--perturb` | `--detour` | `--vary` | Start still                 |
+| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
+| Reach           | `run_reach`                        | yes         | no         | no       | no                          |
+| Tray            | `run_tray`                         | yes         | yes        | yes      | yes (`--start-still-steps`) |
+| Stand           | `run_stand`                        | no          | yes        | yes      | yes (`--start-still-steps`) |
+| Rack, StandRack | `run_rack --task rack\|stand_rack` | no          | yes        | yes      | yes (`--start-still`)       |
+
+A flag a script lacks fails if passed. Every task has `--faces` and `--start-offset-deg`:
+
+| Option               | Meaning                                                  | Can be                                 |
+| -------------------- | -------------------------------------------------------- | -------------------------------------- |
+| `--faces`            | the face set                                             | `twos` (seven tiles), `red` (one tile) |
+| `--start-offset-deg` | how far the arm's start pose is offset, in degrees       | 0 by default                           |
+| `--perturb`          | push the arm off its hovers and back                     | leave out for no pushes                |
+| `--detour`           | at times approach the hovers off them, then back through | leave out to approach directly         |
+| `--vary`             | draw each pick's grasp, hover and speed                  | leave out for the fixed values         |
+
+`run_reach` also takes its tiles with `--num-tiles`: 7 for `twos`, 1 for `red`.
 
 ### Locally
 
-The CPU image of [`docker/Dockerfile`](docker/Dockerfile)
-(built in [Installation](#installation)) runs the policy on CPU, on Newton MuJoCo-Warp. Newton's
-contact differs from the engine that records, so this checks the code and the
-plumbing, not the data; the tray task judges only the lifts on Newton, why is in
-[Tasks](src/mahjong_lab/tasks/README.md#tray).
+The CPU image of [`docker/Dockerfile`](docker/Dockerfile) (built in [Installation](#installation)) runs the policy on CPU, on Newton MuJoCo-Warp. Newton's contact differs from the engine that records; the tray task judges only the lifts on Newton, why is in [Tasks](src/mahjong_lab/tasks/README.md#tray).
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -198,38 +266,15 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
-What each part of the command is, and what it can be swapped for:
-
-| Part                   | Meaning                                                  | Can be                                                                                                                      |
-| ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `run_tray`             | the task to accept                                       | `run_reach` (give its tiles with `--num-tiles`: 7 for `twos`, 1 for `red`), `run_stand`, `run_rack --task rack\|stand_rack` |
-| `--faces`              | the face set                                             | `twos` (seven tiles), `red` (one tile)                                                                                      |
-| `--envs`, `--episodes` | parallel environments, and episodes run in each          | any positive integer                                                                                                        |
-| `--start-offset-deg`   | how far the arm's start pose is offset, in degrees       | 0 by default                                                                                                                |
-| `--detour`             | at times approach the hovers off them, then back through | leave out to approach directly                                                                                              |
-| `--vary`               | draw each pick's grasp, hover and speed                  | leave out for the fixed values                                                                                              |
-| `--physics`            | the physics engine                                       | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx`                                               |
-
-The options differ by task, and a flag a script lacks fails if passed: Reach has no `--detour` or `--vary`, only Reach and the tray have `--perturb`, and only the rack has `--start-still`.
-
-Each tool prints how the episodes ended and exits with 1 if one did not succeed.
+| Part                   | Meaning                                                                      | Can be                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `run_tray`             | the task to accept                                                           | the other tools of the table above                                            |
+| `--envs`, `--episodes` | parallel environments, and episodes run in each (their product is the total) | any positive integer                                                          |
+| `--physics`            | the physics engine                                                           | `newton_mjwarp` (default; the CPU image uses it), `isaacsim_physx`, `ovphysx` |
 
 ### On vast.ai
 
-The vast.ai jobs need two tokens; `vast.py` reads them from the shell, then
-from the repository root's `.env` (the SSH key and the rest are in
-[cloud/vast](cloud/vast/README.md#setup)):
-
-- The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
-- `HF_TOKEN`: reads and writes the Hub's datasets, acceptance records and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
-
-The accept job runs the same tool on a rented GPU with `PHYSICS=ovphysx`,
-which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
-acceptance it writes is the one the record job looks for by arguments, engine
-and code, and refuses to record without unless `SKIP_ACCEPTANCE=1`:
-
-- Reach: `--faces <red|twos> --perturb --start-offset-deg 5`
-- Tray, Stand, Rack, StandRack: `--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
+The accept job runs the same tool on a rented GPU. How to launch and the tokens are in [Running jobs on vast.ai](#running-jobs-on-vastai).
 
 ```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
@@ -238,31 +283,15 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-The parts of the command. `vast.py`'s are the same for the record, training
-and eval jobs, and are not listed again:
+| Variable                                | Meaning                                                                                                                                         | Can be                                                                                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCEPT_EULA=Y`                         | accept the NVIDIA Isaac Sim license terms                                                                                                       | only `Y`                                                                                                                                                                   |
+| `PHYSICS=ovphysx`                       | the engine to accept on, the same as the recording's                                                                                            | `ovphysx`, `isaacsim_physx`                                                                                                                                                |
+| `RECORD_ARGS`                           | the policy to accept, the policy options above                                                                                                  | Reach: `--faces <red\|twos> --perturb --start-offset-deg 5`; the others: `--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `HUB_DATASET=tc-huang-mahjong`          | the Hub account the acceptance is uploaded to; the launcher makes it `<account>/<dataset name>`, the name following `RECORD_ARGS` and `PHYSICS` | your Hub account or organization                                                                                                                                           |
+| `ENVS`, `EPISODES` (not in the command) | environments, and episodes run in each                                                                                                          | 16 and 8 by default                                                                                                                                                        |
 
-| Part              | Meaning                                                                                                   | Can be                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--state accept`  | this rental's record, in `outputs/vast/accept.json`; one name per job so they do not overwrite each other | any name; `rec` for recording, `train` for training                                                               |
-| `launch`          | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                 |
-| `--commit <sha>`  | the code the host runs, so commit before launching                                                        | any committed version                                                                                             |
-| `--task`          | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/` |
-| `--env KEY=VALUE` | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                             |
-| `--yes`           | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                     |
-
-Other flags (`--max-hours`, `--gpus`, `--max-dph` and more) are in
-`vast.py launch --help`. The accept job's environment variables:
-
-| Variable                       | Meaning                                                                                                                                         | Can be                           |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `ACCEPT_EULA=Y`                | accept the NVIDIA Isaac Sim license terms                                                                                                       | only `Y`                         |
-| `PHYSICS=ovphysx`              | the engine to accept on, the same as the recording's                                                                                            | `ovphysx`, `isaacsim_physx`      |
-| `RECORD_ARGS`                  | the policy to accept, written as the record job's are                                                                                           | the two forms above              |
-| `HUB_DATASET=tc-huang-mahjong` | the Hub account the acceptance is uploaded to; the launcher makes it `<account>/<dataset name>`, the name following `RECORD_ARGS` and `PHYSICS` | your Hub account or organization |
-
-The job writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit,
-the GPU and how the episodes ended. It also uploads the file to the Hub
-dataset's `acceptance/`, where the record job on another host finds it.
+The job writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit, the GPU and how the episodes ended. It also uploads the file to the Hub dataset's `acceptance/`. The record job looks for it by `RECORD_ARGS`, engine and code, and refuses to record without it unless `SKIP_ACCEPTANCE=1`.
 
 <details>
 <summary>Files</summary>
@@ -285,8 +314,8 @@ records. The options, the public datasets and what recording costs are in
 
 The `record` options are given directly locally, and inside `RECORD_ARGS` on
 vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
-and `--start-still` mean what they do in [Physics acceptance](#physics-acceptance),
-whose text says which tasks have which.
+and `--start-still` mean what they do in the [policy options of Physics acceptance](#policy-options),
+whose table says which tasks have which.
 
 | Option          | Meaning                                                                                        | Can be                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -344,7 +373,7 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
 ```
 
 The record job's environment variables; `vast.py`'s parts are in
-[Physics acceptance](#on-vastai):
+[Running jobs on vast.ai](#running-jobs-on-vastai):
 
 | Variable                       | Meaning                                                                                                                                                | Can be                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
@@ -591,12 +620,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 `SERVE_ARGS` are in the table above:
 
-| Part                          | Meaning                                                                                              | Can be                                                        |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                         |
-| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Physics acceptance](#on-vastai) |
-| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`          |
-| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                    |
+| Part                          | Meaning                                                                                              | Can be                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                                           |
+| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Running jobs on vast.ai](#running-jobs-on-vastai) |
+| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`                            |
+| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                                      |
 
 <details>
 <summary>Files</summary>

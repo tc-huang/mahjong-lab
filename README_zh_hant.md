@@ -131,13 +131,87 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 </details>
 
+## 在 vast.ai 上跑 job
+
+驗收、錄製、訓練和評估都有 vast.ai 的 job，用同一個 `vast.py` 啟動；各 job 自己的環境變數放在各節的 vast.ai 小節。
+
+### 設定
+
+需要兩個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
+
+- vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
+- `HF_TOKEN`：讀寫 Hub 上的資料集、驗收紀錄與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
+
+### 主機的環境
+
+主機在租到之後才準備，沒有預先建好的 image：
+
+1. 容器跑 `vast.py` 的公開基本 image `vastai/base-image:cuda-12.8.1-auto`，並設 `NVIDIA_DRIVER_CAPABILITIES=all`，讓主機提供 RTX 渲染要用的圖形函式庫。
+2. 上傳 `--commit` 那一版的程式，所以啟動前要先 commit。
+3. `cloud/jobs/setup_lab.sh` 補上 Kit 需要的系統函式庫，確認 NVIDIA driver 不舊於 `MIN_DRIVER`（580.95.05），裝 uv 和手臂的 mesh，再把 Isaac Lab 裝在 `ISAACLAB_REF` 那個 commit。`PHYSICS=ovphysx` 不跑 Kit，所以不裝 Isaac Sim。
+
+`vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，所以不放任何 secret，用 `cloud/vast/community.sh` 啟動（見[在模擬中評估](#在模擬中評估)）。
+
+### 啟動
+
+```sh
+uv run python cloud/vast/vast.py --state <name> launch --commit <sha> \
+  --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
+```
+
+| 部分              | 意思                                                                                   | 可以換成                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--state <name>`  | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
+| `launch`          | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
+| `--commit <sha>`  | 主機跑的程式版本                                                                       | 任何已 commit 的版本                                                                                             |
+| `--task`          | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
+| `--env KEY=VALUE` | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
+| `--yes`           | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
+
+`--max-hours`（預設 2.5）一到，看門狗會暫停機器，避免忘了關而持續計費；其他旗標（`--gpus`、`--max-dph` 等）見 `vast.py launch --help`。
+
 ## 物理驗收
 
-任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（`ACCEPT_MIN`），而且沒有推動任何一張牌。
+任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡跑任務，同時滿足兩個條件才算通過：
+
+- 成功的回合數至少是全部減 3（`ACCEPT_MIN` 的預設）；
+- 沒有推動任何一張牌。
+
+Reach 的工具不印統計，以結束碼 0 為通過。
+
+|      | 本機                              | 在 vast.ai 上                                    |
+| ---- | --------------------------------- | ------------------------------------------------ |
+| 引擎 | Newton MuJoCo-Warp（CPU 上）      | `ovphysx`（或 `isaacsim_physx`），即將錄製的引擎 |
+| 用途 | 只檢查程式和流程，不代表資料      | 正式驗收，通過了錄製 job 才肯錄                  |
+| 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                        |
+| 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/<key>.json`，並上傳到 Hub        |
+
+### Policy 選項
+
+驗收的是一組 policy 選項。本機直接給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`；`RECORD_ARGS` 和錄製 job 的寫法相同（用 `--task` 指定任務），所以驗收和錄製用的是同一組。各任務有哪些選項：
+
+| 任務            | 本機的工具                         | `--perturb` | `--detour` | `--vary` | 起始靜止                    |
+| --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
+| Reach           | `run_reach`                        | 有          | 無         | 無       | 無                          |
+| 托盤            | `run_tray`                         | 有          | 有         | 有       | 有（`--start-still-steps`） |
+| 立牌            | `run_stand`                        | 無          | 有         | 有       | 有（`--start-still-steps`） |
+| 牌架、StandRack | `run_rack --task rack\|stand_rack` | 無          | 有         | 有       | 有（`--start-still`）       |
+
+腳本沒有的選項加了會報錯。每個任務都有 `--faces` 和 `--start-offset-deg`：
+
+| 選項                 | 意思                         | 可以是                        |
+| -------------------- | ---------------------------- | ----------------------------- |
+| `--faces`            | 牌面集合                     | `twos`（七張）、`red`（一張） |
+| `--start-offset-deg` | 手臂起始姿勢的偏移（度）     | 預設 0                        |
+| `--perturb`          | 把手臂從懸停點推開再回來     | 不加就不推                    |
+| `--detour`           | 有時偏離懸停點接近，再穿過它 | 不加就是直接接近              |
+| `--vary`             | 每次夾取抽樣夾法、懸停和速度 | 不加就是固定值                |
+
+`run_reach` 還要用 `--num-tiles` 給牌數：`twos` 是 7，`red` 是 1。
 
 ### 本機
 
-[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）用 Newton MuJoCo-Warp 在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料；托盤任務在 Newton 上只判斷夾取，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤)。
+[`docker/Dockerfile`](docker/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）用 Newton MuJoCo-Warp 在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同；托盤任務在 Newton 上只判斷夾取，原因見[任務](src/mahjong_lab/tasks/README_zh_hant.md#托盤)。
 
 ```sh
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
@@ -145,33 +219,15 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   --start-offset-deg 5 --detour --vary --physics newton_mjwarp
 ```
 
-指令的各部分，以及可以換成什麼：
-
-| 部分                   | 意思                                 | 可以換成                                                                                                         |
-| ---------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `run_tray`             | 要驗收的任務                         | `run_reach`（用 `--num-tiles` 給牌數：`twos` 是 7，`red` 是 1）、`run_stand`、`run_rack --task rack\|stand_rack` |
-| `--faces`              | 牌面集合                             | `twos`（七張）、`red`（一張）                                                                                    |
-| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合 | 任意正整數                                                                                                       |
-| `--start-offset-deg`   | 手臂起始姿勢的偏移（度）             | 預設 0                                                                                                           |
-| `--detour`             | 有時偏離懸停點接近，再穿過它         | 不加就是直接接近                                                                                                 |
-| `--vary`               | 每次夾取抽樣夾法、懸停和速度         | 不加就是固定值                                                                                                   |
-| `--physics`            | 物理引擎                             | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx`                                           |
-
-選項依任務而異，腳本沒有的選項加了會報錯：`--detour`、`--vary` Reach 沒有，`--perturb` 只有 Reach 和托盤有，`--start-still` 只有牌架有。
-
-每個工具都會印出回合怎麼結束，有回合沒成功就以 1 結束。
+| 部分                   | 意思                                                   | 可以換成                                                               |
+| ---------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `run_tray`             | 要驗收的任務                                           | 上表的其他工具                                                         |
+| `--envs`、`--episodes` | 平行的環境數，以及每個環境跑幾個回合（相乘是總回合數） | 任意正整數                                                             |
+| `--physics`            | 物理引擎                                               | `newton_mjwarp`（預設，CPU image 用這個）、`isaacsim_physx`、`ovphysx` |
 
 ### 在 vast.ai 上
 
-用 vast.ai 的 job 前要備好兩個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
-
-- vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
-- `HF_TOKEN`：讀寫 Hub 上的資料集、驗收紀錄與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
-
-accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
-
-- Reach：`--faces <red|twos> --perturb --start-offset-deg 5`
-- Tray、Stand、Rack、StandRack：`--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
+accept job 在租來的 GPU 上跑同一個工具。啟動方式和 token 見[在 vast.ai 上跑 job](#在-vastai-上跑-job)。
 
 ```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
@@ -180,27 +236,15 @@ uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-指令的各部分。`vast.py` 的部分在錄製、訓練、評估 job 也一樣，之後不再重列：
+| 變數                               | 意思                                                                                                         | 可以是                                                                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCEPT_EULA=Y`                    | 同意 NVIDIA Isaac Sim 的授權條款                                                                             | 只能是 `Y`                                                                                                                                                           |
+| `PHYSICS=ovphysx`                  | 驗收用的引擎，要和之後錄製用的相同                                                                           | `ovphysx`、`isaacsim_physx`                                                                                                                                          |
+| `RECORD_ARGS`                      | 要驗收的 policy，即上面的 policy 選項                                                                        | Reach：`--faces <red\|twos> --perturb --start-offset-deg 5`；其他：`--task <tray\|stand\|rack\|stand_rack> --faces <red\|twos> --detour --vary --start-offset-deg 5` |
+| `HUB_DATASET=tc-huang-mahjong`     | 驗收紀錄上傳到哪個 Hub 帳號；launcher 會補成 `<帳號>/<資料集名>`，資料集名由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織                                                                                                                                                  |
+| `ENVS`、`EPISODES`（沒寫在指令裡） | 環境數，以及每個環境跑幾個回合                                                                               | 預設 16 和 8                                                                                                                                                         |
 
-| 部分              | 意思                                                                                   | 可以換成                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `--state accept`  | 這次租用的紀錄，存在 `outputs/vast/accept.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；錄製用 `rec`、訓練用 `train`                                                                           |
-| `launch`          | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
-| `--commit <sha>`  | 主機跑的程式版本，所以啟動前要先 commit                                                | 任何已 commit 的版本                                                                                             |
-| `--task`          | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
-| `--env KEY=VALUE` | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
-| `--yes`           | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
-
-其他旗標（`--max-hours`、`--gpus`、`--max-dph` 等）見 `vast.py launch --help`。accept job 的環境變數：
-
-| 變數                           | 意思                                                                                                         | 可以是                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `ACCEPT_EULA=Y`                | 同意 NVIDIA Isaac Sim 的授權條款                                                                             | 只能是 `Y`                  |
-| `PHYSICS=ovphysx`              | 驗收用的引擎，要和之後錄製用的相同                                                                           | `ovphysx`、`isaacsim_physx` |
-| `RECORD_ARGS`                  | 要驗收的 policy，寫法和錄製 job 的相同                                                                       | 上面兩種寫法                |
-| `HUB_DATASET=tc-huang-mahjong` | 驗收紀錄上傳到哪個 Hub 帳號；launcher 會補成 `<帳號>/<資料集名>`，資料集名由 `RECORD_ARGS` 和 `PHYSICS` 決定 | 你的 Hub 帳號或組織         |
-
-job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`，讓另一台主機上的錄製 job 找得到。
+job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`。錄製 job 依 `RECORD_ARGS`、引擎和程式找這份紀錄，找不到就拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`。
 
 <details>
 <summary>相關檔案</summary>
@@ -218,7 +262,7 @@ job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 c
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
-`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收](#物理驗收)相同，各任務有哪些見那裡的說明。
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收的 policy 選項](#policy-選項)相同，各任務有哪些見那裡的表。
 
 | 選項            | 意思                                                                     | 可以是                                                                 |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -267,7 +311,7 @@ uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
   --env HUB_DATASET=tc-huang-mahjong --yes
 ```
 
-record job 的環境變數；`vast.py` 的部分見[物理驗收](#在-vastai-上)：
+record job 的環境變數；`vast.py` 的部分見[在 vast.ai 上跑 job](#在-vastai-上跑-job)：
 
 | 變數                           | 意思                                                                                                           | 可以是                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -462,12 +506,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
 
-| 部分                          | 意思                                                                      | 可以換成                                         |
-| ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
-| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                            |
-| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[物理驗收](#在-vastai-上) |
-| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job          |
-| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                           |
+| 部分                          | 意思                                                                      | 可以換成                                                          |
+| ----------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                                             |
+| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[在 vast.ai 上跑 job](#在-vastai-上跑-job) |
+| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job                           |
+| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                                            |
 
 <details>
 <summary>相關檔案</summary>
