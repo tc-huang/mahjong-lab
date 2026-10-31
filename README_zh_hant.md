@@ -107,82 +107,42 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ## 物理驗收
 
-scripted policy 在錄任何資料之前，要先在資料集將錄製的物理引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（可用 `ACCEPT_MIN` 調整），而且沒有推動任何一張牌，才算通過。PhysX 是算數的引擎；Newton MuJoCo-Warp 的接觸和摩擦不同，所以它的結果只檢查程式，不代表資料。
+任務的 scripted policy 在錄任何資料之前，要先在將錄製的引擎上通過驗收：讓它在多個環境裡跑任務，成功回合數至少是全部減 3（`ACCEPT_MIN`），而且沒有推動任何一張牌。
 
-下表是成功回合數除以執行回合數，每個 task ID 用相同選項跑一次 accept job；還沒跑的格子留空：
+### 本機：Newton MuJoCo-Warp
 
-| Task ID                                | PhysX | Newton MuJoCo-Warp |
-| -------------------------------------- | ----- | ------------------ |
-| `Mahjong-Reach1RedFaces-SO101-v1`      |       |                    |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     |       |                    |
-| `Mahjong-Tray1RedFaces-SO101-v1`       |       |                    |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      |       |                    |
-| `Mahjong-Stand1RedFaces-SO101-v1`      |       |                    |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     |       |                    |
-| `Mahjong-Rack1RedFaces-SO101-v1`       |       |                    |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      |       |                    |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  |       |                    |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` |       |                    |
-
-更早的執行（多半是已被取代的 `Reach{N}` 任務）在[驗收結果](src/mahjong_lab/docs/implementation_zh_hant.md#驗收結果)和各任務的文件。
-
-### 本機
-
-[`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile) 的 CPU image 在 Newton MuJoCo-Warp 上跑 scripted policy，檢查的是程式和流程，不代表資料。image 的建法見 [src/mahjong_lab](src/mahjong_lab/README_zh_hant.md#在瀏覽器預覽-task)，然後在 `mahjong/` 下：
+[`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile) 的 CPU image（建法見[安裝](#安裝)）在 CPU 上執行 policy。Newton 的接觸和實際錄製的引擎不同，所以這只檢查程式和流程，不代表資料。
 
 ```sh
-# 托盤任務的 policy；Newton 上牌會穿過托盤，所以用 --pick-only 只判斷夾取
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
   --start-offset-deg 5 --detour --vary --pick-only --physics newton_mjwarp --device cpu
-# 不需要 Isaac Lab 的測試
-uv run pytest
 ```
 
-其他任務用同樣的選項，換成各自的工具：`run_reach.py`、`run_stand.py`，以及 `run_rack.py --task rack` 或 `--task stand_rack`。每個都會印出回合怎麼結束，有回合沒成功就以 1 結束。
+Newton 上牌會穿過托盤，所以 `--pick-only` 只判斷夾取。其他任務用 `run_reach`、`run_stand` 或 `run_rack --task rack|stand_rack`，選項相同。每個工具都會印出回合怎麼結束，有回合沒成功就以 1 結束。
 
-### 在 vast.ai 上
+### 在 vast.ai 上：ovphysx
 
-accept job 在租來的 GPU 上用 PhysX 跑同一個工具。它的 `RECORD_ARGS` 和錄製 job 相同，所以寫出的驗收紀錄就是錄製 job 要找的那一份：
+accept job 在租來的 GPU 上用 `PHYSICS=ovphysx` 跑同一個工具，不需要 Isaac Sim。它的 `RECORD_ARGS` 和錄製 job 相同，寫出的驗收紀錄才是錄製 job 依參數、引擎和程式找的那一份；找不到時錄製 job 會拒絕錄製，除非設定 `SKIP_ACCEPTANCE=1`：
 
-| Task ID                                | `RECORD_ARGS`                                                         |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | `--num-tiles 1 --faces red --perturb --start-offset-deg 5`            |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     | `--num-tiles 7 --faces twos --perturb --start-offset-deg 5`           |
-| `Mahjong-Tray1RedFaces-SO101-v1`       | `--task tray --faces red --detour --vary --start-offset-deg 5`        |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      | `--task tray --faces twos --detour --vary --start-offset-deg 5`       |
-| `Mahjong-Stand1RedFaces-SO101-v1`      | `--task stand --faces red --detour --vary --start-offset-deg 5`       |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     | `--task stand --faces twos --detour --vary --start-offset-deg 5`      |
-| `Mahjong-Rack1RedFaces-SO101-v1`       | `--task rack --faces red --detour --vary --start-offset-deg 5`        |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      | `--task rack --faces twos --detour --vary --start-offset-deg 5`       |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  | `--task stand_rack --faces red --detour --vary --start-offset-deg 5`  |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | `--task stand_rack --faces twos --detour --vary --start-offset-deg 5` |
+- Reach：`--num-tiles <1|7> --faces <red|twos> --perturb --start-offset-deg 5`
+- Tray、Stand、Rack、StandRack：`--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
 
 ```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
-  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
-  --env RECORD_ARGS="<該任務的 RECORD_ARGS>" \
+  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
   --env HUB_DATASET=tc-huang-mahjong --yes
-# 在 community 主機上跑，結果會複製回 outputs/accept
-MACHINE=<id> cloud/vast/community.sh cloud/jobs/accept.yaml \
-  RECORD_ARGS="<該任務的 RECORD_ARGS>" HUB_DATASET=tc-huang-mahjong
 ```
 
-加上 `--env PHYSICS=newton_mjwarp` 就改在 Newton 上驗收。程式碼是 `--commit` 那一版，所以啟動前要先 commit，沒 commit 的東西不會帶上去，`community.sh` 遇到有未 commit 修改的工作目錄會直接拒絕。
-
-accept job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU，以及回合怎麼結束；同一份檔案也會放進 Hub 資料集的 `acceptance/`。錄製 job 會依自己的 `RECORD_ARGS`、引擎和程式去找這份檔案，找不到或驗收失敗時，會在錄製之前以 3 結束，除非設定 `SKIP_ACCEPTANCE=1`。StandRack 的驗收在 PhysX 上花了 76 分鐘。
-
-可以單獨執行的小檢查：
-
-- 在 Isaac Lab 的環境裡用 `--physics isaacsim_physx --device cuda:0` 對指定引擎跑 `pytest`；需要 Isaac Lab 的測試在其他環境會自動跳過。
-- `python -m mahjong_lab.scripts.smoke`：手臂停在休息姿勢，量牌漂移多少，以及引擎用了多少接觸約束、離上限多遠。
+主機跑的是 `--commit` 那一版程式，所以啟動前要先 commit。job 會寫出 `outputs/accept/<key>.json`，記錄 policy、引擎、程式的 commit、GPU 以及回合怎麼結束，並把同一份檔案上傳到 Hub 資料集的 `acceptance/`，讓另一台主機上的錄製 job 找得到。
 
 <details>
 <summary>相關檔案</summary>
 
 | 檔案                                             | 角色                                                                           |
 | ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `cloud/jobs/accept.py`、`accept.yaml`            | 在任何平台上以 job 執行的驗收，和它的紀錄                                      |
+| `cloud/jobs/accept.py`、`accept.yaml`            | 以 vast.ai job 執行的驗收，和它的紀錄                                          |
 | `src/mahjong_lab/scripts/run_*.py`、`smoke.py`   | 各任務的 scripted policy，以及靜止手臂的漂移和約束檢查                         |
 | `src/mahjong_lab/scripts/check_*.py`             | reach、夾取、立牌、牌架和相機架的幾何檢查，寫入 `assets/scenes/mahjong/*.json` |
 | `src/mahjong_lab/docs/implementation_zh_hant.md` | 每次驗收的執行，附引擎、日期和費用                                             |

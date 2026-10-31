@@ -141,109 +141,56 @@ the committed values.
 
 ## Physics acceptance
 
-Before a scripted policy records anything, it is accepted on the physics
-engine the dataset will be recorded on. The policy runs the task in many
-environments and passes if all but 3 of its episodes succeed (`ACCEPT_MIN` sets the
-minimum) and none pushes a tile. PhysX is the engine that counts: Newton
-MuJoCo-Warp differs in contact and friction, so its runs check the code, not
-the data.
+A task's scripted policy is accepted before it records anything, on the
+engine that will record it: it runs the task in several environments and
+passes if all but 3 episodes succeed (`ACCEPT_MIN`) and none pushes a tile.
 
-Successful episodes over episodes run, one run of the accept job per task ID
-with the same options. Cells stay empty until that run is done:
-
-| Task ID                                | PhysX | Newton MuJoCo-Warp |
-| -------------------------------------- | ----- | ------------------ |
-| `Mahjong-Reach1RedFaces-SO101-v1`      |       |                    |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     |       |                    |
-| `Mahjong-Tray1RedFaces-SO101-v1`       |       |                    |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      |       |                    |
-| `Mahjong-Stand1RedFaces-SO101-v1`      |       |                    |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     |       |                    |
-| `Mahjong-Rack1RedFaces-SO101-v1`       |       |                    |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      |       |                    |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  |       |                    |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` |       |                    |
-
-Earlier runs, many on the superseded `Reach{N}` tasks, are in
-[Acceptance results](src/mahjong_lab/docs/implementation.md#acceptance-results)
-and each task's document.
-
-### Locally
+### Locally: Newton MuJoCo-Warp
 
 The CPU image of [`docker/mahjong-newton-cpu`](../docker/mahjong-newton-cpu/Dockerfile)
-runs the scripted policy on Newton MuJoCo-Warp, which checks the code and
-the plumbing, not the data. Build it as in
-[src/mahjong_lab](src/mahjong_lab/README.md#previewing-a-task-in-the-browser),
-then, from `mahjong/`:
+(built in [Installation](#installation)) runs the policy on CPU. Newton's
+contact differs from the engine that records, so this checks the code and the
+plumbing, not the data.
 
 ```sh
-# The tray task's policy; --pick-only judges the lifts alone, as the tile sinks through the tray on Newton
 docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
   python -m mahjong_lab.scripts.run_tray --faces twos --envs 2 --episodes 2 \
   --start-offset-deg 5 --detour --vary --pick-only --physics newton_mjwarp --device cpu
-# The tests that run without Isaac Lab
-uv run pytest
 ```
 
-The other tasks take the same flags with their own tool: `run_reach.py`,
-`run_stand.py`, and `run_rack.py --task rack` or `--task stand_rack`. Each
-prints how the episodes ended and exits with 1 if one did not succeed.
+`--pick-only` judges the lifts alone, as the tile sinks through the tray on
+Newton. The other tasks use `run_reach`, `run_stand` or
+`run_rack --task rack|stand_rack` with the same flags. Each tool prints how
+the episodes ended and exits with 1 if one did not succeed.
 
-### On vast.ai
+### On vast.ai: ovphysx
 
-The accept job runs the same tool on PhysX, on a rented GPU. Its
-`RECORD_ARGS` are the record job's, so the acceptance it writes is the one
-the record job looks for:
+The accept job runs the same tool on a rented GPU with `PHYSICS=ovphysx`,
+which needs no Isaac Sim. Its `RECORD_ARGS` are the record job's, so the
+acceptance it writes is the one the record job looks for by arguments, engine
+and code, and refuses to record without unless `SKIP_ACCEPTANCE=1`:
 
-| Task ID                                | `RECORD_ARGS`                                                         |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | `--num-tiles 1 --faces red --perturb --start-offset-deg 5`            |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     | `--num-tiles 7 --faces twos --perturb --start-offset-deg 5`           |
-| `Mahjong-Tray1RedFaces-SO101-v1`       | `--task tray --faces red --detour --vary --start-offset-deg 5`        |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      | `--task tray --faces twos --detour --vary --start-offset-deg 5`       |
-| `Mahjong-Stand1RedFaces-SO101-v1`      | `--task stand --faces red --detour --vary --start-offset-deg 5`       |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     | `--task stand --faces twos --detour --vary --start-offset-deg 5`      |
-| `Mahjong-Rack1RedFaces-SO101-v1`       | `--task rack --faces red --detour --vary --start-offset-deg 5`        |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      | `--task rack --faces twos --detour --vary --start-offset-deg 5`       |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  | `--task stand_rack --faces red --detour --vary --start-offset-deg 5`  |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | `--task stand_rack --faces twos --detour --vary --start-offset-deg 5` |
+- Reach: `--num-tiles <1|7> --faces <red|twos> --perturb --start-offset-deg 5`
+- Tray, Stand, Rack, StandRack: `--task <tray|stand|rack|stand_rack> --faces <red|twos> --detour --vary --start-offset-deg 5`
 
 ```sh
 uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
-  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
-  --env RECORD_ARGS="<RECORD_ARGS of the task>" \
+  --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
+  --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" \
   --env HUB_DATASET=tc-huang-mahjong --yes
-# On a community host, with its results copied home to outputs/accept
-MACHINE=<id> cloud/vast/community.sh cloud/jobs/accept.yaml \
-  RECORD_ARGS="<RECORD_ARGS of the task>" HUB_DATASET=tc-huang-mahjong
 ```
 
-`--env PHYSICS=newton_mjwarp` accepts on Newton instead. The code is the
-`--commit`'s, so commit before launching; nothing uncommitted goes along,
-and `community.sh` refuses a working tree with uncommitted changes.
-
-The accept job writes `outputs/accept/<key>.json`: the policy, the engine,
-the code's commit, the GPU and how the episodes ended. It also puts the file
-in the Hub dataset's `acceptance/`. The record job looks for that file for
-its own `RECORD_ARGS`, engine and code, and exits with 3 before recording
-if there is none or it failed, unless `SKIP_ACCEPTANCE=1`. A StandRack
-acceptance took 76 minutes on PhysX.
-
-Smaller checks that run by themselves:
-
-- `pytest` runs against an engine with `--physics isaacsim_physx --device cuda:0`
-  in Isaac Lab's environment; the tests that need Isaac Lab skip themselves
-  elsewhere.
-- `python -m mahjong_lab.scripts.smoke` rests the arm at its rest pose and
-  measures how far the tiles drift and how many contact constraints the engine
-  uses against its limit.
+The host runs the code of `--commit`, so commit before launching. The job
+writes `outputs/accept/<key>.json`: the policy, the engine, the code's commit,
+the GPU and how the episodes ended. It also uploads the file to the Hub
+dataset's `acceptance/`, where the record job on another host finds it.
 
 <details>
 <summary>Files</summary>
 
 | File                                           | Role                                                                                                           |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `cloud/jobs/accept.py`, `accept.yaml`          | the acceptance as a job on any platform, and its record                                                        |
+| `cloud/jobs/accept.py`, `accept.yaml`          | the acceptance as a vast.ai job, and its record                                                                |
 | `src/mahjong_lab/scripts/run_*.py`, `smoke.py` | the scripted policy per task, and the resting arm's drift and constraint check                                 |
 | `src/mahjong_lab/scripts/check_*.py`           | geometry checks of the reach, grasp, stand tile, rack and camera stand, writing `assets/scenes/mahjong/*.json` |
 | `src/mahjong_lab/docs/implementation.md`       | every acceptance run, with its engine, date and cost                                                           |
