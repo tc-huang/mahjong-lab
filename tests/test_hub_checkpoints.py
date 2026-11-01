@@ -50,14 +50,22 @@ class FakeApi:
 
     def create_repo(self, repo, private, exist_ok):
         self.private = private
+        self.repos = [*getattr(self, "repos", []), (repo, private)]
 
     def create_branch(self, repo, branch, exist_ok):
         pass
 
-    def upload_folder(self, repo_id, folder_path, revision, commit_message):
+    def upload_folder(
+        self, repo_id, folder_path, commit_message, revision=None,
+        path_in_repo=None, ignore_patterns=None,
+    ):  # fmt: skip
         if self.failures:
             self.failures -= 1
             raise ConnectionError("the Hub went away")
+        if path_in_repo and path_in_repo.startswith("checkpoints/"):
+            self.calls.append((repo_id, path_in_repo))
+            self.ignored = ignore_patterns
+            return
         self.calls.append(("folder", revision))
 
     def upload_file(
@@ -66,14 +74,16 @@ class FakeApi:
         self.calls.append((path_in_repo, revision))
 
 
-def train(tmp_path, api, code=0, card=None, notice=None, push=True):
+def train(tmp_path, api, code=0, card=None, notice=None, push=True, resume=""):
     ckpts = tmp_path / "checkpoints"
     ckpts.mkdir()
     args = argparse.Namespace(
         checkpoints=ckpts, job="job", card=card, push_checkpoints=push, every=0.05,
         command=[sys.executable, "-c", TRAINER, str(ckpts), str(code)],
     )  # fmt: skip
-    hub = hub_checkpoints.Hub("user/model", private=True, notice=notice, api=api)
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=notice, api=api, resume_repo=resume
+    )
     return hub_checkpoints.run(args, hub), ckpts
 
 
@@ -209,3 +219,40 @@ def test_each_checkpoint_carries_a_consistent_trackio_snapshot(tmp_path):
         (str(tmp_path), None, "step-000100"),
         (7, "trackio", "step-000100"),
     ]
+
+
+def test_the_resume_repo_is_private_and_gets_the_newest_checkpoint_whole(tmp_path):
+    api = FakeApi()
+    code, ckpts = train(tmp_path, api, resume="user/resume")
+
+    assert code == 0
+    assert ("user/resume", True) in api.repos
+    whole = [call for call in api.calls if call[0] == "user/resume"]
+    assert whole[-1] == ("user/resume", "checkpoints/000200")
+    assert set(api.ignored) == {hub_checkpoints.PUSHED, hub_checkpoints.RESUMED}
+    assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
+
+
+def test_a_failed_whole_push_is_tried_again_and_never_pushes_an_older_one(tmp_path):
+    api = FakeApi()
+    for step in ("000100", "000200"):
+        (tmp_path / step / "pretrained_model").mkdir(parents=True)
+    os.symlink("000200", tmp_path / "last")
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=None, api=api, resume_repo="user/resume"
+    )
+
+    api.failures = 1
+    assert not hub_checkpoints.push_state(hub, tmp_path, "job")
+    assert hub_checkpoints.push_state(hub, tmp_path, "job")
+    assert hub_checkpoints.push_state(hub, tmp_path, "job")
+
+    assert api.calls == [("user/resume", "checkpoints/000200")]
+    assert (tmp_path / "000100" / hub_checkpoints.RESUMED).exists()
+
+
+def test_without_a_resume_repo_no_checkpoint_goes_whole(tmp_path):
+    api = FakeApi()
+    train(tmp_path, api)
+
+    assert not any(str(path).startswith("checkpoints/") for _, path in api.calls)

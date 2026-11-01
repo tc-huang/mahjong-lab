@@ -122,3 +122,21 @@ def test_a_dagger_collection_writes_its_run():
         ("o/pi05_x_dagger_step-1_chunkexec5", "dataset")
     ]
     assert hub_repos.plan(task("dagger"), envs | {"HUB_OWNER": ""})[1] == []
+
+
+def test_a_resume_repo_opens_private_even_for_a_public_model():
+    api = FakeApi()
+    envs = {"HUB_REPO": "o/pi05_x", "RESUME_REPO": "o/pi05_x_resume"}
+    hub_repos.prepare(task("train_pi05"), envs, api)
+
+    assert api.created == [
+        ("o/pi05_x", "model", False),
+        ("o/pi05_x_resume", "model", True),
+    ]
+
+
+def test_a_training_without_a_resume_repo_opens_none():
+    api = FakeApi()
+    hub_repos.prepare(task("train_pi05"), {"HUB_REPO": "o/pi05_x"}, api)
+
+    assert [repo for repo, _, _ in api.created] == ["o/pi05_x"]

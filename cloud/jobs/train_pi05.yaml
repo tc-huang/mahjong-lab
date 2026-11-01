@@ -58,6 +58,17 @@
 # visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
 # push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
 # a distribution, and the card links the terms.
+#
+# RESUME_REPO, a private model repo, also gets the newest checkpoint whole,
+# optimizer, scheduler and random state included, while the training goes
+# on (cloud/jobs/hub_checkpoints.py); it needs HUB_REPO and the checkpoint
+# pushes on. After a host dies, launch the same arguments with RESUME=1: setup
+# downloads that checkpoint, and lerobot-train carries on from its step, with
+# its config in place of the preset (scripts/train/train_lerobot.sh), so repeat
+# the TRAIN_ARGS of the run it continues. A resumed run is a new run: a new
+# JOB_NAME, and HUB_REPO's step-<step> branches go on from the checkpoint's
+# step. A checkpoint is about 42 GB, so raise --save_freq in TRAIN_ARGS to
+# push fewer; only the newest one is kept resumable.
 envs:
   POLICY: pi05
   DATASET: ""
@@ -79,6 +90,9 @@ envs:
   # "true" for SPLIT_FRONT_CAM=1 or a card under 96 GB: its third image
   # does not fit without it.
   GRADIENT_CHECKPOINTING: "false"
+  RESUME_REPO: ""
+  # 1: resume from the newest checkpoint of RESUME_REPO.
+  RESUME: "0"
   # The code's commit, which vast.py sets; the card and every
   # checkpoint's push name it.
   GIT_COMMIT: ""
@@ -90,6 +104,14 @@ secrets:
 setup: |
   source cloud/jobs/train_common.sh
   train_checks
+  if [ -n "$RESUME_REPO" ] && [ -z "$HUB_REPO" ]; then
+    echo "RESUME_REPO is pushed with HUB_REPO's checkpoints: set HUB_REPO" >&2
+    exit 1
+  fi
+  if [ "$RESUME" = 1 ] && [ -z "$RESUME_REPO" ]; then
+    echo "RESUME=1 resumes from RESUME_REPO: set it" >&2
+    exit 1
+  fi
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
@@ -139,6 +161,23 @@ setup: |
   EOF
   if [ "$SPLIT_FRONT_CAM" = 1 ]; then
     uv run --no-dev python -m models.split_camera "$HOME/pi05_base" || exit 1
+  fi
+  # The newest checkpoint of RESUME_REPO, whole, to ~/resume; its
+  # train_config.json's path goes to ~/resume_config for the run. A download
+  # that fails or stalls past 30 minutes fails the setup, as fetch's does.
+  if [ "$RESUME" = 1 ]; then
+    timeout 1800 uv run --no-dev python - "$RESUME_REPO" "$HOME/resume" <<'EOF' \
+      || { echo "Downloading the checkpoint of $RESUME_REPO failed or took 30 minutes" >&2; exit 1; }
+  import sys
+  from pathlib import Path
+
+  from lerobot.common.train_utils import resolve_resume_checkpoint
+
+  step = resolve_resume_checkpoint(sys.argv[1], Path(sys.argv[2]))
+  config = step / "pretrained_model" / "train_config.json"
+  (Path.home() / "resume_config").write_text(str(config))
+  print("resuming from", config)
+  EOF
   fi
 
 run: |
@@ -212,6 +251,8 @@ run: |
     > "$HOME/NOTICE"
   hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
   hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio")
+  [ -n "$RESUME_REPO" ] && hub+=(--resume-repo "$RESUME_REPO")
+  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
   [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)

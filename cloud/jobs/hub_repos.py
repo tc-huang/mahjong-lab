@@ -29,7 +29,8 @@ over them, and what its run runs:
   <dataset>_failed (record.py). HUB_DATASET may name the owner alone,
   e.g. tc-huang-mahjong, and is then made <owner>/<the dataset's name>,
   which RECORD_ARGS and PHYSICS set (mahjong_lab.dataset_names);
-- a training job, HUB_REPO;
+- a training job, HUB_REPO, and RESUME_REPO, always private: it holds the
+  optimizer state with the weights;
 - the eval job, with RECORD=1 and HUB_OWNER, each evaluation's recorded
   episodes' <HUB_OWNER>/<model>_eval[...] (eval.py); the dagger job, with
   HUB_OWNER, its collection's <HUB_OWNER>/<model>_dagger[...].
@@ -174,6 +175,8 @@ def prepare(
     envs = task_envs(task, overrides)
     updates, repos = plan(task, envs)
     open_repos(repos, envs.get("HUB_PRIVATE") == "1", api, dry)
+    if job_of(task) == "train" and envs.get("RESUME_REPO"):
+        open_repos([(envs["RESUME_REPO"], "model")], True, api, dry)
     return updates
 
 

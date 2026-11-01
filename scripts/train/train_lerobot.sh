@@ -34,6 +34,10 @@
 #                    --policy.path only, so a later one cannot override it.
 #   PI05_PATH        PI0.5 only: checkpoint to fine-tune from, weights and
 #                    processors (default: lerobot/pi05_base)
+#   RESUME_FROM      resume a run: a checkpoint's train_config.json, or a Hub
+#                    repo of checkpoints/<step>/ (lerobot's --config_path).
+#                    The checkpoint's config replaces the preset, so repeat
+#                    the arguments of the run it continues.
 #   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
 #                    accepted the google/paligemma-3b-pt-224 license
 #                    (tokenizer).
@@ -197,6 +201,13 @@ main() {
       ;;
   esac
 
+  if [[ -n "${RESUME_FROM:-}" ]]; then
+    # The checkpoint's train_config.json holds the preset's values, its
+    # weights and processors replace PI05_PATH's, and its optimizer,
+    # scheduler, random and step state carry the run on.
+    preset=(--resume=true --config_path="${RESUME_FROM}")
+  fi
+
   local entry=(lerobot-train)
   local use_bf16=0
   if [[ "${AMP:-}" == bf16 ]]; then
@@ -208,7 +219,7 @@ main() {
 
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
-  if ((mps_training)) || \
+  if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || \
     { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)
