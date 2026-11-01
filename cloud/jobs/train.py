@@ -27,8 +27,10 @@ rewrites the dataset's q01 to q99 as those of all its frames
 (src/data/global_quantiles.py), as openpi computes them, for a dataset LeRobot
 0.6.1 recorded, whose average of each episode's pi0.5's normalization and state
 bins clip, or to compare with a training on one; datasets of the pinned LeRobot
-need not. SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as two overlapping halves
-(src/models/split_camera.py), which the checkpoints carry.
+need not. SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as two overlapping squares
+(src/models/split_camera.py), which the checkpoints carry, or as the older
+stretched halves with SPLIT_STRETCH=1; SPLIT_FIT_GRIPPER=1 also shrinks
+gripper_cam with antialiasing.
 
 run trains with scripts/train/train_lerobot.sh and TRAIN_DEFAULTS and TRAIN_ARGS,
 split on spaces, pushing each checkpoint to HUB_REPO as it is saved
@@ -128,7 +130,10 @@ def setup(env) -> None:
     if pi05:
         edit_preprocessor(BASE / "policy_preprocessor.json")
         if env.get("SPLIT_FRONT_CAM") == "1":
-            _run(sys.executable, "-m", "models.split_camera", BASE)
+            options = ["--stretch"] if env.get("SPLIT_STRETCH") == "1" else []
+            if env.get("SPLIT_FIT_GRIPPER") == "1":
+                options.append("--fit-gripper")
+            _run(sys.executable, "-m", "models.split_camera", BASE, *options)
 
 
 def train_command(env) -> list[str]:

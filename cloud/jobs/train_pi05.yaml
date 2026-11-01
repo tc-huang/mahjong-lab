@@ -30,6 +30,10 @@ envs:
   # recorded or to compare with a training on one; 0: the dataset's own.
   GLOBAL_QUANTILES: "0"
   SPLIT_FRONT_CAM: "0"
+  # 1: the older stretched halves instead of squares at each side.
+  SPLIT_STRETCH: "0"
+  # 1: also shrink gripper_cam with antialiasing, not with pi0.5's own resize.
+  SPLIT_FIT_GRIPPER: "0"
   # bf16: autocast over float32 weights, with fused AdamW; empty: float32. With
   # gradient checkpointing off it peaks near 90 GB and runs 1.93 times as fast
   # (docs/mahjong_pitfalls.md).

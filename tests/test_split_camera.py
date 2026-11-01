@@ -29,6 +29,7 @@ from models.split_camera import (
     PADDED,
     SIZE,
     SPLITS,
+    STRETCHED_SPLITS,
     SplitCameraProcessorStep,
     edit_checkpoint,
 )
@@ -164,4 +165,37 @@ def test_editing_a_checkpoint_adds_the_step_and_the_image_once(tmp_path):
         "to_batch_processor",
     ]
     assert json.loads(second[0])["input_features"][RIGHT]["shape"] == [3, *SIZE]
+    assert steps[1]["config"]["padded"] == []
+
+
+def test_the_squares_keep_the_proportions_and_reach_each_side():
+    for top, left, height, width in SPLITS.values():
+        assert height == width and top + height <= 480 and left + width <= 640
+    lefts = [region[1] for region in SPLITS.values()]
+    assert lefts[0] == 0 and lefts[1] + SPLITS[RIGHT][3] == 640
+
+
+def test_an_edited_checkpoint_stretches_only_when_asked(tmp_path):
+    (tmp_path / "policy_preprocessor.json").write_text(
+        json.dumps({"steps": [{"registry_name": "rename"}]})
+    )
+    (tmp_path / "config.json").write_text(json.dumps({"input_features": {}}))
+
+    def regions():
+        steps = json.loads((tmp_path / "policy_preprocessor.json").read_text())["steps"]
+        return steps[1]["config"]["regions"]
+
+    edit_checkpoint(tmp_path)
+    assert regions() == SPLITS
+    edit_checkpoint(tmp_path, stretch=True)
+    assert regions() == STRETCHED_SPLITS
+
+
+def test_an_edited_checkpoint_fits_the_gripper_only_when_asked(tmp_path):
+    (tmp_path / "policy_preprocessor.json").write_text(
+        json.dumps({"steps": [{"registry_name": "rename"}]})
+    )
+    (tmp_path / "config.json").write_text(json.dumps({"input_features": {}}))
+    edit_checkpoint(tmp_path, fit_gripper=True)
+    steps = json.loads((tmp_path / "policy_preprocessor.json").read_text())["steps"]
     assert steps[1]["config"]["padded"] == PADDED == [GRIPPER]

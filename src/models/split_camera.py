@@ -28,17 +28,22 @@ shrunk with antialiasing, 90 %
 
 The step crops the source image to each region and resizes it to `size`
 with antialiasing, writing it under the region's key: the source's own key
-may be one, so the source is replaced. Each image in `padded` it shrinks
+may be one, so the source is replaced. SPLITS are squares, one at each side of
+the frame, so nothing is distorted or padded; STRETCHED_SPLITS, the halves the
+90 % above was measured on and older checkpoints hold, are stretched. The
+squares have not been compared offline. Each image in `padded` it shrinks
 whole, as pi0.5's resize_with_pad_torch does, to fit `size` without
 distortion and centered on black, but with antialiasing; untested offline,
-as only front_cam was. An image already `size` passes pi0.5's own resize
+as only front_cam was. On gripper_cam frames near a tile it mostly softens edges
+(assets/media/mahjong_gripper_resize_compare.webp and
+mahjong_gripper_resize_zoom.webp), so a new checkpoint leaves it off. An image already `size` passes pi0.5's own resize
 untouched. Other images are left as they are.
 
-    python -m models.split_camera <pretrained_model dir>
+    python -m models.split_camera <pretrained_model dir> [--stretch] [--fit-gripper]
 
 edits a checkpoint in place: its policy preprocessor gains the step
-(SPLITS, front_cam's two halves, and gripper_cam in PADDED) right after its
-first, and its config the new image key, after the source's, so pi0.5
+(SPLITS, or STRETCHED_SPLITS with --stretch, and with --fit-gripper gripper_cam
+in PADDED) right after its first, and its config the new image key, after the source's, so pi0.5
 reads it. Rerunning it changes
 nothing more. lerobot-eval and the training wrapper import this module, so
 LeRobot finds the step by its registry name when it loads a checkpoint.
@@ -47,8 +52,8 @@ scripts/real/rollout_sim_lens.py imports this in its own PEP 723
 environment, so keep its imports to what that header installs.
 """
 
+import argparse
 import json
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -61,9 +66,14 @@ from torchvision.transforms.v2 import functional as F
 NAME = "split_camera_processor"
 FRONT = "observation.images.front_cam"
 SPLITS = {
-    # (top, left, height, width) of the 640 x 480 frame: rows 0 to 470
-    # keep the tray and the arm; the halves overlap by 80 px, so a tile on
-    # the seam is whole in at least one.
+    # (top, left, height, width) of the 640 x 480 frame: squares of its full
+    # height at each side, overlapping by 320 px, so a tile is whole in at least
+    # one.
+    FRONT: [0, 0, 480, 480],
+    f"{FRONT}_right": [0, 160, 480, 480],
+}
+STRETCHED_SPLITS = {
+    # Rows 0 to 470; the halves overlap by 80 px.
     FRONT: [0, 0, 470, 360],
     f"{FRONT}_right": [0, 280, 470, 360],
 }
@@ -138,13 +148,20 @@ def fit(image: torch.Tensor, size: list[int]) -> torch.Tensor:
     )
 
 
-def edit_checkpoint(path: Path) -> list[str]:
+def edit_checkpoint(
+    path: Path, stretch: bool = False, fit_gripper: bool = False
+) -> list[str]:
     """Put the step into the checkpoint at path, as the module's docstring
     says; returns its image keys, in the order pi0.5 reads them."""
     pre = path / "policy_preprocessor.json"
     pipeline = json.loads(pre.read_text())
     steps = [s for s in pipeline["steps"] if s["registry_name"] != NAME]
-    config = {"source": FRONT, "regions": SPLITS, "size": SIZE, "padded": PADDED}
+    config = {
+        "source": FRONT,
+        "regions": STRETCHED_SPLITS if stretch else SPLITS,
+        "size": SIZE,
+        "padded": PADDED if fit_gripper else [],
+    }
     steps.insert(1, {"registry_name": NAME, "config": config})
     pipeline["steps"] = steps
     pre.write_text(json.dumps(pipeline, indent=2))
@@ -166,4 +183,15 @@ def edit_checkpoint(path: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    print(edit_checkpoint(Path(sys.argv[1])))
+    parser = argparse.ArgumentParser(description="Add the step to a checkpoint.")
+    parser.add_argument("path", type=Path)
+    parser.add_argument(
+        "--stretch",
+        action="store_true",
+        help="stretch the older halves, not crop squares",
+    )
+    parser.add_argument(
+        "--fit-gripper", action="store_true", help="shrink gripper_cam here too"
+    )
+    args = parser.parse_args()
+    print(edit_checkpoint(args.path, args.stretch, args.fit_gripper))

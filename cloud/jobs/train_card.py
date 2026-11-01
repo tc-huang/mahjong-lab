@@ -40,11 +40,18 @@ def processor_note(env) -> str:
             " dataset's frames, not by those stored in its `meta/stats.json`."
         )
     if env.get("SPLIT_FRONT_CAM") == "1":
+        fitted = (
+            "stretched halves" if env.get("SPLIT_STRETCH") == "1" else "square crops"
+        )
+        gripper = (
+            ", and shrinks `observation.images.gripper_cam` with antialiasing"
+            if env.get("SPLIT_FIT_GRIPPER") == "1"
+            else ""
+        )
         note += (
-            " Its preprocessor shows `observation.images.front_cam` as its two"
-            " overlapping halves, `front_cam` and `front_cam_right`, each 224 x"
-            " 224, and shrinks `observation.images.gripper_cam` with antialiasing"
-            " (src/models/split_camera.py)."
+            " Its preprocessor shows `observation.images.front_cam` as two"
+            " overlapping views, `front_cam` and `front_cam_right`, each 224 x"
+            f" 224, {fitted}{gripper} (src/models/split_camera.py)."
         )
     return note
 
