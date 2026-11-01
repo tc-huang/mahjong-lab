@@ -71,8 +71,14 @@ envs:
   HUB_PRIVATE: "0"
   GLOBAL_QUANTILES: "0"
   SPLIT_FRONT_CAM: "0"
-  # bf16: autocast over float32 weights (scripts/train/train_lerobot.sh).
-  AMP: ""
+  # bf16: autocast over float32 weights, with fused AdamW
+  # (scripts/train/train_lerobot.sh); empty: float32. With gradient
+  # checkpointing off it peaks near 90 GB and runs 1.93 times as fast
+  # (docs/mahjong_pitfalls.md).
+  AMP: "bf16"
+  # "true" for SPLIT_FRONT_CAM=1 or a card under 96 GB: its third image
+  # does not fit without it.
+  GRADIENT_CHECKPOINTING: "false"
   # The code's commit, which vast.py sets; the card and every
   # checkpoint's push name it.
   GIT_COMMIT: ""
@@ -185,8 +191,9 @@ run: |
   [\`${GIT_COMMIT}\`](https://github.com/tc-huang/mahjong-lab/tree/${GIT_COMMIT})),
   with the \`pi05\` preset of
   \`scripts/train/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
-  with float32 weights and optimizer state${AMP:+ and bf16 autocast}, the vision
-  encoder frozen unless those arguments unfreeze it.
+  with float32 weights and optimizer state${AMP:+ and bf16 autocast}, gradient
+  checkpointing ${GRADIENT_CHECKPOINTING}, the vision encoder frozen unless
+  those arguments unfreeze it.
   ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
@@ -215,4 +222,5 @@ run: |
     --trackio.enable=true \
     --trackio.disable_artifact=true \
     --num_workers=8 \
+    --policy.gradient_checkpointing="$GRADIENT_CHECKPOINTING" \
     $TRAIN_ARGS
