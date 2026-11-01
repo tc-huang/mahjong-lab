@@ -369,6 +369,7 @@ def recording_card(
             "",
             "```sh",
             f"uv run python cloud/vast/vast.py launch --commit {last['commit']} \\",
+            "  --gpus <GPU> --max-hours <hours> \\",
             "  --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \\",
             f"  --env RECORD_ARGS={shlex.quote(record_args)} \\",
             (

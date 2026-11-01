@@ -15,10 +15,10 @@
 ## 用法
 
 ```bash
-uv run python cloud/vast/vast.py offers          # 符合條件的機器
-uv run python cloud/vast/vast.py launch --commit <sha> \
+uv run python cloud/vast/vast.py offers --gpus <GPU> ...   # 符合條件的機器
+uv run python cloud/vast/vast.py launch --gpus <GPU> ... --max-hours <H> --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # 只印出會租的機器，腳本寫到 outputs/vast/preview_*
-uv run python cloud/vast/vast.py launch --commit <sha> --env ... --yes   # 租機器並開始
+uv run python cloud/vast/vast.py launch <同樣的參數> --yes             # 租機器並開始
 uv run python cloud/vast/vast.py finish --repo <Hub 上的 model repo>     # 等跑完、確認權重，刪機器
 uv run python cloud/vast/vast.py status | logs [N] | destroy
 uv run python cloud/vast/vast.py exec '<指令>' < 輸入
@@ -29,8 +29,8 @@ uv run python cloud/vast/vast.py --state rec copy <目錄> --to train <目的目
 
 - `--env` 和 `sky launch --env` 一樣覆蓋 task 的 `envs`，task 沒有的 key 會被拒絕。
 - 程式碼是 `git archive` 指定的 commit，未 commit 的修改不會帶上去。沒給 `--commit` 就是 `HEAD`，工作樹有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動。2026-10-23 以前的 commit 釘了一個 submodule，會依釘住的版本從本機的 checkout 一起打包（先 `git submodule update --init`）：`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。本機用 `fetch_so_arm.py` 抓好的手臂 mesh 不在 git 裡，會跟程式碼一起上傳，lab.yaml 的 setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
-- 機器條件：一張 RTX PRO 6000（96 GB）、資料中心、verified、可靠度 0.98 以上、driver 不舊於 task 的 `MIN_DRIVER` env（lab.yaml 是 580.95），沒有的話 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。主機記憶體 64 GB；record job 則依 `RECORD_ARGS` 的 `--workers` 算，再多留兩成（`ram_floor`）：2026-10-30 stand_rack 3 個 worker 的峰值是 100 GB。`--ram` 可以另外指定。
-- 租到機器的同時，本機會起一個看門狗，`--max-hours`（預設 2.5）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
+- 機器條件：一張 `--gpus` 裡的 GPU。`--gpus` 沒有預設值，以免沒注意就租到 RTX PRO 6000，而且只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上（pi0.5 訓練要 RTX PRO 6000 的 96 GB）。另外要資料中心、verified、可靠度 0.98 以上、driver 不舊於 task 的 `MIN_DRIVER` env（lab.yaml 是 580.95），沒有的話 580.65 以上、每小時 $2.1 以內，選最便宜的；主機的上架期限至少還有 `--max-hours` 再加 1 小時，因為上架期限一到，vast.ai 就會收回機器。image 是 `vastai/base-image:cuda-12.8.1-auto`，硬碟 220 GB。主機記憶體 64 GB；record job 則依 `RECORD_ARGS` 的 `--workers` 算，再多留兩成（`ram_floor`）：2026-10-30 stand_rack 3 個 worker 的峰值是 100 GB。`--ram` 可以另外指定。
+- 租到機器的同時，本機會起一個看門狗，`--max-hours`（必填，沒有預設值）一到，不論狀況如何都**暫停**機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除。2026-10-14 舊的預設（刪除）把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了。
 - `finish` 在訓練成功、Hub 的 `main` 有權重之後才刪機器；訓練失敗時留著機器讓你看，看門狗仍會在時間到時暫停它。修好後 commit，用 `launch --resume --commit <新的 sha>` 在同一台機器重跑，模型和資料已經下載過，setup 只要幾秒。
 - 機器也會自己暫停，不管本機怎麼了：跑完 `--self-stop-minutes` 分鐘後（預設 15，留時間把評估結果傳回本機；`community.sh` 對結果全推到 Hub 的 job 給 3 分鐘：2026-10-30 一台錄完的主機等了 45 分鐘才停，白付約 40 分鐘），或 `--max-hours` 一到（`self_stop.sh`，用 vast.ai 放在每台機器上的金鑰 `CONTAINER_API_KEY`，[文件](https://docs.vast.ai/guides/instances/docker-environment)）。log 在機器上的 `~/self_stop.log`；拿不到金鑰時會記下來，改由看門狗停機。
 - 狀態、看門狗的 log、訓練 log 的結尾存在 `outputs/vast/`。

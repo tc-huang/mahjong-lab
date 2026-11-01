@@ -6,6 +6,7 @@
 # workers' chunks. A crashed recording is rerun and resumes, until CRASH_RETRIES
 # (3) crashes in a row add no episode. Exit codes: record.py's docstring.
 #   uv run python cloud/vast/vast.py --state rec launch --commit <sha> \
+#     --gpus "RTX 4090" --max-hours 3 \
 #     --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
 #       --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \

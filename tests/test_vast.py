@@ -592,3 +592,32 @@ def test_renting_stops_at_other_errors_and_after_its_tries(vast, monkeypatch):
     args = type("Args", (), {"disk": 100, "max_hours": 1.0})()
     with pytest.raises(SystemExit, match="/asks/2/"):
         vast.rent([offer(1, 10), offer(2, 20), offer(3, 30)], {}, 9.0, args)
+
+
+def test_gpus_take_only_the_listed_names(vast):
+    assert vast.gpu_name("RTX 4090") == "RTX 4090"
+    with pytest.raises(
+        vast.argparse.ArgumentTypeError, match="did you mean 'RTX 4090'"
+    ):
+        vast.gpu_name("RTX4090")
+    # No RT cores, which RTX rendering needs.
+    with pytest.raises(vast.argparse.ArgumentTypeError, match="not a GPU"):
+        vast.gpu_name("H100 SXM")
+
+
+@pytest.mark.parametrize(
+    "argv, missing",
+    [
+        (["launch", "--max-hours", "2"], "--gpus"),
+        (["launch", "--gpus", "RTX 4090"], "--max-hours"),
+        (["offers"], "--gpus"),
+    ],
+)
+def test_launch_and_offers_have_no_default_gpu_or_hours(
+    vast, monkeypatch, capsys, argv, missing
+):
+    monkeypatch.setattr(vast.sys, "argv", ["vast.py", *argv])
+    with pytest.raises(SystemExit) as exited:
+        vast.main()
+    assert exited.value.code == 2
+    assert missing in capsys.readouterr().err

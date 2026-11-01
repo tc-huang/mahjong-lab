@@ -6,6 +6,7 @@
 # outputs/eval/NAME; TRACE=first or none trims the traces' frames; RECORD=1
 # records every episode too, for a dataset with each frame's scene.
 #   uv run python cloud/vast/vast.py --state eval launch --commit <sha> \
+#     --gpus "RTX PRO 5000" A40 --max-hours 2 \
 #     --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run> --env SERVE_ARGS="--settle-steps 10"
 resources:

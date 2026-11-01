@@ -4,6 +4,7 @@
 # and no tile pushed. The record goes to outputs/accept/. A StandRack acceptance
 # took 76 minutes on PhysX: give the launcher's --max-hours room for it.
 #   uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
+#     --gpus "RTX 4090" --max-hours 1.5 \
 #     --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5"
 resources:

@@ -224,19 +224,22 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ```sh
 uv run python cloud/vast/vast.py --state <name> launch \
+  --gpus <GPU> ... --max-hours <hours> \
   --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
 ```
 
-| 部分              | 意思                                                                                   | 可以換成                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `--state <name>`  | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
-| `launch`          | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
-| `--commit <sha>`  | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
-| `--task`          | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
-| `--env KEY=VALUE` | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
-| `--yes`           | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
+| 部分                  | 意思                                                                                   | 可以換成                                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--state <name>`      | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
+| `launch`              | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
+| `--gpus <GPU> ...`    | 從這些 GPU 的 offer 裡挑最便宜的；必填，避免沒注意就租到很貴的卡                       | `vast.py` 的 `GPU_NAMES` 裡的名稱（有 RT core、24 GB 以上）；pi0.5 訓練要 `"RTX PRO 6000 S" "RTX PRO 6000 WS"`   |
+| `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)                             |
+| `--commit <sha>`      | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
+| `--task`              | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
+| `--env KEY=VALUE`     | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
+| `--yes`               | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
 
-`--max-hours`（預設 2.5）一到，看門狗會暫停機器，避免忘了關而持續計費；其他旗標（`--gpus`、`--max-dph` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)。
+其他旗標（`--max-dph`、`--disk` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)。
 
 ## 物理驗收
 
@@ -279,7 +282,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 accept job 在租來的 GPU 上跑同一個工具。啟動方式和 token 見[在 vast.ai 上跑 job](#在-vastai-上跑-job)。
 
 ```sh
-uv run python cloud/vast/vast.py --state accept launch \
+uv run python cloud/vast/vast.py --state accept launch --gpus "RTX 4090" --max-hours 1.5 \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" --yes
 ```
@@ -351,7 +354,7 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 record job 錄製的同時檢查資料集並推到 Hub，當機後會接著錄：
 
 ```sh
-uv run python cloud/vast/vast.py --state rec launch \
+uv run python cloud/vast/vast.py --state rec launch --gpus "RTX 4090" --max-hours 3 \
   --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
@@ -414,6 +417,7 @@ DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
 
 ```sh
 uv run python cloud/vast/vast.py --state train launch \
+  --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
   --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
 uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>

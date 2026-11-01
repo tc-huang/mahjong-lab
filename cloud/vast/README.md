@@ -26,10 +26,10 @@ token for one repo, and runs the Isaac Lab jobs of
 ## Usage
 
 ```bash
-uv run python cloud/vast/vast.py offers          # the offers that pass the filters
-uv run python cloud/vast/vast.py launch --commit <sha> \
+uv run python cloud/vast/vast.py offers --gpus <GPU> ...   # the offers that pass the filters
+uv run python cloud/vast/vast.py launch --gpus <GPU> ... --max-hours <H> --commit <sha> \
   --env DATASET=... --env TRAIN_ARGS="..."       # prints the offer; scripts to outputs/vast/preview_*
-uv run python cloud/vast/vast.py launch --commit <sha> --env ... --yes   # rents it and starts
+uv run python cloud/vast/vast.py launch <the same arguments> --yes      # rents it and starts
 uv run python cloud/vast/vast.py finish --repo <Hub model repo>          # waits, checks the push, destroys
 uv run python cloud/vast/vast.py status | logs [N] | destroy
 uv run python cloud/vast/vast.py exec '<command>' < input
@@ -51,7 +51,10 @@ recording and a training instance can run at once.
   The arm's meshes that `fetch_so_arm.py` fetched here, which git does not
   hold, go with it, so lab.yaml's setup finds them up to date and makes no
   GitHub API calls: hosts sharing an IP had used up the anonymous limit.
-- Offers: one RTX PRO 6000 (96 GB), a data center, verified, reliability 0.98
+- Offers: one GPU of `--gpus`, which has no default, so no RTX PRO 6000
+  is rented unasked, and takes only the names in `GPU_NAMES`, as vast.ai
+  spells them: RT cores and 24 GB or more (pi0.5's training needs an
+  RTX PRO 6000's 96 GB), a data center, verified, reliability 0.98
   or more, a driver no older than the task's `MIN_DRIVER` env (lab.yaml's
   580.95) or else 580.65, at most $2.1 an hour, the cheapest first,
   and a host's listing lasting at least `--max-hours` and an hour more:
@@ -61,7 +64,7 @@ recording and a training instance can run at once.
   take with a fifth more (`ram_floor`): stand_rack's 3 workers peaked at
   100 GB on 2026-10-30; `--ram` says otherwise.
 - A watchdog started with the instance stops it after `--max-hours`
-  (2.5 by default) whatever else happens: the GPU is released and only
+  (required, with no default) whatever else happens: the GPU is released and only
   the disk is billed, so a checkpoint or recording not yet pushed is kept.
   `--watchdog destroy` destroys it instead; on 2026-10-14 that default
   destroyed a training instance the credit guard had stopped, with its

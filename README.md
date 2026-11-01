@@ -319,19 +319,22 @@ The host is prepared after it is rented; there is no image built ahead:
 
 ```sh
 uv run python cloud/vast/vast.py --state <name> launch \
+  --gpus <GPU> ... --max-hours <hours> \
   --task cloud/jobs/<job>.yaml --env KEY=VALUE --yes
 ```
 
-| Part              | Meaning                                                                                                   | Can be                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--state <name>`  | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                        |
-| `launch`          | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                 |
-| `--commit <sha>`  | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                        |
-| `--task`          | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/` |
-| `--env KEY=VALUE` | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                             |
-| `--yes`           | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                     |
+| Part                  | Meaning                                                                                                   | Can be                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--state <name>`      | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                            |
+| `launch`              | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                     |
+| `--gpus <GPU> ...`    | the GPUs to rent from, the cheapest offer first; required, so no expensive card is rented by default      | names in `vast.py`'s `GPU_NAMES` (RT cores, 24 GB or more); pi0.5 training needs `"RTX PRO 6000 S" "RTX PRO 6000 WS"` |
+| `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud/vast](cloud/vast/README.md#time-and-cost)                                     |
+| `--commit <sha>`      | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                            |
+| `--task`              | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/`     |
+| `--env KEY=VALUE`     | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                                 |
+| `--yes`               | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                         |
 
-After `--max-hours` (2.5 by default) a watchdog stops the machine, so one left running does not keep billing; the other flags (`--gpus`, `--max-dph` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud/vast](cloud/vast/README.md#time-and-cost).
+The other flags (`--max-dph`, `--disk` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud/vast](cloud/vast/README.md#time-and-cost).
 
 ## Physics acceptance
 
@@ -374,7 +377,7 @@ docker run --rm -v "$PWD":/workspace:ro mahjong-newton-cpu \
 The accept job runs the same tool on a rented GPU. How to launch and the tokens are in [Running jobs on vast.ai](#running-jobs-on-vastai).
 
 ```sh
-uv run python cloud/vast/vast.py --state accept launch \
+uv run python cloud/vast/vast.py --state accept launch --gpus "RTX 4090" --max-hours 1.5 \
   --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5" --yes
 ```
@@ -458,7 +461,7 @@ The record job checks the dataset and pushes it to the Hub as it records, and
 resumes after a crash:
 
 ```sh
-uv run python cloud/vast/vast.py --state rec launch \
+uv run python cloud/vast/vast.py --state rec launch --gpus "RTX 4090" --max-hours 3 \
   --task cloud/jobs/record.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
   --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5 \
     --episodes 1000 --chunk 25 --envs 16 --skip-frames 10 --root dataset" \
@@ -527,6 +530,7 @@ push and destroys the instance. `train_act.yaml` trains ACT the same way.
 
 ```sh
 uv run python cloud/vast/vast.py --state train launch \
+  --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
   --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
 uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>

@@ -11,7 +11,8 @@ yaml and --run script are read as that commit has them, if it does. The yaml's s
 repository's .env or, for WANDB_API_KEY, ~/.netrc, as cloud/skypilot/launch.sh
 takes them.
 
-Offers are filtered to one GPU in a verified data center (vast.ai's secure
+Offers are filtered to one GPU of --gpus, which has no default and takes
+only GPU_NAMES, in a verified data center (vast.ai's secure
 cloud), reliability 0.98 or more, a driver no older than the task's
 MIN_DRIVER env, which its setup checks, or else 580.65, and no more than
 MAX_DPH an hour; --community drops the data center and verification,
@@ -28,7 +29,8 @@ setup's packages at 1 MB/s. One whose container runs SSH_MINUTES with ssh
 refused, or that shows no status for STATUS_MINUTES, is destroyed too, and
 an offer costing more over --max-hours than the account's credit is not
 rented. A watchdog started with
-the instance stops it after --max-hours whatever else happens, keeping its
+the instance stops it after --max-hours, which has no default either,
+whatever else happens, keeping its
 disk (--watchdog destroy destroys it instead: a stopped instance it
 destroyed once held a checkpoint not yet pushed); an offer whose host's
 listing ends before then, and an hour more, is passed over, as vast.ai
@@ -43,8 +45,9 @@ destroys it once the run has ended and its last checkpoint is on the Hub,
 and leaves a failed run's instance up for a look, the watchdog still
 bounding it. State and logs go to outputs/vast/.
 
-    uv run python cloud/vast/vast.py offers
-    uv run python cloud/vast/vast.py launch --commit <sha> --env KEY=VALUE ... [--yes]
+    uv run python cloud/vast/vast.py offers --gpus <GPU> ...
+    uv run python cloud/vast/vast.py launch --gpus <GPU> ... --max-hours <H> \
+        --commit <sha> --env KEY=VALUE ... [--yes]
     uv run python cloud/vast/vast.py finish --repo <hub model repo>
     uv run python cloud/vast/vast.py status | logs [N] | destroy
     uv run python cloud/vast/vast.py exec '<command>' < input
@@ -59,6 +62,7 @@ scripts it would run to outputs/vast/preview_*, secrets left out.
 """
 
 import argparse
+import difflib
 import io
 import json
 import math
@@ -94,10 +98,37 @@ IMAGE = "vastai/base-image:cuda-12.8.1-auto"
 DISK_GB = 220
 """pi0.5's base checkpoint, the dataset, the environment and two
 checkpoints of 42 GB each."""
-GPUS = ["RTX PRO 6000 S", "RTX PRO 6000 WS"]
-"""96 GB: pi0.5 in float32 with fused AdamW peaks at 72 GB at batch 16
-(scripts/train_lerobot.sh); with split front_cam's three images, batch 12
-takes 91.7 GB."""
+GPU_NAMES = (
+    "A10",
+    "A40",
+    "L40",
+    "L40S",
+    "Q RTX 8000",
+    "Titan RTX",
+    "RTX 3090",
+    "RTX 3090 Ti",
+    "RTX 4090",
+    "RTX 5090",
+    "RTX A5000",
+    "RTX A6000",
+    "RTX 4500Ada",
+    "RTX 5000Ada",
+    "RTX 5880Ada",
+    "RTX 6000Ada",
+    "RTX PRO 4000",
+    "RTX PRO 4500",
+    "RTX PRO 5000",
+    "RTX PRO 6000 Max-Q",
+    "RTX PRO 6000 S",
+    "RTX PRO 6000 WS",
+)
+"""The GPUs --gpus takes, as vast.ai's offers named them on 2026-11-01:
+those with the RT cores RTX rendering needs and 24 GB or more, as 3
+recording workers of 16 envs took 22.6 GB
+(experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md). pi0.5's training
+takes an RTX PRO 6000's 96 GB: in float32 with fused AdamW it peaks at 72 GB
+at batch 16 (scripts/train_lerobot.sh); with split front_cam's three
+images, batch 12 takes 91.7 GB."""
 MAX_DPH = 2.1
 MIN_DRIVER = (580, 65)
 BOOT_MINUTES = 30
@@ -245,8 +276,19 @@ def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
     return (major, minor) >= floor
 
 
+def gpu_name(name: str) -> str:
+    """--gpus' type: name, if GPU_NAMES holds it."""
+    if name in GPU_NAMES:
+        return name
+    close = difflib.get_close_matches(name, GPU_NAMES, n=3, cutoff=0.5)
+    hint = f"; did you mean {' or '.join(map(repr, close))}?" if close else ""
+    raise argparse.ArgumentTypeError(
+        f"{name!r} is not a GPU vast.py rents{hint}\nGPU_NAMES: {', '.join(GPU_NAMES)}"
+    )
+
+
 def offers(
-    gpus: list[str] = GPUS,
+    gpus: list[str],
     community: bool = False,
     max_dph: float = MAX_DPH,
     disk: int = DISK_GB,
@@ -857,7 +899,7 @@ def launch(args) -> None:
         )
         return
     found = offers(
-        args.gpus or GPUS,
+        args.gpus,
         args.community,
         args.max_dph,
         args.disk,
@@ -1033,9 +1075,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a training task on vast.ai.")
     parser.add_argument("--state", default="instance", help="outputs/vast/STATE.json")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("offers")
+    gpus = {
+        "nargs": "+",
+        "type": gpu_name,
+        "required": True,
+        "metavar": "GPU",
+        "help": f"one or more of: {', '.join(GPU_NAMES)}",
+    }
+    sub.add_parser("offers").add_argument("--gpus", **gpus)
     p = sub.add_parser("launch")
-    p.add_argument("--gpus", nargs="+", help=f"default: {GPUS}")
+    p.add_argument("--gpus", **gpus)
     p.add_argument("--community", action="store_true")
     p.add_argument("--max-dph", type=float, default=MAX_DPH)
     p.add_argument("--disk", type=int, default=DISK_GB)
@@ -1063,7 +1112,12 @@ def main() -> None:
     p.add_argument("--offer", type=int)
     p.add_argument("--machine", type=int, help="rent this machine's offer")
     p.add_argument("--label", default="pi05-train")
-    p.add_argument("--max-hours", type=float, default=2.5)
+    p.add_argument(
+        "--max-hours",
+        type=float,
+        required=True,
+        help="the watchdog stops the instance this long after it is rented",
+    )
     p.add_argument(
         "--self-stop-minutes",
         type=float,
@@ -1105,7 +1159,7 @@ def main() -> None:
     global STATE
     STATE = OUT / f"{args.state}.json"
     if args.cmd == "offers":
-        for o in offers():
+        for o in offers(args.gpus):
             print(describe(o))
     elif args.cmd == "launch":
         launch(args)
