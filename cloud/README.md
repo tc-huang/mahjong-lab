@@ -60,6 +60,7 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--no-secret`                                          |                         | leaves a task's secret off the host                                                                                |
 | `--resume` | | runs on the instance already rented |
 | `--follow`                                             | off                     | stays until the run ends, brings its results home and destroys the instance                                        |
+| `-- <lerobot-train arguments>`                         |                         | for a training, after every other flag: more `lerobot-train` arguments, over the job's `TRAIN_DEFAULTS` and `train_lerobot.sh`'s presets; a `--key=value` given twice takes the last. The dry run lists every argument the host will run, with where each comes from |
 | `--label`                                              | the task's name         | the instance's name in vast.ai's console                                                                           |
 | `--watchdog`, `--self-stop-minutes`, `--min-down-mbps` | stop, 15, 20            | see [Safeguards](#safeguards)                                                                                      |
 
@@ -218,7 +219,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<model> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --follow --yes
+  --env ... --follow --yes -- --batch_size=12 ...
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push, none of the later checkpoints will reach it either.

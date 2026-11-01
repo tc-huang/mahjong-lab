@@ -27,6 +27,9 @@ envs:
   POLICY: act
   DATASET: ""
   DATASET_REPO: ""
+  # lerobot-train's arguments, over train_lerobot.sh's presets, under
+  # TRAIN_ARGS, which vast.py launch takes after --.
+  TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8"
   TRAIN_ARGS: ""
   HUB_REPO: ""
   # 1: the model repo is opened private, else public (cloud/jobs/hub_repos.py).
@@ -64,7 +67,8 @@ run: |
   export DATASET_REPO_ID="$DATASET_REPO"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   # Pushes each checkpoint as it is saved, the last also to main.
-  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
+  # TRAIN_DEFAULTS and TRAIN_ARGS are left unquoted on purpose so they split
+  # into flags.
   public=(--public)
   [ "$HUB_PRIVATE" = 1 ] && public=()
   resume=()
@@ -74,8 +78,4 @@ run: |
     "${resume[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
     --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio" -- \
-    scripts/train/train_lerobot.sh "$POLICY" \
-    --trackio.enable=true \
-    --trackio.disable_artifact=true \
-    --num_workers=8 \
-    $TRAIN_ARGS
+    scripts/train/train_lerobot.sh "$POLICY" $TRAIN_DEFAULTS $TRAIN_ARGS

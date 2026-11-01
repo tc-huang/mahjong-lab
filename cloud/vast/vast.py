@@ -113,6 +113,12 @@ def _add_launch(parser: argparse.ArgumentParser) -> None:
         help="stay until the run ends, bring its results home, destroy the instance",
     )
     _add_follow_options(parser)
+    parser.add_argument(
+        "train_args",
+        nargs=argparse.REMAINDER,
+        metavar="-- LEROBOT_TRAIN_ARGS",
+        help="a training's lerobot-train arguments, e.g. -- --steps=30000",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:

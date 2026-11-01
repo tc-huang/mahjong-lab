@@ -22,7 +22,7 @@ from pathlib import Path
 
 import hub_repos
 
-from launcher import api, follow, host, offers, package, store
+from launcher import api, follow, host, offers, package, store, train_args
 
 LISTED_MARGIN_HOURS = 1.0
 """How much longer than --max-hours a host's listing must last: vast.ai takes
@@ -138,6 +138,14 @@ def launch(args: argparse.Namespace) -> None:
     commit = package.commit_to_run(args.commit)
     task = package.task_at(args.task, commit)
     overrides = dict(pair.split("=", 1) for pair in args.env)
+    # lerobot-train's arguments after --, as TRAIN_ARGS.
+    given = args.train_args[1:] if args.train_args[:1] == ["--"] else args.train_args
+    if given:
+        if "TRAIN_ARGS" in overrides:
+            sys.exit("give lerobot-train's arguments after --, or as TRAIN_ARGS, not both")
+        overrides["TRAIN_ARGS"] = " ".join(given)
+    if shown := train_args.describe(task, overrides):
+        print(shown)
     # A training keeps its weights on the Hub, which is where --follow checks
     # for them before it destroys the host; with no HUB_REPO they would go
     # with it.

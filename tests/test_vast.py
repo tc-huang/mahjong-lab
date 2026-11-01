@@ -772,15 +772,17 @@ def test_state_holds_its_name(monkeypatch, tmp_path):
     assert store.load("rec") == {"name": "rec", "id": 9}
 
 
-def _followed(monkeypatch, job, env):
+def _followed(monkeypatch, job, env, train=()):
     """launch() with --follow on a job's task, resuming a stored instance;
     what it calls in follow."""
-    calls = []
+    calls, seen = [], {}
     spec = yaml.safe_load((launch.ENTRY.parents[1] / f"jobs/{job}.yaml").read_text())
     monkeypatch.setattr(package, "commit_to_run", lambda given: "abc")
     monkeypatch.setattr(package, "task_at", lambda path, commit: spec)
     monkeypatch.setattr(launch.hub_repos, "prepare", lambda *a, **k: {})
-    monkeypatch.setattr(package, "scripts", lambda *a, **k: {"env.sh": ""})
+    monkeypatch.setattr(
+        package, "scripts", lambda task, overrides, *a: seen.update(overrides) or {"env.sh": ""}
+    )
     monkeypatch.setattr(package, "code_archive", lambda commit: b"")
     monkeypatch.setattr(store, "load", lambda name: {"id": 7, "name": name})
     monkeypatch.setattr(host, "bring_up", lambda *a, **k: None)
@@ -792,9 +794,10 @@ def _followed(monkeypatch, job, env):
         task=Path(f"cloud/jobs/{job}.yaml"), commit=None, env=env, yes=True,
         no_secret=[], follow=True, fetch=None, keep=False, self_stop_minutes=None,
         resume=True, state="s", early_stop=None, min_down_mbps=0, max_hours=1,
+        train_args=list(train),
     )  # fmt: skip
     launch.launch(args)
-    return calls
+    return calls if not train else seen
 
 
 def test_a_followed_training_ends_with_the_weights_checked(monkeypatch):
@@ -809,3 +812,20 @@ def test_a_followed_training_without_a_hub_repo_is_refused(monkeypatch):
 
 def test_a_followed_evaluation_still_follows(monkeypatch):
     assert _followed(monkeypatch, "eval", ["NAME=run"]) == ["follow"]
+
+
+def test_lerobot_train_arguments_after_dashes_become_train_args(monkeypatch):
+    seen = _followed(
+        monkeypatch, "train_pi05", ["HUB_REPO=o/pi05_x"], ["--", "--steps=5", "--save_freq=2"]
+    )
+    assert seen["TRAIN_ARGS"] == "--steps=5 --save_freq=2"
+
+
+def test_train_args_are_given_after_dashes_or_as_an_env_not_both(monkeypatch):
+    with pytest.raises(SystemExit, match="not both"):
+        _followed(
+            monkeypatch,
+            "train_pi05",
+            ["HUB_REPO=o/pi05_x", "TRAIN_ARGS=--steps=1"],
+            ["--", "--steps=5"],
+        )

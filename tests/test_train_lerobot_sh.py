@@ -35,7 +35,7 @@ def training_command(tmp_path):
     )
     uv.chmod(0o755)
 
-    def run(*args, amp="", pretrained=None):
+    def run(*args, amp="", pretrained=None, extra=None):
         env = dict(os.environ)
         env.update(
             {
@@ -46,6 +46,7 @@ def training_command(tmp_path):
         )
         if pretrained is not None:
             env["PI05_PATH"] = str(pretrained)
+        env.update(extra or {})
         result = subprocess.run(
             ["bash", str(SCRIPT), "pi05", *args],
             env=env,
@@ -106,3 +107,30 @@ def test_split_checkpoint_uses_mahjong_entry_without_amp(training_command, tmp_p
         pretrained=plain,
     )
     assert overridden[4] == "scripts/train/lerobot_train_mahjong.py"
+
+
+def test_print_command_shows_every_argument_and_runs_nothing(training_command):
+    lines = training_command(
+        "--policy.device=cuda",
+        "--policy.gradient_checkpointing=false",
+        "--save_freq=6000",
+        amp="bf16",
+        extra={"PRINT_COMMAND": "1"},
+    )
+    assert lines[0] == "uv run --no-dev lerobot-train \\"
+    assert not any(line.startswith("MPS=") for line in lines)
+    shown = {line.strip(" \\") for line in lines[1:]}
+    # The presets are shown, and a later value replaces the preset's.
+    assert {"--policy.type=pi05", "--batch_size=16", "--save_freq=6000"} <= shown
+    assert "--policy.gradient_checkpointing=false" in shown
+    assert "--policy.gradient_checkpointing=true" not in shown
+    assert "--save_freq=4000" not in shown
+
+
+def test_resume_replaces_the_presets_with_the_checkpoints_config(training_command):
+    lines = training_command(
+        extra={"PRINT_COMMAND": "1", "RESUME_FROM": "/x/train_config.json"}
+    )
+    shown = {line.strip(" \\") for line in lines[1:]}
+    assert {"--resume=true", "--config_path=/x/train_config.json"} <= shown
+    assert "--policy.type=pi05" not in shown

@@ -574,7 +574,7 @@ def test_a_collection_is_pushed_with_its_run(ran, monkeypatch):
 def test_hub_training_uses_trackio_without_a_wandb_key(job):
     spec = job_yaml(job)
     assert "WANDB_API_KEY" not in (spec.get("secrets") or {})
-    assert "--trackio.enable=true" in spec["run"]
+    assert "--trackio.enable=true" in spec["envs"]["TRAIN_DEFAULTS"]
     assert "--wandb." not in spec["run"]
 
 
@@ -612,3 +612,11 @@ def test_a_resume_needs_its_repo_and_a_repo_to_push_with(repos, ok):
         check=False,
     )
     assert (done.returncode == 0) == ok, done.stderr
+
+
+def test_the_card_shows_the_arguments_the_training_runs_with():
+    run = job_yaml("train_pi05")["run"]
+    assert 'PRINT_COMMAND=1 "${train[@]}"' in run
+    assert "${train_cmd}" in run
+    assert '-- "${train[@]}"' in run
+    assert "train_lerobot.sh" in run.split("train=(")[1].split(")")[0]

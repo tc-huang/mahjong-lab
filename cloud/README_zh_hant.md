@@ -60,6 +60,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--no-secret`                                          |                      | 不把 task 的某個 secret 放上主機                                                      |
 | `--resume` | | 在已租的機器上執行 |
 | `--follow`                                             | 關                   | 留到 run 結束，把結果傳回本機並刪機器                                                 |
+| `-- <lerobot-train 參數>`                              |                      | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會列出主機實際會跑的每個參數與各自的來源 |
 | `--label`                                              | task 的名稱          | 機器在 vast.ai 後台顯示的名稱                                                         |
 | `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                               |
 
@@ -218,7 +219,7 @@ gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取。訓練加 `--follow` 會
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --follow --yes
+  --env ... --follow --yes -- --batch_size=12 ...
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。

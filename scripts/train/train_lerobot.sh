@@ -41,6 +41,12 @@
 #   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
 #                    accepted the google/paligemma-3b-pt-224 license
 #                    (tokenizer).
+#   TRAIN_UNAME      the OS to resolve the command for, e.g. Linux to see what
+#                    a GPU host runs from a Mac (default: uname -s)
+#   PRINT_COMMAND    1: print the lerobot-train command, presets and the
+#                    arguments given included, and run nothing. A run prints
+#                    it to its log too. Of a --key=value given twice, the
+#                    last is shown, as lerobot-train takes it.
 #   AMP              bf16: use LeRobot's native bf16 autocast and fused AdamW;
 #                    empty: use the policy's default precision.
 
@@ -48,6 +54,21 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly REPO_ROOT
+
+# show_command <command words> <arguments...>
+# The command a line to an argument, a later --key=value replacing an earlier.
+show_command() {
+  local head="$1"
+  shift
+  printf '%s' "${head}"
+  printf '%s\n' "$@" | awk '
+    { key = $0; sub(/=.*/, "", key); if (!(key in last)) order[n++] = key; last[key] = $0 }
+    END { for (i = 0; i < n; i++) print last[order[i]] }
+  ' | while IFS= read -r arg; do
+    printf ' \\\n  %q' "${arg}"
+  done
+  printf '\n'
+}
 
 err() {
   echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
@@ -71,7 +92,7 @@ main() {
     exit 2
   fi
   local dataset_root="${DATASET_ROOT}"
-  if [[ ! -f "${dataset_root}/meta/info.json" ]]; then
+  if [[ "${PRINT_COMMAND:-}" != 1 && ! -f "${dataset_root}/meta/info.json" ]]; then
     err "no LeRobot dataset at ${dataset_root}"
     exit 1
   fi
@@ -105,7 +126,7 @@ main() {
   done
   local mps_training=0
   if [[ "${requested_device}" == mps ]] || \
-    { [[ -z "${requested_device}" ]] && [[ "$(uname -s)" == Darwin ]]; }; then
+    { [[ -z "${requested_device}" ]] && [[ "${TRAIN_UNAME:-$(uname -s)}" == Darwin ]]; }; then
     mps_training=1
   fi
 
@@ -237,6 +258,12 @@ main() {
     cmd+=(--accelerator.mixed_precision=bf16 --optimizer.fused=true)
   fi
   cmd+=("${preset[@]}" "$@")
+  local skip=$((3 + ${#entry[@]}))
+  if [[ "${PRINT_COMMAND:-}" == 1 ]]; then
+    show_command "uv run --no-dev ${entry[*]}" "${cmd[@]:skip}"
+    exit 0
+  fi
+  show_command "uv run --no-dev ${entry[*]}" "${cmd[@]:skip}" | sed 's/^/[train] /' >&2
   exec "${cmd[@]}"
 }
 

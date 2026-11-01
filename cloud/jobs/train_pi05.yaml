@@ -5,7 +5,11 @@
 #     --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
 #     --task cloud/jobs/train_pi05.yaml \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
-#     --env HUB_REPO=tc-huang/pi05_mahjong_v1_tray07_twos_<variant>
+#     --env HUB_REPO=tc-huang/pi05_mahjong_v1_tray07_twos_<variant> \
+#     -- --steps=30000 --policy.scheduler_decay_steps=30000
+# What follows -- is lerobot-train's own arguments. Without --yes, the launch
+# lists every argument the host will run lerobot-train with, and whether it
+# comes from train_lerobot.sh, from TRAIN_DEFAULTS below or from you.
 # DATASET_REPO names the Hub dataset downloaded to ~/datasets/$DATASET,
 # DATASET defaulting to its name; setup stops without DATASET_REPO unless
 # the dataset is there already. HUB_REPO's name is <POLICY>_<DATASET>, then
@@ -73,6 +77,13 @@ envs:
   POLICY: pi05
   DATASET: ""
   DATASET_REPO: ""
+  # lerobot-train's arguments, over train_lerobot.sh's presets, under
+  # TRAIN_ARGS. Gradient checkpointing is off: it peaks near 90 GB, so
+  # SPLIT_FRONT_CAM=1 or a card under 96 GB needs it back on, with
+  # --policy.gradient_checkpointing=true in TRAIN_ARGS.
+  TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8 --policy.gradient_checkpointing=false"
+  # More lerobot-train arguments, over everything above; vast.py launch takes
+  # them after --. A --key=value given twice takes the last.
   TRAIN_ARGS: ""
   BASE_REPO: lerobot/pi05_base
   BASE_REVISION: main
@@ -87,9 +98,6 @@ envs:
   # checkpointing off it peaks near 90 GB and runs 1.93 times as fast
   # (docs/mahjong_pitfalls.md).
   AMP: "bf16"
-  # "true" for SPLIT_FRONT_CAM=1 or a card under 96 GB: its third image
-  # does not fit without it.
-  GRADIENT_CHECKPOINTING: "false"
   RESUME_REPO: ""
   # 1: resume from the newest checkpoint of RESUME_REPO.
   RESUME: "0"
@@ -166,6 +174,13 @@ run: |
   export DATASET_REPO_ID="${dataset_source:-local/$DATASET}"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
   export PI05_PATH="$HOME/pi05_base"
+  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
+  # The one list of the training's arguments, whose every argument
+  # lerobot-train gets is on the card and in the log, the script's presets
+  # included. TRAIN_DEFAULTS and TRAIN_ARGS are left unquoted on purpose so
+  # they split into flags.
+  train=(scripts/train/train_lerobot.sh "$POLICY" $TRAIN_DEFAULTS $TRAIN_ARGS)
+  train_cmd="$(PRINT_COMMAND=1 "${train[@]}")" || exit 1
   ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
   mkdir -p outputs/gpu
   nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
@@ -207,11 +222,14 @@ run: |
   (revision \`${BASE_REVISION}\`) with pinned LeRobot main commit 38b975c5 on the LeRobot dataset
   \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
   [\`${GIT_COMMIT}\`](https://github.com/tc-huang/mahjong-lab/tree/${GIT_COMMIT})),
-  with the \`pi05\` preset of
-  \`scripts/train/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
-  with float32 weights and optimizer state${AMP:+ and bf16 autocast}, gradient
-  checkpointing ${GRADIENT_CHECKPOINTING}, the vision encoder frozen unless
-  those arguments unfreeze it.
+  with these \`lerobot-train\` arguments, the presets of
+  \`scripts/train/train_lerobot.sh\` among them:
+
+  \`\`\`
+  ${train_cmd}
+  \`\`\`
+
+  The weights and the optimizer state are float32${AMP:+, with bf16 autocast}.
   ${crop_note}
   \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
   saved one.
@@ -231,16 +249,8 @@ run: |
   hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
   hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio")
   [ -n "$RESUME_REPO" ] && hub+=(--resume-repo "$RESUME_REPO")
-  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
   [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
   [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
   [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)
   # Pushes each checkpoint as it is saved, the last also to main.
-  # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
-  uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- \
-    scripts/train/train_lerobot.sh "$POLICY" \
-    --trackio.enable=true \
-    --trackio.disable_artifact=true \
-    --num_workers=8 \
-    --policy.gradient_checkpointing="$GRADIENT_CHECKPOINTING" \
-    $TRAIN_ARGS
+  uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- "${train[@]}"
