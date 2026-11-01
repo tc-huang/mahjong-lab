@@ -117,7 +117,7 @@ Written or suspected in the records, then disproved. Watch for these when readin
 Using the tray as the example. These flags still exist in the current `record.py` and `cloud/jobs/train_pi05.yaml`, but this combination was verified only on the old engine (see [how far these numbers reach](#how-far-these-numbers-reach)).
 
 - **Recording:** `--detour --vary --start-still --start-offset-deg 5 --skip-frames 10`, without moving the base, cameras or tray yet.
-- **Training pi0.5:** from `lerobot/pi05_base`, SigLIP unfrozen, `SPLIT_FRONT_CAM=1`, `GLOBAL_QUANTILES=1`, bf16 autocast (`AMP=bf16`, not `policy.dtype=bfloat16`), 30K.
+- **Training pi0.5:** from `lerobot/pi05_base`, SigLIP unfrozen, `SPLIT_FRONT_CAM=1`, `GLOBAL_QUANTILES=1` on the datasets LeRobot 0.6.1 recorded, as verified (the default 0 on the pinned LeRobot's, not yet compared), bf16 autocast (`AMP=bf16`, not `policy.dtype=bfloat16`), 30K.
 - **Evaluation:** `--settle-steps 10`, one set of seeds paired by episode, a first evaluation at 5K (`vary`'s late discovery cost about $8 and 5 hours).
 - **Real arm:** synchronous inference, replanning every 10 steps, `--sim-start`.
 

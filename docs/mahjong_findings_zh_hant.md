@@ -117,7 +117,7 @@ StandRack 上 pi0.5 20K 只看過資料 0.36 遍；步數在 task 之間不能�
 以托盤為例。旗標在現行的 `record.py` 與 `cloud/jobs/train_pi05.yaml` 都還在，但這個組合只在舊引擎上驗證過（見[適用範圍](#這些數字適用到哪裡)）。
 
 - **錄製：** `--detour --vary --start-still --start-offset-deg 5 --skip-frames 10`，先不加底座、相機、托盤的移動。
-- **訓練 pi0.5：** 從 `lerobot/pi05_base`，解凍 SigLIP，`SPLIT_FRONT_CAM=1`，`GLOBAL_QUANTILES=1`，bf16 autocast（`AMP=bf16`，不是 `policy.dtype=bfloat16`），30K。
+- **訓練 pi0.5：** 從 `lerobot/pi05_base`，解凍 SigLIP，`SPLIT_FRONT_CAM=1`，LeRobot 0.6.1 錄的資料集用 `GLOBAL_QUANTILES=1`，這是驗證過的設定（pin 版錄的用預設的 0，還沒有對照比較），bf16 autocast（`AMP=bf16`，不是 `policy.dtype=bfloat16`），30K。
 - **評估：** `--settle-steps 10`，同一組 seed 逐回合配對，5K 就先評一次（`vary` 晚發現多花約 $8 與 5 小時）。
 - **實機：** 同步推論，每 10 步重新規劃，`--sim-start`。
 
