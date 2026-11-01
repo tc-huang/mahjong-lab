@@ -155,7 +155,7 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 
 ### 訓練 job
 
-`DATASET_REPO` 指定 Hub 上的資料集，`HUB_REPO` 的名稱是 `<POLICY>_<DATASET>`，有變體時再加 `_<variant>`，這樣模型跑出的資料集才能依它命名（`mahjong_lab.dataset_names`）。每個 checkpoint 的 `pretrained_model` 推到 `HUB_REPO` 的 `step-<步數>` 分支，最後一個也推到 `main`。pi05_base 是 Gemma 的衍生模型，所以 pi0.5 的推送還會附上 card 和 Gemma Terms of Use（第 3.1 節）要求的 `NOTICE`。其餘內容（含 `GLOBAL_QUANTILES`、`SPLIT_FRONT_CAM`）見 `train.py` 的 docstring。
+`DATASET_REPO` 指定 Hub 上的資料集，`HUB_REPO` 的名稱是 `<POLICY>_<DATASET>`，有變體時再加 `_<variant>`，這樣模型跑出的資料集才能依它命名（`mahjong_lab.dataset_names`）。每個 checkpoint 的 `pretrained_model` 推到 `HUB_REPO` 的 `step-<步數>` 分支，訓練成功時，最後一個也推到 `main`。pi05_base 是 Gemma 的衍生模型，所以 pi0.5 的推送還會附上 card 和 Gemma Terms of Use（第 3.1 節）要求的 `NOTICE`。其餘內容（含 `GLOBAL_QUANTILES`、`SPLIT_FRONT_CAM`）見 `train.py` 的 docstring。
 
 ### Isaac Lab job
 

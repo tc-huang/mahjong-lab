@@ -20,8 +20,9 @@ environment.
 Every EVERY_SECONDS, each step directory that lerobot has finished saving
 (checkpoints/last links to a step only once its directory is complete) has its
 pretrained_model pushed to the branch step-<step>, once; a push that fails is
-tried again the next time. Once the command ends, what is left is pushed, and
-the last checkpoint also to main. A card goes to main's README.md before the
+tried again the next time. Once the command ends, what is left is pushed, and,
+if it succeeded, the last checkpoint also to main: a failed run's stay on their
+branches. A card goes to main's README.md before the
 command starts, which also checks that the token can write the repo. Hub pushes
 the notice to the repo's NOTICE with every push, each attached file beside every
 checkpoint, e.g. training_seeds.json (src/data/training_seeds.py), and logs, the
@@ -179,7 +180,7 @@ def run(
         return code
     ok = push_ready(hub, checkpoints, job)
     last = checkpoints / "last"
-    if last.is_symlink():
+    if code == 0 and last.is_symlink():
         step = last.resolve()
         try:
             hub.push(step / "pretrained_model", "main", f"{job} step {step.name}")

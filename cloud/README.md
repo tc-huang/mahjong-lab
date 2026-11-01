@@ -155,7 +155,7 @@ PI0, SmolVLA and the VLABench tasks are archived in [`archive/cloud/skypilot`](.
 
 ### Training jobs
 
-`DATASET_REPO` names the Hub dataset, and `HUB_REPO`'s name is `<POLICY>_<DATASET>`, then `_<variant>` if any, for the datasets the model's runs make to be named after it (`mahjong_lab.dataset_names`). Each checkpoint's `pretrained_model` goes to the branch `step-<step>` of `HUB_REPO`, the last also to `main`. pi0.5's pushes also carry the card and the `NOTICE` the Gemma Terms of Use (section 3.1) require, pi05_base being a Gemma model derivative. `train.py`'s docstring has the rest, including `GLOBAL_QUANTILES` and `SPLIT_FRONT_CAM`.
+`DATASET_REPO` names the Hub dataset, and `HUB_REPO`'s name is `<POLICY>_<DATASET>`, then `_<variant>` if any, for the datasets the model's runs make to be named after it (`mahjong_lab.dataset_names`). Each checkpoint's `pretrained_model` goes to the branch `step-<step>` of `HUB_REPO`, the last also to `main` if the training succeeded. pi0.5's pushes also carry the card and the `NOTICE` the Gemma Terms of Use (section 3.1) require, pi05_base being a Gemma model derivative. `train.py`'s docstring has the rest, including `GLOBAL_QUANTILES` and `SPLIT_FRONT_CAM`.
 
 ### Isaac Lab jobs
 

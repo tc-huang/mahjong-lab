@@ -114,6 +114,15 @@ def test_a_failed_training_keeps_its_code_and_what_it_saved(tmp_path):
     assert ("folder", "step-000200") in api.calls
 
 
+def test_a_failed_training_leaves_main_as_it_was(tmp_path):
+    api = FakeApi()
+    code, _ = train(tmp_path, api, code=3)
+
+    assert code == 3
+    folders = [rev for kind, rev in api.calls if kind == "folder"]
+    assert folders == ["step-000100", "step-000200"]
+
+
 def test_a_step_not_yet_linked_by_last_is_still_being_saved(tmp_path):
     for step in ("000100", "000200"):
         (tmp_path / step).mkdir()
