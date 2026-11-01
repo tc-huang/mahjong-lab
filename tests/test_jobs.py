@@ -576,3 +576,39 @@ def test_hub_training_uses_trackio_without_a_wandb_key(job):
     assert "WANDB_API_KEY" not in (spec.get("secrets") or {})
     assert "--trackio.enable=true" in spec["run"]
     assert "--wandb." not in spec["run"]
+
+
+@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
+def test_a_training_declares_and_runs_its_resume(job):
+    spec = job_yaml(job)
+    assert spec["envs"]["RESUME_REPO"] == "" and spec["envs"]["RESUME"] == "0"
+    assert "train_resume_checks" in spec["setup"]
+    assert 'fetch_resume "$RESUME_REPO"' in spec["setup"]
+    assert "--resume-repo" in spec["run"]
+    assert 'RESUME_FROM="$(cat "$HOME/resume_config")"' in spec["run"]
+
+
+@pytest.mark.parametrize(
+    "repos, ok",
+    [
+        ({}, True),
+        ({"HUB_REPO": "u/m"}, True),
+        ({"HUB_REPO": "u/m", "RESUME_REPO": "u/m_resume"}, True),
+        ({"HUB_REPO": "u/m", "RESUME_REPO": "u/m_resume", "RESUME": "1"}, True),
+        ({"RESUME_REPO": "u/m_resume"}, False),
+        ({"HUB_REPO": "u/m", "RESUME": "1"}, False),
+    ],
+)
+def test_a_resume_needs_its_repo_and_a_repo_to_push_with(repos, ok):
+    import subprocess
+
+    env = {"HUB_REPO": "", "RESUME_REPO": "", "RESUME": "0", "PATH": "/usr/bin:/bin"}
+    done = subprocess.run(
+        ["bash", "-c", "source cloud/jobs/train_common.sh; train_resume_checks"],
+        cwd=JOBS.parents[1],
+        env=env | repos,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.returncode == 0) == ok, done.stderr

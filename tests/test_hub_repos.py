@@ -140,3 +140,11 @@ def test_a_training_without_a_resume_repo_opens_none():
     hub_repos.prepare(task("train_pi05"), {"HUB_REPO": "o/pi05_x"}, api)
 
     assert [repo for repo, _, _ in api.created] == ["o/pi05_x"]
+
+
+def test_an_act_resume_repo_opens_private_too():
+    api = FakeApi()
+    envs = {"HUB_REPO": "o/act_x", "RESUME_REPO": "o/act_x_resume"}
+    hub_repos.prepare(task("train_act"), envs, api)
+
+    assert api.created[-1] == ("o/act_x_resume", "model", True)

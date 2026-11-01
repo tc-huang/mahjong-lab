@@ -48,3 +48,35 @@ fetch() {
 snapshot_download; snapshot_download('$1', repo_type='$2', revision='$3', \
 local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
 }
+
+# RESUME_REPO holds the checkpoints HUB_REPO's pushes bring, and RESUME=1
+# resumes from it.
+train_resume_checks() {
+  if [ -n "$RESUME_REPO" ] && [ -z "$HUB_REPO" ]; then
+    echo "RESUME_REPO is pushed with HUB_REPO's checkpoints: set HUB_REPO" >&2
+    exit 1
+  fi
+  if [ "$RESUME" = 1 ] && [ -z "$RESUME_REPO" ]; then
+    echo "RESUME=1 resumes from RESUME_REPO: set it" >&2
+    exit 1
+  fi
+}
+
+# fetch_resume <repo>
+# The newest checkpoint of repo, whole, to ~/resume; the path of its
+# train_config.json goes to ~/resume_config, for the run to resume from. A
+# download that fails or stalls past 30 minutes fails the setup, as fetch's does.
+fetch_resume() {
+  timeout 1800 uv run --no-dev python - "$1" "$HOME/resume" <<'EOF' \
+    || { echo "Downloading the checkpoint of $1 failed or took 30 minutes" >&2; exit 1; }
+import sys
+from pathlib import Path
+
+from lerobot.common.train_utils import resolve_resume_checkpoint
+
+step = resolve_resume_checkpoint(sys.argv[1], Path(sys.argv[2]))
+config = step / "pretrained_model" / "train_config.json"
+(Path.home() / "resume_config").write_text(str(config))
+print("resuming from", config)
+EOF
+}

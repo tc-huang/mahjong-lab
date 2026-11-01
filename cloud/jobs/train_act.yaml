@@ -18,6 +18,11 @@
 # also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab host to
 # evaluate without passing through this machine, and so that a host lost
 # mid-run loses at most the checkpoint being saved.
+# RESUME_REPO, a private model repo, also gets the newest checkpoint whole,
+# optimizer, scheduler and random state included, as it is saved; after a
+# host dies, launch the same arguments with RESUME=1 to carry on from it, as
+# train_pi05.yaml does. It needs HUB_REPO, and TRAIN_ARGS to repeat those of
+# the run it continues.
 envs:
   POLICY: act
   DATASET: ""
@@ -26,6 +31,9 @@ envs:
   HUB_REPO: ""
   # 1: the model repo is opened private, else public (cloud/jobs/hub_repos.py).
   HUB_PRIVATE: "0"
+  RESUME_REPO: ""
+  # 1: resume from the newest checkpoint of RESUME_REPO.
+  RESUME: "0"
   # The code's commit, which vast.py sets; every checkpoint's
   # push names it.
   GIT_COMMIT: ""
@@ -38,6 +46,7 @@ secrets:
 setup: |
   source cloud/jobs/train_common.sh
   train_checks
+  train_resume_checks
   [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
   train_install
   fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
@@ -45,6 +54,9 @@ setup: |
   # for an evaluation or a DAgger collection to stay off them.
   uv run --no-dev python src/data/training_seeds.py "$HOME/datasets/$DATASET" \
     "$DATASET_REPO" --out "$HOME/training_seeds.json" || exit 1
+  if [ "$RESUME" = 1 ]; then
+    fetch_resume "$RESUME_REPO"
+  fi
 
 run: |
   source cloud/jobs/train_common.sh
@@ -55,7 +67,11 @@ run: |
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   public=(--public)
   [ "$HUB_PRIVATE" = 1 ] && public=()
+  resume=()
+  [ -n "$RESUME_REPO" ] && resume=(--resume-repo "$RESUME_REPO")
+  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
   uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
+    "${resume[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
     --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio" -- \
     scripts/train/train_lerobot.sh "$POLICY" \
@@ -63,15 +79,3 @@ run: |
     --trackio.disable_artifact=true \
     --num_workers=8 \
     $TRAIN_ARGS
-  train_rc=$?
-  # The pushes hold pretrained_model, what runs the policy; the last
-  # checkpoint's training_state, the optimizer's state, goes to main's
-  # training_state/ too, to resume from.
-  ckpt="outputs/lerobot/$JOB_NAME/checkpoints/last"
-  if [ -n "$HUB_REPO" ] && [ -d "$ckpt/training_state" ]; then
-    uv run --no-dev python -c "import sys; from huggingface_hub import HfApi; \
-  HfApi().upload_folder(repo_id=sys.argv[1], folder_path=sys.argv[2], \
-  path_in_repo='training_state', commit_message='Add the last training state')" \
-      "$HUB_REPO" "$(readlink -f "$ckpt")/training_state" || train_rc=1
-  fi
-  exit $train_rc

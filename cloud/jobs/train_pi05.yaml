@@ -104,14 +104,7 @@ secrets:
 setup: |
   source cloud/jobs/train_common.sh
   train_checks
-  if [ -n "$RESUME_REPO" ] && [ -z "$HUB_REPO" ]; then
-    echo "RESUME_REPO is pushed with HUB_REPO's checkpoints: set HUB_REPO" >&2
-    exit 1
-  fi
-  if [ "$RESUME" = 1 ] && [ -z "$RESUME_REPO" ]; then
-    echo "RESUME=1 resumes from RESUME_REPO: set it" >&2
-    exit 1
-  fi
+  train_resume_checks
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
@@ -162,22 +155,8 @@ setup: |
   if [ "$SPLIT_FRONT_CAM" = 1 ]; then
     uv run --no-dev python -m models.split_camera "$HOME/pi05_base" || exit 1
   fi
-  # The newest checkpoint of RESUME_REPO, whole, to ~/resume; its
-  # train_config.json's path goes to ~/resume_config for the run. A download
-  # that fails or stalls past 30 minutes fails the setup, as fetch's does.
   if [ "$RESUME" = 1 ]; then
-    timeout 1800 uv run --no-dev python - "$RESUME_REPO" "$HOME/resume" <<'EOF' \
-      || { echo "Downloading the checkpoint of $RESUME_REPO failed or took 30 minutes" >&2; exit 1; }
-  import sys
-  from pathlib import Path
-
-  from lerobot.common.train_utils import resolve_resume_checkpoint
-
-  step = resolve_resume_checkpoint(sys.argv[1], Path(sys.argv[2]))
-  config = step / "pretrained_model" / "train_config.json"
-  (Path.home() / "resume_config").write_text(str(config))
-  print("resuming from", config)
-  EOF
+    fetch_resume "$RESUME_REPO"
   fi
 
 run: |
