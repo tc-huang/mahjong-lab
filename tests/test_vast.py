@@ -770,3 +770,42 @@ def test_state_holds_its_name(monkeypatch, tmp_path):
     store.save({"name": "rec", "id": 9})
     assert (tmp_path / "rec.json").exists()
     assert store.load("rec") == {"name": "rec", "id": 9}
+
+
+def _followed(monkeypatch, job, env):
+    """launch() with --follow on a job's task, resuming a stored instance;
+    what it calls in follow."""
+    calls = []
+    spec = yaml.safe_load((launch.ENTRY.parents[1] / f"jobs/{job}.yaml").read_text())
+    monkeypatch.setattr(package, "commit_to_run", lambda given: "abc")
+    monkeypatch.setattr(package, "task_at", lambda path, commit: spec)
+    monkeypatch.setattr(launch.hub_repos, "prepare", lambda *a, **k: {})
+    monkeypatch.setattr(package, "scripts", lambda *a, **k: {"env.sh": ""})
+    monkeypatch.setattr(package, "code_archive", lambda commit: b"")
+    monkeypatch.setattr(store, "load", lambda name: {"id": 7, "name": name})
+    monkeypatch.setattr(host, "bring_up", lambda *a, **k: None)
+    monkeypatch.setattr(following, "follow", lambda *a, **k: calls.append("follow"))
+    monkeypatch.setattr(
+        following, "finish", lambda state, repo: calls.append(("finish", repo))
+    )
+    args = SimpleNamespace(
+        task=Path(f"cloud/jobs/{job}.yaml"), commit=None, env=env, yes=True,
+        no_secret=[], follow=True, fetch=None, keep=False, self_stop_minutes=None,
+        resume=True, state="s", early_stop=None, min_down_mbps=0, max_hours=1,
+    )  # fmt: skip
+    launch.launch(args)
+    return calls
+
+
+def test_a_followed_training_ends_with_the_weights_checked(monkeypatch):
+    calls = _followed(monkeypatch, "train_pi05", ["HUB_REPO=o/pi05_x"])
+    assert calls == [("finish", "o/pi05_x")]
+
+
+def test_a_followed_training_without_a_hub_repo_is_refused(monkeypatch):
+    with pytest.raises(SystemExit, match="set HUB_REPO"):
+        _followed(monkeypatch, "train_act", [])
+
+
+def test_a_followed_evaluation_still_follows(monkeypatch):
+    assert _followed(monkeypatch, "eval", ["NAME=run"]) == ["follow"]

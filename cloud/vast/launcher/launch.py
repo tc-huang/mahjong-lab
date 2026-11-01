@@ -138,6 +138,14 @@ def launch(args: argparse.Namespace) -> None:
     commit = package.commit_to_run(args.commit)
     task = package.task_at(args.task, commit)
     overrides = dict(pair.split("=", 1) for pair in args.env)
+    # A training keeps its weights on the Hub, which is where --follow checks
+    # for them before it destroys the host; with no HUB_REPO they would go
+    # with it.
+    weights_repo = None
+    if args.follow and hub_repos.job_of(task) == "train":
+        weights_repo = hub_repos.task_envs(task, overrides).get("HUB_REPO")
+        if not weights_repo:
+            sys.exit("a followed training keeps its weights on the Hub: set HUB_REPO")
     overrides.update(hub_repos.prepare(task, overrides, dry=not args.yes))
     files = package.scripts(task, overrides, tuple(args.no_secret), commit)
     archive = package.code_archive(commit)
@@ -171,5 +179,7 @@ def launch(args: argparse.Namespace) -> None:
         max_hours=args.max_hours,
         self_stop_minutes=self_stop_minutes,
     )
-    if args.follow:
+    if weights_repo:
+        follow.finish(state, weights_repo)
+    elif args.follow:
         follow.follow(state, fetch, args.early_stop, args.keep)

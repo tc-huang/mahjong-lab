@@ -39,7 +39,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `launch`                              | 租機器、上傳程式碼、開始跑 task                                       |
 | `status`、`logs [N]`                  | 機器的狀態與時數；log 的最後 `N` 行                                   |
 | `follow`                              | 接上已經在跑的 run；見[跟到結束](#跟到結束)                           |
-| `finish --repo <Hub 上的 model repo>` | 等訓練跑完、確認 Hub 的 `main` 有權重，然後刪機器                     |
+| `finish --repo <Hub 上的 model repo>` | 訓練用 `--follow` 時做的事：等訓練跑完、確認 Hub 的 `main` 有權重，然後刪機器 |
 | `stop`、`destroy`                     | 暫停機器並保留硬碟；刪除機器                                          |
 | `exec '<指令>' < 輸入`                | 在機器上執行指令                                                      |
 
@@ -212,14 +212,13 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 
 ### 在 community 主機上訓練
 
-gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取；用 `finish` 收尾，因為 `--follow` 不會檢查 Hub 上的權重：
+gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取。訓練加 `--follow` 會等 run 結束、確認 `HUB_REPO` 的 `main` 有權重，才刪機器，所以一定要給 `HUB_REPO`（沒加 `--follow` 啟動的 run 用 `finish --repo <HUB_REPO>` 收尾）：
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --yes
-uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<模型>
+  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --follow --yes
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。

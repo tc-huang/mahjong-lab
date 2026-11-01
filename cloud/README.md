@@ -39,7 +39,7 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `launch`                         | rents, uploads the code and starts the task                                             |
 | `status`, `logs [N]`             | the instance's status and hours; the last `N` lines of its log                          |
 | `follow`                         | stays with a run already going; see [Following a run](#following-a-run)                 |
-| `finish --repo <Hub model repo>` | waits for a training run, checks the Hub's `main` holds the weights, then destroys      |
+| `finish --repo <Hub model repo>` | what `--follow` does for a training: waits for the run, checks the Hub's `main` holds the weights, then destroys |
 | `stop`, `destroy`                | stops the instance, keeping its disk; destroys it                                       |
 | `exec '<command>' < input`       | runs a command on the instance                                                          |
 
@@ -212,14 +212,13 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 
 ### Training on a community host
 
-`HF_TOKEN` on the host reads the gated tokenizer; `finish` ends the run, as `--follow` does not check the Hub for weights:
+`HF_TOKEN` on the host reads the gated tokenizer. `--follow` on a training waits for the run, checks that `HUB_REPO`'s `main` holds the weights and then destroys the instance, so it needs `HUB_REPO` (`finish --repo <HUB_REPO>` does the same for a run launched without it):
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<model> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --yes
-uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<model>
+  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --follow --yes
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push, none of the later checkpoints will reach it either.
