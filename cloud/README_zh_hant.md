@@ -7,7 +7,8 @@
 | 路徑                          | 內容                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `cloud/jobs/`                 | job 的 yaml，以及它們在主機上執行的腳本                                 |
-| `cloud/vast/vast.py`          | 啟動器：租機器、上傳、啟動、跟到結束、停機                              |
+| `cloud/vast/vast.py`          | 啟動器的命令列 |
+| `cloud/vast/launcher/`        | 實際的工作，一個模組負責一件事：`store`、`api`、`offers`、`package`、`host`、`launch`、`follow` |
 | `cloud/vast/ovphysx_gates.py` | 遷移到 ovphysx 的各道檢查，在變成 job 之前透過 `lab.yaml` 的 `CMD` 執行 |
 | `outputs/vast/`               | 機器狀態、看門狗的 log、每次訓練 log 的結尾                             |
 
@@ -20,7 +21,7 @@ yaml 用的是 SkyPilot 的 task 格式（`envs`、`secrets`、`setup`、`run`�
 | vast.ai API key | `~/.config/vastai/vast_api_key`                      | 檔案內容只有 key；`vastai` CLI 的 `set api-key` 也會寫這裡，但這個專案不再安裝 CLI     |
 | SSH 金鑰        | `~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`               | 公鑰會掛到每台新機器上：只靠帳號上登記的金鑰連線會被拒絕                               |
 | Hub token       | shell 或 repository 根目錄 `.env` 的 `HF_TOKEN_JOBS` | 見 [Hub repo 與 token](#hub-repo-與-token)                                             |
-| 其他 secret     | 依序從 shell、`.env` 取值                            | yaml 的 `secrets` 列出的項目；`WANDB_API_KEY` 還會查 `~/.netrc`，不過現在沒有 job 用到 |
+| 其他 secret | 依序從 shell、`.env` 取值 | yaml 的 `secrets` 列出的項目 |
 
 ## 啟動
 
@@ -42,8 +43,6 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `finish --repo <Hub 上的 model repo>` | 等訓練跑完、確認 Hub 的 `main` 有權重，然後刪機器                     |
 | `stop`、`destroy`                     | 暫停機器並保留硬碟；刪除機器                                          |
 | `exec '<指令>' < 輸入`                | 在機器上執行指令                                                      |
-| `copy <目錄> --to <state> <目的目錄>` | 把目錄複製到另一台機器                                                |
-| `attach-key <公鑰檔>`                 | 再掛一把 SSH 金鑰                                                     |
 
 `--state NAME` 寫在指令前面，把機器的狀態存在 `outputs/vast/NAME.json`，所以可以同時開好幾台：每台機器用一個名字，之後對它下的指令都帶同一個名字。
 
@@ -58,9 +57,9 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--ram`、`--cpus`                                      | 見下、8              | 主機記憶體（GB）；CPU 核心數                                                          |
 | `--min-driver`                                         | task 的 `MIN_DRIVER` | 最舊可接受的 NVIDIA driver；task 沒有設定時是 580.65                                  |
 | `--community`                                          | 關                   | 租個人提供的主機：先讀 [community 主機](#community-主機)                              |
-| `--offer`、`--machine`                                 | 最便宜的             | 租這個 offer，或這台機器的 offer                                                      |
+| `--machine` | 最便宜的 | 租這台機器的 offer |
 | `--no-secret`                                          |                      | 不把 task 的某個 secret 放上主機                                                      |
-| `--run`、`--hold`、`--resume`                          |                      | 用自己的腳本取代 task 的 run；只上傳不啟動；在已租的機器上啟動                        |
+| `--resume` | | 在已租的機器上執行 |
 | `--follow`                                             | 關                   | 留到 run 結束，把結果傳回本機並刪機器                                                 |
 | `--label`                                              | task 的名稱          | 機器在 vast.ai 後台顯示的名稱                                                         |
 | `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                               |
@@ -69,10 +68,9 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 
 ### 會上傳什麼
 
-程式碼是該 commit 的 `git archive`，完整 SHA 會設成 task 的 `GIT_COMMIT`；task yaml 和 `--run` 腳本也是讀該 commit 裡的版本。另外會多帶兩樣：
+程式碼是該 commit 的 `git archive`，完整 SHA 會設成 task 的 `GIT_COMMIT`；task yaml 也是讀該 commit 裡的版本。手臂的 mesh 本機用 `fetch_so_arm.py` 抓好、不在 git 裡，會一起上傳，setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
 
-- **手臂的 mesh**：本機用 `fetch_so_arm.py` 抓好、不在 git 裡，一起上傳後 setup 看到已是最新，就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
-- **2026-10-23 以前的 commit 釘的 submodule**：從本機的 checkout 打包（先 `git submodule update --init`）。`git archive` 會讓它是空的，`uv sync` 就會因為那些 commit 以 editable 路徑依賴它而失敗。之後的 commit 沒有 submodule。
+2026-10-23 以前的 commit 釘了 submodule，`git archive` 會讓它是空的，`uv sync` 因此失敗：要重跑這些 commit，請用 `6ca0e5d` 版本的 `vast.py`。
 
 ### 會租到哪些主機
 
@@ -230,12 +228,12 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<�
 - pi0.5 用 float32 和 fused AdamW，batch 16 的峰值是 72 GB。帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
 - `--max-hours` 要涵蓋訓練加上傳。餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
 - 完全不放 token（`--no-secret HF_TOKEN`）時，主機讀不到 gated 的 PaliGemma tokenizer，所以 pi0.5 不能這樣跑。
-- `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
+- 訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載，但資料集都是透過 Hub 送到主機。
 
 ## 挑主機
 
 - **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上。
-- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 租（`--machine`），會在租之前才查它當下的 offer。
+- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，所以用 machine id 租（`--machine`），會在租之前才查它當下的 offer。
 - **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`（30）。2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上；現在 `launch` 會自己刪掉這些機器（見[安全機制](#安全機制)）。
 - **網路**：要上傳程式碼、下載模型與 Isaac Sim。太慢的主機會被 `--min-down-mbps` 刪掉：曾有一台下載 setup 的套件只有 1 MB/s，offer 標示的頻寬並不可靠。本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
 

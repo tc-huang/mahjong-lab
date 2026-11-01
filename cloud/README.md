@@ -7,7 +7,8 @@ Everything that runs on a rented GPU: acceptance, recording, training, evaluatio
 | Path                          | Holds                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------- |
 | `cloud/jobs/`                 | the job yamls, and the scripts they run on the host                               |
-| `cloud/vast/vast.py`          | the launcher: rents, uploads, starts, follows and stops an instance               |
+| `cloud/vast/vast.py`          | the launcher's command line |
+| `cloud/vast/launcher/`        | its work, a module a concern: `store`, `api`, `offers`, `package`, `host`, `launch`, `follow` |
 | `cloud/vast/ovphysx_gates.py` | the ovphysx migration's gates, run through `lab.yaml`'s `CMD` until they are jobs |
 | `outputs/vast/`               | instance state, the watchdog's log and the end of each training log               |
 
@@ -20,7 +21,7 @@ The yamls use SkyPilot's task format (`envs`, `secrets`, `setup`, `run`), but Sk
 | vast.ai API key | `~/.config/vastai/vast_api_key`                          | a file holding only the key; the `vastai` CLI's `set api-key` writes it too, but the CLI is not a dependency here |
 | SSH key         | `~/.ssh/id_ed25519`, or `VAST_SSH_KEY`                   | its public key is attached to each new instance: the key registered on the account alone was refused              |
 | Hub token       | `HF_TOKEN_JOBS`, in the shell or the repository's `.env` | see [Hub repos and the token](#hub-repos-and-the-token)                                                           |
-| Other secrets   | the shell, then `.env`                                   | what the yaml's `secrets` names; `WANDB_API_KEY` also falls back on `~/.netrc`, though no job asks for it now     |
+| Other secrets | the shell, then `.env` | what the yaml's `secrets` names |
 
 ## Launching
 
@@ -42,8 +43,6 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `finish --repo <Hub model repo>` | waits for a training run, checks the Hub's `main` holds the weights, then destroys      |
 | `stop`, `destroy`                | stops the instance, keeping its disk; destroys it                                       |
 | `exec '<command>' < input`       | runs a command on the instance                                                          |
-| `copy <dir> --to <state> <dest>` | copies a directory to another instance                                                  |
-| `attach-key <public key file>`   | attaches another SSH key                                                                |
 
 `--state NAME`, before the command, keeps the instance's state in `outputs/vast/NAME.json`, so several can run at once: use one name per instance, and the same name for every later command on it.
 
@@ -58,9 +57,9 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--ram`, `--cpus`                                      | see below, 8            | the host memory in GB; the CPU cores                                                                               |
 | `--min-driver`                                         | the task's `MIN_DRIVER` | the oldest NVIDIA driver; 580.65 for a task with none                                                              |
 | `--community`                                          | off                     | rents from hosts run by individuals: read [Community hosts](#community-hosts) first                                |
-| `--offer`, `--machine`                                 | the cheapest            | rents this offer or this machine's offer                                                                           |
+| `--machine` | the cheapest | rents this machine's offer |
 | `--no-secret`                                          |                         | leaves a task's secret off the host                                                                                |
-| `--run`, `--hold`, `--resume`                          |                         | runs a script of your own instead of the task's; uploads and starts nothing; starts on the instance already rented |
+| `--resume` | | runs on the instance already rented |
 | `--follow`                                             | off                     | stays until the run ends, brings its results home and destroys the instance                                        |
 | `--label`                                              | the task's name         | the instance's name in vast.ai's console                                                                           |
 | `--watchdog`, `--self-stop-minutes`, `--min-down-mbps` | stop, 15, 20            | see [Safeguards](#safeguards)                                                                                      |
@@ -69,10 +68,9 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 
 ### What gets uploaded
 
-The code is `git archive` of the commit, whose full SHA becomes the task's `GIT_COMMIT`, and the task yaml and any `--run` script are read as that commit has them. Two things are added:
+The code is `git archive` of the commit, whose full SHA becomes the task's `GIT_COMMIT`, and the task yaml is read as that commit has it. The arm's meshes, which `fetch_so_arm.py` fetched here and git does not hold, go with it, so setup finds them up to date and makes no GitHub API calls: hosts sharing an IP had used up the anonymous limit.
 
-- **The arm's meshes**, which `fetch_so_arm.py` fetched here and git does not hold, so setup finds them up to date and makes no GitHub API calls: hosts sharing an IP had used up the anonymous limit.
-- **The submodule of a commit from before 2026-10-23**, from its checkout here (`git submodule update --init` first): `git archive` leaves it empty, and `uv sync` then fails on that commit's editable dependency on it. Later commits have none.
+A commit from before 2026-10-23 pins a submodule that `git archive` leaves empty, so `uv sync` fails on it: to rerun one, use `vast.py` as of `6ca0e5d`.
 
 ### Which hosts are rented
 
@@ -230,12 +228,12 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<m
 - pi0.5 peaks at 72 GB at batch 16 in float32 with fused AdamW. With three 224 images (front_cam split) batch 16 runs out of memory on 96 GB, and batch 12 takes 91.7 GB.
 - `--max-hours` has to cover the training and the uploads. With little credit, run a loop here that reads it every 2 minutes and stops (not destroys) the instance under a threshold, keeping its disk and checkpoints.
 - With no token on the host (`--no-secret HF_TOKEN`), the gated PaliGemma tokenizer cannot be read, so pi0.5 cannot run that way.
-- `copy` moves a dataset from the recording instance to the training one, held with `--hold` until it arrives, over SSH with a key made for the copy, and compares both sides' files and sizes. The training task uses a dataset already in `~/datasets/$DATASET` instead of downloading it.
+- The training task uses a dataset already in `~/datasets/$DATASET` instead of downloading it, but datasets reach a host through the Hub.
 
 ## Choosing hosts
 
 - **GPU**: Isaac Sim renders on RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO line; not A100 or H100), with a driver of 580.95 or later.
-- **Offer ids change**: some hosts renumber their offer every minute, and `launch --offer` answers "is gone". Rent by machine id (`--machine`), whose offer is looked up just before renting.
+- **Offer ids change**: some hosts renumber their offer every minute, so rent by machine id (`--machine`), whose offer is looked up just before renting.
 - **Hosts that never start**: the GPU not attached to the container (`failed to inject CDI devices`, the instance stuck at created), or ssh refusing the key. Read `status_msg`, and destroy such an instance at once rather than waiting out `BOOT_MINUTES` (30). On 2026-10-23 three hosts refused ssh for 12 to 20 minutes and one showed no status for 20, where those that started answered within a minute; `launch` now destroys these itself ([Safeguards](#safeguards)).
 - **Network**: the code goes up, and the model and Isaac Sim come down. A slow host is destroyed by `--min-down-mbps`: one fetched setup's packages at 1 MB/s, and an offer's listed bandwidth was no guide. An upload here of about 1 MB/s makes the code's upload take minutes.
 

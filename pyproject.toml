@@ -70,7 +70,7 @@ check_untyped_defs = true
 [tool.pytest.ini_options]
 # src/ on sys.path, as the editable install's .pth also puts it, so the tests
 # import the first-party modules even where the project is not installed.
-pythonpath = ["src"]
+pythonpath = ["src", "cloud/vast"]
 testpaths = ["tests"]
 markers = [
     "sim: steps a simulation for 5 s or more on the CPU image; skipped without --run-sim",
