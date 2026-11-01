@@ -4,17 +4,15 @@
 
 在雲端 GPU 主機上執行的工作，不論由哪個平台租用。一個 job 是一份 SkyPilot task yaml（`envs`、`secrets`、`setup`、`run`），加上它的 `run` 呼叫的腳本；各平台的啟動器執行同一份 yaml：
 
-| 平台                | 啟動器                                                                                        | 最後一次實機            |
-| ------------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
-| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README_zh_hant.md)                                   | 2026-10-13，已凍結      |
-| vast.ai             | [`cloud/vast/vast.py`](../vast/README_zh_hant.md)；community 主機用 `cloud/vast/community.sh` | 2026-10-30（community） |
-| RunPod community    | [`cloud/runpod/runpod.py`](../skypilot/README_zh_hant.md#runpod-community-cloud)              | 2026-10-14，已凍結      |
+| 平台    | 啟動器                                                                                        | 最後一次實機            |
+| ------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| vast.ai | [`cloud/vast/vast.py`](../vast/README_zh_hant.md)；community 主機用 `cloud/vast/community.sh` | 2026-10-30（community） |
 
-已凍結的啟動器不再加功能，只靠離線測試檢查；job 的開發都在 vast.ai 上。
+SkyPilot 與 RunPod 的啟動器最後一次實機分別是 2026-10-13 與 2026-10-14，已封存在 [`archive/cloud`](../../archive/cloud/README_zh_hant.md)。
 
 job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機：訓練 job 每存一個 checkpoint 就推上 Hub（`hub_checkpoints.py`），所以主機中途不見時，最多只遺失正在寫的那一個。
 
-job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔案（`git archive`），並把它的完整 SHA 設成 `GIT_COMMIT`；`launch.sh` 和 `community.sh` 送的是 HEAD，所以 working tree 有未 commit 的修改時會拒絕啟動。accept、record、eval、dagger 和訓練 job 拿不到 commit 就在一開始停下（`git_commit.py`，Isaac Lab job 的結束碼是 8），並把 commit 記進產出：驗收紀錄、評估與 DAgger 結果旁的 `run.json`（含 seed）、每個 checkpoint 在 Hub 上的 commit message，以及 pi0.5 的 card。test job 是用來檢查程式碼本身的，不需要。
+job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔案（`git archive`），並把它的完整 SHA 設成 `GIT_COMMIT`；`vast.py` 沒給 `--commit` 時和 `community.sh` 送的是 HEAD，所以 working tree 有未 commit 的修改時會拒絕啟動。accept、record、eval、dagger 和訓練 job 拿不到 commit 就在一開始停下（`git_commit.py`，Isaac Lab job 的結束碼是 8），並把 commit 記進產出：驗收紀錄、評估與 DAgger 結果旁的 `run.json`（含 seed）、每個 checkpoint 在 Hub 上的 commit message，以及 pi0.5 的 card。test job 是用來檢查程式碼本身的，不需要。
 
 每個 checkpoint 都附上 `training_seeds.json`，記錄訓練資料用過的 seed（`src/data/training_seeds.py`）。eval 和 dagger job 要用的 seed 如果在其中，就在執行前以結束碼 10 停下，因為那會抽到模型訓練時看過的場景；`run.json` 記下是否重疊，沒有這個檔案的舊模型記為 null。
 
@@ -30,7 +28,7 @@ job 只跑已 commit 的程式碼。每個啟動器都送出某個 commit 的檔
 | `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                              |
 | `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                                       |
 
-Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，driver 和 Isaac Lab 的版本也和 `cloud/skypilot/isaaclab/lab.yaml` 一致。它們跑在 `vast.py` 的公開基本 image 上，需要的函式庫由 `setup_lab.sh` 補齊。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
+Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 yaml；`tests/test_jobs.py` 檢查它們主機的設定彼此一致，driver 和 Isaac Lab 的版本也和 `cloud/jobs/lab.yaml` 一致。它們跑在 `vast.py` 的公開基本 image 上，需要的函式庫由 `setup_lab.sh` 補齊。它們的腳本接受 `DEVICE`（預設 `cuda:0`），所以像 `accept.py`、`test.py` 一樣也能在 CPU image 裡跑。
 
 | 腳本                   | 使用者                                                                 |
 | ---------------------- | ---------------------------------------------------------------------- |
@@ -41,7 +39,7 @@ Isaac Lab 的 job（訓練以外）setup 與執行方式相同，各有一份 ya
 | `git_commit.py`        | test 以外的 Isaac Lab job：程式碼的 commit，拿不到就以 8 結束          |
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                     |
 
-PI0、SmolVLA 和 VLABench 的 task 留在 [`cloud/skypilot`](../skypilot/README_zh_hant.md)。
+PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../../archive/cloud/skypilot/README_zh_hant.md)。
 
 ## Hub repo 與 token
 

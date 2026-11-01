@@ -26,7 +26,7 @@
 訓練與評估的指令：
 
 ```bash
-cloud/skypilot/launch.sh -c act-red -i 10 --down cloud/jobs/train_act.yaml \
+archive/cloud/skypilot/launch.sh -c act-red -i 10 --down cloud/jobs/train_act.yaml \
   --env DATASET=tray01_red --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red \
   --env HUB_REPO=tc-huang/act_mahjong_v1_tray01_red \
   --env TRAIN_ARGS="--steps=50000 --save_freq=10000"

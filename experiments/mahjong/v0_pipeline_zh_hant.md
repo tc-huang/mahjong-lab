@@ -22,7 +22,7 @@
 
 ```sh
 # Cloud GPU, PhysX, watched on the VNC display
-cloud/skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted \
+archive/cloud/skypilot/isaaclab/lab.sh gui -m env.lightbox.isaaclab.scripted \
   --task <id> --num_envs 4 --viz kit
 
 # Local CPU image, Newton MuJoCo-Warp
@@ -101,7 +101,7 @@ docker run --rm -v "$PWD:/workspace" -v isaaclab-cpu-cache:/root/.cache \
   --dataset_dir outputs/dr_check --randomize camera,arm physics=newton_mjwarp
 
 # Cloud GPU, PhysX and RTX: a dataset with every group
-cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+archive/cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task Mahjong-ReachRandom-SO101-v0 --num_envs 20 --episodes 60 \
   --root dataset/mahjong_isaac/reach_random_dr --randomize all --no-hdf5_compression
 ```
@@ -128,7 +128,7 @@ cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 `record_dataset.py` 不認得的參數會轉交給 `scripted.py`，所以直接加在錄製指令後面：
 
 ```sh
-cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+archive/cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
   --no-hdf5_compression --action_noise_std <弧度> --action_noise_tau 0.5
 ```
@@ -147,7 +147,7 @@ cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
 於 2026-10-02 在 SkyPilot 租的 RunPod A40（48 GB VRAM、7.65 核 CPU）上，各 task 錄 60 個成功回合：
 
 ```sh
-cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+archive/cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <環境數> --episodes 60 --root dataset/mahjong_isaac/<名稱> \
   --example_hdf5 dataset/mahjong_isaac/examples/<名稱>.hdf5 --no-hdf5_compression
 ```
@@ -209,7 +209,7 @@ LeRobot v3 格式，30 fps，存在 `dataset/mahjong_isaac/<名稱>/`（`dataset
 資料集錄在 pod 上，`dataset/` 被 git 忽略，要自己拉回本機：
 
 ```sh
-cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isaac/<名稱>
+archive/cloud/skypilot/isaaclab/lab.sh pull dataset/mahjong_isaac/<名稱> dataset/mahjong_isaac/<名稱>
 ```
 
 用 Rerun viewer 預覽一個回合的兩台相機畫面，以及關節狀態與 action 隨時間的變化。在 macOS 上 torchcodec 找不到它支援的 FFmpeg，會先印出一段 traceback，LeRobot 再改用 PyAV，畫面照樣讀得到。
@@ -281,11 +281,11 @@ sky down act-mahjong
 **1. 訓練**（約 4.6 小時、約 $10）
 
 ```sh
-cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/jobs/train_pi05.yaml \
+archive/cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/jobs/train_pi05.yaml \
   --env HUB_REPO=tc-huang/pi05_mahjong_reach_random_1k
 ```
 
-- `cloud/skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../cloud/skypilot/README_zh_hant.md)。
+- `archive/cloud/skypilot/launch.sh` 只傳 task 要的 `HF_TOKEN` 與 `WANDB_API_KEY`，見 [skypilot](../../archive/cloud/skypilot/README_zh_hant.md)。
 - 資料集由 pod 從 Hub 的 `DATASET_REPO`（預設 `tc-huang/mahjong_reach_random_1k`）下載，不從本機上傳：pod 上 0.9 GB 只要約 16 秒，從家用網路上傳到歐洲的 pod 則要 45 分鐘以上。只在本機的資料集先用 `src/data/push_to_hub.py` 推成私有 dataset。
 - 指令會一直顯示 log；按 Ctrl+C 只停止顯示，訓練照跑。之後用 `sky logs pi05-reach` 再看，或打開 log 開頭印出的 W&B 連結。
 - 每 4,000 步的 checkpoint 存好後就推到 Hub 的 `step-<步數>` branch，最後一個也放在 `main`。訓練結束、閒置 10 分鐘後叢集自動刪除。
@@ -294,11 +294,11 @@ cloud/skypilot/launch.sh -c pi05-reach -i 10 --down cloud/jobs/train_pi05.yaml \
 **2. 評估**（約 45 分鐘、約 $0.6）
 
 ```sh
-ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 cloud/skypilot/isaaclab/lab.sh up
+ACCEPT_EULA=Y UP_GPUS=RTX6000-Ada:1 archive/cloud/skypilot/isaaclab/lab.sh up
 archive/v0/cloud/skypilot/isaaclab/lab.sh eval hf:tc-huang/pi05_mahjong_reach_random_1k@step-012000 \
   Mahjong-ReachRandom-SO101-v0 --num_envs 25 --n_episodes 50 --viz none \
   --eval_arg=--policy.n_action_steps=10 --eval_arg=--policy.compile_model=false
-cloud/skypilot/isaaclab/lab.sh down
+archive/cloud/skypilot/isaaclab/lab.sh down
 ```
 
 - 2026-10-05 以前的 `serve.py` 在一次評估的第二批以後，會把牌放回場景的預設位置（排成一直線），那時要把 50 回合分成兩次、每次一批來跑；已修正，見[重新評估](v0_eval_reach_random_1k_zh_hant.md#重新評估每批都放在第一批)。
@@ -307,7 +307,7 @@ cloud/skypilot/isaaclab/lab.sh down
 - 結果拉回 `outputs/eval/<task>_<UTC 時間>/`，結束時印出成功率。
 - 一定要指定 `UP_GPUS`：fp32 的 pi0.5 權重 16.6 GB，加上 25 個環境要 48 GB 的卡，而 `lab.yaml` 預設挑最便宜的，可能挑到 24 GB 的 RTX 3090。RTX 6000 Ada 沒有空機時，改試 `RTXA6000:1` 或 `L40S:1`；RunPod 的 A40 常遇到太舊的驅動。
 - 評完立刻 `down`：`lab.yaml` 閒置 20 分鐘才會自動關機。
-- 評估中途斷線時，job 仍在 pod 上跑；等它結束後用 `cloud/skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>` 拉回結果。
+- 評估中途斷線時，job 仍在 pod 上跑；等它結束後用 `archive/cloud/skypilot/isaaclab/lab.sh pull outputs/eval/<dir> outputs/eval/<dir>` 拉回結果。
 
 ## 3. 模擬評估
 
@@ -319,14 +319,14 @@ cloud/skypilot/isaaclab/lab.sh down
 
 **相關檔案**
 
-- `cloud/skypilot/isaaclab/lab.sh`：`eval` 子指令。
+- `archive/cloud/skypilot/isaaclab/lab.sh`：`eval` 子指令。
 - `src/env/lerobot_plugin/`：註冊 `--env.type=mahjong`，在 server 的弧度和資料集的單位之間換算。
 - `src/env/remote/client.py`：gymnasium `VectorEnv`，把 `reset`、`step` 等呼叫轉給 server。
 - `src/models/dummy/`：不看 observation 的 policy（`--policy.type=dummy`），沒有 checkpoint 時用來測試環境與評估流程。
 
 **指令**
 
-先開好 `isaaclab` 叢集（見 [skypilot 的 Isaac Lab 叢集](../../cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
+先開好 `isaaclab` 叢集（見 [skypilot 的 Isaac Lab 叢集](../../archive/cloud/skypilot/README_zh_hant.md#isaac-lab-叢集)），再把下載回來的 checkpoint 交給 `eval`。路徑要相對於 repository 根目錄，指到含有 `config.json` 的 `pretrained_model`：
 
 ```sh
 archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
@@ -340,7 +340,7 @@ archive/v0/cloud/skypilot/isaaclab/lab.sh eval \
 2. 在 pod 上執行 `env.lightbox.isaaclab.serve --lerobot_eval`：先在 repository 的 uv 專案啟動 `lerobot-eval`，再在 Isaac Lab 的 uv 專案啟動任務 server，兩邊透過 `ws://127.0.0.1:8765` 連線。`--eval.batch_size` 會自動設成 `--num_envs`；`lerobot-eval` 結束後 server 也跟著結束，並沿用它的 exit status。
 3. `lab.sh pull` 把結果拉回本機，見[評估結果](v0_eval_act_smolvla_zh_hant.md)。
 
-- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `cloud/skypilot/isaaclab/lab.sh vnc` 觀看，同時以模擬時間 30 fps 錄成 `viewport/` 下的片段。即使只有一個環境，模擬也只有真實時間的約七分之一，VNC 畫面不會流暢，要看流暢的畫面就看錄下來的片段。加 `--viz none` 改成 headless，約快 10 %。
+- 預設在 VNC 顯示器上開 Kit viewport，畫面跟著 `env_0`，用 `archive/cloud/skypilot/isaaclab/lab.sh vnc` 觀看，同時以模擬時間 30 fps 錄成 `viewport/` 下的片段。即使只有一個環境，模擬也只有真實時間的約七分之一，VNC 畫面不會流暢，要看流暢的畫面就看錄下來的片段。加 `--viz none` 改成 headless，約快 10 %。
 - ACT 要加 temporal ensembling：`--eval_arg=--policy.n_action_steps=1 --eval_arg=--policy.temporal_ensemble_coeff=0.01`。ACT 預設一次規劃 100 步（3.3 秒），中間不看畫面，抓不準牌。
 - 環境數 25 最快：渲染每幀約有 160 ms 的固定成本，環境多才攤得掉；但傳輸和 client 的時間隨環境數線性增加，50 個反而比 25 個慢。各階段的時間見 [archive/v0/src/env/lightbox](../../archive/v0/src/env/lightbox/README_zh_hant.md#雲端-gpu)。
 - `serve.py` 的參數：`--num_envs`（預設 2）、`--n_episodes`（預設 50）。其他 `lerobot-eval` 參數用 `--eval_arg` 一個一個傳，例如 `--eval_arg=--seed=0`。

@@ -6,14 +6,12 @@ What runs on a cloud GPU host, whichever platform rents it. A job is a
 SkyPilot task yaml (`envs`, `secrets`, `setup`, `run`) and the scripts its
 `run` calls; the platforms' launchers run the same yaml:
 
-| Platform            | Launcher                                                                                 | Last on a real host    |
-| ------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
-| RunPod secure cloud | [`cloud/skypilot/launch.sh`](../skypilot/README.md)                                      | 2026-10-13, frozen     |
-| vast.ai             | [`cloud/vast/vast.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` | 2026-10-30 (community) |
-| RunPod community    | [`cloud/runpod/runpod.py`](../skypilot/README.md#runpod-community-cloud)                 | 2026-10-14, frozen     |
+| Platform | Launcher                                                                                 | Last on a real host    |
+| -------- | ---------------------------------------------------------------------------------------- | ---------------------- |
+| vast.ai  | [`cloud/vast/vast.py`](../vast/README.md); a community host's, `cloud/vast/community.sh` | 2026-10-30 (community) |
 
-A frozen launcher gets no new features, and only offline tests check it;
-the jobs are developed on vast.ai.
+The SkyPilot and RunPod launchers, last on a real host on 2026-10-13 and
+2026-10-14, are archived in [`archive/cloud`](../../archive/cloud/README.md).
 
 A job takes its inputs from its `envs` only, and keeps what it makes off
 the host as it goes: a training job pushes each checkpoint to the Hub as it
@@ -21,8 +19,8 @@ is saved (`hub_checkpoints.py`), so a host lost mid-run loses at most the
 checkpoint being written.
 
 A job runs committed code only. Each launcher sends a commit's files,
-`git archive` of it, and sets `GIT_COMMIT` to its full SHA; `launch.sh` and
-`community.sh` refuse a working tree with uncommitted changes, as they send
+`git archive` of it, and sets `GIT_COMMIT` to its full SHA; `vast.py` without
+`--commit` and `community.sh` refuse a working tree with uncommitted changes, as they send
 HEAD. The accept, record, eval, dagger and training jobs stop before
 anything else without that commit (`git_commit.py`, exit code 8 in the
 Isaac Lab jobs), and name it in what they make: the acceptance record,
@@ -49,7 +47,7 @@ The jobs are peers: none runs another. The training jobs train on a Hub dataset.
 
 The Isaac Lab jobs (all but training) set up and run alike, each with its
 own yaml; `tests/test_jobs.py` keeps their hosts' setup equal to one
-another's, and their driver and Isaac Lab versions to `cloud/skypilot/isaaclab/lab.yaml`'s.
+another's, and their driver and Isaac Lab versions to `cloud/jobs/lab.yaml`'s.
 They run on `vast.py`'s public base image, and `setup_lab.sh` gives them what Kit
 needs. Their scripts take
 `DEVICE` (`cuda:0` by default), so that, like `accept.py` and `test.py`,
@@ -64,7 +62,7 @@ they also run in the CPU image.
 | `git_commit.py`        | the Isaac Lab jobs but test: the code's commit, or exit 8                          |
 | `hub_checkpoints.py`   | the training jobs: runs the training, pushing each checkpoint saved                |
 
-PI0, SmolVLA and the VLABench tasks stay in [`cloud/skypilot`](../skypilot/README.md).
+PI0, SmolVLA and the VLABench tasks are archived in [`archive/cloud/skypilot`](../../archive/cloud/skypilot/README.md).
 
 ## Hub repos and the token
 

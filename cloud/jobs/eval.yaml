@@ -50,8 +50,7 @@ envs:
   # on the host only.
   HUB_OWNER: ""
   TRACE: all
-  # The code's commit, which vast.py and cloud/skypilot/launch.sh set
-  # (git_commit.py).
+  # The code's commit, which vast.py sets (git_commit.py).
   GIT_COMMIT: ""
   # 1: the Hub repos the job writes are opened private, else public
   # (cloud/jobs/hub_repos.py).

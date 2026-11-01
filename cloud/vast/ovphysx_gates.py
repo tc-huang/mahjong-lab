@@ -1,6 +1,6 @@
 """The gates of moving the cloud's physics from isaacsim_physx to ovphysx, on
 one host, run by cloud/vast/community.sh as
-cloud/skypilot/isaaclab/lab.yaml's CMD, in Isaac Lab's environment. A
+cloud/jobs/lab.yaml's CMD, in Isaac Lab's environment. A
 stopgap until cloud/jobs/ holds them as jobs of their own.
 
 In order, each with a time limit, each failing alone:
@@ -16,7 +16,7 @@ In order, each with a time limit, each failing alone:
   isaacsim_physx evaluation ran, on ovphysx; the extra arguments go to
   serve.py, e.g. --settle-steps 10.
 - G2, the scripted policies' acceptance on ovphysx: run_reach as run, and
-  run_tray, run_stand and run_rack's two tasks on FACES, as legacy/record_tray.sh
+  run_tray, run_stand and run_rack's two tasks on FACES, as archive/cloud/vast/legacy/record_tray.sh
   accepted them: 16 environments of 8 episodes, a 5 degree start offset.
 
 Everything goes to outputs/eval/NAME: each gate's log, G1's junit.xml, G3's

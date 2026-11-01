@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["av==15.1.0", "pillow"]
 # ///
-"""Compare VLABench evaluation runs of cloud/skypilot/vlabench_eval.yaml.
+"""Compare VLABench evaluation runs of archive/cloud/skypilot/vlabench_eval.yaml.
 
 Prints, for each track and task the runs share, each run's successes,
 episodes kept, mean intention score, episodes with progress of at least 0.5,

@@ -7,8 +7,7 @@ attribution, license link and change notice on its card. A dataset that
 mahjong_lab.scripts.record recorded has its recording on the card before
 them, written from its meta/recording.json (recording_card.py).
 
-The Hub token comes from HF_TOKEN or the local login. On a SkyPilot cluster,
-put HF_TOKEN in .env, which lab.sh passes as a secret; a fine-grained token
+The Hub token comes from HF_TOKEN or the local login; a fine-grained token
 that can write only this dataset's repository keeps the exposure small.
 
     uv run python src/data/push_to_hub.py dataset/mahjong_v1_tray07_twos_physx_off5 \\

@@ -4,8 +4,8 @@ English | [繁體中文](README_zh_hant.md)
 
 > **Frozen.** `launch.sh` and the tasks here last ran on a real host on
 > 2026-10-13 (pi0.5's training on a RunPod RTX PRO 6000,
-> [quantile stats](../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md));
-> jobs run on [vast](../vast/README.md) now, and later changes here ran
+> [quantile stats](../../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md));
+> jobs run on [vast](../../../cloud/vast/README.md) now, and later changes here ran
 > only the offline tests. The task yaml format stays maintained:
 > `cloud/jobs` and `isaaclab/lab.yaml`, which `vast.py` runs, are written
 > in it. Add no features here; before launching with it again, run
@@ -32,7 +32,7 @@ task tears its cluster down after it goes idle.
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
 2026-10-12 it rented a far larger machine than the task asked for, so no task
 lists Vast any more; see [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md#limits). A training task can run on vast.ai
-as it is without SkyPilot; see [vast](../vast/README.md). The tasks
+as it is without SkyPilot; see [vast](../../../cloud/vast/README.md). The tasks
 that the courses share, such as the Isaac Lab image's own Isaac Lab 2.3.2,
 are in [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README.md).
 
@@ -102,14 +102,14 @@ On cloud GPUs, the pod downloads the Hub dataset `DATASET_REPO` to
 `~/datasets/$DATASET`, and setup stops without either; a dataset only on this
 machine goes to the Hub first (`src/data/push_to_hub.py`). `train_act.yaml`
 needs only `HF_TOKEN`, the organization's token
-([jobs](../jobs/README.md#hub-repos-and-the-token)): it logs to Trackio
+([jobs](../../../cloud/jobs/README.md#hub-repos-and-the-token)): it logs to Trackio
 and pushes the run beside each checkpoint of `HUB_REPO`, the last one's
 `training_state` to `main`'s `training_state/` too. `train_pi0.yaml`
 also needs `WANDB_API_KEY` to publish its last checkpoint and Trackio store
 as the W&B artifact `lerobot/<job name>`. Extra
 flags go through `TRAIN_ARGS`. The v1 ACT run is
 recorded in
-[experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).
+[experiments/mahjong](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md).
 
 ```sh
 cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
@@ -144,7 +144,7 @@ the only ones with a `side_cam`. `DATASET` and `DATASET_REPO` are required. Each
 `pretrained_model` is pushed, once saved, to the private repo `HUB_REPO` on
 the branch `step-<step>`, the last one also to `main`; an empty `HUB_REPO`
 pushes nothing. The run and its evaluation are recorded in
-[experiments/mahjong](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
+[experiments/mahjong](../../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程).
 
 ```sh
 cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
@@ -210,7 +210,7 @@ MuJoCo cannot render with EGL on the host, as the authors run it;
 `--env ALLOW_OSMESA=1` renders on the CPU instead. VLABench's assets come from
 Google Drive through `gdown`, which can refuse when the file has been
 downloaded too often; relaunching later is the fix. The runs so far are
-recorded in [experiments/vlabench](../../experiments/vlabench/README_zh_hant.md).
+recorded in [experiments/vlabench](../../../experiments/vlabench/README_zh_hant.md).
 
 `LEROBOT_POLICY` (with `LEROBOT_REVISION`) evaluates a LeRobot checkpoint
 from the Hub with the same `eval.py` and episodes:
@@ -259,14 +259,14 @@ vast.ai jobs do not, and was not checked on RunPod's default image.
 
 | Task                | Runs                                                                    | RunPod GPUs                        | Cap/hour | Idle stop | Guide                                              |
 | ------------------- | ----------------------------------------------------------------------- | ---------------------------------- | -------- | --------- | -------------------------------------------------- |
-| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | [src/mahjong_lab](../../src/mahjong_lab/README.md) |
+| `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | [src/mahjong_lab](../../../src/mahjong_lab/README.md) |
 
 `isaaclab/` installs Isaac Lab at the commit `docker/Dockerfile` also pins, so the
 mahjong tasks run the same on a CPU and here. The Isaac Lab 2.3.2 that ships in
 NVIDIA's image runs through [skypilot/isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md).
 
 v0's replay renderer, `render_replay.yaml`, is archived in
-[archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml).
+[archive/v0/cloud/skypilot](../../v0/cloud/skypilot/render_replay.yaml).
 
 `isaaclab/lab.sh gui` runs a SkyPilot job on the VNC display `lab.yaml`
 starts, as `skypilot/isaac/gui.sh` does for the shared task.
@@ -370,7 +370,7 @@ pkill -f 'ssh -fN .*5901:localhost:5901'
 Runs a SkyPilot training task on RunPod's community cloud without SkyPilot,
 whose RunPod catalog holds only the secure cloud. `runpod.py` rents a
 pod through RunPod's GraphQL API and runs the task yaml's `envs`, `setup`
-and `run` as [vast](../vast/README.md)'s `vast.py` builds them, so the
+and `run` as [vast](../../../cloud/vast/README.md)'s `vast.py` builds them, so the
 training is the same as on SkyPilot.
 
 ### Setup of runpod.py
@@ -381,7 +381,7 @@ training is the same as on SkyPilot.
   key goes to the pod as `PUBLIC_KEY`.
 - The task's secrets come as vast's do, `HF_TOKEN` being `HF_TOKEN_JOBS`,
   the organization's token, which also opens the job's repos before the
-  pod is rented ([jobs](../jobs/README.md#hub-repos-and-the-token)).
+  pod is rented ([jobs](../../../cloud/jobs/README.md#hub-repos-and-the-token)).
   Community hosts are run by individuals: leave the other secrets off with
   `--no-secret`.
 

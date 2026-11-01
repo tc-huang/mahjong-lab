@@ -9,7 +9,7 @@
 - **Policy 端**：model card 指定的 openpi fork，[Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi) 的 `pi05` 分支，用它的 policy server 以 config `pi05_ft_vlabench_primitive` 載入 checkpoint。
 - **評測端**：同一個 fork 的 `examples/vlabench/eval.py`，在 benchmark 固定的 episode 上執行 VLABench 的 `Evaluator`，每段 action chunk 都向 server 要，最後替每個 episode 計分。
 
-[`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml) 用固定的 commit 把兩端都建起來，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
+[`archive/cloud/skypilot/vlabench_eval.yaml`](../../archive/cloud/skypilot/vlabench_eval.yaml) 用固定的 commit 把兩端都建起來，用法見 [skypilot](../../archive/cloud/skypilot/README_zh_hant.md#vlabench-評測作者的流程)。
 
 這是 [VLABench 紀錄](README_zh_hant.md)之一。這些任務的官方訓練資料見[資料集紀錄](dataset_zh_hant.md)；只用其中的麻將資料、照作者設定以 LeRobot 微調 pi0.5，見[微調紀錄](pi05_mahjong_finetune_zh_hant.md)。
 
@@ -168,10 +168,10 @@ Crash 的處理沿用 VLABench：`Evaluator` 把丟出例外的回合從成功�
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
+archive/cloud/skypilot/launch.sh -c vlabench -i 15 --down archive/cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # all five mahjong cells, 50 episodes each; skips setup
-sky exec vlabench cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
+sky exec vlabench archive/cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```

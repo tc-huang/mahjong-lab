@@ -40,8 +40,7 @@ envs:
   NAME: ""
   DAGGER_ARGS: ""
   PHYSICS: isaacsim_physx
-  # The code's commit, which vast.py and cloud/skypilot/launch.sh set
-  # (git_commit.py).
+  # The code's commit, which vast.py sets (git_commit.py).
   GIT_COMMIT: ""
   # The Hub owner the dataset goes to, <HUB_OWNER>/<model>_dagger[...];
   # empty: kept on the host only. 1: its repo is opened private.

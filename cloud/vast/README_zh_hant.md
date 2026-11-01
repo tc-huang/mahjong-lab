@@ -2,15 +2,15 @@
 
 [English](README.md) | 繁體中文
 
-在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的 task yaml（[`cloud/jobs`](../jobs/README_zh_hant.md) 的 job 或其他），不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../skypilot/README_zh_hant.md)）。`vast.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以 job 的流程和 SkyPilot 上的相同；SkyPilot 的檔案不受影響。
+在 vast.ai 的 secure cloud（驗證過的資料中心）跑 SkyPilot 的 task yaml（[`cloud/jobs`](../jobs/README_zh_hant.md) 的 job 或其他），不經 SkyPilot：SkyPilot 0.13 租不到 vast.ai 的機器（見 [skypilot](../../archive/cloud/skypilot/README_zh_hant.md)）。`vast.py` 直接用 vast.ai 的 REST API，讀 task yaml 的 `envs`、`setup`、`run` 原樣執行，所以 job 的流程和以前在 SkyPilot 上的相同；SkyPilot 的檔案已封存。
 
 在 community 主機上（不放金鑰）也能訓練（用只能寫一個 repo 的 token 推送），以及透過 `community.sh` 跑 [`cloud/jobs`](../jobs/README_zh_hant.md) 的 Isaac Lab job，見 [community 主機](#community-主機)與[在 community 主機上跑 job](#在-community-主機上跑-job)。
 
 ## 設定
 
-- vast.ai 的 API key 放在 `~/.config/vastai/vast_api_key`（`vastai set api-key` 會寫在這裡）。
+- vast.ai 的 API key 放在 `~/.config/vastai/vast_api_key`（`vastai set api-key` 會寫在這裡；這裡不再裝 vastai CLI，沒有的話自己寫這個檔案）。
 - SSH 金鑰預設是 `~/.ssh/id_ed25519`，`VAST_SSH_KEY` 可以換。每台機器建立後，程式會把它的公鑰掛上去：只靠帳號上登記的金鑰（SkyPilot 產生的 RSA 金鑰）連線會被拒絕。
-- task 的 secrets 和 `cloud/skypilot/launch.sh` 一樣，依序從 shell、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`）取值。
+- task 的 secrets 依序從 shell、repository 根目錄的 `.env`、`~/.netrc`（只用於 `WANDB_API_KEY`）取值。
 
 ## 用法
 
@@ -75,7 +75,7 @@ MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
   NAME=pi05_split_cont_30k_vast
 MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
   REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
-MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
   CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
@@ -124,9 +124,9 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
 
 2026-10-13：pi0.5 加 state 雜訊的訓練，RTX PRO 6000 Server（德州），$1.736/小時加硬碟 $0.08/小時，5,000 步 55 分鐘，連開機和兩次問題約 $2.7。見 [pi0.5 DART 接著訓練](../../experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)。
 
-## 舊腳本：`legacy/`
+## 舊腳本：`archive/cloud/vast/legacy/`
 
-已由 [`cloud/jobs`](../jobs/README_zh_hant.md) 的 job 與 `cloud/vast/community.sh` 取代的腳本，留著是為了它們記下的內容，以及引用它們的實驗紀錄。不要在這裡執行：裡面的路徑仍指向 `cloud/vast/`。要照紀錄重現時，checkout 它還在 `cloud/vast/` 的最後一個 commit：下表前六支是 `784997e`，後四支是 `d81b444`。
+已由 [`cloud/jobs`](../jobs/README_zh_hant.md) 的 job 與 `cloud/vast/community.sh` 取代的腳本，留著是為了它們記下的內容，以及引用它們的實驗紀錄，現在放在 `archive/cloud/vast/legacy/`。不要在那裡執行：裡面的路徑仍指向 `cloud/vast/`。要照紀錄重現時，checkout 它還在 `cloud/vast/` 的最後一個 commit：下表前六支是 `784997e`，後四支是 `d81b444`。
 
 | 腳本                 | 原本做什麼                                               | 由誰取代                                                        |
 | -------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |

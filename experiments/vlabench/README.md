@@ -8,7 +8,7 @@ of a row, and `select_unique_type_mahjong` the one tile of a suit. These
 records use it as an outside check on the mahjong work: does the official
 pi0.5 do on those tasks what its model card says, and what does the same
 training recipe give on the mahjong data alone? The code is in
-`src/vlabench/`, `scripts/vlabench/` and `cloud/skypilot/vlabench_*.yaml`;
+`src/vlabench/`, `scripts/vlabench/` and `archive/cloud/skypilot/vlabench_*.yaml`;
 nothing of the mahjong environment depends on it.
 
 **The authors** in these records are always VLABench's: the team behind the
@@ -65,19 +65,19 @@ sampling error (all five cells together 0.172 against 0.216, p = 0.25).
 
 | File                                                                         | Contents                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `cloud/skypilot/vlabench_eval.yaml`                                          | the evaluation task                                                                                               |
-| `cloud/skypilot/README.md`, `README_zh_hant.md`                              | a new "VLABench evaluation" section                                                                               |
+| `archive/cloud/skypilot/vlabench_eval.yaml`                                  | the evaluation task                                                                                               |
+| `archive/cloud/skypilot/README.md`, `README_zh_hant.md`                      | a new "VLABench evaluation" section                                                                               |
 | `scripts/vlabench/mahjong_episodes.py`                                       | lists the official dataset's mahjong episodes, downloads chosen episodes' videos                                  |
 | `experiments/vlabench/*.md`                                                  | these records                                                                                                     |
 | `experiments/vlabench/mahjong_episodes.md`                                   | the script-generated list of mahjong episodes                                                                     |
 | `experiments/vlabench/results/...`                                           | this run's small result files                                                                                     |
 | `cloud/jobs/train_pi05.yaml`                                                 | `HUB_PRIVATE` and Gemma's `NOTICE`; also `VLABENCH_TASK`, since moved to `vlabench_train.yaml`                    |
-| `cloud/skypilot/vlabench_train.yaml`                                         | training as the authors set it up                                                                                 |
+| `archive/cloud/skypilot/vlabench_train.yaml`                                 | training as the authors set it up                                                                                 |
 | `scripts/vlabench/finetune_dataset.py`                                       | builds a local LeRobot dataset of the mahjong subset, fixing the episode table and swapping in the authors' stats |
 | `src/models/openpi_processors.py`, `tests/test_openpi_processors.py`         | openpi's prompt format and image augmentation as LeRobot processor steps                                          |
 | `src/vlabench/openpi_server.py`                                              | serves a LeRobot checkpoint over openpi's websocket protocol, for the authors' `eval.py`                          |
 | `scripts/vlabench/roll_wrap.py`, `experiments/vlabench/results/roll_wrap.md` | counts by task how often a delta crosses ±π, and the table it writes                                              |
 | `scripts/vlabench/compare_runs.py`                                           | compares evaluation results, and draws one episode's frames side by side                                          |
 | `src/vlabench/open_loop.py`                                                  | an open-loop check on training episodes through the same `Policy` the evaluation serves                           |
-| `cloud/skypilot/vlabench_eval.yaml`                                          | `LEROBOT_POLICY` and `LEROBOT_REVISION`; the import check after the assets; dropping the weights' page cache      |
+| `archive/cloud/skypilot/vlabench_eval.yaml`                                  | `LEROBOT_POLICY` and `LEROBOT_REVISION`; the import check after the assets; dropping the weights' page cache      |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | this evaluation's small result files                                                                              |

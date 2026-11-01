@@ -363,8 +363,7 @@ def recording_card(
             "",
             (
                 "or the record job on a rented GPU, which checks the dataset and pushes"
-                " it here; `cloud/runpod/runpod.py` and `cloud/skypilot/launch.sh`"
-                " take the same envs:"
+                " it here:"
             ),
             "",
             "```sh",

@@ -1,13 +1,15 @@
-# Isaac Lab with Isaac Sim on a RunPod GPU, for the mahjong tasks in
-# src/mahjong_lab/. Isaac Lab is the commit
-# ../../../docker/Dockerfile is built from, so the tasks run
+# Isaac Lab with Isaac Sim on a GPU host, for the mahjong tasks in
+# src/mahjong_lab/, running the script CMD names. Isaac Lab is the commit
+# docker/Dockerfile is built from, so the tasks run
 # unchanged on the CPU image (Newton) and here (PhysX or Newton, with Isaac
 # Sim's RTX renderer, or OvPhysX with OVRTX); this adds only Isaac Lab's
 # `isaacsim` and `ov` extras.
-# Use cloud/skypilot/isaaclab/lab.sh rather than calling sky directly:
-#   bash cloud/skypilot/isaaclab/lab.sh up
-#   bash cloud/skypilot/isaaclab/lab.sh run -m mahjong_lab.scripts.smoke --num-tiles 7 \
-#     --physics isaacsim_physx --device cuda:0
+#   MACHINE=<id> cloud/vast/community.sh cloud/jobs/lab.yaml \
+#     CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name>"
+# It was the dev cluster of archive/cloud/skypilot/isaaclab/lab.sh, whose
+# lab.sh run and gui the resources, the VNC display and the window size
+# below were written for; tests/test_jobs.py holds the jobs' MIN_DRIVER and
+# ISAACLAB_REF to these.
 resources:
   cpus: 4+
   memory: 24+

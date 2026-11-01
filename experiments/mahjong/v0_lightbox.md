@@ -112,7 +112,7 @@ rendering) and converted to a LeRobot v3 dataset in
 2026-10-02 on a RunPod A40 (48 GB of VRAM, 7.65 CPU cores) through SkyPilot:
 
 ```sh
-cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
+archive/cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.record_dataset \
   --task <id> --num_envs <envs> --episodes 60 --root dataset/mahjong_isaac/<name> \
   --example_hdf5 dataset/mahjong_isaac/examples/<name>.hdf5 --no-hdf5_compression
 ```

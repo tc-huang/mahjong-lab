@@ -2,11 +2,11 @@
 
 [English](README.md) | 繁體中文
 
-> **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../vast/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
+> **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../../../cloud/vast/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
 
 麻將專案在雲端 GPU 上用的 SkyPilot task，在 repo 根目錄用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。workdir 同步的是 `git archive` 取出的 HEAD 檔案，不是整個 checkout，所以上傳哪些檔案不再由 `.skyignore` 決定；working tree 有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動，並把 HEAD 的 SHA 以 `GIT_COMMIT` 傳給 task。叢集閒置後會自動關閉。
 
-目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README_zh_hant.md)。
+目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../../../cloud/vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README_zh_hant.md)。
 
 ## 一次性設定
 
@@ -58,7 +58,7 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）：它以 Trackio 記錄，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`。`train_pi0.yaml` 還需要 `WANDB_API_KEY`，最後一個 checkpoint 和 Trackio 紀錄會以 artifact `lerobot/<job name>` 上傳到 W&B。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
+在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../../../cloud/jobs/README_zh_hant.md#hub-repo-與-token)）：它以 Trackio 記錄，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`。`train_pi0.yaml` 還需要 `WANDB_API_KEY`，最後一個 checkpoint 和 Trackio 紀錄會以 artifact `lerobot/<job name>` 上傳到 W&B。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
 
 ```sh
 cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
@@ -76,7 +76,7 @@ uv run wandb artifact get --root outputs/lerobot/<job name>/pretrained_model \
 
 ### 訓練 pi0.5
 
-`cloud/jobs/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著修改 `policy_preprocessor.json`，每個 checkpoint 都帶著它，所以訓練、評估與 probe 的前處理一致；`CROP_SIDE_CAM=1` 會加上把 `side_cam` 裁到墊子的步驟，只用於有 `side_cam` 的 v0 資料集。`DATASET` 與 `DATASET_REPO` 一定要給。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
+`cloud/jobs/train_pi05.yaml` 從 `lerobot/pi05_base` 微調 pi0.5：凍結視覺編碼器，語言模型與 action expert 以 fp32 訓練，開 compile；batch 16、12,000 步，每 4,000 步存一次。`setup` 從 Hub 下載 `pi05_base`（`BASE_REPO`、`BASE_REVISION` 可改成另一次訓練推上去的 checkpoint，從那裡接著練）與資料集 `DATASET_REPO`，兩者都在 15 分鐘內下載不完就讓 setup 失敗；接著修改 `policy_preprocessor.json`，每個 checkpoint 都帶著它，所以訓練、評估與 probe 的前處理一致；`CROP_SIDE_CAM=1` 會加上把 `side_cam` 裁到墊子的步驟，只用於有 `side_cam` 的 v0 資料集。`DATASET` 與 `DATASET_REPO` 一定要給。每個 checkpoint 的 `pretrained_model` 存好後就推到 `HUB_REPO` 的私有 repo（branch `step-<步數>`，最後一個也放在 `main`）；`HUB_REPO` 留空就不推。設定的理由、速度與費用見 [experiments/mahjong](../../../experiments/mahjong/v0_eval_reach_random_1k_zh_hant.md#2026-10-05pi05-跑-reachrandom1000-回合)，評估見 [pi0.5 的完整流程](../../../experiments/mahjong/v0_pipeline_zh_hant.md#23-pi05-的完整流程)。
 
 ```sh
 cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
@@ -120,7 +120,7 @@ sky down vlabench
 
 每次執行寫到 `outputs/vlabench/<checkpoint>_<UTC 時間>/`：`run.json`（固定的版本、GPU 和 MuJoCo 的算圖方式）、server 與每格的 log、VLABench 每個 track 和 task 的 `metrics.json` 與 `detail_info.json`、每回合一支影片，以及 `summary.md`。`summary.md` 列出每格的成功數、實際計入的回合數和 Wilson 區間。VLABench 會把 crash 的回合從成功率裡拿掉，所以一格計入的回合可能少於 50。
 
-作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../../experiments/vlabench/README_zh_hant.md)。
+作者的說明照做跑不起來的地方，task 有偏離，各處都在註解裡寫明：不拉 fork 的 submodule；評測端沒鎖版本的套件，解析到 2025-11-11（checkpoint 發布那天）為止；PyOpenGL 維持 3.1.7；第一回合之前先送一次請求讓 server 暖機。任何一格的 `eval.py` 失敗，job 就算失敗。主機上的 MuJoCo 不能用 EGL 算圖時（作者用的是 EGL），`setup` 會中止；加 `--env ALLOW_OSMESA=1` 則改用 CPU 算圖。VLABench 的資產只能經 `gdown` 從 Google Drive 下載，檔案被下載太多次時 Google Drive 會拒絕，晚點重新 launch 即可。目前跑過的結果記錄在 [experiments/vlabench](../../../experiments/vlabench/README_zh_hant.md)。
 
 設定 `LEROBOT_POLICY`（與 `LEROBOT_REVISION`）可以用同一套 `eval.py` 與 episode 評估 Hub 上的 LeRobot checkpoint：`src/vlabench/openpi_server.py` 以 fork 的 websocket 協定服務它，所以成功率能和官方 checkpoint 直接比。PaliGemma 的 tokenizer 是 gated repo，要另外傳 `--secret HF_TOKEN`。50 GB 記憶體的 pod 上一次跑 3 格（`--env PARALLEL=3`）。
 
@@ -148,11 +148,11 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_t
 
 | Task                | 執行內容                                                           | RunPod GPU                         | 每小時上限 | 閒置關機 | 指南                                                       |
 | ------------------- | ------------------------------------------------------------------ | ---------------------------------- | ---------- | -------- | ---------------------------------------------------------- |
-| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | [src/mahjong_lab](../../src/mahjong_lab/README_zh_hant.md) |
+| `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | [src/mahjong_lab](../../../src/mahjong_lab/README_zh_hant.md) |
 
 `isaaclab/` 把 Isaac Lab 安裝在和 `docker/Dockerfile` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。NVIDIA image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md) 執行。
 
-v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot](../../archive/v0/cloud/skypilot/render_replay.yaml)。
+v0 的回放算圖 `render_replay.yaml` 已封存在 [archive/v0/cloud/skypilot](../../v0/cloud/skypilot/render_replay.yaml)。
 
 `isaaclab/lab.sh gui` 在 `lab.yaml` 開好的 VNC 畫面上跑 SkyPilot job，共用 task 的 `skypilot/isaac/gui.sh` 也是同樣的做法。
 
@@ -229,13 +229,13 @@ pkill -f 'ssh -fN .*5901:localhost:5901'
 
 > **已凍結。** `runpod.py` 最後一次在實機上跑是 2026-10-14；之後的修改，包括組織的 token（2026-10-29）和 15 分鐘自動停機，只跑過 `tests/test_runpod.py`。它用到的 `vast.py` 程式被改壞時，這些測試也會失敗。這裡不再加功能；要再用它租機器前，先跑一個短的 job，例如 `cloud/jobs/test.yaml`，並把日期記在這裡。
 
-在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../vast/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
+在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../../../cloud/vast/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
 
 ### runpod.py 的設定
 
 - RunPod 的 API key 放在 `~/.runpod/config.toml`（`runpodctl config` 會寫在這裡）。
 - SSH 金鑰和 vast 相同：`~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`。公鑰以 `PUBLIC_KEY` 傳給 pod。
-- task 的 secrets 和 vast 的取法相同，`HF_TOKEN` 是 organization 的 token `HF_TOKEN_JOBS`，租 pod 前也用它開好 job 要寫的 repo（[jobs](../jobs/README_zh_hant.md#hub-repo-與-token)）。community 的主機由個人經營：其他 secrets 用 `--no-secret` 不帶上去。
+- task 的 secrets 和 vast 的取法相同，`HF_TOKEN` 是 organization 的 token `HF_TOKEN_JOBS`，租 pod 前也用它開好 job 要寫的 repo（[jobs](../../../cloud/jobs/README_zh_hant.md#hub-repo-與-token)）。community 的主機由個人經營：其他 secrets 用 `--no-secret` 不帶上去。
 
 ### runpod.py 的用法
 

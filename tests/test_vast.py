@@ -141,14 +141,12 @@ def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
 
 def test_every_task_runs_on_the_public_image_with_no_login(vast):
     for task in (
-        ROOT / "cloud/skypilot/isaaclab/lab.yaml",
+        ROOT / "cloud/jobs/lab.yaml",
         *(ROOT / "cloud/jobs").glob("*.yaml"),
     ):
         assert vast.image(task) == vast.IMAGE, task.name
         assert "SKYPILOT_DOCKER" not in task.read_text(), task.name
-    files = vast.scripts(
-        ROOT / "cloud/skypilot/isaaclab/lab.yaml", {"ACCEPT_EULA": "Y"}
-    )
+    files = vast.scripts(ROOT / "cloud/jobs/lab.yaml", {"ACCEPT_EULA": "Y"})
     assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
 
 
@@ -450,7 +448,7 @@ def test_ram_floor_grows_with_a_recording_s_workers(vast, task):
 def test_driver_floor_follows_the_task(vast, task):
     assert vast.driver_floor(task, None) == vast.MIN_DRIVER
     assert vast.driver_floor(task, "590.10") == (590, 10)
-    lab = ROOT / "cloud/skypilot/isaaclab/lab.yaml"
+    lab = ROOT / "cloud/jobs/lab.yaml"
     assert vast.driver_floor(lab, None) == (580, 95)
 
 

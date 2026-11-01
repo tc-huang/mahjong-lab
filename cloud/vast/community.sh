@@ -1,11 +1,11 @@
 #!/bin/bash
 # Run a task yaml on a vast.ai community host with no secret on it, and
 # bring its results home: a job of cloud/jobs, or the dev cluster's
-# cloud/skypilot/isaaclab/lab.yaml with CMD naming a script to run there.
+# cloud/jobs/lab.yaml with CMD naming a script to run there.
 #
 #   MACHINE=<id> cloud/vast/community.sh cloud/jobs/eval.yaml \
 #     REPO=<user>/<model> REV=step-030000 NAME=<run> SERVE_ARGS="--settle-steps 10"
-#   MACHINE=<id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
+#   MACHINE=<id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 #     CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <run> --settle-steps 10"
 #
 # The arguments after the yaml are its envs, KEY=VALUE, ACCEPT_EULA=Y among

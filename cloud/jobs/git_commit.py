@@ -1,5 +1,5 @@
 """The commit of the code a job runs, for its results to name: GIT_COMMIT,
-which vast.py and cloud/skypilot/launch.sh set on a host that gets the
+which vast.py sets on a host that gets the
 commit's files without .git, or else HEAD of the checkout the job runs in,
 whose working tree has to be clean. A job with neither exits with
 NO_COMMIT before it starts. Standard library only: the jobs import it from
@@ -30,8 +30,8 @@ def commit(root: Path) -> str:
     head = _git(root, "rev-parse", "HEAD")
     if head is None or head.returncode:
         print(
-            "[commit] no GIT_COMMIT and no git checkout: launch with vast.py or"
-            " cloud/skypilot/launch.sh, or set GIT_COMMIT",
+            "[commit] no GIT_COMMIT and no git checkout: launch with vast.py,"
+            " or set GIT_COMMIT",
             flush=True,
         )
         sys.exit(NO_COMMIT)

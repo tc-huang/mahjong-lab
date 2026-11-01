@@ -8,8 +8,7 @@ as SkyPilot would; the code is `git archive` of a commit, so no uncommitted
 change goes along, with each submodule at the commit it pins, from its
 checkout here, and the commit's full SHA is the task's GIT_COMMIT. The task
 yaml and --run script are read as that commit has them, if it does. The yaml's secrets come from the shell, the
-repository's .env or, for WANDB_API_KEY, ~/.netrc, as cloud/skypilot/launch.sh
-takes them.
+repository's .env or, for WANDB_API_KEY, ~/.netrc.
 
 Offers are filtered to one GPU of --gpus, which has no default and takes
 only GPU_NAMES, in a verified data center (vast.ai's secure

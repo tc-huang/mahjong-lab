@@ -44,7 +44,7 @@
 | 評估     | `env.mahjong.tools.serve`，`--num-tiles 7 --faces v0`，PhysX、RTX，42 個 env，每種牌面 6 回合，seed 1,000,000，每回合最多 900 步（30 s）                                             |
 | 程式版本 | lerobot-policy-robomimic 為 `third_party/` 的 submodule；LeRobot 0.6.1                                                                                                               |
 
-checkpoint 推到私有 Hub repo `tc-huang/robomimic_bc_rnn_film_mahjong_reach07_v0`，分支 `step-010000` 到 `step-040000`，含 training state，可在新的 pod 接續（`cloud/skypilot/train_robomimic.yaml` 的 `MODE=resume`）。
+checkpoint 推到私有 Hub repo `tc-huang/robomimic_bc_rnn_film_mahjong_reach07_v0`，分支 `step-010000` 到 `step-040000`，含 training state，可在新的 pod 接續（`archive/cloud/skypilot/train_robomimic.yaml` 的 `MODE=resume`）。
 
 ## 評估結果
 
@@ -103,13 +103,13 @@ checkpoint 推到私有 Hub repo `tc-huang/robomimic_bc_rnn_film_mahjong_reach07
 
 ## 新增與修改的檔案
 
-| 檔案                                   | 內容                                                                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `third_party/lerobot-policy-robomimic` | submodule，分支 `feat/mahjong`：`resize_shape`，以及推論時的診斷選項 `rnn_reset_at_inference`、`gmm_greedy_eval`     |
-| `pyproject.toml`、`uv.lock`            | 以 editable path 依賴安裝 plugin（含 `language` extra）；clone 後要 `git submodule update --init`                    |
-| `scripts/robomimic_reach.sh`           | 訓練（`train`、`resume`）與評估（`eval`）的設定                                                                      |
-| `cloud/skypilot/train_robomimic.yaml`  | RunPod RTX 5090 或 4090 訓練，每個 checkpoint 推到 Hub；`MODE=bench` 比較 fp32 與混合精度，`MODE=resume` 從 Hub 接續 |
-| `cloud/skypilot/launch.sh`             | 加 `exec`：對已開的叢集 `sky exec`，secret 一樣從環境、`.env`、`~/.netrc` 取                                         |
-| `src/env/mahjong/tools/serve.py`       | 修第一幀；每回合多記錄每張牌的最近距離、在牌面上方的步數與最長連續步數                                               |
-| `src/hold_probe.py`                    | 開迴路的停住探針                                                                                                     |
-| `src/reach_eval_summary.py`            | 評估結果的分類與認牌指標                                                                                             |
+| 檔案                                          | 內容                                                                                                                 |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `third_party/lerobot-policy-robomimic`        | submodule，分支 `feat/mahjong`：`resize_shape`，以及推論時的診斷選項 `rnn_reset_at_inference`、`gmm_greedy_eval`     |
+| `pyproject.toml`、`uv.lock`                   | 以 editable path 依賴安裝 plugin（含 `language` extra）；clone 後要 `git submodule update --init`                    |
+| `scripts/robomimic_reach.sh`                  | 訓練（`train`、`resume`）與評估（`eval`）的設定                                                                      |
+| `archive/cloud/skypilot/train_robomimic.yaml` | RunPod RTX 5090 或 4090 訓練，每個 checkpoint 推到 Hub；`MODE=bench` 比較 fp32 與混合精度，`MODE=resume` 從 Hub 接續 |
+| `archive/cloud/skypilot/launch.sh`            | 加 `exec`：對已開的叢集 `sky exec`，secret 一樣從環境、`.env`、`~/.netrc` 取                                         |
+| `src/env/mahjong/tools/serve.py`              | 修第一幀；每回合多記錄每張牌的最近距離、在牌面上方的步數與最長連續步數                                               |
+| `src/hold_probe.py`                           | 開迴路的停住探針                                                                                                     |
+| `src/reach_eval_summary.py`                   | 評估結果的分類與認牌指標                                                                                             |

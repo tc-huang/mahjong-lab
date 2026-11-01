@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# The setup of every Isaac Lab job (cloud/jobs/*.yaml) and of the dev
-# cluster's cloud/skypilot/isaaclab/lab.yaml, run from the repository's root
+# The setup of every Isaac Lab job (cloud/jobs/*.yaml), lab.yaml among
+# them, run from the repository's root
 # on the host: the system libraries Kit loads, where the image lacks them;
 # checks of the NVIDIA driver and the graphics libraries the host exposes;
 # uv; the arm's meshes; and Isaac Lab at ISAACLAB_REF with its ov, viser and

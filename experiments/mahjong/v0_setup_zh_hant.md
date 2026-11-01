@@ -97,9 +97,9 @@ LeRobot 0.6.1 各 policy 對 640 × 480 相機畫面的前處理（`lerobot/poli
    ```sh
    OUT_DIR=outputs/tile_check/reach archive/v0/scripts/newton/record_reach.sh --task random --episodes 3
 
-   cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
+   archive/cloud/skypilot/isaaclab/lab.sh run -m env.lightbox.isaaclab.scripted \
      --task Mahjong-Pick-SO101-v0 --num_envs 4 --video_dir outputs/tile_check/pick
-   cloud/skypilot/isaaclab/lab.sh pull outputs/tile_check/pick outputs/tile_check/pick
+   archive/cloud/skypilot/isaaclab/lab.sh pull outputs/tile_check/pick outputs/tile_check/pick
    ffmpeg -i outputs/tile_check/pick/env0_side_cam.mp4 -vf "select=eq(n\,0)" \
      -frames:v 1 outputs/tile_check/pick/env0_side_cam_f0.png
    ```

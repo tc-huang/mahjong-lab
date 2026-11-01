@@ -4,9 +4,9 @@ English | [繁體中文](README_zh_hant.md)
 
 Runs a SkyPilot task yaml, a job of [`cloud/jobs`](../jobs/README.md) or
 another, on vast.ai's secure cloud (verified data centers) without SkyPilot, which cannot rent from vast.ai at 0.13 (see
-[skypilot](../skypilot/README.md)). `vast.py` talks to vast.ai's REST
+[skypilot](../../archive/cloud/skypilot/README.md)). `vast.py` talks to vast.ai's REST
 API and runs the task yaml's `envs`, `setup` and `run` as they are, so a
-job runs as it does on SkyPilot; SkyPilot's files are left alone.
+job runs as it did on SkyPilot, now archived.
 On community hosts, with no secret on them, it also trains pushing with a
 token for one repo, and runs the Isaac Lab jobs of
 [`cloud/jobs`](../jobs/README.md) through `community.sh`; see
@@ -16,12 +16,13 @@ token for one repo, and runs the Isaac Lab jobs of
 ## Setup
 
 - vast.ai's API key in `~/.config/vastai/vast_api_key`, where the vastai
-  CLI's `set api-key` writes it.
+  CLI's `set api-key` writes it; the CLI is not a dependency here, so
+  write the file by hand if it is not installed.
 - The SSH key is `~/.ssh/id_ed25519`, or `VAST_SSH_KEY`. Its public key is
   attached to each instance once it is created: the key registered on the
   account alone (SkyPilot's RSA key) was refused.
 - The task's secrets come from the shell, the repository's `.env` or, for
-  `WANDB_API_KEY`, `~/.netrc`, as `cloud/skypilot/launch.sh` takes them.
+  `WANDB_API_KEY`, `~/.netrc`.
 
 ## Usage
 
@@ -154,7 +155,7 @@ MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
   NAME=pi05_split_cont_30k_vast
 MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
   REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
-MACHINE=<machine id> cloud/vast/community.sh cloud/skypilot/isaaclab/lab.yaml \
+MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
   CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
 ```
 
@@ -280,12 +281,13 @@ RTX PRO 5000 (Canada) about $0.83 with two fixes rerun, an A40 (UK) about
 $0.93 with one run stopped midway. See
 [the experiment](../../experiments/mahjong/v1_pi05_tray07_twos_split_vast_zh_hant.md).
 
-## Legacy scripts: `legacy/`
+## Legacy scripts: `archive/cloud/vast/legacy/`
 
 The scripts the jobs of [`cloud/jobs`](../jobs/README.md) and
 `cloud/vast/community.sh` took the place of, kept for what
-they record and for the experiment records that name them. They are not
-run from here: their paths inside still name `cloud/vast/`. To run one as
+they record and for the experiment records that name them, now in
+`archive/cloud/vast/legacy/`. They are not run from there: their paths
+inside still name `cloud/vast/`. To run one as
 a record does, check out the last commit with it in `cloud/vast/`:
 `784997e` for the first six below, `d81b444` for the last four.
 

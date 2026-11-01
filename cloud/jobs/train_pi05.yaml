@@ -1,7 +1,9 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
 # Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
 # the Hub.
-#   cloud/skypilot/launch.sh -c pi05-tray -i 10 --down cloud/jobs/train_pi05.yaml \
+#   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+#     --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
+#     --task cloud/jobs/train_pi05.yaml \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
 #     --env HUB_REPO=tc-huang/pi05_mahjong_v1_tray07_twos_<variant>
 # DATASET_REPO names the Hub dataset downloaded to ~/datasets/$DATASET,
@@ -94,7 +96,7 @@ envs:
   SPLIT_FRONT_CAM: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
   AMP: ""
-  # The code's commit, which launch.sh and vast.py set; the card and every
+  # The code's commit, which vast.py sets; the card and every
   # checkpoint's push name it.
   GIT_COMMIT: ""
 
@@ -105,7 +107,7 @@ secrets:
   HF_TOKEN: null
 
 setup: |
-  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
+  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/vast/vast.py" >&2; exit 1; }
   # DATASET defaults to DATASET_REPO's name, the dataset's own.
   DATASET="${DATASET:-${DATASET_REPO##*/}}"
   [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }

@@ -257,9 +257,7 @@ def test_a_lab_job_declares_every_env_its_script_reads(job):
 @pytest.mark.parametrize("job", LAB_JOBS)
 def test_the_lab_jobs_share_the_hosts_setup(job):
     first, this = job_yaml("accept"), job_yaml(job)
-    lab = __import__("yaml").safe_load(
-        (JOBS.parent / "skypilot/isaaclab/lab.yaml").read_text()
-    )
+    lab = __import__("yaml").safe_load((JOBS / "lab.yaml").read_text())
     assert this["resources"] == first["resources"]
     assert "image_id" not in this["resources"]
     for env in ("MIN_DRIVER", "ISAACLAB_REF"):

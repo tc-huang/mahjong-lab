@@ -74,10 +74,10 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 
 ## 訓練
 
-| 腳本                       | 執行環境                                    | 用途                                                                                                | 說明文件                                                                |
-| -------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `train_lerobot.sh`         | host                                        | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
-| `lerobot_train_mahjong.py` | host，分切相機 checkpoint 或 MPS 訓練時呼叫 | 註冊分切相機 processor，並處理 MPS 梯度裁剪與存檔記憶體                                             | [skypilot](../cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
+| 腳本                       | 執行環境                                    | 用途                                                                                                | 說明文件                                                                        |
+| -------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `train_lerobot.sh`         | host                                        | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
+| `lerobot_train_mahjong.py` | host，分切相機 checkpoint 或 MPS 訓練時呼叫 | 註冊分切相機 processor，並處理 MPS 梯度裁剪與存檔記憶體                                             | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
 
 ## 在 Newton CPU 上評估：`eval/`
 

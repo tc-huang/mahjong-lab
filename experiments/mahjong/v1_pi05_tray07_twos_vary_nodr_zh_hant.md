@@ -143,7 +143,7 @@ loss 和 vary 在同樣的步數幾乎一樣，分不出兩個模型的好壞，
 
 程式碼用 tag `mahjong-tray07-nodr-2026-10-19`（或之後的 main）；從錄製到實機，用到的程式都和錄這份資料的 `3628025` 相同。資料集和模型都公開在 Hub，只想重現評估或實機，可以從第 3、4 步開始。指令都在 repository 根目錄執行；vast.ai 的用法、金鑰與主機檢查見 [`vast`](../../cloud/vast/README_zh_hant.md)。
 
-1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `cloud/vast/eval_tray.sh` 開頭從 `cloud/skypilot/isaaclab/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- cloud/vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
+1. **錄製**（約 1.5 小時，約 $1）：task 是 `outputs/vast/lab_community.yaml`，由 `cloud/vast/eval_tray.sh` 開頭從 `cloud/jobs/lab.yaml` 寫出（community 主機沒有 registry 的 token，改用公開映像檔並先裝 Kit 需要的系統函式庫）；`REPO=- REV=- NAME=- cloud/vast/eval_tray.sh` 寫出檔案後，因為沒有 `OFFER` 就停下，不會租機器。`HF_TOKEN_REC` 換成只能寫目標資料集的 fine-grained token 在 `.env` 裡的名稱：
 
    ```bash
    uv run python cloud/vast/vast.py --state rec launch --commit mahjong-tray07-nodr-2026-10-19 \

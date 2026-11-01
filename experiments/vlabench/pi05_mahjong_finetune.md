@@ -13,9 +13,9 @@ does when given only the mahjong data.
 Training uses LeRobot 0.6.1 rather than the authors' openpi fork, so that the
 repository's LeRobot evaluation and analysis tools apply to the result. The
 pipeline is
-[`cloud/skypilot/vlabench_train.yaml`](../../cloud/skypilot/vlabench_train.yaml)
+[`archive/cloud/skypilot/vlabench_train.yaml`](../../archive/cloud/skypilot/vlabench_train.yaml)
 with `VLABENCH_TASK=mahjong`; see
-[skypilot](../../cloud/skypilot/README.md#train-pi05-on-vlabenchs-data) for how
+[skypilot](../../archive/cloud/skypilot/README.md#train-pi05-on-vlabenchs-data) for how
 to run it. This run used the same steps as `VLABENCH_TASK` of
 `cloud/jobs/train_pi05.yaml`, before they became a task of their own.
 
@@ -154,7 +154,7 @@ tells.
 `main` (`2f4e82f`) was evaluated with the authors' evaluator on the official
 fixed episodes, the same setup the official checkpoint ran on that morning
 ([the reproduction](pi05_reproduce.md)):
-`cloud/skypilot/vlabench_eval.yaml` with `LEROBOT_POLICY`, where
+`archive/cloud/skypilot/vlabench_eval.yaml` with `LEROBOT_POLICY`, where
 `src/vlabench/openpi_server.py` serves the LeRobot checkpoint over openpi's websocket
 protocol while `eval.py`, the `Evaluator` and the episodes stay the same, so
 the numbers compare directly. As instructed, only the first three cells ran;
@@ -339,12 +339,12 @@ that has accepted PaliGemma's license and, to train, can write `HUB_REPO`).
 
 ```sh
 # smoke test: 50 steps, push only the card
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_train.yaml \
+archive/cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down archive/cloud/skypilot/vlabench_train.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=50 --save_freq=50" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0 --env HUB_UPLOAD_CKPTS=0
 # full run on the same cluster, skipping setup
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/vlabench_train.yaml \
+archive/cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup archive/cloud/skypilot/vlabench_train.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0
@@ -361,8 +361,8 @@ at commit `2f4e82f930f6348c4f96879c6c3f510f39a60cad`.
 **2. Evaluating the first three cells** (A40, about 1.5 hours, about $1)
 
 ```sh
-HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
-  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... archive/cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
+  archive/cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --env PARALLEL=3 \

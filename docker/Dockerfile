@@ -8,7 +8,7 @@
 #     presets=newton_mjwarp,newton_renderer
 FROM ubuntu:24.04
 
-# The v3.0.0 tag's commit, the same one cloud/skypilot/isaaclab/lab.yaml pins, so the
+# The v3.0.0 tag's commit, the same one cloud/jobs/lab.yaml pins, so the
 # light box tasks run unchanged here and on the cloud. A tag or branch also works.
 ARG ISAACLAB_REF=e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
 ARG ISAACLAB_EXTRAS="--extra importers --extra tetrahedralization"

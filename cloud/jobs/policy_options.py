@@ -7,7 +7,7 @@ policy() keeps the arguments that change the episodes: the task, its faces
 and tiles, the start offset, the policy's options, the targets' radius and
 the scene's moves; the rest (how many episodes, where they go, the engine)
 do not. acceptance() is the run_* tool's command that accepts that policy,
-as cloud/vast/legacy/record_tray.sh's acceptance ran it.
+as archive/cloud/vast/legacy/record_tray.sh's acceptance ran it.
 """
 
 import argparse

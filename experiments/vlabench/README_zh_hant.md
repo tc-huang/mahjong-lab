@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-[VLABench](https://github.com/OpenMOSS/VLABench) 是別人的 benchmark，本身就有麻將任務：`select_mahjong` 從一排牌裡挑出指定的牌，`select_unique_type_mahjong` 挑出花色唯一的那張。這裡拿它當麻將實驗的外部檢驗：官方 pi0.5 在這些任務上是否達到 model card 寫的成功率？同一套訓練方式只給麻將資料，結果又如何？程式碼在 `src/vlabench/`、`scripts/vlabench/` 與 `cloud/skypilot/vlabench_*.yaml`，麻將環境的程式都不依賴它。
+[VLABench](https://github.com/OpenMOSS/VLABench) 是別人的 benchmark，本身就有麻將任務：`select_mahjong` 從一排牌裡挑出指定的牌，`select_unique_type_mahjong` 挑出花色唯一的那張。這裡拿它當麻將實驗的外部檢驗：官方 pi0.5 在這些任務上是否達到 model card 寫的成功率？同一套訓練方式只給麻將資料，結果又如何？程式碼在 `src/vlabench/`、`scripts/vlabench/` 與 `archive/cloud/skypilot/vlabench_*.yaml`，麻將環境的程式都不依賴它。
 
 這幾份紀錄裡的 **「作者」** 一律是指 VLABench 的作者：做這個 benchmark 的團隊（[OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench)，arXiv 2412.18194），也是 Hugging Face 上 `VLABench/*` checkpoint 與資料集的發布者。所謂作者的流程、設定與 evaluator，指的是他們的 model card 和 openpi fork（[Shiduo-zh/openpi](https://github.com/Shiduo-zh/openpi)）用的那一套；評測流程的組成寫在[復現紀錄](pi05_reproduce_zh_hant.md)裡。
 
@@ -37,19 +37,19 @@ Track 1、2、4、6 是 `select_mahjong`，track 3 是 `select_unique_type_mahjo
 
 | 檔案                                                                         | 內容                                                                                               |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `cloud/skypilot/vlabench_eval.yaml`                                          | 評測 task                                                                                          |
-| `cloud/skypilot/README.md`、`README_zh_hant.md`                              | 新增「VLABench 評測」一節                                                                          |
+| `archive/cloud/skypilot/vlabench_eval.yaml`                                  | 評測 task                                                                                          |
+| `archive/cloud/skypilot/README.md`、`README_zh_hant.md`                      | 新增「VLABench 評測」一節                                                                          |
 | `scripts/vlabench/mahjong_episodes.py`                                       | 列出官方資料集的麻將回合，下載指定回合的影片                                                       |
 | `experiments/vlabench/*.md`                                                  | 這幾份紀錄                                                                                         |
 | `experiments/vlabench/mahjong_episodes.md`                                   | 腳本產生的麻將回合清單                                                                             |
 | `experiments/vlabench/results/...`                                           | 這次評測的小型結果檔                                                                               |
 | `cloud/jobs/train_pi05.yaml`                                                 | 新增 `HUB_PRIVATE` 與 Gemma `NOTICE`；`VLABENCH_TASK` 也是加在這裡，之後移到 `vlabench_train.yaml` |
-| `cloud/skypilot/vlabench_train.yaml`                                         | 照作者設定訓練                                                                                     |
+| `archive/cloud/skypilot/vlabench_train.yaml`                                 | 照作者設定訓練                                                                                     |
 | `scripts/vlabench/finetune_dataset.py`                                       | 建麻將子集的本機 LeRobot 資料集，修正 episode 表，換上作者的 stats                                 |
 | `src/models/openpi_processors.py`、`tests/test_openpi_processors.py`         | openpi 的 prompt 格式與影像增強，以 LeRobot processor step 實作                                    |
 | `src/vlabench/openpi_server.py`                                              | 以 openpi 的 websocket 協定服務 LeRobot checkpoint，給作者的 `eval.py` 用                          |
 | `scripts/vlabench/roll_wrap.py`、`experiments/vlabench/results/roll_wrap.md` | 依任務統計 delta 跨過 ±π 的比例，與產生的表                                                        |
 | `scripts/vlabench/compare_runs.py`                                           | 比較評估結果，畫同一回合的並排影格                                                                 |
 | `src/vlabench/open_loop.py`                                                  | 以評估用的同一個 `Policy`，在訓練回合上做 open-loop 檢查                                           |
-| `cloud/skypilot/vlabench_eval.yaml`                                          | 新增 `LEROBOT_POLICY`、`LEROBOT_REVISION`；import 檢查移到 assets 之後；清掉權重檔的 page cache    |
+| `archive/cloud/skypilot/vlabench_eval.yaml`                                  | 新增 `LEROBOT_POLICY`、`LEROBOT_REVISION`；import 檢查移到 assets 之後；清掉權重檔的 page cache    |
 | `experiments/vlabench/results/pi05_vlabench_mahjong_...`                     | 這次評估的小型結果檔                                                                               |

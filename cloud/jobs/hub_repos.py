@@ -20,8 +20,7 @@ over them, and what its run runs:
   episodes' <HUB_OWNER>/<model>_eval[...] (eval.py); the dagger job, with
   HUB_OWNER, its collection's <HUB_OWNER>/<model>_dagger[...].
 
-Run by vast.py and runpod.py before they rent, and by
-cloud/skypilot/launch.sh as
+Run by vast.py before it rents, and by hand as
 
     uv run python cloud/jobs/hub_repos.py <task.yaml> [KEY=VALUE ...]
 

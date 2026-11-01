@@ -18,9 +18,9 @@ evaluation pipeline has two sides that talk over a websocket:
   VLABench's `Evaluator` on the benchmark's fixed episodes, asks the server
   for each action chunk, and scores the episodes.
 
-[`cloud/skypilot/vlabench_eval.yaml`](../../cloud/skypilot/vlabench_eval.yaml)
+[`archive/cloud/skypilot/vlabench_eval.yaml`](../../archive/cloud/skypilot/vlabench_eval.yaml)
 sets up both sides at pinned commits; see
-[skypilot](../../cloud/skypilot/README.md#vlabench-evaluation-authors-pipeline)
+[skypilot](../../archive/cloud/skypilot/README.md#vlabench-evaluation-authors-pipeline)
 for how to run it.
 
 This is one of the [VLABench records](README.md). The official dataset
@@ -292,10 +292,10 @@ numbers from 0):
 
 ```sh
 # set up, then a 2-episode smoke run of one cell
-cloud/skypilot/launch.sh -c vlabench -i 15 --down cloud/skypilot/vlabench_eval.yaml \
+archive/cloud/skypilot/launch.sh -c vlabench -i 15 --down archive/cloud/skypilot/vlabench_eval.yaml \
   --env N_EPISODE=2 --env CELLS=track_1_in_distribution:select_mahjong
 # all five mahjong cells, 50 episodes each; skips setup
-sky exec vlabench cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
+sky exec vlabench archive/cloud/skypilot/vlabench_eval.yaml --env PARALLEL=5
 rsync -a vlabench:sky_workdir/outputs/vlabench/ outputs/vlabench/
 sky down vlabench
 ```

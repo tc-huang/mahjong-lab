@@ -38,8 +38,7 @@ envs:
   EPISODES: "8"
   ACCEPT_MIN: ""
   ACCEPT_ARGS: ""
-  # The code's commit, which vast.py and cloud/skypilot/launch.sh set
-  # (git_commit.py).
+  # The code's commit, which vast.py sets (git_commit.py).
   GIT_COMMIT: ""
 
 workdir: .

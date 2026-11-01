@@ -4,7 +4,7 @@
 
 目標：從 `pi05_base` 出發，**只用官方資料集的麻將回合**訓練 pi0.5，訓練設定盡量和 VLABench 作者 openpi 的 `pi05_ft_vlabench_primitive` 一樣，之後只在麻將任務上評測。和作者的差別刻意只留一個：資料從十個任務換成只有麻將。所以結果不該期待和 model card 一樣；它回答的是「同一套訓練方法，只給麻將資料，會怎樣」。
 
-訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`cloud/skypilot/vlabench_train.yaml`](../../cloud/skypilot/vlabench_train.yaml) 加上 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../cloud/skypilot/README_zh_hant.md#用-vlabench-的資料訓練-pi05)。這次訓練當時用的是 `cloud/jobs/train_pi05.yaml` 的 `VLABENCH_TASK`，步驟相同，之後才拆成獨立的 task。
+訓練用 LeRobot 0.6.1，不用作者的 openpi fork：之後要接 repo 裡 LeRobot 的評測與分析工具。流程是 [`archive/cloud/skypilot/vlabench_train.yaml`](../../archive/cloud/skypilot/vlabench_train.yaml) 加上 `VLABENCH_TASK=mahjong`，用法見 [skypilot](../../archive/cloud/skypilot/README_zh_hant.md#用-vlabench-的資料訓練-pi05)。這次訓練當時用的是 `cloud/jobs/train_pi05.yaml` 的 `VLABENCH_TASK`，步驟相同，之後才拆成獨立的 task。
 
 ## 設定與理由
 
@@ -106,7 +106,7 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 ## 評估
 
-用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套（見[復現紀錄](pi05_reproduce_zh_hant.md)）：`cloud/skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/vlabench/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
+用作者的 evaluator 與官方固定 episodes 評估 `main`（`2f4e82f`），和上午官方 checkpoint 用的是同一套（見[復現紀錄](pi05_reproduce_zh_hant.md)）：`archive/cloud/skypilot/vlabench_eval.yaml` 加上 `LEROBOT_POLICY`，由 `src/vlabench/openpi_server.py` 以 openpi 的 websocket 協定服務 LeRobot checkpoint，`eval.py`、`Evaluator`、episode 都不變，所以數字可以直接比。依指示只跑前三格，track 4、6 沒跑。
 
 | Track                     | Task                         | 這次 SR（成功 / 計入） | Wilson 95%     | Crash | 官方 checkpoint（上午重跑） |
 | ------------------------- | ---------------------------- | ---------------------- | -------------- | ----- | --------------------------- |
@@ -214,12 +214,12 @@ LeRobot 的 sampler 依 episode 表的範圍取幀，所以直接拿這份資料
 
 ```sh
 # smoke test: 50 steps, push only the card
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_train.yaml \
+archive/cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down archive/cloud/skypilot/vlabench_train.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=50 --save_freq=50" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0 --env HUB_UPLOAD_CKPTS=0
 # full run on the same cluster, skipping setup
-cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot/vlabench_train.yaml \
+archive/cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup archive/cloud/skypilot/vlabench_train.yaml \
   --env VLABENCH_TASK=mahjong --env DATASET=vlabench_mahjong \
   --env TRAIN_ARGS="--steps=5800 --save_freq=2900" \
   --env HUB_REPO=tc-huang/pi05_vlabench_mahjong --env HUB_PRIVATE=0
@@ -230,8 +230,8 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down --no-setup cloud/skypilot
 **2. 評估前三格**（A40，約 1.5 小時，約 $1）
 
 ```sh
-HF_TOKEN=... cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
-  cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
+HF_TOKEN=... archive/cloud/skypilot/launch.sh -c vlabench-lerobot -i 15 --down \
+  archive/cloud/skypilot/vlabench_eval.yaml --secret HF_TOKEN \
   --env LEROBOT_POLICY=tc-huang/pi05_vlabench_mahjong \
   --env LEROBOT_REVISION=2f4e82f930f6348c4f96879c6c3f510f39a60cad \
   --env PARALLEL=3 \

@@ -1,12 +1,12 @@
 """The eval job's run (cloud/jobs/eval.yaml): evaluate Hub checkpoints on
 TASK with lerobot-eval, mahjong_lab.scripts.serve serving the task on
-PHYSICS, as cloud/vast/legacy/eval_tray.py did for the tray task. Runs in
+PHYSICS, as archive/cloud/vast/legacy/eval_tray.py did for the tray task. Runs in
 Isaac Lab's environment from the repository's root.
 
 REPO is one model repo, at REV, or a comma-separated list of REPO@REVISION,
 and N_ACTION_STEPS one number or a comma-separated list: each model at
 each number of steps is one evaluation, run one after another, as
-cloud/vast/legacy/eval_tray_many.py and eval_tray_sweep.py ran them. ENVS
+archive/cloud/vast/legacy/eval_tray_many.py and eval_tray_sweep.py ran them. ENVS
 environments run EPISODES episodes of FACES, from a 5 degree start offset;
 SERVE_ARGS go to serve.py last, e.g. --settle-steps 10, or --num-tiles 7
 for the reach task. One evaluation goes to outputs/eval/NAME, and more to

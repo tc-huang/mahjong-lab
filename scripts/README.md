@@ -92,10 +92,10 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 
 ## Training
 
-| Script                     | Runs on                                            | Does                                                                                                           | Guide                                                          |
-| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `train_lerobot.sh`         | host                                               | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
-| `lerobot_train_mahjong.py` | host, for split-camera checkpoints or MPS training | registers the split-camera processor and applies MPS gradient clipping and checkpoint memory fixes             | [README](../cloud/skypilot/README.md#train-pi05)               |
+| Script                     | Runs on                                            | Does                                                                                                           | Guide                                                                  |
+| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `train_lerobot.sh`         | host                                               | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../archive/cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
+| `lerobot_train_mahjong.py` | host, for split-camera checkpoints or MPS training | registers the split-camera processor and applies MPS gradient clipping and checkpoint memory fixes             | [README](../archive/cloud/skypilot/README.md#train-pi05)               |
 
 ## Evaluation on Newton CPU: `eval/`
 

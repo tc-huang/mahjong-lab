@@ -1,6 +1,7 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
 # scripts/train_lerobot.sh:
-#   cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
+#   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+#     --gpus "RTX 4090" --max-hours 4 --task cloud/jobs/train_act.yaml \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # DATASET, the dataset's directory under ~/datasets, defaults to
 # DATASET_REPO's name, and HUB_REPO's name is act_<DATASET>[_<variant>].
@@ -11,7 +12,7 @@
 # connection took over 45 minutes per GB, and dataset/ is gitignored, so the
 # workdir sync skips it.
 # Extra lerobot-train flags go through TRAIN_ARGS:
-#   cloud/skypilot/launch.sh --env TRAIN_ARGS="--steps=50000" -r ...
+#   --env TRAIN_ARGS="--steps=50000"
 # With HUB_REPO, each checkpoint's pretrained_model is pushed as it is
 # saved to its branch step-<step> of that model repo, and the last
 # also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab pod to
@@ -41,7 +42,7 @@ envs:
   HUB_REPO: ""
   # 1: the model repo is opened private, else public (cloud/jobs/hub_repos.py).
   HUB_PRIVATE: "0"
-  # The code's commit, which launch.sh and vast.py set; every checkpoint's
+  # The code's commit, which vast.py sets; every checkpoint's
   # push names it.
   GIT_COMMIT: ""
 
@@ -53,7 +54,7 @@ secrets:
   HF_TOKEN: null
 
 setup: |
-  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/skypilot/launch.sh or vast.py" >&2; exit 1; }
+  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/vast/vast.py" >&2; exit 1; }
   # DATASET defaults to DATASET_REPO's name, the dataset's own.
   DATASET="${DATASET:-${DATASET_REPO##*/}}"
   [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
