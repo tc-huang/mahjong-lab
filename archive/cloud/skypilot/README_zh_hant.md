@@ -2,11 +2,11 @@
 
 [English](README.md) | 繁體中文
 
-> **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../../../cloud/vast/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
+> **已凍結。** `launch.sh` 和這裡的 task 最後一次在實機上跑是 2026-10-13（RunPod RTX PRO 6000 上的 pi0.5 訓練，[分位數統計](../../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）；現在 job 都在 [vast](../../../cloud/README_zh_hant.md) 上跑，之後這裡的修改只跑過離線測試。task yaml 的格式仍然維護：`vast.py` 執行的 `cloud/jobs` 和 `isaaclab/lab.yaml` 都用這個格式。這裡不再加功能；要再用它啟動前，先跑一次 `cloud/jobs/test.yaml`，並把日期記在這裡。
 
 麻將專案在雲端 GPU 上用的 SkyPilot task，在 repo 根目錄用這個 uv 專案裡的 SkyPilot CLI 啟動。一次性設定見[一次性設定](#一次性設定)。訓練 task 用 `cloud/skypilot/launch.sh` 啟動：它只傳 task 在 `secrets:` 下要求的 key（值為 `null` 的那些），每個依序從 shell 的環境變數、`.env`（見[一次性設定](#一次性設定)）、`~/.netrc`（只用於 `WANDB_API_KEY`，`uv run wandb login` 會寫入）取值，再以 `--secret` 逐一傳入。不要用 `--secret-file .env`：它會傳出 `.env` 的每個 key。`launch.sh` 也會擋下要從本機經 `file_mounts` 上傳超過 200 MB（`LAUNCH_MAX_UPLOAD_MB`）的 task：從家用網路上傳 0.9 GB 的資料集就要 45 分鐘以上，這段時間叢集一直計費。資料先推到 Hugging Face Hub，讓 task 在雲端下載；確定要上傳時加 `ALLOW_UPLOAD=1`。workdir 同步的是 `git archive` 取出的 HEAD 檔案，不是整個 checkout，所以上傳哪些檔案不再由 `.skyignore` 決定；working tree 有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動，並把 HEAD 的 SHA 以 `GIT_COMMIT` 傳給 task。叢集閒置後會自動關閉。
 
-目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../../../cloud/vast/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README_zh_hant.md)。
+目前只有 RunPod 能用。Vast 無法搭配 SkyPilot 0.13 使用，2026-10-12 還租到比 task 要求大得多的機器，所以所有 task 都不再列 Vast；見 [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md#限制)。訓練 task 可以不經 SkyPilot，在 vast.ai 上照原樣執行，見 [vast](../../../cloud/README_zh_hant.md)。courses 也會用到的 task，例如 Isaac Lab image 內附的 Isaac Lab 2.3.2，放在 [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README_zh_hant.md)。
 
 ## 一次性設定
 
@@ -58,7 +58,7 @@ uv run lerobot-train --resume=true \
   --config_path=outputs/lerobot/<job name>/checkpoints/last/pretrained_model/train_config.json
 ```
 
-在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../../../cloud/jobs/README_zh_hant.md#hub-repo-與-token)）：它以 Trackio 記錄，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`。`train_pi0.yaml` 還需要 `WANDB_API_KEY`，最後一個 checkpoint 和 Trackio 紀錄會以 artifact `lerobot/<job name>` 上傳到 W&B。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
+在雲端 GPU 上，pod 會把 Hub 資料集 `DATASET_REPO` 下載到 `~/datasets/$DATASET`，兩者沒給 setup 就會停止；只在本機的資料集要先用 `src/data/push_to_hub.py` 推上 Hub。`train_act.yaml` 只需要 `HF_TOKEN`，也就是 organization 的 token（[jobs](../../../cloud/README_zh_hant.md#hub-repo-與-token)）：它以 Trackio 記錄，每個 `HUB_REPO` 的 checkpoint 都附上目前的紀錄，最後一個的 `training_state` 也推到 `main` 的 `training_state/`。`train_pi0.yaml` 還需要 `WANDB_API_KEY`，最後一個 checkpoint 和 Trackio 紀錄會以 artifact `lerobot/<job name>` 上傳到 W&B。額外的 flag 透過 `TRAIN_ARGS` 傳入。v1 的 ACT 訓練紀錄見 [experiments/mahjong](../../../experiments/mahjong/v1_act_tray01_red_zh_hant.md)。
 
 ```sh
 cloud/skypilot/launch.sh -r cloud/jobs/train_act.yaml \
@@ -146,8 +146,8 @@ cloud/skypilot/launch.sh -c pi05-vlabench -i 10 --down cloud/skypilot/vlabench_t
 
 這些 task 只在 RunPod 上執行，需要 `--env ACCEPT_EULA=Y` 接受 Isaac Sim 授權。NVIDIA driver 太舊或主機沒有掛載 NVIDIA 圖形函式庫時，`setup` 會直接中止。`lab.sh` 和其他 RunPod launcher 一樣已經凍結：它不再跑在 NVIDIA image 的私有複本上，vast.ai 的 job 也一樣，也沒有在 RunPod 的預設 image 上檢查過。
 
-| Task                | 執行內容                                                           | RunPod GPU                         | 每小時上限 | 閒置關機 | 指南                                                       |
-| ------------------- | ------------------------------------------------------------------ | ---------------------------------- | ---------- | -------- | ---------------------------------------------------------- |
+| Task                | 執行內容                                                           | RunPod GPU                         | 每小時上限 | 閒置關機 | 指南                                                          |
+| ------------------- | ------------------------------------------------------------------ | ---------------------------------- | ---------- | -------- | ------------------------------------------------------------- |
 | `isaaclab/lab.yaml` | 透過 `lab.sh` 在 Isaac Lab `v3.0.0` 上跑這個 repository 的麻將任務 | A40、RTX A6000、RTX 6000 Ada、L40S | $1.00      | 20 分鐘  | [src/mahjong_lab](../../../src/mahjong_lab/README_zh_hant.md) |
 
 `isaaclab/` 把 Isaac Lab 安裝在和 `docker/Dockerfile` 相同的 commit，所以麻將任務在 CPU 上和這裡的行為一致。NVIDIA image 內附的 Isaac Lab 2.3.2 則透過 [skypilot/isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README_zh_hant.md) 執行。
@@ -229,13 +229,13 @@ pkill -f 'ssh -fN .*5901:localhost:5901'
 
 > **已凍結。** `runpod.py` 最後一次在實機上跑是 2026-10-14；之後的修改，包括組織的 token（2026-10-29）和 15 分鐘自動停機，只跑過 `tests/test_runpod.py`。它用到的 `vast.py` 程式被改壞時，這些測試也會失敗。這裡不再加功能；要再用它租機器前，先跑一個短的 job，例如 `cloud/jobs/test.yaml`，並把日期記在這裡。
 
-在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../../../cloud/vast/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
+在 RunPod 的 community cloud 跑 SkyPilot 的訓練 task，不經 SkyPilot：SkyPilot 的 RunPod 清單只有 secure cloud。`runpod.py` 用 RunPod 的 GraphQL API 租 pod，task yaml 的 `envs`、`setup`、`run` 照 [vast](../../../cloud/README_zh_hant.md) 的 `vast.py` 的做法執行，所以訓練流程和 SkyPilot 上的相同。
 
 ### runpod.py 的設定
 
 - RunPod 的 API key 放在 `~/.runpod/config.toml`（`runpodctl config` 會寫在這裡）。
 - SSH 金鑰和 vast 相同：`~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`。公鑰以 `PUBLIC_KEY` 傳給 pod。
-- task 的 secrets 和 vast 的取法相同，`HF_TOKEN` 是 organization 的 token `HF_TOKEN_JOBS`，租 pod 前也用它開好 job 要寫的 repo（[jobs](../../../cloud/jobs/README_zh_hant.md#hub-repo-與-token)）。community 的主機由個人經營：其他 secrets 用 `--no-secret` 不帶上去。
+- task 的 secrets 和 vast 的取法相同，`HF_TOKEN` 是 organization 的 token `HF_TOKEN_JOBS`，租 pod 前也用它開好 job 要寫的 repo（[jobs](../../../cloud/README_zh_hant.md#hub-repo-與-token)）。community 的主機由個人經營：其他 secrets 用 `--no-secret` 不帶上去。
 
 ### runpod.py 的用法
 

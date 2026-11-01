@@ -5,7 +5,7 @@
 #   bash cloud/jobs/run_lab.sh cloud/jobs/accept.py
 # Kit reads OMNI_KIT_* for a non-interactive start, as root. OMP_NUM_THREADS
 # defaults to 4: OpenMP otherwise sizes its pools by the cores the container
-# sees, and on a host whose CPU quota was far under them (cloud/vast/README.md)
+# sees, and on a host whose CPU quota was far under them (cloud/README.md)
 # a recording ran a quarter as fast. The image's UV_* envs go, as in
 # setup_lab.sh: record.py converts with the repository's own uv environment.
 

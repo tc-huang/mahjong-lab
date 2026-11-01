@@ -14,9 +14,9 @@
 # only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
-# recorded it (cloud/vast/README.md), is used as it is, and its card then names it
+# recorded it (cloud/README.md), is used as it is, and its card then names it
 # by DATASET rather than by a Hub repo.
-# The launchers pass HF_TOKEN, the organization's token (cloud/jobs/README.md),
+# The launchers pass HF_TOKEN, the organization's token (cloud/README.md),
 # which reads the gated google/paligemma-3b-pt-224 tokenizer and writes
 # HUB_REPO.
 #

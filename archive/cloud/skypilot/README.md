@@ -5,7 +5,7 @@ English | [繁體中文](README_zh_hant.md)
 > **Frozen.** `launch.sh` and the tasks here last ran on a real host on
 > 2026-10-13 (pi0.5's training on a RunPod RTX PRO 6000,
 > [quantile stats](../../../experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md));
-> jobs run on [vast](../../../cloud/vast/README.md) now, and later changes here ran
+> jobs run on [vast](../../../cloud/README.md) now, and later changes here ran
 > only the offline tests. The task yaml format stays maintained:
 > `cloud/jobs` and `isaaclab/lab.yaml`, which `vast.py` runs, are written
 > in it. Add no features here; before launching with it again, run
@@ -32,7 +32,7 @@ task tears its cluster down after it goes idle.
 Only RunPod works today. Vast does not work with SkyPilot 0.13, and on
 2026-10-12 it rented a far larger machine than the task asked for, so no task
 lists Vast any more; see [isaac](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md#limits). A training task can run on vast.ai
-as it is without SkyPilot; see [vast](../../../cloud/vast/README.md). The tasks
+as it is without SkyPilot; see [vast](../../../cloud/README.md). The tasks
 that the courses share, such as the Isaac Lab image's own Isaac Lab 2.3.2,
 are in [skypilot](https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/README.md).
 
@@ -102,7 +102,7 @@ On cloud GPUs, the pod downloads the Hub dataset `DATASET_REPO` to
 `~/datasets/$DATASET`, and setup stops without either; a dataset only on this
 machine goes to the Hub first (`src/data/push_to_hub.py`). `train_act.yaml`
 needs only `HF_TOKEN`, the organization's token
-([jobs](../../../cloud/jobs/README.md#hub-repos-and-the-token)): it logs to Trackio
+([jobs](../../../cloud/README.md#hub-repos-and-the-token)): it logs to Trackio
 and pushes the run beside each checkpoint of `HUB_REPO`, the last one's
 `training_state` to `main`'s `training_state/` too. `train_pi0.yaml`
 also needs `WANDB_API_KEY` to publish its last checkpoint and Trackio store
@@ -257,8 +257,8 @@ NVIDIA's graphics libraries. `lab.sh` is frozen with the other
 RunPod launchers: it no longer runs on a private copy of NVIDIA's image, as the
 vast.ai jobs do not, and was not checked on RunPod's default image.
 
-| Task                | Runs                                                                    | RunPod GPUs                        | Cap/hour | Idle stop | Guide                                              |
-| ------------------- | ----------------------------------------------------------------------- | ---------------------------------- | -------- | --------- | -------------------------------------------------- |
+| Task                | Runs                                                                    | RunPod GPUs                        | Cap/hour | Idle stop | Guide                                                 |
+| ------------------- | ----------------------------------------------------------------------- | ---------------------------------- | -------- | --------- | ----------------------------------------------------- |
 | `isaaclab/lab.yaml` | this repository's mahjong tasks on Isaac Lab `v3.0.0`, through `lab.sh` | A40, RTX A6000, RTX 6000 Ada, L40S | $1.00    | 20 min    | [src/mahjong_lab](../../../src/mahjong_lab/README.md) |
 
 `isaaclab/` installs Isaac Lab at the commit `docker/Dockerfile` also pins, so the
@@ -370,7 +370,7 @@ pkill -f 'ssh -fN .*5901:localhost:5901'
 Runs a SkyPilot training task on RunPod's community cloud without SkyPilot,
 whose RunPod catalog holds only the secure cloud. `runpod.py` rents a
 pod through RunPod's GraphQL API and runs the task yaml's `envs`, `setup`
-and `run` as [vast](../../../cloud/vast/README.md)'s `vast.py` builds them, so the
+and `run` as [vast](../../../cloud/README.md)'s `vast.py` builds them, so the
 training is the same as on SkyPilot.
 
 ### Setup of runpod.py
@@ -381,7 +381,7 @@ training is the same as on SkyPilot.
   key goes to the pod as `PUBLIC_KEY`.
 - The task's secrets come as vast's do, `HF_TOKEN` being `HF_TOKEN_JOBS`,
   the organization's token, which also opens the job's repos before the
-  pod is rented ([jobs](../../../cloud/jobs/README.md#hub-repos-and-the-token)).
+  pod is rented ([jobs](../../../cloud/README.md#hub-repos-and-the-token)).
   Community hosts are run by individuals: leave the other secrets off with
   `--no-secret`.
 

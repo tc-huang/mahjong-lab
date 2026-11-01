@@ -57,7 +57,7 @@
 
 ## 流程
 
-驗收 → 錄製 → 訓練 → 評估 → 實機。每一步的產出是下一步的輸入：
+驗收 → 錄製 → 訓練 → 評估 → 實機。驗收是沒有任何機制強制的檢查；從錄製起，每一步的產出是下一步的輸入：
 
 | 步驟                          | 做什麼                                           | 產出                                   | 在哪裡跑                              |
 | ----------------------------- | ------------------------------------------------ | -------------------------------------- | ------------------------------------- |
@@ -78,11 +78,11 @@
 
 專案使用兩個 Python 環境，因為目前釘住的 LeRobot 和 Isaac Lab 要求不同版本的 `numpy`（見[為什麼要兩個環境](#為什麼要兩個環境)）：
 
-| 環境                   | 用途                                                | 設定方式                                                     |
-| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
-| uv 專案（這個資料夾）  | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                                    |
-| Isaac Lab，本機 CPU    | 在 Newton MuJoCo-Warp 上跑測試與流程檢查            | 下面的 Docker image                                          |
-| Isaac Lab，vast.ai GPU | 在 PhysX 上錄製、驗收與評估                         | [cloud/vast](cloud/vast/README_zh_hant.md#設定) 的一次性設定 |
+| 環境                   | 用途                                                | 設定方式                                           |
+| ---------------------- | --------------------------------------------------- | -------------------------------------------------- |
+| uv 專案（這個資料夾）  | LeRobot：訓練、`lerobot-eval`、資料集轉換、實體手臂 | `uv sync`                                          |
+| Isaac Lab，本機 CPU    | 在 Newton MuJoCo-Warp 上跑測試與流程檢查            | 下面的 Docker image                                |
+| Isaac Lab，vast.ai GPU | 在 PhysX 上錄製、驗收與評估                         | [cloud](cloud/README_zh_hant.md#設定) 的一次性設定 |
 
 在這個資料夾下：
 
@@ -170,8 +170,8 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 
 | 相機          | 真實相機              | 校正結果        | 模擬鏡頭                            |
 | ------------- | --------------------- | --------------- | ----------------------------------- |
-| `front_cam`   | Logitech C920         | 垂直視角 42.36° | `assets/scenes/mahjong/layout.json` |
-| `gripper_cam` | Vinmooog 1080p webcam | 水平視角 41.25° | 焦距 3.6 mm、光圈寬度 2.71 mm       |
+| `front_cam`   | Logitech C920         | 垂直視角 42.36° | 焦距 3.67 mm，設在燈箱場景的相機上 |
+| `gripper_cam` | Vinmooog 1080p webcam | 水平視角 41.25° | 焦距 3.6 mm、光圈寬度 2.71 mm，在 `assets/scenes/mahjong/layout.json` |
 
 模擬鏡頭是針孔模型：真實鏡頭的畸變和偏離中心的主點沒有建模，實機 rollout 改在另一端處理：用同一份內參把每一幀真實畫面重新映射到模擬鏡頭（見[實機 rollout](#實機-rollout)）。
 
@@ -205,10 +205,10 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 
 ### 設定
 
-需要兩個 token；`vast.py` 依序從 shell、repository 根目錄的 `.env` 取值（SSH 金鑰等其他設定見 [cloud/vast](cloud/vast/README_zh_hant.md#設定)）：
+需要兩把金鑰（SSH 金鑰等其他設定見 [cloud](cloud/README_zh_hant.md#設定)）：
 
-- vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key`，`vastai set api-key` 會寫在這裡。
-- `HF_TOKEN`：讀寫 Hub 上的資料集與模型；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
+- vast.ai 的 API key：放在 `~/.config/vastai/vast_api_key` 這個檔案。
+- `HF_TOKEN_JOBS`：放在 shell 或 repository 根目錄的 `.env`，讀寫 Hub 上的資料集與模型，到主機上是 `HF_TOKEN`；PI0 和 PI0.5 的帳號還要已同意 `google/paligemma-3b-pt-224` 的授權。
 
 ### 主機的環境
 
@@ -218,7 +218,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 2. 上傳 `--commit` 那一版的程式，沒給就是 `HEAD`；工作樹有未 commit 的修改時會拒絕啟動，所以啟動前要先 commit。
 3. `cloud/jobs/setup_lab.sh` 補上 Kit 需要的系統函式庫，確認 NVIDIA driver 不舊於 `MIN_DRIVER`（580.95.05），裝 uv 和手臂的 mesh，再把 Isaac Lab 裝在 `ISAACLAB_REF` 那個 commit。`PHYSICS=ovphysx` 不跑 Kit，所以不裝 Isaac Sim。
 
-`vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，所以不放任何 secret，用 `cloud/vast/community.sh` 啟動（見[在模擬中評估](#在模擬中評估)）。
+`vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，包括 token，要用 `cloud/vast/community.sh` 啟動（見[在模擬中評估](#在模擬中評估)）。
 
 ### 啟動
 
@@ -233,13 +233,13 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | `--state <name>`      | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
 | `launch`              | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
 | `--gpus <GPU> ...`    | 從這些 GPU 的 offer 裡挑最便宜的；必填，避免沒注意就租到很貴的卡                       | `vast.py` 的 `GPU_NAMES` 裡的名稱（有 RT core、24 GB 以上）；pi0.5 訓練要 `"RTX PRO 6000 S" "RTX PRO 6000 WS"`   |
-| `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)                             |
+| `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud](cloud/README_zh_hant.md#時間與費用)                                       |
 | `--commit <sha>`      | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
 | `--task`              | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
 | `--env KEY=VALUE`     | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
 | `--yes`               | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
 
-其他旗標（`--max-dph`、`--disk` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud/vast](cloud/vast/README_zh_hant.md#時間與費用)。
+其他旗標（`--max-dph`、`--disk` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud](cloud/README_zh_hant.md#時間與費用)。
 
 ## 物理驗收
 
@@ -255,7 +255,7 @@ Reach 例外：它的工具不統計成功回合數，程式正常結束（結�
 |      | 本機                              | 在 vast.ai 上                                    |
 | ---- | --------------------------------- | ------------------------------------------------ |
 | 引擎 | Newton MuJoCo-Warp（CPU 上）      | `ovphysx`（或 `isaacsim_physx`），即將錄製的引擎 |
-| 用途 | 只檢查程式和流程，不代表資料      | 在將錄製的引擎上驗收                             |
+| 用途 | 只檢查程式和流程，不代表資料      | 在將錄製的引擎上驗收；錄製前先跑，record job 不會檢查 |
 | 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                        |
 | 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/` 下的 JSON                      |
 
@@ -509,12 +509,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
 
-| 部分                          | 意思                                                                      | 可以換成                                                          |
-| ----------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                                             | 或 `OFFER=<offer id>`                                             |
-| `cloud/vast/community.sh`     | 在不放任何 secret 的 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[在 vast.ai 上跑 job](#在-vastai-上跑-job) |
-| `cloud/jobs/eval.yaml`        | 要跑的 job                                                                | `dagger.yaml` 等 `cloud/jobs/` 下的 job                           |
-| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                                        | 只有 `TASK=reach` 需要                                            |
+| 部分                          | 意思                                                    | 可以換成                                                          |
+| ----------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                           | 或 `OFFER=<offer id>`                                             |
+| `cloud/vast/community.sh`     | 在 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[在 vast.ai 上跑 job](#在-vastai-上跑-job) |
+| `cloud/jobs/eval.yaml`        | 要跑的 job                                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job                           |
+| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                      | 只有 `TASK=reach` 需要                                            |
 
 <details>
 <summary>相關檔案</summary>
@@ -548,11 +548,13 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 托盤和牌架用 Bambu Lab PLA Basic Black 平放列印，不需要支撐：
 
-| 托盤                                                                                                                | 牌架                                                                                                       | 歸零支架                                                                                                                         | 腕部相機支架                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="assets/media/mahjong_tray_model.webp" alt="托盤：長邊牆有手指讓位的凹槽" width="200">                     | <img src="assets/media/mahjong_rack7_model.webp" alt="牌架：有低矮前緣、後牆和擋塊的斜坡凹槽" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="SO-100 放在兩個支架上的零點姿勢" width="200">                       |                                                                                                                                                                                               |
-| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl)、[`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl)，七個牌位                                                     | 兩個支架 `zero_jig_rear.stl` 和 `zero_jig_front.stl`，由 [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) 產生 | 上游的 `Webcam_Mount_Wrist.stl`，在 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md) |
-| [說明](assets/objects/tray/README_zh_hant.md)                                                                       | [說明](assets/objects/rack/README_zh_hant.md)                                                              | [說明](assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md)                                                                  | [說明](assets/robots/so_follower/docs/wrist_camera_zh_hant.md)                                                                                                                                |
+| 托盤 | 牌架 | 歸零支架 |
+| --- | --- | --- |
+| <img src="assets/media/mahjong_tray_model.webp" alt="托盤：長邊牆有手指讓位的凹槽" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="牌架：有低矮前緣、後牆和擋塊的斜坡凹槽" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="SO-100 放在兩個支架上的零點姿勢" width="200"> |
+| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl)、[`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl)，七個牌位 | 兩個支架 `zero_jig_rear.stl` 和 `zero_jig_front.stl`，由 [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) 產生 |
+| [說明](assets/objects/tray/README_zh_hant.md) | [說明](assets/objects/rack/README_zh_hant.md) | [說明](assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md) |
+
+腕部相機支架用上游的 `Webcam_Mount_Wrist.stl`，在 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md)；模型裡怎麼放置見[說明](assets/robots/so_follower/docs/wrist_camera_zh_hant.md)。
 
 ### 前置準備
 
@@ -640,14 +642,6 @@ mahjong-lab/
 ├── docker/            裝好本專案的 CPU Isaac Lab image
 └── tests/             pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過
 ```
-
-## 由來
-
-這個 repository 在 2026-11-01 從 [hands-on-robot-learning](https://github.com/tc-huang/hands-on-robot-learning) 拆出來，保留了完整的 history。實驗紀錄裡寫的 commit hash，以及拆分前做的資料集與模型在 Hub 卡片上的 commit，都是那個 repository 的 commit。
-
-## 運算資源
-
-日常開發都在一台 MacBook Pro（M5 Max、128 GB 記憶體）上：寫程式、建立 3D 資產、處理資料、操作實體手臂，以及不需要 CUDA 的 policy 推論。Mac 沒有 NVIDIA GPU，所以本機的模擬只用 CPU 跑，速度不快，但足以先驗證想法。訓練和高畫質渲染則用 SkyPilot 租雲端 GPU：它在價格上限內挑便宜的機器，閒置後自動刪除，不會一直計費。
 
 ## 授權
 

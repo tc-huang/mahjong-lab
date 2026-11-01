@@ -108,8 +108,9 @@ From this project, merged into LeRobot:
 
 ## Workflow
 
-Acceptance → recording → training → evaluation → real robot. Each step's
-output is the next one's input:
+Acceptance → recording → training → evaluation → real robot. Acceptance is a
+check that nothing enforces; from recording on, each step's output is the next
+one's input:
 
 | Step                                                  | What                                                                              | Output                                         | Where                                         |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
@@ -132,11 +133,11 @@ The project uses two Python environments, because the pinned LeRobot and
 Isaac Lab require different `numpy` versions (see
 [Why two environments](#why-two-environments)):
 
-| Environment                 | For                                                                 | Setup                                                          |
-| --------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| uv project (this directory) | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                                      |
-| Isaac Lab, local CPU        | tests and plumbing checks on Newton MuJoCo-Warp                     | the Docker images below                                        |
-| Isaac Lab, vast.ai GPU      | recording, acceptance and evaluation on PhysX                       | the one-time setup in [cloud/vast](cloud/vast/README.md#setup) |
+| Environment                 | For                                                                 | Setup                                                |
+| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
+| uv project (this directory) | LeRobot: training, `lerobot-eval`, dataset conversion, the real arm | `uv sync`                                            |
+| Isaac Lab, local CPU        | tests and plumbing checks on Newton MuJoCo-Warp                     | the Docker images below                              |
+| Isaac Lab, vast.ai GPU      | recording, acceptance and evaluation on PhysX                       | the one-time setup in [cloud](cloud/README.md#setup) |
 
 From this directory:
 
@@ -251,10 +252,10 @@ policy sees the field of view the real cameras give. Each camera is
 calibrated once at 640 × 480 with a chessboard; the results are committed in
 [`experiments/mahjong/results/camera_calib`](experiments/mahjong/results/camera_calib).
 
-| Camera        | Real camera           | Calibrated                      | Simulated lens                        |
-| ------------- | --------------------- | ------------------------------- | ------------------------------------- |
-| `front_cam`   | Logitech C920         | vertical field of view 42.36°   | `assets/scenes/mahjong/layout.json`   |
-| `gripper_cam` | Vinmooog 1080p webcam | horizontal field of view 41.25° | 3.6 mm focal length, 2.71 mm aperture |
+| Camera        | Real camera           | Calibrated                      | Simulated lens                                                                          |
+| ------------- | --------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
+| `front_cam`   | Logitech C920         | vertical field of view 42.36°   | 3.67 mm focal length, set on the light box scene's camera                               |
+| `gripper_cam` | Vinmooog 1080p webcam | horizontal field of view 41.25° | 3.6 mm focal length, 2.71 mm aperture, in `assets/scenes/mahjong/layout.json` |
 
 The simulated lenses are pinhole: the real lenses' distortion and
 off-centre principal point are not modelled. The real-robot rollout removes
@@ -300,10 +301,10 @@ Acceptance, recording, training and evaluation each have a vast.ai job, all star
 
 ### Setup
 
-Two tokens are needed; `vast.py` reads them from the shell, then from the repository root's `.env` (the SSH key and the rest are in [cloud/vast](cloud/vast/README.md#setup)):
+Two keys are needed (the SSH key and the rest are in [cloud](cloud/README.md#setup)):
 
-- The vast.ai API key, in `~/.config/vastai/vast_api_key`, where `vastai set api-key` writes it.
-- `HF_TOKEN`: reads and writes the Hub's datasets and models; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
+- The vast.ai API key, in the file `~/.config/vastai/vast_api_key`.
+- `HF_TOKEN_JOBS`, in the shell or the repository root's `.env`: reads and writes the Hub's datasets and models, and reaches the host as `HF_TOKEN`; for PI0 and PI0.5 the account must also have accepted the `google/paligemma-3b-pt-224` license.
 
 ### The host's environment
 
@@ -313,7 +314,7 @@ The host is prepared after it is rented; there is no image built ahead:
 2. The code of `--commit` is uploaded, `HEAD` if none is given; a working tree with uncommitted changes is refused, so commit before launching.
 3. `cloud/jobs/setup_lab.sh` adds the system libraries Kit loads, checks that the NVIDIA driver is no older than `MIN_DRIVER` (580.95.05), installs uv and the arm's meshes, and puts Isaac Lab at the commit `ISAACLAB_REF`. `PHYSICS=ovphysx` runs no Kit, so Isaac Sim is not installed.
 
-`vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, so no secret goes there and the job is started with `cloud/vast/community.sh` (see [Evaluation in simulation](#evaluation-in-simulation)).
+`vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, its token included, and the job is started with `cloud/vast/community.sh` (see [Evaluation in simulation](#evaluation-in-simulation)).
 
 ### Launching
 
@@ -328,13 +329,13 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | `--state <name>`      | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                            |
 | `launch`              | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                     |
 | `--gpus <GPU> ...`    | the GPUs to rent from, the cheapest offer first; required, so no expensive card is rented by default      | names in `vast.py`'s `GPU_NAMES` (RT cores, 24 GB or more); pi0.5 training needs `"RTX PRO 6000 S" "RTX PRO 6000 WS"` |
-| `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud/vast](cloud/vast/README.md#time-and-cost)                                     |
+| `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud](cloud/README.md#time-and-cost)                                               |
 | `--commit <sha>`      | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                            |
 | `--task`              | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/`     |
 | `--env KEY=VALUE`     | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                                 |
 | `--yes`               | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                         |
 
-The other flags (`--max-dph`, `--disk` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud/vast](cloud/vast/README.md#time-and-cost).
+The other flags (`--max-dph`, `--disk` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud](cloud/README.md#time-and-cost).
 
 ## Physics acceptance
 
@@ -350,7 +351,7 @@ The reach task is the exception: its tool does not tally successes, and it passe
 |        | Locally                                        | On vast.ai                                                       |
 | ------ | ---------------------------------------------- | ---------------------------------------------------------------- |
 | Engine | Newton MuJoCo-Warp, on CPU                     | `ovphysx` (or `isaacsim_physx`), the engine that records         |
-| Use    | checks the code and the plumbing, not the data | the real acceptance; the record job records only after it passed |
+| Use    | checks the code and the plumbing, not the data | the real acceptance; run it before recording, the record job does not check it |
 | Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                          |
 | Result | printed; exits with 1 if an episode failed     | a JSON file in `outputs/accept/`                                 |
 
@@ -646,12 +647,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 `SERVE_ARGS` are in the table above:
 
-| Part                          | Meaning                                                                                              | Can be                                                                          |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | the vast.ai community host to rent                                                                   | or `OFFER=<offer id>`                                                           |
-| `cloud/vast/community.sh`     | runs the job on a community host that holds no secret, copies the results home and destroys the host | for `vast.py`'s own flow see [Running jobs on vast.ai](#running-jobs-on-vastai) |
-| `cloud/jobs/eval.yaml`        | the job to run                                                                                       | `dagger.yaml` and the other jobs under `cloud/jobs/`                            |
-| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                                     | only `TASK=reach` needs it                                                      |
+| Part                          | Meaning                                                                         | Can be                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `MACHINE=<machine id>`        | the vast.ai community host to rent                                              | or `OFFER=<offer id>`                                                           |
+| `cloud/vast/community.sh`     | runs the job on a community host, copies the results home and destroys the host | for `vast.py`'s own flow see [Running jobs on vast.ai](#running-jobs-on-vastai) |
+| `cloud/jobs/eval.yaml`        | the job to run                                                                  | `dagger.yaml` and the other jobs under `cloud/jobs/`                            |
+| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                | only `TASK=reach` needs it                                                      |
 
 <details>
 <summary>Files</summary>
@@ -687,11 +688,15 @@ measured.
 The tray and the rack print in Bambu Lab PLA Basic Black, flat on the bed, with
 no supports:
 
-| Tray                                                                                                                        | Rack                                                                                                                                             | Zero-pose jig                                                                                                                           | Wrist camera mount                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="assets/media/mahjong_tray_model.webp" alt="The tray: a pocket with finger reliefs in its long walls" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="The rack: a sloping groove with a low front lip, a back wall and an end stop" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="The SO-100 at its zero pose on the two stands" width="200">                |                                                                                                                                                                                                   |
-| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl), [`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf)         | [`rack7.stl`](assets/objects/rack/rack7.stl), seven slots                                                                                        | two stands, `zero_jig_rear.stl` and `zero_jig_front.stl`, written by [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) | upstream's `Webcam_Mount_Wrist.stl`, in [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md) |
-| [notes](assets/objects/tray/README.md)                                                                                      | [notes](assets/objects/rack/README.md)                                                                                                           | [notes](assets/robots/so_follower/docs/zero_pose_jig.md)                                                                                | [notes](assets/robots/so_follower/docs/wrist_camera.md)                                                                                                                                           |
+| Tray | Rack | Zero-pose jig |
+| --- | --- | --- |
+| <img src="assets/media/mahjong_tray_model.webp" alt="The tray: a pocket with finger reliefs in its long walls" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="The rack: a sloping groove with a low front lip, a back wall and an end stop" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="The SO-100 at its zero pose on the two stands" width="200"> |
+| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl), [`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl), seven slots | two stands, `zero_jig_rear.stl` and `zero_jig_front.stl`, written by [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) |
+| [notes](assets/objects/tray/README.md) | [notes](assets/objects/rack/README.md) | [notes](assets/robots/so_follower/docs/zero_pose_jig.md) |
+
+The wrist camera mount is upstream's `Webcam_Mount_Wrist.stl`, in
+[SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md); how it was placed in the model is in the
+[notes](assets/robots/so_follower/docs/wrist_camera.md).
 
 ### Preparation
 
@@ -798,22 +803,6 @@ mahjong-lab/
 ├── docker/            the CPU Isaac Lab image with this project installed
 └── tests/             pytest; the tests that need Isaac Lab skip themselves outside it
 ```
-
-## Where this came from
-
-This repository was split out of
-[hands-on-robot-learning](https://github.com/tc-huang/hands-on-robot-learning) on 2026-11-01, history included.
-The commit hashes written in the experiment records, and in the Hub cards of
-the datasets and models made before the split, are commits of that repository.
-
-## Compute
-
-Day-to-day work runs on a MacBook Pro (M5 Max, 128 GB of memory): code, 3D
-assets, data, the real arm, and inference for policies that do not need CUDA.
-With no NVIDIA GPU, simulation there runs on the CPU, slowly but enough to
-try an idea. Training and high-quality rendering run on cloud GPUs rented
-through SkyPilot, which picks a cheap machine within a price cap and deletes
-it once idle, so nothing keeps billing.
 
 ## License
 

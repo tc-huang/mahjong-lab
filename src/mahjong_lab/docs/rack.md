@@ -262,7 +262,7 @@ Each acceptance before recording ran on a vast.ai community RTX 6000 Ada
   one process and then the run (2026-10-24), and the 1,000 episodes were
   recorded on a host with 183 GB. On a host showing more cores than its
   CPU quota, OpenMP's idle threads ran the recording at a quarter of its
-  pace until `OMP_NUM_THREADS=4` (cloud/vast/README.md). Recorded in two
+  pace until `OMP_NUM_THREADS=4` (cloud/README.md). Recorded in two
   stretches: 200 episodes on an RTX 4090 in the Netherlands
   (2026-10-23), then 800 on an RTX 4090 in Japan at about 120 an hour,
   planning 680 to 850 s and stepping 210 to 255 s a chunk (2026-10-24,

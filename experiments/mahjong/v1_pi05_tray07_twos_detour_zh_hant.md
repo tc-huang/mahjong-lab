@@ -4,7 +4,7 @@
 
 **後續：** 2026-10-14 重錄同樣的 1,000 回合並從 base 訓練，15K 成功 10/84，見 [detour 從 base 訓練](v1_pi05_tray07_twos_detour_base_zh_hant.md)。
 
-錄製和訓練都在 vast.ai 的 community 主機上，主機上不放任何金鑰（[vast 的 community 主機](../../cloud/vast/README_zh_hant.md#community-主機)）；評估在 RunPod。
+錄製和訓練都在 vast.ai 的 community 主機上，主機上不放任何金鑰（[vast 的 community 主機](../../cloud/README_zh_hant.md#community-主機)）；評估在 RunPod。
 
 ## 結論
 

@@ -189,7 +189,7 @@
 
 ## DAgger 第一輪：62/84
 
-**收集**：vast.ai community 的 RTX PRO 6000 WS（內華達，machine 18043），分切 30K 當學習者，四條接手規則。先以 28 個環境、種子 2,000,000 跑了 140 回合，第 6 輪 Isaac Sim 的 Kit 當掉（見 [vast](../../cloud/vast/README_zh_hant.md) 的環境數）；剩下 224 回合改回 14 個環境、種子 2,000,001。364 回合裡 288 回合被接手、287 回合接手後放好，錄成 287 段（53,403 幀），上傳到 [`tc-huang/mahjong_v1_tray07_twos_dagger1`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_dagger1)。
+**收集**：vast.ai community 的 RTX PRO 6000 WS（內華達，machine 18043），分切 30K 當學習者，四條接手規則。先以 28 個環境、種子 2,000,000 跑了 140 回合，第 6 輪 Isaac Sim 的 Kit 當掉（見 [vast](../../cloud/README_zh_hant.md) 的環境數）；剩下 224 回合改回 14 個環境、種子 2,000,001。364 回合裡 288 回合被接手、287 回合接手後放好，錄成 287 段（53,403 幀），上傳到 [`tc-huang/mahjong_v1_tray07_twos_dagger1`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_dagger1)。
 
 | 接手規則   | 段數 | 幀數   | 佔 DAgger 幀數 |
 | ---------- | ---- | ------ | -------------- |

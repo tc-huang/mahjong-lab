@@ -49,7 +49,7 @@ envs:
 workdir: .
 
 # HF_TOKEN, the organization's token, reads DATASET_REPO and writes
-# HUB_REPO (cloud/jobs/README.md). Trackio logs are pushed with checkpoints.
+# HUB_REPO (cloud/README.md). Trackio logs are pushed with checkpoints.
 secrets:
   HF_TOKEN: null
 
