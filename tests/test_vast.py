@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -691,3 +692,13 @@ def test_renting_is_never_retried_on_a_lost_reply(vast, monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="/asks/1/"):
         vast.api("PUT", "/asks/1/", {})
     assert len(sent) == 2
+
+
+def test_community_sh_gives_every_launch_the_required_flags():
+    """Its --resume comes after a --hold launch: without them it fails with
+    the instance already rented, left billing for the watchdog."""
+    script = (ROOT / "cloud/vast/community.sh").read_text()
+    launches = re.findall(r'vt launch "\$\{args\[@\]\}"(?:.*\\\n)*.*', script)
+    assert len(launches) == 2
+    for launch in launches:
+        assert '--gpus "$GPUS"' in launch and '--max-hours "$MAX_HOURS"' in launch

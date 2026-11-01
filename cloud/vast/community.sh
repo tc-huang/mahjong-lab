@@ -1,6 +1,6 @@
 #!/bin/bash
-# Run a task yaml on a vast.ai community host with no secret on it, and
-# bring its results home: a job of cloud/jobs, or the dev cluster's
+# Run a task yaml on a vast.ai community host, with no secret on it but
+# HF_SECRET's token, and bring its results home: a job of cloud/jobs, or
 # cloud/jobs/lab.yaml with CMD naming a script to run there.
 #
 #   MACHINE=<id> cloud/vast/community.sh cloud/jobs/eval.yaml \
@@ -116,7 +116,7 @@ if [ -z "$ATTACH" ]; then
     COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
       vt exec 'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub' ||
       { say "tokenizer upload failed; instance left for the watchdog"; exit 1; }
-    vt launch "${args[@]}" --resume || { say "resume failed; instance left for the watchdog"; exit 1; }
+    vt launch "${args[@]}" --gpus "$GPUS" --max-hours "$MAX_HOURS" --resume || { say "resume failed; instance left for the watchdog"; exit 1; }
   fi
 fi
 read -r host port < <(python3 -c "import json;s=json.load(open('$OUT/$STATE.json'));print(s['ssh_host'],s['ssh_port'])")
