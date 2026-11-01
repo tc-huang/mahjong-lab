@@ -1,3 +1,17 @@
+# Copyright 2026 HUANG TZU-CHUN
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Run where Newton is: a tray policy made to start still holds the arm where
 it starts for start_still_steps, then moves on the very next step, varying
 or not; planned offline, as test_mahjong_tray_vary.py's."""
