@@ -48,6 +48,10 @@ envs:
   # The arguments lab.sh run passes to python, from the repository root.
   CMD: -m mahjong_lab.scripts.smoke --num-tiles 7 --physics isaacsim_physx --device cuda:0
 
+secrets:
+  # Reads PaliGemma's gated tokenizer and a private model.
+  HF_TOKEN: null
+
 workdir: .
 
 api_server_access: false

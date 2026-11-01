@@ -207,7 +207,6 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 | `MAX_DPH`、`DISK`、`RAM` | $1.2、150 GB、`ram_floor` 的值 | 同 `vast.py`                                                                         |
 | `MAX_HOURS`              | 3                              | 時間一到看門狗就刪機器，不論狀況如何                                                 |
 | `STATE`                  | yaml 的名稱                    | `outputs/vast/STATE.json`                                                            |
-| `TOKENIZER`              | eval、dagger、lab 是 1         | 在 `--hold` 和 `--resume` 之間，把 PaliGemma 的 tokenizer 從本機 Hub 快取複製到主機  |
 | `FETCH`                  | 依 job，見下                   | 要傳回本機的目錄（repository 底下）                                                  |
 | `EARLY_STOP="MIN MOST"`  | 關                             | 評估至少 `MIN` 回合結束時成功不超過 `MOST` 次就停，例如 `"28 2"`                     |
 | `KEEP=1`                 | 關                             | 結束時留著機器，看門狗改成暫停而不是刪除，並只傳回 log，不傳 `lerobot/` 和 `videos/` |
@@ -220,24 +219,20 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 
 ### 在 community 主機上訓練
 
-直接用 `vast.py`，先 hold 住不啟動，等 gated 的 tokenizer 放上主機：
+直接用 `vast.py`，gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取：
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<模型> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --hold --yes
-COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python cloud/vast/vast.py --state split exec \
-    'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python cloud/vast/vast.py --state split launch <同樣的參數，不含 --hold> --resume
+  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --yes
 uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<模型>
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
 - pi0.5 用 float32 和 fused AdamW，batch 16 的峰值是 72 GB。帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
 - `--max-hours` 要涵蓋訓練加上傳。餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
-- 完全不放 token 時（`--no-secret HF_TOKEN`），要設 `HUB_REPO=`（不上傳），並從公開的 checkpoint 開始。PaliGemma 的 tokenizer 在 Hub 快取裡就不需要 token：照上面的方式複製過去（5 MB）。
+- 完全不放 token（`--no-secret HF_TOKEN`）時，主機讀不到 gated 的 PaliGemma tokenizer，所以 pi0.5 不能這樣跑。
 - `copy` 把資料集從錄製機直接傳到訓練機（訓練機用 `--hold` 先不啟動），用這次臨時產生的 SSH 金鑰，傳完比對兩邊的檔案和大小。訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載。
 
 ## 挑主機

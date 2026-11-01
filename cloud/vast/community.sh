@@ -15,9 +15,7 @@
 # secrets but HF_TOKEN, which is HF_TOKEN_JOBS, the organization's
 # (cloud/jobs/hub_repos.py);
 # cloud/jobs/setup_lab.sh installs the system libraries Kit loads that the
-# base image lacks. With TOKENIZER=1 (eval, dagger and lab.yaml by
-# default) the gated PaliGemma tokenizer goes from this machine's Hub cache
-# into the host's, between a --hold launch and its --resume. The host runs
+# base image lacks. HF_TOKEN reads PaliGemma's gated tokenizer. The host runs
 # the task in the background and writes ~/DONE at the end, so a dropped
 # connection here loses nothing: this polls over ssh and, once ~/DONE is
 # there, copies FETCH home, retrying, checks the file count, then destroys
@@ -35,7 +33,7 @@
 # read just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), MAX_HOURS (3), DISK (150 GB), RAM
 # (GB; vast.py's ram_floor by default, more for a recording's workers),
-# STATE (the yaml's name, outputs/vast/STATE.json), TOKENIZER,
+# STATE (the yaml's name, outputs/vast/STATE.json),
 # FETCH, EARLY_STOP ("MIN MOST": stop an evaluation once at least MIN
 # episodes ended with at most MOST successes), KEEP=1 (keep the
 # instance at the end, its watchdog stopping rather than destroying it, and
@@ -71,13 +69,12 @@ for pair in "$@"; do
   [[ "$pair" == NAME=* ]] && NAME=${pair#NAME=}
 done
 case "$JOB" in
-  eval | dagger | lab) default_fetch=${NAME:+outputs/eval/$NAME} default_tokenizer=1 ;;
-  accept) default_fetch=outputs/accept default_tokenizer=0 ;;
-  test) default_fetch=outputs/test/${NAME:-test} default_tokenizer=0 ;;
-  *) default_fetch="" default_tokenizer=0 ;;
+  eval | dagger | lab) default_fetch=${NAME:+outputs/eval/$NAME} ;;
+  accept) default_fetch=outputs/accept ;;
+  test) default_fetch=outputs/test/${NAME:-test} ;;
+  *) default_fetch="" ;;
 esac
 FETCH=${FETCH-$default_fetch}
-TOKENIZER=${TOKENIZER:-$default_tokenizer}
 
 # The yaml's secrets, each but HF_TOKEN to go without on this host.
 secrets=$(cd "$R" && uv run -q python -c \
@@ -102,20 +99,10 @@ if [ -z "$ATTACH" ]; then
     pick=(--offer "${OFFER:?an offer id or a machine id}")
   fi
   say "renting offer $OFFER ($GPUS) for $SRC"
-  hold=()
-  [ "$TOKENIZER" = 1 ] && hold=(--hold)
   vt launch "${args[@]}" --community --gpus "$GPUS" --max-dph "$MAX_DPH" --disk "$DISK" ${RAM:+--ram "$RAM"} \
     --min-driver 580.95 "${pick[@]}" --label "$JOB" --max-hours "$MAX_HOURS" \
-    --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" "${hold[@]}" --yes ||
+    --watchdog "$([ -n "$KEEP" ] && echo stop || echo destroy)" --yes ||
     { say "launch failed"; exit 1; }
-  if [ "$TOKENIZER" = 1 ]; then
-    # PaliGemma's tokenizer is gated and the host has no token: its files go
-    # into the host's Hub cache, which transformers falls back on.
-    COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-      vt exec 'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub' ||
-      { say "tokenizer upload failed; instance left for the watchdog"; exit 1; }
-    vt launch "${args[@]}" --gpus "$GPUS" --max-hours "$MAX_HOURS" --resume || { say "resume failed; instance left for the watchdog"; exit 1; }
-  fi
 fi
 read -r host port < <(python3 -c "import json;s=json.load(open('$OUT/$STATE.json'));print(s['ssh_host'],s['ssh_port'])")
 say "running on $host:$port"

@@ -207,7 +207,6 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 | `MAX_DPH`, `DISK`, `RAM` | $1.2, 150 GB, `ram_floor`'s | as in `vast.py`                                                                                                                            |
 | `MAX_HOURS`              | 3                           | the watchdog then destroys the instance, whatever happens                                                                                  |
 | `STATE`                  | the yaml's name             | `outputs/vast/STATE.json`                                                                                                                  |
-| `TOKENIZER`              | 1 for eval, dagger, lab     | copies PaliGemma's tokenizer from this machine's Hub cache into the host's, between a `--hold` launch and its `--resume`                   |
 | `FETCH`                  | by job, see below           | a directory under the repository to bring home                                                                                             |
 | `EARLY_STOP="MIN MOST"`  | off                         | stops an evaluation once at least `MIN` episodes ended with at most `MOST` successes, e.g. `"28 2"`                                        |
 | `KEEP=1`                 | off                         | keeps the instance at the end, its watchdog stopping rather than destroying it, and brings home only the logs, not `lerobot/` or `videos/` |
@@ -220,24 +219,20 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 
 ### Training on a community host
 
-Train with `vast.py` directly, holding the start until the gated tokenizer is on the host:
+Train with `vast.py` directly; `HF_TOKEN` on the host reads the gated tokenizer:
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-dph 1.4 --disk 300 \
   --max-hours 8 --env HUB_REPO=tc-huang-mahjong/<model> --env BASE_REPO=lerobot/pi05_base \
-  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --hold --yes
-COPYFILE_DISABLE=1 tar -C ~/.cache/huggingface/hub -czf - models--google--paligemma-3b-pt-224 |
-  uv run python cloud/vast/vast.py --state split exec \
-    'mkdir -p ~/.cache/huggingface/hub && tar -xzf - -C ~/.cache/huggingface/hub'
-uv run python cloud/vast/vast.py --state split launch <the same arguments, no --hold> --resume
+  --env TRAIN_ARGS="--batch_size=12 ..." --env ... --yes
 uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<model>
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push, none of the later checkpoints will reach it either.
 - pi0.5 peaks at 72 GB at batch 16 in float32 with fused AdamW. With three 224 images (front_cam split) batch 16 runs out of memory on 96 GB, and batch 12 takes 91.7 GB.
 - `--max-hours` has to cover the training and the uploads. With little credit, run a loop here that reads it every 2 minutes and stops (not destroys) the instance under a threshold, keeping its disk and checkpoints.
-- With no token on the host at all (`--no-secret HF_TOKEN`), set `HUB_REPO=` (no pushes) and start from a public base checkpoint. PaliGemma's tokenizer loads from the Hub cache without a token: copy it over as above (5 MB).
+- With no token on the host (`--no-secret HF_TOKEN`), the gated PaliGemma tokenizer cannot be read, so pi0.5 cannot run that way.
 - `copy` moves a dataset from the recording instance to the training one, held with `--hold` until it arrives, over SSH with a key made for the copy, and compares both sides' files and sizes. The training task uses a dataset already in `~/datasets/$DATASET` instead of downloading it.
 
 ## Choosing hosts

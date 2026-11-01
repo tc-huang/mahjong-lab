@@ -140,7 +140,8 @@ def test_secrets_left_out_and_run_replaced(vast, task, monkeypatch, tmp_path):
         vast.scripts(task, {}, left_out=("WANDB_API_KEY",))
 
 
-def test_every_task_runs_on_the_public_image_with_no_login(vast):
+def test_every_task_runs_on_the_public_image_with_no_login(vast, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN_JOBS", "x")
     for task in (
         ROOT / "cloud/jobs/lab.yaml",
         *(ROOT / "cloud/jobs").glob("*.yaml"),
@@ -692,12 +693,10 @@ def test_renting_is_never_retried_on_a_lost_reply(vast, monkeypatch, tmp_path):
     assert len(sent) == 2
 
 
-def test_community_sh_gives_every_launch_the_required_flags():
-    """Its --resume comes after a --hold launch: without them it fails with
-    the instance already rented, left billing for the watchdog."""
+def test_community_sh_gives_its_launch_the_required_flags():
     script = (ROOT / "cloud/vast/community.sh").read_text()
     launches = re.findall(r'vt launch "\$\{args\[@\]\}"(?:.*\\\n)*.*', script)
-    assert len(launches) == 2
+    assert len(launches) == 1
     for launch in launches:
         assert '--gpus "$GPUS"' in launch and '--max-hours "$MAX_HOURS"' in launch
 
@@ -705,3 +704,4 @@ def test_community_sh_gives_every_launch_the_required_flags():
 def test_community_sh_uses_only_the_organizations_token():
     script = (ROOT / "cloud/vast/community.sh").read_text()
     assert "HF_SECRET" not in script and "--secret" not in script
+    assert "paligemma" not in script.lower().replace("paligemma's gated", "")
