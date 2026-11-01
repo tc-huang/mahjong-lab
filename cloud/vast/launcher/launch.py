@@ -188,12 +188,10 @@ def launch(args: argparse.Namespace) -> None:
     files = package.scripts(task, overrides, tuple(args.no_secret), commit)
     archive = package.code_archive(commit)
 
-    self_stop_minutes = args.self_stop_minutes
-    if self_stop_minutes is None:
-        pushed = args.follow and not results["fetch"]
-        self_stop_minutes = (
-            follow.PUSHED_SELF_STOP_MINUTES if pushed else host.SELF_STOP_GRACE_MINUTES
-        )
+    pushed = args.follow and not results["fetch"]
+    self_stop_minutes = (
+        follow.PUSHED_SELF_STOP_MINUTES if pushed else host.SELF_STOP_GRACE_MINUTES
+    )
 
     if args.reuse_host:
         state = store.load(args.state) | results

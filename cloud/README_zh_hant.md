@@ -55,22 +55,22 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 
 `--state NAME` 寫在指令前面，把機器的狀態存在 `outputs/vast/NAME.json`，所以可以同時開好幾台：每台機器用一個名字，之後對它下的指令都帶同一個名字。
 
-| `launch` 旗標                                          | 預設                | 意思                                                                                                                                                                                               |
-| ------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--gpus <GPU> ...`                                     | 必填                | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上                                                                                                              |
-| `--max-hours <H>`                                      | 必填                | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                                                                                                                                         |
-| `--task <yaml>`                                        | `train_pi05.yaml`   | 要跑的 job                                                                                                                                                                                         |
-| `--env KEY=VALUE`                                      |                     | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                                                                                                                                      |
-| `--commit <ref>`                                       | `HEAD`              | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動                                                                                                                       |
-| `--max-dph`、`--disk`                                  | 每小時 $2.1、220 GB | 機器每小時的價格上限；硬碟大小                                                                                                                                                                     |
-| `--ram`、`--cpus`                                      | 見下、8             | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
-| `--community`                                          | 關                  | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
-| `--machine`                                            | 最便宜的            | 租這台機器的 offer                                                                                                                                                                                 |
-| `--no-secret`                                          |                     | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |
-| `--reuse-host`                                         |                     | 在已租的機器上執行                                                                                                                                                                                 |
-| `--follow`                                             | 關                  | 留到 run 結束，驗證結果後刪機器；`results` 用到的 env 是空的就拒絕啟動                                                                                                                             |
-| `-- <lerobot-train 參數>`                              |                     | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會印出主機實際會跑的完整指令 |
-| `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20        | 見[安全機制](#安全機制)                                                                                                                                                                            |
+| `launch` 旗標                   | 預設                | 意思                                                                                                                                                                                               |
+| ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--gpus <GPU> ...`              | 必填                | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上                                                                                                              |
+| `--max-hours <H>`               | 必填                | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                                                                                                                                         |
+| `--task <yaml>`                 | `train_pi05.yaml`   | 要跑的 job                                                                                                                                                                                         |
+| `--env KEY=VALUE`               |                     | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                                                                                                                                      |
+| `--commit <ref>`                | `HEAD`              | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動                                                                                                                       |
+| `--max-dph`、`--disk`           | 每小時 $2.1、220 GB | 機器每小時的價格上限；硬碟大小                                                                                                                                                                     |
+| `--ram`、`--cpus`               | 見下、8             | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
+| `--community`                   | 關                  | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
+| `--machine`                     | 最便宜的            | 租這台機器的 offer                                                                                                                                                                                 |
+| `--no-secret`                   |                     | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |
+| `--reuse-host`                  |                     | 在已租的機器上執行                                                                                                                                                                                 |
+| `--follow`                      | 關                  | 留到 run 結束，驗證結果後刪機器；`results` 用到的 env 是空的就拒絕啟動                                                                                                                             |
+| `-- <lerobot-train 參數>`       |                     | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會印出主機實際會跑的完整指令 |
+| `--watchdog`、`--min-down-mbps` | stop、20            | 見[安全機制](#安全機制)                                                                                                                                                                            |
 
 `--reuse-host` 一樣要帶必填的旗標，所以把同樣的參數再給一次。修好並 commit 之後，用 `launch <同樣的參數> --commit <新的 sha> --reuse-host` 在同一台機器重跑，setup 只要幾秒。`--ram` 會覆蓋 task 的 preflight 算出的 `MIN_RAM_GB`。 task 還沒宣告 `results` 之前的 commit，請用當時版本的 `vast.py` 跑；用現在的版本時，`--follow` 必須搭配 `--fetch`，當時的 `lab.yaml` 也還在找 `~/sky_workdir`。
 
@@ -99,14 +99,14 @@ vast.ai 的清單裡還留著已經被租走的 offer，所以被拒絕時會改
 
 每一項都是為了限制忘了關或壞掉的機器最多會花多少錢。
 
-| 機制       | 作用                                                                                                                                                                                                                                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 餘額檢查   | 拒絕 `--max-hours` 內費用超過剩餘餘額的 offer：vast.ai 的餘額用完時會停掉帳號的所有機器                                                                                                                                                                                                                           |
-| 壞主機檢查 | 刪掉這幾種新機器：容器跑了 5 分鐘 ssh 還被拒（`SSH_MINUTES`）、10 分鐘都沒有狀態（`STATUS_MINUTES`）、狀態持續報錯 3 分鐘（`ERROR_MINUTES`）、下載低於 `--min-down-mbps`（20 MB/s；0 表示不測）                                                                                                                   |
-| 看門狗     | 本機的 process 在 `--max-hours` 後暫停機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除；2026-10-14 當時預設的刪除，把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了                                                                          |
-| 自行停機   | 機器自己暫停，不管本機怎麼了：run 寫下 `DONE` 後 `--self-stop-minutes` 分鐘，或 `--max-hours` 一到（`self_stop.sh`，用 vast.ai 放在每台機器上的金鑰 `CONTAINER_API_KEY`，[文件](https://docs.vast.ai/guides/instances/docker-environment)）。log 在主機的 `~/self_stop.log`；拿不到金鑰時會記下來，改由看門狗停機 |
-| `--follow` | run 成功、`results` 也確認到位之後才刪機器；否則以 1 結束並留著機器讓你看，看門狗仍會在時間到時暫停它                                                                                                                                                                                                             |
-| API 重試   | 遇到 429、502、503、504 和連線中斷會等待重試，避免看門狗因此結束、機器繼續計費。租機器只重試 429：回應掉了的時候可能其實已經租到了                                                                                                                                                                                |
+| 機制       | 作用                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 餘額檢查   | 拒絕 `--max-hours` 內費用超過剩餘餘額的 offer：vast.ai 的餘額用完時會停掉帳號的所有機器                                                                                                                                                                                                                                                |
+| 壞主機檢查 | 刪掉這幾種新機器：容器跑了 5 分鐘 ssh 還被拒（`SSH_MINUTES`）、10 分鐘都沒有狀態（`STATUS_MINUTES`）、狀態持續報錯 3 分鐘（`ERROR_MINUTES`）、下載低於 `--min-down-mbps`（20 MB/s；0 表示不測）                                                                                                                                        |
+| 看門狗     | 本機的 process 在 `--max-hours` 後暫停機器：GPU 釋放、只收硬碟費，還沒上傳的 checkpoint 或錄製資料都會留著。`--watchdog destroy` 改成刪除；2026-10-14 當時預設的刪除，把一台已被餘額保護暫停、最後一個 checkpoint 還沒上傳的訓練機刪掉了                                                                                               |
+| 自行停機   | 機器自己暫停，不管本機怎麼了：run 寫下 `DONE` 後 15 分鐘（`--follow` 且沒有東西要傳回時 3 分鐘），或 `--max-hours` 一到（`self_stop.sh`，用 vast.ai 放在每台機器上的金鑰 `CONTAINER_API_KEY`，[文件](https://docs.vast.ai/guides/instances/docker-environment)）。log 在主機的 `~/self_stop.log`；拿不到金鑰時會記下來，改由看門狗停機 |
+| `--follow` | run 成功、`results` 也確認到位之後才刪機器；否則以 1 結束並留著機器讓你看，看門狗仍會在時間到時暫停它                                                                                                                                                                                                                                  |
+| API 重試   | 遇到 429、502、503、504 和連線中斷會等待重試，避免看門狗因此結束、機器繼續計費。租機器只重試 429：回應掉了的時候可能其實已經租到了                                                                                                                                                                                                     |
 
 自行停機預設 15 分鐘，留時間把評估結果傳回本機。`--follow` 跑沒有東西要傳回的 job 時給 3 分鐘，因為結果都推到 Hub 了：2026-10-30 一台錄完的主機等了 45 分鐘才停，其中約 40 分鐘是白付的。
 
@@ -171,7 +171,7 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 
 ### 錄製
 
-`record.yaml` 不檢查有沒有驗收過，所以要先跑 `accept.yaml`。它錄完會跑 `src/data/hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就分段上傳。在新機器上重跑時會從 Hub 接續，條件是資料集的 `meta/recording.json` 顯示當初用的參數和影響資料的程式碼都相同，且用過的 seed 都在接下來的之前。錄製當掉會重跑並接續，直到連續 `CRASH_RETRIES`（3）次當掉都沒有新回合。
+`record.yaml` 不檢查有沒有驗收過，所以要先跑 `accept.yaml`。它錄完會跑 `src/data/hover_dwell.py --check` 和 `src/data/check_dataset.py`，設了 `HUB_DATASET` 就分段上傳。在新機器上重跑時會從 Hub 接續，條件是資料集的 `meta/recording.json` 顯示當初用的參數和影響資料的程式碼都相同，且用過的 seed 都在接下來的之前。錄製當掉會重跑並接續，直到連續 3 次當掉都沒有新回合。
 
 ### 結束碼
 

@@ -18,12 +18,10 @@ in Isaac Lab's environment from the repository's root.
 
 The run_* tool of the task runs ENVS environments of EPISODES episodes each
 (policy_options.acceptance): EPISODES counts each environment's, as the
-tool's --episodes does. ACCEPT_ARGS go to the tool last, e.g. --trace-out
-outputs/accept/trace.npz for run_stand to keep every step and show where a
-stood tile falls. Its output goes to outputs/accept/<task>_<faces>_<physics>.log.
+tool's --episodes does. Its output goes to outputs/accept/<task>_<faces>_<physics>.log.
 Run it twice to see whether the engine repeats itself: PhysX did, on one host
-and on another GPU (docs/stand.md). The policy passes if at least ACCEPT_MIN
-episodes succeed, by default all but 3, and none pushes a tile; the reach
+and on another GPU (docs/stand.md). The policy passes if all but 3 episodes
+succeed and none pushes a tile; the reach
 task's tool, which prints no tally, passes if it exits with 0. DEVICE (cuda:0
 by default) runs it elsewhere, e.g. cpu in the CPU image. The matching .json
 records the policy, the engine, the code's commit (job_common.py), the GPU and
@@ -34,7 +32,6 @@ code's commit is unknown.
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -69,12 +66,11 @@ def main() -> None:
     physics = os.environ.get("PHYSICS") or "isaacsim_physx"
     envs = int(os.environ.get("ENVS") or 16)
     episodes = int(os.environ.get("EPISODES") or 8)
-    need = int(os.environ.get("ACCEPT_MIN") or envs * episodes - 3)
+    need = envs * episodes - 3
     name = f"{p['task']}_{p['faces']}_{physics}"
     ACCEPTED.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, "-m", *acceptance(p, envs, episodes)]
     cmd += ["--physics", physics, "--device", os.environ.get("DEVICE") or "cuda:0"]
-    cmd += shlex.split(os.environ.get("ACCEPT_ARGS", ""))
     if p["task"] == "tray" and (p["cam_shift_mm"] or p["cam_turn_deg"]):
         # front_cam moving, a frame per environment to look at.
         cmd += ["--frames-out", str(ACCEPTED / f"{name}_frames.npz")]

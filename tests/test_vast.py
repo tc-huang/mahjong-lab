@@ -818,7 +818,7 @@ def _followed(monkeypatch, job, env, train=(), updates=None):
     )
     args = SimpleNamespace(
         task=Path(f"cloud/jobs/{job}.yaml"), commit=None, env=env, yes=True,
-        no_secret=[], follow=True, fetch=None, self_stop_minutes=None, ram=None,
+        no_secret=[], follow=True, fetch=None, ram=None,
         reuse_host=True, state="s", min_down_mbps=0, max_hours=1,
         train_args=list(train),
     )  # fmt: skip

@@ -235,7 +235,7 @@ def test_a_push_comes_after_whole_rounds_of_the_workers_chunks():
     assert record.push_step(250, argv, "ovphysx") == 240
     assert record.push_step(270, argv, "ovphysx") == 288
     assert record.push_step(10, argv, "ovphysx") == 48
-    # Without PUSH_EVERY: about a quarter of the recording.
+    # About a quarter of the recording.
     assert record.push_step(1000 / record.PUSHES, argv, "ovphysx") == 240
     assert record.push_step(500 / record.PUSHES, argv, "ovphysx") == 144
     # PUSHES=8, as for an hours-long StandRack recording.
@@ -526,11 +526,11 @@ def test_a_policy_is_run_with_the_arguments_its_config_takes(
     assert ("--eval-arg=--policy.compile_model=false" in args) == compile_arg
 
 
-def test_the_preprocessor_loses_its_crop_and_pads_the_prompt_to_80(tmp_path):
+def test_the_preprocessor_pads_the_prompt_to_80(tmp_path):
     path = tmp_path / "policy_preprocessor.json"
     path.write_text(
-        '{"steps": [{"registry_name": "image_crop_resize_processor"},'
-        ' {"registry_name": "tokenizer_processor", "config": {"max_length": 200}}]}'
+        '{"steps": [{"registry_name": "tokenizer_processor",'
+        ' "config": {"max_length": 200}}]}'
     )
     train.edit_preprocessor(path)
     assert json.loads(path.read_text())["steps"] == [

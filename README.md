@@ -300,7 +300,7 @@ A task's scripted policy is accepted before it records, on the engine that will 
 
 It passes only if both hold:
 
-1. The successful episodes are at least the total minus 3. The default is 16 environments × 8 episodes, 128 in all, so at least 125 must succeed (the threshold is `ACCEPT_MIN`'s default).
+1. The successful episodes are at least the total minus 3. The default is 16 environments × 8 episodes, 128 in all, so at least 125 must succeed.
 2. No episode pushes a tile other than the target.
 
 The reach task is the exception: its tool does not tally successes, and it passes if the program ends normally (exit code 0). The local `run_*` tools are stricter: every episode must succeed, or they exit with 1.

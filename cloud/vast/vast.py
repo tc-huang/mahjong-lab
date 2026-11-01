@@ -67,13 +67,6 @@ def _add_launch(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--cpus", type=int, default=8)
     parser.add_argument("--no-secret", action="append", default=[], metavar="NAME")
     parser.add_argument(
-        "--self-stop-minutes",
-        type=float,
-        help="the instance stops itself this long after the run ends; default:"
-        f" {host.SELF_STOP_GRACE_MINUTES}, or {follow.PUSHED_SELF_STOP_MINUTES}"
-        " if followed with nothing to fetch",
-    )
-    parser.add_argument(
         "--min-down-mbps",
         type=float,
         default=host.MIN_DOWN_MBPS,

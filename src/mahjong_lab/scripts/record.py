@@ -184,7 +184,7 @@ def chunks_left(
     # more chunk at the end makes up its share. A chunk that added a success
     # or two over chunk_size can make this skip a chunk never recorded, which
     # costs a seed but repeats nothing. Runs that each ended on a short
-    # chunk, as the record job's PUSH_EVERY stretches of 250 in chunks of 16
+    # chunk, as the record job's stretches of 250 in chunks of 16
     # do, used more chunks than held tells: first_free, the chunk after the
     # last seed the dataset drew from, comes first then.
     index = max(math.ceil(held / chunk_size), first_free)

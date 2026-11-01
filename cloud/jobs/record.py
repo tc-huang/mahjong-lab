@@ -22,16 +22,15 @@ DEVICE (cuda:0 by default) records elsewhere, e.g. cpu in the CPU image.
 A dataset begun elsewhere and pushed resumes from HUB_DATASET's copy, as
 record.py resumes from a dataset's count, if its meta/recording.json says
 it was recorded alike and from earlier seeds (mahjong_lab.recording_meta).
-It records about 1/PUSHES of the episodes at a time (4 by default), or
-PUSH_EVERY's many, either in whole rounds of the workers' chunks
-(push_step), each stretch checked
+It records about 1/PUSHES of the episodes at a time (4 by default), in whole
+rounds of the workers' chunks (push_step), each stretch checked
 (src/data/hover_dwell.py's holds, src/data/check_dataset.py's count and
 videos) and pushed before the next, its card written from
 meta/recording.json (src/data/recording_card.py); a recording that fails
 has the episodes it finished checked and pushed before it exits. A
 record.py that crashed, killed by a signal or a worker of it killed so
 (record_args' crashed), as OVRTX's segfaults do, is run again and resumes,
-until it crashes CRASH_RETRIES times in a row (3 by default) with no new
+until it crashes CRASH_RETRIES times in a row with no new
 episode. Exits 4 or 5 if a check fails, 6 if the push
 does, 7 if HUB_DATASET's copy cannot be fetched, 8 if the code's commit is
 unknown (job_common.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
@@ -70,9 +69,10 @@ def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
 
 PUSHES = 4
 """How many stretches a recording is pushed in by default, the PUSHES env
-saying otherwise and PUSH_EVERY over both: a host lost loses at most about
+saying otherwise: a host lost loses at most about
 a quarter, for a few more checks and env builds. Hours-long recordings, as
 Stand and StandRack's, do better with more, e.g. 8."""
+CRASH_RETRIES = 3
 
 
 def push_step(push_every: float, argv: list[str], physics: str) -> int:
@@ -205,16 +205,9 @@ def main() -> None:
         fetch_pushed(root, hub_dataset)
         return True
 
-    asked = int(os.environ.get("PUSH_EVERY") or 0)
     pushes = int(os.environ.get("PUSHES") or PUSHES)
-    step = push_step(asked or episodes / pushes, argv, physics)
-    if asked and step != asked:
-        say(
-            f"PUSH_EVERY {asked} rounded to {step}, whole rounds of the workers' chunks"
-        )
-    elif not asked:
-        say(f"pushing every {step} episodes, about 1/{pushes} of {episodes}")
-    retries = int(os.environ.get("CRASH_RETRIES") or 3)
+    step = push_step(episodes / pushes, argv, physics)
+    say(f"pushing every {step} episodes, about 1/{pushes} of {episodes}")
     target = recorded(root)
     while target < episodes:
         before = target
@@ -228,7 +221,7 @@ def main() -> None:
             "--device",
             os.environ.get("DEVICE") or "cuda:0",
         ]
-        code = record_resuming(cmd, root, retries, restore=restore)
+        code = record_resuming(cmd, root, CRASH_RETRIES, restore=restore)
         if code:
             # What was recorded before the failure is pushed, not lost with
             # the host; nothing is pushed if nothing was, e.g. when the

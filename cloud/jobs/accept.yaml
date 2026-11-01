@@ -1,6 +1,6 @@
 # Accept the scripted policy that record.py's RECORD_ARGS run, on PHYSICS
 # (accept.py), apart from any recording: ENVS environments of EPISODES
-# episodes each, passing with ACCEPT_MIN successes (all but 3 by default)
+# episodes each, passing with all but 3 successes
 # and no tile pushed. The record goes to outputs/accept/. A StandRack acceptance
 # took 76 minutes on PhysX: give the launcher's --max-hours room for it.
 #   uv run python cloud/vast/vast.py --state accept launch --commit <sha> \
@@ -17,8 +17,6 @@ envs:
   PHYSICS: isaacsim_physx
   ENVS: "16"
   EPISODES: "8"
-  ACCEPT_MIN: ""
-  ACCEPT_ARGS: ""
   # The code's commit, which vast.py sets (job_common.py).
   GIT_COMMIT: ""
 

@@ -32,18 +32,18 @@ use, reading runs of `skypilot/vlabench_eval.yaml`.
 
 `vast/legacy/` holds the scripts the jobs of `cloud/jobs` and `vast.py --follow` took the place of, kept for what they record and for the experiment records that name them. To run one as a record does, check out the last commit with it directly in `cloud/vast/`: `ccd177e` for the first six below, `da94574` for the last four.
 
-| Script               | What it did                                                                                              | Taken over by                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `record_tray.sh`     | a recording's acceptance, recording, checks and push, on vast.ai                                         | `cloud/jobs/accept.yaml`, then `cloud/jobs/record.yaml`            |
-| `eval_tray.sh`       | ran a host script on a community host and brought its results home                                       | `cloud/vast/vast.py --follow`, with any job or `lab.yaml`'s `CMD`  |
-| `eval_tray.py`       | evaluated a tray model from the Hub                                                                      | `cloud/jobs/eval.yaml`, for any task                               |
-| `accept_tray.py`     | the tray policy's acceptance in two configs                                                              | `cloud/jobs/accept.yaml`, one config a run                         |
-| `accept_rack.py`     | the stand and rack policies' acceptance, traced or run twice                                             | `cloud/jobs/accept.yaml` with `ACCEPT_ARGS`, run as often as asked |
-| `dagger_tray.py`     | simulated DAgger on the tray task                                                                        | `cloud/jobs/dagger.yaml`                                           |
-| `eval_tray_many.py`  | evaluated several tray models on one host                                                                | `cloud/jobs/eval.yaml` with `REPO=a@rev,b@rev` and `TRACE=first`   |
-| `eval_tray_sweep.py` | evaluated one tray model at several `n_action_steps`                                                     | `cloud/jobs/eval.yaml` with `N_ACTION_STEPS=5,10` and `TRACE=none` |
-| `validate_tray.py`   | the checks before one tray recording: an acceptance with every option on, then three models' evaluations | the accept job, then the eval job, as below                        |
-| `merge_datasets.py`  | merged the recording and other datasets on the training host                                             | nothing yet: run it from `da94574`                                 |
+| Script               | What it did                                                                                              | Taken over by                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `record_tray.sh`     | a recording's acceptance, recording, checks and push, on vast.ai                                         | `cloud/jobs/accept.yaml`, then `cloud/jobs/record.yaml`                          |
+| `eval_tray.sh`       | ran a host script on a community host and brought its results home                                       | `cloud/vast/vast.py --follow`, with any job or `lab.yaml`'s `CMD`                |
+| `eval_tray.py`       | evaluated a tray model from the Hub                                                                      | `cloud/jobs/eval.yaml`, for any task                                             |
+| `accept_tray.py`     | the tray policy's acceptance in two configs                                                              | `cloud/jobs/accept.yaml`, one config a run                                       |
+| `accept_rack.py`     | the stand and rack policies' acceptance, traced or run twice                                             | `cloud/jobs/lab.yaml` with `CMD` running the `run_*` tool, run as often as asked |
+| `dagger_tray.py`     | simulated DAgger on the tray task                                                                        | `cloud/jobs/dagger.yaml`                                                         |
+| `eval_tray_many.py`  | evaluated several tray models on one host                                                                | `cloud/jobs/eval.yaml` with `REPO=a@rev,b@rev` and `TRACE=first`                 |
+| `eval_tray_sweep.py` | evaluated one tray model at several `n_action_steps`                                                     | `cloud/jobs/eval.yaml` with `N_ACTION_STEPS=5,10` and `TRACE=none`               |
+| `validate_tray.py`   | the checks before one tray recording: an acceptance with every option on, then three models' evaluations | the accept job, then the eval job, as below                                      |
+| `merge_datasets.py`  | merged the recording and other datasets on the training host                                             | nothing yet: run it from `da94574`                                               |
 
 `ovphysx_gates.py`, the gates of moving the cloud's physics to ovphysx, was archived on 2026-11-01 once that migration was done. To run it as it ran, check out `91661ad`, the last commit with it in `cloud/vast/`, and give it to `lab.yaml`'s `CMD`.
 

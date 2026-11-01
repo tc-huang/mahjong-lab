@@ -19,10 +19,9 @@ uv environment on the host, from its envs:
 
 setup fetches what the training needs. DATASET_REPO goes to ~/datasets/$DATASET,
 DATASET defaulting to its name, unless it is there already, as on a reused
-host. pi0.5 also fetches BASE_REPO at BASE_REVISION to ~/pi05_base, and edits
-its preprocessor: no crop, as the v1 tasks' front_cam is already framed on the
-pad, and the prompt padded to 80 tokens, not 200, as a reach prompt with the
-state takes about 46. The edits are saved with each checkpoint, so lerobot-eval
+host. pi0.5 also fetches BASE_REPO at BASE_REVISION to ~/pi05_base, and pads
+the prompt its preprocessor makes to 80 tokens, not 200, as a reach prompt with
+the state takes about 46. The edit is saved with each checkpoint, so lerobot-eval
 and scripts/analysis/instruction_probe.py process alike. GLOBAL_QUANTILES=1
 rewrites the dataset's q01 to q99 as those of all its frames
 (src/data/global_quantiles.py), as openpi computes them, for a dataset LeRobot
@@ -79,19 +78,12 @@ def checks(env) -> None:
 
 
 def edit_preprocessor(path: Path) -> None:
-    """Drop the crop from the preprocessor at path, and pad the prompt to 80
-    tokens."""
+    """Pad the prompt of the preprocessor at path to 80 tokens."""
     pipeline = json.loads(path.read_text())
-    steps = [
-        s for s in pipeline["steps"]
-        if s.get("registry_name") != "image_crop_resize_processor"
-    ]  # fmt: skip
-    for step in steps:
+    for step in pipeline["steps"]:
         if step.get("registry_name") == "tokenizer_processor":
             step["config"]["max_length"] = 80
-    pipeline["steps"] = steps
     path.write_text(json.dumps(pipeline, indent=2))
-    print([s.get("registry_name") or s["class"] for s in steps])
 
 
 def _run(*cmd: str | Path, timeout: int | None = None, **env: str) -> None:

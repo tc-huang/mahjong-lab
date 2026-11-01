@@ -27,7 +27,7 @@ job 已經不再經過的雲端啟動器，2026-11-01 封存。job 現在都在 
 | `eval_tray.sh`       | 在 community 主機上跑主機腳本並把結果拉回本機            | `cloud/vast/vast.py --follow`，可跑任何 job 或 `lab.yaml` 的 `CMD` |
 | `eval_tray.py`       | 評估 Hub 上的托盤模型                                    | `cloud/jobs/eval.yaml`，任何 task 都可                             |
 | `accept_tray.py`     | 托盤 policy 兩種設定的驗收                               | `cloud/jobs/accept.yaml`，一次一種設定                             |
-| `accept_rack.py`     | 立牌與牌架 policy 的驗收，可追蹤或重跑                   | `cloud/jobs/accept.yaml` 加 `ACCEPT_ARGS`，要跑幾次就跑幾次        |
+| `accept_rack.py`     | 立牌與牌架 policy 的驗收，可追蹤或重跑                   | `cloud/jobs/lab.yaml` 的 `CMD` 跑 `run_*` 工具，要跑幾次就跑幾次   |
 | `dagger_tray.py`     | 托盤 task 的模擬 DAgger                                  | `cloud/jobs/dagger.yaml`                                           |
 | `eval_tray_many.py`  | 在一台主機上評估多個托盤模型                             | `cloud/jobs/eval.yaml` 加 `REPO=a@rev,b@rev` 與 `TRACE=first`      |
 | `eval_tray_sweep.py` | 以多組 `n_action_steps` 評估同一個托盤模型               | `cloud/jobs/eval.yaml` 加 `N_ACTION_STEPS=5,10` 與 `TRACE=none`    |
