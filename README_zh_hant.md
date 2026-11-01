@@ -199,7 +199,7 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | 部分                  | 意思                                                                                   | 可以換成                                                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`      | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
-| `launch`              | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
+| `launch`              | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（沒加 `--follow` 啟動的訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
 | `--gpus <GPU> ...`    | 從這些 GPU 的 offer 裡挑最便宜的；必填，避免沒注意就租到很貴的卡                       | `vast.py` 的 `GPU_NAMES` 裡的名稱（有 RT core、24 GB 以上）；pi0.5 訓練要 `"RTX PRO 6000 S" "RTX PRO 6000 WS"`   |
 | `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud](cloud/README_zh_hant.md#時間與費用)                                       |
 | `--commit <sha>`      | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
@@ -367,9 +367,10 @@ policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Mult
 | ------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | 資料集       | `DATASET_ROOT=dataset/<dataset>`：本機的 LeRobot 資料集目錄                      | `DATASET_REPO=<owner>/<dataset>`：從 Hub 下載                                                             |
 | policy       | 指令最後的名稱：`act`、`pi0`、`pi05`、`smolvla`、`multi_task_dit`                | `--task` 的 yaml：`train_act.yaml`、`train_pi05.yaml`                                                     |
-| 精度         | `AMP=bf16`：用 LeRobot 原生的 bf16 autocast 和 fused AdamW；不給就用 policy 預設 | 同左                                                                                                      |
+| 精度         | `AMP=bf16`：用 LeRobot 原生的 bf16 autocast 和 fused AdamW；不給就用 policy 預設 | job 預設就是 `AMP=bf16`；要 float32 就給 `AMP=`（留空）                                                   |
 | 輸出         | `OUTPUT_DIR`：預設 `outputs/lerobot/<JOB_NAME>`，不能已經存在                    | `HUB_REPO=<owner>/<model>`：每個 checkpoint 推到 `step-<n>` 分支；名稱要是 `<policy>_<資料集名>[_<變體>]` |
-| 其他訓練參數 | 接在 policy 名稱後面，會蓋過預設                                                 | `TRAIN_ARGS`                                                                                              |
+| 其他訓練參數 | 接在 policy 名稱後面，會蓋過預設                                                 | 接在 `launch` 指令最後的 `--` 後面，會蓋過 job 和 preset 的                                               |
+| 接續訓練     | `RESUME_FROM=<train_config.json 或 Hub repo>`                                    | `RESUME_REPO=<owner>/<repo>` 存最新 checkpoint 的完整內容；`--env RESUME=1` 接續（[cloud](cloud/README_zh_hant.md#接續訓練)） |
 
 ### 本機
 
@@ -379,16 +380,18 @@ policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Mult
 DATASET_ROOT=dataset/<dataset> scripts/train/train_lerobot.sh act
 ```
 
+它會印出實際跑的 `lerobot-train` 指令，preset 也在內；`PRINT_COMMAND=1` 只印指令、不執行。
+
 ### 在 vast.ai 上
 
-訓練 job 從 Hub 下載資料集，每個 checkpoint 推到模型 repo 的 `step-<n>` 分支；`finish` 會等最後一個 checkpoint、檢查上傳並銷毀主機。`train_act.yaml` 用同樣方式訓練 ACT。
+訓練 job 從 Hub 下載資料集，每個 checkpoint 推到模型 repo 的 `step-<n>` 分支。加 `--follow` 時，`launch` 會等最後一個 checkpoint、確認 repo 裡有權重並銷毀主機；`train_act.yaml` 用同樣方式訓練 ACT。`--` 後面是 `lerobot-train` 自己的參數，每次 launch 都會列出主機實際會跑的參數與各自的來源。
 
 ```sh
 uv run python cloud/vast/vast.py --state train launch \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
-  --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
-uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
+  --env HUB_REPO=<owner>/<model> --follow --yes \
+  -- --steps=30000 --policy.scheduler_decay_steps=30000
 ```
 
 <details>

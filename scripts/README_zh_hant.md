@@ -80,6 +80,8 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 | `train_lerobot.sh`         | host                                        | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 | `lerobot_train_mahjong.py` | host，分切相機 checkpoint 或 MPS 訓練時呼叫 | 註冊分切相機 processor，並處理 MPS 梯度裁剪與存檔記憶體                                             | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
 
+`train_lerobot.sh` 會把它要跑的 `lerobot-train` 指令印到 log，一行一個參數；同一個 `--key=value` 給兩次時顯示最後一個。`PRINT_COMMAND=1` 只印指令、什麼都不跑，`TRAIN_UNAME=Linux` 讓它在 Mac 上照 GPU 主機的條件解析。`RESUME_FROM=<train_config.json 或 Hub repo>` 接續一次訓練，用 checkpoint 的 config 取代 preset。
+
 ## 離線分析：`analysis/`
 
 在專案環境執行。每支 probe 與整理程式讀什麼、數字怎麼讀，見[分析說明](analysis/README_zh_hant.md)。

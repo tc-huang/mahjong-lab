@@ -8,7 +8,7 @@
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `cloud/jobs/`                 | job 的 yaml，以及它們在主機上執行的腳本                                 |
 | `cloud/vast/vast.py`          | 啟動器的命令列 |
-| `cloud/vast/launcher/`        | 實際的工作，一個模組負責一件事：`store`、`api`、`offers`、`package`、`host`、`launch`、`follow` |
+| `cloud/vast/launcher/`        | 實際的工作，一個模組負責一件事：`store`、`api`、`offers`、`package`、`train_args`、`host`、`launch`、`follow` |
 | `outputs/vast/`               | 機器狀態、看門狗的 log、每次訓練 log 的結尾                             |
 
 yaml 用的是 SkyPilot 的 task 格式（`envs`、`secrets`、`setup`、`run`），但不是由 SkyPilot 執行：0.13 版租不到 vast.ai 的機器。`vast.py` 呼叫 vast.ai 的 REST API，把 yaml 的這幾個部分原樣在主機的 `~/sky_workdir` 裡執行；要租哪種主機由下面的旗標決定。最後一次實機是 2026-10-30，在 community 主機上。SkyPilot 與 RunPod 的啟動器放在 [`archive/cloud`](../archive/cloud/README_zh_hant.md)。
@@ -59,7 +59,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--machine` | 最便宜的 | 租這台機器的 offer |
 | `--no-secret`                                          |                      | 不把 task 的某個 secret 放上主機                                                      |
 | `--resume` | | 在已租的機器上執行 |
-| `--follow`                                             | 關                   | 留到 run 結束，把結果傳回本機並刪機器                                                 |
+| `--follow`                                             | 關                   | 留到 run 結束，把結果傳回本機並刪機器；訓練會先確認 `HUB_REPO` 的 `main` 有權重                                                 |
 | `-- <lerobot-train 參數>`                              |                      | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會列出主機實際會跑的每個參數與各自的來源 |
 | `--label`                                              | task 的名稱          | 機器在 vast.ai 後台顯示的名稱                                                         |
 | `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                               |
@@ -211,6 +211,19 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
   --env CMD="path/to/script.py <args>" --env NAME=<name> --follow --yes
 ```
 
+### 接續訓練
+
+主機中途死掉時，每個 checkpoint 的 `pretrained_model` 還在 Hub 上，可以從它重新開始，但 optimizer 和排程會重來。要接在原來的地方繼續，`train_pi05.yaml` 和 `train_act.yaml` 有兩個 env：
+
+- `RESUME_REPO=<owner>/<名稱>`：一個 private repo，另外收最新 checkpoint 的完整內容，包含 optimizer、scheduler 和亂數狀態，放在 `checkpoints/<步數>/`，也就是 `lerobot-train --resume=true --config_path=<repo>` 讀的格式。由 `hub_checkpoints.py` 在訓練旁邊推，訓練不用等它，而且只推最新的：較新的已經好了、較舊的還沒推，就跳過。它需要 `HUB_REPO` 並開著 checkpoint 推送，租主機之前就會先把 repo 開成 private。
+- `RESUME=1`：setup 下載那個 checkpoint，`lerobot-train` 從它的步數接著跑，用 checkpoint 的 config 取代 preset。
+
+主機死掉之後，用同樣的參數（包含 `-- ...`）再 launch 一次，加上 `--env RESUME=1` 和新的 `--state` 名稱。接續的 run 是一次新的 run：job 名稱和 Trackio run 都是新的，`HUB_REPO` 的 `step-<步數>` 分支從 checkpoint 的步數接著長。
+
+- pi0.5 的一個 checkpoint 約 42 GB，所以 `--save_freq` 拉大可以少推幾次；每次推送都留在 repo 的歷史裡，所以空間會一直增加。
+- 接的是中斷的 run，不是已經跑完的：LeRobot 沿用舊的排程，cosine 結束後學習率停在最小值（`docs/mahjong_pitfalls_zh_hant.md`）。要繼續訓練，另開新的 run，`BASE_REPO` 指向舊的模型。
+- 還沒在主機上跑過：推送、下載和 `lerobot-train` 從它接續，只有單元測試和模擬，沒有實際的 run。
+
 ### 在 community 主機上訓練
 
 gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取。訓練加 `--follow` 會等 run 結束、確認 `HUB_REPO` 的 `main` 有權重，才刪機器，所以一定要給 `HUB_REPO`（沒加 `--follow` 啟動的 run 用 `finish --repo <HUB_REPO>` 收尾）：
@@ -223,7 +236,7 @@ uv run python cloud/vast/vast.py --state split launch --commit <sha> --community
 ```
 
 - 第一個 checkpoint 上到 Hub 之後就確認一次：token 推不上去的話，之後的 checkpoint 全都推不上去。
-- pi0.5 用 float32 和 fused AdamW，batch 16 的峰值是 72 GB。帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
+- pi0.5 在這裡的預設是 float32 權重加 bf16 autocast、fused AdamW、關掉 gradient checkpointing（`TRAIN_DEFAULTS`）：比 float32 加 checkpointing 快 1.93 倍，96 GB 卡上峰值接近 90 GB（`docs/mahjong_pitfalls_zh_hant.md`，預設改了之後沒有重測）。較小的卡或 front_cam 分切的第三張影像，要給 `-- --policy.gradient_checkpointing=true`。float32 加 checkpointing（`AMP=` 留空）時，batch 16 的峰值是 72 GB；帶三張 224 影像（front_cam 分切）時，batch 16 在 96 GB 上 out-of-memory，batch 12 用到 91.7 GB。
 - `--max-hours` 要涵蓋訓練加上傳。餘額不夠時，在本機另跑一個每 2 分鐘查餘額的迴圈，低於門檻就**暫停**（不是刪除）機器，硬碟和 checkpoint 都會留著。
 - 完全不放 token（`--no-secret HF_TOKEN`）時，主機讀不到 gated 的 PaliGemma tokenizer，所以 pi0.5 不能這樣跑。
 - 訓練 task 看到 `~/datasets/$DATASET` 已有資料集就不下載，但資料集都是透過 Hub 送到主機。

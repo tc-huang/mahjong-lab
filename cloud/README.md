@@ -8,7 +8,7 @@ Everything that runs on a rented GPU: acceptance, recording, training, evaluatio
 | ----------------------------- | --------------------------------------------------------------------------------- |
 | `cloud/jobs/`                 | the job yamls, and the scripts they run on the host                               |
 | `cloud/vast/vast.py`          | the launcher's command line |
-| `cloud/vast/launcher/`        | its work, a module a concern: `store`, `api`, `offers`, `package`, `host`, `launch`, `follow` |
+| `cloud/vast/launcher/`        | its work, a module a concern: `store`, `api`, `offers`, `package`, `train_args`, `host`, `launch`, `follow` |
 | `outputs/vast/`               | instance state, the watchdog's log and the end of each training log               |
 
 The yamls use SkyPilot's task format (`envs`, `secrets`, `setup`, `run`), but SkyPilot does not run them: version 0.13 cannot rent from vast.ai. `vast.py` calls vast.ai's REST API and runs the yaml's parts as they are, in `~/sky_workdir` on the host. The host is chosen by the flags below. The last run on a real host was on 2026-10-30, on a community host. The SkyPilot and RunPod launchers are in [`archive/cloud`](../archive/cloud/README.md).
@@ -59,7 +59,7 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--machine` | the cheapest | rents this machine's offer |
 | `--no-secret`                                          |                         | leaves a task's secret off the host                                                                                |
 | `--resume` | | runs on the instance already rented |
-| `--follow`                                             | off                     | stays until the run ends, brings its results home and destroys the instance                                        |
+| `--follow`                                             | off                     | stays until the run ends, brings its results home and destroys the instance; a training first checks that `HUB_REPO`'s `main` holds the weights                                        |
 | `-- <lerobot-train arguments>`                         |                         | for a training, after every other flag: more `lerobot-train` arguments, over the job's `TRAIN_DEFAULTS` and `train_lerobot.sh`'s presets; a `--key=value` given twice takes the last. The dry run lists every argument the host will run, with where each comes from |
 | `--label`                                              | the task's name         | the instance's name in vast.ai's console                                                                           |
 | `--watchdog`, `--self-stop-minutes`, `--min-down-mbps` | stop, 15, 20            | see [Safeguards](#safeguards)                                                                                      |
@@ -211,6 +211,19 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
   --env CMD="path/to/script.py <args>" --env NAME=<name> --follow --yes
 ```
 
+### Resuming a training
+
+A host that dies mid-run leaves each checkpoint's `pretrained_model` on the Hub, from which a run can start again, but with a new optimizer and schedule. For a run that carries on where it was, `train_pi05.yaml` and `train_act.yaml` take two envs:
+
+- `RESUME_REPO=<owner>/<name>`: a private repo that also gets the newest checkpoint whole, optimizer, scheduler and random state included, under `checkpoints/<step>/`, the layout `lerobot-train --resume=true --config_path=<repo>` reads. `hub_checkpoints.py` pushes it beside the training, which does not wait for it, and only the newest one: an older one still unpushed when a newer is ready is skipped. It needs `HUB_REPO` and the checkpoint pushes on, and the repo is opened private before a host is rented.
+- `RESUME=1`: setup downloads that checkpoint, and `lerobot-train` carries on from its step with its config in place of the presets.
+
+After a host dies, launch the same arguments again, `-- ...` included, with `--env RESUME=1` and a new `--state` name. A resumed run is a new run: a new job name and Trackio run, and `HUB_REPO`'s `step-<step>` branches go on from the checkpoint's step.
+
+- A checkpoint is about 42 GB for pi0.5, so a long `--save_freq` pushes fewer; every push stays in the repo's history, so its size grows.
+- It resumes an interrupted run, not a finished one: LeRobot keeps the old schedule, whose learning rate stays at the minimum after the cosine ends (`docs/mahjong_pitfalls.md`). To train further, start a new run with `BASE_REPO` at the old model.
+- Not yet run on a host: the pushes, the download and `lerobot-train`'s resume from it are covered by unit tests and a stub, not by a run.
+
 ### Training on a community host
 
 `HF_TOKEN` on the host reads the gated tokenizer. `--follow` on a training waits for the run, checks that `HUB_REPO`'s `main` holds the weights and then destroys the instance, so it needs `HUB_REPO` (`finish --repo <HUB_REPO>` does the same for a run launched without it):
@@ -223,7 +236,7 @@ uv run python cloud/vast/vast.py --state split launch --commit <sha> --community
 ```
 
 - Check once the first checkpoint is on the Hub: if the token cannot push, none of the later checkpoints will reach it either.
-- pi0.5 peaks at 72 GB at batch 16 in float32 with fused AdamW. With three 224 images (front_cam split) batch 16 runs out of memory on 96 GB, and batch 12 takes 91.7 GB.
+- pi0.5's default here is bf16 autocast over float32 weights with fused AdamW and gradient checkpointing off (`TRAIN_DEFAULTS`): 1.93 times as fast as float32 with checkpointing, and near 90 GB on a 96 GB card (`docs/mahjong_pitfalls.md`, not measured again since the default changed). For a smaller card or the split front_cam's third image, give `-- --policy.gradient_checkpointing=true`. In float32 with checkpointing (`AMP=` empty), batch 16 peaked at 72 GB; with three 224 images (front_cam split) batch 16 ran out of memory on 96 GB, and batch 12 took 91.7 GB.
 - `--max-hours` has to cover the training and the uploads. With little credit, run a loop here that reads it every 2 minutes and stops (not destroys) the instance under a threshold, keeping its disk and checkpoints.
 - With no token on the host (`--no-secret HF_TOKEN`), the gated PaliGemma tokenizer cannot be read, so pi0.5 cannot run that way.
 - The training task uses a dataset already in `~/datasets/$DATASET` instead of downloading it, but datasets reach a host through the Hub.

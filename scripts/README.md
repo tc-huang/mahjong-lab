@@ -98,6 +98,8 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 | `train_lerobot.sh`         | host                                               | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../archive/cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
 | `lerobot_train_mahjong.py` | host, for split-camera checkpoints or MPS training | registers the split-camera processor and applies MPS gradient clipping and checkpoint memory fixes             | [README](../archive/cloud/skypilot/README.md#train-pi05)               |
 
+`train_lerobot.sh` prints the `lerobot-train` command it runs to its log, one argument a line, a `--key=value` given twice shown as the last. `PRINT_COMMAND=1` prints it and runs nothing, and `TRAIN_UNAME=Linux` resolves it as a GPU host does, from a Mac. `RESUME_FROM=<train_config.json or Hub repo>` resumes a run, with the checkpoint's config in place of the presets.
+
 ## Offline analysis: `analysis/`
 
 Run in the project env. The [analysis guide](analysis/README.md) lists each

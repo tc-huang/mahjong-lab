@@ -284,7 +284,7 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | Part                  | Meaning                                                                                                   | Can be                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`      | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                            |
-| `launch`              | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (training; see [Training](#training)), `status`, `logs`, `offers`                     |
+| `launch`              | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (a training launched without `--follow`; see [Training](#training)), `status`, `logs`, `offers`                     |
 | `--gpus <GPU> ...`    | the GPUs to rent from, the cheapest offer first; required, so no expensive card is rented by default      | names in `vast.py`'s `GPU_NAMES` (RT cores, 24 GB or more); pi0.5 training needs `"RTX PRO 6000 S" "RTX PRO 6000 WS"` |
 | `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud](cloud/README.md#time-and-cost)                                               |
 | `--commit <sha>`      | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                            |
@@ -467,9 +467,10 @@ The parameters, side by side:
 | ------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Dataset             | `DATASET_ROOT=dataset/<dataset>`: a local LeRobot dataset directory                           | `DATASET_REPO=<owner>/<dataset>`: downloaded from the Hub                                                                    |
 | Policy              | the name last in the command: `act`, `pi0`, `pi05`, `smolvla`, `multi_task_dit`               | the `--task` yaml: `train_act.yaml`, `train_pi05.yaml`                                                                       |
-| Precision           | `AMP=bf16`: LeRobot's native bf16 autocast and fused AdamW; the policy's default if not given | as locally                                                                                                                   |
+| Precision           | `AMP=bf16`: LeRobot's native bf16 autocast and fused AdamW; the policy's default if not given | `AMP=bf16` is the job's default; `AMP=` (empty) for float32                                                                  |
 | Output              | `OUTPUT_DIR`: `outputs/lerobot/<JOB_NAME>` by default, which must not exist yet               | `HUB_REPO=<owner>/<model>`: each checkpoint goes to the branch `step-<n>`; the name is `<policy>_<dataset name>[_<variant>]` |
-| Other training args | after the policy name, overriding the presets                                                 | `TRAIN_ARGS`                                                                                                                 |
+| Other training args | after the policy name, overriding the presets                                                 | after `--`, last in the `launch` command, overriding the job's and the presets'                                              |
+| Resuming            | `RESUME_FROM=<train_config.json or Hub repo>`                                                 | `RESUME_REPO=<owner>/<repo>` saves the newest checkpoint whole; `--env RESUME=1` resumes ([cloud](cloud/README.md#resuming-a-training)) |
 
 ### Locally
 
@@ -480,18 +481,23 @@ On a local dataset, on CPU or a Mac's MPS. PI0 and PI0.5 need an
 DATASET_ROOT=dataset/<dataset> scripts/train/train_lerobot.sh act
 ```
 
+It prints the `lerobot-train` command it runs, presets included; `PRINT_COMMAND=1` prints it and runs nothing.
+
 ### On vast.ai
 
-The training job downloads the dataset from the Hub, pushes each checkpoint
-to its model repo as `step-<n>` and `finish` waits for the last, checks the
-push and destroys the instance. `train_act.yaml` trains ACT the same way.
+The training job downloads the dataset from the Hub and pushes each checkpoint
+to its model repo as `step-<n>`. With `--follow`, `launch` waits for the last,
+checks that the repo holds the weights and destroys the instance;
+`train_act.yaml` trains ACT the same way. What follows `--` is
+`lerobot-train`'s own arguments, and every launch lists the arguments the host
+will run, with where each comes from.
 
 ```sh
 uv run python cloud/vast/vast.py --state train launch \
   --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
   --task cloud/jobs/train_pi05.yaml --env DATASET_REPO=<owner>/<dataset> \
-  --env AMP=bf16 --env HUB_REPO=<owner>/<model> --yes
-uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
+  --env HUB_REPO=<owner>/<model> --follow --yes \
+  -- --steps=30000 --policy.scheduler_decay_steps=30000
 ```
 
 <details>
