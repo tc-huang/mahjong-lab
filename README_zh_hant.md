@@ -488,16 +488,16 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 <details>
 <summary>相關檔案</summary>
 
-| 檔案                                 | 用途                                                                                               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/scripts/serve.py`   | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                 |
-| `src/mahjong_lab/viser_view.py`      | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                   |
-| `src/mahjong_lab/lerobot_plugin/`    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                      |
-| `src/mahjong_lab/remote/`            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                 |
-| `src/mahjong_lab/lerobot_sim.py`     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                 |
-| `src/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                 |
-| `src/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、會不會停住等；見[分析](src/analysis/README_zh_hant.md) |
-| `cloud/jobs/eval.yaml`               | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                             |
+| 檔案                                 | 用途                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `src/mahjong_lab/scripts/serve.py`   | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                     |
+| `src/mahjong_lab/viser_view.py`      | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                       |
+| `src/mahjong_lab/lerobot_plugin/`    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                          |
+| `src/mahjong_lab/remote/`            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                     |
+| `src/mahjong_lab/lerobot_sim.py`     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                     |
+| `src/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                     |
+| `src/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、重現資料的程度等；見[分析](src/analysis/README_zh_hant.md) |
+| `cloud/jobs/eval.yaml`               | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                                 |
 
 </details>
 

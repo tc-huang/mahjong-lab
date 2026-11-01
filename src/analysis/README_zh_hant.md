@@ -16,14 +16,13 @@ editable install 會把 `src/` 加進 import path，所以 `analysis` 可以當�
 
 ## 程式
 
-| 程式                                             | 回答的問題                                                                                                                       | 讀什麼                            | 適用任務                                         | 輸出                                              |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------ | ------------------------------------------------- |
-| [`reach_eval_summary.py`](reach_eval_summary.py) | reach 評估的回合怎麼結束、time-out 停在哪裡、policy 有沒有去找目標牌                                                             | `episodes.jsonl`                  | Reach                                            | stdout                                            |
-| [`analyze_tray.py`](analyze_tray.py)             | 托盤評估的回合對目標牌做到哪一步；加 `--faces` 時再依目標牌的遠近分組                                                            | `episodes.jsonl`                  | 托盤                                             | stdout                                            |
-| [`instruction_probe.py`](instruction_probe.py)   | 有語言條件的 policy 有沒有讀指令：和換掉指令、換掉相機畫面比較                                                                   | checkpoint、本機資料集            | 有多個指令的資料集                               | stdout，`--out` JSON                              |
-| [`grasp_probe.py`](grasp_probe.py)               | 開迴路下 policy 重現訓練資料的程度，以夾取前後分段；加 `--ablate` 時看它是靠畫面還是靠 state                                     | checkpoint、資料集，本機或 Hub    | 有夾取的任務，夾取時刻由錄下的夾爪動作判斷       | stdout，`--out` 寫 `rows.jsonl` 與 `summary.json` |
-| [`hold_probe.py`](hold_probe.py)                 | 開迴路下 policy 能不能在示範停住的地方停住                                                                                       | checkpoint、資料集                | Reach：最後 30 幀停住與速度門檻都是 reach 任務的 | stdout                                            |
-| [`face_probe.py`](face_probe.py)                 | pi0.5 的 vision encoder 在 `front_cam` 裡分不分得出 42 種牌面；`--finetune` 連 encoder 一起訓練，`--cnn` 改用小 CNN 訓練牌的裁切 | `front_cam.npz`、pi0.5 checkpoint | 無關任務：看的是 `front_cam` 裡的牌面            | `--out` JSON                                      |
+| 程式                                             | 回答的問題                                                                                                                       | 讀什麼                            | 適用任務                                   | 輸出                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| [`reach_eval_summary.py`](reach_eval_summary.py) | reach 評估的回合怎麼結束、time-out 停在哪裡、policy 有沒有去找目標牌                                                             | `episodes.jsonl`                  | Reach                                      | stdout                                            |
+| [`analyze_tray.py`](analyze_tray.py)             | 托盤評估的回合對目標牌做到哪一步；加 `--faces` 時再依目標牌的遠近分組                                                            | `episodes.jsonl`                  | 托盤                                       | stdout                                            |
+| [`instruction_probe.py`](instruction_probe.py)   | 有語言條件的 policy 有沒有讀指令：和換掉指令、換掉相機畫面比較                                                                   | checkpoint、本機資料集            | 有多個指令的資料集                         | stdout，`--out` JSON                              |
+| [`grasp_probe.py`](grasp_probe.py)               | 開迴路下 policy 重現訓練資料的程度，以夾取前後分段；加 `--ablate` 時看它是靠畫面還是靠 state                                     | checkpoint、資料集，本機或 Hub    | 有夾取的任務，夾取時刻由錄下的夾爪動作判斷 | stdout，`--out` 寫 `rows.jsonl` 與 `summary.json` |
+| [`face_probe.py`](face_probe.py)                 | pi0.5 的 vision encoder 在 `front_cam` 裡分不分得出 42 種牌面；`--finetune` 連 encoder 一起訓練，`--cnn` 改用小 CNN 訓練牌的裁切 | `front_cam.npz`、pi0.5 checkpoint | 無關任務：看的是 `front_cam` 裡的牌面      | `--out` JSON                                      |
 
 立牌與牌架在這裡還沒有自己的評估分析；`instruction_probe`、`grasp_probe`、`face_probe` 和其他任務一樣可以吃它們的資料集。要把 StandRack 評估的結果依路線拆開，用 `mahjong_lab.scripts.eval_routes`；它需要 Newton，所以放在套件裡。
 
@@ -38,7 +37,7 @@ editable install 會把 `src/` 加進 import path，所以 `analysis` 可以當�
 
 ## 測試
 
-各程式的純函式在 `tests/` 裡有測試；`hold_probe` 和 `face_probe` 沒有。
+各程式的純函式在 `tests/` 裡有測試；`face_probe` 沒有。
 
 ```sh
 uv run pytest tests/test_reach_eval_summary.py tests/test_analyze_tray.py \
