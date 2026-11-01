@@ -20,3 +20,5 @@ setup: |
 
 run: |
   bash cloud/jobs/run_lab.sh cloud/jobs/test.py
+results:
+  fetch: outputs/test/$NAME

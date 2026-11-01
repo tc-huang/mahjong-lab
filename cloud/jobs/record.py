@@ -47,7 +47,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from job_common import QUIET, ROOT, commit, uv_python
+from job_common import QUIET, ROOT, commit, progress, uv_python
 
 from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
 
@@ -117,7 +117,7 @@ def publish(root: Path, episodes: int, hub_dataset: str, total: int = 0) -> None
                 *(["--target", str(total)] if total and local == root else []),
             ):
                 sys.exit(6)
-        say(f"pushed {episodes} episodes")
+        progress(f"pushed {episodes} episodes to {hub_dataset}")
 
 
 def fetch_pushed(root: Path, hub_dataset: str) -> None:

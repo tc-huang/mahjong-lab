@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -416,9 +417,9 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
     (ckpt / "training_seeds.json").write_text(
         json.dumps({"seeds": [evaluation.EVAL_SEED]})
     )
+    (ckpt / "config.json").write_text('{"type": "act"}')
     monkeypatch.setattr(evaluation, "ROOT", tmp_path)
     monkeypatch.setattr(evaluation, "checkpoint", lambda repo, rev: ckpt)
-    monkeypatch.setattr(evaluation, "policy_type", lambda ckpt: "act")
 
     def never(*args, **kwargs):
         raise AssertionError("the evaluation ran")
@@ -430,6 +431,17 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
     assert stopped.value.code == job_common.SEED_OVERLAP
     run = json.loads((tmp_path / "outputs/eval/run/run.json").read_text())
     assert run["seed"] == evaluation.EVAL_SEED and run["seed_overlap"] is True
+
+
+train = load("train")
+train_card = load("train_card")
+preflight = load("preflight")
+
+
+def train_env(job: str, **more) -> dict[str, str]:
+    declared = job_yaml(job)["envs"]
+    envs = {k: "" if v is None else str(v) for k, v in declared.items()}
+    return envs | {"DATASET_REPO": "u/mahjong_v1_tray07_twos_physx"} | more
 
 
 @pytest.mark.parametrize("job", ("train_pi05", "train_act"))
@@ -446,30 +458,84 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
 )
 def test_a_model_is_named_after_its_dataset(job, hub_repo, ok):
     """The train job's checks, DATASET taken from DATASET_REPO."""
-    import subprocess
-
-    spec = job_yaml(job)
-    assert "train_checks" in spec["setup"]
-    policy = spec["envs"]["POLICY"]
-    env = {
-        "GIT_COMMIT": "abc123",
-        "POLICY": policy,
-        "DATASET_REPO": "u/mahjong_v1_tray07_twos_physx",
-        "HUB_REPO": hub_repo.format(policy=policy),
-        "PATH": "/usr/bin:/bin",
-    }
-    script = 'source cloud/jobs/train_common.sh; train_checks; echo "$DATASET"'
-    done = subprocess.run(
-        ["bash", "-c", script],
-        cwd=JOBS.parents[1],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert (done.returncode == 0) == ok, done.stderr
+    env = train_env(job)
+    env["HUB_REPO"] = hub_repo.format(policy=env["POLICY"])
+    assert train.dataset_of(env) == "mahjong_v1_tray07_twos_physx"
     if ok:
-        assert done.stdout.strip() == "mahjong_v1_tray07_twos_physx"
+        train.checks(env)
+    else:
+        with pytest.raises(SystemExit, match="HUB_REPO is to be"):
+            train.checks(env)
+
+
+def test_a_training_needs_a_hub_dataset():
+    with pytest.raises(SystemExit, match="DATASET_REPO"):
+        train.checks(train_env("train_pi05", DATASET_REPO=""))
+
+
+@pytest.mark.parametrize(
+    "task, workers, ram",
+    [("stand_rack", 3, 123), ("tray", 3, 72), ("stand_rack", 1, 60)],
+)
+def test_a_recordings_memory_grows_with_its_workers(task, workers, ram):
+    # Above the 100 GB stand_rack's 3 workers peaked at on 2026-10-30.
+    assert preflight.record_ram_gb(task, workers) == ram
+
+
+def test_a_preflight_tells_how_a_recording_runs(capsys):
+    args = "--task tray --episodes 1000 --chunk 25 --envs 16 --workers 3 --root dataset"
+    found = preflight.check("record", {"RECORD_ARGS": args, "PHYSICS": "ovphysx"})
+    assert found == {"MIN_RAM_GB": "72"}
+    assert "3 worker(s) of 16 environments" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("job", ("eval", "dagger"))
+def test_a_run_of_a_model_needs_it_and_a_name(job):
+    with pytest.raises(SystemExit, match="REPO, NAME"):
+        preflight.check(job, {})
+    assert preflight.check(job, {"REPO": "u/m", "NAME": "n"}) == {}
+
+
+@pytest.mark.parametrize(
+    "job, shown",
+    [
+        ("train_act", "--policy.type=act"),
+        ("train_pi05", "--policy.compile_model=true"),
+    ],
+)
+def test_a_preflight_shows_what_the_host_will_train_with(capsys, job, shown):
+    preflight.check("train", train_env(job, TRAIN_ARGS="--steps=5"))
+    err = capsys.readouterr().err
+    assert shown in err and "--steps=5" in err
+    assert "--dataset.root=~/datasets/mahjong_v1_tray07_twos_physx" in err
+    assert "--output_dir=~/workdir/outputs/lerobot/" in err
+
+
+def test_a_preflight_checks_a_training():
+    with pytest.raises(SystemExit, match="HUB_REPO is to be"):
+        preflight.check("train", train_env("train_act", HUB_REPO="u/other"))
+
+
+@pytest.mark.parametrize("kind, compile_arg", [("act", False), ("pi05", True)])
+def test_a_policy_is_run_with_the_arguments_its_config_takes(
+    tmp_path, kind, compile_arg
+):
+    (tmp_path / "config.json").write_text(f'{{"type": "{kind}"}}')
+    args = job_common.policy_args(tmp_path, "5")
+    assert "--eval-arg=--policy.n_action_steps=5" in args
+    assert ("--eval-arg=--policy.compile_model=false" in args) == compile_arg
+
+
+def test_the_preprocessor_loses_its_crop_and_pads_the_prompt_to_80(tmp_path):
+    path = tmp_path / "policy_preprocessor.json"
+    path.write_text(
+        '{"steps": [{"registry_name": "image_crop_resize_processor"},'
+        ' {"registry_name": "tokenizer_processor", "config": {"max_length": 200}}]}'
+    )
+    train.edit_preprocessor(path)
+    assert json.loads(path.read_text())["steps"] == [
+        {"registry_name": "tokenizer_processor", "config": {"max_length": 80}}
+    ]
 
 
 @pytest.fixture
@@ -575,48 +641,98 @@ def test_hub_training_uses_trackio_without_a_wandb_key(job):
     spec = job_yaml(job)
     assert "WANDB_API_KEY" not in (spec.get("secrets") or {})
     assert "--trackio.enable=true" in spec["envs"]["TRAIN_DEFAULTS"]
-    assert "--wandb." not in spec["run"]
 
 
-@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
-def test_a_training_declares_and_runs_its_resume(job):
-    spec = job_yaml(job)
-    assert spec["envs"]["RESUME_REPO"] == "" and spec["envs"]["RESUME"] == "0"
-    assert "train_resume_checks" in spec["setup"]
-    assert 'fetch_resume "$RESUME_REPO"' in spec["setup"]
-    assert "--resume-repo" in spec["run"]
-    assert 'RESUME_FROM="$(cat "$HOME/resume_config")"' in spec["run"]
+class RepoMaker:
+    def create_repo(self, repo, private, exist_ok):
+        self.made = (repo, private)
 
 
-@pytest.mark.parametrize(
-    "repos, ok",
-    [
-        ({}, True),
-        ({"HUB_REPO": "u/m"}, True),
-        ({"HUB_REPO": "u/m", "RESUME_REPO": "u/m_resume"}, True),
-        ({"HUB_REPO": "u/m", "RESUME_REPO": "u/m_resume", "RESUME": "1"}, True),
-        ({"RESUME_REPO": "u/m_resume"}, False),
-        ({"HUB_REPO": "u/m", "RESUME": "1"}, False),
-    ],
-)
-def test_a_resume_needs_its_repo_and_a_repo_to_push_with(repos, ok):
-    import subprocess
+def test_a_training_stays_public_unless_asked():
+    env = train_env("train_act", HUB_REPO="u/m")
+    api = RepoMaker()
+    assert train.open_hub(env, "job", None, api).repo == "u/m"
+    assert api.made == ("u/m", False)
+    train.open_hub(env | {"HUB_PRIVATE": "1"}, "job", None, api)
+    assert api.made == ("u/m", True)
 
-    env = {"HUB_REPO": "", "RESUME_REPO": "", "RESUME": "0", "PATH": "/usr/bin:/bin"}
-    done = subprocess.run(
-        ["bash", "-c", "source cloud/jobs/train_common.sh; train_resume_checks"],
-        cwd=JOBS.parents[1],
-        env=env | repos,
-        capture_output=True,
-        text=True,
-        check=False,
+
+def test_a_training_without_a_hub_repo_pushes_nothing():
+    assert train.open_hub(train_env("train_act"), "job", None) is None
+
+
+@pytest.fixture
+def training_here(tmp_path, monkeypatch):
+    """train.run with this machine's paths under tmp_path, its training command
+    one that writes down what it was given."""
+    home, root = tmp_path / "home", tmp_path / "root"
+    home.mkdir()
+    root.mkdir()
+    monkeypatch.setattr(train, "HOME", home)
+    monkeypatch.setattr(train, "ROOT", root)
+    monkeypatch.setattr(train.shutil, "which", lambda name: None)
+    script = (
+        "import os, sys; open('job', 'w').write(os.environ['JOB_NAME']); "
+        "open('path', 'w').write(os.environ.get('PI05_PATH', '')); sys.exit(3)"
     )
-    assert (done.returncode == 0) == ok, done.stderr
+    command = [sys.executable, "-c", script]
+
+    def printed(*args, **kwargs):
+        return "lerobot-train --a=1"
+
+    monkeypatch.setattr(train, "train_command", lambda env: command)
+    monkeypatch.setattr(train, "printed_command", printed)
+    return home, root
+
+
+def test_a_run_trains_from_the_root_and_exits_with_the_trainings_code(
+    training_here, monkeypatch
+):
+    _, root = training_here
+    pushing = train.hub_checkpoints.run
+    monkeypatch.setattr(
+        train.hub_checkpoints, "run", lambda *a, **k: pushing(*a, every=0.01, **k)
+    )
+    assert train.run(train_env("train_act")) == 3
+    assert (root / "job").read_text().startswith("act_")
+    assert (root / "path").read_text() == ""
+
+
+def test_a_pi05_run_writes_its_card_and_notice_and_names_its_checkpoint(
+    training_here, monkeypatch
+):
+    home, root = training_here
+    seen = {}
+
+    def run(command, checkpoints, job, hub, card=None, **kwargs):
+        seen.update(checkpoints=checkpoints, job=job, card=card, hub=hub)
+        return 0
+
+    monkeypatch.setattr(train.hub_checkpoints, "run", run)
+    env = train_env("train_pi05", GIT_COMMIT="abc")
+    assert train.run(env) == 0
+    assert seen["hub"] is None
+    assert seen["checkpoints"] == root / f"outputs/lerobot/{seen['job']}/checkpoints"
+    assert "lerobot-train --a=1" in seen["card"].read_text()
+    assert (home / "NOTICE").read_text() == train_card.NOTICE
+
+
+def test_the_training_command_takes_the_jobs_arguments_then_yours():
+    env = {"POLICY": "act", "TRAIN_DEFAULTS": "--a=1 --b=2", "TRAIN_ARGS": "--a=3"}
+    assert train.train_command(env) == [
+        "scripts/train/train_lerobot.sh", "act", "--a=1", "--b=2", "--a=3",
+    ]  # fmt: skip
 
 
 def test_the_card_shows_the_arguments_the_training_runs_with():
-    run = job_yaml("train_pi05")["run"]
-    assert 'PRINT_COMMAND=1 "${train[@]}"' in run
-    assert "${train_cmd}" in run
-    assert '-- "${train[@]}"' in run
-    assert "train_lerobot.sh" in run.split("train=(")[1].split(")")[0]
+    env = train_env("train_pi05", GIT_COMMIT="abc")
+    text = train_card.card(
+        env, "mahjong_x", "pi05_job", "uv run lerobot-train \\\n  --a=1"
+    )
+    assert "```\nuv run lerobot-train \\\n  --a=1\n```" in text
+    assert "Cangjie6" in text and "Gemma Terms of Use" in text
+    assert "with bf16 autocast" in text
+    assert "with bf16 autocast" not in train_card.card(env | {"AMP": ""}, "x", "j", "c")
+    assert "front_cam_right" in train_card.card(
+        env | {"SPLIT_FRONT_CAM": "1"}, "x", "j", "c"
+    )

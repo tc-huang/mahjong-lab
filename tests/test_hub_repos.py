@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).parents[1]
 JOBS = ROOT / "cloud/jobs"
@@ -29,10 +28,6 @@ spec.loader.exec_module(hub_repos)
 
 NAME = "mahjong_v1_tray07_twos_physx_vary_off5"
 RECORD_ARGS = "--task tray --faces twos --vary --start-offset-deg 5 --episodes 10"
-
-
-def task(job: str) -> dict:
-    return yaml.safe_load((JOBS / f"{job}.yaml").read_text())
 
 
 class FakeApi:
@@ -52,7 +47,7 @@ class FakeApi:
 
 def test_a_recording_owner_alone_takes_the_datasets_name():
     envs = {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": "tc-huang-mahjong"}
-    updates, repos = hub_repos.plan(task("record"), envs)
+    updates, repos = hub_repos.plan("record", envs)
     assert updates == {"HUB_DATASET": f"tc-huang-mahjong/{NAME}"}
     assert repos == [
         (f"tc-huang-mahjong/{NAME}", "dataset"),
@@ -63,13 +58,11 @@ def test_a_recording_owner_alone_takes_the_datasets_name():
 def test_a_hub_dataset_of_another_name_stops_the_launch():
     envs = {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": "o/other"}
     with pytest.raises(SystemExit):
-        hub_repos.plan(task("record"), envs)
+        hub_repos.plan("record", envs)
 
 
 def test_a_training_writes_its_model_and_an_evaluation_its_runs():
-    assert hub_repos.plan(task("train_act"), {"HUB_REPO": "o/act_x"})[1] == [
-        ("o/act_x", "model")
-    ]
+    assert hub_repos.plan("train", {"HUB_REPO": "o/act_x"})[1] == [("o/act_x", "model")]
     envs = {
         "REPO": "u/pi05_x@step-1,u/pi05_y",
         "NAME": "n",
@@ -77,19 +70,19 @@ def test_a_training_writes_its_model_and_an_evaluation_its_runs():
         "RECORD": "1",
         "HUB_OWNER": "o",
     }
-    assert hub_repos.plan(task("eval"), envs)[1] == [
+    assert hub_repos.plan("eval", envs)[1] == [
         ("o/pi05_x_eval_step-1", "dataset"),
         ("o/pi05_y_eval", "dataset"),
     ]
-    assert hub_repos.plan(task("eval"), envs | {"RECORD": "0"})[1] == []
-    assert hub_repos.plan(task("test"), {})[1] == []
+    assert hub_repos.plan("eval", envs | {"RECORD": "0"})[1] == []
+    assert hub_repos.plan("test", {})[1] == []
 
 
 @pytest.mark.parametrize("private", ["0", "1"])
 def test_the_repos_open_before_the_launch(private):
     api = FakeApi()
     updates = hub_repos.prepare(
-        task("record"),
+        "record",
         {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": "o", "HUB_PRIVATE": private},
         api,
     )
@@ -118,33 +111,7 @@ def test_a_dagger_collection_writes_its_run():
         "N_ACTION_STEPS": "5",
         "HUB_OWNER": "o",
     }
-    assert hub_repos.plan(task("dagger"), envs)[1] == [
+    assert hub_repos.plan("dagger", envs)[1] == [
         ("o/pi05_x_dagger_step-1_chunkexec5", "dataset")
     ]
-    assert hub_repos.plan(task("dagger"), envs | {"HUB_OWNER": ""})[1] == []
-
-
-def test_a_resume_repo_opens_private_even_for_a_public_model():
-    api = FakeApi()
-    envs = {"HUB_REPO": "o/pi05_x", "RESUME_REPO": "o/pi05_x_resume"}
-    hub_repos.prepare(task("train_pi05"), envs, api)
-
-    assert api.created == [
-        ("o/pi05_x", "model", False),
-        ("o/pi05_x_resume", "model", True),
-    ]
-
-
-def test_a_training_without_a_resume_repo_opens_none():
-    api = FakeApi()
-    hub_repos.prepare(task("train_pi05"), {"HUB_REPO": "o/pi05_x"}, api)
-
-    assert [repo for repo, _, _ in api.created] == ["o/pi05_x"]
-
-
-def test_an_act_resume_repo_opens_private_too():
-    api = FakeApi()
-    envs = {"HUB_REPO": "o/act_x", "RESUME_REPO": "o/act_x_resume"}
-    hub_repos.prepare(task("train_act"), envs, api)
-
-    assert api.created[-1] == ("o/act_x_resume", "model", True)
+    assert hub_repos.plan("dagger", envs | {"HUB_OWNER": ""})[1] == []

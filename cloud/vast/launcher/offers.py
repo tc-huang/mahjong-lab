@@ -16,11 +16,8 @@
 
 import argparse
 import difflib
-import math
 import sys
 import time
-
-import hub_repos
 
 from launcher import api
 
@@ -61,19 +58,7 @@ DISK_GB = 220
 checkpoints of 42 GB each."""
 MIN_DRIVER = (580, 65)
 RAM_GB = 64
-"""The host memory to rent but for a recording's (ram_floor)."""
-RECORD_RAM_GB = {
-    "reach": 9,
-    "tray": 12,
-    "rack": 10,
-    "stand": 20,
-    "stand_rack": 26,
-}
-"""The host memory each worker of a recording takes [GB], over about 24 GB
-that do not grow with them: peaks of 3 workers of 16 envs on ovphysx were
-49 GB (reach), 56 (tray), 79 (stand) and 100 (stand_rack), 1 worker's 32
-(tray) and 49 (stand_rack); 4 rack workers' 50
-(experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md)."""
+"""The least host memory to rent; a task's preflight may ask for more."""
 RENT_TRIES = 4
 """How many machines' offers launch tries: vast.ai's listing keeps offers
 already taken, and renting one is refused with no_such_ask; on 2026-10-30
@@ -91,13 +76,12 @@ def gpu_name(name: str) -> str:
     )
 
 
-def driver_floor(task: dict, given: str | None) -> tuple[int, int]:
-    """The oldest driver to rent: given, else the task's MIN_DRIVER env, else
-    MIN_DRIVER."""
-    version = given or (task.get("envs") or {}).get("MIN_DRIVER")
+def driver_floor(envs: dict[str, str]) -> tuple[int, int]:
+    """The oldest driver to rent: the task's MIN_DRIVER env, else MIN_DRIVER."""
+    version = envs.get("MIN_DRIVER")
     if not version:
         return MIN_DRIVER
-    major, minor = str(version).split(".")[:2]
+    major, minor = version.split(".")[:2]
     return int(major), int(minor)
 
 
@@ -107,16 +91,6 @@ def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
     except ValueError:
         return False
     return (major, minor) >= floor
-
-
-def ram_floor(task: dict, overrides: dict[str, str]) -> int:
-    """The host memory to rent for the task with overrides [GB]: RAM_GB, or
-    for a recording what its workers take, a fifth more for headroom."""
-    if hub_repos.job_of(task) != "record":
-        return RAM_GB
-    args = hub_repos.record_args(hub_repos.task_envs(task, overrides))
-    need = 1.2 * (24 + RECORD_RAM_GB[args.task] * args.workers)
-    return max(RAM_GB, math.ceil(need))
 
 
 def search(

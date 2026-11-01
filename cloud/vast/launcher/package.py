@@ -24,7 +24,6 @@ import sys
 import tarfile
 from pathlib import Path
 
-import hub_repos
 import yaml
 
 from launcher import store
@@ -33,7 +32,7 @@ IMAGE = "vastai/base-image:cuda-12.8.1-auto"
 MAIN_SH = (Path(__file__).parent / "host_scripts/main.sh").read_text()
 SECRET_SOURCES = {"HF_TOKEN": "HF_TOKEN_JOBS"}
 """The shell or .env name a secret is read from where it differs: the host
-gets the organization's token for HF_TOKEN (cloud/jobs/hub_repos.py)."""
+gets the organization's token for HF_TOKEN (cloud/README.md)."""
 UPSTREAM = store.REPO / "assets/robots/so_follower/upstream"
 """fetch_so_arm.py's destinations, not in git; each it filled holds
 .source.json."""
@@ -114,18 +113,45 @@ def code_archive(commit: str) -> bytes:
         for member in src:
             dst.addfile(member, src.extractfile(member) if member.isfile() else None)
         for directory in meshes:
-            dst.add(directory, arcname=str(directory.relative_to(store.REPO)), filter=keep)
+            dst.add(
+                directory, arcname=str(directory.relative_to(store.REPO)), filter=keep
+            )
     print("with the arm's fetched meshes:", " ".join(d.name for d in meshes))
     return out.getvalue()
+
+
+def task_envs(task: dict, overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """The task's envs as strings, overrides over them."""
+    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
+    return envs | (overrides or {})
+
+
+def dotenv() -> dict[str, str]:
+    """What the repository's .env sets."""
+    env_file = store.REPO / ".env"
+    values = {}
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def hub_token() -> str | None:
+    """The token the host gets for the Hub, to read here what it wrote; None
+    leaves it to huggingface_hub's own login."""
+    source = SECRET_SOURCES["HF_TOKEN"]
+    return os.environ.get(source) or dotenv().get(source)
 
 
 def secret_values(names: dict[str, str | None]) -> dict[str, str]:
     """Each of names from the shell, else the repository's .env, else the
     value the task gives it."""
-    dotenv = hub_repos.dotenv(store.REPO)
+    in_dotenv = dotenv()
     out = {}
     for name, given in names.items():
-        value = os.environ.get(name) or dotenv.get(name) or given
+        value = os.environ.get(name) or in_dotenv.get(name) or given
         if not value:
             sys.exit(f"the task needs {name}: export it or add it to .env")
         out[name] = value
@@ -142,7 +168,7 @@ def scripts(
     and the secrets in left_out are not written. commit goes to GIT_COMMIT
     whatever overrides say, as the host has no .git to ask, and the image to
     IMAGE, which a container cannot tell itself."""
-    envs = hub_repos.task_envs(task)
+    envs = task_envs(task)
     unknown = set(overrides) - set(envs)
     if unknown:
         sys.exit(f"not envs of the task: {sorted(unknown)}")

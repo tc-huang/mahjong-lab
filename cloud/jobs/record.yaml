@@ -38,8 +38,11 @@ secrets:
   # Reads and writes HUB_DATASET.
   HF_TOKEN: null
 
+preflight: cloud/jobs/preflight.py record
 setup: |
   bash cloud/jobs/setup_lab.sh
 
 run: |
   bash cloud/jobs/run_lab.sh cloud/jobs/record.py
+results:
+  hub: { repo: $HUB_DATASET, type: dataset, file: meta/info.json }

@@ -44,22 +44,6 @@ def _add_offer_filters(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--disk", type=int, default=offers.DISK_GB)
 
 
-def _add_follow_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--fetch", help="a directory under the repository to bring home")
-    parser.add_argument(
-        "--early-stop",
-        nargs=2,
-        type=int,
-        metavar=("MIN", "MOST"),
-        help="stop an evaluation once MIN episodes ended with at most MOST successes",
-    )
-    parser.add_argument(
-        "--keep",
-        action="store_true",
-        help="keep the instance at the end, bringing home only the logs",
-    )
-
-
 def _add_launch(parser: argparse.ArgumentParser) -> None:
     _add_offer_filters(parser)
     parser.add_argument(
@@ -77,17 +61,11 @@ def _add_launch(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--yes", action="store_true", help="rent; else only preview")
     parser.add_argument("--machine", type=int, help="rent this machine's offer")
     parser.add_argument(
-        "--resume", action="store_true", help="run on the instance already rented"
+        "--reuse-host", action="store_true", help="run on the instance already rented"
     )
-    parser.add_argument("--ram", type=int, help="GB; default: ram_floor's")
+    parser.add_argument("--ram", type=int, help="GB; default: the task's preflight's")
     parser.add_argument("--cpus", type=int, default=8)
-    parser.add_argument(
-        "--min-driver", help="default: the task's MIN_DRIVER env, else 580.65"
-    )
     parser.add_argument("--no-secret", action="append", default=[], metavar="NAME")
-    parser.add_argument(
-        "--label", help="the name in vast.ai's console; default: the task's"
-    )
     parser.add_argument(
         "--self-stop-minutes",
         type=float,
@@ -110,9 +88,11 @@ def _add_launch(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--follow",
         action="store_true",
-        help="stay until the run ends, bring its results home, destroy the instance",
+        help="stay until the run ends, check its results, destroy the instance",
     )
-    _add_follow_options(parser)
+    parser.add_argument(
+        "--fetch", help="a directory under the repository to bring home"
+    )
     parser.add_argument(
         "train_args",
         nargs=argparse.REMAINDER,
@@ -131,9 +111,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     _add_offer_filters(commands.add_parser("offers", help="list what could be rented"))
     _add_launch(commands.add_parser("launch", help="rent an instance and run a task"))
-    _add_follow_options(commands.add_parser("follow", help="stay with a run going"))
-    commands.add_parser("finish", help="end a training run").add_argument(
-        "--repo", required=True
+    commands.add_parser("follow", help="stay with a run going").add_argument(
+        "--fetch", help="a directory under the repository to bring home"
     )
     commands.add_parser("status")
     commands.add_parser("logs").add_argument("lines", nargs="?", type=int, default=30)
@@ -151,7 +130,9 @@ def _status(state: dict) -> None:
     hours = (time.time() - state["created"]) / 3600
     print(state["id"], info.get("actual_status"), f"up {hours:.2f} h")
     if state.get("ssh_host"):
-        tail = "cat ~/DONE 2>/dev/null; tail -c 400 ~/train.log | tr '\\r' '\\n' | tail -3"
+        tail = (
+            "cat ~/DONE 2>/dev/null; tail -c 400 ~/train.log | tr '\\r' '\\n' | tail -3"
+        )
         print(host.ssh(state, tail, check=False).stdout.decode(errors="replace"))
 
 
@@ -194,10 +175,7 @@ def main() -> None:
     else:
         state = store.load(args.state)
         if args.command == "follow":
-            fetch = state.get("fetch", "") if args.fetch is None else args.fetch
-            follow.follow(state, fetch, args.early_stop, args.keep)
-        elif args.command == "finish":
-            follow.finish(state, args.repo)
+            follow.follow(state, args.fetch)
         elif args.command == "status":
             _status(state)
         elif args.command == "logs":

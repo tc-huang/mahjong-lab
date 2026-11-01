@@ -14,7 +14,6 @@
 
 import argparse
 import importlib.util
-import json
 import os
 import shlex
 import subprocess
@@ -152,8 +151,8 @@ def test_lab_takes_what_the_guide_gives_it(monkeypatch):
     assert "export NAME=n\n" in files["env.sh"]
 
 
-def test_resume_never_destroys(monkeypatch, tmp_path):
-    """A resumed instance, created long ago, is waited on from now and,
+def test_a_reused_host_is_never_destroyed(monkeypatch, tmp_path):
+    """A reused instance, created long ago, is waited on from now and,
     if ssh never answers, left alone rather than destroyed."""
     monkeypatch.setattr(store, "OUT", tmp_path)
     monkeypatch.setattr(host, "BOOT_MINUTES", 0.001)
@@ -163,14 +162,14 @@ def test_resume_never_destroys(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "destroy", destroyed.append)
     state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
     with pytest.raises(SystemExit, match="left as it is"):
-        host.bring_up(state, {}, b"", resume=True)
+        host.bring_up(state, {}, b"", reuse=True)
     assert destroyed == []
     with pytest.raises(SystemExit, match="destroyed"):
         host.bring_up(state, {}, b"")
     assert destroyed == [7]
 
 
-def test_resume_waits_from_now(monkeypatch, tmp_path):
+def test_a_reused_host_waits_from_now(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "OUT", tmp_path)
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(
@@ -187,12 +186,11 @@ def test_resume_waits_from_now(monkeypatch, tmp_path):
     monkeypatch.setattr(host, "ssh", fake_ssh)
     monkeypatch.setattr(api, "destroy", lambda i: pytest.fail("destroyed"))
     state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
-    host.bring_up(state, {"run.sh": "x"}, b"", resume=True)
+    host.bring_up(state, {"run.sh": "x"}, b"", reuse=True)
     assert calls[0] == "true" and "main.sh" in calls[-1]
 
 
-def test_bring_up_has_the_instance_stop_itself_before_the_run(monkeypatch, tmp_path
-):
+def test_bring_up_has_the_instance_stop_itself_before_the_run(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "OUT", tmp_path)
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(
@@ -208,7 +206,7 @@ def test_bring_up_has_the_instance_stop_itself_before_the_run(monkeypatch, tmp_p
 
     monkeypatch.setattr(host, "ssh", fake_ssh)
     state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
-    host.bring_up(state, {"run.sh": "x"}, b"", resume=True, max_hours=2.0)
+    host.bring_up(state, {"run.sh": "x"}, b"", reuse=True, max_hours=2.0)
     commands = [command for command, _ in sent]
     upload = commands.index("rm -f ~/DONE && cat > ~/self_stop.sh")
     assert sent[upload][1] == host.SELF_STOP.encode()
@@ -216,7 +214,7 @@ def test_bring_up_has_the_instance_stop_itself_before_the_run(monkeypatch, tmp_p
     assert "main.sh" in commands[-1] and upload < len(commands) - 1
     sent.clear()
     host.bring_up(
-        state, {"run.sh": "x"}, b"", resume=True, max_hours=2.0, self_stop_minutes=3
+        state, {"run.sh": "x"}, b"", reuse=True, max_hours=2.0, self_stop_minutes=3
     )
     assert any("self_stop.sh 180 " in command for command, _ in sent)
 
@@ -267,9 +265,7 @@ def test_running_without_ssh_is_destroyed(monkeypatch, tmp_path):
         host, "ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"")
     )
     destroyed = []
-    monkeypatch.setattr(
-        api, "destroy", lambda i: destroyed.append(time.time())
-    )
+    monkeypatch.setattr(api, "destroy", lambda i: destroyed.append(time.time()))
     state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
     with pytest.raises(SystemExit, match="ssh refused"):
         host.bring_up(state, {}, b"")
@@ -385,43 +381,33 @@ def test_start_retried_only_if_not_running(monkeypatch, tmp_path):
 
     monkeypatch.setattr(host, "ssh", fake_ssh)
     state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
-    host.bring_up(state, {}, b"", resume=True)
+    host.bring_up(state, {}, b"", reuse=True)
     assert sum("main.sh >" in c for c in calls) == 1
     assert calls[-1].startswith("pgrep")
 
 
-def test_finish_stops_waiting_on_a_stopped_instance(monkeypatch, capsys):
+def test_follow_exits_for_a_stopped_instance(monkeypatch, tmp_path):
     """A watchdog-stopped instance stays in the list, but ssh no longer
     answers it."""
+    monkeypatch.setattr(store, "OUT", tmp_path)
     monkeypatch.setattr(
         host,
         "ssh",
         lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""),
     )
     monkeypatch.setattr(api, "instance", lambda iid: {"actual_status": "exited"})
-    monkeypatch.setattr(
-        time, "sleep", lambda s: pytest.fail("finish kept waiting")
-    )
-    following.finish({"id": 7, "name": "s"}, "me/model")
-    assert "instance exited" in capsys.readouterr().out
+    monkeypatch.setattr(time, "sleep", lambda s: pytest.fail("follow kept waiting"))
+    state = {"id": 7, "name": "s", "ssh_host": "h", "ssh_port": 1}
+    with pytest.raises(SystemExit, match="instance exited"):
+        following.follow(state)
 
 
-def test_ram_floor_grows_with_a_recording_s_workers(task):
-    assert offers.ram_floor(task, {}) == offers.RAM_GB
-    record = job_task("record")
-    args = "--task stand_rack --faces twos --episodes 1000 --chunk 16 --root dataset"
-    assert offers.ram_floor(record, {"RECORD_ARGS": args}) == offers.RAM_GB
-    three = {"RECORD_ARGS": args + " --workers 3", "PHYSICS": "ovphysx"}
-    # Above the 100 GB stand_rack's 3 workers peaked at on 2026-10-30.
-    assert offers.ram_floor(record, three) == 123
-    tray = {"RECORD_ARGS": args.replace("stand_rack", "tray") + " --workers 3"}
-    assert offers.ram_floor(record, tray) == 72
-
-
-def test_driver_floor_follows_the_task(task):
-    assert offers.driver_floor(task, None) == offers.MIN_DRIVER
-    assert offers.driver_floor(task, "590.10") == (590, 10)
-    assert offers.driver_floor(job_task("lab"), None) == (580, 95)
+def test_the_driver_floor_follows_the_envs_the_launch_gives():
+    assert offers.driver_floor({}) == offers.MIN_DRIVER
+    assert offers.driver_floor({"MIN_DRIVER": "590.10"}) == (590, 10)
+    assert offers.driver_floor(package.task_envs(job_task("lab"))) == (580, 95)
+    envs = package.task_envs(job_task("lab"), {"MIN_DRIVER": "600.1"})
+    assert offers.driver_floor(envs) == (600, 1)
 
 
 def run_self_stop(tmp_path, *args, done=False, environ=None):
@@ -483,8 +469,7 @@ def test_self_stop_stops_the_instance_at_the_cap(tmp_path):
     assert "DONE seen" not in out.stdout and "stopping" in out.stdout
 
 
-def test_self_stop_without_the_instance_key_leaves_the_stop_to_the_watchdog(tmp_path
-):
+def test_self_stop_without_the_instance_key_leaves_the_stop_to_the_watchdog(tmp_path):
     out, sent = run_self_stop(tmp_path, "0", "1", environ=b"PATH=/bin\0")
     assert out.returncode == 1
     assert "watchdog" in out.stdout and sent is None
@@ -561,9 +546,7 @@ def test_renting_stops_at_other_errors_and_after_its_tries(monkeypatch):
 
 def test_gpus_take_only_the_listed_names():
     assert offers.gpu_name("RTX 4090") == "RTX 4090"
-    with pytest.raises(
-        argparse.ArgumentTypeError, match="did you mean 'RTX 4090'"
-    ):
+    with pytest.raises(argparse.ArgumentTypeError, match="did you mean 'RTX 4090'"):
         offers.gpu_name("RTX4090")
     # No RT cores, which RTX rendering needs.
     with pytest.raises(argparse.ArgumentTypeError, match="not a GPU"):
@@ -607,8 +590,7 @@ def _replying(monkeypatch, tmp_path, replies):
     return slept, sent
 
 
-def test_api_retries_gateway_errors_and_dropped_connections(monkeypatch, tmp_path
-):
+def test_api_retries_gateway_errors_and_dropped_connections(monkeypatch, tmp_path):
     import io
     import urllib.error
 
@@ -687,44 +669,22 @@ def followed(monkeypatch, tmp_path):
 
 
 def test_follow_destroys_after_a_run_with_nothing_to_fetch(followed):
-    following.follow(followed.state, "", None, False)
+    following.follow(followed.state)
     assert len(followed.destroyed) == 1
 
 
 def test_follow_leaves_a_failed_run_up(followed):
     followed.done = "1"
     with pytest.raises(SystemExit, match="left up for a look"):
-        following.follow(followed.state, "", None, False)
+        following.follow(followed.state)
     assert not followed.destroyed
 
 
 def test_follow_leaves_results_not_home_to_the_watchdog(followed, monkeypatch):
     monkeypatch.setattr(following, "fetch_home", lambda *a, **k: False)
     with pytest.raises(SystemExit, match="not all home"):
-        following.follow(followed.state, "outputs/eval/x", None, False)
+        following.follow(followed.state | {"fetch": "outputs/eval/x"})
     assert not followed.destroyed
-
-
-def test_follow_keeps_the_instance_with_keep(followed):
-    following.follow(followed.state, "", None, True)
-    assert not followed.destroyed
-
-
-def test_follow_early_stop_is_not_a_failure(followed, monkeypatch):
-    rows = [{"outcome": "failure"}] * 3
-    followed.log = "".join(f"[serve] {json.dumps(r)}\n" for r in rows).encode()
-    replies = iter(["", "143"])
-    ssh = host.ssh
-
-    def answer(state, command, data=None, check=True):
-        if "DONE" in command:
-            return SimpleNamespace(returncode=0, stdout=next(replies).encode())
-        return ssh(state, command, data, check)
-
-    monkeypatch.setattr(host, "ssh", answer)
-    following.follow(followed.state, "", [3, 0], False)
-    assert any("pkill" in c for c in followed.commands)
-    assert len(followed.destroyed) == 1
 
 
 def test_follow_waits_out_a_dropped_connection(followed, monkeypatch):
@@ -732,27 +692,91 @@ def test_follow_waits_out_a_dropped_connection(followed, monkeypatch):
     statuses = iter(["running", "stopped"])
     monkeypatch.setattr(api, "instance", lambda i: {"actual_status": next(statuses)})
     with pytest.raises(SystemExit, match="stopped before the run ended"):
-        following.follow(followed.state, "", None, False)
+        following.follow(followed.state)
+
+
+def test_follow_repeats_a_jobs_progress(followed, capsys):
+    followed.log = b"[serve] {}\n[progress] pushed 25 episodes\n"
+    following.follow(followed.state)
+    out = capsys.readouterr().out
+    assert "pushed 25 episodes" in out and "[serve]" not in out
+
+
+HUB = {"repo": "o/m", "type": "model", "file": "model.safetensors"}
+
+
+def test_follow_destroys_once_the_hub_holds_the_results(followed, monkeypatch):
+    replies = iter([False, True])
+    monkeypatch.setattr(following, "_hub_holds", lambda hub: next(replies))
+    following.follow(followed.state | {"hub": HUB})
+    assert len(followed.destroyed) == 1
+
+
+def test_follow_leaves_up_a_run_whose_results_never_reach_the_hub(
+    followed, monkeypatch
+):
+    monkeypatch.setattr(following, "_hub_holds", lambda hub: False)
+    with pytest.raises(SystemExit, match="no model.safetensors"):
+        following.follow(followed.state | {"hub": HUB})
+    assert not followed.destroyed
+
+
+def test_a_failed_run_with_hub_results_exits_with_a_failure(followed, monkeypatch):
+    followed.done = "1"
+    monkeypatch.setattr(following, "_hub_holds", lambda hub: pytest.fail("checked"))
+    with pytest.raises(SystemExit, match="left up for a look"):
+        following.follow(followed.state | {"hub": HUB})
+    assert not followed.destroyed
+
+
+def test_follow_refuses_results_with_nowhere_to_go(followed):
+    state = followed.state | {"missing": ["NAME"]}
+    with pytest.raises(SystemExit, match="NAME"):
+        following.follow(state)
+    assert not followed.commands and not followed.destroyed
+    following.follow(state, fetch="")
+    assert len(followed.destroyed) == 1
 
 
 @pytest.mark.parametrize(
-    "job, name, fetch",
+    "job, envs, fetch, hub, missing",
     [
-        ("eval", "x", "outputs/eval/x"),
-        ("eval", None, ""),
-        ("lab", "x", "outputs/eval/x"),
-        ("accept", None, "outputs/accept"),
-        ("test", None, "outputs/test/test"),
-        ("record", "x", ""),
+        ("eval", {"NAME": "x"}, "outputs/eval/x", None, []),
+        ("eval", {}, "outputs/eval/", None, ["NAME"]),
+        ("dagger", {}, "outputs/eval/", None, ["NAME"]),
+        ("lab", {"NAME": "x"}, "outputs/eval/x", None, []),
+        ("lab", {}, "", None, []),
+        ("accept", {}, "outputs/accept", None, []),
+        ("test", {}, "outputs/test/test", None, []),
+        (
+            "record",
+            {"HUB_DATASET": "o/d"},
+            "",
+            {"repo": "o/d", "type": "dataset", "file": "meta/info.json"},
+            [],
+        ),
+        (
+            "train_act",
+            {"HUB_REPO": "o/m"},
+            "",
+            {"repo": "o/m", "type": "model", "file": "model.safetensors"},
+            [],
+        ),
     ],
 )
-def test_default_fetch(job, name, fetch):
-    assert following.default_fetch(job, name) == fetch
+def test_a_task_declares_its_results(job, envs, fetch, hub, missing):
+    task = job_task(job)
+    assert following.results_of(task, package.task_envs(task, envs)) == {
+        "fetch": fetch,
+        "hub": hub,
+        "missing": missing,
+    }
 
 
-def test_episode_tally():
-    log = '[serve] {"outcome": "success"}\nother\n[serve] {"outcome": "failure"}\n'
-    assert following.episode_tally(log) == (2, 1)
+def test_the_fetch_given_is_the_choice_of_what_comes_home():
+    task = job_task("record")
+    found = following.results_of(task, package.task_envs(task), "dataset/d")
+    assert found == {"fetch": "dataset/d", "hub": None, "missing": []}
 
 
 def test_a_named_machines_offer_is_chosen():
@@ -772,51 +796,75 @@ def test_state_holds_its_name(monkeypatch, tmp_path):
     assert store.load("rec") == {"name": "rec", "id": 9}
 
 
-def _followed(monkeypatch, job, env, train=()):
-    """launch() with --follow on a job's task, resuming a stored instance;
-    what it calls in follow."""
+def _followed(monkeypatch, job, env, train=(), updates=None):
+    """launch() with --follow on a job's task, on a stored instance; what it
+    calls follow with, or with train what the scripts are given."""
     calls, seen = [], {}
-    spec = yaml.safe_load((launch.ENTRY.parents[1] / f"jobs/{job}.yaml").read_text())
+    spec = job_task(job)
     monkeypatch.setattr(package, "commit_to_run", lambda given: "abc")
     monkeypatch.setattr(package, "task_at", lambda path, commit: spec)
-    monkeypatch.setattr(launch.hub_repos, "prepare", lambda *a, **k: {})
+    monkeypatch.setattr(launch, "preflight", lambda *a, **k: dict(updates or {}))
     monkeypatch.setattr(
-        package, "scripts", lambda task, overrides, *a: seen.update(overrides) or {"env.sh": ""}
+        package,
+        "scripts",
+        lambda task, overrides, *a: seen.update(overrides) or {"env.sh": ""},
     )
     monkeypatch.setattr(package, "code_archive", lambda commit: b"")
     monkeypatch.setattr(store, "load", lambda name: {"id": 7, "name": name})
+    monkeypatch.setattr(store, "save", lambda state: None)
     monkeypatch.setattr(host, "bring_up", lambda *a, **k: None)
-    monkeypatch.setattr(following, "follow", lambda *a, **k: calls.append("follow"))
     monkeypatch.setattr(
-        following, "finish", lambda state, repo: calls.append(("finish", repo))
+        following, "follow", lambda state, fetch=None: calls.append(state)
     )
     args = SimpleNamespace(
         task=Path(f"cloud/jobs/{job}.yaml"), commit=None, env=env, yes=True,
-        no_secret=[], follow=True, fetch=None, keep=False, self_stop_minutes=None,
-        resume=True, state="s", early_stop=None, min_down_mbps=0, max_hours=1,
+        no_secret=[], follow=True, fetch=None, self_stop_minutes=None, ram=None,
+        reuse_host=True, state="s", min_down_mbps=0, max_hours=1,
         train_args=list(train),
     )  # fmt: skip
     launch.launch(args)
     return calls if not train else seen
 
 
-def test_a_followed_training_ends_with_the_weights_checked(monkeypatch):
-    calls = _followed(monkeypatch, "train_pi05", ["HUB_REPO=o/pi05_x"])
-    assert calls == [("finish", "o/pi05_x")]
+def test_a_followed_training_holds_the_weights_to_the_hub(monkeypatch):
+    state = _followed(monkeypatch, "train_pi05", ["HUB_REPO=o/pi05_x"])[0]
+    assert state["hub"]["repo"] == "o/pi05_x" and not state["fetch"]
 
 
-def test_a_followed_training_without_a_hub_repo_is_refused(monkeypatch):
-    with pytest.raises(SystemExit, match="set HUB_REPO"):
-        _followed(monkeypatch, "train_act", [])
+def test_a_followed_recording_takes_the_repo_its_preflight_names(monkeypatch):
+    state = _followed(
+        monkeypatch, "record", ["HUB_DATASET=o"], updates={"HUB_DATASET": "o/d"}
+    )[0]
+    assert state["hub"]["repo"] == "o/d"
 
 
-def test_a_followed_evaluation_still_follows(monkeypatch):
-    assert _followed(monkeypatch, "eval", ["NAME=run"]) == ["follow"]
+@pytest.mark.parametrize(
+    "job, env_name",
+    [
+        ("train_act", "HUB_REPO"),
+        ("record", "HUB_DATASET"),
+        ("eval", "NAME"),
+        ("dagger", "NAME"),
+    ],
+)
+def test_a_followed_run_whose_results_have_nowhere_to_go_is_refused(
+    monkeypatch, job, env_name
+):
+    with pytest.raises(SystemExit, match=env_name):
+        _followed(monkeypatch, job, [])
+
+
+def test_a_followed_evaluation_brings_its_results_home(monkeypatch):
+    state = _followed(monkeypatch, "eval", ["NAME=run"])[0]
+    assert state["fetch"] == "outputs/eval/run" and state["hub"] is None
 
 
 def test_lerobot_train_arguments_after_dashes_become_train_args(monkeypatch):
     seen = _followed(
-        monkeypatch, "train_pi05", ["HUB_REPO=o/pi05_x"], ["--", "--steps=5", "--save_freq=2"]
+        monkeypatch,
+        "train_pi05",
+        ["HUB_REPO=o/pi05_x"],
+        ["--", "--steps=5", "--save_freq=2"],
     )
     assert seen["TRAIN_ARGS"] == "--steps=5 --save_freq=2"
 
@@ -829,3 +877,55 @@ def test_train_args_are_given_after_dashes_or_as_an_env_not_both(monkeypatch):
             ["HUB_REPO=o/pi05_x", "TRAIN_ARGS=--steps=1"],
             ["--", "--steps=5"],
         )
+
+
+def test_a_preflight_runs_with_the_tasks_envs_and_gives_its_lines(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(store, "REPO", tmp_path)
+    script = tmp_path / "check.py"
+    script.write_text(
+        "import os, sys\n"
+        "print('noise')\n"
+        "print(f\"A={os.environ['A']}\")\n"
+        "print(f\"DRY={os.environ['PREFLIGHT_DRY']}\")\n"
+        "sys.exit(int(os.environ['CODE']))\n"
+    )
+    task = {"preflight": "check.py", "envs": {"A": "from-task", "CODE": "0"}}
+    assert launch.preflight(task, {"A": "given"}, dry=True) == {
+        "A": "given",
+        "DRY": "1",
+    }
+    with pytest.raises(SystemExit, match="nothing rented"):
+        launch.preflight(task, {"CODE": "3"}, dry=False)
+    assert launch.preflight({}, {}, dry=False) == {}
+
+
+def test_no_launcher_module_knows_a_job():
+    """A task declares what it needs: the launcher reads no job's name, and
+    imports nothing of the jobs or the tasks."""
+    jobs = ("record", "eval", "dagger", "accept", "hub_repos", "mahjong_lab", "serve")
+    for path in (ROOT / "cloud/vast/launcher").glob("*.py"):
+        text = path.read_text()
+        assert "cloud/jobs" not in text.replace("cloud/jobs/*.yaml", ""), path
+        imports = [
+            ln for ln in text.splitlines() if ln.startswith(("import ", "from "))
+        ]
+        for name in jobs:
+            assert not any(name in line for line in imports), (path, name)
+
+
+def test_every_task_declares_how_it_ends():
+    for path in (ROOT / "cloud/jobs").glob("*.yaml"):
+        assert yaml.safe_load(path.read_text())["results"], path
+
+
+def test_an_old_commits_task_without_results_is_not_followed_to_its_end(monkeypatch):
+    """Its results would otherwise go with the host."""
+    task = {"envs": {"NAME": "x"}}
+    assert following.results_of(task, {"NAME": "x"})["missing"] == ["a results field"]
+    assert following.results_of(task, {"NAME": "x"}, "outputs/eval/x") == {
+        "fetch": "outputs/eval/x",
+        "hub": None,
+        "missing": [],
+    }

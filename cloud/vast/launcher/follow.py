@@ -12,57 +12,75 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Staying with a run until it ends, on either kind of host. The run writes
-~/DONE on the host and goes on by itself, so whatever happens here costs it
-nothing."""
+"""Staying with a run until it ends, and checking its results, on either kind
+of host. The run writes ~/DONE on the host and goes on by itself, so whatever
+happens here costs it nothing.
 
-import json
+A task's results say where a run's results end up, which is what follow holds
+it to before it destroys the instance; $NAME takes the env's value:
+
+    results:
+      fetch: outputs/eval/$NAME      # brought home, under the repository
+      hub:                           # a file on the Hub's main
+        repo: $HUB_REPO
+        type: model
+        file: model.safetensors
+      optional: true                 # an empty env means no results
+"""
+
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from launcher import api, host, store
+from launcher import api, host, package, store
 
 POLL_SECONDS = 60
 FETCH_TRIES = 6
+HUB_TRIES = 10
+HUB_POLL_SECONDS = 30
+PROGRESS = "[progress] "
+"""A line a job prints that follow repeats here."""
 PUSHED_SELF_STOP_MINUTES = 3
 """The self-stop's grace for a followed run with nothing to fetch: its results
 are on the Hub already. On 2026-10-30 a recording host stopped 45 minutes
 after its end, about 40 of them billed idle."""
-KEEP_SKIPS = ("lerobot", "videos")
-"""What --keep leaves on the host, for what is to run there next."""
 
 
 def say(line: str) -> None:
     print(time.strftime("%H:%M:%S"), line, flush=True)
 
 
-def default_fetch(job: str, name: str | None) -> str:
-    """What a followed job brings home; nothing for one that pushes it all."""
-    if job in ("eval", "dagger", "lab"):
-        return f"outputs/eval/{name}" if name else ""
-    if job == "accept":
-        return "outputs/accept"
-    if job == "test":
-        return f"outputs/test/{name or 'test'}"
-    return ""
+def results_of(task: dict, envs: dict[str, str], fetch: str | None = None) -> dict:
+    """What the task with envs declares of a run's results: fetch, hub, and
+    missing, the envs they need and lack. --fetch, if given, is the choice of
+    what to bring home, with nothing missing then."""
+    declared = task.get("results") or {}
+    # The yaml of a commit before tasks declared them, which a followed run
+    # would otherwise destroy its host with nothing brought home.
+    missing: list[str] = [] if declared else ["a results field"]
+
+    def expand(text: str) -> str:
+        def value(match: re.Match) -> str:
+            if not envs.get(match[1]):
+                missing.append(match[1])
+            return envs.get(match[1], "")
+
+        return re.sub(r"\$([A-Z_][A-Z0-9_]*)", value, text)
+
+    found = expand(declared.get("fetch", ""))
+    hub = {k: expand(v) for k, v in (declared.get("hub") or {}).items()} or None
+    if missing and (declared.get("optional") or fetch is not None):
+        found, hub, missing = "", None, []
+    return {"fetch": found if fetch is None else fetch, "hub": hub, "missing": missing}
 
 
-def episode_tally(log: str) -> tuple[int, int]:
-    """The episodes ended and those that succeeded, by serve.py's lines."""
-    rows = [json.loads(row) for row in re.findall(r"\[serve\] (\{.*\})", log)]
-    return len(rows), sum(row.get("outcome") == "success" for row in rows)
-
-
-def fetch_home(state: dict, path: str, keep: bool, tries: int = FETCH_TRIES) -> bool:
-    """Copy the host's path, under ~/sky_workdir, to the same path here,
+def fetch_home(state: dict, path: str, tries: int = FETCH_TRIES) -> bool:
+    """Copy the host's path, under ~/workdir, to the same path here,
     retrying until the file counts match."""
     parent, leaf = Path(path).parent, Path(path).name
-    skipped = KEEP_SKIPS if keep else ()
-    excluded = "".join(f" -not -path '{leaf}/{d}/*'" for d in skipped)
-    listing = f"cd ~/sky_workdir/{parent} && find {leaf} -type f{excluded}"
+    listing = f"cd ~/workdir/{parent} && find {leaf} -type f"
     here = store.REPO / path
     (store.REPO / parent).mkdir(parents=True, exist_ok=True)
     for attempt in range(1, tries + 1):
@@ -76,12 +94,7 @@ def fetch_home(state: dict, path: str, keep: bool, tries: int = FETCH_TRIES) -> 
                 stdin=send.stdout,
                 check=False,
             )
-        count = sum(
-            f.is_file()
-            and not f.is_symlink()
-            and f.relative_to(here).parts[0] not in skipped
-            for f in here.rglob("*")
-        )
+        count = sum(f.is_file() and not f.is_symlink() for f in here.rglob("*"))
         if there and untar.returncode == 0 and count == int(there):
             return True
         if attempt < tries:
@@ -90,12 +103,12 @@ def fetch_home(state: dict, path: str, keep: bool, tries: int = FETCH_TRIES) -> 
     return False
 
 
-def _wait_for_run(state: dict, early_stop: list[int] | None = None) -> tuple[str, bool]:
-    """Poll until ~/DONE appears; the run's exit code, and whether early_stop
-    ended it. ssh's 255 is no answer, which alone means nothing: the run goes
-    on there unless the instance is no longer running."""
+def _wait_for_run(state: dict) -> str:
+    """Poll until ~/DONE appears; the run's exit code. ssh's 255 is no answer,
+    which alone means nothing: the run goes on there unless the instance is no
+    longer running."""
     log = store.OUT / f"{state['name']}.log"
-    last, stopped_early = None, False
+    shown = 0
     while True:
         lines = host.ssh(state, r'grep -a "^\[[a-z_]*\]" ~/train.log', check=False)
         if lines.returncode == 255:
@@ -105,19 +118,14 @@ def _wait_for_run(state: dict, early_stop: list[int] | None = None) -> tuple[str
             say("no answer over ssh; the run goes on there")
         else:
             log.write_bytes(lines.stdout)
-            ended, wins = episode_tally(lines.stdout.decode(errors="replace"))
-            if ended and (ended, wins) != last:
-                say(f"{ended} ended, {wins} successes")
-            last = ended, wins
-            done = host.ssh(state, "cat ~/DONE 2>/dev/null", check=False)
-            code = done.stdout.decode().strip()
-            if code:
-                return code, stopped_early
-            give_up = early_stop and ended >= early_stop[0] and wins <= early_stop[1]
-            if give_up and not stopped_early:
-                say(f"{wins} successes after {ended} episodes: stopping")
-                host.ssh(state, "pkill -f mahjong_lab.scripts.serve", check=False)
-                stopped_early = True
+            tagged = lines.stdout.decode(errors="replace").splitlines()
+            for line in tagged[shown:]:
+                if line.startswith(PROGRESS):
+                    say(line.removeprefix(PROGRESS))
+            shown = len(tagged)
+            code = host.ssh(state, "cat ~/DONE 2>/dev/null", check=False).stdout
+            if code := code.decode().strip():
+                return code
         time.sleep(POLL_SECONDS)
 
 
@@ -128,23 +136,52 @@ def _save_tail(state: dict) -> Path:
     return path
 
 
-def follow(
-    state: dict, fetch: str, early_stop: list[int] | None = None, keep: bool = False
-) -> None:
-    """Report the run's progress until it ends, bring fetch home and destroy
-    the instance, unless keep. Exits 1 if the run or the copy failed, leaving
-    the instance up: a failed run's for a look, and results not all home for
-    another try. Its self-stop and watchdog still stop it, keeping its disk."""
+def _hub_holds(hub: dict) -> bool:
+    from huggingface_hub import HfApi
+    from huggingface_hub.errors import RepositoryNotFoundError, RevisionNotFoundError
+
+    api_ = HfApi(token=package.hub_token())
+    # Any other error, such as a refused token, is not "not there yet".
+    try:
+        files = api_.list_repo_files(
+            hub["repo"], repo_type=hub["type"], revision="main"
+        )
+    except (RepositoryNotFoundError, RevisionNotFoundError):
+        return False
+    return hub["file"] in files
+
+
+def _hub_has_results(hub: dict) -> bool:
+    """Whether hub's file comes up on the Hub, given a few minutes."""
+    for attempt in range(HUB_TRIES):
+        if _hub_holds(hub):
+            return True
+        if attempt < HUB_TRIES - 1:
+            time.sleep(HUB_POLL_SECONDS)
+    return False
+
+
+def follow(state: dict, fetch: str | None = None) -> None:
+    """Report the run's progress until it ends, then destroy the instance once
+    its results are where its task says: fetch, if given, or the state's, home,
+    and the state's hub on the Hub. Exits 1 if it ended otherwise, or if the
+    instance stopped first, leaving the instance as it is: a failed run's for a
+    look, and results not all there for another try. Its self-stop and watchdog
+    still stop it, keeping its disk."""
     name = state["name"]
+    if fetch is None and state.get("missing"):
+        sys.exit(
+            f"{name}'s results need {', '.join(state['missing'])}, which it was"
+            " launched without: name what to bring home with --fetch"
+        )
+    wanted = state.get("fetch", "") if fetch is None else fetch
     say(f"following {state['ssh_host']}:{state['ssh_port']}")
-    code, stopped_early = _wait_for_run(state, early_stop)
+    code = _wait_for_run(state)
     say(f"run ended with {code}")
     tail_path = _save_tail(state)
-    # An early stop kills the evaluation, so its code is not a failure's.
-    failed = code != "0" and not stopped_early
+    failed = code != "0"
     # A failed run may have left little: one try, for what there is.
-    tries = 1 if failed else FETCH_TRIES
-    home = not fetch or fetch_home(state, fetch, keep, tries)
+    home = not wanted or fetch_home(state, wanted, 1 if failed else FETCH_TRIES)
     if failed:
         sys.exit(
             f"run failed, left up for a look: {tail_path};"
@@ -155,48 +192,14 @@ def follow(
             f"results not all home; instance left up: vast.py --state {name} follow,"
             " or destroy"
         )
-    info = store.REPO / fetch / "eval_info.json" if fetch else None
-    if info and info.is_file():
-        overall = json.loads(info.read_text())["overall"]
-        say(f"success {overall['pc_success']} % of {overall['n_episodes']}")
-    elif fetch:
-        say(f"{fetch} is home")
-    if keep:
-        say(f"instance kept: vast.py --state {name} status | destroy")
-        return
+    if wanted:
+        say(f"{wanted} is home")
+    hub = state.get("hub")
+    if hub:
+        if not _hub_has_results(hub):
+            sys.exit(
+                f"{hub['repo']} has no {hub['file']} on main; instance left up:"
+                f" vast.py --state {name} destroy"
+            )
+        say(f"{hub['repo']} holds {hub['file']}")
     api.destroy(state["id"])
-
-
-def _hub_has_weights(repo: str, revision: str) -> bool:
-    from huggingface_hub import HfApi
-    from huggingface_hub.errors import RepositoryNotFoundError, RevisionNotFoundError
-
-    # Any other error, such as a refused token, is not "no weights yet".
-    try:
-        return "model.safetensors" in HfApi().list_repo_files(repo, revision=revision)
-    except (RepositoryNotFoundError, RevisionNotFoundError):
-        return False
-
-
-def finish(state: dict, repo: str) -> None:
-    """Wait for a training run to end; destroy the instance once repo's main
-    holds the weights, which follow cannot tell, and leave a failed run's up
-    for a look. Stop waiting once the instance is gone or no longer running,
-    e.g. stopped by its watchdog."""
-    try:
-        code, _ = _wait_for_run(state)
-    except SystemExit as gone:
-        say(str(gone))
-        return
-    say(f"run ended with {code}")
-    _save_tail(state)
-    if code != "0":
-        say("left up for a look; the watchdog still bounds it")
-        return
-    for _ in range(10):
-        if _hub_has_weights(repo, "main"):
-            say(f"{repo} main has the weights")
-            api.destroy(state["id"])
-            return
-        time.sleep(30)
-    say(f"{repo} main has no weights after 5 minutes; left up for a look")

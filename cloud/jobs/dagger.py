@@ -42,16 +42,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from job_common import (
-    ROOT,
-    checkpoint,
-    commit,
-    push_run,
-    run_seed,
-    seed_overlap,
-    stop_on_overlap,
-    write_run,
-)
+from job_common import ROOT, begin_run, checkpoint, commit, policy_args, push_run
 
 from mahjong_lab.dataset_names import run_name
 
@@ -75,13 +66,10 @@ def main() -> None:
         env["REPO"], env["REV"], "dagger", env.get("N_ACTION_STEPS") or "10"
     )
     cmd += ["--root", str(out / dataset)]
-    cmd += [f"--eval-arg=--policy.n_action_steps={env.get('N_ACTION_STEPS') or 10}"]
-    cmd += ["--eval-arg=--policy.compile_model=false"]
+    cmd += policy_args(ckpt, env.get("N_ACTION_STEPS") or "10")
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
     cmd += ["--device", env.get("DEVICE") or "cuda:0", *extra]
-    overlap = seed_overlap(ckpt, run_seed(cmd))
-    write_run(out, sha, env["REPO"], env["REV"], cmd, dataset, overlap)
-    stop_on_overlap(overlap, run_seed(cmd), f"{env['REPO']}@{env['REV']}", "dagger")
+    begin_run(out, ckpt, sha, env["REPO"], env["REV"], cmd, dataset, "dagger")
     print(
         f"[dagger] {env['REPO']}@{env['REV']} on {env.get('FACES') or 'twos'} -> {out}",
         flush=True,

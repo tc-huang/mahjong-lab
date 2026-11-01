@@ -32,8 +32,11 @@ secrets:
   # Reads a private REPO and PaliGemma's gated tokenizer.
   HF_TOKEN: null
 
+preflight: cloud/jobs/preflight.py dagger
 setup: |
   bash cloud/jobs/setup_lab.sh
 
 run: |
   bash cloud/jobs/run_lab.sh cloud/jobs/dagger.py
+results:
+  fetch: outputs/eval/$NAME

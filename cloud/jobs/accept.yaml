@@ -27,3 +27,5 @@ setup: |
 
 run: |
   bash cloud/jobs/run_lab.sh cloud/jobs/accept.py
+results:
+  fetch: outputs/accept

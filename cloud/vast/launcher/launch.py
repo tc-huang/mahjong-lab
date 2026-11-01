@@ -15,19 +15,22 @@
 """launch: the steps of running a task on an instance, in order."""
 
 import argparse
+import os
+import re
+import shlex
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-import hub_repos
-
-from launcher import api, follow, host, offers, package, store, train_args
+from launcher import api, follow, host, offers, package, store
 
 LISTED_MARGIN_HOURS = 1.0
 """How much longer than --max-hours a host's listing must last: vast.ai takes
 the instance back when the listing ends."""
 ENTRY = Path(__file__).resolve().parents[1] / "vast.py"
+MIN_RAM = "MIN_RAM_GB"
+"""What a preflight prints for the host memory its task takes [GB]."""
 
 
 def watchdog(instance_id: int, hours: float, action: str) -> list[str]:
@@ -42,6 +45,31 @@ def watchdog(instance_id: int, hours: float, action: str) -> list[str]:
         "--after",
         str(hours * 3600),
     ]
+
+
+def preflight(task: dict, overrides: dict[str, str], dry: bool) -> dict[str, str]:
+    """Run the task's preflight here, before anything is rented, with its envs;
+    the KEY=VALUE lines it prints. It says the rest on stderr, and a failure
+    ends the launch."""
+    command = task.get("preflight")
+    if not command:
+        return {}
+    env = os.environ | package.task_envs(task, overrides)
+    env["PREFLIGHT_DRY"] = "1" if dry else ""
+    done = subprocess.run(
+        [sys.executable, *shlex.split(command)],
+        cwd=store.REPO,
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if done.returncode:
+        sys.exit(f"preflight failed, nothing rented: {command}")
+    found = (
+        re.fullmatch(r"([A-Z_][A-Z0-9_]*)=(.*)", x) for x in done.stdout.splitlines()
+    )
+    return {m[1]: m[2] for m in found if m}
 
 
 def _choose(found: list[dict], machine: int | None, disk: int) -> dict:
@@ -60,10 +88,10 @@ def _choose(found: list[dict], machine: int | None, disk: int) -> dict:
 
 def _rent_instance(
     args: argparse.Namespace,
-    task: dict,
-    overrides: dict[str, str],
+    envs: dict[str, str],
+    ram_gb: int,
     job: str,
-    fetch: str,
+    results: dict,
 ) -> dict | None:
     """The state of a newly rented instance, its watchdog started; None for a
     dry run, which rents nothing and bills nothing."""
@@ -72,9 +100,9 @@ def _rent_instance(
         args.community,
         args.max_dph,
         args.disk,
-        args.ram or offers.ram_floor(task, overrides),
+        ram_gb,
         args.cpus,
-        offers.driver_floor(task, args.min_driver),
+        offers.driver_floor(envs),
         args.max_hours + LISTED_MARGIN_HOURS,
     )
     chosen = _choose(found, args.machine, args.disk)
@@ -88,13 +116,12 @@ def _rent_instance(
         return None
     if credit < need:
         sys.exit("credit short of --max-hours: add credit or lower --max-hours")
-    label = args.label or job
     body = {
         "client_id": "me",
         "image": package.IMAGE,
         "disk": args.disk,
         "runtype": "ssh",
-        "label": label,
+        "label": job,
         # Graphics and display libraries as well as CUDA, for RTX rendering.
         "env": {"NVIDIA_DRIVER_CAPABILITIES": "all"},
     }
@@ -108,10 +135,10 @@ def _rent_instance(
         "name": args.state,
         "id": made["new_contract"],
         "created": time.time(),
-        "label": label,
+        "label": job,
         # What the host costs, for a recording's stretches (recording_meta).
         "hourly_usd": round(offers.hourly(offer, args.disk), 3),
-        "fetch": fetch,
+        **results,
     }
     store.save(state)
     print(f"instance {state['id']} created")
@@ -142,37 +169,38 @@ def launch(args: argparse.Namespace) -> None:
     given = args.train_args[1:] if args.train_args[:1] == ["--"] else args.train_args
     if given:
         if "TRAIN_ARGS" in overrides:
-            sys.exit("give lerobot-train's arguments after --, or as TRAIN_ARGS, not both")
+            sys.exit(
+                "give lerobot-train's arguments after --, or as TRAIN_ARGS, not both"
+            )
         overrides["TRAIN_ARGS"] = " ".join(given)
-    if shown := train_args.describe(task, overrides):
-        print(shown)
-    # A training keeps its weights on the Hub, which is where --follow checks
-    # for them before it destroys the host; with no HUB_REPO they would go
-    # with it.
-    weights_repo = None
-    if args.follow and hub_repos.job_of(task) == "train":
-        weights_repo = hub_repos.task_envs(task, overrides).get("HUB_REPO")
-        if not weights_repo:
-            sys.exit("a followed training keeps its weights on the Hub: set HUB_REPO")
-    overrides.update(hub_repos.prepare(task, overrides, dry=not args.yes))
+    # Destroying the host at the end would take with it what has nowhere to go.
+    envs = package.task_envs(task, overrides)
+    missing = follow.results_of(task, envs, args.fetch)["missing"]
+    if args.follow and missing:
+        sys.exit(
+            f"a followed run's results have nowhere to go without {', '.join(missing)}"
+        )
+    updates = preflight(task, overrides, dry=not args.yes)
+    ram_gb = args.ram or max(offers.RAM_GB, int(updates.pop(MIN_RAM, 0)))
+    overrides.update(updates)
+    envs = package.task_envs(task, overrides)
+    results = follow.results_of(task, envs, args.fetch)
     files = package.scripts(task, overrides, tuple(args.no_secret), commit)
     archive = package.code_archive(commit)
 
-    fetch = args.fetch
-    if fetch is None:
-        fetch = follow.default_fetch(job, overrides.get("NAME")) if args.follow else ""
     self_stop_minutes = args.self_stop_minutes
     if self_stop_minutes is None:
-        pushed = args.follow and not fetch and not args.keep
+        pushed = args.follow and not results["fetch"]
         self_stop_minutes = (
             follow.PUSHED_SELF_STOP_MINUTES if pushed else host.SELF_STOP_GRACE_MINUTES
         )
 
-    if args.resume:
-        state = store.load(args.state)
-        print(f"resuming instance {state['id']} with {commit}")
+    if args.reuse_host:
+        state = store.load(args.state) | results
+        store.save(state)
+        print(f"running on instance {state['id']} again, with {commit}")
     else:
-        state = _rent_instance(args, task, overrides, job, fetch)
+        state = _rent_instance(args, envs, ram_gb, job, results)
         if state is None:
             _write_preview(files)
             return
@@ -182,12 +210,10 @@ def launch(args: argparse.Namespace) -> None:
         state,
         files,
         archive,
-        resume=args.resume,
+        reuse=args.reuse_host,
         min_down_mbps=args.min_down_mbps,
         max_hours=args.max_hours,
         self_stop_minutes=self_stop_minutes,
     )
-    if weights_repo:
-        follow.finish(state, weights_repo)
-    elif args.follow:
-        follow.follow(state, fetch, args.early_stop, args.keep)
+    if args.follow:
+        follow.follow(state, args.fetch)

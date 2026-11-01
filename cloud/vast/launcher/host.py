@@ -115,11 +115,11 @@ def _destroy_and_exit(state: dict, reason: str) -> None:
     sys.exit(f"{reason}; destroyed")
 
 
-def _wait_for_ssh(state: dict, resume: bool) -> None:
+def _wait_for_ssh(state: dict, reuse: bool) -> None:
     """Wait until ssh answers. A new instance holds nothing, so one that shows
-    it will not start is destroyed; one resumed may hold what a run made, and
+    it will not start is destroyed; one reused may hold what a run made, and
     is left as it is."""
-    deadline = (time.time() if resume else state["created"]) + BOOT_MINUTES * 60
+    deadline = (time.time() if reuse else state["created"]) + BOOT_MINUTES * 60
     running_since = error_since = None
     # A fixed beat, whatever the requests and ssh tries in between take.
     beat = time.monotonic()
@@ -145,7 +145,7 @@ def _wait_for_ssh(state: dict, resume: bool) -> None:
             error_since = error_since or time.time()
         else:
             error_since = None
-        if not resume:
+        if not reuse:
             now = time.time()
             if error_since and now - error_since > ERROR_MINUTES * 60:
                 _destroy_and_exit(state, f"an error status for {ERROR_MINUTES} minutes")
@@ -156,12 +156,10 @@ def _wait_for_ssh(state: dict, resume: bool) -> None:
             silent = not status and not info.get("status_msg")
             if silent and now - state["created"] > STATUS_MINUTES * 60:
                 _destroy_and_exit(state, f"no status after {STATUS_MINUTES} minutes")
-        print(
-            time.strftime("%H:%M:%S"), status, (info.get("status_msg") or "")[:300]
-        )
+        print(time.strftime("%H:%M:%S"), status, (info.get("status_msg") or "")[:300])
         beat += 20
         time.sleep(max(0.0, beat - time.monotonic()))
-    if resume:
+    if reuse:
         sys.exit(f"no ssh after {BOOT_MINUTES} minutes; instance left as it is")
     _destroy_and_exit(state, f"no ssh after {BOOT_MINUTES} minutes")
 
@@ -182,18 +180,21 @@ def _report_cores(state: dict) -> None:
         print("cores: not read")
         return
     seen, quota = cores
-    print(f"cores: {seen} seen, " + ("no quota" if quota is None else f"quota {quota:.1f}"))
+    print(
+        f"cores: {seen} seen, "
+        + ("no quota" if quota is None else f"quota {quota:.1f}")
+    )
     if quota is not None and quota < seen / 2:
         # OpenMP sizes its pools by the cores seen, and the idle threads spin
         # through the quota: on 2026-10-23 a recording ran a quarter as fast.
         print("cores: the quota is under the cores seen; set OMP_NUM_THREADS")
 
 
-def _start_self_stop(state: dict, resume: bool, hours: float, minutes: float) -> None:
-    # A DONE left by an earlier run would stop this one; a resumed run is a
-    # new one, its cap counting from now.
+def _start_self_stop(state: dict, reuse: bool, hours: float, minutes: float) -> None:
+    # A DONE left by an earlier run would stop this one; a run on a reused
+    # host is a new one, its cap counting from now.
     ssh(state, "rm -f ~/DONE && cat > ~/self_stop.sh", data=SELF_STOP.encode())
-    cap = (time.time() if resume else state["created"]) + hours * 3600
+    cap = (time.time() if reuse else state["created"]) + hours * 3600
     ssh(state, self_stop_command(minutes * 60, cap))
     print(
         time.strftime("%H:%M:%S"),
@@ -214,26 +215,29 @@ def _start_run(state: dict) -> None:
             break
     else:
         sys.exit("main.sh did not start")
-    print(time.strftime("%H:%M:%S"), f"started; logs: vast.py --state {state['name']} logs")
+    print(
+        time.strftime("%H:%M:%S"),
+        f"started; logs: vast.py --state {state['name']} logs",
+    )
 
 
 def bring_up(
     state: dict,
     files: dict[str, str],
     archive: bytes,
-    resume: bool = False,
+    reuse: bool = False,
     min_down_mbps: float = MIN_DOWN_MBPS,
     max_hours: float | None = None,
     self_stop_minutes: float = SELF_STOP_GRACE_MINUTES,
 ) -> None:
     """Take an instance from rented to running the task."""
-    _wait_for_ssh(state, resume)
-    if not resume and min_down_mbps > 0:
+    _wait_for_ssh(state, reuse)
+    if not reuse and min_down_mbps > 0:
         _check_downloads(state, min_down_mbps)
     _report_cores(state)
-    ssh(state, "mkdir -p ~/sky_workdir && tar -x -C ~/sky_workdir", data=archive)
+    ssh(state, "mkdir -p ~/workdir && tar -x -C ~/workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
     if max_hours is not None:
-        _start_self_stop(state, resume, max_hours, self_stop_minutes)
+        _start_self_stop(state, reuse, max_hours, self_stop_minutes)
     _start_run(state)

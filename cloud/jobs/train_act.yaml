@@ -1,28 +1,9 @@
-# Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
-# scripts/train/train_lerobot.sh:
+# Train LeRobot ACT on a Hub dataset, pushing each checkpoint to the Hub
+# (train.py; cloud/README.md):
 #   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
 #     --gpus "RTX 4090" --max-hours 4 --task cloud/jobs/train_act.yaml \
-#     --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
-# DATASET, the dataset's directory under ~/datasets, defaults to
-# DATASET_REPO's name, and HUB_REPO's name is act_<DATASET>[_<variant>].
-# The host downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
-# does, each checkpoint carrying training_seeds.json as there, and setup
-# stops without either; a dataset only on this machine goes
-# to the Hub first (src/data/push_to_hub.py): uploading it from a home
-# connection took over 45 minutes per GB, and dataset/ is gitignored, so the
-# code's archive leaves it out.
-# Extra lerobot-train flags go through TRAIN_ARGS:
-#   --env TRAIN_ARGS="--steps=50000"
-# With HUB_REPO, each checkpoint's pretrained_model is pushed as it is
-# saved to its branch step-<step> of that model repo, and the last
-# also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab host to
-# evaluate without passing through this machine, and so that a host lost
-# mid-run loses at most the checkpoint being saved.
-# RESUME_REPO, a private model repo, also gets the newest checkpoint whole,
-# optimizer, scheduler and random state included, as it is saved; after a
-# host dies, launch the same arguments with RESUME=1 to carry on from it, as
-# train_pi05.yaml does. It needs HUB_REPO, and TRAIN_ARGS to repeat those of
-# the run it continues.
+#     --env DATASET_REPO=<owner>/<dataset> --env HUB_REPO=<owner>/act_<dataset> \
+#     -- --steps=50000
 envs:
   POLICY: act
   DATASET: ""
@@ -32,50 +13,17 @@ envs:
   TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8"
   TRAIN_ARGS: ""
   HUB_REPO: ""
-  # 1: the model repo is opened private, else public (cloud/jobs/hub_repos.py).
+  # 1: a new repo is private, else public.
   HUB_PRIVATE: "0"
-  RESUME_REPO: ""
-  # 1: resume from the newest checkpoint of RESUME_REPO.
-  RESUME: "0"
-  # The code's commit, which vast.py sets; every checkpoint's
-  # push names it.
+  # The code's commit, which vast.py sets.
   GIT_COMMIT: ""
 
-# HF_TOKEN, the organization's token, reads DATASET_REPO and writes
-# HUB_REPO (cloud/README.md). Trackio logs are pushed with checkpoints.
 secrets:
+  # Reads DATASET_REPO and writes HUB_REPO.
   HF_TOKEN: null
 
-setup: |
-  source cloud/jobs/train_common.sh
-  train_checks
-  train_resume_checks
-  [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
-  train_install
-  fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
-  # The seeds the training episodes drew from go beside every checkpoint,
-  # for an evaluation or a DAgger collection to stay off them.
-  uv run --no-dev python src/data/training_seeds.py "$HOME/datasets/$DATASET" \
-    "$DATASET_REPO" --out "$HOME/training_seeds.json" || exit 1
-  if [ "$RESUME" = 1 ]; then
-    fetch_resume "$RESUME_REPO"
-  fi
-
-run: |
-  source cloud/jobs/train_common.sh
-  export DATASET_ROOT="$HOME/datasets/$DATASET"
-  export DATASET_REPO_ID="$DATASET_REPO"
-  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
-  # Pushes each checkpoint as it is saved, the last also to main.
-  # TRAIN_DEFAULTS and TRAIN_ARGS are left unquoted on purpose so they split
-  # into flags.
-  public=(--public)
-  [ "$HUB_PRIVATE" = 1 ] && public=()
-  resume=()
-  [ -n "$RESUME_REPO" ] && resume=(--resume-repo "$RESUME_REPO")
-  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
-  uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
-    "${resume[@]}" \
-    --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
-    --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio" -- \
-    scripts/train/train_lerobot.sh "$POLICY" $TRAIN_DEFAULTS $TRAIN_ARGS
+preflight: cloud/jobs/preflight.py train
+setup: bash cloud/jobs/setup_train.sh
+run: PATH="$HOME/.local/bin:$PATH" uv run --no-dev python cloud/jobs/train.py run
+results:
+  hub: { repo: $HUB_REPO, type: model, file: model.safetensors }

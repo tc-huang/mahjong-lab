@@ -16,9 +16,12 @@
 from Isaac Lab's environment, and the tests from the repository's.
 
 - commit: the commit of the code a job runs, for its results to name.
-- checkpoint, evict, policy_type: a policy checkpoint from the Hub.
-- write_run, seed_overlap, stop_on_overlap, publish_run, push_run: what an
-  evaluation or a DAgger collection ran, and the dataset it made.
+- checkpoint, evict, policy_type, policy_args: a policy checkpoint from the
+  Hub, and how lerobot-eval is to run it.
+- runs: the evaluations the eval job's envs ask for.
+- begin_run, write_run, seed_overlap, stop_on_overlap, publish_run, push_run:
+  what an evaluation or a DAgger collection ran, and the dataset it made.
+- progress: a line vast.py's follow repeats on the machine that launched it.
 """
 
 import json
@@ -45,6 +48,10 @@ DOWNLOAD = (
     "import sys; from huggingface_hub import snapshot_download; "
     "snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir=sys.argv[3])"
 )
+
+
+def progress(line: str) -> None:
+    print(f"[progress] {line}", flush=True)
 
 
 def uv_python(*args: str) -> int:
@@ -123,6 +130,33 @@ def policy_type(path: Path) -> str:
     return json.loads((path / "config.json").read_text())["type"]
 
 
+def policy_args(ckpt: Path, steps: str) -> list[str]:
+    """serve.py's and dagger.py's arguments for lerobot-eval to run ckpt,
+    steps steps of each chunk. ACT's config has no compile_model, and
+    lerobot-eval rejects a field it does not know."""
+    args = [f"--eval-arg=--policy.n_action_steps={steps}"]
+    if policy_type(ckpt) != "act":
+        args.append("--eval-arg=--policy.compile_model=false")
+    return args
+
+
+def runs(env) -> list[tuple[str, str, str, str]]:
+    """(repo, revision, steps, name) of each evaluation env asks for."""
+    models = [m.split("@") if "@" in m else (m, env.get("REV") or "main")
+              for m in env["REPO"].split(",")]  # fmt: skip
+    steps = (env.get("N_ACTION_STEPS") or "10").split(",")
+    out = []
+    for repo, rev in models:
+        for n in steps:
+            parts = [env["NAME"]]
+            if len(models) > 1:
+                parts.append(f"{repo.split('/')[-1]}_{rev}")
+            if len(steps) > 1:
+                parts.append(f"n{n}")
+            out.append((repo, rev, n, "/".join(parts)))
+    return out
+
+
 def run_seed(cmd: list[str]) -> int | None:
     """The --seed of cmd, python -m <module> and its arguments."""
     args = cmd[3:]
@@ -185,6 +219,24 @@ def stop_on_overlap(
             f" trained on seed {seed}",
             flush=True,
         )
+
+
+def begin_run(
+    out: Path,
+    ckpt: Path,
+    sha: str,
+    repo: str,
+    revision: str,
+    cmd: list[str],
+    dataset: str | None,
+    tag: str,
+) -> None:
+    """Write the run's run.json, then exit if the checkpoint trained on its
+    seed (stop_on_overlap)."""
+    seed = run_seed(cmd)
+    overlap = seed_overlap(ckpt, seed)
+    write_run(out, sha, repo, revision, cmd, dataset, overlap)
+    stop_on_overlap(overlap, seed, f"{repo}@{revision}", tag)
 
 
 def publish_run(out: Path, dataset: str, owner: str, private: bool = False) -> int:

@@ -29,13 +29,12 @@ over them, and what its run runs:
   <dataset>_failed (record.py). HUB_DATASET may name the owner alone,
   e.g. tc-huang-mahjong, and is then made <owner>/<the dataset's name>,
   which RECORD_ARGS and PHYSICS set (mahjong_lab.dataset_names);
-- a training job, HUB_REPO, and RESUME_REPO, always private: it holds the
-  optimizer state with the weights;
+- a training job, HUB_REPO;
 - the eval job, with RECORD=1 and HUB_OWNER, each evaluation's recorded
   episodes' <HUB_OWNER>/<model>_eval[...] (eval.py); the dagger job, with
   HUB_OWNER, its collection's <HUB_OWNER>/<model>_dagger[...].
 
-Run by vast.py before it rents, and by hand as
+Run by the jobs' preflight before a host is rented, and by hand as
 
     uv run python cloud/jobs/hub_repos.py <task.yaml> [KEY=VALUE ...]
 
@@ -51,23 +50,6 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 ORG = "tc-huang-mahjong"
 TOKEN = "HF_TOKEN_JOBS"
-
-
-def job_of(task: dict) -> str:
-    """Which job the task is, by what its run runs."""
-    run = task.get("run") or ""
-    for job in ("record", "eval", "dagger"):
-        if f"cloud/jobs/{job}.py" in run:
-            return job
-    if "hub_checkpoints.py" in run:
-        return "train"
-    return "other"
-
-
-def task_envs(task: dict, overrides: dict[str, str] | None = None) -> dict[str, str]:
-    """The task's envs as strings, overrides over them."""
-    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
-    return envs | (overrides or {})
 
 
 def record_args(envs: dict[str, str]):
@@ -90,10 +72,10 @@ def dataset_of(envs: dict[str, str]) -> str:
 
 
 def plan(
-    task: dict, envs: dict[str, str]
+    job: str, envs: dict[str, str]
 ) -> tuple[dict[str, str], list[tuple[str, str]]]:
-    """The envs to set over envs, and the (repo, repo type) the job writes."""
-    job = job_of(task)
+    """The envs to set over envs, and the (repo, repo type) job writes: record,
+    train, eval or dagger."""
     if job == "record" and envs.get("HUB_DATASET"):
         from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
 
@@ -107,7 +89,7 @@ def plan(
     if job == "train" and envs.get("HUB_REPO"):
         return {}, [(envs["HUB_REPO"], "model")]
     if job == "eval" and envs.get("RECORD") == "1" and envs.get("HUB_OWNER"):
-        from eval import runs
+        from job_common import runs
 
         from mahjong_lab.dataset_names import run_name
 
@@ -168,24 +150,24 @@ def open_repos(
 
 
 def prepare(
-    task: dict, overrides: dict[str, str], api=None, dry: bool = False
+    job: str, envs: dict[str, str], api=None, dry: bool = False
 ) -> dict[str, str]:
-    """Open the repos the task with overrides writes, or with dry only say
-    which; the envs to set over overrides."""
-    envs = task_envs(task, overrides)
-    updates, repos = plan(task, envs)
+    """Open the repos job with envs writes, or with dry only say which; the
+    envs to set over envs."""
+    updates, repos = plan(job, envs)
     open_repos(repos, envs.get("HUB_PRIVATE") == "1", api, dry)
-    if job_of(task) == "train" and envs.get("RESUME_REPO"):
-        open_repos([(envs["RESUME_REPO"], "model")], True, api, dry)
     return updates
 
 
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    overrides = dict(pair.split("=", 1) for pair in sys.argv[2:])
-    task = yaml.safe_load(Path(sys.argv[1]).read_text())
-    for key, value in prepare(task, overrides).items():
+    path = Path(sys.argv[1])
+    declared = yaml.safe_load(path.read_text()).get("envs") or {}
+    envs = {k: "" if v is None else str(v) for k, v in declared.items()}
+    envs |= dict(pair.split("=", 1) for pair in sys.argv[2:])
+    # train_pi05 and train_act are both the train job.
+    for key, value in prepare(path.stem.split("_")[0], envs).items():
         print(f"{key}={value}")
 
 

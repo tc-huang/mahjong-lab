@@ -49,6 +49,7 @@ for an evaluation whose recorded episodes were not made a dataset or not
 pushed.
 """
 
+import json
 import os
 import shlex
 import subprocess
@@ -58,15 +59,14 @@ from pathlib import Path
 import numpy as np
 from job_common import (
     ROOT,
+    begin_run,
     checkpoint,
     commit,
     evict,
-    policy_type,
+    policy_args,
+    progress,
     publish_run,
-    run_seed,
-    seed_overlap,
-    stop_on_overlap,
-    write_run,
+    runs,
 )
 
 from mahjong_lab.dataset_names import run_name
@@ -75,23 +75,6 @@ CAMERAS = ("front_cam", "gripper_cam")
 EVAL_SEED = 1_000_000
 """serve.py's default --seed, given whenever SERVE_ARGS gives none, for
 run.json to name it."""
-
-
-def runs(env) -> list[tuple[str, str, str, str]]:
-    """(repo, revision, steps, name) of each evaluation env asks for."""
-    models = [m.split("@") if "@" in m else (m, env.get("REV") or "main")
-              for m in env["REPO"].split(",")]  # fmt: skip
-    steps = (env.get("N_ACTION_STEPS") or "10").split(",")
-    out = []
-    for repo, rev in models:
-        for n in steps:
-            parts = [env["NAME"]]
-            if len(models) > 1:
-                parts.append(f"{repo.split('/')[-1]}_{rev}")
-            if len(steps) > 1:
-                parts.append(f"n{n}")
-            out.append((repo, rev, n, "/".join(parts)))
-    return out
 
 
 def trim(trace_dir: Path, keep: str) -> None:
@@ -110,6 +93,16 @@ def trim(trace_dir: Path, keep: str) -> None:
         np.savez_compressed(path, **kept)
 
 
+def summarize(out: Path, what: str) -> None:
+    """Say how an evaluation went, by what lerobot-eval left in out."""
+    info = out / "eval_info.json"
+    if info.is_file():
+        overall = json.loads(info.read_text())["overall"]
+        progress(
+            f"{what}: success {overall['pc_success']} % of {overall['n_episodes']}"
+        )
+
+
 def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     task = env.get("TASK") or "tray"
     ckpt = checkpoint(repo, rev)
@@ -120,13 +113,9 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     cmd += ["--n-episodes", env.get("EPISODES") or "84"]
     cmd += ["--start-offset-deg", "5", "--lerobot-eval", str(ckpt)]
     cmd += ["--eval-output-dir", str(out)]
-    cmd += [f"--eval-arg=--policy.n_action_steps={steps}"]
+    cmd += policy_args(ckpt, steps)
     if task == "tray":
         cmd += ["--trace-every", "60"]
-    # ACT's config has no compile_model, and lerobot-eval rejects a field it
-    # does not know.
-    if policy_type(ckpt) != "act":
-        cmd += ["--eval-arg=--policy.compile_model=false"]
     if env.get("RECORD") == "1":
         cmd += ["--record-dir", str(out / "episodes")]
     cmd += ["--physics", env.get("PHYSICS") or "isaacsim_physx"]
@@ -137,9 +126,7 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     cmd += serve_args
     record = env.get("RECORD") == "1"
     dataset = run_name(repo, rev, "eval", steps) if record else None
-    overlap = seed_overlap(ckpt, run_seed(cmd))
-    write_run(out, sha, repo, rev, cmd, dataset, overlap)
-    stop_on_overlap(overlap, run_seed(cmd), f"{repo}@{rev}", "eval")
+    begin_run(out, ckpt, sha, repo, rev, cmd, dataset, "eval")
     print(
         f"[eval] {repo}@{rev}, n_action_steps {steps}, on {task} -> {out}", flush=True
     )
@@ -148,6 +135,7 @@ def evaluate(env, repo: str, rev: str, steps: str, name: str, sha: str) -> int:
     stop.set()
     trim(out / "trace", env.get("TRACE") or "all")
     print(f"[eval] {repo}@{rev}, n_action_steps {steps} ended with {code}", flush=True)
+    summarize(out, f"{repo}@{rev}, n_action_steps {steps}")
     if record and dataset and code == 0:
         code = publish_run(
             out, dataset, env.get("HUB_OWNER", ""), env.get("HUB_PRIVATE") == "1"

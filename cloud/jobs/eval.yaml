@@ -42,8 +42,11 @@ secrets:
   # writes the recorded episodes' dataset.
   HF_TOKEN: null
 
+preflight: cloud/jobs/preflight.py eval
 setup: |
   bash cloud/jobs/setup_lab.sh
 
 run: |
   bash cloud/jobs/run_lab.sh cloud/jobs/eval.py
+results:
+  fetch: outputs/eval/$NAME

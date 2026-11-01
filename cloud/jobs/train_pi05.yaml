@@ -1,78 +1,11 @@
-# Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
-# Hugging Face Hub with scripts/train/train_lerobot.sh, and push each checkpoint to
-# the Hub.
+# Fine-tune LeRobot PI0.5 on a Hub dataset, pushing each checkpoint to the Hub
+# (train.py; cloud/README.md):
 #   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
 #     --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
 #     --task cloud/jobs/train_pi05.yaml \
-#     --env DATASET_REPO=tc-huang/mahjong_v1_tray07_twos \
-#     --env HUB_REPO=tc-huang/pi05_mahjong_v1_tray07_twos_<variant> \
+#     --env DATASET_REPO=<owner>/<dataset> \
+#     --env HUB_REPO=<owner>/pi05_<dataset>_<variant> \
 #     -- --steps=30000 --policy.scheduler_decay_steps=30000
-# What follows -- is lerobot-train's own arguments. Without --yes, the launch
-# lists every argument the host will run lerobot-train with, and whether it
-# comes from train_lerobot.sh, from TRAIN_DEFAULTS below or from you.
-# DATASET_REPO names the Hub dataset downloaded to ~/datasets/$DATASET,
-# DATASET defaulting to its name; setup stops without DATASET_REPO unless
-# the dataset is there already. HUB_REPO's name is <POLICY>_<DATASET>, then
-# _<variant> if any, for the datasets the model's runs make to be named
-# after it (mahjong_lab.dataset_names). A dataset
-# only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the host pulls 0.9 GB in
-# seconds, while uploading it from a home connection took over 45 minutes.
-# One already at ~/datasets/$DATASET, copied there from the machine that
-# recorded it (cloud/README.md), is used as it is, and its card then names it
-# by DATASET rather than by a Hub repo.
-# vast.py passes HF_TOKEN, the organization's token (cloud/README.md),
-# which reads the gated google/paligemma-3b-pt-224 tokenizer and writes
-# HUB_REPO.
-#
-# setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
-# the prompt is padded to 80 tokens, not 200; a reach prompt, with the
-# state, takes about 46. The edits are saved with each checkpoint, so
-# lerobot-eval and scripts/analysis/instruction_probe.py process alike.
-#
-# BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
-# default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
-# trains on from it. Its processors are edited the same way.
-#
-# Nothing is cropped, and a crop a base checkpoint carries is dropped: the v1
-# tasks (src/mahjong_lab) have no side_cam, and their front_cam is already
-# framed on the pad.
-#
-# GLOBAL_QUANTILES=1 rewrites the downloaded dataset's q01 to q99 as those of
-# all its frames (src/data/global_quantiles.py), as openpi computes them, in
-# place of LeRobot 0.6.1's average of each episode's, which pi0.5's
-# normalization and state bins clip; the Hub copy is left as it is.
-#
-# SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as its two overlapping halves,
-# each its own 224 x 224 image shrunk with antialiasing, so a tile spans
-# about 1.6 times the pixels, and gripper_cam shrunk with antialiasing too
-# (src/models/split_camera.py): setup puts
-# the step into the base checkpoint's preprocessor and the new image into
-# its config; train_lerobot.sh detects the step and loads the custom processor.
-# The checkpoints carry both, so lerobot-eval splits alike. A
-# base checkpoint that already splits is left as it is.
-#
-# Each checkpoint's pretrained_model is pushed, once saved, to the branch
-# step-<step> of HUB_REPO, the last one also to main with a card, each with
-# training_seeds.json, the seeds the training episodes drew from
-# (src/data/training_seeds.py), which the eval and dagger jobs stay off. HUB_REPO
-# empty pushes nothing; HUB_UPLOAD_CKPTS=0 pushes the card only, which checks
-# the token can write the repo. HUB_CARD=0 keeps the README a repo already
-# has, e.g. one carrying the terms a public repo's weights are under.
-# HUB_PRIVATE=1 creates the repo private; an existing repo keeps its
-# visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
-# push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
-# a distribution, and the card links the terms.
-#
-# RESUME_REPO, a private model repo, also gets the newest checkpoint whole,
-# optimizer, scheduler and random state included, while the training goes
-# on (cloud/jobs/hub_checkpoints.py); it needs HUB_REPO and the checkpoint
-# pushes on. After a host dies, launch the same arguments with RESUME=1: setup
-# downloads that checkpoint, and lerobot-train carries on from its step, with
-# its config in place of the preset (scripts/train/train_lerobot.sh), so repeat
-# the TRAIN_ARGS of the run it continues. A resumed run is a new run: a new
-# JOB_NAME, and HUB_REPO's step-<step> branches go on from the checkpoint's
-# step. A checkpoint is about 42 GB, so raise --save_freq in TRAIN_ARGS to
-# push fewer; only the newest one is kept resumable.
 envs:
   POLICY: pi05
   DATASET: ""
@@ -82,175 +15,34 @@ envs:
   # SPLIT_FRONT_CAM=1 or a card under 96 GB needs it back on, with
   # --policy.gradient_checkpointing=true in TRAIN_ARGS.
   TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8 --policy.gradient_checkpointing=false"
-  # More lerobot-train arguments, over everything above; vast.py launch takes
-  # them after --. A --key=value given twice takes the last.
+  # More lerobot-train arguments, which vast.py launch takes after --.
   TRAIN_ARGS: ""
+  # The checkpoint to start from; another run's trains on from it, e.g.
+  # BASE_REVISION=step-012000.
   BASE_REPO: lerobot/pi05_base
   BASE_REVISION: main
   HUB_REPO: ""
-  HUB_UPLOAD_CKPTS: "1"
+  # 0: keep the README a repo already has, e.g. one carrying a public repo's terms.
   HUB_CARD: "1"
+  # 1: a new repo is private, else public.
   HUB_PRIVATE: "0"
+  # 1: q01 to q99 of all the dataset's frames, for a dataset LeRobot 0.6.1
+  # recorded or to compare with a training on one; 0: the dataset's own.
   GLOBAL_QUANTILES: "0"
   SPLIT_FRONT_CAM: "0"
-  # bf16: autocast over float32 weights, with fused AdamW
-  # (scripts/train/train_lerobot.sh); empty: float32. With gradient
-  # checkpointing off it peaks near 90 GB and runs 1.93 times as fast
+  # bf16: autocast over float32 weights, with fused AdamW; empty: float32. With
+  # gradient checkpointing off it peaks near 90 GB and runs 1.93 times as fast
   # (docs/mahjong_pitfalls.md).
   AMP: "bf16"
-  RESUME_REPO: ""
-  # 1: resume from the newest checkpoint of RESUME_REPO.
-  RESUME: "0"
-  # The code's commit, which vast.py sets; the card and every
-  # checkpoint's push name it.
+  # The code's commit, which vast.py sets.
   GIT_COMMIT: ""
 
-# No tracking key: Trackio logs are pushed beside each checkpoint.
 secrets:
+  # Reads the gated google/paligemma-3b-pt-224 tokenizer and writes HUB_REPO.
   HF_TOKEN: null
 
-setup: |
-  source cloud/jobs/train_common.sh
-  train_checks
-  train_resume_checks
-  if [ -z "$DATASET_REPO" ] \
-    && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
-    echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
-    exit 1
-  fi
-  train_install
-  # gym-pusht's opencv-python and lerobot's opencv-python-headless both
-  # install into cv2/, and how the two land can leave it unimportable
-  # ("partially initialized module 'cv2'"): keep the headless one alone.
-  if ! uv run --no-dev python -c "import cv2" 2>/dev/null; then
-    rm -rf .venv/lib/python3*/site-packages/cv2
-    uv pip install -q --reinstall --no-deps \
-      "$(uv export --frozen --no-dev --no-hashes | grep -o '^opencv-python-headless==[^ ;]*')"
-    uv run --no-dev python -c "import cv2" || exit 1
-  fi
-  fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
-  # The card names a Hub dataset only for one downloaded from it: a
-  # dataset copied here is used as it is, with no .source.
-  if [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
-    fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
-    echo "$DATASET_REPO" > "$HOME/datasets/$DATASET.source"
-  fi
-  if [ "$GLOBAL_QUANTILES" = 1 ]; then
-    PYTHONPATH=src uv run --no-dev python src/data/global_quantiles.py \
-      "$HOME/datasets/$DATASET" || exit 1
-  fi
-  # The seeds the training episodes drew from go beside every checkpoint,
-  # for an evaluation or a DAgger collection to stay off them.
-  uv run --no-dev python src/data/training_seeds.py "$HOME/datasets/$DATASET" \
-    "$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)" --out "$HOME/training_seeds.json" || exit 1
-  uv run --no-dev python - <<'EOF'
-  import json
-  from pathlib import Path
-
-  path = Path.home() / "pi05_base" / "policy_preprocessor.json"
-  pipeline = json.loads(path.read_text())
-  steps = [
-      s for s in pipeline["steps"]
-      if s.get("registry_name") != "image_crop_resize_processor"
-  ]
-  for step in steps:
-      if step.get("registry_name") == "tokenizer_processor":
-          step["config"]["max_length"] = 80
-  pipeline["steps"] = steps
-  path.write_text(json.dumps(pipeline, indent=2))
-  print([s.get("registry_name") or s["class"] for s in steps])
-  EOF
-  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
-    uv run --no-dev python -m models.split_camera "$HOME/pi05_base" || exit 1
-  fi
-  if [ "$RESUME" = 1 ]; then
-    fetch_resume "$RESUME_REPO"
-  fi
-
-run: |
-  source cloud/jobs/train_common.sh
-  export DATASET_ROOT="$HOME/datasets/$DATASET"
-  dataset_source="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
-  export DATASET_REPO_ID="${dataset_source:-local/$DATASET}"
-  export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"
-  export PI05_PATH="$HOME/pi05_base"
-  [ "$RESUME" = 1 ] && export RESUME_FROM="$(cat "$HOME/resume_config")"
-  # The one list of the training's arguments, whose every argument
-  # lerobot-train gets is on the card and in the log, the script's presets
-  # included. TRAIN_DEFAULTS and TRAIN_ARGS are left unquoted on purpose so
-  # they split into flags.
-  train=(scripts/train/train_lerobot.sh "$POLICY" $TRAIN_DEFAULTS $TRAIN_ARGS)
-  train_cmd="$(PRINT_COMMAND=1 "${train[@]}")" || exit 1
-  ckpts="outputs/lerobot/$JOB_NAME/checkpoints"
-  mkdir -p outputs/gpu
-  nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu \
-    --format=csv -l 30 > "outputs/gpu/$JOB_NAME.csv" &
-  # The job stays running while any child holds its output.
-  trap 'kill $(jobs -p) 2>/dev/null' EXIT
-
-  card="$HOME/README_$JOB_NAME.md"
-  crop_note="Its preprocessor does not crop the cameras."
-  if [ "$GLOBAL_QUANTILES" = 1 ]; then
-    crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
-  fi
-  if [ "$SPLIT_FRONT_CAM" = 1 ]; then
-    crop_note="$crop_note"' Its preprocessor shows `observation.images.front_cam` as its two overlapping halves, `front_cam` and `front_cam_right`, each 224 x 224, and shrinks `observation.images.gripper_cam` with antialiasing (src/models/split_camera.py).'
-  fi
-  dataset_repo="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
-  # The dataset is taken to be one of this repository's, whose frames show
-  # the tile faces credited below. The credit goes by that rather than by the
-  # repo's name, which a copied dataset does not have: CC BY-SA needs it on
-  # every card for those frames, and one too many costs nothing.
-  data_note="The training frames show mahjong tile faces adapted from
-  [Mahjong_eg_TW.jpg](https://commons.wikimedia.org/wiki/File:Mahjong_eg_TW.jpg)
-  by Cangjie6, licensed under
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-  No endorsement by the source author is implied."
-  cat > "$card" <<EOF
-  ---
-  library_name: lerobot
-  license: gemma
-  pipeline_tag: robotics
-  base_model: ${BASE_REPO}
-  ${dataset_repo:+datasets: [${dataset_repo}]}
-  tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
-  ---
-
-  # pi0.5 fine-tuned on ${DATASET}
-
-  Fine-tuned from [${BASE_REPO}](https://huggingface.co/${BASE_REPO})
-  (revision \`${BASE_REVISION}\`) with pinned LeRobot main commit 38b975c5 on the LeRobot dataset
-  \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
-  [\`${GIT_COMMIT}\`](https://github.com/tc-huang/mahjong-lab/tree/${GIT_COMMIT})),
-  with these \`lerobot-train\` arguments, the presets of
-  \`scripts/train/train_lerobot.sh\` among them:
-
-  \`\`\`
-  ${train_cmd}
-  \`\`\`
-
-  The weights and the optimizer state are float32${AMP:+, with bf16 autocast}.
-  ${crop_note}
-  \`main\` holds the last checkpoint; the branches \`step-<step>\` hold each
-  saved one.
-
-  ${data_note}
-
-  pi0.5 builds on PaliGemma: Gemma is provided under and subject to the
-  [Gemma Terms of Use](https://ai.google.dev/gemma/terms), which include the
-  [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
-  The weights here are modified from the base model's by fine-tuning.
-  EOF
-
-  # pi05_base is a Gemma model derivative: every push carries the notice
-  # the Gemma Terms of Use (section 3.1) require of a distribution.
-  printf '%s\n' "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms" \
-    > "$HOME/NOTICE"
-  hub=(--repo "$HUB_REPO" --checkpoints "$ckpts" --job "$JOB_NAME" --notice "$HOME/NOTICE")
-  hub+=(--attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio")
-  [ -n "$RESUME_REPO" ] && hub+=(--resume-repo "$RESUME_REPO")
-  [ "$HUB_CARD" = 1 ] && hub+=(--card "$card")
-  [ "$HUB_UPLOAD_CKPTS" = 1 ] || hub+=(--no-checkpoints)
-  [ "$HUB_PRIVATE" = 1 ] || hub+=(--public)
-  # Pushes each checkpoint as it is saved, the last also to main.
-  uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- "${train[@]}"
+preflight: cloud/jobs/preflight.py train
+setup: bash cloud/jobs/setup_train.sh
+run: PATH="$HOME/.local/bin:$PATH" uv run --no-dev python cloud/jobs/train.py run
+results:
+  hub: { repo: $HUB_REPO, type: model, file: model.safetensors }

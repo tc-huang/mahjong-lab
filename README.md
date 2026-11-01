@@ -284,15 +284,15 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | Part                  | Meaning                                                                                                   | Can be                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`      | this rental's record, in `outputs/vast/<name>.json`; one name per job so they do not overwrite each other | any name; by convention `accept` for acceptance, `rec` for recording, `train` for training                            |
-| `launch`              | rent a host, upload the code and start the job                                                            | `finish --repo <owner>/<model>` (a training launched without `--follow`; see [Training](#training)), `status`, `logs`, `offers`                     |
+| `launch`              | rent a host, upload the code and start the job                                                            | `follow`, `status`, `logs`, `offers`                                                                                  |
 | `--gpus <GPU> ...`    | the GPUs to rent from, the cheapest offer first; required, so no expensive card is rented by default      | names in `vast.py`'s `GPU_NAMES` (RT cores, 24 GB or more); pi0.5 training needs `"RTX PRO 6000 S" "RTX PRO 6000 WS"` |
-| `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud](cloud/README.md#time-and-cost)                                               |
+| `--max-hours <hours>` | when the watchdog stops the machine, so one left running does not keep billing; required                  | the job's time and a margin; see [cloud](cloud/HOSTS.md#time-and-cost)                                                |
 | `--commit <sha>`      | the code the host runs                                                                                    | any committed version; `HEAD` if not given                                                                            |
 | `--task`              | the job to run                                                                                            | `accept.yaml`, `record.yaml`, `train_act.yaml`, `train_pi05.yaml`, `eval.yaml`, `dagger.yaml` under `cloud/jobs/`     |
 | `--env KEY=VALUE`     | an environment variable for the job, repeatable                                                           | each job's are in its section's table                                                                                 |
 | `--yes`               | actually rent the host                                                                                    | leave out for a dry run, which writes the scripts it would upload to `outputs/vast/preview_*`                         |
 
-The other flags (`--max-dph`, `--disk` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud](cloud/README.md#time-and-cost).
+The other flags (`--max-dph`, `--disk` and more) are in `vast.py launch --help`; what each job takes in time and money is in [cloud](cloud/HOSTS.md#time-and-cost).
 
 ## Physics acceptance
 
@@ -470,7 +470,7 @@ The parameters, side by side:
 | Precision           | `AMP=bf16`: LeRobot's native bf16 autocast and fused AdamW; the policy's default if not given | `AMP=bf16` is the job's default; `AMP=` (empty) for float32                                                                  |
 | Output              | `OUTPUT_DIR`: `outputs/lerobot/<JOB_NAME>` by default, which must not exist yet               | `HUB_REPO=<owner>/<model>`: each checkpoint goes to the branch `step-<n>`; the name is `<policy>_<dataset name>[_<variant>]` |
 | Other training args | after the policy name, overriding the presets                                                 | after `--`, last in the `launch` command, overriding the job's and the presets'                                              |
-| Resuming            | `RESUME_FROM=<train_config.json or Hub repo>`                                                 | `RESUME_REPO=<owner>/<repo>` saves the newest checkpoint whole; `--env RESUME=1` resumes ([cloud](cloud/README.md#resuming-a-training)) |
+| Resuming            | `RESUME_FROM=<train_config.json or Hub repo>`                                                 | not supported: a new run from `BASE_REPO`'s pushed weights, its optimizer and schedule starting over                         |
 
 ### Locally
 
@@ -505,8 +505,8 @@ uv run python cloud/vast/vast.py --state train launch \
 
 | File                                                      | Role                                                                                          |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `scripts/train/train_lerobot.sh`                                | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
-| `scripts/train/lerobot_train_mahjong.py`                        | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
+| `scripts/train/train_lerobot.sh`                          | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
+| `scripts/train/lerobot_train_mahjong.py`                  | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
 | `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
 | `cloud/vast/vast.py`, `cloud/jobs/train_*.yaml`           | the training tasks on vast.ai                                                                 |
@@ -611,26 +611,26 @@ uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 `SERVE_ARGS` are in the table above:
 
-| Part                                 | Meaning                                                                 | Can be                                                 |
-| ------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| `--community --machine <machine id>` | the vast.ai community host to rent                                      | leave both out for a secure host, the cheapest offer   |
-| `--task cloud/jobs/eval.yaml`        | the job to run                                                          | `dagger.yaml` and the other jobs under `cloud/jobs/`   |
-| `--follow`                           | stays until the run ends, copies the results home and destroys the host | see [Following a run](cloud/README.md#following-a-run) |
+| Part                                     | Meaning                                                                 | Can be                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------ |
+| `--community --machine <machine id>`     | the vast.ai community host to rent                                      | leave both out for a secure host, the cheapest offer   |
+| `--task cloud/jobs/eval.yaml`            | the job to run                                                          | `dagger.yaml` and the other jobs under `cloud/jobs/`   |
+| `--follow`                               | stays until the run ends, copies the results home and destroys the host | see [Following a run](cloud/README.md#following-a-run) |
 | `scripts/analysis/reach_eval_summary.py` | summarizes a Reach evaluation's `episodes.jsonl`                        | only `TASK=reach` needs it                             |
 
 <details>
 <summary>Files</summary>
 
-| File                                 | Role                                                                                                                                                     |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/mahjong_lab/scripts/serve.py`   | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                                                |
-| `src/mahjong_lab/viser_view.py`      | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                                             |
-| `src/mahjong_lab/lerobot_plugin/`    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                                        |
-| `src/mahjong_lab/remote/`            | the WebSocket server and client between the two environments, and their wire format                                                                      |
-| `src/mahjong_lab/lerobot_sim.py`     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them                             |
-| `scripts/analysis/reach_eval_summary.py` | summarizes a reach evaluation's `episodes.jsonl`                                                                                                         |
+| File                                     | Role                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/mahjong_lab/scripts/serve.py`       | serves a task to lerobot-eval and writes `episodes.jsonl`                                                                                                    |
+| `src/mahjong_lab/viser_view.py`          | what `--viz viser` adds to Viser: the task, preset views, the target tile marked, the policy's camera frames                                                 |
+| `src/mahjong_lab/lerobot_plugin/`        | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                                            |
+| `src/mahjong_lab/remote/`                | the WebSocket server and client between the two environments, and their wire format                                                                          |
+| `src/mahjong_lab/lerobot_sim.py`         | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them                                 |
+| `scripts/analysis/reach_eval_summary.py` | summarizes a reach evaluation's `episodes.jsonl`                                                                                                             |
 | `scripts/analysis/*_probe.py`            | offline probes of a trained policy: whether it reads its instruction, how closely it replays its data, and so on; see [analysis](scripts/analysis/README.md) |
-| `cloud/jobs/eval.yaml`               | models evaluated as a job, several models or `n_action_steps` one after another on one host                                                              |
+| `cloud/jobs/eval.yaml`                   | models evaluated as a job, several models or `n_action_steps` one after another on one host                                                                  |
 
 </details>
 

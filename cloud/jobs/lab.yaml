@@ -32,9 +32,12 @@ run: |
   set -euo pipefail
   # Kit reads these for a non-interactive start; the host runs it as root.
   export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
-  export PYTHONPATH=~/sky_workdir/src
-  cd ~/sky_workdir
+  export PYTHONPATH=~/workdir/src
+  cd ~/workdir
   # PhysX tensors warns about every prim that is not a rigid body, thousands of
   # lines at each start, which bury the output.
   ~/IsaacLab/.venv/bin/python $CMD 2>&1 |
     grep --line-buffered -v 'Failed to find rigid body at'
+results:
+  fetch: outputs/eval/$NAME
+  optional: true

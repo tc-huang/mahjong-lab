@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import argparse
 import importlib.util
 import os
 import sqlite3
@@ -56,16 +55,11 @@ class FakeApi:
         pass
 
     def upload_folder(
-        self, repo_id, folder_path, commit_message, revision=None,
-        path_in_repo=None, ignore_patterns=None,
+        self, repo_id, folder_path, commit_message, revision=None, path_in_repo=None,
     ):  # fmt: skip
         if self.failures:
             self.failures -= 1
             raise ConnectionError("the Hub went away")
-        if path_in_repo and path_in_repo.startswith("checkpoints/"):
-            self.calls.append((repo_id, path_in_repo))
-            self.ignored = ignore_patterns
-            return
         self.calls.append(("folder", revision))
 
     def upload_file(
@@ -74,17 +68,12 @@ class FakeApi:
         self.calls.append((path_in_repo, revision))
 
 
-def train(tmp_path, api, code=0, card=None, notice=None, push=True, resume=""):
+def train(tmp_path, api, code=0, card=None, notice=None):
     ckpts = tmp_path / "checkpoints"
     ckpts.mkdir()
-    args = argparse.Namespace(
-        checkpoints=ckpts, job="job", card=card, push_checkpoints=push, every=0.05,
-        command=[sys.executable, "-c", TRAINER, str(ckpts), str(code)],
-    )  # fmt: skip
-    hub = hub_checkpoints.Hub(
-        "user/model", private=True, notice=notice, api=api, resume_repo=resume
-    )
-    return hub_checkpoints.run(args, hub), ckpts
+    hub = hub_checkpoints.Hub("user/model", private=True, notice=notice, api=api)
+    command = [sys.executable, "-c", TRAINER, str(ckpts), str(code)]
+    return hub_checkpoints.run(command, ckpts, "job", hub, card=card, every=0.05), ckpts
 
 
 def test_pushes_each_checkpoint_once_as_it_trains_and_the_last_to_main(tmp_path):
@@ -125,16 +114,6 @@ def test_a_failed_training_keeps_its_code_and_what_it_saved(tmp_path):
     assert ("folder", "step-000200") in api.calls
 
 
-def test_without_checkpoints_only_the_card_is_pushed(tmp_path):
-    card = tmp_path / "README.md"
-    card.write_text("card")
-    api = FakeApi()
-    code, _ = train(tmp_path, api, card=card, push=False)
-
-    assert code == 0
-    assert api.calls == [("README.md", "main")]
-
-
 def test_a_step_not_yet_linked_by_last_is_still_being_saved(tmp_path):
     for step in ("000100", "000200"):
         (tmp_path / step).mkdir()
@@ -144,11 +123,8 @@ def test_a_step_not_yet_linked_by_last_is_still_being_saved(tmp_path):
 
 
 def test_without_a_repo_the_command_runs_and_nothing_is_pushed(tmp_path):
-    args = argparse.Namespace(
-        checkpoints=tmp_path, job="job", card=None, push_checkpoints=True, every=0.05,
-        command=[sys.executable, "-c", "raise SystemExit(5)"],
-    )  # fmt: skip
-    assert hub_checkpoints.run(args, None) == 5
+    command = [sys.executable, "-c", "raise SystemExit(5)"]
+    assert hub_checkpoints.run(command, tmp_path, "job", None, every=0.05) == 5
 
 
 def test_each_push_names_the_codes_commit(tmp_path, monkeypatch):
@@ -221,38 +197,15 @@ def test_each_checkpoint_carries_a_consistent_trackio_snapshot(tmp_path):
     ]
 
 
-def test_the_resume_repo_is_private_and_gets_the_newest_checkpoint_whole(tmp_path):
-    api = FakeApi()
-    code, ckpts = train(tmp_path, api, resume="user/resume")
-
-    assert code == 0
-    assert ("user/resume", True) in api.repos
-    whole = [call for call in api.calls if call[0] == "user/resume"]
-    assert whole[-1] == ("user/resume", "checkpoints/000200")
-    assert set(api.ignored) == {hub_checkpoints.PUSHED, hub_checkpoints.RESUMED}
-    assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
-
-
-def test_a_failed_whole_push_is_tried_again_and_never_pushes_an_older_one(tmp_path):
-    api = FakeApi()
-    for step in ("000100", "000200"):
-        (tmp_path / step / "pretrained_model").mkdir(parents=True)
-    os.symlink("000200", tmp_path / "last")
-    hub = hub_checkpoints.Hub(
-        "user/model", private=True, notice=None, api=api, resume_repo="user/resume"
+def test_the_command_runs_where_and_with_what_it_is_told(tmp_path):
+    script = "import os; open('seen', 'w').write(os.environ['SEEN'])"
+    code = hub_checkpoints.run(
+        [sys.executable, "-c", script],
+        tmp_path,
+        "job",
+        None,
+        every=0.05,
+        cwd=tmp_path,
+        env={"SEEN": "yes"},
     )
-
-    api.failures = 1
-    assert not hub_checkpoints.push_state(hub, tmp_path, "job")
-    assert hub_checkpoints.push_state(hub, tmp_path, "job")
-    assert hub_checkpoints.push_state(hub, tmp_path, "job")
-
-    assert api.calls == [("user/resume", "checkpoints/000200")]
-    assert (tmp_path / "000100" / hub_checkpoints.RESUMED).exists()
-
-
-def test_without_a_resume_repo_no_checkpoint_goes_whole(tmp_path):
-    api = FakeApi()
-    train(tmp_path, api)
-
-    assert not any(str(path).startswith("checkpoints/") for _, path in api.calls)
+    assert code == 0 and (tmp_path / "seen").read_text() == "yes"

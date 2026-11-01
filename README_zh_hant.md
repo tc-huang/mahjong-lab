@@ -199,15 +199,15 @@ uv run python cloud/vast/vast.py --state <name> launch \
 | 部分                  | 意思                                                                                   | 可以換成                                                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `--state <name>`      | 這次租用的紀錄，存在 `outputs/vast/<name>.json`；每個 job 各用一個名字，才不會互相覆蓋 | 任意名稱；慣例是驗收 `accept`、錄製 `rec`、訓練 `train`                                                          |
-| `launch`              | 租主機、上傳程式並開始跑                                                               | `finish --repo <owner>/<model>`（沒加 `--follow` 啟動的訓練用，見[模型訓練](#模型訓練)）、`status`、`logs`、`offers`                   |
+| `launch`              | 租主機、上傳程式並開始跑                                                               | `follow`、`status`、`logs`、`offers`                                                                             |
 | `--gpus <GPU> ...`    | 從這些 GPU 的 offer 裡挑最便宜的；必填，避免沒注意就租到很貴的卡                       | `vast.py` 的 `GPU_NAMES` 裡的名稱（有 RT core、24 GB 以上）；pi0.5 訓練要 `"RTX PRO 6000 S" "RTX PRO 6000 WS"`   |
-| `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud](cloud/README_zh_hant.md#時間與費用)                                       |
+| `--max-hours <hours>` | 時間一到看門狗就暫停機器，避免忘了關而持續計費；必填                                   | job 要跑的時間再留一些餘裕；見 [cloud](cloud/HOSTS_zh_hant.md#時間與費用)                                        |
 | `--commit <sha>`      | 主機跑的程式版本                                                                       | 任何已 commit 的版本；不給就是 `HEAD`                                                                            |
 | `--task`              | 要跑的 job                                                                             | `cloud/jobs/` 下的 `accept.yaml`、`record.yaml`、`train_act.yaml`、`train_pi05.yaml`、`eval.yaml`、`dagger.yaml` |
 | `--env KEY=VALUE`     | 傳給 job 的環境變數，可重複                                                            | 各 job 的變數見各節的表                                                                                          |
 | `--yes`               | 真的租主機                                                                             | 不加只預覽（dry run），把要上傳的腳本寫到 `outputs/vast/preview_*`                                               |
 
-其他旗標（`--max-dph`、`--disk` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud](cloud/README_zh_hant.md#時間與費用)。
+其他旗標（`--max-dph`、`--disk` 等）見 `vast.py launch --help`；各 job 花多少時間和錢見 [cloud](cloud/HOSTS_zh_hant.md#時間與費用)。
 
 ## 物理驗收
 
@@ -370,7 +370,7 @@ policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Mult
 | 精度         | `AMP=bf16`：用 LeRobot 原生的 bf16 autocast 和 fused AdamW；不給就用 policy 預設 | job 預設就是 `AMP=bf16`；要 float32 就給 `AMP=`（留空）                                                   |
 | 輸出         | `OUTPUT_DIR`：預設 `outputs/lerobot/<JOB_NAME>`，不能已經存在                    | `HUB_REPO=<owner>/<model>`：每個 checkpoint 推到 `step-<n>` 分支；名稱要是 `<policy>_<資料集名>[_<變體>]` |
 | 其他訓練參數 | 接在 policy 名稱後面，會蓋過預設                                                 | 接在 `launch` 指令最後的 `--` 後面，會蓋過 job 和 preset 的                                               |
-| 接續訓練     | `RESUME_FROM=<train_config.json 或 Hub repo>`                                    | `RESUME_REPO=<owner>/<repo>` 存最新 checkpoint 的完整內容；`--env RESUME=1` 接續（[cloud](cloud/README_zh_hant.md#接續訓練)） |
+| 接續訓練     | `RESUME_FROM=<train_config.json 或 Hub repo>`                                    | 不支援：從 `BASE_REPO` 推上去的權重開新的 run，optimizer 和排程會重來                                     |
 
 ### 本機
 
@@ -399,8 +399,8 @@ uv run python cloud/vast/vast.py --state train launch \
 
 | 檔案                                                      | 用途                                                                            |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `scripts/train/train_lerobot.sh`                                | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
-| `scripts/train/lerobot_train_mahjong.py`                        | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
+| `scripts/train/train_lerobot.sh`                          | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/train/lerobot_train_mahjong.py`                  | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
 | `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
 | `cloud/vast/vast.py`、`cloud/jobs/train_*.yaml`           | vast.ai 上的訓練 task                                                           |
@@ -481,26 +481,26 @@ uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
 
-| 部分                                 | 意思                                    | 可以換成                                       |
-| ------------------------------------ | --------------------------------------- | ---------------------------------------------- |
-| `--community --machine <machine id>` | 要租的 vast.ai community 主機           | 兩個都不給就租最便宜的 secure 主機             |
-| `--task cloud/jobs/eval.yaml`        | 要跑的 job                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job        |
-| `--follow`                           | 留到 run 結束，把結果複製回來並銷毀主機 | 見[跟到結束](cloud/README_zh_hant.md#跟到結束) |
+| 部分                                     | 意思                                    | 可以換成                                       |
+| ---------------------------------------- | --------------------------------------- | ---------------------------------------------- |
+| `--community --machine <machine id>`     | 要租的 vast.ai community 主機           | 兩個都不給就租最便宜的 secure 主機             |
+| `--task cloud/jobs/eval.yaml`            | 要跑的 job                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job        |
+| `--follow`                               | 留到 run 結束，把結果複製回來並銷毀主機 | 見[跟到結束](cloud/README_zh_hant.md#跟到結束) |
 | `scripts/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`      | 只有 `TASK=reach` 需要                         |
 
 <details>
 <summary>相關檔案</summary>
 
-| 檔案                                 | 用途                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `src/mahjong_lab/scripts/serve.py`   | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                     |
-| `src/mahjong_lab/viser_view.py`      | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                       |
-| `src/mahjong_lab/lerobot_plugin/`    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                          |
-| `src/mahjong_lab/remote/`            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                     |
-| `src/mahjong_lab/lerobot_sim.py`     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                     |
-| `scripts/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                     |
+| 檔案                                     | 用途                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/mahjong_lab/scripts/serve.py`       | 把任務提供給 lerobot-eval，並寫出 `episodes.jsonl`                                                         |
+| `src/mahjong_lab/viser_view.py`          | `--viz viser` 在 Viser 加上的東西：task、預設視角、目標牌標記、policy 的相機畫面                           |
+| `src/mahjong_lab/lerobot_plugin/`        | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                              |
+| `src/mahjong_lab/remote/`                | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                         |
+| `src/mahjong_lab/lerobot_sim.py`         | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                         |
+| `scripts/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                         |
 | `scripts/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、重現資料的程度等；見[分析](scripts/analysis/README_zh_hant.md) |
-| `cloud/jobs/eval.yaml`               | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                                 |
+| `cloud/jobs/eval.yaml`                   | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                                     |
 
 </details>
 
