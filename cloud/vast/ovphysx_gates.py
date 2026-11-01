@@ -1,5 +1,5 @@
 """The gates of moving the cloud's physics from isaacsim_physx to ovphysx, on
-one host, run by cloud/vast/community.sh as
+one host, run by cloud/vast/vast.py as
 cloud/jobs/lab.yaml's CMD, in Isaac Lab's environment. A
 stopgap until cloud/jobs/ holds them as jobs of their own.
 
@@ -23,7 +23,7 @@ Everything goes to outputs/eval/NAME: each gate's log, G1's junit.xml, G3's
 captures and comparisons, G4's evaluation in g4/, and gates.json, rewritten
 as each gate ends: its command, exit code (None if timed out) and minutes,
 and, first, the host: its GPU and the [vast] lines that time the setup.
-Progress lines start with "[eval] gates:", which community.sh brings home
+Progress lines start with "[eval] gates:", which vast.py --follow brings home
 as it goes. Exits 0 once every gate has had its turn; gates.json says how
 each went.
 

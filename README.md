@@ -271,7 +271,7 @@ The host is prepared after it is rented; there is no image built ahead:
 2. The code of `--commit` is uploaded, `HEAD` if none is given; a working tree with uncommitted changes is refused, so commit before launching.
 3. `cloud/jobs/setup_lab.sh` adds the system libraries Kit loads, checks that the NVIDIA driver is no older than `MIN_DRIVER` (580.95.05), installs uv and the arm's meshes, and puts Isaac Lab at the commit `ISAACLAB_REF`. `PHYSICS=ovphysx` runs no Kit, so Isaac Sim is not installed.
 
-`vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, its token included, and the job is started with `cloud/vast/community.sh` (see [Evaluation in simulation](#evaluation-in-simulation)).
+`vast.py` filters hosts by `MIN_DRIVER` before renting, and setup checks again on the host. The GPU needs RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO series; A100 and H100 do not have them). By default it rents hosts in a verified data center; `--community` relaxes that, at about half the price, but the host's owner can see what the machine holds, its token included, as [the cloud guide](cloud/README.md#community-hosts) explains.
 
 ### Launching
 
@@ -451,7 +451,7 @@ The record job's environment variables; `vast.py`'s parts are in
 | `src/data/push_to_hub.py`                                                       | puts a dataset on the Hugging Face Hub                                                                                                                      |
 | `src/mahjong_lab/scripts/dagger.py`, `src/mahjong_lab/scripted/intervention.py` | simulated DAgger on the tray task: the scripted policy takes over a learned one, and its takeovers are recorded                                             |
 | `cloud/jobs/accept.yaml`, `record.yaml`, `dagger.yaml`                          | the acceptance, the recording, checked and pushed, and DAgger, as jobs vast.ai runs                                                                         |
-| `cloud/vast/community.sh`                                                       | a job on a vast.ai community host                                                                                                                           |
+| `cloud/vast/vast.py --community --follow`                                       | a job on a vast.ai community host, followed to its end                                                                                                      |
 
 </details>
 
@@ -591,12 +591,13 @@ frames, so a reset's first frames are noisier.
 
 The eval job serves the task on the host and runs `lerobot-eval` against it,
 several models or `n_action_steps` one after another, and copies the results
-home to `outputs/eval/<name>`. It runs on a community host:
+home to `outputs/eval/<name>`. Here it runs on a community host:
 
 ```sh
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
-  PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
-  SERVE_ARGS="--settle-steps 10"
+uv run python cloud/vast/vast.py --state eval launch --community --machine <machine id> \
+  --gpus A40 --max-dph 1.2 --disk 150 --max-hours 3 --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y \
+  --env PHYSICS=ovphysx --env REPO=<owner>/<model> --env REV=step-030000 --env NAME=<run> \
+  --env SERVE_ARGS="--settle-steps 10" --follow --yes
 # A Reach evaluation, with `TASK=reach`, is summarized by
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
@@ -604,12 +605,12 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 `SERVE_ARGS` are in the table above:
 
-| Part                          | Meaning                                                                         | Can be                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | the vast.ai community host to rent                                              | or `OFFER=<offer id>`                                                           |
-| `cloud/vast/community.sh`     | runs the job on a community host, copies the results home and destroys the host | for `vast.py`'s own flow see [Running jobs on vast.ai](#running-jobs-on-vastai) |
-| `cloud/jobs/eval.yaml`        | the job to run                                                                  | `dagger.yaml` and the other jobs under `cloud/jobs/`                            |
-| `analysis.reach_eval_summary` | summarizes a Reach evaluation's `episodes.jsonl`                                | only `TASK=reach` needs it                                                      |
+| Part                                 | Meaning                                                                 | Can be                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------ |
+| `--community --machine <machine id>` | the vast.ai community host to rent                                      | leave both out for a secure host, the cheapest offer   |
+| `--task cloud/jobs/eval.yaml`        | the job to run                                                          | `dagger.yaml` and the other jobs under `cloud/jobs/`   |
+| `--follow`                           | stays until the run ends, copies the results home and destroys the host | see [Following a run](cloud/README.md#following-a-run) |
+| `analysis.reach_eval_summary`        | summarizes a Reach evaluation's `episodes.jsonl`                        | only `TASK=reach` needs it                             |
 
 <details>
 <summary>Files</summary>

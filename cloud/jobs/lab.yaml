@@ -4,8 +4,9 @@
 # unchanged on the CPU image (Newton) and here (PhysX or Newton, with Isaac
 # Sim's RTX renderer, or OvPhysX with OVRTX); this adds only Isaac Lab's
 # `isaacsim` and `ov` extras.
-#   MACHINE=<id> cloud/vast/community.sh cloud/jobs/lab.yaml \
-#     CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name>"
+#   uv run python cloud/vast/vast.py --state lab launch --gpus A40 --max-hours 3 \
+#     --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y --env NAME=<name> \
+#     --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name>" --follow
 # It was the dev cluster of archive/cloud/skypilot/isaaclab/lab.sh, whose
 # lab.sh run and gui the resources, the VNC display and the window size
 # below were written for; tests/test_jobs.py holds the jobs' MIN_DRIVER and

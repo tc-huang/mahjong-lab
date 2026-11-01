@@ -47,11 +47,17 @@ bounding it. State and logs go to outputs/vast/.
     uv run python cloud/vast/vast.py offers --gpus <GPU> ...
     uv run python cloud/vast/vast.py launch --gpus <GPU> ... --max-hours <H> \
         --commit <sha> --env KEY=VALUE ... [--yes]
+    uv run python cloud/vast/vast.py follow [--fetch DIR] [--early-stop MIN MOST] [--keep]
     uv run python cloud/vast/vast.py finish --repo <hub model repo>
     uv run python cloud/vast/vast.py status | logs [N] | destroy
     uv run python cloud/vast/vast.py exec '<command>' < input
     uv run python cloud/vast/vast.py attach-key <public key file>
     uv run python cloud/vast/vast.py --state A copy <dir> --to B <dest dir>
+
+launch --follow stays until the run ends, on either kind of host: it polls
+over ssh, so a dropped connection only pauses it, copies --fetch home and
+destroys the instance. A failed run's instance stays up for a look, and one
+whose results did not all come home is left for the watchdog.
 
 --state NAME keeps an instance's state in outputs/vast/NAME.json, so
 several can run at once; instance.json by default.
@@ -66,6 +72,7 @@ import io
 import json
 import math
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -165,6 +172,12 @@ UPSTREAM = REPO / "assets/robots/so_follower/upstream"
 """fetch_so_arm.py's destinations, not in git; each it filled holds
 .source.json."""
 LISTED_MARGIN_HOURS = 1.0
+FOLLOW_POLL_SECONDS = 60
+FETCH_TRIES = 6
+PUSHED_SELF_STOP_MINUTES = 3
+"""The grace of a followed run with nothing to fetch: its results are on the
+Hub already. On 2026-10-30 a recording host stopped 45 minutes after its
+end, about 40 of them billed idle."""
 
 
 def api(method: str, path: str, body: dict | None = None, query: dict | None = None):
@@ -352,7 +365,7 @@ def hourly(o: dict, disk: int = DISK_GB) -> float:
 def describe(o: dict, disk: int = DISK_GB) -> str:
     storage_h = disk * o.get("storage_cost", 0) / 730
     return (
-        f"{o['id']} {o['gpu_name']} ${o['dph_total']:.3f}/h + disk ${storage_h:.3f}/h, "
+        f"{o['id']} machine {o.get('machine_id')} {o['gpu_name']} ${o['dph_total']:.3f}/h + disk ${storage_h:.3f}/h, "
         f"driver {o.get('driver_version')}, rel {o.get('reliability2', 0):.3f}, "
         f"up ${o.get('inet_up_cost', 0):.4f}/GB down ${o.get('inet_down_cost', 0):.4f}/GB, "
         f"{o.get('cpu_cores_effective')} cpu, {o.get('cpu_ram', 0) / 1024:.0f} GB, "
@@ -566,7 +579,7 @@ done
 SELF_STOP_GRACE_MINUTES = 15
 """How long after DONE the instance stops itself by default: time for the
 launching machine to bring an evaluation's results home (about 320 MB) and
-destroy it. A job that pushes all it makes needs less (community.sh); 45
+destroy it. A job that pushes all it makes needs less (PUSHED_SELF_STOP_MINUTES); 45
 minutes billed a recording host idle for 40 on 2026-10-30."""
 
 
@@ -674,14 +687,19 @@ def instance(iid: int) -> dict:
     return {}
 
 
-def ssh(state: dict, command: str, data: bytes | None = None, check: bool = True):
-    args = [
+def ssh_args(state: dict, command: str) -> list[str]:
+    return [
         "ssh", "-i", str(SSH_KEY), "-o", "IdentitiesOnly=yes",
         "-p", str(state["ssh_port"]),
         "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
         "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=20",
+        "-o", "ServerAliveInterval=15",
         f"root@{state['ssh_host']}", command,
     ]  # fmt: skip
+
+
+def ssh(state: dict, command: str, data: bytes | None = None, check: bool = True):
+    args = ssh_args(state, command)
     return subprocess.run(args, input=data, check=check, capture_output=True)
 
 
@@ -879,7 +897,21 @@ def bring_up(
     print(f"{time.strftime('%H:%M:%S')} started; logs: vast.py logs")
 
 
+def default_fetch(job: str, name: str | None) -> str:
+    """What a followed job brings home; nothing for one that pushes it all."""
+    if job in ("eval", "dagger", "lab"):
+        return f"outputs/eval/{name}" if name else ""
+    if job == "accept":
+        return "outputs/accept"
+    if job == "test":
+        return f"outputs/test/{name or 'test'}"
+    return ""
+
+
 def launch(args) -> None:
+    if args.follow and args.hold:
+        sys.exit("--follow waits for a run that --hold does not start")
+    job = args.task.stem
     commit = commit_to_run(args.commit)
     args.task = at_commit(args.task, commit)
     args.run = at_commit(args.run, commit)
@@ -895,6 +927,15 @@ def launch(args) -> None:
         image=name,
     )
     archive = with_upstream(code_archive(commit))
+    fetch = args.fetch
+    if fetch is None:
+        fetch = default_fetch(job, overrides.get("NAME")) if args.follow else ""
+    self_stop_minutes = args.self_stop_minutes
+    if self_stop_minutes is None:
+        pushed = args.follow and not fetch and not args.keep
+        self_stop_minutes = (
+            PUSHED_SELF_STOP_MINUTES if pushed else SELF_STOP_GRACE_MINUTES
+        )
     if args.resume:
         state = load()
         if "hourly_usd" in state:
@@ -907,8 +948,10 @@ def launch(args) -> None:
             args.hold,
             resume=True,
             max_hours=args.max_hours,
-            self_stop_minutes=args.self_stop_minutes,
+            self_stop_minutes=self_stop_minutes,
         )
+        if args.follow:
+            follow(fetch, args.early_stop, args.keep)
         return
     found = offers(
         args.gpus,
@@ -963,7 +1006,8 @@ def launch(args) -> None:
     # --machine or --offer names the one to rent; otherwise, an offer taken
     # already gives way to the next machine's.
     others = [] if args.machine or args.offer else found
-    made, offer = rent([chosen, *others], {**body, "label": args.label}, credit, args)
+    label = args.label or job
+    made, offer = rent([chosen, *others], {**body, "label": label}, credit, args)
     if not made.get("success"):
         sys.exit(f"create failed: {made}")
     # What the host costs, for a recording's stretches (recording_meta).
@@ -972,8 +1016,9 @@ def launch(args) -> None:
     state = {
         "id": made["new_contract"],
         "created": time.time(),
-        "label": args.label,
+        "label": label,
         "hourly_usd": price,
+        "fetch": fetch,
     }
     save(state)
     print(f"instance {state['id']} created")
@@ -991,8 +1036,10 @@ def launch(args) -> None:
         args.hold,
         min_down_mbps=args.min_down_mbps,
         max_hours=args.max_hours,
-        self_stop_minutes=args.self_stop_minutes,
+        self_stop_minutes=self_stop_minutes,
     )
+    if args.follow:
+        follow(fetch, args.early_stop, args.keep)
 
 
 LISTING = "find . -type f -printf '%P %s\\n' | LC_ALL=C sort | md5sum"
@@ -1051,6 +1098,108 @@ def copy(src: dict, path: str, dst: dict, dest: str) -> None:
     print("listings match")
 
 
+def say(line: str) -> None:
+    print(time.strftime("%H:%M:%S"), line, flush=True)
+
+
+def episode_tally(log: str) -> tuple[int, int]:
+    """The episodes ended and those that succeeded, by serve.py's lines."""
+    rows = [json.loads(row) for row in re.findall(r"\[serve\] (\{.*\})", log)]
+    return len(rows), sum(row.get("outcome") == "success" for row in rows)
+
+
+def fetch_home(state: dict, path: str, keep: bool, tries: int = FETCH_TRIES) -> bool:
+    """Copy the host's path, under ~/sky_workdir, to the same path here,
+    retrying until the file counts match; with keep, only the logs, not
+    lerobot/ or videos/, for what is to run there next."""
+    parent, leaf = Path(path).parent, Path(path).name
+    skipped = ("lerobot", "videos") if keep else ()
+    excluded = "".join(f" -not -path '{leaf}/{d}/*'" for d in skipped)
+    listing = f"cd ~/sky_workdir/{parent} && find {leaf} -type f{excluded}"
+    (REPO / parent).mkdir(parents=True, exist_ok=True)
+    for attempt in range(1, tries + 1):
+        there = ssh(state, f"{listing} | wc -l", check=False).stdout.strip()
+        with subprocess.Popen(
+            ssh_args(state, f"{listing} | tar -cf - -T -"), stdout=subprocess.PIPE
+        ) as send:
+            untar = subprocess.run(
+                ["tar", "-xf", "-", "-C", str(REPO / parent)],
+                stdin=send.stdout,
+                check=False,
+            )
+        here = sum(
+            f.is_file()
+            and not f.is_symlink()
+            and f.relative_to(REPO / path).parts[0] not in skipped
+            for f in (REPO / path).rglob("*")
+        )
+        if there and untar.returncode == 0 and here == int(there):
+            return True
+        if attempt < tries:
+            say(f"copy failed (try {attempt}); again in {FOLLOW_POLL_SECONDS} s")
+            time.sleep(FOLLOW_POLL_SECONDS)
+    return False
+
+
+def follow(fetch: str, early_stop: list[int] | None, keep: bool) -> None:
+    """Stay with the run until it ends: report its progress, stop an
+    evaluation once at least early_stop[0] episodes ended with at most
+    early_stop[1] successes, bring fetch home and destroy the instance,
+    unless keep. The run writes ~/DONE on the host, so a dropped connection
+    here loses nothing. Exits 1 if the run or the copy failed, leaving the
+    instance up."""
+    state = load()
+    log = OUT / f"{STATE.stem}.log"
+    say(f"following {state['ssh_host']}:{state['ssh_port']}")
+    last, stopped_early = None, False
+    while True:
+        lines = ssh(state, r'grep -a "^\[[a-z_]*\]" ~/train.log', check=False)
+        if lines.returncode == 255:
+            status = instance(state["id"]).get("actual_status")
+            if status != "running":
+                sys.exit(f"instance {status or 'gone'} before the run ended")
+            say("no answer over ssh; the run goes on there")
+        else:
+            log.write_bytes(lines.stdout)
+            ended, wins = episode_tally(lines.stdout.decode(errors="replace"))
+            if (ended, wins) != last and ended:
+                say(f"{ended} ended, {wins} successes")
+            last = ended, wins
+            rc = ssh(state, "cat ~/DONE 2>/dev/null", check=False).stdout.decode()
+            rc = rc.strip()
+            if rc:
+                break
+            give_up = early_stop and ended >= early_stop[0] and wins <= early_stop[1]
+            if give_up and not stopped_early:
+                say(f"{wins} successes after {ended} episodes: stopping")
+                ssh(state, "pkill -f mahjong_lab.scripts.serve", check=False)
+                stopped_early = True
+        time.sleep(FOLLOW_POLL_SECONDS)
+    say(f"run ended with {rc}")
+    tail = ssh(state, "tail -c 300000 ~/train.log", check=False).stdout
+    (OUT / f"{STATE.stem}.train_tail.log").write_bytes(tail)
+    failed = rc != "0" and not stopped_early
+    # A failed run may have left little: one try, for what there is.
+    home = not fetch or fetch_home(state, fetch, keep, 1 if failed else FETCH_TRIES)
+    if failed:
+        sys.exit(
+            f"run failed, left up for a look: {OUT}/{STATE.stem}.train_tail.log;"
+            f" then vast.py --state {STATE.stem} destroy"
+        )
+    if not home:
+        sys.exit("results not all home; instance left for the watchdog")
+    info = REPO / fetch / "eval_info.json" if fetch else None
+    if info and info.is_file():
+        overall = json.loads(info.read_text())["overall"]
+        say(f"success {overall['pc_success']} % of {overall['n_episodes']}")
+    elif fetch:
+        say(f"{fetch} is home")
+    if keep:
+        say(f"instance kept: vast.py --state {STATE.stem} status | destroy")
+        return
+    destroy(state)
+
+
 def finish(repo: str) -> None:
     """Wait for main.sh to end; destroy the instance once repo's main holds
     the weights, and leave a failed run's instance up for a look. Stop
@@ -1094,7 +1243,27 @@ def main() -> None:
         "metavar": "GPU",
         "help": f"one or more of: {', '.join(GPU_NAMES)}",
     }
-    sub.add_parser("offers").add_argument("--gpus", **gpus)
+
+    def add_follow_options(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--fetch", help="a directory under the repository to bring home")
+        p.add_argument(
+            "--early-stop",
+            nargs=2,
+            type=int,
+            metavar=("MIN", "MOST"),
+            help="stop an evaluation once MIN episodes ended with at most MOST successes",
+        )
+        p.add_argument(
+            "--keep",
+            action="store_true",
+            help="keep the instance at the end, bringing home only the logs",
+        )
+
+    p = sub.add_parser("offers")
+    p.add_argument("--gpus", **gpus)
+    p.add_argument("--community", action="store_true")
+    p.add_argument("--max-dph", type=float, default=MAX_DPH)
+    p.add_argument("--disk", type=int, default=DISK_GB)
     p = sub.add_parser("launch")
     p.add_argument("--gpus", **gpus)
     p.add_argument("--community", action="store_true")
@@ -1116,7 +1285,7 @@ def main() -> None:
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--offer", type=int)
     p.add_argument("--machine", type=int, help="rent this machine's offer")
-    p.add_argument("--label", default="pi05-train")
+    p.add_argument("--label", help="the name in vast.ai's console; default: the task's")
     p.add_argument(
         "--max-hours",
         type=float,
@@ -1126,8 +1295,9 @@ def main() -> None:
     p.add_argument(
         "--self-stop-minutes",
         type=float,
-        default=SELF_STOP_GRACE_MINUTES,
-        help="the instance stops itself this long after the run ends",
+        help="the instance stops itself this long after the run ends; default:"
+        f" {SELF_STOP_GRACE_MINUTES}, or {PUSHED_SELF_STOP_MINUTES} if followed"
+        " with nothing to fetch",
     )
     p.add_argument(
         "--min-down-mbps",
@@ -1143,6 +1313,13 @@ def main() -> None:
     )
     p.add_argument("--yes", action="store_true")
     p.add_argument("--resume", action="store_true", help="the instance already rented")
+    p.add_argument(
+        "--follow",
+        action="store_true",
+        help="stay until the run ends, bring its results home, destroy the instance",
+    )
+    add_follow_options(p)
+    add_follow_options(sub.add_parser("follow", help="follow a run already going"))
     p = sub.add_parser("finish")
     p.add_argument("--repo", required=True)
     sub.add_parser("status")
@@ -1164,10 +1341,13 @@ def main() -> None:
     global STATE
     STATE = OUT / f"{args.state}.json"
     if args.cmd == "offers":
-        for o in offers(args.gpus):
-            print(describe(o))
+        for o in offers(args.gpus, args.community, args.max_dph, args.disk):
+            print(describe(o, args.disk))
     elif args.cmd == "launch":
         launch(args)
+    elif args.cmd == "follow":
+        fetch = load().get("fetch", "") if args.fetch is None else args.fetch
+        follow(fetch, args.early_stop, args.keep)
     elif args.cmd == "finish":
         finish(args.repo)
     elif args.cmd == "status":

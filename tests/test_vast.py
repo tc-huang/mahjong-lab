@@ -1,9 +1,10 @@
 import importlib.util
+import json
 import os
-import re
 import shlex
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -693,15 +694,96 @@ def test_renting_is_never_retried_on_a_lost_reply(vast, monkeypatch, tmp_path):
     assert len(sent) == 2
 
 
-def test_community_sh_gives_its_launch_the_required_flags():
-    script = (ROOT / "cloud/vast/community.sh").read_text()
-    launches = re.findall(r'vt launch "\$\{args\[@\]\}"(?:.*\\\n)*.*', script)
-    assert len(launches) == 1
-    for launch in launches:
-        assert '--gpus "$GPUS"' in launch and '--max-hours "$MAX_HOURS"' in launch
+@pytest.fixture
+def followed(vast, monkeypatch, tmp_path):
+    """A followed run whose host answers from replies; what it ran, in ran."""
+    monkeypatch.setattr(vast, "OUT", tmp_path)
+    monkeypatch.setattr(vast, "STATE", tmp_path / "rec.json")
+    monkeypatch.setattr(vast, "REPO", tmp_path)
+    monkeypatch.setattr(vast.time, "sleep", lambda s: None)
+    vast.STATE.write_text(json.dumps({"id": 9, "ssh_host": "h", "ssh_port": 22}))
+    run = SimpleNamespace(destroyed=[], commands=[], done="0", log=b"", code=0)
+
+    def ssh(state, command, data=None, check=True):
+        run.commands.append(command)
+        if command.startswith("grep"):
+            return SimpleNamespace(returncode=run.code, stdout=run.log)
+        if "DONE" in command:
+            return SimpleNamespace(returncode=0, stdout=run.done.encode())
+        return SimpleNamespace(returncode=0, stdout=b"")
+
+    monkeypatch.setattr(vast, "ssh", ssh)
+    monkeypatch.setattr(vast, "destroy", lambda state: run.destroyed.append(state))
+    return run
 
 
-def test_community_sh_uses_only_the_organizations_token():
-    script = (ROOT / "cloud/vast/community.sh").read_text()
-    assert "HF_SECRET" not in script and "--secret" not in script
-    assert "paligemma" not in script.lower().replace("paligemma's gated", "")
+def test_follow_destroys_after_a_run_with_nothing_to_fetch(vast, followed):
+    vast.follow("", None, False)
+    assert len(followed.destroyed) == 1
+
+
+def test_follow_leaves_a_failed_run_up(vast, followed):
+    followed.done = "1"
+    with pytest.raises(SystemExit, match="left up for a look"):
+        vast.follow("", None, False)
+    assert not followed.destroyed
+
+
+def test_follow_leaves_results_not_home_to_the_watchdog(vast, followed, monkeypatch):
+    monkeypatch.setattr(vast, "fetch_home", lambda *a, **k: False)
+    with pytest.raises(SystemExit, match="not all home"):
+        vast.follow("outputs/eval/x", None, False)
+    assert not followed.destroyed
+
+
+def test_follow_keeps_the_instance_with_keep(vast, followed):
+    vast.follow("", None, True)
+    assert not followed.destroyed
+
+
+def test_follow_early_stop_is_not_a_failure(vast, followed):
+    rows = [{"outcome": "failure"}] * 3
+    followed.log = "".join(f"[serve] {json.dumps(r)}\n" for r in rows).encode()
+    replies = iter(["", "143"])
+    ssh = vast.ssh
+
+    def host(state, command, data=None, check=True):
+        if "DONE" in command:
+            return SimpleNamespace(returncode=0, stdout=next(replies).encode())
+        return ssh(state, command, data, check)
+
+    vast.ssh = host
+    try:
+        vast.follow("", [3, 0], False)
+    finally:
+        vast.ssh = ssh
+    assert any("pkill" in c for c in followed.commands)
+    assert len(followed.destroyed) == 1
+
+
+def test_follow_waits_out_a_dropped_connection(vast, followed, monkeypatch):
+    followed.code = 255
+    statuses = iter(["running", "stopped"])
+    monkeypatch.setattr(vast, "instance", lambda i: {"actual_status": next(statuses)})
+    with pytest.raises(SystemExit, match="stopped before the run ended"):
+        vast.follow("", None, False)
+
+
+@pytest.mark.parametrize(
+    "job, name, fetch",
+    [
+        ("eval", "x", "outputs/eval/x"),
+        ("eval", None, ""),
+        ("lab", "x", "outputs/eval/x"),
+        ("accept", None, "outputs/accept"),
+        ("test", None, "outputs/test/test"),
+        ("record", "x", ""),
+    ],
+)
+def test_default_fetch(vast, job, name, fetch):
+    assert vast.default_fetch(job, name) == fetch
+
+
+def test_episode_tally(vast):
+    log = '[serve] {"outcome": "success"}\nother\n[serve] {"outcome": "failure"}\n'
+    assert vast.episode_tally(log) == (2, 1)

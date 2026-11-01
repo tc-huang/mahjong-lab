@@ -7,8 +7,7 @@
 | 路徑                          | 內容                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `cloud/jobs/`                 | job 的 yaml，以及它們在主機上執行的腳本                                 |
-| `cloud/vast/vast.py`          | 啟動器：租機器、上傳、啟動、監看、停機                                  |
-| `cloud/vast/community.sh`     | 一個指令在 community 主機上跑 job，從租機器到結果傳回本機               |
+| `cloud/vast/vast.py`          | 啟動器：租機器、上傳、啟動、跟到結束、停機                              |
 | `cloud/vast/ovphysx_gates.py` | 遷移到 ovphysx 的各道檢查，在變成 job 之前透過 `lab.yaml` 的 `CMD` 執行 |
 | `outputs/vast/`               | 機器狀態、看門狗的 log、每次訓練 log 的結尾                             |
 
@@ -34,16 +33,17 @@ uv run python cloud/vast/vast.py --state rec launch --gpus "RTX 4090" --max-hour
 uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 ```
 
-| 指令                                  | 作用                                              |
-| ------------------------------------- | ------------------------------------------------- |
-| `offers --gpus <GPU> ...`             | 列出符合預設條件的 offer；不接受其他條件          |
-| `launch`                              | 租機器、上傳程式碼、開始跑 task                   |
-| `status`、`logs [N]`                  | 機器的狀態與時數；log 的最後 `N` 行               |
-| `finish --repo <Hub 上的 model repo>` | 等訓練跑完、確認 Hub 的 `main` 有權重，然後刪機器 |
-| `stop`、`destroy`                     | 暫停機器並保留硬碟；刪除機器                      |
-| `exec '<指令>' < 輸入`                | 在機器上執行指令                                  |
-| `copy <目錄> --to <state> <目的目錄>` | 把目錄複製到另一台機器                            |
-| `attach-key <公鑰檔>`                 | 再掛一把 SSH 金鑰                                 |
+| 指令                                  | 作用                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| `offers --gpus <GPU> ...`             | 列出 offer 和 machine id；也接受 `--community`、`--max-dph`、`--disk` |
+| `launch`                              | 租機器、上傳程式碼、開始跑 task                                       |
+| `status`、`logs [N]`                  | 機器的狀態與時數；log 的最後 `N` 行                                   |
+| `follow`                              | 接上已經在跑的 run；見[跟到結束](#跟到結束)                           |
+| `finish --repo <Hub 上的 model repo>` | 等訓練跑完、確認 Hub 的 `main` 有權重，然後刪機器                     |
+| `stop`、`destroy`                     | 暫停機器並保留硬碟；刪除機器                                          |
+| `exec '<指令>' < 輸入`                | 在機器上執行指令                                                      |
+| `copy <目錄> --to <state> <目的目錄>` | 把目錄複製到另一台機器                                                |
+| `attach-key <公鑰檔>`                 | 再掛一把 SSH 金鑰                                                     |
 
 `--state NAME` 寫在指令前面，把機器的狀態存在 `outputs/vast/NAME.json`，所以可以同時開好幾台：每台機器用一個名字，之後對它下的指令都帶同一個名字。
 
@@ -61,7 +61,8 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--offer`、`--machine`                                 | 最便宜的             | 租這個 offer，或這台機器的 offer                                                      |
 | `--no-secret`                                          |                      | 不把 task 的某個 secret 放上主機                                                      |
 | `--run`、`--hold`、`--resume`                          |                      | 用自己的腳本取代 task 的 run；只上傳不啟動；在已租的機器上啟動                        |
-| `--label`                                              | `pi05-train`         | 機器在 vast.ai 後台顯示的名稱                                                         |
+| `--follow`                                             | 關                   | 留到 run 結束，把結果傳回本機並刪機器                                                 |
+| `--label`                                              | task 的名稱          | 機器在 vast.ai 後台顯示的名稱                                                         |
 | `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                               |
 
 `--resume` 一樣要帶必填的旗標，所以把同樣的參數再給一次。修好並 commit 之後，用 `launch <同樣的參數> --commit <新的 sha> --resume` 在同一台機器重跑，setup 只要幾秒。
@@ -101,7 +102,20 @@ vast.ai 的清單裡還留著已經被租走的 offer，所以被拒絕時會改
 | `finish`   | 訓練成功、Hub 的 `main` 有權重之後才刪機器；失敗時留著機器讓你看，看門狗仍會在時間到時暫停它                                                                                                                                                                                                                      |
 | API 重試   | 遇到 429、502、503、504 和連線中斷會等待重試，避免看門狗因此結束、機器繼續計費。租機器只重試 429：回應掉了的時候可能其實已經租到了                                                                                                                                                                                |
 
-自行停機預設 15 分鐘，留時間把評估結果傳回本機。`community.sh` 對結果全推到 Hub 的 job 給 3 分鐘：2026-10-30 一台錄完的主機等了 45 分鐘才停，其中約 40 分鐘是白付的。
+自行停機預設 15 分鐘，留時間把評估結果傳回本機。`--follow` 跑沒有東西要傳回的 job 時給 3 分鐘，因為結果都推到 Hub 了：2026-10-30 一台錄完的主機等了 45 分鐘才停，其中約 40 分鐘是白付的。
+
+## 跟到結束
+
+`launch` 在 task 啟動後就結束。加 `--follow` 會留到 run 結束，兩種主機都適用；`vast.py --state <名稱> follow` 則是接上已經在跑的 run。
+
+| 階段 | 內容                                                                                                                                                                                                       |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 進度 | 每分鐘用 ssh 查一次，把 job 的 log 行寫到 `outputs/vast/<state>.log`。task 在主機上背景執行，結束時寫 `~/DONE`，所以連線斷了只是暫時看不到。2026-10-16 RunPod 上的評估就是因為連線斷掉被誤判為結束而被關機 |
+| 結果 | 把 `--fetch` 傳回本機，失敗會重試，並比對檔案數。預設值：eval、dagger job 與 `lab.yaml` 是 `outputs/eval/NAME`，accept 是 `outputs/accept`，test 是 `outputs/test/NAME`，會自己推上 Hub 的 job 則不傳      |
+| 結束 | 刪機器並以 0 結束                                                                                                                                                                                          |
+| 失敗 | 以 1 結束並留著機器：run 失敗是留著查看，結果沒傳完是留著重試。自行停機和看門狗會暫停它，但硬碟會持續計費，直到你 `destroy`                                                                                |
+
+`--early-stop MIN MOST` 表示評估至少 `MIN` 回合結束時成功不超過 `MOST` 次就停，例如 `--early-stop 28 2`。`--keep` 在結束時留著機器，並只傳回 log，不傳 `lerobot/` 和 `videos/`，方便接著跑下一件事。eval job 的 `SERVE_ARGS` 會傳給 `serve.py`，例如 `--action-ema 0.5`。
 
 ## Job
 
@@ -181,45 +195,29 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 
 `--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但**主機方看得到機器上的所有東西，包括 secret**。要自己決定放什麼上去：
 
-- `vast.py --community` 會帶上 yaml 的 secret，除非用 `--no-secret NAME` 排除。
-- `community.sh` 只留下 `HF_TOKEN`，其他都排除；`HF_TOKEN` 一律是 `HF_TOKEN_JOBS`，這是 job 唯一使用的 Hub token。所以主機上有 organization 的 token，可以寫它所有的 repo。
+yaml 的 secret 和其他主機一樣會放上去，而所有要寫 Hub 的 job 都宣告了 `HF_TOKEN`：主機上因此有 organization 的 token，可以寫它所有的 repo。`--no-secret HF_TOKEN` 可以排除，適合不需要存取 Hub 的 job；pi0.5 要讀 gated 的 tokenizer，不能這樣跑。
 
 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，基本 image、Isaac Lab 的套件加 Isaac Sim 的 wheel 約 50 GB（這是 job 還跑在私有 image 上時量的）。
 
-### 用 community.sh 跑 job
-
-yaml 後面的參數是它的 envs：
+用 `offers --community` 找主機，它會列出每個 offer 的 machine id，再用 `--machine` 租：有些主機的 offer 編號每分鐘會變。其他用法都和 secure 主機相同，包括 [`--follow`](#跟到結束)。
 
 ```bash
-MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
-  REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
-  NAME=pi05_split_cont_30k_vast
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
-  REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
-  CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
+# 評估模型；結果傳回 outputs/eval/<name>。
+uv run python cloud/vast/vast.py --state eval launch --community --machine <machine id> \
+  --gpus A40 --max-dph 1.2 --disk 150 --max-hours 3 --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y \
+  --env REPO=<repo> --env REV=step-030000 --env NAME=<name> --follow --yes
+
+# 多組步數，不留 trace。
+... --env REPO=<repo> --env REV=step-030000 --env N_ACTION_STEPS=5,10 --env TRACE=none --env NAME=<name> --follow --yes
+
+# 透過 lab.yaml 跑自己的腳本。
+... --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y \
+  --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10" --env NAME=<name> --follow --yes
 ```
-
-| 設定                     | 預設                           | 意思                                                                                 |
-| ------------------------ | ------------------------------ | ------------------------------------------------------------------------------------ |
-| `MACHINE` 或 `OFFER`     | 必填                           | 機器（租之前才查它當下的 offer），或 offer 編號                                      |
-| `GPUS`                   | `A40`                          | `GPU_NAMES` 裡的一個名稱                                                             |
-| `MAX_DPH`、`DISK`、`RAM` | $1.2、150 GB、`ram_floor` 的值 | 同 `vast.py`                                                                         |
-| `MAX_HOURS`              | 3                              | 時間一到看門狗就刪機器，不論狀況如何                                                 |
-| `STATE`                  | yaml 的名稱                    | `outputs/vast/STATE.json`                                                            |
-| `FETCH`                  | 依 job，見下                   | 要傳回本機的目錄（repository 底下）                                                  |
-| `EARLY_STOP="MIN MOST"`  | 關                             | 評估至少 `MIN` 回合結束時成功不超過 `MOST` 次就停，例如 `"28 2"`                     |
-| `KEEP=1`                 | 關                             | 結束時留著機器，看門狗改成暫停而不是刪除，並只傳回 log，不傳 `lerobot/` 和 `videos/` |
-| `ATTACH=1`               | 關                             | 只接上已經在跑的機器，不租新的                                                       |
-
-- **程式碼**：送上去的是 HEAD，所以有未 commit 的修改（包括 untracked 檔案）時會拒絕啟動。
-- **斷線**：task 在主機上背景執行，結束時寫 `~/DONE`。本機每分鐘用 ssh 看一次進度，連線斷了只是暫時看不到，task 照跑。2026-10-16 RunPod 上的評估就是因為本機連線斷掉、腳本誤判為結束而被關機。
-- **收尾**：把 `FETCH` 傳回本機，失敗會重試，比對檔案數相同才刪機器。預設值：eval、dagger job 與 `lab.yaml` 是 `outputs/eval/NAME`，accept 是 `outputs/accept`，test 是 `outputs/test/NAME`，會自己推上 Hub 的 job 則不拉。結果都傳回本機就以 0 結束（`EARLY_STOP` 也算），執行或複製失敗則以 1 結束。
-- **評估選項**：eval job 的 `SERVE_ARGS` 會傳給 `serve.py`，例如 `--action-ema 0.5`。
 
 ### 在 community 主機上訓練
 
-直接用 `vast.py`，gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取：
+gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取；用 `finish` 收尾，因為 `--follow` 不會檢查 Hub 上的權重：
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
@@ -238,7 +236,7 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<�
 ## 挑主機
 
 - **GPU**：Isaac Sim 渲染要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行），driver 580.95 以上。
-- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 找當下的 offer（`--machine`、`community.sh` 的 `MACHINE=`），找到馬上租。
+- **offer 編號會變**：有些主機的 offer 每分鐘換一個編號，`launch --offer` 會回「is gone」。用 machine id 租（`--machine`），會在租之前才查它當下的 offer。
 - **開不成的主機**：GPU 掛不進容器（`failed to inject CDI devices`，機器停在 created），或 ssh 一直拒絕金鑰。看 `status_msg`，確定開不成就刪掉、換一台，不要等 `BOOT_MINUTES`（30）。2026-10-23 有三台 ssh 被拒 12 到 20 分鐘、一台 20 分鐘沒有狀態，開得起來的都在 1 分鐘內連上；現在 `launch` 會自己刪掉這些機器（見[安全機制](#安全機制)）。
 - **網路**：要上傳程式碼、下載模型與 Isaac Sim。太慢的主機會被 `--min-down-mbps` 刪掉：曾有一台下載 setup 的套件只有 1 MB/s，offer 標示的頻寬並不可靠。本機上傳若只有約 1 MB/s，程式碼上傳就要幾分鐘。
 

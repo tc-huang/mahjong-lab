@@ -186,7 +186,7 @@ uv run scripts/real/calibrate_camera.py outputs/camera_calib/front_cam \
 2. 上傳 `--commit` 那一版的程式，沒給就是 `HEAD`；工作樹有未 commit 的修改時會拒絕啟動，所以啟動前要先 commit。
 3. `cloud/jobs/setup_lab.sh` 補上 Kit 需要的系統函式庫，確認 NVIDIA driver 不舊於 `MIN_DRIVER`（580.95.05），裝 uv 和手臂的 mesh，再把 Isaac Lab 裝在 `ISAACLAB_REF` 那個 commit。`PHYSICS=ovphysx` 不跑 Kit，所以不裝 Isaac Sim。
 
-`vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，包括 token，要用 `cloud/vast/community.sh` 啟動（見[在模擬中評估](#在模擬中評估)）。
+`vast.py` 在租之前就依 `MIN_DRIVER` 過濾主機；setup 在主機上再確認一次。主機要有 RT core 的 GPU（A40、L40、RTX 4090、RTX 5090、RTX PRO 系列；A100、H100 不行）。預設租資料中心、verified 的主機；`--community` 放寬這些條件，價格約一半，但主機方看得到機器上的東西，包括 token，見[雲端說明](cloud/README_zh_hant.md#community-主機)。
 
 ### 啟動
 
@@ -353,7 +353,7 @@ record job 的環境變數；`vast.py` 的部分見[在 vast.ai 上跑 job](#在
 | `src/data/push_to_hub.py`                                                       | 把資料集上傳到 Hugging Face Hub                                                                                               |
 | `src/mahjong_lab/scripts/dagger.py`、`src/mahjong_lab/scripted/intervention.py` | 托盤任務的模擬 DAgger：由 scripted policy 接手訓練出來的 policy，並錄下接手的過程                                             |
 | `cloud/jobs/accept.yaml`、`record.yaml`、`dagger.yaml`                          | 驗收、錄製（含檢查與上傳）與 DAgger，任何平台都能跑的 job                                                                     |
-| `cloud/vast/community.sh`                                                       | 在 vast.ai 的 community 主機上跑 job                                                                                          |
+| `cloud/vast/vast.py --community --follow`                                       | 在 vast.ai 的 community 主機上跑 job，並跟到結束                                                                              |
 
 </details>
 
@@ -468,21 +468,22 @@ PYTHONPATH=src <mirabilis>/.venv/bin/python -m mahjong_lab.scripts.serve --task 
 eval job 在主機上提供任務並對它執行 `lerobot-eval`，可依序評估多個模型或多組 `n_action_steps`，並把結果複製回 `outputs/eval/<name>`。在 community 主機上跑：
 
 ```sh
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
-  PHYSICS=ovphysx REPO=<owner>/<model> REV=step-030000 NAME=<run> \
-  SERVE_ARGS="--settle-steps 10"
+uv run python cloud/vast/vast.py --state eval launch --community --machine <machine id> \
+  --gpus A40 --max-dph 1.2 --disk 150 --max-hours 3 --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y \
+  --env PHYSICS=ovphysx --env REPO=<owner>/<model> --env REV=step-030000 --env NAME=<run> \
+  --env SERVE_ARGS="--settle-steps 10" --follow --yes
 # Reach 的評估（`TASK=reach`）用下面這條整理
 uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 ```
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
 
-| 部分                          | 意思                                                    | 可以換成                                                          |
-| ----------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
-| `MACHINE=<machine id>`        | 要租的 vast.ai community 主機                           | 或 `OFFER=<offer id>`                                             |
-| `cloud/vast/community.sh`     | 在 community 主機上跑 job，跑完把結果複製回來並銷毀主機 | 要用 `vast.py` 的流程見[在 vast.ai 上跑 job](#在-vastai-上跑-job) |
-| `cloud/jobs/eval.yaml`        | 要跑的 job                                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job                           |
-| `analysis.reach_eval_summary` | 整理 reach 評估的 `episodes.jsonl`                      | 只有 `TASK=reach` 需要                                            |
+| 部分                                 | 意思                                    | 可以換成                                       |
+| ------------------------------------ | --------------------------------------- | ---------------------------------------------- |
+| `--community --machine <machine id>` | 要租的 vast.ai community 主機           | 兩個都不給就租最便宜的 secure 主機             |
+| `--task cloud/jobs/eval.yaml`        | 要跑的 job                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job        |
+| `--follow`                           | 留到 run 結束，把結果複製回來並銷毀主機 | 見[跟到結束](cloud/README_zh_hant.md#跟到結束) |
+| `analysis.reach_eval_summary`        | 整理 reach 評估的 `episodes.jsonl`      | 只有 `TASK=reach` 需要                         |
 
 <details>
 <summary>相關檔案</summary>

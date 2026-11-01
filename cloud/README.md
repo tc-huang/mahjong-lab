@@ -7,8 +7,7 @@ Everything that runs on a rented GPU: acceptance, recording, training, evaluatio
 | Path                          | Holds                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------- |
 | `cloud/jobs/`                 | the job yamls, and the scripts they run on the host                               |
-| `cloud/vast/vast.py`          | the launcher: rents, uploads, starts, watches and stops an instance               |
-| `cloud/vast/community.sh`     | one command for a job on a community host, from renting to results at home        |
+| `cloud/vast/vast.py`          | the launcher: rents, uploads, starts, follows and stops an instance               |
 | `cloud/vast/ovphysx_gates.py` | the ovphysx migration's gates, run through `lab.yaml`'s `CMD` until they are jobs |
 | `outputs/vast/`               | instance state, the watchdog's log and the end of each training log               |
 
@@ -34,16 +33,17 @@ uv run python cloud/vast/vast.py --state rec launch --gpus "RTX 4090" --max-hour
 uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 ```
 
-| Command                          | What it does                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `offers --gpus <GPU> ...`        | lists offers under the default filters; takes no other filter                      |
-| `launch`                         | rents, uploads the code and starts the task                                        |
-| `status`, `logs [N]`             | the instance's status and hours; the last `N` lines of its log                     |
-| `finish --repo <Hub model repo>` | waits for a training run, checks the Hub's `main` holds the weights, then destroys |
-| `stop`, `destroy`                | stops the instance, keeping its disk; destroys it                                  |
-| `exec '<command>' < input`       | runs a command on the instance                                                     |
-| `copy <dir> --to <state> <dest>` | copies a directory to another instance                                             |
-| `attach-key <public key file>`   | attaches another SSH key                                                           |
+| Command                          | What it does                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| `offers --gpus <GPU> ...`        | lists offers with their machine ids; also takes `--community`, `--max-dph` and `--disk` |
+| `launch`                         | rents, uploads the code and starts the task                                             |
+| `status`, `logs [N]`             | the instance's status and hours; the last `N` lines of its log                          |
+| `follow`                         | stays with a run already going; see [Following a run](#following-a-run)                 |
+| `finish --repo <Hub model repo>` | waits for a training run, checks the Hub's `main` holds the weights, then destroys      |
+| `stop`, `destroy`                | stops the instance, keeping its disk; destroys it                                       |
+| `exec '<command>' < input`       | runs a command on the instance                                                          |
+| `copy <dir> --to <state> <dest>` | copies a directory to another instance                                                  |
+| `attach-key <public key file>`   | attaches another SSH key                                                                |
 
 `--state NAME`, before the command, keeps the instance's state in `outputs/vast/NAME.json`, so several can run at once: use one name per instance, and the same name for every later command on it.
 
@@ -61,7 +61,8 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--offer`, `--machine`                                 | the cheapest            | rents this offer or this machine's offer                                                                           |
 | `--no-secret`                                          |                         | leaves a task's secret off the host                                                                                |
 | `--run`, `--hold`, `--resume`                          |                         | runs a script of your own instead of the task's; uploads and starts nothing; starts on the instance already rented |
-| `--label`                                              | `pi05-train`            | the instance's name in vast.ai's console                                                                           |
+| `--follow`                                             | off                     | stays until the run ends, brings its results home and destroys the instance                                        |
+| `--label`                                              | the task's name         | the instance's name in vast.ai's console                                                                           |
 | `--watchdog`, `--self-stop-minutes`, `--min-down-mbps` | stop, 15, 20            | see [Safeguards](#safeguards)                                                                                      |
 
 `--resume` still takes the required flags: pass the same arguments again. After a fix is committed, `launch <the same arguments> --commit <new sha> --resume` reruns on the same instance, whose setup then takes seconds.
@@ -101,7 +102,20 @@ Each one bounds what a forgotten or broken instance can bill.
 | `finish`        | destroys the instance only once the run has succeeded and the Hub's `main` holds the weights; a failed run's instance stays up for a look, the watchdog still bounding it                                                                                                                                                                                                                         |
 | API retries     | waits out a 429, a 502, 503 or 504 and a dropped connection, so that a watchdog does not exit on one and leave its instance billing. Renting retries a 429 only: the offer may have been rented before the reply was lost                                                                                                                                                                         |
 
-The self-stop's default of 15 minutes leaves time to bring an evaluation's results home. `community.sh` gives 3 to a job that pushes all it makes: on 2026-10-30 a recording host stopped 45 minutes after its end, about 40 of them billed idle.
+The self-stop's default of 15 minutes leaves time to bring an evaluation's results home. A followed job with nothing to fetch gets 3, as it has pushed all it makes: on 2026-10-30 a recording host stopped 45 minutes after its end, about 40 of them billed idle.
+
+## Following a run
+
+`launch` ends once the task has started. With `--follow` it stays until the run ends, on either kind of host, and `vast.py --state <name> follow` does the same for a run already going.
+
+| Step     | What happens                                                                                                                                                                                                                                                                                                   |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Progress | polls over ssh every minute and writes the job's log lines to `outputs/vast/<state>.log`. The task runs on the host in the background and writes `~/DONE` at its end, so a dropped connection only pauses the polling. On 2026-10-16 a RunPod evaluation was taken down when such a drop was taken for its end |
+| Results  | copies `--fetch` home with retries, comparing the file counts. It defaults to `outputs/eval/NAME` for the eval and dagger jobs and `lab.yaml`, `outputs/accept` for accept, `outputs/test/NAME` for test, and nothing for the jobs that push to the Hub                                                        |
+| Ending   | destroys the instance and exits 0                                                                                                                                                                                                                                                                              |
+| Failure  | exits 1 and leaves the instance up: a failed run's for a look, one whose results did not all come home for you to retry. The self-stop and watchdog stop it, and its disk bills until you `destroy` it                                                                                                         |
+
+`--early-stop MIN MOST` stops an evaluation once at least `MIN` episodes ended with at most `MOST` successes, e.g. `--early-stop 28 2`. `--keep` keeps the instance at the end and brings home only the logs, not `lerobot/` or `videos/`, for what is to run there next. The eval job's `SERVE_ARGS` go to `serve.py`, e.g. `--action-ema 0.5`.
 
 ## Jobs
 
@@ -181,45 +195,29 @@ Every job writes the Hub with `HF_TOKEN_JOBS`, kept in `.env`: a fine-grained to
 
 `--community` drops the data center and verification filters. Hosts run by individuals cost about half as much, but **whoever runs one can read everything the instance holds, secrets included**. Decide what goes there:
 
-- `vast.py --community` sends the yaml's secrets unless `--no-secret NAME` leaves them out.
-- `community.sh` leaves them all out except `HF_TOKEN`, which is always `HF_TOKEN_JOBS`, the only Hub token the jobs use. So the host holds the organization's token, which can write all its repos.
+The yaml's secrets go there as on any host, and every job that writes the Hub declares `HF_TOKEN`: the host then holds the organization's token, which can write all its repos. `--no-secret HF_TOKEN` leaves it out, for a job that needs no Hub access; pi0.5 cannot run that way, as it reads a gated tokenizer.
 
 Rank offers by what the whole run costs: some hosts charge $0.016 per GB downloaded, and the base image, Isaac Lab's packages and Isaac Sim's wheels came to about 50 GB when the jobs still ran on a private image.
 
-### Running a job with community.sh
-
-The arguments after the yaml are its envs:
+Find a host with `offers --community`, which prints each offer's machine id, then rent it with `--machine`: some hosts renumber their offers every minute. Everything else works as on a secure host, including [`--follow`](#following-a-run).
 
 ```bash
-MACHINE=<machine id> GPUS=A40 cloud/vast/community.sh cloud/jobs/eval.yaml \
-  REPO=tc-huang/pi05_mahjong_v1_tray07_twos_split_cont REV=step-030000 \
-  NAME=pi05_split_cont_30k_vast
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/eval.yaml \
-  REPO=<repo> REV=step-030000 N_ACTION_STEPS=5,10 TRACE=none NAME=<name>
-MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
-  CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10"
+# Evaluate a model; the results come home to outputs/eval/<name>.
+uv run python cloud/vast/vast.py --state eval launch --community --machine <machine id> \
+  --gpus A40 --max-dph 1.2 --disk 150 --max-hours 3 --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y \
+  --env REPO=<repo> --env REV=step-030000 --env NAME=<name> --follow --yes
+
+# Several step counts, keeping no traces.
+... --env REPO=<repo> --env REV=step-030000 --env N_ACTION_STEPS=5,10 --env TRACE=none --env NAME=<name> --follow --yes
+
+# A script of your own, through lab.yaml.
+... --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y \
+  --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10" --env NAME=<name> --follow --yes
 ```
-
-| Setting                  | Default                     | Meaning                                                                                                                                    |
-| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MACHINE` or `OFFER`     | required                    | the machine, whose offer is read just before renting, or an offer id                                                                       |
-| `GPUS`                   | `A40`                       | one name of `GPU_NAMES`                                                                                                                    |
-| `MAX_DPH`, `DISK`, `RAM` | $1.2, 150 GB, `ram_floor`'s | as in `vast.py`                                                                                                                            |
-| `MAX_HOURS`              | 3                           | the watchdog then destroys the instance, whatever happens                                                                                  |
-| `STATE`                  | the yaml's name             | `outputs/vast/STATE.json`                                                                                                                  |
-| `FETCH`                  | by job, see below           | a directory under the repository to bring home                                                                                             |
-| `EARLY_STOP="MIN MOST"`  | off                         | stops an evaluation once at least `MIN` episodes ended with at most `MOST` successes, e.g. `"28 2"`                                        |
-| `KEEP=1`                 | off                         | keeps the instance at the end, its watchdog stopping rather than destroying it, and brings home only the logs, not `lerobot/` or `videos/` |
-| `ATTACH=1`               | off                         | watches a run already going, renting nothing                                                                                               |
-
-- **Code**: HEAD's, so uncommitted changes, untracked files among them, are refused.
-- **Dropped connections**: the task runs on the host in the background and writes `~/DONE` at its end; this polls over ssh every minute, so a dropped connection only pauses the polling. On 2026-10-16 a RunPod evaluation was taken down when such a drop was taken for its end.
-- **Ending**: `FETCH` is copied home with retries, and the instance destroyed only once the file counts match. It defaults to `outputs/eval/NAME` for the eval and dagger jobs and `lab.yaml`, `outputs/accept` for accept, `outputs/test/NAME` for test, and nothing for the jobs that push to the Hub. It exits 0 once the results are home, an `EARLY_STOP`'s included, and 1 if the run or the copy failed.
-- **Evaluation options**: the eval job's `SERVE_ARGS` go to `serve.py`, e.g. `--action-ema 0.5`.
 
 ### Training on a community host
 
-Train with `vast.py` directly; `HF_TOKEN` on the host reads the gated tokenizer:
+`HF_TOKEN` on the host reads the gated tokenizer; `finish` ends the run, as `--follow` does not check the Hub for weights:
 
 ```bash
 uv run python cloud/vast/vast.py --state split launch --commit <sha> --community \
@@ -238,7 +236,7 @@ uv run python cloud/vast/vast.py --state split finish --repo tc-huang-mahjong/<m
 ## Choosing hosts
 
 - **GPU**: Isaac Sim renders on RT cores (A40, L40, RTX 4090, RTX 5090, the RTX PRO line; not A100 or H100), with a driver of 580.95 or later.
-- **Offer ids change**: some hosts renumber their offer every minute, and `launch --offer` answers "is gone". Look the offer up by machine id just before renting (`--machine`, `community.sh`'s `MACHINE=`).
+- **Offer ids change**: some hosts renumber their offer every minute, and `launch --offer` answers "is gone". Rent by machine id (`--machine`), whose offer is looked up just before renting.
 - **Hosts that never start**: the GPU not attached to the container (`failed to inject CDI devices`, the instance stuck at created), or ssh refusing the key. Read `status_msg`, and destroy such an instance at once rather than waiting out `BOOT_MINUTES` (30). On 2026-10-23 three hosts refused ssh for 12 to 20 minutes and one showed no status for 20, where those that started answered within a minute; `launch` now destroys these itself ([Safeguards](#safeguards)).
 - **Network**: the code goes up, and the model and Isaac Sim come down. A slow host is destroyed by `--min-down-mbps`: one fetched setup's packages at 1 MB/s, and an offer's listed bandwidth was no guide. An upload here of about 1 MB/s makes the code's upload take minutes.
 
