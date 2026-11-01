@@ -754,7 +754,8 @@ mahjong-lab/
 │   ├── analysis/      offline probes of trained policies, and evaluation summaries
 │   └── vlabench/      evaluating LeRobot checkpoints on VLABench
 ├── archive/v0/        v0, the first light box environment, archived and no longer run
-├── experiments/       experiment records; drafts not yet run in todo/
+├── experiments/       experiment records
+├── docs/              notes on the simulation's setup, such as its friction
 ├── assets/            the arm, tiles, trays, rack and scenes as USD and STL
 ├── scripts/           asset builds, real-arm calibration and rollout, training wrappers
 ├── cloud/             cloud GPUs for training, recording and evaluation, on vast.ai

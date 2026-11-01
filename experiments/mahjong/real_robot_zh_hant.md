@@ -251,4 +251,4 @@ uv run scripts/real/rollout_sim_lens.py \
 
 ## 4.5 夾爪摩擦
 
-夾爪對牌的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie，沒有出處，比期刊量到的 PLA 摩擦高好幾倍。2026-10-03 起，手臂本身的 USD 改用 PLA 文獻值的中段：靜摩擦 0.25、動摩擦 0.2，刻意偏低，讓模擬不會比實機更夾得住；理由見 [so_follower 的夾爪摩擦](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)。v1 的場景則把材質拿掉，用模擬器的預設值（PhysX 0.5、Newton 的 MuJoCo-Warp 1.0）。都還沒實測。實機上若牌在夾爪間滑動或轉動，而模擬裡同樣的動作夾得住，就用斜面法量測，步驟、道具和分析腳本的草稿見 [experiments/todo/friction](../todo/friction/README_zh_hant.md)。
+夾爪對牌的摩擦原本是 μ = 1.0，沿用 MuJoCo Menagerie，沒有出處，比期刊量到的 PLA 摩擦高好幾倍。2026-10-03 起，手臂本身的 USD 改用 PLA 文獻值的中段：靜摩擦 0.25、動摩擦 0.2，刻意偏低，讓模擬不會比實機更夾得住；理由見 [so_follower 的夾爪摩擦](../../assets/robots/so_follower/docs/physical_model_zh_hant.md#夾爪摩擦)。v1 的場景則把材質拿掉，用模擬器的預設值（PhysX 0.5、Newton 的 MuJoCo-Warp 1.0）。都還沒實測。實機上若牌在夾爪間滑動或轉動，而模擬裡同樣的動作夾得住，就需要實測；各處用的值、來源和還不知道的部分見[模擬裡的摩擦](../../docs/friction_zh_hant.md)。

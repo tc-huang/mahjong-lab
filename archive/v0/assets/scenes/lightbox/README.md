@@ -181,9 +181,8 @@ within the CCT range; the output at other CCTs is not published.
   | the foam pad, a board | 1.0                      | 0.5 / 0.45              | none: the pad and the light box have no physics material, so Newton takes its `ShapeConfig` default of 1.0 and Isaac Lab its default material of 0.5 / 0.5, averaged with the tile's. The PhysX column follows from those defaults; PhysX has not run. No published value fits: EVA foam's friction varies widely with porosity and load, and none found was against a plastic tile |
 
   The pad's is the one contact left on simulator defaults, and the two
-  simulators disagree on it. Measure it with pair B of the tilt test in
-  [`experiments/todo/friction`](../../../../../experiments/todo/friction/README_zh_hant.md),
-  which needs no printed props, and give the pad a material then.
+  simulators disagree on it. Give the pad a material once it is
+  measured; see [Friction in the simulation](../../../../../docs/friction.md).
 
 ## Previews and color
 

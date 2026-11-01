@@ -17,4 +17,3 @@ wandb/
 /assets/robots/so_follower/wrist_camera_insert.usdc
 /assets/robots/so_follower/zero_jig_*.stl
 /assets/robots/so_follower/upstream/*/
-/experiments/todo/friction/friction_*.stl

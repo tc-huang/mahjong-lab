@@ -171,7 +171,7 @@
 | [ovphysx 錄製設定的量測（10-30）](v1_ovphysx_record_bench_zh_hant.md) | 各 task 的 worker 與環境數、OVRTX 當掉、streaming 轉換快一倍；10 個資料集的估算         |
 | [實機（SO-100）](real_robot_zh_hant.md)                               | 關節校正、相機對照、實機評估的做法、夾爪摩擦；AR 預覽已移到 archive/v0                  |
 | [VLABench](../vlabench/README_zh_hant.md)                             | 別人的 benchmark：復現官方 pi0.5 的麻將成功率、它的資料集、只用其中麻將資料微調的 pi0.5 |
-| [摩擦量測](../todo/friction/README_zh_hant.md)                        | 用斜面量夾爪與牌摩擦係數的草稿，還沒做過，放在 `experiments/todo/`                      |
+| [模擬裡的摩擦](../../docs/friction_zh_hant.md)                        | 每個接觸用的摩擦值、模擬器怎麼合併它們，以及背後已發表的數據，放在 `docs/`              |
 
 ## 重現
 

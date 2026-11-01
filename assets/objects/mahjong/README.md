@@ -150,10 +150,8 @@ v1's scene drops all of them: `scripts/mahjong/scene/` writes the arm, the
 tiles and the tray without their materials, since none was measured, so
 every contact there takes the simulator's default, 0.5 in PhysX and μ = 1.0
 in Newton's MuJoCo-Warp (`src/mahjong_lab/docs/design.md`, "Friction of
-tiles and jaws"). The two disagree and neither has a basis. The pad is the
-contact to measure first, with pair B of the tilt test in
-[experiments/todo/friction](../../../experiments/todo/friction/README.md), which needs
-no printed props.
+tiles and jaws"). The two disagree and neither has a basis. The sources and
+what is not known are in [Friction in the simulation](../../../docs/friction.md).
 
 ## Loading in Isaac Lab
 

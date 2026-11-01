@@ -604,7 +604,8 @@ mahjong-lab/
 │   ├── analysis/      訓練好的 policy 的離線 probe，以及評估結果的整理
 │   └── vlabench/      在 VLABench 上評估 LeRobot checkpoint
 ├── archive/v0/        v0，第一版燈箱環境，已封存、不再執行
-├── experiments/       實驗紀錄；還沒做的草稿在 todo/
+├── experiments/       實驗紀錄
+├── docs/              模擬設定的筆記，例如摩擦
 ├── assets/            手臂、牌、托盤、牌架與場景的 USD 與 STL
 ├── scripts/           素材建置、實機校正與 rollout、訓練的包裝腳本
 ├── cloud/             雲端 GPU 上的訓練、錄製與評估，用 vast.ai
