@@ -145,8 +145,11 @@ STATUS_MINUTES = 10
 """A new instance with no status at all this long is destroyed: hosts that
 started showed loading or running within a minute; one showed nothing for
 20 minutes and never started."""
-RATE_LIMIT_TRIES = 6
-"""Tries of an API call answered 429, each after its retry_after."""
+API_TRIES = 6
+"""Tries of an API call answered 429, each after its retry_after, or, but
+for renting, answered 502, 503 or 504 or not at all."""
+TRANSIENT = frozenset({502, 503, 504})
+"""Gateway errors, which clear on their own as a 429 does."""
 ERROR_MINUTES = 3
 """A new instance whose status message reports an error this long is
 destroyed: one host repeated "docker_build() error writing dockerfile" for
@@ -182,21 +185,35 @@ def api(method: str, path: str, body: dict | None = None, query: dict | None = N
     )
     # Two launches polling at once ran past vast.ai's rate limit, and a
     # launch that exited on it left its new instance billing with nothing
-    # watching it: wait out a 429 instead.
-    for attempt in range(RATE_LIMIT_TRIES):
+    # watching it: wait out a 429 instead. A watchdog or finish that exited
+    # on a passing gateway error or dropped connection would leave it so
+    # too, so those are retried as well, but for renting: vast.ai may have
+    # rented the offer before the reply was lost, and a second try would
+    # rent another.
+    retry_transient = not path.startswith("/asks/")
+    for attempt in range(API_TRIES):
+        last = attempt == API_TRIES - 1
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
             text = e.read().decode(errors="replace")
-            if e.code == 429 and attempt < RATE_LIMIT_TRIES - 1:
+            if e.code == 429 and not last:
                 try:
                     wait = float(json.loads(text).get("retry_after", 10))
                 except ValueError:
                     wait = 10.0
                 time.sleep(wait + attempt * 5)
                 continue
+            if e.code in TRANSIENT and retry_transient and not last:
+                time.sleep(10 + attempt * 5)
+                continue
             raise SystemExit(f"{method} {path}: {e.code} {text[:500]}") from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            if retry_transient and not last:
+                time.sleep(10 + attempt * 5)
+                continue
+            raise SystemExit(f"{method} {path}: {e}") from e
     raise AssertionError("unreachable")
 
 

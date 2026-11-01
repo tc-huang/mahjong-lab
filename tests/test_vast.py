@@ -621,3 +621,75 @@ def test_launch_and_offers_have_no_default_gpu_or_hours(
         vast.main()
     assert exited.value.code == 2
     assert missing in capsys.readouterr().err
+
+
+def _replying(vast, monkeypatch, tmp_path, replies):
+    key = tmp_path / "key"
+    key.write_text("k")
+    monkeypatch.setattr(vast, "API_KEY", key)
+    slept = []
+    monkeypatch.setattr(vast.time, "sleep", slept.append)
+    sent = []
+
+    def urlopen(req, timeout):
+        sent.append(req.full_url)
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(vast.urllib.request, "urlopen", urlopen)
+    return slept, sent
+
+
+def test_api_retries_gateway_errors_and_dropped_connections(
+    vast, monkeypatch, tmp_path
+):
+    import io
+    import urllib.error
+
+    slept, _ = _replying(
+        vast,
+        monkeypatch,
+        tmp_path,
+        [
+            urllib.error.HTTPError("u", 503, "", {}, io.BytesIO(b"busy")),
+            urllib.error.URLError(ConnectionResetError()),
+            TimeoutError(),
+            io.BytesIO(b'{"instances": []}'),
+        ],
+    )
+    assert vast.api("GET", "/instances/") == {"instances": []}
+    assert slept == [10, 15, 20]
+
+
+def test_api_gives_up_after_its_tries(vast, monkeypatch, tmp_path):
+    import io
+    import urllib.error
+
+    monkeypatch.setattr(vast, "API_TRIES", 2)
+    errors = [
+        urllib.error.HTTPError("u", 502, "", {}, io.BytesIO(b"bad gateway"))
+        for _ in range(2)
+    ]
+    _replying(vast, monkeypatch, tmp_path, errors)
+    with pytest.raises(SystemExit, match="502"):
+        vast.api("DELETE", "/instances/9/")
+
+
+def test_renting_is_never_retried_on_a_lost_reply(vast, monkeypatch, tmp_path):
+    """The offer may be rented already; a second try would rent another."""
+    import io
+    import urllib.error
+
+    replies = [
+        urllib.error.HTTPError("u", 504, "", {}, io.BytesIO(b"timeout")),
+        io.BytesIO(b'{"success": true}'),
+    ]
+    _, sent = _replying(vast, monkeypatch, tmp_path, replies)
+    with pytest.raises(SystemExit, match="504"):
+        vast.api("PUT", "/asks/1/", {})
+    replies[:] = [TimeoutError()]
+    with pytest.raises(SystemExit, match="/asks/1/"):
+        vast.api("PUT", "/asks/1/", {})
+    assert len(sent) == 2
