@@ -29,6 +29,8 @@ envs:
   # 1: q01 to q99 of all the dataset's frames, for a dataset LeRobot 0.6.1
   # recorded or to compare with a training on one; 0: the dataset's own.
   GLOBAL_QUANTILES: "0"
+  # 1: delta actions, with the dataset's stats rewritten for them (train.py).
+  RELATIVE_ACTIONS: "0"
   SPLIT_FRONT_CAM: "0"
   # 1: the older stretched halves instead of squares at each side.
   SPLIT_STRETCH: "0"

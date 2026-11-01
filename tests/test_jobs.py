@@ -736,3 +736,17 @@ def test_the_card_shows_the_arguments_the_training_runs_with():
     assert "front_cam_right" in train_card.card(
         env | {"SPLIT_FRONT_CAM": "1"}, "x", "j", "c"
     )
+
+
+def test_relative_actions_turn_the_policy_on_and_keep_global_quantiles_off():
+    env = train_env("train_pi05", RELATIVE_ACTIONS="1")
+    train.checks(env)
+    assert "--policy.use_relative_actions=true" in train.train_command(env)
+    assert "--policy.use_relative_actions=true" not in train.train_command(
+        train_env("train_pi05")
+    )
+    with pytest.raises(SystemExit, match="GLOBAL_QUANTILES"):
+        train.checks(env | {"GLOBAL_QUANTILES": "1"})
+    assert "relative to the state" in train_card.card(
+        env | {"GIT_COMMIT": "abc"}, "x", "j", "c"
+    )

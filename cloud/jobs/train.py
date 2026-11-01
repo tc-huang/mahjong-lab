@@ -31,6 +31,10 @@ need not. SPLIT_FRONT_CAM=1 shows pi0.5 front_cam as two overlapping squares
 (src/models/split_camera.py), which the checkpoints carry, or as the older
 stretched halves with SPLIT_STRETCH=1; SPLIT_FIT_GRIPPER=1 also shrinks
 gripper_cam with antialiasing.
+RELATIVE_ACTIONS=1 trains on each arm joint's action minus the state the chunk
+starts from, the gripper staying absolute, and rewrites the dataset's stats as
+those of such chunks, as the policy is normalized by them; the Hub copy is left
+as it is. It takes the place of GLOBAL_QUANTILES, which would overwrite them.
 
 run trains with scripts/train/train_lerobot.sh and TRAIN_DEFAULTS and TRAIN_ARGS,
 split on spaces, pushing each checkpoint to HUB_REPO as it is saved
@@ -62,6 +66,29 @@ DOWNLOAD = (
 )
 
 
+RELATIVE_STATS = """
+import sys
+from pathlib import Path
+
+from lerobot.datasets.compute_stats import compute_relative_action_stats
+from lerobot.datasets.io_utils import write_stats
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+repo, root = sys.argv[1:3]
+dataset = LeRobotDataset(repo, root=Path(root))
+stats = dict(dataset.meta.stats)
+stats["action"] = compute_relative_action_stats(
+    dataset.hf_dataset, dataset.meta.features, chunk_size=50, exclude_joints=["gripper"]
+)
+write_stats(stats, dataset.root)
+"""
+"""The stats of relative actions, by chunks of pi0.5's chunk_size, with the
+gripper absolute, as LeRobot's use_relative_actions has it. LeRobot's
+recompute_stats, which would do this too, fails on our datasets: scene.tile_pose
+is an Array2D, and pandas cannot filter that column, as datasets 4.8.5's
+PandasArrayExtensionDtype sets _metadata to a string, not a tuple."""
+
+
 def dataset_of(env) -> str:
     """The dataset's directory under ~/datasets."""
     return env.get("DATASET") or env.get("DATASET_REPO", "").rsplit("/", 1)[-1]
@@ -77,6 +104,13 @@ def checks(env) -> None:
     name = env.get("HUB_REPO", "").rsplit("/", 1)[-1]
     if name and name != model and not name.startswith(f"{model}_"):
         sys.exit(f"HUB_REPO is to be <owner>/{model}[_<variant>]")
+    if env.get("RELATIVE_ACTIONS") == "1":
+        if env["POLICY"] != "pi05":
+            sys.exit("RELATIVE_ACTIONS is pi0.5's")
+        if env.get("GLOBAL_QUANTILES") == "1":
+            sys.exit(
+                "RELATIVE_ACTIONS and GLOBAL_QUANTILES both write the action stats"
+            )
 
 
 def edit_preprocessor(path: Path) -> None:
@@ -121,6 +155,8 @@ def setup(env) -> None:
         fetch(env["BASE_REPO"], "model", env["BASE_REVISION"], BASE)
     if not (root / "meta/info.json").is_file():
         fetch(env["DATASET_REPO"], "dataset", "main", root)
+    if env.get("RELATIVE_ACTIONS") == "1":
+        _run(sys.executable, "-c", RELATIVE_STATS, env["DATASET_REPO"], root)
     if pi05 and env.get("GLOBAL_QUANTILES") == "1":
         _run(sys.executable, "src/data/global_quantiles.py", root, PYTHONPATH="src")
     _run(
@@ -139,7 +175,18 @@ def setup(env) -> None:
 def train_command(env) -> list[str]:
     defaults = env.get("TRAIN_DEFAULTS", "").split()
     given = env.get("TRAIN_ARGS", "").split()
-    return ["scripts/train/train_lerobot.sh", env["POLICY"], *defaults, *given]
+    relative = (
+        ["--policy.use_relative_actions=true"]
+        if env.get("RELATIVE_ACTIONS") == "1"
+        else []
+    )
+    return [
+        "scripts/train/train_lerobot.sh",
+        env["POLICY"],
+        *relative,
+        *defaults,
+        *given,
+    ]
 
 
 def open_hub(

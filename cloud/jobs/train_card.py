@@ -39,6 +39,12 @@ def processor_note(env) -> str:
             " State and actions are normalized by the quantiles of all the"
             " dataset's frames, not by those stored in its `meta/stats.json`."
         )
+    if env.get("RELATIVE_ACTIONS") == "1":
+        note += (
+            " It predicts each arm joint's action relative to the state a chunk"
+            " starts from, the gripper absolute, normalized by the stats of such"
+            " chunks."
+        )
     if env.get("SPLIT_FRONT_CAM") == "1":
         fitted = (
             "stretched halves" if env.get("SPLIT_STRETCH") == "1" else "square crops"
