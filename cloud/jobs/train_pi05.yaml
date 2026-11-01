@@ -1,5 +1,5 @@
 # Fine-tune LeRobot PI0.5 (lerobot/pi05_base) on a LeRobot dataset from the
-# Hugging Face Hub with scripts/train_lerobot.sh, and push each checkpoint to
+# Hugging Face Hub with scripts/train/train_lerobot.sh, and push each checkpoint to
 # the Hub.
 #   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
 #     --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
@@ -23,7 +23,7 @@
 # setup copies pi05_base to ~/pi05_base and edits its policy_preprocessor.json:
 # the prompt is padded to 80 tokens, not 200; a reach prompt, with the
 # state, takes about 46. The edits are saved with each checkpoint, so
-# lerobot-eval and src/analysis/instruction_probe.py process alike.
+# lerobot-eval and scripts/analysis/instruction_probe.py process alike.
 #
 # BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
 # default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
@@ -71,7 +71,7 @@ envs:
   HUB_PRIVATE: "0"
   GLOBAL_QUANTILES: "0"
   SPLIT_FRONT_CAM: "0"
-  # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
+  # bf16: autocast over float32 weights (scripts/train/train_lerobot.sh).
   AMP: ""
   # The code's commit, which vast.py sets; the card and every
   # checkpoint's push name it.
@@ -184,7 +184,7 @@ run: |
   \`${dataset_repo:-$DATASET}\` (run \`${JOB_NAME}\`, code at commit
   [\`${GIT_COMMIT}\`](https://github.com/tc-huang/mahjong-lab/tree/${GIT_COMMIT})),
   with the \`pi05\` preset of
-  \`scripts/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
+  \`scripts/train/train_lerobot.sh\` and \`${TRAIN_ARGS:-no other arguments}\`:
   with float32 weights and optimizer state${AMP:+ and bf16 autocast}, the vision
   encoder frozen unless those arguments unfreeze it.
   ${crop_note}
@@ -211,7 +211,7 @@ run: |
   # Pushes each checkpoint as it is saved, the last also to main.
   # TRAIN_ARGS is left unquoted on purpose so it splits into flags.
   uv run --no-dev python cloud/jobs/hub_checkpoints.py "${hub[@]}" -- \
-    scripts/train_lerobot.sh "$POLICY" \
+    scripts/train/train_lerobot.sh "$POLICY" \
     --trackio.enable=true \
     --trackio.disable_artifact=true \
     --num_workers=8 \

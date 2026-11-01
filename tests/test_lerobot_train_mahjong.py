@@ -24,7 +24,7 @@ from accelerate import Accelerator
 
 @pytest.fixture(scope="module")
 def train_mahjong():
-    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts" / "train"))
     import lerobot_train_mahjong
 
     return lerobot_train_mahjong

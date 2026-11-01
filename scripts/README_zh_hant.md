@@ -4,7 +4,7 @@
 
 獨立工具，一律在 repo 根目錄執行，各自使用不同的 interpreter。有兩個會從 `src/` import：
 
-- `lerobot_train_mahjong.py` import `models.split_camera`。它透過 `train_lerobot.sh` 在專案本身的環境執行，所以專案裝得到的套件都能用。
+- `train/lerobot_train_mahjong.py` import `models.split_camera`。它透過 `train/train_lerobot.sh` 在專案本身的環境執行，所以專案裝得到的套件都能用。
 - `real/rollout_sim_lens.py` 在自己的 PEP 723 標頭下 import `models.split_camera`、`data.lerobot_format` 和 `mahjong_lab.assets`，所以這幾個模組只能用到標頭會安裝的套件。`tests/test_script_pins.py` 會檢查它和 `pyproject.toml` 都鎖定的套件版本一致。
 
 interpreter 有這幾種：
@@ -15,9 +15,10 @@ interpreter 有這幾種：
 - **mahjong env**：既有的隔離 Python 3.13 環境，套件依 `mahjong/requirements-mahjong.txt`。
 - **`pxr` Python**：含 OpenUSD `pxr` 的 Python，例如 Blender 內建的 Python。
 - **Isaac Sim**：在 Isaac Sim container 內的 `/isaac-sim/python.sh`。
+- **專案環境**：在 repo 自己的環境執行 `uv run python scripts/<資料夾>/<name>.py`，給會 import `mahjong_lab` 或 LeRobot 的腳本。
 - **host**：shell script，在 host 上用 Docker 或 ffmpeg 執行。
 
-每一節的腳本都在標題寫的資料夾裡，只有訓練用的腳本直接放在 `scripts/`。
+每一節的腳本都在標題寫的資料夾裡。
 何時執行、怎麼執行，請看每張表標示的說明文件。
 
 ## SO follower 機械手臂
@@ -72,12 +73,16 @@ interpreter 有這幾種：
 
 v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lightbox/build_lightbox.py`、`lightbox/render_lightbox_blender.py` 和 `media/record_newton_view.sh`，已經和 v0 一起封存在 [archive/v0/scripts](../archive/v0/README_zh_hant.md)。
 
-## 訓練
+## 訓練：`train/`
 
 | 腳本                       | 執行環境                                    | 用途                                                                                                | 說明文件                                                                        |
 | -------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `train_lerobot.sh`         | host                                        | 在 `DATASET_ROOT` 指定的本機資料集上訓練 LeRobot policy：ACT、PI0、PI0.5、SmolVLA 或 Multi-Task DiT | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-lerobot-act-或-pi0) |
 | `lerobot_train_mahjong.py` | host，分切相機 checkpoint 或 MPS 訓練時呼叫 | 註冊分切相機 processor，並處理 MPS 梯度裁剪與存檔記憶體                                             | [skypilot](../archive/cloud/skypilot/README_zh_hant.md#訓練-pi05)               |
+
+## 離線分析：`analysis/`
+
+在專案環境執行。每支 probe 與整理程式讀什麼、數字怎麼讀，見[分析說明](analysis/README_zh_hant.md)。
 
 ## 在 Newton CPU 上評估：`eval/`
 

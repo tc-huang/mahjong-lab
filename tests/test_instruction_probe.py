@@ -14,7 +14,7 @@
 
 import numpy as np
 
-from analysis.instruction_probe import (
+from instruction_probe import (
     endpoint_change,
     mean_pairwise_change,
     open_loop_error,

@@ -11,11 +11,12 @@ evaluation, a dataset, a checkpoint or a capture already holds.
 From the repository root, in its uv environment:
 
 ```sh
-uv run python -m analysis.<name> ...
+uv run python scripts/analysis/<name>.py ...
 ```
 
-The editable install puts `src/` on the import path, so `analysis` imports as
-a package. Each script's module docstring says what it measures, how to read
+The scripts sit in one folder and import each other by module name
+(`grasp_probe` imports `instruction_probe`); the editable install gives them
+`mahjong_lab`. Each script's module docstring says what it measures, how to read
 its numbers and how to run it; `--help` lists its options.
 
 ## Scripts
@@ -39,13 +40,13 @@ by route; it needs Newton, so it lives in the package.
 **`reach_eval_summary`**: summarize a Reach evaluation; takes several files.
 
 ```sh
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 ```
 
 **`analyze_tray`**: sort a Tray evaluation's episodes; takes several files.
 
 ```sh
-uv run python -m analysis.analyze_tray outputs/eval/<run>/episodes.jsonl --faces twos
+uv run python scripts/analysis/analyze_tray.py outputs/eval/<run>/episodes.jsonl --faces twos
 ```
 
 `--faces` names the face set the episodes were laid out with; leave it out to skip sorting by distance.
@@ -53,7 +54,7 @@ uv run python -m analysis.analyze_tray outputs/eval/<run>/episodes.jsonl --faces
 **`instruction_probe`**: check a language-conditioned policy; takes several checkpoints.
 
 ```sh
-uv run python -m analysis.instruction_probe \
+uv run python scripts/analysis/instruction_probe.py \
   outputs/lerobot/<run>/checkpoints/<step>/pretrained_model \
   --dataset dataset/<dataset> --out outputs/offline/<run>/instruction.json
 ```
@@ -63,7 +64,7 @@ The dataset must be local. If its camera names differ from the policy's, add `--
 **`grasp_probe`**: replay the training data open loop; local paths work for both the checkpoint and the dataset.
 
 ```sh
-uv run python -m analysis.grasp_probe <owner>/<model> --revision step-030000 \
+uv run python scripts/analysis/grasp_probe.py <owner>/<model> --revision step-030000 \
   --dataset <owner>/<dataset> --ablate --out outputs/offline/<run>
 ```
 
@@ -72,7 +73,7 @@ Leave out `--revision` for a local checkpoint. For pi0.5, add `--dtype bfloat16`
 **`face_probe`**: probe the frozen encoder.
 
 ```sh
-uv run python -m analysis.face_probe outputs/faces/front_cam.npz \
+uv run python scripts/analysis/face_probe.py outputs/faces/front_cam.npz \
   --policy ~/pi05_base --out outputs/faces/probe.json
 ```
 
@@ -81,7 +82,7 @@ Add `--finetune` to train the encoder too, or replace `--policy` with `--cnn` to
 **`compare_renders`**: compare two captures of the same scenes.
 
 ```sh
-uv run python -m analysis.compare_renders a.npz b.npz --out outputs/scenes/cmp
+uv run python scripts/analysis/compare_renders.py a.npz b.npz --out outputs/scenes/cmp
 ```
 
 `a.npz` and `b.npz` are the captures listed under [Where the inputs come from](#where-the-inputs-come-from).

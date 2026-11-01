@@ -14,7 +14,7 @@
 
 import numpy as np
 
-from analysis.grasp_probe import aim_error, grasp_frame, phase
+from grasp_probe import aim_error, grasp_frame, phase
 
 
 def test_grasp_frame_is_where_the_gripper_closes_past_halfway():

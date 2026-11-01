@@ -26,7 +26,7 @@ at rest then renders it. The file holds the frames (frames, uint8), each
 tile's face (faces, index into faces()), the pixel its face's center projects
 to (pixels, u right and v down) and its distance from the camera (depth_m).
 --faces lays out one tile of each face in that FACE_SETS set instead.
-src/analysis/face_probe.py asks whether pi0.5's vision encoder tells the faces apart
+scripts/analysis/face_probe.py asks whether pi0.5's vision encoder tells the faces apart
 there.
 """
 

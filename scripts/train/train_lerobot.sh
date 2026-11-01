@@ -19,7 +19,7 @@
 #
 # Usage:
 #   DATASET_ROOT=dataset/mahjong_v1/reach07_twos \
-#     scripts/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
+#     scripts/train/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
 #     [lerobot-train args...]
 #
 # Environment:
@@ -42,7 +42,7 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly REPO_ROOT
 
 err() {
@@ -211,7 +211,7 @@ main() {
   if ((mps_training)) || \
     { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
-    entry=(python scripts/lerobot_train_mahjong.py)
+    entry=(python scripts/train/lerobot_train_mahjong.py)
   fi
   export MAHJONG_MPS_TRAINING="${mps_training}"
   export TRACKIO_DIR="${TRACKIO_DIR:-${output_dir}/trackio}"

@@ -9,7 +9,7 @@
 
 除非另外註明，評估都在 Isaac Lab（PhysX、RTX 渲染）上、用訓練沒看過的 seed 跑閉環，結果寫成「成功回合 / 總回合」。同一組 seed 的擺法相同，不同模型可以逐回合配對比較。訓練與評估機器用 SkyPilot、vast.ai 或 RunPod 租，每份紀錄都附上費用，單次實驗大多在 1 到 20 美元。
 
-紀錄裡的指令和路徑是寫下當時的樣子，之後程式碼可能搬動過，例如 probe 移到 `src/analysis/`、v0 移到 `archive/v0/`。要照著重跑，請 checkout 紀錄裡寫的 commit，就像[重現](#重現)一節用 tag 固定版本那樣。
+紀錄裡的指令和路徑是寫下當時的樣子，之後程式碼可能搬動過，例如 probe 移到 `scripts/analysis/`、v0 移到 `archive/v0/`。要照著重跑，請 checkout 紀錄裡寫的 commit，就像[重現](#重現)一節用 tag 固定版本那樣。
 
 ## 結果總覽
 

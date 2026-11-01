@@ -125,7 +125,7 @@ vast.ai 的清單裡還留著已經被租走的 offer，所以被拒絕時會改
 | `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint，可依序評估多個模型或多組 `N_ACTION_STEPS`；`RECORD=1` 同時錄下評估回合並轉成資料集 |
 | `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程                                                               |
 | `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`                                                              |
-| `train_act.yaml`  | 用 `scripts/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                              |
+| `train_act.yaml`  | 用 `scripts/train/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                              |
 | `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                                       |
 | `lab.yaml`        | 不是獨立的 job：在主機上裝好 Isaac Lab，執行 `CMD` 指定的腳本                                                          |
 

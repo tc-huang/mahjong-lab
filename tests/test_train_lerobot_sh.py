@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[1] / "scripts" / "train_lerobot.sh"
+SCRIPT = Path(__file__).parents[1] / "scripts" / "train" / "train_lerobot.sh"
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ def test_mps_uses_mahjong_entry_without_full_compile(training_command):
         "run",
         "--no-dev",
         "python",
-        "scripts/lerobot_train_mahjong.py",
+        "scripts/train/lerobot_train_mahjong.py",
     ]
     assert "--policy.compile_model=false" in args
     assert "--accelerator.mixed_precision=bf16" in args
@@ -94,7 +94,7 @@ def test_split_checkpoint_uses_mahjong_entry_without_amp(training_command, tmp_p
         "run",
         "--no-dev",
         "python",
-        "scripts/lerobot_train_mahjong.py",
+        "scripts/train/lerobot_train_mahjong.py",
     ]
     assert "--accelerator.mixed_precision=bf16" not in args
 
@@ -105,4 +105,4 @@ def test_split_checkpoint_uses_mahjong_entry_without_amp(training_command, tmp_p
         f"--policy.pretrained_path={checkpoint}",
         pretrained=plain,
     )
-    assert overridden[4] == "scripts/lerobot_train_mahjong.py"
+    assert overridden[4] == "scripts/train/lerobot_train_mahjong.py"

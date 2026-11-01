@@ -78,7 +78,7 @@ python -m mahjong_lab.scripts.record --task tray --episodes 1000 --start-offset-
 
 檔案有 `tile_pose` 時，`src/data/isaaclab_to_lerobot.py` 也會讓資料集的每一幀記下它拍到的場景，放在 `scene.*` 欄位；LeRobot 的 policy 只讀 `observation.*` 和 `action`，不會把它當成輸入。內容有弧度的關節角度、手臂底座、擺出的牌的位姿與牌面、會移動時的托盤位姿、回合的 (seed, env, 回合)，以及 `plan/` 抽到的值。每一幀在該步的動作之前拍下，所以它的場景是前一步之後的狀態。四元數照 Isaac Lab 給的順序，`v3.0.0` 是 x、y、z、w。
 
-`src/data/export_scene.py` 匯出一個回合的場景與畫面，`mahjong_lab.scripts.rerender` 用任一個引擎的 renderer 重新渲染，例如用 OVRTX 渲染 PhysX 錄的回合；`src/analysis/compare_renders.py` 比較兩者。2026-10-29 把 Newton 錄的 reach 回合在 Newton 上重新渲染：和 HDF5 的畫面平均每像素差 0.001 以內，和資料集的差 1.9（PSNR 38.5 dB），是影片壓縮造成的。手臂、`front_cam` 或托盤移動過的回合還不能重新渲染。
+`src/data/export_scene.py` 匯出一個回合的場景與畫面，`mahjong_lab.scripts.rerender` 用任一個引擎的 renderer 重新渲染，例如用 OVRTX 渲染 PhysX 錄的回合；`scripts/analysis/compare_renders.py` 比較兩者。2026-10-29 把 Newton 錄的 reach 回合在 Newton 上重新渲染：和 HDF5 的畫面平均每像素差 0.001 以內，和資料集的差 1.9（PSNR 38.5 dB），是影片壓縮造成的。手臂、`front_cam` 或托盤移動過的回合還不能重新渲染。
 
 `record.py` 先印一次建 env 的時間，再為每個 chunk 印出耗時分配：規劃、step（模擬、渲染、匯出）、等上一個轉換。2026-10-07 在 RunPod 的 A40 上（PhysX、RTX），每個 chunk 20 回合，當時每個 chunk 各自建 env：
 

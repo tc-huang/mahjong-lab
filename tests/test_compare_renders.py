@@ -15,7 +15,7 @@
 import numpy as np
 import pytest
 
-from analysis.compare_renders import compare, psnr, strip
+from compare_renders import compare, psnr, strip
 
 
 def capture(physics: str, frames: np.ndarray, joint: float = 0.0) -> dict:

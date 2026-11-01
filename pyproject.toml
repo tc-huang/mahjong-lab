@@ -49,8 +49,8 @@ torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 # the entry point, and a wheel would hold mahjong_lab alone. No environment
 # here uses a wheel, though: uv sync and the local Isaac Lab image's uv pip
 # install -e install editable, whose .pth puts all of src/ on the import path,
-# and the cloud Isaac Lab task sets PYTHONPATH to src/; so data, models,
-# analysis and vlabench import as well.
+# and the cloud Isaac Lab task sets PYTHONPATH to src/; so data, models and
+# vlabench import as well.
 [tool.uv.build-backend]
 module-name = "mahjong_lab"
 module-root = "src"
@@ -61,7 +61,7 @@ module-root = "src"
 ignore_missing_imports = true
 # Resolve the first-party imports from src/, as the editable install's .pth
 # does at run time.
-mypy_path = "src"
+mypy_path = ["src", "scripts/analysis"]
 explicit_package_bases = true
 # Without this, bodies of unannotated functions (e.g. train.main) are skipped
 # entirely, so type errors there pass the hook unnoticed.
@@ -70,7 +70,7 @@ check_untyped_defs = true
 [tool.pytest.ini_options]
 # src/ on sys.path, as the editable install's .pth also puts it, so the tests
 # import the first-party modules even where the project is not installed.
-pythonpath = ["src", "cloud/vast"]
+pythonpath = ["src", "scripts/analysis", "cloud/vast"]
 testpaths = ["tests"]
 markers = [
     "sim: steps a simulation for 5 s or more on the CPU image; skipped without --run-sim",
@@ -87,6 +87,6 @@ solvePnP = "solvePnP"
 # "src"] also treats gitignored root directories (wandb/, outputs/) as
 # first-party packages, so import sorting differs between a populated working
 # tree and a fresh clone.
-src = ["src"]
+src = ["src", "scripts/analysis"]
 # archive/ keeps old code as it was.
 extend-exclude = ["archive"]

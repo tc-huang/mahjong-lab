@@ -359,7 +359,7 @@ record job 的環境變數；`vast.py` 的部分見[在 vast.ai 上跑 job](#在
 
 ## 模型訓練
 
-policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train_lerobot.sh`。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
+policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Multi-Task DiT 透過 `scripts/train/train_lerobot.sh`。每次訓練的設定、費用與結果記在 [experiments/mahjong](experiments/mahjong/README_zh_hant.md)。
 
 兩邊的參數對照：
 
@@ -376,7 +376,7 @@ policy 在 uv 環境裡用 LeRobot 訓練：ACT、PI0、PI0.5、SmolVLA 和 Mult
 用本機的資料集，在 CPU 或 Mac 的 MPS 上訓練。PI0 和 PI0.5 需要已同意 `google/paligemma-3b-pt-224` 授權的帳號的 `HF_TOKEN`。
 
 ```sh
-DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
+DATASET_ROOT=dataset/<dataset> scripts/train/train_lerobot.sh act
 ```
 
 ### 在 vast.ai 上
@@ -396,8 +396,8 @@ uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
 
 | 檔案                                                      | 用途                                                                            |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
-| `scripts/lerobot_train_mahjong.py`                        | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
+| `scripts/train/train_lerobot.sh`                                | 帶本專案預設參數的 lerobot-train，用於 ACT、PI0、PI0.5、SmolVLA、Multi-Task DiT |
+| `scripts/train/lerobot_train_mahjong.py`                        | 分切相機 checkpoint 與 MPS 訓練處理；bf16 使用 LeRobot 原生參數                 |
 | `src/models/split_camera.py`                              | 把 `front_cam` 切成兩塊給 pi0.5 看的 preprocessor step                          |
 | `src/data/global_quantiles.py`、`src/data/hover_dwell.py` | 用資料集的所有幀算 quantile 統計；擾動示範中懸停等待的訓練錨點                  |
 | `cloud/vast/vast.py`、`cloud/jobs/train_*.yaml`           | vast.ai 上的訓練 task                                                           |
@@ -473,7 +473,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
   --env PHYSICS=ovphysx --env REPO=<owner>/<model> --env REV=step-030000 --env NAME=<run> \
   --env SERVE_ARGS="--settle-steps 10" --follow --yes
 # Reach 的評估（`TASK=reach`）用下面這條整理
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 ```
 
 和本機不同的部分；`REPO`、`REV`、`NAME`、`PHYSICS`、`SERVE_ARGS` 見上面的對照表：
@@ -483,7 +483,7 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 | `--community --machine <machine id>` | 要租的 vast.ai community 主機           | 兩個都不給就租最便宜的 secure 主機             |
 | `--task cloud/jobs/eval.yaml`        | 要跑的 job                              | `dagger.yaml` 等 `cloud/jobs/` 下的 job        |
 | `--follow`                           | 留到 run 結束，把結果複製回來並銷毀主機 | 見[跟到結束](cloud/README_zh_hant.md#跟到結束) |
-| `analysis.reach_eval_summary`        | 整理 reach 評估的 `episodes.jsonl`      | 只有 `TASK=reach` 需要                         |
+| `scripts/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`      | 只有 `TASK=reach` 需要                         |
 
 <details>
 <summary>相關檔案</summary>
@@ -495,8 +495,8 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 | `src/mahjong_lab/lerobot_plugin/`    | 讓 lerobot-eval 驅動任務的 LeRobot 環境，`--env.type=mahjong`                                          |
 | `src/mahjong_lab/remote/`            | 兩個環境之間的 WebSocket server、client 與傳輸格式                                                     |
 | `src/mahjong_lab/lerobot_sim.py`     | LeRobot 的模擬器慣例：資料集的單位、凍結已結束的回合，以及 plugin 對 server 的檢查                     |
-| `src/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                     |
-| `src/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、重現資料的程度等；見[分析](src/analysis/README_zh_hant.md) |
+| `scripts/analysis/reach_eval_summary.py` | 整理 reach 評估的 `episodes.jsonl`                                                                     |
+| `scripts/analysis/*_probe.py`            | 訓練好的 policy 的離線 probe：有沒有讀指令、重現資料的程度等；見[分析](scripts/analysis/README_zh_hant.md) |
 | `cloud/jobs/eval.yaml`               | 以 job 評估模型，可在一台主機上依序評估多個模型或多組 `n_action_steps`                                 |
 
 </details>
@@ -601,13 +601,12 @@ mahjong-lab/
 │   │   └── remote/    WebSocket 評估的 server、client 與傳輸格式
 │   ├── data/          資料集轉換
 │   ├── models/        VLA policy 的輸入處理
-│   ├── analysis/      訓練好的 policy 的離線 probe，以及評估結果的整理
 │   └── vlabench/      在 VLABench 上評估 LeRobot checkpoint
 ├── archive/v0/        v0，第一版燈箱環境，已封存、不再執行
 ├── experiments/       實驗紀錄
 ├── docs/              模擬設定的筆記，例如摩擦
 ├── assets/            手臂、牌、托盤、牌架與場景的 USD 與 STL
-├── scripts/           素材建置、實機校正與 rollout、訓練的包裝腳本
+├── scripts/           素材建置、實機校正與 rollout、訓練的包裝腳本、離線分析
 ├── cloud/             雲端 GPU 上的訓練、錄製與評估，用 vast.ai
 ├── docker/            裝好本專案的 CPU Isaac Lab image
 └── tests/             pytest；需要 Isaac Lab 的測試在 Isaac Lab 以外會自動跳過

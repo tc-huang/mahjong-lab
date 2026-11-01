@@ -53,7 +53,7 @@ those with the RT cores RTX rendering needs and 24 GB or more, as 3
 recording workers of 16 envs took 22.6 GB
 (experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md). pi0.5's training
 takes an RTX PRO 6000's 96 GB: in float32 with fused AdamW it peaks at 72 GB
-at batch 16 (scripts/train_lerobot.sh); with split front_cam's three
+at batch 16 (scripts/train/train_lerobot.sh); with split front_cam's three
 images, batch 12 takes 91.7 GB."""
 MAX_DPH = 2.1
 DISK_GB = 220

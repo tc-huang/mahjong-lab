@@ -9,10 +9,10 @@
 在 repo 根目錄，用 repo 的 uv 環境：
 
 ```sh
-uv run python -m analysis.<name> ...
+uv run python scripts/analysis/<name>.py ...
 ```
 
-editable install 會把 `src/` 加進 import path，所以 `analysis` 可以當成 package import。每支程式的 module docstring 寫了它量什麼、數字怎麼讀、怎麼執行；選項用 `--help` 查。
+這些程式在同一個資料夾，彼此直接用模組名稱 import（`grasp_probe` import `instruction_probe`）；`mahjong_lab` 由 editable install 提供。每支程式的 module docstring 寫了它量什麼、數字怎麼讀、怎麼執行；選項用 `--help` 查。
 
 ## 程式
 
@@ -32,13 +32,13 @@ editable install 會把 `src/` 加進 import path，所以 `analysis` 可以當�
 **`reach_eval_summary`**: 整理 Reach 評估；可以給多個檔案。
 
 ```sh
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 ```
 
 **`analyze_tray`**: 分類托盤評估的回合；可以給多個檔案。
 
 ```sh
-uv run python -m analysis.analyze_tray outputs/eval/<run>/episodes.jsonl --faces twos
+uv run python scripts/analysis/analyze_tray.py outputs/eval/<run>/episodes.jsonl --faces twos
 ```
 
 `--faces` 是回合擺牌用的牌面組；不需要依遠近分組就省略。
@@ -46,7 +46,7 @@ uv run python -m analysis.analyze_tray outputs/eval/<run>/episodes.jsonl --faces
 **`instruction_probe`**: 檢查有語言條件的 policy；可以給多個 checkpoint。
 
 ```sh
-uv run python -m analysis.instruction_probe \
+uv run python scripts/analysis/instruction_probe.py \
   outputs/lerobot/<run>/checkpoints/<step>/pretrained_model \
   --dataset dataset/<dataset> --out outputs/offline/<run>/instruction.json
 ```
@@ -56,7 +56,7 @@ uv run python -m analysis.instruction_probe \
 **`grasp_probe`**: 開迴路重現訓練資料；checkpoint 和資料集都可以用本機路徑。
 
 ```sh
-uv run python -m analysis.grasp_probe <owner>/<model> --revision step-030000 \
+uv run python scripts/analysis/grasp_probe.py <owner>/<model> --revision step-030000 \
   --dataset <owner>/<dataset> --ablate --out outputs/offline/<run>
 ```
 
@@ -65,7 +65,7 @@ uv run python -m analysis.grasp_probe <owner>/<model> --revision step-030000 \
 **`face_probe`**: 測凍結的 encoder。
 
 ```sh
-uv run python -m analysis.face_probe outputs/faces/front_cam.npz \
+uv run python scripts/analysis/face_probe.py outputs/faces/front_cam.npz \
   --policy ~/pi05_base --out outputs/faces/probe.json
 ```
 
@@ -74,7 +74,7 @@ uv run python -m analysis.face_probe outputs/faces/front_cam.npz \
 **`compare_renders`**: 比較同一批場景的兩份擷取。
 
 ```sh
-uv run python -m analysis.compare_renders a.npz b.npz --out outputs/scenes/cmp
+uv run python scripts/analysis/compare_renders.py a.npz b.npz --out outputs/scenes/cmp
 ```
 
 `a.npz`、`b.npz` 的來源見[輸入從哪裡來](#輸入從哪裡來)。

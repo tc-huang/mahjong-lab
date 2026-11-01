@@ -23,7 +23,7 @@ each its own way, and a moved tile is no renderer's doing. Writes
 summary.json and, for the first scenes, front_cam.png and gripper_cam.png:
 a row per scene of A, B and their difference brightened 4 times.
 
-    uv run python -m analysis.compare_renders a.npz b.npz --out outputs/scenes/cmp
+    uv run python scripts/analysis/compare_renders.py a.npz b.npz --out outputs/scenes/cmp
 """
 
 import argparse

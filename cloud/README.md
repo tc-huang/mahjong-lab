@@ -125,7 +125,7 @@ The jobs are peers: none runs another. Each takes its inputs from its `envs` onl
 | `eval.yaml`       | evaluates Hub checkpoints on `TASK`, several models or `N_ACTION_STEPS` in turn; `RECORD=1` records the episodes too, as a dataset |
 | `dagger.yaml`     | collects simulated DAgger takeovers on the tray task                                                                               |
 | `test.yaml`       | runs the Isaac Lab tests with `--run-sim` on `PHYSICS` on a GPU                                                                    |
-| `train_act.yaml`  | trains ACT on a Hub dataset with `scripts/train_lerobot.sh act`                                                                    |
+| `train_act.yaml`  | trains ACT on a Hub dataset with `scripts/train/train_lerobot.sh act`                                                                    |
 | `train_pi05.yaml` | fine-tunes pi0.5 from `lerobot/pi05_base` on a Hub dataset                                                                         |
 | `lab.yaml`        | not a job of its own: Isaac Lab on a host, running the script `CMD` names                                                          |
 

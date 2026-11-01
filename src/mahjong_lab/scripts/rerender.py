@@ -25,7 +25,7 @@ For each frame it writes the arm's base and joints and the laid-out tiles'
 poses into one environment of the recording's task, the other tiles where
 the task parks them, and renders the cameras without stepping the physics,
 --rerenders times, as RTX keeps a history of the frames before. The file is
-laid out as the input's, so src/analysis/compare_renders.py compares them.
+laid out as the input's, so scripts/analysis/compare_renders.py compares them.
 Episodes whose arm, front_cam or tray moved (the tray task's scene moves)
 are refused: their plan holds the moves, but they are not laid out again.
 """

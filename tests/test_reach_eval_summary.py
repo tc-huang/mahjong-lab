@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from analysis.reach_eval_summary import pointing, where
+from reach_eval_summary import pointing, where
 
 
 def row(**kw):

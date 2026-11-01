@@ -33,7 +33,7 @@ most steps over in the height band. Later files have pointing fields: the
 tile the tip pointed at the most steps, and the first it settled on, within
 20 mm of a face's center and -5 to 50 mm above it. Either is summarized.
 
-    uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+    uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 """
 
 import argparse

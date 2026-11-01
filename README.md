@@ -458,7 +458,7 @@ The record job's environment variables; `vast.py`'s parts are in
 ## Training
 
 Policies train with LeRobot in the uv environment: ACT, PI0, PI0.5, SmolVLA
-and Multi-Task DiT go through `scripts/train_lerobot.sh`. Each run's
+and Multi-Task DiT go through `scripts/train/train_lerobot.sh`. Each run's
 settings, cost and results are in [experiments/mahjong](experiments/mahjong/README.md).
 
 The parameters, side by side:
@@ -477,7 +477,7 @@ On a local dataset, on CPU or a Mac's MPS. PI0 and PI0.5 need an
 `HF_TOKEN` whose account accepted the `google/paligemma-3b-pt-224` license.
 
 ```sh
-DATASET_ROOT=dataset/<dataset> scripts/train_lerobot.sh act
+DATASET_ROOT=dataset/<dataset> scripts/train/train_lerobot.sh act
 ```
 
 ### On vast.ai
@@ -499,8 +499,8 @@ uv run python cloud/vast/vast.py --state train finish --repo <owner>/<model>
 
 | File                                                      | Role                                                                                          |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `scripts/train_lerobot.sh`                                | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
-| `scripts/lerobot_train_mahjong.py`                        | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
+| `scripts/train/train_lerobot.sh`                                | lerobot-train with this project's presets for ACT, PI0, PI0.5, SmolVLA and Multi-Task DiT     |
+| `scripts/train/lerobot_train_mahjong.py`                        | split-camera checkpoint support and MPS training fixes; bf16 uses LeRobot's native option     |
 | `src/models/split_camera.py`                              | the preprocessor step that shows pi0.5 `front_cam` as two crops                               |
 | `src/data/global_quantiles.py`, `src/data/hover_dwell.py` | a dataset's quantile stats over all its frames; the hover anchors of perturbed demonstrations |
 | `cloud/vast/vast.py`, `cloud/jobs/train_*.yaml`           | the training tasks on vast.ai                                                                 |
@@ -599,7 +599,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
   --env PHYSICS=ovphysx --env REPO=<owner>/<model> --env REV=step-030000 --env NAME=<run> \
   --env SERVE_ARGS="--settle-steps 10" --follow --yes
 # A Reach evaluation, with `TASK=reach`, is summarized by
-uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
+uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes.jsonl
 ```
 
 The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
@@ -610,7 +610,7 @@ The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 | `--community --machine <machine id>` | the vast.ai community host to rent                                      | leave both out for a secure host, the cheapest offer   |
 | `--task cloud/jobs/eval.yaml`        | the job to run                                                          | `dagger.yaml` and the other jobs under `cloud/jobs/`   |
 | `--follow`                           | stays until the run ends, copies the results home and destroys the host | see [Following a run](cloud/README.md#following-a-run) |
-| `analysis.reach_eval_summary`        | summarizes a Reach evaluation's `episodes.jsonl`                        | only `TASK=reach` needs it                             |
+| `scripts/analysis/reach_eval_summary.py` | summarizes a Reach evaluation's `episodes.jsonl`                        | only `TASK=reach` needs it                             |
 
 <details>
 <summary>Files</summary>
@@ -622,8 +622,8 @@ The parts that differ from a local run; `REPO`, `REV`, `NAME`, `PHYSICS` and
 | `src/mahjong_lab/lerobot_plugin/`    | the task as the LeRobot environment `--env.type=mahjong` that lerobot-eval drives                                                                        |
 | `src/mahjong_lab/remote/`            | the WebSocket server and client between the two environments, and their wire format                                                                      |
 | `src/mahjong_lab/lerobot_sim.py`     | LeRobot's simulator conventions: the datasets' units, frozen ended episodes, and the plugin's check of a server against them                             |
-| `src/analysis/reach_eval_summary.py` | summarizes a reach evaluation's `episodes.jsonl`                                                                                                         |
-| `src/analysis/*_probe.py`            | offline probes of a trained policy: whether it reads its instruction, how closely it replays its data, and so on; see [analysis](src/analysis/README.md) |
+| `scripts/analysis/reach_eval_summary.py` | summarizes a reach evaluation's `episodes.jsonl`                                                                                                         |
+| `scripts/analysis/*_probe.py`            | offline probes of a trained policy: whether it reads its instruction, how closely it replays its data, and so on; see [analysis](scripts/analysis/README.md) |
 | `cloud/jobs/eval.yaml`               | models evaluated as a job, several models or `n_action_steps` one after another on one host                                                              |
 
 </details>
@@ -751,13 +751,12 @@ mahjong-lab/
 │   │   └── remote/    the WebSocket server, client and wire format of evaluation
 │   ├── data/          dataset conversion
 │   ├── models/        what the VLA policies are given
-│   ├── analysis/      offline probes of trained policies, and evaluation summaries
 │   └── vlabench/      evaluating LeRobot checkpoints on VLABench
 ├── archive/v0/        v0, the first light box environment, archived and no longer run
 ├── experiments/       experiment records
 ├── docs/              notes on the simulation's setup, such as its friction
 ├── assets/            the arm, tiles, trays, rack and scenes as USD and STL
-├── scripts/           asset builds, real-arm calibration and rollout, training wrappers
+├── scripts/           asset builds, real-arm calibration and rollout, training wrappers, offline analysis
 ├── cloud/             cloud GPUs for training, recording and evaluation, on vast.ai
 ├── docker/            the CPU Isaac Lab image with this project installed
 └── tests/             pytest; the tests that need Isaac Lab skip themselves outside it

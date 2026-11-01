@@ -17,7 +17,7 @@ features to a file mahjong_lab.scripts.rerender renders again in Isaac Lab's
 environment, which LeRobot does not install into.
 
 The file is laid out as mahjong_lab.scripts.capture_scene's are, so
-src/analysis/compare_renders.py compares it with the render: the dataset's
+scripts/analysis/compare_renders.py compares it with the render: the dataset's
 frames, a camera's by its name, decoded from its videos, the joints
 (joint_pos, radians) and the laid-out tiles' positions (tile_pos), with
 the recording's physics, task, faces, number of tiles and seed. It also

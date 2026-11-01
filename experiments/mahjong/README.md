@@ -28,7 +28,7 @@ The detailed records are in Traditional Chinese, and each starts with its
 conclusions; this page summarizes them in English.
 
 The commands and paths in a record are those of the day it was written; the
-code has moved since, the probes into `src/analysis/` and v0 into
+code has moved since, the probes into `scripts/analysis/` and v0 into
 `archive/v0/` among others. To rerun one, check out the commit the record
 names, as [Reproducing](#reproducing) does with a tag.
 

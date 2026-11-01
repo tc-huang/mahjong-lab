@@ -64,7 +64,7 @@ repos:
     hooks:
       - id: mypy-mahjong
         name: mypy mahjong (uv run)
-        entry: uv run mypy src
+        entry: uv run mypy src scripts/analysis
         language: system
         types: [python]
         pass_filenames: false

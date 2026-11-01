@@ -45,7 +45,7 @@ tile's position best.
 Angles are in degrees, as the datasets store the joints; the arm is the
 action's dimensions but the last, the gripper (0 to 100).
 
-    uv run python -m analysis.grasp_probe tc-huang/act_mahjong_v1_tray01_red_200k \\
+    uv run python scripts/analysis/grasp_probe.py tc-huang/act_mahjong_v1_tray01_red_200k \\
         --revision step-200000 --dataset tc-huang/mahjong_v1_tray01_red \\
         --out outputs/offline/act200k
 """
@@ -61,7 +61,7 @@ import torch
 from huggingface_hub import snapshot_download
 from lerobot.datasets import LeRobotDataset
 
-from analysis.instruction_probe import IMAGE_PREFIX, Probe, device_name
+from instruction_probe import IMAGE_PREFIX, Probe, device_name
 
 PHASES = ("approach", "grasp", "carry_place")
 GRASP_WINDOW = 15

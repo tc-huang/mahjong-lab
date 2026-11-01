@@ -1,5 +1,5 @@
 # Train LeRobot ACT on a LeRobot dataset from the Hugging Face Hub with
-# scripts/train_lerobot.sh:
+# scripts/train/train_lerobot.sh:
 #   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
 #     --gpus "RTX 4090" --max-hours 4 --task cloud/jobs/train_act.yaml \
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
@@ -58,7 +58,7 @@ run: |
   uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo "$HUB_REPO" "${public[@]}" \
     --checkpoints "outputs/lerobot/$JOB_NAME/checkpoints" --job "$JOB_NAME" \
     --attach "$HOME/training_seeds.json" --logs "outputs/lerobot/$JOB_NAME/trackio" -- \
-    scripts/train_lerobot.sh "$POLICY" \
+    scripts/train/train_lerobot.sh "$POLICY" \
     --trackio.enable=true \
     --trackio.disable_artifact=true \
     --num_workers=8 \

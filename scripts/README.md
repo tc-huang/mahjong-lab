@@ -5,8 +5,8 @@ English | [繁體中文](README_zh_hant.md)
 Standalone tools, run from the repository root. They run on different
 interpreters. Two import from `src/`:
 
-- `lerobot_train_mahjong.py` imports `models.split_camera`; it runs in the
-  project's own environment, through `train_lerobot.sh`, so it may use
+- `train/lerobot_train_mahjong.py` imports `models.split_camera`; it runs in the
+  project's own environment, through `train/train_lerobot.sh`, so it may use
   anything that installs.
 - `real/rollout_sim_lens.py` imports `models.split_camera`,
   `data.lerobot_format` and `mahjong_lab.assets` under its own PEP 723
@@ -25,10 +25,11 @@ The interpreters:
 - **`pxr` Python**: a Python with OpenUSD's `pxr`, such as Blender's bundled
   Python.
 - **Isaac Sim**: `/isaac-sim/python.sh`, inside the Isaac Sim container.
+- **project env**: `uv run python scripts/<folder>/<name>.py` in the repository's
+  own environment, for the scripts that import `mahjong_lab` or LeRobot.
 - **host**: shell scripts, on the host with Docker or ffmpeg.
 
-Each section's scripts are in the folder its heading names; only the
-training scripts are in `scripts/` itself. The guide named in each table
+Each section's scripts are in the folder its heading names. The guide named in each table
 explains when and how to run each script.
 
 ## SO follower arm
@@ -90,12 +91,17 @@ v0's Newton viewers and benchmarks (`newton/`), its replays (`replay/`),
 `media/record_newton_view.sh` are archived with v0 in
 [archive/v0/scripts](../archive/v0/README.md).
 
-## Training
+## Training: `train/`
 
 | Script                     | Runs on                                            | Does                                                                                                           | Guide                                                                  |
 | -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `train_lerobot.sh`         | host                                               | trains a LeRobot policy, ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT, on the local dataset `DATASET_ROOT` names | [README](../archive/cloud/skypilot/README.md#train-lerobot-act-or-pi0) |
 | `lerobot_train_mahjong.py` | host, for split-camera checkpoints or MPS training | registers the split-camera processor and applies MPS gradient clipping and checkpoint memory fixes             | [README](../archive/cloud/skypilot/README.md#train-pi05)               |
+
+## Offline analysis: `analysis/`
+
+Run in the project env. The [analysis guide](analysis/README.md) lists each
+probe and summary, what it reads and how to read its numbers.
 
 ## Evaluation on Newton CPU: `eval/`
 

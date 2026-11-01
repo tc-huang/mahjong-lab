@@ -31,7 +31,7 @@ episodes cannot stand in for this: files recorded before 2026-10-29 hold
 no tile_pose, as Isaac Lab's InteractiveScene.get_state leaves out rigid
 object collections, the tiles.
 
-src/analysis/compare_renders.py compares two engines' files.
+scripts/analysis/compare_renders.py compares two engines' files.
 """
 
 import argparse

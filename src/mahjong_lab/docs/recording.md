@@ -190,7 +190,7 @@ order Isaac Lab gives them, x, y, z, w in `v3.0.0`.
 
 `src/data/export_scene.py` exports an episode's scene and frames, and
 `mahjong_lab.scripts.rerender` renders it again on any engine's renderer,
-e.g. a PhysX episode on OVRTX; `src/analysis/compare_renders.py` compares
+e.g. a PhysX episode on OVRTX; `scripts/analysis/compare_renders.py` compares
 the two. On 2026-10-29, a Newton reach episode rendered again on Newton
 matched its HDF5 frames to within 0.001 of a level on average, and its
 dataset's to within 1.9 (PSNR 38.5 dB), the videos' compression. Episodes

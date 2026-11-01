@@ -18,7 +18,7 @@ checkpoint being written. Runs in the repository's uv environment.
 
     uv run --no-dev python cloud/jobs/hub_checkpoints.py --repo <user>/<model> \\
         --checkpoints outputs/lerobot/<job>/checkpoints --job <job> \\
-        -- scripts/train_lerobot.sh act --steps=50000
+        -- scripts/train/train_lerobot.sh act --steps=50000
 
 Every --every seconds, each step directory of --checkpoints that lerobot has
 finished saving (checkpoints/last links to a step only once its directory is
