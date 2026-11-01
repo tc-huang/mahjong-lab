@@ -8,29 +8,21 @@
 
 這個 repository 就是這個專案：在 Isaac Lab 裡建任務，用 scripted policy 錄示範，用 LeRobot 拿來訓練 ACT、SmolVLA 和 pi0.5，再把最好的 checkpoint 放到實體 SO-100 上跑。大部分的工作是找出 policy 為什麼失敗，再拿每個修正和前一個比；[實驗紀錄](experiments/mahjong/README_zh_hant.md)保留了每一次執行，包括失敗的和它們的費用。
 
-|                                       Reach7TwosFaces：指向指定的牌                                        |                                 Tray1RedFaces：把紅中放進托盤                                  |                                    Tray7TwosFaces：把指定的牌放進托盤                                     |
-| :--------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------: |
-| ![手臂停在七張牌中的東風上方，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_reach07_twos.webp) | ![夾起紅中放進托盤，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_tray01_red.webp) | ![從七張牌中夾起白板放進托盤，左為 front_cam，右為 gripper_cam](assets/media/mahjong_v1_tray07_twos.webp) |
-
-<sub>scripted 示範，取自 Hugging Face 集合 [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations) 各資料集的第 0 回合：左邊是 `front_cam`，右邊是 `gripper_cam`，是 policy 看到的畫面，實際速度播放。牌面圖以 CC BY-SA 4.0 授權（[出處](assets/objects/mahjong/ARTWORK_NOTICE.md)）。實機的 rollout 也公開了，包括失敗的回合：[最好的托盤模型的 13 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)。</sub>
+實機的 rollout 也公開了，包括失敗的回合：
+[最好的托盤模型的 13 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)。
 
 ## 結果
 
-成功回合數／回合數，括號內是 Wilson 95 % 信賴區間。模擬是在 Isaac Lab（PhysX、RTX 渲染）裡、訓練沒看過的擺法上做閉迴路評估。
+各任務與為它訓練的 policy；結果先不放。每次實驗的結果與對應的模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#結果總覽)。
 
-| 任務                                           | Policy | 模擬                        | 實體 SO-100               |
-| ---------------------------------------------- | ------ | --------------------------- | ------------------------- |
-| Reach7TwosFaces：從 7 張牌中指向指定的牌       | pi0.5  | 60/84（71 %，61 到 80 %）   |                           |
-| Tray1RedFaces：把唯一的紅中放進托盤            | ACT    | 31/50（62 %，48 到 74 %）   |                           |
-| Tray7TwosFaces：從 7 張中夾起指定的牌放進托盤  | pi0.5  | 57/84（68 %，57 到 77 %）   | 10/13（77 %，50 到 92 %） |
-| Rack1RedFaces：把立著的紅中放進牌架            | ACT    | 84/84（100 %，96 到 100 %） |                           |
-| StandRack1RedFaces：把躺著的牌立起來再放進牌架 | ACT    | 22/48（46 %，33 到 60 %）   |                           |
-| StandRack7TwosFaces：同上，7 張中指定的那張    | pi0.5  | 0/19，尚未解決              |                           |
-
-這些數字還沒有說明的：
-
-- 每個結果都只來自一次訓練；同一個模型在同樣的擺法上再評估一次，可以差 3 到 4 回合。
-- 實機的 10/13 只測一種目標牌（二筒），七張牌每回合由我手擺成不同擺法，每回合都從模擬的起始姿勢開始（`--sim-start`）。
+| 任務                                           | Policy |
+| ---------------------------------------------- | ------ |
+| Reach7TwosFaces：從 7 張牌中指向指定的牌       | pi0.5  |
+| Tray1RedFaces：把唯一的紅中放進托盤            | ACT    |
+| Tray7TwosFaces：從 7 張中夾起指定的牌放進托盤  | pi0.5  |
+| Rack1RedFaces：把立著的紅中放進牌架            | ACT    |
+| StandRack1RedFaces：把躺著的牌立起來再放進牌架 | ACT    |
+| StandRack7TwosFaces：同上，7 張中指定的那張    | pi0.5  |
 
 ## 發現
 
@@ -38,13 +30,6 @@
 2. **示範裡的停頓讓 policy 懸停不下。** 每段 scripted 移動都從靜止開始、到靜止結束，所以 50 步的 chunk 把下降排在第 10 步之後，每 10 步重新規劃一次就又往後延。閉迴路追蹤顯示，要不要下降幾乎只看關節 state，把相機畫面塗黑也不變；改用不停頓的示範後才有第一批成功，22/84。（[懸停推動資料](experiments/mahjong/v1_pi05_tray07_twos_dart_zh_hant.md)、[DAgger 模型上實機](experiments/mahjong/v1_pi05_tray07_twos_split_dagger1_real_zh_hant.md)）
 3. **瓶頸是認牌，細到筆畫。** 在 pi0.5 的 224 × 224 輸入裡一張牌約 18 像素寬，萬子的數字選對的機率和三選一亂猜差不多。把 `front_cam` 切成兩張 224 的畫面（另外多訓練 15K 步），夾錯牌從 30 回合降到 5 回合。（[主要發現](experiments/mahjong/README_zh_hant.md#主要發現)）
 4. **環境和工具的 bug 看起來就像 policy 很差。** LeRobot 0.6.1 把各回合的 quantile 取平均，讓 20 到 30 % 的 state 在邊界被截斷；RTX 在第一幀顯示上一回合的畫面；CPU 忙時串流影片編碼會掉幀。每份紀錄都寫了怎麼追出來的。（[quantile 統計](experiments/mahjong/v1_lerobot_quantile_stats_zh_hant.md)）
-
-## 對上游的貢獻
-
-從這個專案出來、已併入 LeRobot 的：
-
-- [huggingface/lerobot#5023](https://github.com/huggingface/lerobot/pull/5023)：可選用的 fused Adam/AdamW；pi0.5 完整微調每步少花 15.6 % 的時間。
-- [huggingface/lerobot#5022](https://github.com/huggingface/lerobot/pull/5022)：`VLABenchEnv` 原本把 task 名稱（例如 `select_fruit`）當成指令送給 policy，而不是 VLABench 產生的指令。
 
 | 想看的內容                               | 位置                                                                                   |
 | ---------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -116,7 +101,7 @@ LeRobot 和 Isaac Lab 不能裝在同一個 Python 環境：LeRobot 把 `numpy` 
 
 ## 任務
 
-SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個任務都有一張牌（紅中，`1RedFaces`）和七張牌（二的牌面，`7TwosFaces`）兩個版本，七張牌的版本由指令指名要處理哪一張。
+模擬裡的 SO-101（實機是 SO-100，見[硬體](#硬體)）依指令在 light box 裡操作麻將牌。共有五個任務，每個任務都有一張牌（紅中，`1RedFaces`）和七張牌（二的牌面，`7TwosFaces`）兩個版本，七張牌的版本由指令指名要處理哪一張。
 
 七張牌是三種數牌各取「二」，加上東風和三元牌；一張牌是紅中：
 
@@ -146,23 +131,6 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack，7 張牌：East Wind" width="320">           |
 | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)  | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack，1 張牌：Red Dragon" width="320"> |
 | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7    | [資料集](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack07_twos.webp" alt="StandRack，7 張牌：East Wind" width="320"> |
-
-## 目前的模型
-
-目前訓練出來的 ACT 與 pi0.5，在模擬裡的結果；標「尚未做」的是還沒做。結果是用訓練沒看過的 seed 跑的「成功回合 / 總回合」，引擎、示範資料和步數各不相同，要比較請看各自的紀錄。每個 task 的資料集與全部模型見 [experiments/mahjong](experiments/mahjong/README_zh_hant.md#各-task-的資料集與模型)。
-
-| Task                                   | ACT                                                                                                                                                                                          | pi0.5                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | 尚未做                                                                                                                                                                                       | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     | 尚未做                                                                                                                                                                                       | 60/84 (71 %)，30K 步<br>[`pi05_mahjong_v1_reach07_twos_dart_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_twos_dart_30k)<br>[紀錄](experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md)                                                                                                                                                                |
-| `Mahjong-Tray1RedFaces-SO101-v1`       | 31/50 (62 %)，200K 步<br>[`act_mahjong_v1_tray01_red_200k`](https://huggingface.co/tc-huang/act_mahjong_v1_tray01_red_200k)<br>[紀錄](experiments/mahjong/v1_act_tray01_red_zh_hant.md)      | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      | 尚未做                                                                                                                                                                                       | 57/84 (68 %)，30K 步<br>[`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr)<br>[紀錄](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)<br>加一輪 DAgger 的 [`pi05_mahjong_v1_tray07_twos_split_dagger1`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_split_dagger1)：62/84 (74 %) |
-| `Mahjong-Stand1RedFaces-SO101-v1`      | 尚未做                                                                                                                                                                                       | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     | 尚未做                                                                                                                                                                                       | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-Rack1RedFaces-SO101-v1`       | 84/84 (100 %)，200K 步<br>[`act_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/act_mahjong_v1_rack01_red)<br>[紀錄](experiments/mahjong/v1_act_rack01_red_zh_hant.md)               | 48/84 (57 %)，15K 步<br>[`pi05_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/pi05_mahjong_v1_rack01_red)<br>[紀錄](experiments/mahjong/v1_pi05_rack01_red_zh_hant.md)                                                                                                                                                                                             |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      | 尚未做                                                                                                                                                                                       | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  | 22/48 (46 %)，200K 步<br>[`act_mahjong_v1_standrack01_red`](https://huggingface.co/tc-huang/act_mahjong_v1_standrack01_red)<br>[紀錄](experiments/mahjong/v1_act_standrack01_red_zh_hant.md) | 尚未做                                                                                                                                                                                                                                                                                                                                                                      |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | 尚未做                                                                                                                                                                                       | 0/19，20K 步<br>[`pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)<br>[紀錄](experiments/mahjong/v1_pi05_standrack07_twos_zh_hant.md)                                                                                                                                                                                   |
 
 ## 相機校正
 
@@ -312,7 +280,7 @@ job 會寫出 `outputs/accept/<任務>_<牌面>_<引擎>.json`，記錄 policy�
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
-`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和[物理驗收的 policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)相同，各任務有哪些見那裡的表。
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)相同，各任務有哪些見那裡的表。
 
 | 選項            | 意思                                                                     | 可以是                                                                 |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |

@@ -16,39 +16,23 @@ testing each fix against the one before it; the
 [experiment records](experiments/mahjong/README.md) keep every run,
 the failed ones and their cost included.
 
-|                                                Reach7TwosFaces: point at the named tile                                                 |                                             Tray1RedFaces: seat the red dragon in the tray                                              |                                                      Tray7TwosFaces: seat the named tile in the tray                                                       |
-| :-------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| ![The arm points at the East Wind tile among seven tiles, through front_cam and gripper_cam](assets/media/mahjong_v1_reach07_twos.webp) | ![The arm picks up the Red Dragon and seats it in the tray, through front_cam and gripper_cam](assets/media/mahjong_v1_tray01_red.webp) | ![The arm picks the White Dragon out of seven tiles and seats it in the tray, through front_cam and gripper_cam](assets/media/mahjong_v1_tray07_twos.webp) |
-
-<sub>Scripted demonstrations, episode 0 of the datasets in the Hugging Face
-collection [Mahjong v1 sim demonstrations](https://huggingface.co/collections/tc-huang-mahjong/mahjong-v1-sim-demonstrations):
-`front_cam` on the left and `gripper_cam` on the right, as the policy sees them,
-in real time. The tile artwork is CC BY-SA
-4.0 ([attribution](assets/objects/mahjong/ARTWORK_NOTICE.md)). The
-real-arm rollouts, failures included, are public as well:
-[the 13 episodes of the best tray model](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10).</sub>
+The real-arm rollouts, failures included, are public:
+[the 13 episodes of the best tray model](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10).
 
 ## Results
 
-Successes over episodes, with Wilson 95 % intervals. Simulation is closed
-loop in Isaac Lab (PhysX, RTX rendering) on layouts training never saw.
+The tasks and the policy trained for each; the results are left out for now.
+Every run's result, with its model, is in
+[experiments/mahjong](experiments/mahjong/README.md#results).
 
-| Task                                                    | Policy | Simulation                 | Real SO-100              |
-| ------------------------------------------------------- | ------ | -------------------------- | ------------------------ |
-| Reach7TwosFaces: point at the named one of 7 tiles      | pi0.5  | 60/84 (71 %, 61 to 80 %)   |                          |
-| Tray1RedFaces: seat a lone red dragon in the tray       | ACT    | 31/50 (62 %, 48 to 74 %)   |                          |
-| Tray7TwosFaces: pick the named one of 7, seat it        | pi0.5  | 57/84 (68 %, 57 to 77 %)   | 10/13 (77 %, 50 to 92 %) |
-| Rack1RedFaces: put a standing red dragon in the rack    | ACT    | 84/84 (100 %, 96 to 100 %) |                          |
-| StandRack1RedFaces: stand a lying tile up, then rack it | ACT    | 22/48 (46 %, 33 to 60 %)   |                          |
-| StandRack7TwosFaces: the same, the named one of 7       | pi0.5  | 0/19, open                 |                          |
-
-What these numbers do not yet show:
-
-- Each comes from one training run; a second evaluation of the same model on
-  the same layouts can differ by 3 or 4 episodes.
-- The real-arm 10/13 is one target, the Two Dots, among seven tiles placed by
-  hand in a different layout each episode, with each episode started from the
-  simulator's start pose (`--sim-start`).
+| Task                                                    | Policy |
+| ------------------------------------------------------- | ------ |
+| Reach7TwosFaces: point at the named one of 7 tiles      | pi0.5  |
+| Tray1RedFaces: seat a lone red dragon in the tray       | ACT    |
+| Tray7TwosFaces: pick the named one of 7, seat it        | pi0.5  |
+| Rack1RedFaces: put a standing red dragon in the rack    | ACT    |
+| StandRack1RedFaces: stand a lying tile up, then rack it | ACT    |
+| StandRack7TwosFaces: the same, the named one of 7       | pi0.5  |
 
 ## What I found
 
@@ -85,17 +69,6 @@ What these numbers do not yet show:
 The detailed records are in Traditional Chinese, each starting with its
 conclusions; [the experiments page](experiments/mahjong/README.md)
 summarizes them in English.
-
-## Upstream contributions
-
-From this project, merged into LeRobot:
-
-- [huggingface/lerobot#5023](https://github.com/huggingface/lerobot/pull/5023):
-  an opt-in fused Adam/AdamW flag; pi0.5 full fine-tuning takes 15.6 % less
-  time per step.
-- [huggingface/lerobot#5022](https://github.com/huggingface/lerobot/pull/5022):
-  `VLABenchEnv` sent the task name, such as `select_fruit`, to the policy in
-  place of VLABench's instruction.
 
 | To read                                                                         | Where                                                                                    |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -188,7 +161,8 @@ Lab's environment while `lerobot-eval` drives it from this project through
 
 ## Tasks
 
-The SO-101 handles mahjong tiles in the light box as an instruction says.
+In simulation, an SO-101 (the real arm is an SO-100, see [Hardware](#hardware))
+handles mahjong tiles in the light box as an instruction says.
 There are five tasks, each with a version of one tile, the Red Dragon
 (`1RedFaces`), and one of seven tiles, the twos faces (`7TwosFaces`), where
 the instruction names which one.
@@ -227,23 +201,6 @@ Each task's definition, success and failure are in
 | `Mahjong-Rack7TwosFaces-SO101-v1`      | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac)       | <img src="assets/media/mahjong_v1_rack07_twos.webp" alt="Rack, 7 tiles: East Wind" width="320">           |
 | `Mahjong-StandRack1RedFaces-SO101-v1`  | 1     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack01_red_ovphysx_detour_vary_off5_mirabilis-mac)  | <img src="assets/media/mahjong_v1_standrack01_red.webp" alt="StandRack, 1 tile: Red Dragon" width="320">  |
 | `Mahjong-StandRack7TwosFaces-SO101-v1` | 7     | [Dataset](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_mirabilis-mac) | <img src="assets/media/mahjong_v1_standrack07_twos.webp" alt="StandRack, 7 tiles: East Wind" width="320"> |
-
-## Current models
-
-How the ACT and pi0.5 models trained so far do in simulation; "not yet" marks what is not done. Results are successful / total episodes on seeds the training did not see, and the engine, demonstrations and steps differ per row, so compare through each record. Every task's datasets and models are in [experiments/mahjong](experiments/mahjong/README.md#datasets-and-models-by-task).
-
-| Task                                   | ACT                                                                                                                                                                                               | pi0.5                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Mahjong-Reach1RedFaces-SO101-v1`      | not yet                                                                                                                                                                                           | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-Reach7TwosFaces-SO101-v1`     | not yet                                                                                                                                                                                           | 60/84 (71 %), 30K steps<br>[`pi05_mahjong_v1_reach07_twos_dart_30k`](https://huggingface.co/tc-huang/pi05_mahjong_v1_reach07_twos_dart_30k)<br>[record](experiments/mahjong/v1_pi05_reach07_twos_dart_zh_hant.md)                                                                                                                                                                       |
-| `Mahjong-Tray1RedFaces-SO101-v1`       | 31/50 (62 %), 200K steps<br>[`act_mahjong_v1_tray01_red_200k`](https://huggingface.co/tc-huang/act_mahjong_v1_tray01_red_200k)<br>[record](experiments/mahjong/v1_act_tray01_red_zh_hant.md)      | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-Tray7TwosFaces-SO101-v1`      | not yet                                                                                                                                                                                           | 57/84 (68 %), 30K steps<br>[`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr)<br>[record](experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)<br>with a round of DAgger, [`pi05_mahjong_v1_tray07_twos_split_dagger1`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_split_dagger1): 62/84 (74 %) |
-| `Mahjong-Stand1RedFaces-SO101-v1`      | not yet                                                                                                                                                                                           | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-Stand7TwosFaces-SO101-v1`     | not yet                                                                                                                                                                                           | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-Rack1RedFaces-SO101-v1`       | 84/84 (100 %), 200K steps<br>[`act_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/act_mahjong_v1_rack01_red)<br>[record](experiments/mahjong/v1_act_rack01_red_zh_hant.md)               | 48/84 (57 %), 15K steps<br>[`pi05_mahjong_v1_rack01_red`](https://huggingface.co/tc-huang/pi05_mahjong_v1_rack01_red)<br>[record](experiments/mahjong/v1_pi05_rack01_red_zh_hant.md)                                                                                                                                                                                                    |
-| `Mahjong-Rack7TwosFaces-SO101-v1`      | not yet                                                                                                                                                                                           | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-StandRack1RedFaces-SO101-v1`  | 22/48 (46 %), 200K steps<br>[`act_mahjong_v1_standrack01_red`](https://huggingface.co/tc-huang/act_mahjong_v1_standrack01_red)<br>[record](experiments/mahjong/v1_act_standrack01_red_zh_hant.md) | not yet                                                                                                                                                                                                                                                                                                                                                                                 |
-| `Mahjong-StandRack7TwosFaces-SO101-v1` | not yet                                                                                                                                                                                           | 0/19, 20K steps<br>[`pi05_mahjong_v1_standrack07_twos`](https://huggingface.co/tc-huang/pi05_mahjong_v1_standrack07_twos)<br>[record](experiments/mahjong/v1_pi05_standrack07_twos_zh_hant.md)                                                                                                                                                                                          |
 
 ## Camera calibration
 
@@ -413,7 +370,7 @@ records. The options, the public datasets and what recording costs are in
 
 The `record` options are given directly locally, and inside `RECORD_ARGS` on
 vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
-and `--start-still` mean what they do in the [policy options of Physics acceptance](src/mahjong_lab/README.md#policy-options),
+and `--start-still` mean what they do in the [policy options](src/mahjong_lab/README.md#policy-options),
 whose table says which tasks have which.
 
 | Option          | Meaning                                                                                        | Can be                                                                  |
