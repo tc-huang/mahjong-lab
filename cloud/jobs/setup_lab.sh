@@ -17,8 +17,8 @@
 # them, run from the repository's root
 # on the host: the system libraries Kit loads, where the image lacks them;
 # checks of the NVIDIA driver and the graphics libraries the host exposes;
-# uv; the arm's meshes; and Isaac Lab at ISAACLAB_REF with its ov, viser and
-# video extras, and isaacsim unless PHYSICS is ovphysx. It
+# uv; the arm's meshes; and Isaac Lab at ISAACLAB_REF with its ov and viser
+# extras, and isaacsim unless PHYSICS is ovphysx. It
 # takes ACCEPT_EULA, MIN_DRIVER, ISAACLAB_REF and PHYSICS from the job's
 # envs.
 #
@@ -81,13 +81,11 @@ if [ ! -d "${HOME}/IsaacLab/.git" ]; then
 fi
 git -C "${HOME}/IsaacLab" fetch -q --depth 1 origin "${ISAACLAB_REF}"
 git -C "${HOME}/IsaacLab" checkout -q FETCH_HEAD
-# video: moviepy and imageio-ffmpeg, which v0's scripted_rack.py --video_dir
-# used (archive/v0); nothing in src/ or scripts/ does now.
 # ov: OvPhysX and OVRTX, for physics=ovphysx; a process runs them or
 # Kit, never both.
 # A job on PHYSICS=ovphysx runs no Kit, so it needs no Isaac Sim: it can
 # set up on a plain CUDA image, as a community host's, without pulling
 # Isaac Sim's wheels.
-extras=(--extra ov --extra viser --extra video)
+extras=(--extra ov --extra viser)
 [ "${PHYSICS:-}" = ovphysx ] || extras+=(--extra isaacsim)
 (cd "${HOME}/IsaacLab" && uv sync --managed-python "${extras[@]}")
