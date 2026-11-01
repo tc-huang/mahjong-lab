@@ -144,7 +144,6 @@ PI0, SmolVLA and the VLABench tasks are archived in [`archive/cloud/skypilot`](.
 | `git_commit.py`        | `accept.py`, `record.py`, `eval.py` and `dagger.py`: the code's commit, or exit 8  |
 | `hub_repos.py`         | `vast.py`: opens the repos a job writes, before renting                            |
 | `hub_checkpoints.py`   | the training jobs: runs the training, pushing each checkpoint saved                |
-| `sync_wandb.py`        | by hand: syncs the `wandb/` of historical LeRobot 0.6.1 runs                       |
 
 ### Isaac Lab jobs
 

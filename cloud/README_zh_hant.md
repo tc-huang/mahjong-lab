@@ -144,7 +144,6 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 | `git_commit.py`        | `accept.py`、`record.py`、`eval.py`、`dagger.py`：程式碼的 commit，拿不到就以 8 結束 |
 | `hub_repos.py`         | `vast.py`：租機器前開好 job 要寫的 repo                                              |
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                                   |
-| `sync_wandb.py`        | 手動執行：同步先前 LeRobot 0.6.1 訓練存在 `wandb/` 的紀錄                            |
 
 ### Isaac Lab job
 
