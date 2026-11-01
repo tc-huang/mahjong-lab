@@ -605,16 +605,13 @@ def scripts(
     overrides: dict[str, str],
     left_out: tuple[str, ...] = (),
     run: Path | None = None,
-    extra: dict[str, str] | None = None,
     commit: str | None = None,
     image: str | None = None,
 ) -> dict[str, str]:
     """The files the instance runs: env.sh, secrets.sh, setup.sh, run.sh,
     main.sh; overrides set the task's envs, as sky launch --env does, and,
     with run, which replaces the task's run, envs of run's own too. The
-    secrets in left_out, and the registry's, are not written. extra maps a
-    secret to export to the shell or .env name its value is read from, e.g.
-    a token that can write only one repository. commit, the code's, goes to
+    secrets in left_out, and the registry's, are not written. commit, the code's, goes to
     GIT_COMMIT whatever overrides say, as the host has no .git to ask, and
     image, the one the task runs on, to IMAGE, which a container cannot
     tell itself."""
@@ -633,7 +630,7 @@ def scripts(
     if unknown:
         sys.exit(f"not secrets of {task_path.name}: {sorted(unknown)}")
     wanted = {k: v for k, v in declared.items() if k not in left_out}
-    extra = {**{k: v for k, v in SOURCES.items() if k in wanted}, **(extra or {})}
+    extra = {k: v for k, v in SOURCES.items() if k in wanted}
     found = secrets({k: v for k, v in wanted.items() if k not in extra})
     for name, source in extra.items():
         found[name] = secrets({source: None})[source]
@@ -894,7 +891,6 @@ def launch(args) -> None:
         overrides,
         tuple(args.no_secret),
         args.run,
-        dict(e.split("=", 1) for e in args.secret),
         commit=commit,
         image=name,
     )
@@ -1110,13 +1106,6 @@ def main() -> None:
         "--min-driver", help="default: the task's MIN_DRIVER env, else 580.65"
     )
     p.add_argument("--no-secret", action="append", default=[], metavar="NAME")
-    p.add_argument(
-        "--secret",
-        action="append",
-        default=[],
-        metavar="NAME=SOURCE",
-        help="export NAME with the value of SOURCE from the shell or .env",
-    )
     p.add_argument("--run", type=Path, help="a script to run in place of the task's")
     p.add_argument("--hold", action="store_true", help="upload, start nothing")
     p.add_argument(

@@ -151,9 +151,8 @@ def test_every_task_runs_on_the_public_image_with_no_login(vast):
     assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
 
 
-def test_extra_secret_and_run_envs(vast, task, monkeypatch, tmp_path):
+def test_run_envs(vast, task, monkeypatch, tmp_path):
     monkeypatch.setattr(vast, "REPO", tmp_path)
-    monkeypatch.setenv("HF_TOKEN_ONE_REPO", "hf_scoped")
     monkeypatch.delenv("HF_TOKEN", raising=False)
     run = tmp_path / "run.sh"
     run.write_text("echo $HUB_DATASET\n")
@@ -162,9 +161,8 @@ def test_extra_secret_and_run_envs(vast, task, monkeypatch, tmp_path):
         {"HUB_DATASET": "u/d"},
         left_out=("HF_TOKEN",),
         run=run,
-        extra={"HF_TOKEN": "HF_TOKEN_ONE_REPO"},
     )
-    assert files["secrets.sh"] == "export HF_TOKEN=hf_scoped\n"
+    assert files["secrets.sh"] == ""
     assert "export HUB_DATASET=u/d\n" in files["env.sh"]
     with pytest.raises(SystemExit):
         vast.scripts(task, {"HUB_DATASET": "u/d"}, left_out=("HF_TOKEN",))
@@ -702,3 +700,8 @@ def test_community_sh_gives_every_launch_the_required_flags():
     assert len(launches) == 2
     for launch in launches:
         assert '--gpus "$GPUS"' in launch and '--max-hours "$MAX_HOURS"' in launch
+
+
+def test_community_sh_uses_only_the_organizations_token():
+    script = (ROOT / "cloud/vast/community.sh").read_text()
+    assert "HF_SECRET" not in script and "--secret" not in script

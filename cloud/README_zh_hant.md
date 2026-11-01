@@ -47,22 +47,22 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 
 `--state NAME` 寫在指令前面，把機器的狀態存在 `outputs/vast/NAME.json`，所以可以同時開好幾台：每台機器用一個名字，之後對它下的指令都帶同一個名字。
 
-| `launch` 旗標                                          | 預設                 | 意思                                                                                       |
-| ------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
-| `--gpus <GPU> ...`                                     | 必填                 | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上      |
-| `--max-hours <H>`                                      | 必填                 | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                                 |
-| `--task <yaml>`                                        | `train_pi05.yaml`    | 要跑的 job                                                                                 |
-| `--env KEY=VALUE`                                      |                      | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                              |
-| `--commit <ref>`                                       | `HEAD`               | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動               |
-| `--max-dph`、`--disk`                                  | 每小時 $2.1、220 GB  | 機器每小時的價格上限；硬碟大小                                                             |
-| `--ram`、`--cpus`                                      | 見下、8              | 主機記憶體（GB）；CPU 核心數                                                               |
-| `--min-driver`                                         | task 的 `MIN_DRIVER` | 最舊可接受的 NVIDIA driver；task 沒有設定時是 580.65                                       |
-| `--community`                                          | 關                   | 租個人提供的主機：先讀 [community 主機](#community-主機)                                   |
-| `--offer`、`--machine`                                 | 最便宜的             | 租這個 offer，或這台機器的 offer                                                           |
-| `--no-secret`、`--secret`                              |                      | 不把 task 的某個 secret 放上主機；用 shell 或 `.env` 裡另一個名稱的值填入（`NAME=SOURCE`） |
-| `--run`、`--hold`、`--resume`                          |                      | 用自己的腳本取代 task 的 run；只上傳不啟動；在已租的機器上啟動                             |
-| `--label`                                              | `pi05-train`         | 機器在 vast.ai 後台顯示的名稱                                                              |
-| `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                                    |
+| `launch` 旗標                                          | 預設                 | 意思                                                                                  |
+| ------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------- |
+| `--gpus <GPU> ...`                                     | 必填                 | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上 |
+| `--max-hours <H>`                                      | 必填                 | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                            |
+| `--task <yaml>`                                        | `train_pi05.yaml`    | 要跑的 job                                                                            |
+| `--env KEY=VALUE`                                      |                      | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                         |
+| `--commit <ref>`                                       | `HEAD`               | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動          |
+| `--max-dph`、`--disk`                                  | 每小時 $2.1、220 GB  | 機器每小時的價格上限；硬碟大小                                                        |
+| `--ram`、`--cpus`                                      | 見下、8              | 主機記憶體（GB）；CPU 核心數                                                          |
+| `--min-driver`                                         | task 的 `MIN_DRIVER` | 最舊可接受的 NVIDIA driver；task 沒有設定時是 580.65                                  |
+| `--community`                                          | 關                   | 租個人提供的主機：先讀 [community 主機](#community-主機)                              |
+| `--offer`、`--machine`                                 | 最便宜的             | 租這個 offer，或這台機器的 offer                                                      |
+| `--no-secret`                                          |                      | 不把 task 的某個 secret 放上主機                                                      |
+| `--run`、`--hold`、`--resume`                          |                      | 用自己的腳本取代 task 的 run；只上傳不啟動；在已租的機器上啟動                        |
+| `--label`                                              | `pi05-train`         | 機器在 vast.ai 後台顯示的名稱                                                         |
+| `--watchdog`、`--self-stop-minutes`、`--min-down-mbps` | stop、15、20         | 見[安全機制](#安全機制)                                                               |
 
 `--resume` 一樣要帶必填的旗標，所以把同樣的參數再給一次。修好並 commit 之後，用 `launch <同樣的參數> --commit <新的 sha> --resume` 在同一台機器重跑，setup 只要幾秒。
 
@@ -182,7 +182,7 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 `--community` 拿掉資料中心和 verified 的條件。個人提供的主機價格約一半，但**主機方看得到機器上的所有東西，包括 secret**。要自己決定放什麼上去：
 
 - `vast.py --community` 會帶上 yaml 的 secret，除非用 `--no-secret NAME` 排除。
-- `community.sh` 只留下 `HF_TOKEN`，其他都排除；`HF_TOKEN` 的值來自 `HF_SECRET`，預設是 `HF_TOKEN_JOBS`。所以預設情況下，主機上有 organization 的 token，可以寫它所有的 repo。要縮小範圍，把 `HF_SECRET` 設成 `.env` 裡一把只能存取這次 repo 的 token 名稱。
+- `community.sh` 只留下 `HF_TOKEN`，其他都排除；`HF_TOKEN` 一律是 `HF_TOKEN_JOBS`，這是 job 唯一使用的 Hub token。所以主機上有 organization 的 token，可以寫它所有的 repo。
 
 挑機器要算整趟的總價：有些主機下載每 GB 收 $0.016，基本 image、Isaac Lab 的套件加 Isaac Sim 的 wheel 約 50 GB（這是 job 還跑在私有 image 上時量的）。
 
@@ -207,7 +207,6 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 | `MAX_DPH`、`DISK`、`RAM` | $1.2、150 GB、`ram_floor` 的值 | 同 `vast.py`                                                                         |
 | `MAX_HOURS`              | 3                              | 時間一到看門狗就刪機器，不論狀況如何                                                 |
 | `STATE`                  | yaml 的名稱                    | `outputs/vast/STATE.json`                                                            |
-| `HF_SECRET`              | `HF_TOKEN_JOBS`                | `.env` 裡要當成主機 `HF_TOKEN` 的 token                                              |
 | `TOKENIZER`              | eval、dagger、lab 是 1         | 在 `--hold` 和 `--resume` 之間，把 PaliGemma 的 tokenizer 從本機 Hub 快取複製到主機  |
 | `FETCH`                  | 依 job，見下                   | 要傳回本機的目錄（repository 底下）                                                  |
 | `EARLY_STOP="MIN MOST"`  | 關                             | 評估至少 `MIN` 回合結束時成功不超過 `MOST` 次就停，例如 `"28 2"`                     |

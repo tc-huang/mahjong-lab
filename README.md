@@ -252,9 +252,9 @@ policy sees the field of view the real cameras give. Each camera is
 calibrated once at 640 × 480 with a chessboard; the results are committed in
 [`experiments/mahjong/results/camera_calib`](experiments/mahjong/results/camera_calib).
 
-| Camera        | Real camera           | Calibrated                      | Simulated lens                                                                          |
-| ------------- | --------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `front_cam`   | Logitech C920         | vertical field of view 42.36°   | 3.67 mm focal length, set on the light box scene's camera                               |
+| Camera        | Real camera           | Calibrated                      | Simulated lens                                                                |
+| ------------- | --------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| `front_cam`   | Logitech C920         | vertical field of view 42.36°   | 3.67 mm focal length, set on the light box scene's camera                     |
 | `gripper_cam` | Vinmooog 1080p webcam | horizontal field of view 41.25° | 3.6 mm focal length, 2.71 mm aperture, in `assets/scenes/mahjong/layout.json` |
 
 The simulated lenses are pinhole: the real lenses' distortion and
@@ -348,12 +348,12 @@ It passes only if both hold:
 
 The reach task is the exception: its tool does not tally successes, and it passes if the program ends normally (exit code 0). The local `run_*` tools are stricter: every episode must succeed, or they exit with 1.
 
-|        | Locally                                        | On vast.ai                                                       |
-| ------ | ---------------------------------------------- | ---------------------------------------------------------------- |
-| Engine | Newton MuJoCo-Warp, on CPU                     | `ovphysx` (or `isaacsim_physx`), the engine that records         |
+|        | Locally                                        | On vast.ai                                                                     |
+| ------ | ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| Engine | Newton MuJoCo-Warp, on CPU                     | `ovphysx` (or `isaacsim_physx`), the engine that records                       |
 | Use    | checks the code and the plumbing, not the data | the real acceptance; run it before recording, the record job does not check it |
-| Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                          |
-| Result | printed; exits with 1 if an episode failed     | a JSON file in `outputs/accept/`                                 |
+| Size   | your choice, e.g. 2 environments × 2 episodes  | 16 environments × 8 episodes by default                                        |
+| Result | printed; exits with 1 if an episode failed     | a JSON file in `outputs/accept/`                                               |
 
 What is accepted is a set of policy options (`--faces`, `--detour`, `--vary` and so on): locally they go to a `run_*` tool, on vast.ai in `RECORD_ARGS`, written as the record job's are, so acceptance and recording use the same set. The options each task has are in [policy options](src/mahjong_lab/README.md#policy-options).
 
@@ -688,11 +688,11 @@ measured.
 The tray and the rack print in Bambu Lab PLA Basic Black, flat on the bed, with
 no supports:
 
-| Tray | Rack | Zero-pose jig |
-| --- | --- | --- |
-| <img src="assets/media/mahjong_tray_model.webp" alt="The tray: a pocket with finger reliefs in its long walls" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="The rack: a sloping groove with a low front lip, a back wall and an end stop" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="The SO-100 at its zero pose on the two stands" width="200"> |
-| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl), [`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl), seven slots | two stands, `zero_jig_rear.stl` and `zero_jig_front.stl`, written by [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) |
-| [notes](assets/objects/tray/README.md) | [notes](assets/objects/rack/README.md) | [notes](assets/robots/so_follower/docs/zero_pose_jig.md) |
+| Tray                                                                                                                        | Rack                                                                                                                                             | Zero-pose jig                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="assets/media/mahjong_tray_model.webp" alt="The tray: a pocket with finger reliefs in its long walls" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="The rack: a sloping groove with a low front lip, a back wall and an end stop" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="The SO-100 at its zero pose on the two stands" width="200">                |
+| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl), [`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf)         | [`rack7.stl`](assets/objects/rack/rack7.stl), seven slots                                                                                        | two stands, `zero_jig_rear.stl` and `zero_jig_front.stl`, written by [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) |
+| [notes](assets/objects/tray/README.md)                                                                                      | [notes](assets/objects/rack/README.md)                                                                                                           | [notes](assets/robots/so_follower/docs/zero_pose_jig.md)                                                                                |
 
 The wrist camera mount is upstream's `Webcam_Mount_Wrist.stl`, in
 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md); how it was placed in the model is in the

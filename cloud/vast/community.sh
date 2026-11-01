@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run a task yaml on a vast.ai community host, with no secret on it but
-# HF_SECRET's token, and bring its results home: a job of cloud/jobs, or
+# the organization's Hub token, and bring its results home: a job of cloud/jobs, or
 # cloud/jobs/lab.yaml with CMD naming a script to run there.
 #
 #   MACHINE=<id> cloud/vast/community.sh cloud/jobs/eval.yaml \
@@ -12,8 +12,8 @@
 # them by default. The code is HEAD's, as vast.py packs it, so a working
 # tree with uncommitted changes, untracked files among them, is refused.
 # The task runs on vast.py's public base image, with none of the yaml's
-# secrets but HF_TOKEN, which is HF_SECRET's token in .env, by default
-# HF_TOKEN_JOBS, the organization's (cloud/jobs/hub_repos.py);
+# secrets but HF_TOKEN, which is HF_TOKEN_JOBS, the organization's
+# (cloud/jobs/hub_repos.py);
 # cloud/jobs/setup_lab.sh installs the system libraries Kit loads that the
 # base image lacks. With TOKENIZER=1 (eval, dagger and lab.yaml by
 # default) the gated PaliGemma tokenizer goes from this machine's Hub cache
@@ -35,7 +35,7 @@
 # read just before renting: some hosts renumber their offers every minute).
 # Optional: GPUS ("A40"), MAX_DPH (1.2), MAX_HOURS (3), DISK (150 GB), RAM
 # (GB; vast.py's ram_floor by default, more for a recording's workers),
-# STATE (the yaml's name, outputs/vast/STATE.json), HF_SECRET, TOKENIZER,
+# STATE (the yaml's name, outputs/vast/STATE.json), TOKENIZER,
 # FETCH, EARLY_STOP ("MIN MOST": stop an evaluation once at least MIN
 # episodes ended with at most MOST successes), KEEP=1 (keep the
 # instance at the end, its watchdog stopping rather than destroying it, and
@@ -53,7 +53,6 @@ MAX_HOURS=${MAX_HOURS:-3}
 STATE=${STATE:-$JOB}
 EARLY_STOP=${EARLY_STOP:-}
 ATTACH=${ATTACH:-}
-HF_SECRET=${HF_SECRET:-HF_TOKEN_JOBS}
 KEEP=${KEEP:-}
 DISK=${DISK:-150}
 RAM=${RAM:-}
@@ -80,7 +79,7 @@ esac
 FETCH=${FETCH-$default_fetch}
 TOKENIZER=${TOKENIZER:-$default_tokenizer}
 
-# The yaml's secrets, each to go without on this host.
+# The yaml's secrets, each but HF_TOKEN to go without on this host.
 secrets=$(cd "$R" && uv run -q python -c \
   'import sys, yaml; print(*(yaml.safe_load(open(sys.argv[1])).get("secrets") or {}))' "$TASK") || exit 1
 if [ -z "$ATTACH" ] && [ -n "$(git -C "$R" status --porcelain -- .)" ]; then
@@ -89,9 +88,8 @@ if [ -z "$ATTACH" ] && [ -n "$(git -C "$R" status --porcelain -- .)" ]; then
 fi
 args=(--commit "$(git -C "$R" rev-parse HEAD)" --task "$TASK" "${envs[@]}")
 for name in $secrets; do
-  args+=(--no-secret "$name")
+  [ "$name" = HF_TOKEN ] || args+=(--no-secret "$name")
 done
-[ -n "$HF_SECRET" ] && args+=(--secret "HF_TOKEN=$HF_SECRET")
 [ -z "$FETCH" ] && [ -z "$KEEP" ] && args+=(--self-stop-minutes 3)
 
 if [ -z "$ATTACH" ]; then

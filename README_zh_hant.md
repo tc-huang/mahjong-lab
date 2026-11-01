@@ -168,9 +168,9 @@ SO-101 依指令在 light box 裡操作麻將牌。共有五個任務，每個�
 
 影像是用真實相機校正出來的鏡頭渲染的，所以 policy 看到的視角和真實相機一致。每台相機在 640 × 480 下用棋盤格校正一次，結果已放進 repo：[`experiments/mahjong/results/camera_calib`](experiments/mahjong/results/camera_calib)。
 
-| 相機          | 真實相機              | 校正結果        | 模擬鏡頭                            |
-| ------------- | --------------------- | --------------- | ----------------------------------- |
-| `front_cam`   | Logitech C920         | 垂直視角 42.36° | 焦距 3.67 mm，設在燈箱場景的相機上 |
+| 相機          | 真實相機              | 校正結果        | 模擬鏡頭                                                              |
+| ------------- | --------------------- | --------------- | --------------------------------------------------------------------- |
+| `front_cam`   | Logitech C920         | 垂直視角 42.36° | 焦距 3.67 mm，設在燈箱場景的相機上                                    |
 | `gripper_cam` | Vinmooog 1080p webcam | 水平視角 41.25° | 焦距 3.6 mm、光圈寬度 2.71 mm，在 `assets/scenes/mahjong/layout.json` |
 
 模擬鏡頭是針孔模型：真實鏡頭的畸變和偏離中心的主點沒有建模，實機 rollout 改在另一端處理：用同一份內參把每一幀真實畫面重新映射到模擬鏡頭（見[實機 rollout](#實機-rollout)）。
@@ -252,12 +252,12 @@ uv run python cloud/vast/vast.py --state <name> launch \
 
 Reach 例外：它的工具不統計成功回合數，程式正常結束（結束碼 0）就算通過。本機的 `run_*` 工具則更嚴格：每個回合都要成功，否則以結束碼 1 結束。
 
-|      | 本機                              | 在 vast.ai 上                                    |
-| ---- | --------------------------------- | ------------------------------------------------ |
-| 引擎 | Newton MuJoCo-Warp（CPU 上）      | `ovphysx`（或 `isaacsim_physx`），即將錄製的引擎 |
+|      | 本機                              | 在 vast.ai 上                                         |
+| ---- | --------------------------------- | ----------------------------------------------------- |
+| 引擎 | Newton MuJoCo-Warp（CPU 上）      | `ovphysx`（或 `isaacsim_physx`），即將錄製的引擎      |
 | 用途 | 只檢查程式和流程，不代表資料      | 在將錄製的引擎上驗收；錄製前先跑，record job 不會檢查 |
-| 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                        |
-| 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/` 下的 JSON                      |
+| 規模 | 自訂，例如 2 個環境 × 2 個回合    | 預設 16 個環境 × 8 個回合                             |
+| 結果 | 印在終端機，有回合失敗就以 1 結束 | `outputs/accept/` 下的 JSON                           |
 
 驗收的是一組 policy 選項（`--faces`、`--detour`、`--vary` 等）：本機給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`，和錄製 job 的寫法相同，所以驗收和錄製用同一組。各任務有哪些選項見 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)。
 
@@ -548,11 +548,11 @@ uv run python -m analysis.reach_eval_summary outputs/eval/<run>/episodes.jsonl
 
 托盤和牌架用 Bambu Lab PLA Basic Black 平放列印，不需要支撐：
 
-| 托盤 | 牌架 | 歸零支架 |
-| --- | --- | --- |
-| <img src="assets/media/mahjong_tray_model.webp" alt="托盤：長邊牆有手指讓位的凹槽" width="200"> | <img src="assets/media/mahjong_rack7_model.webp" alt="牌架：有低矮前緣、後牆和擋塊的斜坡凹槽" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="SO-100 放在兩個支架上的零點姿勢" width="200"> |
-| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl)、[`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl)，七個牌位 | 兩個支架 `zero_jig_rear.stl` 和 `zero_jig_front.stl`，由 [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) 產生 |
-| [說明](assets/objects/tray/README_zh_hant.md) | [說明](assets/objects/rack/README_zh_hant.md) | [說明](assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md) |
+| 托盤                                                                                                                | 牌架                                                                                                       | 歸零支架                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="assets/media/mahjong_tray_model.webp" alt="托盤：長邊牆有手指讓位的凹槽" width="200">                     | <img src="assets/media/mahjong_rack7_model.webp" alt="牌架：有低矮前緣、後牆和擋塊的斜坡凹槽" width="200"> | <img src="assets/robots/so_follower/media/zero_jig.jpg" alt="SO-100 放在兩個支架上的零點姿勢" width="200">                       |
+| [`tray_rect_5x3mm.stl`](assets/objects/tray/tray_rect_5x3mm.stl)、[`.3mf`](assets/objects/tray/tray_rect_5x3mm.3mf) | [`rack7.stl`](assets/objects/rack/rack7.stl)，七個牌位                                                     | 兩個支架 `zero_jig_rear.stl` 和 `zero_jig_front.stl`，由 [`build_zero_jig.py`](assets/robots/so_follower/build_zero_jig.py) 產生 |
+| [說明](assets/objects/tray/README_zh_hant.md)                                                                       | [說明](assets/objects/rack/README_zh_hant.md)                                                              | [說明](assets/robots/so_follower/docs/zero_pose_jig_zh_hant.md)                                                                  |
 
 腕部相機支架用上游的 `Webcam_Mount_Wrist.stl`，在 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/5f6d2b876a53a4872e405b991dd925556c9e38a4/Optional/Wrist_Cam_Mount_Vinmooog_Webcam/README.md)；模型裡怎麼放置見[說明](assets/robots/so_follower/docs/wrist_camera_zh_hant.md)。
 

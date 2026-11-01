@@ -59,7 +59,7 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--min-driver`                                         | the task's `MIN_DRIVER` | the oldest NVIDIA driver; 580.65 for a task with none                                                              |
 | `--community`                                          | off                     | rents from hosts run by individuals: read [Community hosts](#community-hosts) first                                |
 | `--offer`, `--machine`                                 | the cheapest            | rents this offer or this machine's offer                                                                           |
-| `--no-secret`, `--secret`                              |                         | leaves a task's secret off the host; fills one from another name in the shell or `.env` (`NAME=SOURCE`)            |
+| `--no-secret`                                          |                         | leaves a task's secret off the host                                                                                |
 | `--run`, `--hold`, `--resume`                          |                         | runs a script of your own instead of the task's; uploads and starts nothing; starts on the instance already rented |
 | `--label`                                              | `pi05-train`            | the instance's name in vast.ai's console                                                                           |
 | `--watchdog`, `--self-stop-minutes`, `--min-down-mbps` | stop, 15, 20            | see [Safeguards](#safeguards)                                                                                      |
@@ -182,7 +182,7 @@ Every job writes the Hub with `HF_TOKEN_JOBS`, kept in `.env`: a fine-grained to
 `--community` drops the data center and verification filters. Hosts run by individuals cost about half as much, but **whoever runs one can read everything the instance holds, secrets included**. Decide what goes there:
 
 - `vast.py --community` sends the yaml's secrets unless `--no-secret NAME` leaves them out.
-- `community.sh` leaves them all out except `HF_TOKEN`, which it fills from `HF_SECRET`, by default `HF_TOKEN_JOBS`. So by default the host holds the organization's token, which can write all its repos. Set `HF_SECRET` to the name of a token in `.env` scoped to the run's repository to narrow that.
+- `community.sh` leaves them all out except `HF_TOKEN`, which is always `HF_TOKEN_JOBS`, the only Hub token the jobs use. So the host holds the organization's token, which can write all its repos.
 
 Rank offers by what the whole run costs: some hosts charge $0.016 per GB downloaded, and the base image, Isaac Lab's packages and Isaac Sim's wheels came to about 50 GB when the jobs still ran on a private image.
 
@@ -207,7 +207,6 @@ MACHINE=<machine id> cloud/vast/community.sh cloud/jobs/lab.yaml \
 | `MAX_DPH`, `DISK`, `RAM` | $1.2, 150 GB, `ram_floor`'s | as in `vast.py`                                                                                                                            |
 | `MAX_HOURS`              | 3                           | the watchdog then destroys the instance, whatever happens                                                                                  |
 | `STATE`                  | the yaml's name             | `outputs/vast/STATE.json`                                                                                                                  |
-| `HF_SECRET`              | `HF_TOKEN_JOBS`             | the token in `.env` to give the host as `HF_TOKEN`                                                                                         |
 | `TOKENIZER`              | 1 for eval, dagger, lab     | copies PaliGemma's tokenizer from this machine's Hub cache into the host's, between a `--hold` launch and its `--resume`                   |
 | `FETCH`                  | by job, see below           | a directory under the repository to bring home                                                                                             |
 | `EARLY_STOP="MIN MOST"`  | off                         | stops an evaluation once at least `MIN` episodes ended with at most `MOST` successes, e.g. `"28 2"`                                        |
