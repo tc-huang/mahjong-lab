@@ -200,8 +200,15 @@ def test_raw_camera_passes_as_read_beside_a_remapped_one():
     assert (observation["front_cam"][:, :-1] == frame(100)[:, 1:]).all()
 
 
-def test_raw_camera_still_has_to_be_named():
-    step = lens_step()
-    step.maps.pop("gripper_cam")
-    with pytest.raises(ValueError):
-        step.observation({"front_cam": frame(100), "gripper_cam": frame(200)})
+def test_no_lens_leaves_every_camera_as_read():
+    options, rest = rollout_sim_lens.parse_args(["--x=1"])
+    assert options.lenses == {} and rest == ["--x=1"]
+    frame = np.zeros((rollout_sim_lens.HEIGHT, rollout_sim_lens.WIDTH, 3), np.uint8)
+    step = rollout_sim_lens.SimLensProcessorStep()
+    assert step.observation({"front_cam": frame})["front_cam"] is frame
+
+
+def test_a_lens_for_a_camera_with_no_frames_stops_the_run():
+    step = rollout_sim_lens.SimLensProcessorStep(maps={"front_cam": None})
+    with pytest.raises(ValueError, match="--lens for"):
+        step.observation({})

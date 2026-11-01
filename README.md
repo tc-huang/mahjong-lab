@@ -215,8 +215,8 @@ calibrated once at 640 × 480 with a chessboard; the results are committed in
 | `gripper_cam` | Vinmooog 1080p webcam | horizontal field of view 41.25° | 3.6 mm focal length, 2.71 mm aperture, in `assets/scenes/mahjong/layout.json` |
 
 The simulated lenses are pinhole: the real lenses' distortion and
-off-centre principal point are not modelled. The real-robot rollout removes
-them instead, by remapping each real frame through the simulated lens with
+off-centre principal point are not modelled. The real-robot rollout can remove
+them instead, with `--lens`, by remapping each real frame through the simulated lens with
 the same intrinsics ([Real-robot rollout](#real-robot-rollout)).
 
 ```sh
@@ -713,9 +713,9 @@ looks like; it is not a capture.
 The policies run on the real SO-100 from the computer it is plugged into, in
 the uv environment; so far a Mac, on MPS.
 
-`scripts/real/rollout_sim_lens.py` runs `lerobot-rollout` with each
-camera's frames remapped into the simulated lens, and with `--sim-start`
-starts every episode from the simulator's rest pose, which pi0.5 needs:
+`scripts/real/rollout_sim_lens.py` runs `lerobot-rollout`. With `--lens` it
+remaps that camera's frames into the simulated lens, which is off by default,
+and with `--sim-start` it starts every episode from the simulator's rest pose, which pi0.5 needs:
 
 ```sh
 uv run scripts/real/rollout_sim_lens.py \

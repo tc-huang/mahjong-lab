@@ -20,7 +20,7 @@
 #     "usd-core==26.8",
 # ]
 # ///
-"""Run lerobot-rollout with each camera's frames remapped into the simulated lens.
+"""Run lerobot-rollout, each camera named with --lens remapped into the simulated lens.
 
 The policies are trained on frames from the simulator's cameras: pinholes
 without distortion, their principal point at the image's centre. A real
@@ -38,9 +38,9 @@ Name each camera with --lens NAME=INTRINSICS, its key in --robot.cameras; add
 passes that camera's frames on as the camera gives them, to try a policy on
 the real lens; the remap leaves black where the real lens sees nothing of
 the simulated lens's view (on the wrist webcam about 55 px on the left and
-29 px at the bottom), which raw frames do not have. A camera without --lens,
-or a --lens without a camera, stops the run, so no camera goes unremapped
-unless it is named raw.
+29 px at the bottom), which raw frames do not have. A camera without --lens is
+raw too, as remapping is off by default, and the run says so; a --lens without
+a camera stops the run.
 
 It also replaces how the rollout returns the arm to where it started, between
 episodes and at the end. LeRobot ramps there over a fixed time, 1 s between
@@ -162,10 +162,6 @@ def parse_args(argv: list[str]) -> tuple[Options, list[str]]:
             options.snap_within = float(value or next(args))
         else:
             rest.append(arg)
-    if not options.lenses:
-        raise SystemExit(
-            "name each camera with --lens NAME=INTRINSICS[,rotate180] or NAME=raw"
-        )
     return options, rest
 
 
@@ -212,15 +208,15 @@ def lens_maps(intrinsics: Path, camera: str, rotate180: bool):
 
 @dataclass
 class SimLensProcessorStep(ObservationProcessorStep):
-    """Remaps each camera in maps through its maps, passes a camera whose maps
-    are None as read, and refuses frames of a camera not in maps, which would
-    reach the policy unmapped."""
+    """Remaps each camera in maps through its maps, passes any other camera, or
+    one whose maps are None, as read, and refuses maps of a camera with no
+    frames."""
 
     maps: dict[str, tuple[np.ndarray, np.ndarray] | None] = field(default_factory=dict)
 
     def observation(self, observation):
         frames = {k for k, v in observation.items() if getattr(v, "ndim", 0) == 3}
-        if frames != set(self.maps):
+        if not set(self.maps) <= frames:
             raise ValueError(
                 f"cameras {sorted(frames)} but --lens for {sorted(self.maps)}"
             )
@@ -484,6 +480,8 @@ def main():
     for camera, spec in options.lenses.items():
         if spec is None:
             print(f"{camera}: raw, frames not remapped")
+    if not options.lenses:
+        print("no --lens: every camera raw, frames not remapped")
     snap = StartSnapStep(within=options.snap_within)
     start = StartPose(checkpoint_dir(rest)) if options.sim_start else None
     if start:

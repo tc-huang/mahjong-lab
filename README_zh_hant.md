@@ -565,7 +565,7 @@ uv run python scripts/analysis/reach_eval_summary.py outputs/eval/<run>/episodes
 
 policy 在接著實體 SO-100 的電腦上、在 uv 環境裡執行；目前用的是 Mac 的 MPS。
 
-用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：每台相機的畫面先換算到模擬的鏡頭，加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
+用 `scripts/real/rollout_sim_lens.py` 執行 `lerobot-rollout`：加上 `--lens` 的相機，畫面會先換算到模擬的鏡頭（預設不換算）；加上 `--sim-start` 時每個回合都從模擬的休息姿勢開始，pi0.5 需要這一步：
 
 ```sh
 uv run scripts/real/rollout_sim_lens.py \

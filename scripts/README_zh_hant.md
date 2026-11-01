@@ -104,7 +104,7 @@ v0 的 Newton viewer 與 benchmark（`newton/`）、回放（`replay/`）、`lig
 | `calibrate_camera.py`      | uv       | 在 640 × 480 下校正 webcam 的內參                                                        | [real](real/README_zh_hant.md#對照實機相機)                                             |
 | `compare_camera.py`        | uv       | 透過場景的鏡頭，把 webcam 即時畫面疊在資料集中它的畫面上                                 | [real](real/README_zh_hant.md#對照實機相機)                                             |
 | `locate_front_cam.py`      | uv       | 用墊子上的 A4 棋盤算出實機 v1 `front_cam` 的位置與朝向，和模擬比較                       | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照)         |
-| `rollout_sim_lens.py`      | uv       | 執行 lerobot-rollout，並把每台相機的畫面換算到模擬的鏡頭                                 | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#44-實機評估尚未實作) |
+| `rollout_sim_lens.py`      | uv       | 執行 lerobot-rollout，可選擇把每台相機的畫面換算到模擬的鏡頭                             | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#44-實機評估尚未實作) |
 | `touch_pad.py`             | uv       | 用手把固定側夾爪的尖點碰到棋盤角點，算出實機手臂相對於墊子的位置                         | [experiments/mahjong](../experiments/mahjong/real_robot_zh_hant.md#42-相機對照)         |
 | `hold_pose.py`             | uv       | 讓實體 follower 停在資料集某一幀的關節狀態，補上伺服馬達的下垂，最後放回原位             | [real](real/README_zh_hant.md#對照實機相機)                                             |
 
