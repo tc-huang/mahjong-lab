@@ -11,12 +11,12 @@
 # the dataset is there already. HUB_REPO's name is <POLICY>_<DATASET>, then
 # _<variant> if any, for the datasets the model's runs make to be named
 # after it (mahjong_lab.dataset_names). A dataset
-# only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the pod pulls 0.9 GB in
+# only on this machine goes to the Hub first (src/data/push_to_hub.py, private): the host pulls 0.9 GB in
 # seconds, while uploading it from a home connection took over 45 minutes.
 # One already at ~/datasets/$DATASET, copied there from the machine that
 # recorded it (cloud/README.md), is used as it is, and its card then names it
 # by DATASET rather than by a Hub repo.
-# The launchers pass HF_TOKEN, the organization's token (cloud/README.md),
+# vast.py passes HF_TOKEN, the organization's token (cloud/README.md),
 # which reads the gated google/paligemma-3b-pt-224 tokenizer and writes
 # HUB_REPO.
 #
@@ -27,15 +27,11 @@
 #
 # BASE_REPO and BASE_REVISION pick the checkpoint to start from, pi05_base by
 # default; another run's pushed checkpoint, e.g. BASE_REVISION=step-012000,
-# trains on from it. Its processors are edited the same way, which leaves a
-# run's own crop as it is.
+# trains on from it. Its processors are edited the same way.
 #
-# CROP_SIDE_CAM=1 crops side_cam to the pad, the box from experiments/mahjong
-# (camera check), so pi0.5's 224 x 224 input shows the tiles' faces about 1.4
-# times larger; only v0's datasets have a side_cam. 0, the default, crops
-# nothing and drops a crop a base checkpoint carries: the v1 tasks
-# (src/mahjong_lab) have no side_cam, and their front_cam is already framed
-# on the pad.
+# Nothing is cropped, and a crop a base checkpoint carries is dropped: the v1
+# tasks (src/mahjong_lab) have no side_cam, and their front_cam is already
+# framed on the pad.
 #
 # GLOBAL_QUANTILES=1 rewrites the downloaded dataset's q01 to q99 as those of
 # all its frames (src/data/global_quantiles.py), as openpi computes them, in
@@ -62,24 +58,6 @@
 # visibility. pi05_base is a Gemma model derivative (PaliGemma), so every
 # push adds the NOTICE file the Gemma Terms of Use (section 3.1) require of
 # a distribution, and the card links the terms.
-resources:
-  cpus: 8+
-  memory: 64+
-  # pi05_base is 16.6 GB in fp32, and each checkpoint about 42 GB: the
-  # weights plus the fp32 optimizer state.
-  disk_size: 400
-  use_spot: false
-  max_hourly_cost: 2.5
-  autostop:
-    idle_minutes: 10
-    down: true
-  # fp32 weights, gradients and AdamW state take about 55 GB before
-  # activations: batch 16 peaks at 72 GB. Vast does not work with SkyPilot 0.13
-  # (README).
-  ordered:
-    - {infra: runpod, accelerators: RTXPRO6000:1}
-    - {infra: runpod, accelerators: RTXPRO6000-WK:1}
-
 envs:
   POLICY: pi05
   DATASET: ""
@@ -91,7 +69,6 @@ envs:
   HUB_UPLOAD_CKPTS: "1"
   HUB_CARD: "1"
   HUB_PRIVATE: "0"
-  CROP_SIDE_CAM: "0"
   GLOBAL_QUANTILES: "0"
   SPLIT_FRONT_CAM: "0"
   # bf16: autocast over float32 weights (scripts/train_lerobot.sh).
@@ -100,33 +77,19 @@ envs:
   # checkpoint's push name it.
   GIT_COMMIT: ""
 
-workdir: .
-
 # No tracking key: Trackio logs are pushed beside each checkpoint.
 secrets:
   HF_TOKEN: null
 
 setup: |
-  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/vast/vast.py" >&2; exit 1; }
-  # DATASET defaults to DATASET_REPO's name, the dataset's own.
-  DATASET="${DATASET:-${DATASET_REPO##*/}}"
-  [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
-  # A model is named after what it trained on, for the datasets its runs
-  # make to be named after it (mahjong_lab.dataset_names.run_name).
-  case "${HUB_REPO##*/}" in
-    "" | "${POLICY}_${DATASET}" | "${POLICY}_${DATASET}"_*) ;;
-    *) echo "HUB_REPO is to be <owner>/${POLICY}_${DATASET}[_<variant>]" >&2; exit 1 ;;
-  esac
+  source cloud/jobs/train_common.sh
+  train_checks
   if [ -z "$DATASET_REPO" ] \
     && [ ! -f "$HOME/datasets/$DATASET/meta/info.json" ]; then
     echo "Set DATASET_REPO to a Hub dataset, or copy the dataset to ~/datasets/$DATASET" >&2
     exit 1
   fi
-  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
-  export PATH="$HOME/.local/bin:$PATH"
-  sudo apt-get update -qq
-  sudo apt-get install -y -qq libgl1 libglib2.0-0
-  uv sync --no-dev
+  train_install
   # gym-pusht's opencv-python and lerobot's opencv-python-headless both
   # install into cv2/, and how the two land can leave it unimportable
   # ("partially initialized module 'cv2'"): keep the headless one alone.
@@ -136,15 +99,6 @@ setup: |
       "$(uv export --frozen --no-dev --no-hashes | grep -o '^opencv-python-headless==[^ ;]*')"
     uv run --no-dev python -c "import cv2" || exit 1
   fi
-  # The hf CLI of huggingface_hub 1.16.1 exits 1 even when it succeeds, so
-  # the Python API downloads and uploads instead. A download that fails or
-  # stalls past 15 minutes fails the setup, and the idle cluster then tears
-  # itself down instead of billing on.
-  fetch() {  # fetch <repo> <model|dataset> <revision> <dir>
-    timeout 900 uv run --no-dev python -c "from huggingface_hub import \
-  snapshot_download; snapshot_download('$1', repo_type='$2', revision='$3', \
-  local_dir='$4')" || { echo "Downloading $1 failed or took 15 minutes" >&2; exit 1; }
-  }
   fetch "$BASE_REPO" model "$BASE_REVISION" "$HOME/pi05_base"
   # The card names a Hub dataset only for one downloaded from it: a
   # dataset copied here is used as it is, with no .source.
@@ -162,7 +116,6 @@ setup: |
     "$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)" --out "$HOME/training_seeds.json" || exit 1
   uv run --no-dev python - <<'EOF'
   import json
-  import os
   from pathlib import Path
 
   path = Path.home() / "pi05_base" / "policy_preprocessor.json"
@@ -171,17 +124,6 @@ setup: |
       s for s in pipeline["steps"]
       if s.get("registry_name") != "image_crop_resize_processor"
   ]
-  # (top, left, height, width): x 67 to 520, y 30 to 484; the 4 rows past
-  # the frame's bottom are padded black.
-  crop = {
-      "registry_name": "image_crop_resize_processor",
-      "config": {
-          "crop_params_dict": {"observation.images.side_cam": [30, 67, 454, 453]},
-          "resize_size": None,
-      },
-  }
-  if os.environ["CROP_SIDE_CAM"] == "1":
-      steps.insert(1, crop)
   for step in steps:
       if step.get("registry_name") == "tokenizer_processor":
           step["config"]["max_length"] = 80
@@ -194,9 +136,7 @@ setup: |
   fi
 
 run: |
-  # DATASET defaults to DATASET_REPO's name, the dataset's own.
-  DATASET="${DATASET:-${DATASET_REPO##*/}}"
-  export PATH="$HOME/.local/bin:$PATH"
+  source cloud/jobs/train_common.sh
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   dataset_source="$(cat "$HOME/datasets/$DATASET.source" 2>/dev/null)"
   export DATASET_REPO_ID="${dataset_source:-local/$DATASET}"
@@ -211,9 +151,6 @@ run: |
 
   card="$HOME/README_$JOB_NAME.md"
   crop_note="Its preprocessor does not crop the cameras."
-  if [ "$CROP_SIDE_CAM" = 1 ]; then
-    crop_note='Its preprocessor crops `observation.images.side_cam` to the pad before pi0.5 resizes it.'
-  fi
   if [ "$GLOBAL_QUANTILES" = 1 ]; then
     crop_note="$crop_note"' State and actions are normalized by the quantiles of all the dataset'"'"'s frames, not by the average of each episode'"'"'s that LeRobot 0.6.1 stores.'
   fi

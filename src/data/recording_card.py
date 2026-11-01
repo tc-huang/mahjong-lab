@@ -443,7 +443,7 @@ def recording_card(
 
 def run_card(dataset_dir: Path) -> str | None:
     """The card section of a dataset a model's run made, from its
-    meta/run.json (cloud/jobs/run_record.py) and meta/info.json; None
+    meta/run.json (cloud/jobs/job_common.py) and meta/info.json; None
     without run.json."""
     path = dataset_dir / "meta" / "run.json"
     if not path.exists():

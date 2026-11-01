@@ -33,12 +33,9 @@ from pathlib import Path
 
 import yaml
 
-JOBS = Path(__file__).resolve().parent
-REPO = JOBS.parents[1]
+REPO = Path(__file__).resolve().parents[2]
 ORG = "tc-huang-mahjong"
 TOKEN = "HF_TOKEN_JOBS"
-
-sys.path.insert(0, str(JOBS))
 
 
 def job_of(task: dict) -> str:
@@ -52,17 +49,29 @@ def job_of(task: dict) -> str:
     return "other"
 
 
-def dataset_of(envs: dict[str, str]) -> str:
-    """The name of the dataset RECORD_ARGS record on PHYSICS."""
+def task_envs(task: dict, overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """The task's envs as strings, overrides over them."""
+    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
+    return envs | (overrides or {})
+
+
+def record_args(envs: dict[str, str]):
+    """record.py's arguments, as RECORD_ARGS and PHYSICS give them."""
     import shlex
 
-    from mahjong_lab.dataset_names import dataset_name
     from mahjong_lab.scripts.record_args import parse_args
 
     argv = shlex.split(envs.get("RECORD_ARGS", ""))
-    # --episodes, which the name leaves out, is the record job's to give.
+    # --episodes, which the launcher does not use, is the record job's to give.
     argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "isaacsim_physx"]
-    return dataset_name(parse_args(argv))
+    return parse_args(argv)
+
+
+def dataset_of(envs: dict[str, str]) -> str:
+    """The name of the dataset RECORD_ARGS record on PHYSICS."""
+    from mahjong_lab.dataset_names import dataset_name
+
+    return dataset_name(record_args(envs))
 
 
 def plan(
@@ -71,7 +80,7 @@ def plan(
     """The envs to set over envs, and the (repo, repo type) the job writes."""
     job = job_of(task)
     if job == "record" and envs.get("HUB_DATASET"):
-        from mahjong_lab.dataset_names import hub_name_mismatch
+        from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
 
         name = dataset_of(envs)
         hub = envs["HUB_DATASET"]
@@ -79,12 +88,7 @@ def plan(
             hub = f"{hub}/{name}"
         if why := hub_name_mismatch(hub, name):
             sys.exit(why)
-        repos = [(hub, "dataset")]
-        if job == "record":
-            from mahjong_lab.dataset_names import FAILED
-
-            repos.append((hub + FAILED, "dataset"))
-        return {"HUB_DATASET": hub}, repos
+        return {"HUB_DATASET": hub}, [(hub, "dataset"), (hub + FAILED, "dataset")]
     if job == "train" and envs.get("HUB_REPO"):
         return {}, [(envs["HUB_REPO"], "model")]
     if job == "eval" and envs.get("RECORD") == "1" and envs.get("HUB_OWNER"):
@@ -106,14 +110,21 @@ def plan(
     return {}, []
 
 
+def dotenv(repo: Path = REPO) -> dict[str, str]:
+    """What the repository's .env sets."""
+    env_file = repo / ".env"
+    values = {}
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
 def token() -> str:
     """HF_TOKEN_JOBS from the shell, else the repository's .env."""
-    value = os.environ.get(TOKEN)
-    env_file = REPO / ".env"
-    if not value and env_file.exists():
-        for line in env_file.read_text().splitlines():
-            if line.startswith(f"{TOKEN}="):
-                value = line.split("=", 1)[1].strip().strip("'\"")
+    value = os.environ.get(TOKEN) or dotenv().get(TOKEN)
     if not value:
         sys.exit(f"{TOKEN}, a token of {ORG}, is not in the shell or .env")
     return value
@@ -142,13 +153,11 @@ def open_repos(
 
 
 def prepare(
-    task_path: Path, overrides: dict[str, str], api=None, dry: bool = False
+    task: dict, overrides: dict[str, str], api=None, dry: bool = False
 ) -> dict[str, str]:
     """Open the repos the task with overrides writes, or with dry only say
     which; the envs to set over overrides."""
-    task = yaml.safe_load(task_path.read_text())
-    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
-    envs.update(overrides)
+    envs = task_envs(task, overrides)
     updates, repos = plan(task, envs)
     open_repos(repos, envs.get("HUB_PRIVATE") == "1", api, dry)
     return updates
@@ -158,7 +167,8 @@ def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     overrides = dict(pair.split("=", 1) for pair in sys.argv[2:])
-    for key, value in prepare(Path(sys.argv[1]), overrides).items():
+    task = yaml.safe_load(Path(sys.argv[1]).read_text())
+    for key, value in prepare(task, overrides).items():
         print(f"{key}={value}")
 
 

@@ -10,6 +10,7 @@ import sys
 import tarfile
 from pathlib import Path
 
+import hub_repos
 import yaml
 
 from launcher import store
@@ -56,24 +57,19 @@ def full_sha(commit: str) -> str:
     return out.stdout.strip()
 
 
-def at_commit(path: Path, commit: str) -> Path:
-    """path as commit has it, written under OUT; path itself if commit does
+def task_at(path: Path, commit: str) -> dict:
+    """The task yaml at path as commit has it, or as it is here if commit does
     not hold it, e.g. a task outside the repository."""
     try:
         relative = path.resolve().relative_to(store.REPO)
     except ValueError:
-        return path
+        return yaml.safe_load(path.read_text())
     shown = subprocess.run(
         ["git", "-C", str(store.REPO), "show", f"{commit}:./{relative}"],
         check=False,
         capture_output=True,
     )
-    if shown.returncode:
-        return path
-    out = store.OUT / "at_commit" / commit / relative
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(shown.stdout)
-    return out
+    return yaml.safe_load(path.read_text() if shown.returncode else shown.stdout)
 
 
 def code_archive(commit: str) -> bytes:
@@ -112,13 +108,7 @@ def code_archive(commit: str) -> bytes:
 def secret_values(names: dict[str, str | None]) -> dict[str, str]:
     """Each of names from the shell, else the repository's .env, else the
     value the task gives it."""
-    dotenv = {}
-    env_file = store.REPO / ".env"
-    if env_file.exists():
-        for line in env_file.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                key, value = line.split("=", 1)
-                dotenv[key.strip()] = value.strip().strip("'\"")
+    dotenv = hub_repos.dotenv(store.REPO)
     out = {}
     for name, given in names.items():
         value = os.environ.get(name) or dotenv.get(name) or given
@@ -128,43 +118,28 @@ def secret_values(names: dict[str, str | None]) -> dict[str, str]:
     return out
 
 
-def image(task_path: Path) -> str:
-    """The image the task runs on: the public one its resources name, else
-    IMAGE."""
-    task = yaml.safe_load(task_path.read_text())
-    name = (task.get("resources") or {}).get("image_id") or ""
-    if not name:
-        return IMAGE
-    if not name.startswith("docker:"):
-        sys.exit(f"{task_path.name}: image_id {name} is not docker:")
-    return name.removeprefix("docker:")
-
-
 def scripts(
-    task_path: Path,
+    task: dict,
     overrides: dict[str, str],
     left_out: tuple[str, ...] = (),
     commit: str | None = None,
-    image_name: str | None = None,
 ) -> dict[str, str]:
     """The files the instance runs, by name. overrides set the task's envs,
-    as sky launch --env does, and the secrets in left_out are not written.
-    commit goes to GIT_COMMIT whatever overrides say, as the host has no .git
-    to ask, and image_name to IMAGE, which a container cannot tell itself."""
-    task = yaml.safe_load(task_path.read_text())
-    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
+    and the secrets in left_out are not written. commit goes to GIT_COMMIT
+    whatever overrides say, as the host has no .git to ask, and the image to
+    IMAGE, which a container cannot tell itself."""
+    envs = hub_repos.task_envs(task)
     unknown = set(overrides) - set(envs)
     if unknown:
-        sys.exit(f"not envs of {task_path.name}: {sorted(unknown)}")
+        sys.exit(f"not envs of the task: {sorted(unknown)}")
     envs.update(overrides)
     if commit:
         envs["GIT_COMMIT"] = commit
-    if image_name:
-        envs["IMAGE"] = image_name
+    envs["IMAGE"] = IMAGE
     declared = task.get("secrets") or {}
     unknown = set(left_out) - set(declared)
     if unknown:
-        sys.exit(f"not secrets of {task_path.name}: {sorted(unknown)}")
+        sys.exit(f"not secrets of the task: {sorted(unknown)}")
     wanted = {k: v for k, v in declared.items() if k not in left_out}
     sourced = {k: v for k, v in SECRET_SOURCES.items() if k in wanted}
     secrets = secret_values({k: v for k, v in wanted.items() if k not in sourced})

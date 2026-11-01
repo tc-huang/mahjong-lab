@@ -12,21 +12,19 @@ is cuda:0 by default. Exits with pytest's code.
 
 import os
 import shlex
-import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from job_common import ROOT, UV
+
 PYTEST = "pytest==9.1.1"
 """The uv environment's pytest."""
 
 
 def main() -> None:
     env = os.environ
-    uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
     subprocess.run(
-        [uv, "pip", "install", "-q", "--python", sys.executable, PYTEST], check=True
+        [UV, "pip", "install", "-q", "--python", sys.executable, PYTEST], check=True
     )
     out = ROOT / "outputs/test" / (env.get("NAME") or "test")
     out.mkdir(parents=True, exist_ok=True)

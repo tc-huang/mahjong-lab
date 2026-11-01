@@ -9,10 +9,9 @@ Everything that runs on a rented GPU: acceptance, recording, training, evaluatio
 | `cloud/jobs/`                 | the job yamls, and the scripts they run on the host                               |
 | `cloud/vast/vast.py`          | the launcher's command line |
 | `cloud/vast/launcher/`        | its work, a module a concern: `store`, `api`, `offers`, `package`, `host`, `launch`, `follow` |
-| `cloud/vast/ovphysx_gates.py` | the ovphysx migration's gates, run through `lab.yaml`'s `CMD` until they are jobs |
 | `outputs/vast/`               | instance state, the watchdog's log and the end of each training log               |
 
-The yamls use SkyPilot's task format (`envs`, `secrets`, `setup`, `run`), but SkyPilot does not run them: version 0.13 cannot rent from vast.ai. `vast.py` calls vast.ai's REST API and runs the yaml's parts as they are, in `~/sky_workdir` on the host. It reads no other part: `resources` in a yaml has no effect here, and the host is chosen by the flags below. The last run on a real host was on 2026-10-30, on a community host. The SkyPilot and RunPod launchers are in [`archive/cloud`](../archive/cloud/README.md).
+The yamls use SkyPilot's task format (`envs`, `secrets`, `setup`, `run`), but SkyPilot does not run them: version 0.13 cannot rent from vast.ai. `vast.py` calls vast.ai's REST API and runs the yaml's parts as they are, in `~/sky_workdir` on the host. The host is chosen by the flags below. The last run on a real host was on 2026-10-30, on a community host. The SkyPilot and RunPod launchers are in [`archive/cloud`](../archive/cloud/README.md).
 
 ## Setup
 
@@ -137,9 +136,8 @@ PI0, SmolVLA and the VLABench tasks are archived in [`archive/cloud/skypilot`](.
 | `setup_lab.sh`         | every Isaac Lab job's setup and `lab.yaml`'s: Kit's libraries, uv, Isaac Lab       |
 | `run_lab.sh`           | every Isaac Lab job's run: runs its script with Isaac Lab's Python                 |
 | `policy_options.py`    | `accept.py`: the policy `RECORD_ARGS` record with, as the run\_\* tool's arguments |
-| `policy_checkpoint.py` | `eval.py` and `dagger.py`: a Hub checkpoint, downloaded once                       |
-| `run_record.py`        | `eval.py` and `dagger.py`: `run.json`, the seed check and the push of a run        |
-| `git_commit.py`        | `accept.py`, `record.py`, `eval.py` and `dagger.py`: the code's commit, or exit 8  |
+| `train_common.sh`      | the training jobs' setup and run: their checks, their install, `fetch`             |
+| `job_common.py`        | the job scripts: the code's commit, or exit 8; a Hub checkpoint, downloaded once; `run.json`, the seed check and the push of a run |
 | `hub_repos.py`         | `vast.py`: opens the repos a job writes, before renting                            |
 | `hub_checkpoints.py`   | the training jobs: runs the training, pushing each checkpoint saved                |
 
@@ -209,7 +207,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 
 # A script of your own, through lab.yaml.
 ... --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y \
-  --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10" --env NAME=<name> --follow --yes
+  --env CMD="path/to/script.py <args>" --env NAME=<name> --follow --yes
 ```
 
 ### Training on a community host

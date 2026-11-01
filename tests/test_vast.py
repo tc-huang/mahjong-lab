@@ -18,6 +18,10 @@ from launcher import follow as following
 ROOT = Path(__file__).parents[1]
 
 
+def job_task(name: str) -> dict:
+    return yaml.safe_load((ROOT / f"cloud/jobs/{name}.yaml").read_text())
+
+
 @pytest.fixture(scope="module")
 def vast():
     """vast.py, the command line, which is not on the import path."""
@@ -28,19 +32,13 @@ def vast():
 
 
 @pytest.fixture
-def task(tmp_path):
-    path = tmp_path / "task.yaml"
-    path.write_text(
-        yaml.safe_dump(
-            {
-                "envs": {"POLICY": "pi05", "TRAIN_ARGS": "", "AMP": ""},
-                "secrets": {"HF_TOKEN": None},
-                "setup": "echo setup\n",
-                "run": 'echo "$POLICY $TRAIN_ARGS"\n',
-            }
-        )
-    )
-    return path
+def task():
+    return {
+        "envs": {"POLICY": "pi05", "TRAIN_ARGS": "", "AMP": ""},
+        "secrets": {"HF_TOKEN": None},
+        "setup": "echo setup\n",
+        "run": 'echo "$POLICY $TRAIN_ARGS"\n',
+    }
 
 
 def test_scripts_take_the_task_as_it_is(task, monkeypatch):
@@ -66,9 +64,7 @@ def test_scripts_refuse_an_env_the_task_lacks(task, monkeypatch):
 
 def test_scripts_set_the_commit_whatever_the_overrides(task, monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "x")
-    spec = yaml.safe_load(task.read_text())
-    spec["envs"]["GIT_COMMIT"] = ""
-    task.write_text(yaml.safe_dump(spec))
+    task["envs"]["GIT_COMMIT"] = ""
     files = package.scripts(task, {"GIT_COMMIT": "made-up"}, commit="a" * 40)
     assert f"export GIT_COMMIT={'a' * 40}\n" in files["env.sh"]
     assert "made-up" not in files["env.sh"]
@@ -113,8 +109,8 @@ def test_a_commit_resolves_to_its_full_sha():
 
 def test_the_training_task_scripts(vast, monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "x")
-    files = package.scripts(vast.TASK, {"SPLIT_FRONT_CAM": "1"})
     task = yaml.safe_load(vast.TASK.read_text())
+    files = package.scripts(task, {"SPLIT_FRONT_CAM": "1"})
     assert files["run.sh"] == task["run"]
     assert "export SPLIT_FRONT_CAM=1\n" in files["env.sh"]
 
@@ -135,16 +131,11 @@ def test_secrets_left_out(task, monkeypatch, tmp_path):
         package.scripts(task, {}, left_out=("WANDB_API_KEY",))
 
 
-def test_every_task_runs_on_the_public_image_with_no_login(monkeypatch):
+def test_lab_takes_what_the_guide_gives_it(monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "x")
-    for task in (
-        ROOT / "cloud/jobs/lab.yaml",
-        *(ROOT / "cloud/jobs").glob("*.yaml"),
-    ):
-        assert package.image(task) == package.IMAGE, task.name
-        assert "SKYPILOT_DOCKER" not in task.read_text(), task.name
-    files = package.scripts(ROOT / "cloud/jobs/lab.yaml", {"ACCEPT_EULA": "Y"})
+    files = package.scripts(job_task("lab"), {"ACCEPT_EULA": "Y", "NAME": "n"})
     assert "export ACCEPT_EULA=Y\n" in files["env.sh"]
+    assert "export NAME=n\n" in files["env.sh"]
 
 
 def test_resume_never_destroys(monkeypatch, tmp_path):
@@ -403,7 +394,7 @@ def test_finish_stops_waiting_on_a_stopped_instance(monkeypatch, capsys):
 
 def test_ram_floor_grows_with_a_recording_s_workers(task):
     assert offers.ram_floor(task, {}) == offers.RAM_GB
-    record = ROOT / "cloud/jobs/record.yaml"
+    record = job_task("record")
     args = "--task stand_rack --faces twos --episodes 1000 --chunk 16 --root dataset"
     assert offers.ram_floor(record, {"RECORD_ARGS": args}) == offers.RAM_GB
     three = {"RECORD_ARGS": args + " --workers 3", "PHYSICS": "ovphysx"}
@@ -416,8 +407,7 @@ def test_ram_floor_grows_with_a_recording_s_workers(task):
 def test_driver_floor_follows_the_task(task):
     assert offers.driver_floor(task, None) == offers.MIN_DRIVER
     assert offers.driver_floor(task, "590.10") == (590, 10)
-    lab = ROOT / "cloud/jobs/lab.yaml"
-    assert offers.driver_floor(lab, None) == (580, 95)
+    assert offers.driver_floor(job_task("lab"), None) == (580, 95)
 
 
 def run_self_stop(tmp_path, *args, done=False, environ=None):
@@ -492,26 +482,25 @@ def test_self_stop_command_replaces_a_running_one():
     assert "self_stop.sh 2700 1791963900 >" in cmd and cmd.endswith("&")
 
 
-def test_the_task_is_read_as_the_commit_has_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "OUT", tmp_path)
+def test_the_task_is_read_as_the_commit_has_it(tmp_path):
     head = package.full_sha("HEAD")
     task = ROOT / "cloud/jobs/record.yaml"
-    read = package.at_commit(task, head)
+    read = package.task_at(task, head)
     shown = subprocess.run(
         ["git", "-C", str(ROOT), "show", f"{head}:./cloud/jobs/record.yaml"],
         capture_output=True,
         check=True,
     ).stdout
-    assert read.parent.parent.parent == tmp_path / "at_commit" / head
-    assert read.read_bytes() == shown
+    assert read == yaml.safe_load(shown)
     outside = tmp_path / "community.yaml"
-    assert package.at_commit(outside, head) == outside
+    outside.write_text("envs: {A: b}\n")
+    assert package.task_at(outside, head) == {"envs": {"A": "b"}}
 
 
 def test_scripts_name_the_image(task, monkeypatch):
     monkeypatch.setenv("HF_TOKEN_JOBS", "x")
-    files = package.scripts(task, {}, image_name="ghcr.io/x/isaac-lab:3.0.0")
-    assert "export IMAGE=ghcr.io/x/isaac-lab:3.0.0\n" in files["env.sh"]
+    files = package.scripts(task, {})
+    assert f"export IMAGE={package.IMAGE}\n" in files["env.sh"]
 
 
 def test_the_host_gets_the_organizations_token(task, monkeypatch):

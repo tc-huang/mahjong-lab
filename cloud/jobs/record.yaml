@@ -13,25 +13,6 @@
 #     --env HUB_DATASET=tc-huang-mahjong
 # The launcher makes HUB_DATASET <owner>/<the dataset's name>, which follows
 # RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names; cloud/jobs/hub_repos.py).
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null
@@ -44,7 +25,7 @@ envs:
   PUSHES: ""
   PUSH_EVERY: ""
   CRASH_RETRIES: ""
-  # The code's commit, which vast.py sets (git_commit.py).
+  # The code's commit, which vast.py sets (job_common.py).
   GIT_COMMIT: ""
   # 1: the Hub repos the job writes are opened private, else public
   # (cloud/jobs/hub_repos.py).
@@ -56,8 +37,6 @@ envs:
 secrets:
   # Reads and writes HUB_DATASET.
   HF_TOKEN: null
-
-workdir: .
 
 setup: |
   bash cloud/jobs/setup_lab.sh

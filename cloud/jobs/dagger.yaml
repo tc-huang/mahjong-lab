@@ -6,25 +6,6 @@
 #     --gpus "RTX PRO 5000" A40 --max-hours 3 \
 #     --task cloud/jobs/dagger.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run>
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null
@@ -40,7 +21,7 @@ envs:
   NAME: ""
   DAGGER_ARGS: ""
   PHYSICS: isaacsim_physx
-  # The code's commit, which vast.py sets (git_commit.py).
+  # The code's commit, which vast.py sets (job_common.py).
   GIT_COMMIT: ""
   # The Hub owner the dataset goes to, <HUB_OWNER>/<model>_dagger[...];
   # empty: kept on the host only. 1: its repo is opened private.
@@ -50,8 +31,6 @@ envs:
 secrets:
   # Reads a private REPO and PaliGemma's gated tokenizer.
   HF_TOKEN: null
-
-workdir: .
 
 setup: |
   bash cloud/jobs/setup_lab.sh

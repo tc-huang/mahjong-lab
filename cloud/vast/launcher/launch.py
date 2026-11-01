@@ -46,9 +46,8 @@ def _choose(found: list[dict], machine: int | None, disk: int) -> dict:
 
 def _rent_instance(
     args: argparse.Namespace,
-    task: Path,
+    task: dict,
     overrides: dict[str, str],
-    image: str,
     job: str,
     fetch: str,
 ) -> dict | None:
@@ -78,7 +77,7 @@ def _rent_instance(
     label = args.label or job
     body = {
         "client_id": "me",
-        "image": image,
+        "image": package.IMAGE,
         "disk": args.disk,
         "runtype": "ssh",
         "label": label,
@@ -123,11 +122,10 @@ def _write_preview(files: dict[str, str]) -> None:
 def launch(args: argparse.Namespace) -> None:
     job = args.task.stem
     commit = package.commit_to_run(args.commit)
-    task = package.at_commit(args.task, commit)
-    image = package.image(task)
+    task = package.task_at(args.task, commit)
     overrides = dict(pair.split("=", 1) for pair in args.env)
     overrides.update(hub_repos.prepare(task, overrides, dry=not args.yes))
-    files = package.scripts(task, overrides, tuple(args.no_secret), commit, image)
+    files = package.scripts(task, overrides, tuple(args.no_secret), commit)
     archive = package.code_archive(commit)
 
     fetch = args.fetch
@@ -144,7 +142,7 @@ def launch(args: argparse.Namespace) -> None:
         state = store.load(args.state)
         print(f"resuming instance {state['id']} with {commit}")
     else:
-        state = _rent_instance(args, task, overrides, image, job, fetch)
+        state = _rent_instance(args, task, overrides, job, fetch)
         if state is None:
             _write_preview(files)
             return

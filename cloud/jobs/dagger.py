@@ -11,14 +11,14 @@ go to dagger.py last. The takeovers' HDF5 files go to ~/dagger/NAME and the
 dataset made of them to outputs/eval/NAME/<REPO's name>_dagger[_<REV>]
 (mahjong_lab.dataset_names.run_name), beside the logs
 (episodes.jsonl, dagger.jsonl, dagger_summary.json) and run.json, the
-code's commit (git_commit.py), the model, the seed and dagger.py's command
-(run_record.py). --seed defaults to
+code's commit (job_common.py), the model, the seed and dagger.py's command
+(job_common.py). --seed defaults to
 2,000,000, which keeps the layouts apart from the recordings' and the
 evaluations'. With HUB_OWNER, the dataset goes to the Hub repo
 <HUB_OWNER>/<its name>, public unless HUB_PRIVATE=1, with a card saying
-how it ran (run_record.push_run). DEVICE is cuda:0 by default. Exits with
+how it ran (job_common.push_run). DEVICE is cuda:0 by default. Exits with
 dagger.py's code, 8 if the code's commit is unknown, 10 before it starts
-if the model trained on episodes of its --seed (run_record.py), or 11 if
+if the model trained on episodes of its --seed (job_common.py), or 11 if
 the push fails.
 """
 
@@ -28,10 +28,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from git_commit import commit
-from policy_checkpoint import ROOT, checkpoint
-from run_record import (
+from job_common import (
+    ROOT,
+    checkpoint,
+    commit,
     push_run,
     run_seed,
     seed_overlap,

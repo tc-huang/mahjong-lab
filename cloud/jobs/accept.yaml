@@ -7,25 +7,6 @@
 #     --gpus "RTX 4090" --max-hours 1.5 \
 #     --task cloud/jobs/accept.yaml --env ACCEPT_EULA=Y \
 #     --env RECORD_ARGS="--task tray --faces twos --detour --vary --start-offset-deg 5"
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null
@@ -38,10 +19,8 @@ envs:
   EPISODES: "8"
   ACCEPT_MIN: ""
   ACCEPT_ARGS: ""
-  # The code's commit, which vast.py sets (git_commit.py).
+  # The code's commit, which vast.py sets (job_common.py).
   GIT_COMMIT: ""
-
-workdir: .
 
 setup: |
   bash cloud/jobs/setup_lab.sh

@@ -1,7 +1,7 @@
 """Write the seeds a training dataset's episodes drew from, for every
 checkpoint trained on it to carry as training_seeds.json and an evaluation
 or a DAgger collection with that checkpoint to stay off them
-(cloud/jobs/run_record.py's seed_overlap).
+(cloud/jobs/job_common.py's seed_overlap).
 
 An episode's scene is episode_rng(seed, environment, episode)'s
 (mahjong_lab.tasks.common.mdp.events.lay_out), so a run drawing from a

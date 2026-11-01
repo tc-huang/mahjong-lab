@@ -3,13 +3,10 @@
 import argparse
 import difflib
 import math
-import shlex
 import sys
 import time
-from pathlib import Path
 
 import hub_repos
-import yaml
 
 from launcher import api
 
@@ -80,10 +77,9 @@ def gpu_name(name: str) -> str:
     )
 
 
-def driver_floor(task_path: Path, given: str | None) -> tuple[int, int]:
+def driver_floor(task: dict, given: str | None) -> tuple[int, int]:
     """The oldest driver to rent: given, else the task's MIN_DRIVER env, else
     MIN_DRIVER."""
-    task = yaml.safe_load(task_path.read_text())
     version = given or (task.get("envs") or {}).get("MIN_DRIVER")
     if not version:
         return MIN_DRIVER
@@ -99,20 +95,12 @@ def driver_ok(version: str | None, floor: tuple[int, int] = MIN_DRIVER) -> bool:
     return (major, minor) >= floor
 
 
-def ram_floor(task_path: Path, overrides: dict[str, str]) -> int:
+def ram_floor(task: dict, overrides: dict[str, str]) -> int:
     """The host memory to rent for the task with overrides [GB]: RAM_GB, or
     for a recording what its workers take, a fifth more for headroom."""
-    task = yaml.safe_load(task_path.read_text())
     if hub_repos.job_of(task) != "record":
         return RAM_GB
-    # Needs the project's environment, which the other commands do not.
-    from mahjong_lab.scripts.record_args import parse_args
-
-    envs = {k: "" if v is None else str(v) for k, v in (task.get("envs") or {}).items()}
-    envs.update(overrides)
-    argv = shlex.split(envs.get("RECORD_ARGS", ""))
-    argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "isaacsim_physx"]
-    args = parse_args(argv)
+    args = hub_repos.record_args(hub_repos.task_envs(task, overrides))
     need = 1.2 * (24 + RECORD_RAM_GB[args.task] * args.workers)
     return max(RAM_GB, math.ceil(need))
 

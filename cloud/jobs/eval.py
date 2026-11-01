@@ -12,8 +12,8 @@ SERVE_ARGS go to serve.py last, e.g. --settle-steps 10, or --num-tiles 7
 for the reach task. One evaluation goes to outputs/eval/NAME, and more to
 NAME/<repo's name>_<revision> for each model and n<N> for each number of
 steps: episodes.jsonl, lerobot-eval's videos and, for the tray task, a trace
-every 60 steps, and run.json, the code's commit (git_commit.py), the
-model, the seed and serve.py's command (run_record.py).
+every 60 steps, and run.json, the code's commit (job_common.py), the
+model, the seed and serve.py's command (job_common.py).
 TRACE=first keeps each traced batch's first camera frames
 only, where a reset's leftover tiles show, and TRACE=none none, the joints
 and actions staying either way: the frames are most of a trace, and the
@@ -27,10 +27,10 @@ evaluation ends, failed episodes too and how each ended in its
 meta/outcomes.jsonl, at <the evaluation's directory>/<that name> and,
 with HUB_OWNER, pushes it to the Hub repo <HUB_OWNER>/<that name>,
 public unless HUB_PRIVATE=1, with a card saying how it ran
-(run_record.publish_run). DEVICE is cuda:0 by default. Exits with the
+(job_common.publish_run). DEVICE is cuda:0 by default. Exits with the
 first failed evaluation's code, after running them all, 8 before any if
 the code's commit is unknown, 10 before an evaluation whose seed the
-model trained on (run_record.py), the others after it left unrun, or 11
+model trained on (job_common.py), the others after it left unrun, or 11
 for an evaluation whose recorded episodes were not made a dataset or not
 pushed.
 """
@@ -42,11 +42,12 @@ import sys
 from pathlib import Path
 
 import numpy as np
-
-sys.path.insert(0, str(Path(__file__).parent))
-from git_commit import commit
-from policy_checkpoint import ROOT, checkpoint, evict, policy_type
-from run_record import (
+from job_common import (
+    ROOT,
+    checkpoint,
+    commit,
+    evict,
+    policy_type,
     publish_run,
     run_seed,
     seed_overlap,

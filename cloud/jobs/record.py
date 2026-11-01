@@ -20,7 +20,7 @@ record.py that crashed, killed by a signal or a worker of it killed so
 until it crashes CRASH_RETRIES times in a row (3 by default) with no new
 episode. Exits 4 or 5 if a check fails, 6 if the push
 does, 7 if HUB_DATASET's copy cannot be fetched, 8 if the code's commit is
-unknown (git_commit.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
+unknown (job_common.py) and 9 if HUB_DATASET is not <owner>/<the dataset's
 name>, which follows RECORD_ARGS and PHYSICS (mahjong_lab.dataset_names),
 else with record.py's code.
 """
@@ -33,25 +33,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from git_commit import commit
+from job_common import QUIET, ROOT, commit, uv_python
 
 from mahjong_lab.dataset_names import FAILED, hub_name_mismatch
-
-ROOT = Path(__file__).resolve().parents[2]
-QUIET = "Failed to find rigid body at"
-UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 
 
 def say(line: str) -> None:
     print(f"[rec] {line}", flush=True)
-
-
-def uv_python(*args: str, check: bool = False) -> subprocess.CompletedProcess:
-    """python in the repository's uv environment, where LeRobot is."""
-    return subprocess.run(
-        [UV, "run", "--frozen", "--no-dev", "python", *args], cwd=ROOT, check=check
-    )
 
 
 def dataset_dir(argv: list[str], physics: str) -> tuple[Path, int]:
@@ -96,9 +84,9 @@ def publish(root: Path, episodes: int, hub_dataset: str, total: int = 0) -> None
     failed episodes' dataset, if any, to <hub_dataset>_failed; exits 4, 5
     or 6 if that fails."""
     say(f"check {root}: {episodes} episodes")
-    if uv_python("src/data/hover_dwell.py", str(root), "--check").returncode:
+    if uv_python("src/data/hover_dwell.py", str(root), "--check"):
         sys.exit(4)
-    if uv_python("src/data/check_dataset.py", str(root), str(episodes)).returncode:
+    if uv_python("src/data/check_dataset.py", str(root), str(episodes)):
         sys.exit(5)
     if hub_dataset:
         private = ["--private"] if os.environ.get("HUB_PRIVATE") == "1" else []
@@ -113,7 +101,7 @@ def publish(root: Path, episodes: int, hub_dataset: str, total: int = 0) -> None
                 repo,
                 *private,
                 *(["--target", str(total)] if total and local == root else []),
-            ).returncode:
+            ):
                 sys.exit(6)
         say(f"pushed {episodes} episodes")
 
@@ -132,7 +120,7 @@ def fetch_pushed(root: Path, hub_dataset: str) -> None:
             "    snapshot_download(repo, repo_type='dataset', local_dir=root)\n"
             "    print(f'[rec] resuming from {repo}', flush=True)\n"
         )
-        if uv_python("-c", resume, repo, str(local)).returncode:
+        if uv_python("-c", resume, repo, str(local)):
             sys.exit(7)
 
 

@@ -12,7 +12,7 @@ and on another GPU (docs/stand.md). The policy passes if at least ACCEPT_MIN
 episodes succeed, by default all but 3, and none pushes a tile; the reach
 task's tool, which prints no tally, passes if it exits with 0. DEVICE (cuda:0
 by default) runs it elsewhere, e.g. cpu in the CPU image. The matching .json
-records the policy, the engine, the code's commit (git_commit.py), the GPU and
+records the policy, the engine, the code's commit (job_common.py), the GPU and
 how the episodes ended. Exits 0 if the policy passed, 3 if not and 8 if the
 code's commit is unknown.
 """
@@ -24,17 +24,11 @@ import shlex
 import subprocess
 import sys
 import time
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from git_commit import commit
+from job_common import QUIET, ROOT, commit
 from policy_options import acceptance, policy
 
-ROOT = Path(__file__).resolve().parents[2]
 ACCEPTED = ROOT / "outputs/accept"
-QUIET = "Failed to find rigid body at"
-"""PhysX tensors warns of every prim that is no rigid body, thousands of
-lines at each start, which bury the output."""
 
 
 def tally(log: str) -> dict[str, int]:

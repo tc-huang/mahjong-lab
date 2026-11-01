@@ -1,41 +1,12 @@
-# Isaac Lab with Isaac Sim on a GPU host, for the mahjong tasks in
-# src/mahjong_lab/, running the script CMD names. Isaac Lab is the commit
-# docker/Dockerfile is built from, so the tasks run
-# unchanged on the CPU image (Newton) and here (PhysX or Newton, with Isaac
-# Sim's RTX renderer, or OvPhysX with OVRTX); this adds only Isaac Lab's
-# `isaacsim` and `ov` extras.
+# Isaac Lab on a GPU host, for the mahjong tasks in src/mahjong_lab/, running
+# what CMD names with its Python, from the repository's root. Isaac Lab is the
+# commit docker/Dockerfile is built from, so the tasks run unchanged on the CPU
+# image (Newton) and here (PhysX or Newton, with Isaac Sim's RTX renderer, or
+# OvPhysX with OVRTX). NAME is what --follow brings home: outputs/eval/NAME.
 #   uv run python cloud/vast/vast.py --state lab launch --gpus A40 --max-hours 3 \
 #     --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y --env NAME=<name> \
-#     --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name>" --follow
-# It was the dev cluster of archive/cloud/skypilot/isaaclab/lab.sh, whose
-# lab.sh run and gui the resources, the VNC display and the window size
-# below were written for; tests/test_jobs.py holds the jobs' MIN_DRIVER and
-# ISAACLAB_REF to these.
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  # RunPod only: Vast does not work with SkyPilot 0.13
-  # (https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md). RT cores for RTX. any_of takes the cheapest
-  # free one, so more GPUs mean more hosts to land on when one is out of stock
-  # or fails lab.sh's host checks. RunPod's RTX 4090 and 3090 come with 29 and
-  # 25 GB of RAM, hence 24+; neither, with 24 GB of VRAM, has run Isaac Sim
-  # here yet.
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
+#     --env CMD="path/to/script.py <args>" --follow
+# tests/test_jobs.py holds the jobs' MIN_DRIVER and ISAACLAB_REF to these.
 envs:
   # Isaac Sim requires accepting the NVIDIA Isaac Sim Additional Software and
   # Materials License: --env ACCEPT_EULA=Y.
@@ -46,57 +17,24 @@ envs:
   MIN_DRIVER: "580.95.05"
   # The v3.0.0 tag's commit.
   ISAACLAB_REF: e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4
-  # The arguments lab.sh run passes to python, from the repository root.
+  # The arguments passed to python, from the repository root.
   CMD: -m mahjong_lab.scripts.smoke --num-tiles 7 --physics isaacsim_physx --device cuda:0
+  NAME: ""
 
 secrets:
   # Reads PaliGemma's gated tokenizer and a private model.
   HF_TOKEN: null
 
-workdir: .
-
-api_server_access: false
-
 setup: |
-  set -euo pipefail
-  # What every Isaac Lab job sets up: the checks, uv, the arm's meshes and
-  # Isaac Lab with its extras.
   bash cloud/jobs/setup_lab.sh
-  # A localhost-only VNC display :1 for --viz kit, reached through an SSH
-  # tunnel since RunPod has no UDP for WebRTC. lab.sh gui runs on it, and
-  # https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/gui.sh reuses it.
-  if ! command -v Xtigervnc >/dev/null || ! command -v xdotool >/dev/null; then
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-      tigervnc-standalone-server tigervnc-tools xdotool >/dev/null
-  fi
-  mkdir -p ~/.vnc && chmod 700 ~/.vnc
-  # VncAuth caps passwords at 8 characters.
-  [ -s ~/.vnc/pass.txt ] || od -An -N4 -tx1 /dev/urandom | tr -d ' \n' >~/.vnc/pass.txt
-  vncpasswd -f <~/.vnc/pass.txt >~/.vnc/passwd
-  # Started from a subshell so it is not a job of this shell: SkyPilot runs
-  # setup in an interactive bash, which otherwise waits on it and never ends.
-  pgrep -x Xtigervnc >/dev/null || (setsid nohup Xtigervnc :1 -localhost=1 -rfbport 5901 \
-    -geometry 1600x900 -depth 24 -FrameRate=15 -SecurityTypes VncAuth \
-    -PasswordFile ~/.vnc/passwd </dev/null >/tmp/xvnc.log 2>&1 &)
 
 run: |
   set -euo pipefail
-  # Kit reads these for a non-interactive start; the pod runs as root.
+  # Kit reads these for a non-interactive start; the host runs it as root.
   export OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1
   export PYTHONPATH=~/sky_workdir/src
   cd ~/sky_workdir
-  # lab.sh gui passes DISPLAY=:1, the VNC display. Kit's window is sized to it
-  # at launch: resizing it afterwards, with no window manager, undocks Kit's
-  # panels into overlapping windows. This --kit_args wins over one in CMD.
-  kit_window=()
-  if [ -n "${DISPLAY:-}" ]; then
-    [ -e ~/.cache/lab-kit-started ] ||
-      echo "[lab] A pod's first Kit start compiles shaders: 3 to 4 minutes before the viewport draws."
-    kit_window=(--kit_args "--/app/window/width=1600 --/app/window/height=900")
-  fi
   # PhysX tensors warns about every prim that is not a rigid body, thousands of
   # lines at each start, which bury the output.
-  ~/IsaacLab/.venv/bin/python $CMD "${kit_window[@]}" 2>&1 |
+  ~/IsaacLab/.venv/bin/python $CMD 2>&1 |
     grep --line-buffered -v 'Failed to find rigid body at'
-  [ -z "${DISPLAY:-}" ] || { mkdir -p ~/.cache && touch ~/.cache/lab-kit-started; }

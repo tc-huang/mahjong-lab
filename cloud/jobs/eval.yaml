@@ -9,25 +9,6 @@
 #     --gpus "RTX PRO 5000" A40 --max-hours 2 \
 #     --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run> --env SERVE_ARGS="--settle-steps 10"
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null
@@ -50,7 +31,7 @@ envs:
   # on the host only.
   HUB_OWNER: ""
   TRACE: all
-  # The code's commit, which vast.py sets (git_commit.py).
+  # The code's commit, which vast.py sets (job_common.py).
   GIT_COMMIT: ""
   # 1: the Hub repos the job writes are opened private, else public
   # (cloud/jobs/hub_repos.py).
@@ -60,8 +41,6 @@ secrets:
   # Reads a private REPO and PaliGemma's gated tokenizer and, with HUB_OWNER,
   # writes the recorded episodes' dataset.
   HF_TOKEN: null
-
-workdir: .
 
 setup: |
   bash cloud/jobs/setup_lab.sh

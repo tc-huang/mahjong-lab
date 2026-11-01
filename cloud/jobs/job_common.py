@@ -1,25 +1,112 @@
-"""outputs/eval/<name>/run.json, what an evaluation or a DAgger
-collection ran: the code's commit, the model, the seed its episodes drew
-from, whether the model trained on episodes of that seed, the dataset it
-makes and the whole command, for the run to be told apart from a
-recording's seeds and run again. A run from a seed the model trained on
-lays scenes out it was shown, so the jobs stop with SEED_OVERLAP before
-it. publish_run makes a run's recorded episodes a dataset and pushes it.
-Standard library only: the jobs import it from Isaac Lab's environment.
+"""What the jobs of cloud/jobs share. Standard library only: they import it
+from Isaac Lab's environment, and the tests from the repository's.
+
+- commit: the commit of the code a job runs, for its results to name.
+- checkpoint, evict, policy_type: a policy checkpoint from the Hub.
+- write_run, seed_overlap, stop_on_overlap, publish_run, push_run: what an
+  evaluation or a DAgger collection ran, and the dataset it made.
 """
 
 import json
+import os
 import shutil
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+QUIET = "Failed to find rigid body at"
+"""PhysX tensors warns of every prim that is no rigid body, thousands of
+lines at each start, which bury the output."""
+NO_COMMIT = 8
 SEED_OVERLAP = 10
 NOT_PUBLISHED = 11
-UV = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
 TRAINING_SEEDS = "training_seeds.json"
 """What a checkpoint carries of the seeds it trained on
 (src/data/training_seeds.py)."""
+DOWNLOAD = (
+    "import sys; from huggingface_hub import snapshot_download; "
+    "snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir=sys.argv[3])"
+)
+
+
+def uv_python(*args: str) -> int:
+    """python args in the repository's uv environment, where LeRobot is; its
+    exit code."""
+    cmd = [UV, "run", "--project", str(ROOT), "--frozen", "--no-dev", "python"]
+    return subprocess.run([*cmd, *args], cwd=ROOT, check=False).returncode
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return None
+
+
+def commit(root: Path) -> str:
+    """The commit the code under root is: GIT_COMMIT, which vast.py sets on a
+    host that gets the commit's files without .git, or else HEAD of the
+    checkout the job runs in, whose working tree has to be clean. Exits with
+    NO_COMMIT if unknown."""
+    if sha := os.environ.get("GIT_COMMIT"):
+        return sha
+    head = _git(root, "rev-parse", "HEAD")
+    if head is None or head.returncode:
+        print(
+            "[commit] no GIT_COMMIT and no git checkout: launch with vast.py,"
+            " or set GIT_COMMIT",
+            flush=True,
+        )
+        sys.exit(NO_COMMIT)
+    status = _git(root, "status", "--porcelain", "--", ".")
+    if status is None or status.returncode or status.stdout:
+        print(f"[commit] uncommitted changes in {root}: commit them first", flush=True)
+        sys.exit(NO_COMMIT)
+    return head.stdout.strip()
+
+
+def checkpoint(repo: str, revision: str) -> Path:
+    """repo's checkpoint at revision, downloaded with the repository's uv
+    environment into outputs/hub/<repo name>/<revision> unless it is there."""
+    path = ROOT / "outputs/hub" / repo.split("/")[1] / revision
+    if not (path / "config.json").exists():
+        subprocess.run(
+            [UV, "run", "--frozen", "--no-dev", "python", "-c", DOWNLOAD,
+             repo, revision, str(path)],
+            cwd=ROOT, env=os.environ, check=True,
+        )  # fmt: skip
+    return path
+
+
+def evict(path: Path) -> threading.Event:
+    """Drop path's weights from the page cache, which Ray's memory monitor
+    counts against the host, every 5 s until the event returned is set."""
+    stop = threading.Event()
+
+    def run() -> None:
+        while not stop.is_set():
+            for weights in path.glob("*.safetensors"):
+                try:
+                    fd = os.open(weights, os.O_RDONLY)
+                    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)  # type: ignore[attr-defined]
+                    os.close(fd)
+                except OSError:
+                    pass
+            stop.wait(5)
+
+    threading.Thread(target=run, daemon=True).start()
+    return stop
+
+
+def policy_type(path: Path) -> str:
+    """The checkpoint's policy, e.g. pi05 or act."""
+    return json.loads((path / "config.json").read_text())["type"]
 
 
 def run_seed(cmd: list[str]) -> int | None:
@@ -40,7 +127,7 @@ def seed_overlap(ckpt: Path, seed: int | None) -> bool | None:
 
 def write_run(
     out: Path,
-    commit: str,
+    sha: str,
     repo: str,
     revision: str,
     cmd: list[str],
@@ -48,12 +135,13 @@ def write_run(
     overlap: bool | None = None,
 ) -> None:
     """Write out/run.json of the run of cmd, python -m <module> and its
-    arguments, with repo's checkpoint at revision; dataset names the
-    dataset it makes, if it does (dataset_names.run_name), and overlap
-    seed_overlap's answer."""
+    arguments, with repo's checkpoint at revision, for the run to be told
+    apart from a recording's seeds and run again; dataset names the dataset
+    it makes, if it does (dataset_names.run_name), and overlap seed_overlap's
+    answer."""
     out.mkdir(parents=True, exist_ok=True)
     run = {
-        "commit": commit,
+        "commit": sha,
         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "repo": repo,
         "revision": revision,
@@ -69,8 +157,8 @@ def write_run(
 def stop_on_overlap(
     overlap: bool | None, seed: int | None, repo: str, tag: str
 ) -> None:
-    """Exit with SEED_OVERLAP if overlap, after saying so; say when it
-    cannot tell."""
+    """Exit with SEED_OVERLAP if overlap, as such a run lays scenes out the
+    model was shown, after saying so; say when it cannot tell."""
     if overlap:
         print(
             f"[{tag}] {repo} trained on episodes of seed {seed}: give another --seed",
@@ -83,13 +171,6 @@ def stop_on_overlap(
             f" trained on seed {seed}",
             flush=True,
         )
-
-
-def uv_python(*args: str) -> int:
-    """python args in the repository's uv environment, where LeRobot is."""
-    root = Path(__file__).resolve().parents[2]
-    cmd = [UV, "run", "--project", str(root), "--frozen", "--no-dev", "python"]
-    return subprocess.run([*cmd, *args], cwd=root, check=False).returncode
 
 
 def publish_run(out: Path, dataset: str, owner: str, private: bool = False) -> int:

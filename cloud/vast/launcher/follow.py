@@ -76,7 +76,7 @@ def fetch_home(state: dict, path: str, keep: bool, tries: int = FETCH_TRIES) -> 
     return False
 
 
-def _wait_for_run(state: dict, early_stop: list[int] | None) -> tuple[str, bool]:
+def _wait_for_run(state: dict, early_stop: list[int] | None = None) -> tuple[str, bool]:
     """Poll until ~/DONE appears; the run's exit code, and whether early_stop
     ended it. ssh's 255 is no answer, which alone means nothing: the run goes
     on there unless the instance is no longer running."""
@@ -107,6 +107,13 @@ def _wait_for_run(state: dict, early_stop: list[int] | None) -> tuple[str, bool]
         time.sleep(POLL_SECONDS)
 
 
+def _save_tail(state: dict) -> Path:
+    """Keep the end of the run's log here; where it is."""
+    path = store.OUT / f"{state['name']}.train_tail.log"
+    path.write_bytes(host.ssh(state, "tail -c 300000 ~/train.log", check=False).stdout)
+    return path
+
+
 def follow(
     state: dict, fetch: str, early_stop: list[int] | None = None, keep: bool = False
 ) -> None:
@@ -118,9 +125,7 @@ def follow(
     say(f"following {state['ssh_host']}:{state['ssh_port']}")
     code, stopped_early = _wait_for_run(state, early_stop)
     say(f"run ended with {code}")
-    tail = host.ssh(state, "tail -c 300000 ~/train.log", check=False).stdout
-    tail_path = store.OUT / f"{name}.train_tail.log"
-    tail_path.write_bytes(tail)
+    tail_path = _save_tail(state)
     # An early stop kills the evaluation, so its code is not a failure's.
     failed = code != "0" and not stopped_early
     # A failed run may have left little: one try, for what there is.
@@ -164,19 +169,13 @@ def finish(state: dict, repo: str) -> None:
     holds the weights, which follow cannot tell, and leave a failed run's up
     for a look. Stop waiting once the instance is gone or no longer running,
     e.g. stopped by its watchdog."""
-    while True:
-        reply = host.ssh(state, "cat ~/DONE 2>/dev/null", check=False)
-        code = reply.stdout.decode().strip()
-        if reply.returncode == 0 and code:
-            break
-        status = api.instance(state["id"]).get("actual_status")
-        if status != "running":
-            say(f"instance {status or 'gone'}")
-            return
-        time.sleep(POLL_SECONDS)
+    try:
+        code, _ = _wait_for_run(state)
+    except SystemExit as gone:
+        say(str(gone))
+        return
     say(f"run ended with {code}")
-    tail = host.ssh(state, "tail -c 5000 ~/train.log", check=False).stdout
-    (store.OUT / f"{state['name']}.train_tail.log").write_bytes(tail)
+    _save_tail(state)
     if code != "0":
         say("left up for a look; the watchdog still bounds it")
         return

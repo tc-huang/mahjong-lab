@@ -5,25 +5,6 @@
 #     --gpus "RTX 4090" --max-hours 1 \
 #     --task cloud/jobs/test.yaml --env ACCEPT_EULA=Y --env PHYSICS=ovphysx \
 #     --env NAME=ovphysx --env PYTEST_ARGS="-k feedforward"
-resources:
-  cpus: 4+
-  memory: 24+
-  disk_size: 150
-  use_spot: false
-  max_hourly_cost: 2.0
-  autostop:
-    idle_minutes: 20
-    down: true
-  any_of:
-    - {infra: runpod, accelerators: A40:1}
-    - {infra: runpod, accelerators: RTX3090:1}
-    - {infra: runpod, accelerators: RTXA6000:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: L40:1}
-    - {infra: runpod, accelerators: RTX6000-Ada:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-    - {infra: runpod, accelerators: L40S:1}
-
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null
@@ -33,8 +14,6 @@ envs:
   PHYSICS: isaacsim_physx
   NAME: test
   PYTEST_ARGS: ""
-
-workdir: .
 
 setup: |
   bash cloud/jobs/setup_lab.sh

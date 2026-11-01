@@ -75,7 +75,7 @@ def test_a_training_writes_its_model_and_an_evaluation_its_runs():
 def test_the_repos_open_before_the_launch(private):
     api = FakeApi()
     updates = hub_repos.prepare(
-        JOBS / "record.yaml",
+        task("record"),
         {"RECORD_ARGS": RECORD_ARGS, "HUB_DATASET": "o", "HUB_PRIVATE": private},
         api,
     )

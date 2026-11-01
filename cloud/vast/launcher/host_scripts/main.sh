@@ -1,5 +1,5 @@
 #!/bin/bash
-# setup, then run, as SkyPilot runs them: each in its own bash, from
+# setup, then run: each in its own bash, from
 # ~/sky_workdir, with the task's envs and secrets. ~/DONE holds the exit code.
 source ~/env.sh
 source ~/secrets.sh

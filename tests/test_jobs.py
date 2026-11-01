@@ -19,7 +19,7 @@ def load(name: str):
 
 policy_options = load("policy_options")
 accept = load("accept")
-git_commit = load("git_commit")
+job_common = load("job_common")
 
 TRAY = (
     "--task tray --faces twos --detour --vary --start-still --skip-frames 10"
@@ -121,7 +121,7 @@ def test_nothing_is_recorded_without_a_commit(job, monkeypatch, tmp_path):
     monkeypatch.setattr(record, "ROOT", tmp_path)
     with pytest.raises(SystemExit) as stopped:
         record.main()
-    assert stopped.value.code == git_commit.NO_COMMIT
+    assert stopped.value.code == job_common.NO_COMMIT
 
 
 def test_a_hub_dataset_of_another_name_is_refused(job, monkeypatch):
@@ -256,10 +256,8 @@ def test_a_lab_job_declares_every_env_its_script_reads(job):
 
 @pytest.mark.parametrize("job", LAB_JOBS)
 def test_the_lab_jobs_share_the_hosts_setup(job):
-    first, this = job_yaml("accept"), job_yaml(job)
-    lab = __import__("yaml").safe_load((JOBS / "lab.yaml").read_text())
-    assert this["resources"] == first["resources"]
-    assert "image_id" not in this["resources"]
+    this = job_yaml(job)
+    lab = job_yaml("lab")
     for env in ("MIN_DRIVER", "ISAACLAB_REF"):
         assert this["envs"][env] == lab["envs"][env]
     assert not any(k.startswith("SKYPILOT") for k in this.get("secrets", {}))
@@ -349,11 +347,11 @@ def checkout(tmp_path, monkeypatch):
 def test_git_commit_takes_the_env_first(checkout, monkeypatch):
     (checkout / "a.txt").write_text("changed\n")
     monkeypatch.setenv("GIT_COMMIT", "abc123")
-    assert git_commit.commit(checkout) == "abc123"
+    assert job_common.commit(checkout) == "abc123"
 
 
 def test_git_commit_is_a_clean_checkouts_head(checkout):
-    sha = git_commit.commit(checkout)
+    sha = job_common.commit(checkout)
     assert len(sha) == 40
 
 
@@ -361,25 +359,22 @@ def test_git_commit_is_a_clean_checkouts_head(checkout):
 def test_git_commit_refuses_a_dirty_checkout(checkout, change):
     (checkout / change).write_text("changed\n")
     with pytest.raises(SystemExit) as stopped:
-        git_commit.commit(checkout)
-    assert stopped.value.code == git_commit.NO_COMMIT
+        job_common.commit(checkout)
+    assert stopped.value.code == job_common.NO_COMMIT
 
 
 def test_git_commit_refuses_no_checkout(tmp_path, monkeypatch):
     monkeypatch.delenv("GIT_COMMIT", raising=False)
     with pytest.raises(SystemExit) as stopped:
-        git_commit.commit(tmp_path)
-    assert stopped.value.code == git_commit.NO_COMMIT
-
-
-run_record = load("run_record")
+        job_common.commit(tmp_path)
+    assert stopped.value.code == job_common.NO_COMMIT
 
 
 def test_a_run_names_its_commit_model_and_seed(tmp_path):
     import json
 
     cmd = ["python", "-m", "mahjong_lab.scripts.serve", "--task", "tray", "--seed", "7"]
-    run_record.write_run(tmp_path / "run", "abc123", "u/m", "step-1", cmd, "m_eval")
+    job_common.write_run(tmp_path / "run", "abc123", "u/m", "step-1", cmd, "m_eval")
     run = json.loads((tmp_path / "run" / "run.json").read_text())
     assert run["commit"] == "abc123" and run["repo"] == "u/m"
     assert run["seed"] == 7 and run["module"] == "mahjong_lab.scripts.serve"
@@ -390,13 +385,13 @@ def test_a_run_names_its_commit_model_and_seed(tmp_path):
 def test_a_run_tells_whether_the_model_trained_on_its_seed(tmp_path):
     import json
 
-    assert run_record.seed_overlap(tmp_path, 7) is None
+    assert job_common.seed_overlap(tmp_path, 7) is None
     (tmp_path / "training_seeds.json").write_text(json.dumps({"seeds": [0, 1, 7]}))
-    assert run_record.seed_overlap(tmp_path, 7) is True
-    assert run_record.seed_overlap(tmp_path, 1_000_000) is False
-    assert run_record.seed_overlap(tmp_path, None) is None
+    assert job_common.seed_overlap(tmp_path, 7) is True
+    assert job_common.seed_overlap(tmp_path, 1_000_000) is False
+    assert job_common.seed_overlap(tmp_path, None) is None
     (tmp_path / "training_seeds.json").write_text(json.dumps({"seeds": None}))
-    assert run_record.seed_overlap(tmp_path, 7) is None
+    assert job_common.seed_overlap(tmp_path, 7) is None
 
 
 def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monkeypatch):
@@ -418,7 +413,7 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
     monkeypatch.setattr(evaluation.subprocess, "run", never)
     with pytest.raises(SystemExit) as stopped:
         evaluation.evaluate({"NAME": "run"}, "u/m", "main", "10", "run", "abc123")
-    assert stopped.value.code == run_record.SEED_OVERLAP
+    assert stopped.value.code == job_common.SEED_OVERLAP
     run = json.loads((tmp_path / "outputs/eval/run/run.json").read_text())
     assert run["seed"] == evaluation.EVAL_SEED and run["seed_overlap"] is True
 
@@ -436,13 +431,11 @@ def test_an_evaluation_from_a_training_seed_stops_before_it_runs(tmp_path, monke
     ],
 )
 def test_a_model_is_named_after_its_dataset(job, hub_repo, ok):
-    """The train job's setup up to its HUB_REPO check, DATASET taken from
-    DATASET_REPO."""
+    """The train job's checks, DATASET taken from DATASET_REPO."""
     import subprocess
 
     spec = job_yaml(job)
-    setup = spec["setup"]
-    head = setup[: setup.index("esac") + len("esac")]
+    assert "train_checks" in spec["setup"]
     policy = spec["envs"]["POLICY"]
     env = {
         "GIT_COMMIT": "abc123",
@@ -451,9 +444,14 @@ def test_a_model_is_named_after_its_dataset(job, hub_repo, ok):
         "HUB_REPO": hub_repo.format(policy=policy),
         "PATH": "/usr/bin:/bin",
     }
-    script = head + '\necho "$DATASET"\n'
+    script = 'source cloud/jobs/train_common.sh; train_checks; echo "$DATASET"'
     done = subprocess.run(
-        ["bash", "-c", script], env=env, capture_output=True, text=True, check=False
+        ["bash", "-c", script],
+        cwd=JOBS.parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert (done.returncode == 0) == ok, done.stderr
     if ok:
@@ -468,7 +466,7 @@ def ran(tmp_path):
     (out / "episodes" / "episodes.hdf5").write_bytes(b"")
     (out / "episodes.jsonl").write_text("{}\n")
     cmd = ["python", "-m", "mahjong_lab.scripts.serve", "--seed", "7"]
-    run_record.write_run(out, "abc123", "u/m", "main", cmd, "m_eval", False)
+    job_common.write_run(out, "abc123", "u/m", "main", cmd, "m_eval", False)
     return out
 
 
@@ -486,13 +484,13 @@ def fake_uv(monkeypatch, exists: bool = False):
             return int(exists)
         return 0
 
-    monkeypatch.setattr(run_record, "uv_python", uv_python)
+    monkeypatch.setattr(job_common, "uv_python", uv_python)
     return calls
 
 
 def test_a_runs_episodes_become_a_dataset_and_go_to_a_new_repo(ran, monkeypatch):
     calls = fake_uv(monkeypatch)
-    assert run_record.publish_run(ran, "m_eval", "u") == 0
+    assert job_common.publish_run(ran, "m_eval", "u") == 0
     convert, there, push = calls
     assert "--include-failed" in convert and str(ran / "m_eval") in convert
     assert convert[convert.index("--outcomes") + 1] == str(ran / "episodes.jsonl")
@@ -504,20 +502,20 @@ def test_a_runs_episodes_become_a_dataset_and_go_to_a_new_repo(ran, monkeypatch)
 
 def test_a_run_is_not_pushed_over_a_repo_there(ran, monkeypatch):
     calls = fake_uv(monkeypatch, exists=True)
-    assert run_record.publish_run(ran, "m_eval", "u") == run_record.NOT_PUBLISHED
+    assert job_common.publish_run(ran, "m_eval", "u") == job_common.NOT_PUBLISHED
     assert len(calls) == 2
 
 
 def test_a_run_is_not_converted_onto_a_dataset_there(ran, monkeypatch):
     calls = fake_uv(monkeypatch)
     (ran / "m_eval").mkdir()
-    assert run_record.publish_run(ran, "m_eval", "u") == run_record.NOT_PUBLISHED
+    assert job_common.publish_run(ran, "m_eval", "u") == job_common.NOT_PUBLISHED
     assert calls == []
 
 
 def test_a_run_without_an_owner_stays_on_the_host(ran, monkeypatch):
     calls = fake_uv(monkeypatch)
-    assert run_record.publish_run(ran, "m_eval", "") == 0
+    assert job_common.publish_run(ran, "m_eval", "") == 0
     assert len(calls) == 1
 
 
@@ -529,12 +527,9 @@ def test_a_recording_pushes_its_failed_episodes_too(tmp_path, monkeypatch):
         (d / "meta/info.json").write_text("{}")
     calls = []
 
-    class Done:
-        returncode = 0
-
-    def uv_python(*args, check=False):
+    def uv_python(*args):
         calls.append(args)
-        return Done()
+        return 0
 
     monkeypatch.setattr(record, "uv_python", uv_python)
     monkeypatch.delenv("HUB_PRIVATE", raising=False)
@@ -549,7 +544,7 @@ def test_a_recording_pushes_its_failed_episodes_too(tmp_path, monkeypatch):
 def test_a_collection_is_pushed_with_its_run(ran, monkeypatch):
     calls = fake_uv(monkeypatch)
     (ran / "m_dagger" / "meta").mkdir(parents=True)
-    assert run_record.push_run(ran, "m_dagger", "u", private=True) == 0
+    assert job_common.push_run(ran, "m_dagger", "u", private=True) == 0
     held, push = calls
     assert held[-1] == "u/m_dagger"
     assert push == (

@@ -9,9 +9,8 @@
 # takes ACCEPT_EULA, MIN_DRIVER, ISAACLAB_REF and PHYSICS from the job's
 # envs.
 #
-# The private copy of nvcr.io/nvidia/isaac-lab that lab.yaml runs on carries
-# the libraries; the public base image the jobs run on does not, and gets
-# them here, with the NVIDIA Vulkan and EGL loader files.
+# The public base image the jobs run on lacks the libraries, and gets them
+# here, with the NVIDIA Vulkan and EGL loader files.
 
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -61,7 +60,7 @@ command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="${HOME}/.local/bin:${PATH}"
 # The arm's meshes are fetched, not committed (assets/robots/so_follower/README.md).
 uv run assets/robots/so_follower/fetch_so_arm.py newton_robotstudio_so101 therobotstudio_wrist_cam_vinmooog
-# webcam_mount_wrist.usdc is gitignored, so SkyPilot does not sync it.
+# webcam_mount_wrist.usdc is gitignored, so the code's archive lacks it.
 uv run assets/robots/so_follower/build_so_follower.py
 if [ ! -d "${HOME}/IsaacLab/.git" ]; then
   git init -q "${HOME}/IsaacLab"

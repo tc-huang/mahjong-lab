@@ -5,35 +5,19 @@
 #     --env DATASET_REPO=tc-huang/mahjong_v1_tray01_red
 # DATASET, the dataset's directory under ~/datasets, defaults to
 # DATASET_REPO's name, and HUB_REPO's name is act_<DATASET>[_<variant>].
-# The pod downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
+# The host downloads DATASET_REPO to ~/datasets/$DATASET, as train_pi05.yaml
 # does, each checkpoint carrying training_seeds.json as there, and setup
 # stops without either; a dataset only on this machine goes
 # to the Hub first (src/data/push_to_hub.py): uploading it from a home
 # connection took over 45 minutes per GB, and dataset/ is gitignored, so the
-# workdir sync skips it.
+# code's archive leaves it out.
 # Extra lerobot-train flags go through TRAIN_ARGS:
 #   --env TRAIN_ARGS="--steps=50000"
 # With HUB_REPO, each checkpoint's pretrained_model is pushed as it is
 # saved to its branch step-<step> of that model repo, and the last
-# also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab pod to
+# also to main (cloud/jobs/hub_checkpoints.py), for an Isaac Lab host to
 # evaluate without passing through this machine, and so that a host lost
 # mid-run loses at most the checkpoint being saved.
-resources:
-  cpus: 16+
-  memory: 24+
-  disk_size: 100
-  use_spot: false
-  max_hourly_cost: 1.0
-  autostop:
-    idle_minutes: 5
-    down: true
-  any_of:
-    # RunPod only: with vastai-sdk 1.x, SkyPilot 0.13 rents whatever Vast
-    # returns, not what it asked for (https://github.com/tc-huang/isaac-lab-notes/blob/main/skypilot/isaac/README.md).
-    - {infra: runpod, accelerators: RTXPRO4500:1}
-    - {infra: runpod, accelerators: RTX4090:1}
-    - {infra: runpod, accelerators: RTX5090:1}
-
 envs:
   POLICY: act
   DATASET: ""
@@ -46,44 +30,24 @@ envs:
   # push names it.
   GIT_COMMIT: ""
 
-workdir: .
-
 # HF_TOKEN, the organization's token, reads DATASET_REPO and writes
 # HUB_REPO (cloud/README.md). Trackio logs are pushed with checkpoints.
 secrets:
   HF_TOKEN: null
 
 setup: |
-  [ -n "$GIT_COMMIT" ] || { echo "No GIT_COMMIT: launch with cloud/vast/vast.py" >&2; exit 1; }
-  # DATASET defaults to DATASET_REPO's name, the dataset's own.
-  DATASET="${DATASET:-${DATASET_REPO##*/}}"
-  [ -n "$DATASET" ] || { echo "Set DATASET_REPO, or DATASET, the dataset's directory under ~/datasets" >&2; exit 1; }
-  # A model is named after what it trained on, for the datasets its runs
-  # make to be named after it (mahjong_lab.dataset_names.run_name).
-  case "${HUB_REPO##*/}" in
-    "" | "${POLICY}_${DATASET}" | "${POLICY}_${DATASET}"_*) ;;
-    *) echo "HUB_REPO is to be <owner>/${POLICY}_${DATASET}[_<variant>]" >&2; exit 1 ;;
-  esac
+  source cloud/jobs/train_common.sh
+  train_checks
   [ -n "$DATASET_REPO" ] || { echo "Set DATASET_REPO to a Hub dataset" >&2; exit 1; }
-  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
-  export PATH="$HOME/.local/bin:$PATH"
-  sudo apt-get update -qq
-  sudo apt-get install -y -qq libgl1 libglib2.0-0
-  uv sync --no-dev
-  # A download that fails or stalls past 15 minutes fails the setup, and the
-  # idle cluster then tears itself down.
-  timeout 900 uv run --no-dev python -c "from huggingface_hub import \
-  snapshot_download; snapshot_download('$DATASET_REPO', repo_type='dataset', \
-  local_dir='$HOME/datasets/$DATASET')" || { echo "Downloading $DATASET_REPO failed" >&2; exit 1; }
+  train_install
+  fetch "$DATASET_REPO" dataset main "$HOME/datasets/$DATASET"
   # The seeds the training episodes drew from go beside every checkpoint,
   # for an evaluation or a DAgger collection to stay off them.
   uv run --no-dev python src/data/training_seeds.py "$HOME/datasets/$DATASET" \
     "$DATASET_REPO" --out "$HOME/training_seeds.json" || exit 1
 
 run: |
-  # DATASET defaults to DATASET_REPO's name, the dataset's own.
-  DATASET="${DATASET:-${DATASET_REPO##*/}}"
-  export PATH="$HOME/.local/bin:$PATH"
+  source cloud/jobs/train_common.sh
   export DATASET_ROOT="$HOME/datasets/$DATASET"
   export DATASET_REPO_ID="$DATASET_REPO"
   export JOB_NAME="${POLICY}_$(date -u +%Y%m%d_%H%M%S)"

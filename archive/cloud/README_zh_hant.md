@@ -34,7 +34,9 @@ job 已經不再經過的雲端啟動器，2026-11-01 封存。job 現在都在 
 | `validate_tray.py`   | 某次托盤錄製前的檢查：開啟所有選項的驗收，再評估三個模型 | 先跑 accept job、再跑 eval job，見下                               |
 | `merge_datasets.py`  | 在訓練主機上合併錄製資料與其他資料集                     | 還沒有替代：從 `da94574` 執行                                      |
 
-它們累積的經驗都帶進了 job：OpenMP 依看到的核心數開執行緒池（`run_lab.sh`）、過濾 PhysX 的警告、驗收 128 回合至少 125 次成功且不推牌、各 `run_*` 工具接受的參數、從 Hub 接續錄製與失敗時先上傳已錄好的部分（`record.py`）、權重不留在 page cache 與 ACT 沒有 `compile_model`（`policy_checkpoint.py`、`eval.py`）、DAgger 的 seed 和錄製分開；`vast.py` 則保留了依 machine 租用（主機會重新編 offer 號碼）、輪詢 `DONE`、複製失敗重試並比對檔案數。舊驗收腳本的 `EPISODES` 是平均分給各 env 的總數，accept job 的則是每個 env 的。
+`ovphysx_gates.py` 是把雲端物理引擎遷移到 ovphysx 的各道檢查，遷移完成後於 2026-11-01 封存。要照當時的方式執行，請 checkout `91661ad`（`cloud/vast/` 裡還有它的最後一個 commit），再交給 `lab.yaml` 的 `CMD`。
+
+它們累積的經驗都帶進了 job：OpenMP 依看到的核心數開執行緒池（`run_lab.sh`）、過濾 PhysX 的警告、驗收 128 回合至少 125 次成功且不推牌、各 `run_*` 工具接受的參數、從 Hub 接續錄製與失敗時先上傳已錄好的部分（`record.py`）、權重不留在 page cache 與 ACT 沒有 `compile_model`（`job_common.py`、`eval.py`）、DAgger 的 seed 和錄製分開；`vast.py` 則保留了依 machine 租用（主機會重新編 offer 號碼）、輪詢 `DONE`、複製失敗重試並比對檔案數。舊驗收腳本的 `EPISODES` 是平均分給各 env 的總數，accept job 的則是每個 env 的。
 
 後四支保留下來的經驗：
 

@@ -9,10 +9,9 @@
 | `cloud/jobs/`                 | job 的 yaml，以及它們在主機上執行的腳本                                 |
 | `cloud/vast/vast.py`          | 啟動器的命令列 |
 | `cloud/vast/launcher/`        | 實際的工作，一個模組負責一件事：`store`、`api`、`offers`、`package`、`host`、`launch`、`follow` |
-| `cloud/vast/ovphysx_gates.py` | 遷移到 ovphysx 的各道檢查，在變成 job 之前透過 `lab.yaml` 的 `CMD` 執行 |
 | `outputs/vast/`               | 機器狀態、看門狗的 log、每次訓練 log 的結尾                             |
 
-yaml 用的是 SkyPilot 的 task 格式（`envs`、`secrets`、`setup`、`run`），但不是由 SkyPilot 執行：0.13 版租不到 vast.ai 的機器。`vast.py` 呼叫 vast.ai 的 REST API，把 yaml 的這幾個部分原樣在主機的 `~/sky_workdir` 裡執行，其他部分都不讀：yaml 裡的 `resources` 在這裡沒有作用，要租哪種主機由下面的旗標決定。最後一次實機是 2026-10-30，在 community 主機上。SkyPilot 與 RunPod 的啟動器放在 [`archive/cloud`](../archive/cloud/README_zh_hant.md)。
+yaml 用的是 SkyPilot 的 task 格式（`envs`、`secrets`、`setup`、`run`），但不是由 SkyPilot 執行：0.13 版租不到 vast.ai 的機器。`vast.py` 呼叫 vast.ai 的 REST API，把 yaml 的這幾個部分原樣在主機的 `~/sky_workdir` 裡執行；要租哪種主機由下面的旗標決定。最後一次實機是 2026-10-30，在 community 主機上。SkyPilot 與 RunPod 的啟動器放在 [`archive/cloud`](../archive/cloud/README_zh_hant.md)。
 
 ## 設定
 
@@ -137,9 +136,8 @@ PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../a
 | `setup_lab.sh`         | 每個 Isaac Lab job 和 `lab.yaml` 的 setup：Kit 的函式庫、uv、Isaac Lab               |
 | `run_lab.sh`           | 每個 Isaac Lab job 的 run：用 Isaac Lab 的 Python 執行它的腳本                       |
 | `policy_options.py`    | `accept.py`：`RECORD_ARGS` 錄製時的 policy，轉成 `run_*` 工具的參數                  |
-| `policy_checkpoint.py` | `eval.py`、`dagger.py`：Hub 上的 checkpoint，只下載一次                              |
-| `run_record.py`        | `eval.py`、`dagger.py`：`run.json`、seed 檢查，以及推送結果                          |
-| `git_commit.py`        | `accept.py`、`record.py`、`eval.py`、`dagger.py`：程式碼的 commit，拿不到就以 8 結束 |
+| `train_common.sh`      | 訓練 job 的 setup 與 run：檢查、安裝、`fetch`                                        |
+| `job_common.py`        | job 腳本：程式碼的 commit，拿不到就以 8 結束；Hub 上的 checkpoint，只下載一次；`run.json`、seed 檢查，以及推送結果 |
 | `hub_repos.py`         | `vast.py`：租機器前開好 job 要寫的 repo                                              |
 | `hub_checkpoints.py`   | 訓練 job：執行訓練，每存一個 checkpoint 就推上 Hub                                   |
 
@@ -209,7 +207,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 
 # 透過 lab.yaml 跑自己的腳本。
 ... --task cloud/jobs/lab.yaml --env ACCEPT_EULA=Y \
-  --env CMD="cloud/vast/ovphysx_gates.py <repo> <rev> twos 14 84 10 <name> --settle-steps 10" --env NAME=<name> --follow --yes
+  --env CMD="path/to/script.py <args>" --env NAME=<name> --follow --yes
 ```
 
 ### 在 community 主機上訓練
