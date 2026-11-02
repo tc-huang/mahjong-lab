@@ -78,6 +78,8 @@ def check(job: str, envs: dict[str, str]) -> dict[str, str]:
             "TRAIN_UNAME": "Linux",
             "OUTPUT_DIR": f"~/workdir/outputs/lerobot/{job}",
         }
+        if envs.get("RESUME") == "1":
+            shown["RESUME_FROM"] = "~/resume/checkpoints/NEWEST/train_config.json"
         tell(train.printed_command(envs, shown))
     elif job in ("eval", "dagger"):
         _need(envs, "REPO", "NAME")
@@ -88,6 +90,8 @@ def main() -> None:
     job = sys.argv[1]
     envs = dict(os.environ)
     found = check(job, envs)
+    if job == "train":
+        envs["RESUME_REPO"] = train.resume_repo(envs)
     found |= hub_repos.prepare(job, envs, dry=envs.get("PREFLIGHT_DRY") == "1")
     for key, value in found.items():
         print(f"{key}={value}")

@@ -657,7 +657,7 @@ class RepoMaker:
 
 
 def test_a_training_stays_public_unless_asked():
-    env = train_env("train_act", HUB_REPO="u/m")
+    env = train_env("train_act", HUB_REPO="u/m", RESUME_REPO="none")
     api = RepoMaker()
     assert train.open_hub(env, "job", None, api).repo == "u/m"
     assert api.made == ("u/m", False)
@@ -758,3 +758,29 @@ def test_relative_actions_turn_the_policy_on_and_keep_global_quantiles_off():
     assert "relative to the state" in train_card.card(
         env | {"GIT_COMMIT": "abc"}, "x", "j", "c"
     )
+
+
+def test_a_training_backs_its_state_up_by_default():
+    env = train_env("train_act", HUB_REPO="u/act_x")
+    assert train.resume_repo(env) == "u/act_x_resume"
+    assert train.resume_repo(env | {"RESUME_REPO": "u/r"}) == "u/r"
+    assert train.resume_repo(env | {"RESUME_REPO": "none"}) == ""
+    assert train.resume_repo(train_env("train_act")) == ""
+
+
+def test_a_resume_needs_a_repo_to_resume_from():
+    with pytest.raises(SystemExit, match="RESUME=1"):
+        train.checks(train_env("train_act", RESUME="1"))
+    with pytest.raises(SystemExit, match="RESUME=1"):
+        train.checks(train_env("train_act", RESUME="1", RESUME_REPO="none"))
+    train.checks(train_env("train_act", RESUME="1", RESUME_REPO="u/r"))
+
+
+def test_a_preflight_shows_a_resumed_trainings_config():
+    env = train_env("train_act", RESUME="1", RESUME_REPO="u/r")
+    shown = train.train_environment(env, "~", "j") | {
+        "TRAIN_UNAME": "Linux",
+        "RESUME_FROM": "~/resume/checkpoints/NEWEST/train_config.json",
+    }
+    printed = train.printed_command(env, shown)
+    assert "--resume=true" in printed and "--policy.type=act" not in printed

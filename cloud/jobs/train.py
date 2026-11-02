@@ -35,13 +35,16 @@ RELATIVE_ACTIONS=1 trains on each arm joint's action minus the state the chunk
 starts from, the gripper staying absolute, and rewrites the dataset's stats as
 those of such chunks, as the policy is normalized by them; the Hub copy is left
 as it is. It takes the place of GLOBAL_QUANTILES, which would overwrite them.
+RESUME=1 fetches the newest checkpoint of the resume repo, to carry on from it.
 
 run trains with scripts/train/train_lerobot.sh and TRAIN_DEFAULTS and TRAIN_ARGS,
 split on spaces, pushing each checkpoint to HUB_REPO as it is saved
 (hub_checkpoints.py), with training_seeds.json, the seeds the training episodes
 drew from, which the eval and dagger jobs stay off. pi0.5's pushes also carry
 the card, unless HUB_CARD=0 keeps a repo's own, and the notice (train_card.py).
-Exits with the training's code.
+Each saved checkpoint also goes whole to the resume repo, RESUME_REPO or by
+default <HUB_REPO>_resume, private, so that a host lost or stopped can be carried
+on from; RESUME_REPO=none turns that off. Exits with the training's code.
 """
 
 import json
@@ -66,6 +69,20 @@ DOWNLOAD = (
 )
 
 
+RESUME_SECONDS = 3600
+# The newest checkpoint of the repo, whole, to the directory; the path of its
+# train_config.json goes to ~/resume_config, for the run to resume from.
+RESUME_FETCH = """
+import sys
+from pathlib import Path
+
+from lerobot.common.train_utils import resolve_resume_checkpoint
+
+step = resolve_resume_checkpoint(sys.argv[1], Path(sys.argv[2]))
+config = step / "pretrained_model" / "train_config.json"
+(Path.home() / "resume_config").write_text(str(config))
+print("resuming from", config)
+"""
 RELATIVE_STATS = """
 import sys
 from pathlib import Path
@@ -94,6 +111,14 @@ def dataset_of(env) -> str:
     return env.get("DATASET") or env.get("DATASET_REPO", "").rsplit("/", 1)[-1]
 
 
+def resume_repo(env) -> str:
+    """The private repo that gets each checkpoint whole; empty for none."""
+    given = env.get("RESUME_REPO", "")
+    if given == "none":
+        return ""
+    return given or (f"{env['HUB_REPO']}_resume" if env.get("HUB_REPO") else "")
+
+
 def checks(env) -> None:
     """Exit unless the envs can make a training, here or before renting."""
     if not env.get("DATASET_REPO"):
@@ -104,6 +129,8 @@ def checks(env) -> None:
     name = env.get("HUB_REPO", "").rsplit("/", 1)[-1]
     if name and name != model and not name.startswith(f"{model}_"):
         sys.exit(f"HUB_REPO is to be <owner>/{model}[_<variant>]")
+    if env.get("RESUME") == "1" and not resume_repo(env):
+        sys.exit("RESUME=1 resumes from RESUME_REPO, or <HUB_REPO>_resume: set one")
     if env.get("RELATIVE_ACTIONS") == "1":
         if env["POLICY"] != "pi05":
             sys.exit("RELATIVE_ACTIONS is pi0.5's")
@@ -163,6 +190,11 @@ def setup(env) -> None:
         sys.executable, "src/data/training_seeds.py", root, env["DATASET_REPO"],
         "--out", HOME / "training_seeds.json",
     )  # fmt: skip
+    if env.get("RESUME") == "1":
+        _run(
+            sys.executable, "-c", RESUME_FETCH, resume_repo(env), HOME / "resume",
+            timeout=RESUME_SECONDS,
+        )  # fmt: skip
     if pi05:
         edit_preprocessor(BASE / "policy_preprocessor.json")
         if env.get("SPLIT_FRONT_CAM") == "1":
@@ -202,6 +234,7 @@ def open_hub(
         api=api,
         attach=(HOME / "training_seeds.json",),
         logs=ROOT / f"outputs/lerobot/{job}/trackio",
+        resume_repo=resume_repo(env),
     )
 
 
@@ -237,6 +270,8 @@ def run(env) -> int:
     policy, dataset = env["POLICY"], dataset_of(env)
     job = f"{policy}_{time.strftime('%Y%m%d_%H%M%S', time.gmtime())}"
     train_env = train_environment(env, HOME, job)
+    if env.get("RESUME") == "1":
+        train_env["RESUME_FROM"] = (HOME / "resume_config").read_text()
     command = train_command(env)
     card_path = notice = None
     if policy == "pi05":

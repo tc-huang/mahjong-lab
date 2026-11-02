@@ -28,6 +28,15 @@ the notice to the repo's NOTICE with every push, each attached file beside every
 checkpoint, e.g. training_seeds.json (src/data/training_seeds.py), and logs, the
 training's local Trackio store, to its trackio/. Each push's commit message
 names GIT_COMMIT, the code's commit, if set.
+
+With a resume repo, private and made if missing, the newest saved checkpoint
+also goes there whole, training_state included, under checkpoints/<step>/, the
+layout lerobot-train resumes from, while the training runs: a host lost or
+stopped then costs at most the checkpoints not yet pushed. Only the newest is
+kept, as a whole checkpoint is about 40 GB for pi0.5: older ones not yet pushed
+are skipped, and the older one there is deleted and the history squashed. Its
+failures are reported and tried again, but fail nothing, and a training that
+succeeded pushes none at its end.
 """
 
 import os
@@ -43,10 +52,13 @@ LOGS = "trackio"
 """Where in the model repo the training's local Trackio store goes."""
 PUSHED = ".pushed"
 """Marks a step directory whose pretrained_model is on the Hub."""
+RESUMED = ".resumed"
+"""Marks a step directory pushed whole to the resume repo, or skipped for a
+newer one."""
 
 
-def ready(checkpoints: Path) -> list[Path]:
-    """The step directories lerobot has finished saving and not yet pushed,
+def ready(checkpoints: Path, marker: str = PUSHED) -> list[Path]:
+    """The step directories lerobot has finished saving and none has marked,
     oldest first."""
     last = checkpoints / "last"
     if not last.is_symlink():
@@ -54,7 +66,7 @@ def ready(checkpoints: Path) -> list[Path]:
     newest = int(last.resolve().name)
     steps = [p for p in checkpoints.iterdir() if p.name.isdigit()]
     return sorted(
-        (p for p in steps if int(p.name) <= newest and not (p / PUSHED).exists()),
+        (p for p in steps if int(p.name) <= newest and not (p / marker).exists()),
         key=lambda p: int(p.name),
     )
 
@@ -70,6 +82,7 @@ class Hub:
         api=None,
         attach: tuple[Path, ...] = (),
         logs: Path | None = None,
+        resume_repo: str = "",
     ):
         if api is None:
             from huggingface_hub import HfApi
@@ -78,6 +91,26 @@ class Hub:
         self.api, self.repo, self.notice = api, repo, notice
         self.attach, self.logs = attach, logs
         api.create_repo(repo, private=private, exist_ok=True)
+        self.resume_repo = resume_repo
+        if resume_repo:
+            api.create_repo(resume_repo, private=True, exist_ok=True)
+
+    def push_state(self, step: Path, message: str) -> None:
+        """step, the whole checkpoint directory, to the resume repo, in place
+        of what it held."""
+        if sha := os.environ.get("GIT_COMMIT"):
+            message = f"{message} (code {sha})"
+        self.api.upload_folder(
+            repo_id=self.resume_repo, folder_path=step,
+            path_in_repo=f"checkpoints/{step.name}",
+            ignore_patterns=[PUSHED, RESUMED], commit_message=message,
+        )  # fmt: skip
+        new = f"checkpoints/{step.name}"
+        tree = self.api.list_repo_tree(self.resume_repo, path_in_repo="checkpoints")
+        for old in tree:
+            if old.path != new:
+                self.api.delete_folder(old.path, repo_id=self.resume_repo)
+        self.api.super_squash_history(self.resume_repo)
 
     def push(self, src: Path, revision: str, message: str) -> None:
         """src, a directory or a card, to revision, with the notice."""
@@ -129,6 +162,29 @@ class Hub:
             )  # fmt: skip
 
 
+def push_state(hub: Hub, checkpoints: Path, job: str) -> None:
+    """Push the newest saved checkpoint whole to the resume repo, skipping the
+    older ones, which resume nothing a newer does not; one that fails is tried
+    again the next time."""
+    pending = ready(checkpoints, RESUMED)
+    for older in pending[:-1]:
+        (older / RESUMED).touch()
+    if not pending:
+        return
+    step = pending[-1]
+    try:
+        hub.push_state(step, f"{job} step {step.name}")
+    # Whatever the Hub or the network raised, the next round tries again.
+    except Exception as error:  # noqa: BLE001
+        print(
+            f"[hub] step {step.name} not pushed to {hub.resume_repo}: {error}",
+            flush=True,
+        )
+        return
+    (step / RESUMED).touch()
+    print(f"[hub] pushed step {step.name} whole to {hub.resume_repo}", flush=True)
+
+
 def push_ready(hub: Hub, checkpoints: Path, job: str) -> bool:
     """Push every ready checkpoint; False if one failed, to be tried again."""
     ok = True
@@ -170,6 +226,8 @@ def run(
         while trainer.poll() is None:
             if hub is not None:
                 push_ready(hub, checkpoints, job)
+                if hub.resume_repo:
+                    push_state(hub, checkpoints, job)
             time.sleep(every)
     finally:
         if trainer.poll() is None:
@@ -179,6 +237,8 @@ def run(
     if hub is None:
         return code
     ok = push_ready(hub, checkpoints, job)
+    if code and hub.resume_repo:
+        push_state(hub, checkpoints, job)
     last = checkpoints / "last"
     if code == 0 and last.is_symlink():
         step = last.resolve()

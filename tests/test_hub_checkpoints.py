@@ -17,6 +17,7 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 # A script run from cloud/jobs/, not a package module: load it from its path.
 _SPEC = importlib.util.spec_from_file_location(
@@ -45,6 +46,9 @@ then exits with its second argument."""
 class FakeApi:
     def __init__(self, failures: int = 0):
         self.calls: list[tuple[str, str]] = []
+        self.held: list[str] = []
+        self.deleted: list[str] = []
+        self.squashed = 0
         self.failures = failures
 
     def create_repo(self, repo, private, exist_ok):
@@ -54,12 +58,28 @@ class FakeApi:
     def create_branch(self, repo, branch, exist_ok):
         pass
 
+    def list_repo_tree(self, repo, path_in_repo):
+        return [SimpleNamespace(path=path) for path in self.held]
+
+    def delete_folder(self, path, repo_id):
+        self.held.remove(path)
+        self.deleted.append(path)
+
+    def super_squash_history(self, repo):
+        self.squashed += 1
+
     def upload_folder(
         self, repo_id, folder_path, commit_message, revision=None, path_in_repo=None,
+        ignore_patterns=None,
     ):  # fmt: skip
         if self.failures:
             self.failures -= 1
             raise ConnectionError("the Hub went away")
+        if path_in_repo and path_in_repo.startswith("checkpoints/"):
+            self.calls.append((repo_id, path_in_repo))
+            self.held.append(path_in_repo)
+            self.ignored = ignore_patterns
+            return
         self.calls.append(("folder", revision))
 
     def upload_file(
@@ -68,10 +88,12 @@ class FakeApi:
         self.calls.append((path_in_repo, revision))
 
 
-def train(tmp_path, api, code=0, card=None, notice=None):
+def train(tmp_path, api, code=0, card=None, notice=None, resume=""):
     ckpts = tmp_path / "checkpoints"
     ckpts.mkdir()
-    hub = hub_checkpoints.Hub("user/model", private=True, notice=notice, api=api)
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=notice, api=api, resume_repo=resume
+    )
     command = [sys.executable, "-c", TRAINER, str(ckpts), str(code)]
     return hub_checkpoints.run(command, ckpts, "job", hub, card=card, every=0.05), ckpts
 
@@ -218,3 +240,53 @@ def test_the_command_runs_where_and_with_what_it_is_told(tmp_path):
         env={"SEEN": "yes"},
     )
     assert code == 0 and (tmp_path / "seen").read_text() == "yes"
+
+
+def stepped(tmp_path, *steps):
+    for step in steps:
+        (tmp_path / step / "pretrained_model").mkdir(parents=True)
+    os.symlink(steps[-1], tmp_path / "last")
+
+
+def test_a_resume_repo_is_private_and_holds_only_the_newest_checkpoint(tmp_path):
+    api = FakeApi()
+    stepped(tmp_path, "000100", "000200")
+    hub = hub_checkpoints.Hub(
+        "user/model", private=False, notice=None, api=api, resume_repo="user/resume"
+    )
+    api.held = ["checkpoints/000050"]
+    hub_checkpoints.push_state(hub, tmp_path, "job")
+    hub_checkpoints.push_state(hub, tmp_path, "job")
+
+    assert ("user/resume", True) in api.repos
+    assert api.calls == [("user/resume", "checkpoints/000200")]
+    assert api.held == ["checkpoints/000200"] and api.squashed == 1
+    assert set(api.ignored) == {hub_checkpoints.PUSHED, hub_checkpoints.RESUMED}
+    assert (tmp_path / "000100" / hub_checkpoints.RESUMED).exists()
+
+
+def test_a_failed_whole_push_is_tried_again_and_fails_nothing(tmp_path):
+    api = FakeApi()
+    stepped(tmp_path, "000200")
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=None, api=api, resume_repo="user/resume"
+    )
+    api.failures = 1
+    hub_checkpoints.push_state(hub, tmp_path, "job")
+    assert not (tmp_path / "000200" / hub_checkpoints.RESUMED).exists()
+    hub_checkpoints.push_state(hub, tmp_path, "job")
+    assert api.calls == [("user/resume", "checkpoints/000200")]
+
+
+def test_a_failed_training_keeps_its_last_checkpoint_resumable(tmp_path):
+    api = FakeApi()
+    code, ckpts = train(tmp_path, api, code=3, resume="user/resume")
+    assert code == 3
+    assert api.held == ["checkpoints/000200"]
+    assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
+
+
+def test_without_a_resume_repo_no_checkpoint_goes_whole(tmp_path):
+    api = FakeApi()
+    train(tmp_path, api)
+    assert not any(str(path).startswith("checkpoints/") for _, path in api.calls)

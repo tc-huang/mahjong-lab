@@ -226,6 +226,15 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
   --env CMD="path/to/script.py <args>" --env NAME=<name> --follow --yes
 ```
 
+### 接續訓練
+
+訓練時，每個存下的 checkpoint 都會完整推到 private repo（預設 `<HUB_REPO>_resume`），包含 optimizer、scheduler 和亂數狀態（`hub_checkpoints.py`）。主機死掉或 `--max-hours` 把它暫停之後，用同樣的參數（包含 `-- ...`）再 launch 一次，加上 `--env RESUME=1` 和新的 `--state` 名稱。`RESUME_REPO=<owner>/<名稱>` 可指定其他 repo，`RESUME_REPO=none` 則關閉推送。
+
+- 只保留最新的 checkpoint，pi0.5 約 40 GB，會佔用 organization 的 private 空間。`--save_freq` 拉大可以少推幾次；推送失敗只會記在 log，不會讓訓練失敗。
+- 接續的 run 是一次新的 run：job 名稱和 Trackio run 都是新的，`HUB_REPO` 的 `step-<步數>` 分支從 checkpoint 的步數接著長。
+- 接的是中斷的 run，不是已經跑完的：LeRobot 沿用舊的排程（`docs/mahjong_pitfalls_zh_hant.md`）。要繼續訓練，另開新的 run，`BASE_REPO` 指向舊的模型，`HUB_REPO` 也要換新的，因為步數會從 0 重新算。
+- 推送、下載和接續目前只有離線測試。
+
 ### 在 community 主機上訓練
 
 gated 的 tokenizer 由主機上的 `HF_TOKEN` 讀取。訓練加 `--follow` 會等 run 結束、確認 `HUB_REPO` 的 `main` 有權重，才刪機器，所以一定要給 `HUB_REPO`（沒加 `--follow` 啟動的 run 用 `follow` 收尾）：
