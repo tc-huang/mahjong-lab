@@ -234,7 +234,7 @@ uv run python cloud/vast/vast.py --state eval launch --community --machine <mach
 
 Each saved checkpoint goes whole, optimizer, scheduler and random state included, to another repo, by default `<HUB_REPO>_resume`, public unless `HUB_PRIVATE=1` as the model is and with its `NOTICE`, while the training runs (`hub_checkpoints.py`). After a host dies or `--max-hours` stops it, launch the same arguments again, `-- ...` included, with `--env RESUME=1` and a new `--state` name; `RESUME_REPO=<owner>/<name>` names another repo and `RESUME_REPO=none` turns the pushes off.
 
-- Only the newest checkpoint is kept, about 40 GB for pi0.5, and a private one counts against the organization's private storage. A long `--save_freq` pushes less; a push that fails is reported in the log and fails nothing.
+- Only the newest checkpoint is kept, about 40 GB for pi0.5, and a private one counts against the organization's private storage. A long `--save_freq` pushes less; a push that fails is reported in the log and fails nothing. The last checkpoint goes too when the training ends, succeeded or not, so allow time for it in `--max-hours`.
 - A resumed run is a new run: a new job name and Trackio run, and `HUB_REPO`'s `step-<step>` branches go on from the checkpoint's step.
 - It resumes an interrupted run, not a finished one: LeRobot keeps the old schedule (`docs/mahjong_pitfalls.md`). To train further, start a new run with `BASE_REPO` at the old model, and a new `HUB_REPO`, as the steps count from 0 again.
 - Pushing, downloading and resuming have only offline tests so far.

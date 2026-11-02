@@ -36,8 +36,9 @@ layout lerobot-train resumes from, while the training runs: a host lost or
 stopped then costs at most the checkpoints not yet pushed. Only the newest is
 kept, as a whole checkpoint is about 40 GB for pi0.5: older ones not yet pushed
 are skipped, and the older one there is deleted and the history squashed. Its
-failures are reported and tried again, but fail nothing, and a training that
-succeeded pushes none at its end.
+failures are reported and tried again, but fail nothing. The last checkpoint
+goes there when the training ends, succeeded or not, for one that succeeded to
+be trained further.
 """
 
 import os
@@ -245,7 +246,7 @@ def run(
     if hub is None:
         return code
     ok = push_ready(hub, checkpoints, job)
-    if code and hub.resume_repo:
+    if hub.resume_repo:
         push_state(hub, checkpoints, job)
     last = checkpoints / "last"
     if code == 0 and last.is_symlink():

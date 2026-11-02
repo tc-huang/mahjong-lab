@@ -88,14 +88,14 @@ class FakeApi:
         self.calls.append((path_in_repo, revision))
 
 
-def train(tmp_path, api, code=0, card=None, notice=None, resume=""):
+def train(tmp_path, api, code=0, card=None, notice=None, resume="", every=0.05):
     ckpts = tmp_path / "checkpoints"
     ckpts.mkdir()
     hub = hub_checkpoints.Hub(
         "user/model", private=True, notice=notice, api=api, resume_repo=resume
     )
     command = [sys.executable, "-c", TRAINER, str(ckpts), str(code)]
-    return hub_checkpoints.run(command, ckpts, "job", hub, card=card, every=0.05), ckpts
+    return hub_checkpoints.run(command, ckpts, "job", hub, card=card, every=every), ckpts
 
 
 def test_pushes_each_checkpoint_once_as_it_trains_and_the_last_to_main(tmp_path):
@@ -282,6 +282,15 @@ def test_a_failed_training_keeps_its_last_checkpoint_resumable(tmp_path):
     api = FakeApi()
     code, ckpts = train(tmp_path, api, code=3, resume="user/resume")
     assert code == 3
+    assert api.held == ["checkpoints/000200"]
+    assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
+
+
+def test_a_finished_training_keeps_its_last_checkpoint_resumable(tmp_path):
+    api = FakeApi()
+    # The trainer ends during the first wait, so only the end can push.
+    code, ckpts = train(tmp_path, api, resume="user/resume", every=2.0)
+    assert code == 0
     assert api.held == ["checkpoints/000200"]
     assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
 
