@@ -66,6 +66,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--max-dph`、`--disk`           | 每小時 $2.1、220 GB | 機器每小時的價格上限；硬碟大小                                                                                                                                                                     |
 | `--ram`、`--cpus`               | 見下、8             | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
 | `--cpu-exclude <regex>`         | Xeon E3、E5、E7 與 X5000 | 略過 CPU 名稱符合的主機；預設是 2016 年或更早的 Xeon，`''` 不略過任何一台。`offers` 會列出每筆的 CPU。托盤在 E5-2695 v4 上錄製比量測慢 1.4 倍，Stand 慢 1.6 倍 |
+| `--max-traffic <usd>`           | 不限 | 略過上傳或下載每 GB 超過此價的主機；pi0.5 的完整 checkpoint 約 40 GB |
 | `--community`                   | 關                  | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
 | `--machine`                     | 最便宜的            | 租這台機器的 offer                                                                                                                                                                                 |
 | `--no-secret`                   |                     | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |

@@ -109,10 +109,12 @@ def search(
     driver: tuple[int, int] = MIN_DRIVER,
     min_listed_hours: float = 0,
     cpu_exclude: str = OLD_CPUS,
+    max_traffic: float | None = None,
 ) -> list[dict]:
     """The offers that pass the filters, cheapest first; with
     min_listed_hours, only those whose host's listing lasts that long, and
-    with cpu_exclude, none whose CPU name matches it (an empty one skips none)."""
+    with cpu_exclude, none whose CPU name matches it (an empty one skips none),
+    and with max_traffic, none charging more a GB [$] either way."""
     query = {
         "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
@@ -140,6 +142,11 @@ def search(
         if driver_ok(offer.get("driver_version"), driver)
         and (not min_listed_hours or (offer.get("end_date") or 0) >= until)
         and not (cpu_exclude and re.search(cpu_exclude, offer.get("cpu_name") or ""))
+        and (
+            max_traffic is None
+            or max(offer.get("inet_up_cost", 0), offer.get("inet_down_cost", 0))
+            <= max_traffic
+        )
     ]
 
 

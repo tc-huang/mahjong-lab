@@ -49,6 +49,12 @@ def _add_offer_filters(parser: argparse.ArgumentParser) -> None:
         help="skip hosts whose CPU name matches; default: the Xeon E3, E5, E7 and"
         " X5000s of 2016 or before; '': skip none",
     )
+    parser.add_argument(
+        "--max-traffic",
+        type=float,
+        metavar="USD",
+        help="skip hosts charging more a GB, up or down; default: skip none",
+    )
 
 
 def _add_launch(parser: argparse.ArgumentParser) -> None:
@@ -171,6 +177,7 @@ def main() -> None:
             args.max_dph,
             args.disk,
             cpu_exclude=args.cpu_exclude,
+            max_traffic=args.max_traffic,
         )
         for offer in found:
             print(offers.describe(offer, args.disk))

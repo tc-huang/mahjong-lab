@@ -351,6 +351,19 @@ def test_cpu_exclude_takes_any_pattern(monkeypatch):
     assert search(cpu_exclude="EPYC|Ryzen") == [0, 1, 2, 4, 5]
 
 
+def test_max_traffic_skips_hosts_dear_either_way(monkeypatch):
+    found = [
+        {"id": 0, "inet_up_cost": 0.005, "inet_down_cost": 0.005},
+        {"id": 1, "inet_up_cost": 0.05, "inet_down_cost": 0.005},
+        {"id": 2, "inet_up_cost": 0.005, "inet_down_cost": 0.05},
+    ]
+    monkeypatch.setattr(offers.api, "call", lambda *a, **k: {"offers": found})
+    monkeypatch.setattr(offers, "driver_ok", lambda *a: True)
+    ids = lambda **k: [o["id"] for o in offers.search(["A40"], **k)]
+    assert ids() == [0, 1, 2]
+    assert ids(max_traffic=0.01) == [0]
+
+
 def test_the_offer_line_names_its_cpu():
     line = offers.describe(
         {"id": 1, "gpu_name": "RTX 4090", "dph_total": 0.4, "cpu_name": "AMD EPYC 7763"}
