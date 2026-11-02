@@ -9,6 +9,8 @@
 3. **OVRTX 在這台主機（driver 595.91.07）會 segfault。** 13 次執行（不算一次被手動中斷的）裡有 4 次至少一個 process 當掉，都在 NVIDIA driver 編譯 shader 的地方（`libnvidia-gpucomp`、`libnvidia-glvkspirv`）。3 次在啟動後 1 分鐘內，1 次在跑了 280 s 時；跑得下去的執行最長 13 分鐘都沒有再當。正式錄製要在 worker 當掉時自動重跑同一個指令，`record.py` 會從下一個 chunk 接著錄。
 4. **轉換曾經是托盤與 Reach 的瓶頸，streaming 之後不是了。** 寫 PNG 再讀回來的轉換，托盤一個 16 回合的 chunk 要 71 s；streaming 降到 35 s，兩種轉法的影片解碼後每台相機 3,302 個 frame 逐一相同。換 encoder 沒有用：`h264`、`libsvtav1`、`h264_nvenc` 的 streaming 轉換都是 34 到 35 s。
 5. **估計的穩定速度（RTX 4090，3 workers × 16 環境，streaming）**：Reach 約每小時 2,300 回合、托盤 1,400、Rack 1,300、Stand 430、StandRack 310。10 個資料集（一張牌 500 回合、七張牌 1,000 回合）錄製本身約 13 小時，三台主機同時錄約 7 小時、約 $16，見[正式錄製的估算](#正式錄製的估算)。
+
+   **更正（2026-11-02）：托盤的估計偏樂觀約 2.7 倍。** 在 vast.ai 的 RTX 4090 上用 ovphysx、3 個 worker 實錄 1,000 回合，整體約 450 回合/小時，穩定各段約 520 到 550，不是 1,400（見[實錄](v1_tray07_twos_record_vast_ovphysx_zh_hant.md)）。每回合的 chunk 時間也慢了約 1.4 倍（10.6 s 對 7.6 s），另有每段約三分之一的固定成本。其他 task 的估計沒有實錄驗證過，以及這份估算得到的「10 個資料集約 13 小時、約 $16」，都要照這個比例當作偏樂觀。
 6. **費用 $1.58**：一台 vast.ai community 主機 2.03 小時。
 
 ## 設定
@@ -53,6 +55,7 @@
 | Stand     | 405 s         | 每小時約 430 回合   | `st7_w3_e16` 的 3 個 chunk                 |
 | StandRack | 563 s         | 每小時約 310 回合   | `sr7_w3_e16` 的 3 個 chunk                 |
 
+- 托盤的 1,400 回合/小時由這張表的 chunk 時間推出，實錄 1,000 回合只有約 450 到 550（見上面第 5 點的更正）；Reach 與其他 task 沒有以整段錄製驗證。
 - 托盤與 Reach 的前幾個 chunk 比後面慢（托盤 step 77 到 80 s 對 42 到 51 s），三個 worker 同時暖機；chunk 越多，平均越接近後面的數字。
 - Stand 與 StandRack 的時間大多在 step（模擬加 OVRTX 渲染），規劃只佔一成多；PhysX 加 RTX 上的 StandRack 則是 77 % 在 CPU 規劃（[rack](../../src/mahjong_lab/docs/rack_zh_hant.md#physx-驗收與資料集)）。StandRack 一個 worker 每小時約 130 回合，和 PhysX 加 RTX 的 120 相近。
 - 1 個 worker 換到 3 個，StandRack 從每小時約 130 到約 310 回合（2.4 倍），GPU 平均利用率仍只有 37 %。限制 worker 數的是 VRAM，不是 CPU 或 GPU 算力。

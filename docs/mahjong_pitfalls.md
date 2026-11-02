@@ -86,7 +86,7 @@ Single experiments mostly cost $1 to $20. These are magnitudes, and prices chang
 
 | Item                              | Magnitude                                                                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Recording 1,000 tray episodes     | About $1 to $3.5; on ovphysx an estimated 1,400 tray, 2,300 Reach and 310 StandRack episodes an hour (RTX 4090, 3 × 16 environments) |
+| Recording 1,000 tray episodes     | About $1.2 to $1.6 measured (ovphysx, 3 × 16 environments, a community RTX 4090: 2.1 hours, 450 to 550 episodes an hour; 1,400 was estimated); Reach 2,300 and StandRack 310 an hour are still estimates, read as optimistic |
 | pi0.5, 30K                        | About $5 to $13; bf16 autocast with gradient checkpointing off is 1.93 times faster                                                  |
 | ACT, 200K                         | About $3.5 in the cloud; 11.5 hours on a Mac at no charge                                                                            |
 | Evaluating 84 episodes            | Tray about $0.6 to $0.9; StandRack about $2.5 (about 45 minutes per batch of 14)                                                     |

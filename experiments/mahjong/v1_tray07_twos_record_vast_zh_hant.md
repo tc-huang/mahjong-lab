@@ -6,7 +6,7 @@
 
 1. **錄好了：** [`tc-huang-mahjong/mahjong_v1_tray07_twos_physx_detour_vary_off5`](https://huggingface.co/datasets/tc-huang-mahjong/mahjong_v1_tray07_twos_physx_detour_vary_off5)，1,000 回合、198,243 幀（平均 198.2 幀，6.6 s，30 fps）、Hub 上 2.31 GB（167 個檔、80 個 mp4）。4 段共錄到 1,005 個成功回合，0 個失敗；Hub 上 `meta/info.json` 是 1,000 回合。
 2. **從租機到停機約 2.55 小時，約 $1.35；錄製本身 139.4 分鐘。** 每小時約 430 回合（只算錄製），含開機與收尾約 390。
-3. **比估算慢約三倍：** 估算是約 1,400 回合/小時（0.7 小時錄 1,000）。主因很可能是這次只用了 1 個 worker：指令沒有 `--workers`，`record_args.py` 的預設是 1，而估算的量測用 3 個 worker。這是從參數推出來的，沒有用 `--workers 3` 對照過。
+3. **比估算慢約三倍，原因不是只有 worker 數：** 估算是約 1,400 回合/小時（0.7 小時錄 1,000）。這次指令沒有 `--workers`，預設是 1，而估算的量測用 3 個 worker，起初推測這是主因。[隔天用 ovphysx 加 3 個 worker 重錄](v1_tray07_twos_record_vast_ovphysx_zh_hant.md)，整體仍只有約 450 到 550 回合/小時，所以 worker 數不是全部的解釋，那個推測不成立。
 4. **速度很穩定：** 4 段各 250 回合，34.1 到 36.1 分鐘，416 到 445 回合/小時；40 個 chunk 的規劃 78 到 145 s、step 82 到 97 s，等轉換都是 0 s。
 5. **沒有 crash、沒有重跑：** 每段 `record` 都以 0 結束，每段推送前的檢查都通過（見[沒有量到的](#沒有量到的)）。
 6. **另有一次失敗的租用：** 第一台（日本）ssh 被拒滿 5 分鐘，自動銷毀，約 $0.2，沒有錄到資料。
@@ -80,9 +80,9 @@ uv run python cloud/vast/vast.py --state rec2 launch --commit 1fada79d3b1ab67f29
 | worker   | 3 個，各 16 個環境                                                    | 1 個，16 個環境                       |
 | 1,000 回合 | 約 0.7 小時（約 1,400/h）                                           | 錄製 2.32 小時（約 430/h）            |
 
-- 差約三倍，剛好是 worker 數的比。這是最先該懷疑的原因，但物理引擎也不同，沒有對照，所以不能說 worker 數就是全部。
+- 差約三倍。起初懷疑是 worker 數（1 對 3），但[用 ovphysx 加 3 個 worker 的重錄](v1_tray07_twos_record_vast_ovphysx_zh_hant.md)也只有約 450 到 550 回合/小時，所以這個懷疑不成立：估算本身偏樂觀。
 - 24 GB 的卡放 3 個 worker 的前提（每個約 7.5 GB）是 ovphysx 量到的；isaacsim_physx 每個 worker 用多少 VRAM 沒有量，不能直接套用。
-- 所以 `cloud/README.md` 的「tray 0.7 小時」只適用於 ovphysx、3 個 worker；用 `isaacsim_physx` 又沒加 `--workers` 時，要抓 2.3 小時。
+- 所以 `cloud/HOSTS.md` 的「tray 0.7 小時」連 ovphysx 加 3 個 worker 也不成立（實測約 2 小時錄製）；已在那裡更正。這份紀錄的實測是：`isaacsim_physx` 加 1 個 worker 約 2.3 小時。
 
 ## 費用
 
@@ -101,10 +101,10 @@ uv run python cloud/vast/vast.py --state rec2 launch --commit 1fada79d3b1ab67f29
 - 資源的使用率與峰值（GPU、VRAM、CPU、RAM）。
 - 每段內部的時間分解（Kit 啟動、轉換、合併）。
 - 最後一段（第 750 到 1,000 回合）的 `hover_dwell --check` 與 `check_dataset` 輸出：log 顯示到 750 回合那段通過，最後一段我沒有看到主機的輸出就刪了；Hub 上的回合數是對的，但沒有在本機重跑檢查。
-- `--workers 3` 在 isaacsim_physx 上的速度與 VRAM。
+- `--workers 3` 在 isaacsim_physx 上的速度與 VRAM（隔天的重錄改用 ovphysx，沒有補這項）。
 - 實際的流量費與帳單。
 
 ## 下一步
 
-- 下一個 tray 資料集：`--max-hours` 至少設 3；想縮短時間，先用 `--workers 3` 試一次並取樣 `nvidia-smi` 與 `cgroup` 的 CPU 用量，再決定是否調整估算。
+- 下一個 tray 資料集：已用 ovphysx 加 3 個 worker 重錄，見[那份紀錄](v1_tray07_twos_record_vast_ovphysx_zh_hant.md)；`--max-hours` 至少設 3。
 - 在本機下載資料集，跑 `src/data/check_dataset.py` 補驗最後一段。

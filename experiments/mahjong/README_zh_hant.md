@@ -169,7 +169,8 @@
 | 紀錄                                                                  | 內容                                                                                    |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [ovphysx 錄製設定的量測（10-30）](v1_ovphysx_record_bench_zh_hant.md) | 各 task 的 worker 與環境數、OVRTX 當掉、streaming 轉換快一倍；10 個資料集的估算         |
-| [Tray 七張在 vast 上錄 1,000 回合（11-01）](v1_tray07_twos_record_vast_zh_hant.md) | 4090 community 主機的資源、各段速度與費用；1 個 worker 約 430 回合/小時，錄製 2.3 小時，約 $1.56，估算的 0.7 小時偏樂觀 |
+| [Tray 七張在 vast 上錄 1,000 回合（11-01）](v1_tray07_twos_record_vast_zh_hant.md) | 4090 community 主機的資源、各段速度與費用；isaacsim_physx 加 1 個 worker 約 430 回合/小時，錄製 2.3 小時，約 $1.56 |
+| [Tray 七張用 ovphysx 在 vast 上錄 1,000 回合（11-02）](v1_tray07_twos_record_vast_ovphysx_zh_hant.md) | community 4090 加 3 個 worker；約 450 到 550 回合/小時，錄製 2.1 小時，含失敗的主機約 $1.6；量測的 1,400 偏樂觀 2.7 倍 |
 | [實機（SO-100）](real_robot_zh_hant.md)                               | 關節校正、相機對照、實機評估的做法、夾爪摩擦；AR 預覽已移到 archive/v0                  |
 | [VLABench](../vlabench/README_zh_hant.md)                             | 別人的 benchmark：復現官方 pi0.5 的麻將成功率、它的資料集、只用其中麻將資料微調的 pi0.5 |
 | [模擬裡的摩擦](../../docs/friction_zh_hant.md)                        | 每個接觸用的摩擦值、模擬器怎麼合併它們，以及背後已發表的數據，放在 `docs/`              |
