@@ -668,6 +668,73 @@ def followed(monkeypatch, tmp_path):
     return run
 
 
+def _fetching(monkeypatch, tmp_path, there):
+    """fetch_home from a fake host's ~/workdir, which there is, by a local shell."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(store, "REPO", home)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+
+    def run(command):
+        return command.replace("~/workdir", str(there))
+
+    monkeypatch.setattr(
+        host, "ssh_args", lambda state, command: ["sh", "-c", run(command)]
+    )
+    monkeypatch.setattr(
+        host,
+        "ssh",
+        lambda state, command, check=True: subprocess.run(
+            ["sh", "-c", run(command)], capture_output=True, check=False
+        ),
+    )
+    return home
+
+
+def test_a_fetch_ignores_files_already_home_from_earlier_runs(monkeypatch, tmp_path):
+    there = tmp_path / "there"
+    (there / "outputs/gpu").mkdir(parents=True)
+    (there / "outputs/gpu/new.csv").write_text("new")
+    home = _fetching(monkeypatch, tmp_path, there)
+    (home / "outputs/gpu").mkdir(parents=True)
+    (home / "outputs/gpu/old.csv").write_text("old")
+
+    assert following.fetch_home({}, "outputs/gpu")
+    assert (home / "outputs/gpu/new.csv").read_text() == "new"
+    assert (home / "outputs/gpu/old.csv").read_text() == "old"
+
+
+def test_a_fetch_that_misses_a_file_fails(monkeypatch, tmp_path):
+    there = tmp_path / "there"
+    (there / "outputs/gpu").mkdir(parents=True)
+    (there / "outputs/gpu/a.csv").write_text("a")
+    home = _fetching(monkeypatch, tmp_path, there)
+    monkeypatch.setattr(host, "ssh_args", lambda state, command: ["sh", "-c", "exit 0"])
+    assert not following.fetch_home({}, "outputs/gpu", tries=2)
+    assert not (home / "outputs/gpu/a.csv").exists()
+
+
+def test_a_new_instance_can_stop_itself_before_the_code_goes_up(monkeypatch, tmp_path):
+    monkeypatch.setattr(store, "OUT", tmp_path)
+    monkeypatch.setattr(
+        api,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    sent = []
+
+    def fake_ssh(state, command, data=None, check=True):
+        sent.append(command)
+        return subprocess.CompletedProcess([], 0, b"", b"")
+
+    monkeypatch.setattr(host, "ssh", fake_ssh)
+    state = {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
+    host.bring_up(state, {"run.sh": "x"}, b"", reuse=True, max_hours=2.0)
+    stop = next(i for i, c in enumerate(sent) if "self_stop.sh" in c)
+    upload = next(i for i, c in enumerate(sent) if "tar -x" in c)
+    assert stop < upload
+
+
 def test_follow_destroys_after_a_run_with_nothing_to_fetch(followed):
     following.follow(followed.state)
     assert len(followed.destroyed) == 1

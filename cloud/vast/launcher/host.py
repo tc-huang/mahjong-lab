@@ -235,9 +235,11 @@ def bring_up(
     if not reuse and min_down_mbps > 0:
         _check_downloads(state, min_down_mbps)
     _report_cores(state)
+    # Before the upload, which took 17 minutes for two hosts at once: this machine
+    # lost then would otherwise leave the host billing with nothing to stop it.
+    if max_hours is not None:
+        _start_self_stop(state, reuse, max_hours, self_stop_minutes)
     ssh(state, "mkdir -p ~/workdir && tar -x -C ~/workdir", data=archive)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
-    if max_hours is not None:
-        _start_self_stop(state, reuse, max_hours, self_stop_minutes)
     _start_run(state)

@@ -77,14 +77,13 @@ def results_of(task: dict, envs: dict[str, str], fetch: str | None = None) -> di
 
 
 def fetch_home(state: dict, path: str, tries: int = FETCH_TRIES) -> bool:
-    """Copy the host's path, under ~/workdir, to the same path here,
-    retrying until the file counts match."""
+    """Copy the host's path, under ~/workdir, to the same path here, retrying
+    until every file there is here; files here from earlier runs do not count."""
     parent, leaf = Path(path).parent, Path(path).name
     listing = f"cd ~/workdir/{parent} && find {leaf} -type f"
-    here = store.REPO / path
     (store.REPO / parent).mkdir(parents=True, exist_ok=True)
     for attempt in range(1, tries + 1):
-        there = host.ssh(state, f"{listing} | wc -l", check=False).stdout.strip()
+        there = host.ssh(state, listing, check=False)
         # Piped, not read into memory: a recorded run's results can be large.
         with subprocess.Popen(
             host.ssh_args(state, f"{listing} | tar -cf - -T -"), stdout=subprocess.PIPE
@@ -94,8 +93,9 @@ def fetch_home(state: dict, path: str, tries: int = FETCH_TRIES) -> bool:
                 stdin=send.stdout,
                 check=False,
             )
-        count = sum(f.is_file() and not f.is_symlink() for f in here.rglob("*"))
-        if there and untar.returncode == 0 and count == int(there):
+        files = there.stdout.decode(errors="replace").splitlines()
+        home = all((store.REPO / parent / name).is_file() for name in files)
+        if there.returncode == 0 and untar.returncode == 0 and home:
             return True
         if attempt < tries:
             say(f"copy failed (try {attempt}); again in {POLL_SECONDS} s")
