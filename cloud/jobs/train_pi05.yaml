@@ -40,7 +40,7 @@ envs:
   # gradient checkpointing off it peaks near 90 GB and runs 1.93 times as fast
   # (docs/mahjong_pitfalls.md).
   AMP: "bf16"
-  # Gets each checkpoint whole, private; empty: <HUB_REPO>_resume; none: off.
+  # Gets each checkpoint whole, public unless HUB_PRIVATE=1; empty: <HUB_REPO>_resume; none: off.
   RESUME_REPO: ""
   # 1: carry on from the newest checkpoint there, with the same arguments.
   RESUME: "0"

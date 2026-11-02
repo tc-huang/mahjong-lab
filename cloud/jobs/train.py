@@ -43,7 +43,7 @@ split on spaces, pushing each checkpoint to HUB_REPO as it is saved
 drew from, which the eval and dagger jobs stay off. pi0.5's pushes also carry
 the card, unless HUB_CARD=0 keeps a repo's own, and the notice (train_card.py).
 Each saved checkpoint also goes whole to the resume repo, RESUME_REPO or by
-default <HUB_REPO>_resume, private, so that a host lost or stopped can be carried
+default <HUB_REPO>_resume, public unless HUB_PRIVATE=1, so that a host lost or stopped can be carried
 on from; RESUME_REPO=none turns that off. Exits with the training's code.
 """
 

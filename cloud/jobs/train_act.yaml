@@ -15,7 +15,7 @@ envs:
   HUB_REPO: ""
   # 1: a new repo is private, else public.
   HUB_PRIVATE: "0"
-  # Gets each checkpoint whole, private; empty: <HUB_REPO>_resume; none: off.
+  # Gets each checkpoint whole, public unless HUB_PRIVATE=1; empty: <HUB_REPO>_resume; none: off.
   RESUME_REPO: ""
   # 1: carry on from the newest checkpoint there, with the same arguments.
   RESUME: "0"

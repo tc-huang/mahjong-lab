@@ -248,7 +248,7 @@ def stepped(tmp_path, *steps):
     os.symlink(steps[-1], tmp_path / "last")
 
 
-def test_a_resume_repo_is_private_and_holds_only_the_newest_checkpoint(tmp_path):
+def test_a_resume_repo_follows_the_model_and_holds_only_the_newest_checkpoint(tmp_path):
     api = FakeApi()
     stepped(tmp_path, "000100", "000200")
     hub = hub_checkpoints.Hub(
@@ -258,7 +258,7 @@ def test_a_resume_repo_is_private_and_holds_only_the_newest_checkpoint(tmp_path)
     hub_checkpoints.push_state(hub, tmp_path, "job")
     hub_checkpoints.push_state(hub, tmp_path, "job")
 
-    assert ("user/resume", True) in api.repos
+    assert ("user/resume", False) in api.repos
     assert api.calls == [("user/resume", "checkpoints/000200")]
     assert api.held == ["checkpoints/000200"] and api.squashed == 1
     assert set(api.ignored) == {hub_checkpoints.PUSHED, hub_checkpoints.RESUMED}
@@ -290,3 +290,27 @@ def test_without_a_resume_repo_no_checkpoint_goes_whole(tmp_path):
     api = FakeApi()
     train(tmp_path, api)
     assert not any(str(path).startswith("checkpoints/") for _, path in api.calls)
+
+
+def test_a_resume_repo_carries_the_notice(tmp_path):
+    api = FakeApi()
+    stepped(tmp_path, "000200")
+    notice = tmp_path / "NOTICE"
+    notice.write_text("terms")
+    hub = hub_checkpoints.Hub(
+        "user/model", private=False, notice=notice, api=api, resume_repo="user/resume"
+    )
+    hub_checkpoints.push_state(hub, tmp_path, "job")
+    assert ("NOTICE", "main") in api.calls
+
+
+def test_last_vanishing_while_it_is_relinked_is_no_checkpoint_yet(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "000100").mkdir()
+
+    def gone(path):
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(hub_checkpoints.os, "readlink", gone)
+    assert hub_checkpoints.ready(tmp_path) == []

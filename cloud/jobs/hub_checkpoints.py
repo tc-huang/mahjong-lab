@@ -29,7 +29,8 @@ checkpoint, e.g. training_seeds.json (src/data/training_seeds.py), and logs, the
 training's local Trackio store, to its trackio/. Each push's commit message
 names GIT_COMMIT, the code's commit, if set.
 
-With a resume repo, private and made if missing, the newest saved checkpoint
+With a resume repo, public or private as the model's and made if missing, and
+carrying the notice too, the newest saved checkpoint
 also goes there whole, training_state included, under checkpoints/<step>/, the
 layout lerobot-train resumes from, while the training runs: a host lost or
 stopped then costs at most the checkpoints not yet pushed. Only the newest is
@@ -60,10 +61,11 @@ newer one."""
 def ready(checkpoints: Path, marker: str = PUSHED) -> list[Path]:
     """The step directories lerobot has finished saving and none has marked,
     oldest first."""
-    last = checkpoints / "last"
-    if not last.is_symlink():
+    # lerobot unlinks last before linking it anew, so it can vanish at any point.
+    try:
+        newest = int(Path(os.readlink(checkpoints / "last")).name)
+    except OSError:
         return []
-    newest = int(last.resolve().name)
     steps = [p for p in checkpoints.iterdir() if p.name.isdigit()]
     return sorted(
         (p for p in steps if int(p.name) <= newest and not (p / marker).exists()),
@@ -93,7 +95,7 @@ class Hub:
         api.create_repo(repo, private=private, exist_ok=True)
         self.resume_repo = resume_repo
         if resume_repo:
-            api.create_repo(resume_repo, private=True, exist_ok=True)
+            api.create_repo(resume_repo, private=private, exist_ok=True)
 
     def push_state(self, step: Path, message: str) -> None:
         """step, the whole checkpoint directory, to the resume repo, in place
@@ -105,6 +107,12 @@ class Hub:
             path_in_repo=f"checkpoints/{step.name}",
             ignore_patterns=[PUSHED, RESUMED], commit_message=message,
         )  # fmt: skip
+        if self.notice is not None:
+            self.api.upload_file(
+                path_or_fileobj=self.notice, path_in_repo="NOTICE",
+                repo_id=self.resume_repo, revision="main",
+                commit_message="Add the notice",
+            )  # fmt: skip
         new = f"checkpoints/{step.name}"
         tree = self.api.list_repo_tree(self.resume_repo, path_in_repo="checkpoints")
         for old in tree:
