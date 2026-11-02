@@ -42,6 +42,13 @@ def _add_offer_filters(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--max-dph", type=float, default=offers.MAX_DPH)
     parser.add_argument("--disk", type=int, default=offers.DISK_GB)
+    parser.add_argument(
+        "--cpu-exclude",
+        default=offers.OLD_CPUS,
+        metavar="REGEX",
+        help="skip hosts whose CPU name matches; default: the Xeon E3, E5, E7 and"
+        " X5000s of 2016 or before; '': skip none",
+    )
 
 
 def _add_launch(parser: argparse.ArgumentParser) -> None:
@@ -158,7 +165,13 @@ def _exec(state: dict, command: str) -> None:
 def main() -> None:
     args = _parser().parse_args()
     if args.command == "offers":
-        found = offers.search(args.gpus, args.community, args.max_dph, args.disk)
+        found = offers.search(
+            args.gpus,
+            args.community,
+            args.max_dph,
+            args.disk,
+            cpu_exclude=args.cpu_exclude,
+        )
         for offer in found:
             print(offers.describe(offer, args.disk))
     elif args.command == "launch":

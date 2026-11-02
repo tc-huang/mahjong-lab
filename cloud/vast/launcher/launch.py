@@ -104,6 +104,7 @@ def _rent_instance(
         args.cpus,
         offers.driver_floor(envs),
         args.max_hours + LISTED_MARGIN_HOURS,
+        args.cpu_exclude,
     )
     chosen = _choose(found, args.machine, args.disk)
     print("offer:", offers.describe(chosen, args.disk))

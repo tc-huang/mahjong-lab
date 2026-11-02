@@ -311,6 +311,53 @@ def test_cpu_quota(monkeypatch, out, cores):
     assert host.cpu_quota({}) == cores
 
 
+def cpu_offers(monkeypatch, names):
+    found = [
+        {"machine_id": i, "cpu_name": name, "driver_version": "580.95.05"}
+        for i, name in enumerate(names)
+    ]
+    monkeypatch.setattr(api, "call", lambda *a, **k: {"offers": found})
+    return lambda **kw: [
+        o["machine_id"] for o in offers.search(["RTX 4090"], True, **kw)
+    ]
+
+
+OLD = ["Xeon® E5-2695 v4", "Xeon® E3-1230 v5", "Xeon® X5650"]
+NEW = [
+    "AMD EPYC 7763 64-Core Processor",
+    "Xeon® 6767P",
+    "Xeon® Gold 6148",
+    "Ryzen 9 7950X",
+]
+
+
+def test_old_cpus_are_left_out_by_default(monkeypatch):
+    search = cpu_offers(monkeypatch, [*OLD, *NEW])
+    assert search() == [3, 4, 5, 6]
+
+
+def test_an_unknown_cpu_is_kept(monkeypatch):
+    search = cpu_offers(monkeypatch, [None, "Xeon® E5-2695 v4"])
+    assert search() == [0]
+
+
+def test_an_empty_cpu_exclude_skips_none(monkeypatch):
+    search = cpu_offers(monkeypatch, [*OLD, *NEW])
+    assert search(cpu_exclude="") == list(range(7))
+
+
+def test_cpu_exclude_takes_any_pattern(monkeypatch):
+    search = cpu_offers(monkeypatch, [*OLD, *NEW])
+    assert search(cpu_exclude="EPYC|Ryzen") == [0, 1, 2, 4, 5]
+
+
+def test_the_offer_line_names_its_cpu():
+    line = offers.describe(
+        {"id": 1, "gpu_name": "RTX 4090", "dph_total": 0.4, "cpu_name": "AMD EPYC 7763"}
+    )
+    assert "(AMD EPYC 7763)" in line
+
+
 def test_hourly_adds_the_disk():
     assert offers.hourly({"dph_total": 0.4, "storage_cost": 0.2}, 365) == pytest.approx(
         0.5

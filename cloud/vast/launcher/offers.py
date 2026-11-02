@@ -16,11 +16,17 @@
 
 import argparse
 import difflib
+import re
 import sys
 import time
 
 from launcher import api
 
+OLD_CPUS = r"\bE[357]-\d|\bX5\d{3}"
+"""The CPU names search leaves out unless told otherwise: Xeon E3, E5 and E7
+and the X5000s, of 2016 or before. A tray recording on an E5-2695 v4 took
+each episode 1.4 times as long as on the bench's Threadripper, and
+each Stand chunk 1.6 times (experiments/mahjong/v1_tray07_twos_record_vast_ovphysx_zh_hant.md)."""
 GPU_NAMES = (
     "A10",
     "A40",
@@ -102,9 +108,11 @@ def search(
     cpus: int = 8,
     driver: tuple[int, int] = MIN_DRIVER,
     min_listed_hours: float = 0,
+    cpu_exclude: str = OLD_CPUS,
 ) -> list[dict]:
     """The offers that pass the filters, cheapest first; with
-    min_listed_hours, only those whose host's listing lasts that long."""
+    min_listed_hours, only those whose host's listing lasts that long, and
+    with cpu_exclude, none whose CPU name matches it (an empty one skips none)."""
     query = {
         "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
@@ -131,6 +139,7 @@ def search(
         for offer in found
         if driver_ok(offer.get("driver_version"), driver)
         and (not min_listed_hours or (offer.get("end_date") or 0) >= until)
+        and not (cpu_exclude and re.search(cpu_exclude, offer.get("cpu_name") or ""))
     ]
 
 
@@ -148,7 +157,8 @@ def describe(offer: dict, disk: int = DISK_GB) -> str:
         f"driver {offer.get('driver_version')}, rel {offer.get('reliability2', 0):.3f}, "
         f"up ${offer.get('inet_up_cost', 0):.4f}/GB "
         f"down ${offer.get('inet_down_cost', 0):.4f}/GB, "
-        f"{offer.get('cpu_cores_effective')} cpu, {offer.get('cpu_ram', 0) / 1024:.0f} GB, "
+        f"{offer.get('cpu_cores_effective')} cpu ({offer.get('cpu_name')}), "
+        f"{offer.get('cpu_ram', 0) / 1024:.0f} GB, "
         f"{offer.get('geolocation')}, listed {listed:.0f} h more"
     )
 
