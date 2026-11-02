@@ -60,7 +60,7 @@ def record_args(envs: dict[str, str]):
 
     argv = shlex.split(envs.get("RECORD_ARGS", ""))
     # --episodes, which the launcher does not use, is the record job's to give.
-    argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "isaacsim_physx"]
+    argv += ["--episodes", "1", "--physics", envs.get("PHYSICS") or "ovphysx"]
     return parse_args(argv)
 
 

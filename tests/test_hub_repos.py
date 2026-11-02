@@ -26,7 +26,7 @@ assert spec is not None and spec.loader is not None
 hub_repos = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hub_repos)
 
-NAME = "mahjong_v1_tray07_twos_physx_vary_off5"
+NAME = "mahjong_v1_tray07_twos_ovphysx_vary_off5"
 RECORD_ARGS = "--task tray --faces twos --vary --start-offset-deg 5 --episodes 10"
 
 

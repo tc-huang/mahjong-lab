@@ -187,7 +187,7 @@ def with_episodes(argv: list[str], episodes: int) -> list[str]:
 def main() -> None:
     record_args = os.environ["RECORD_ARGS"]
     argv = shlex.split(record_args)
-    physics = os.environ.get("PHYSICS") or "isaacsim_physx"
+    physics = os.environ.get("PHYSICS") or "ovphysx"
     hub_dataset = os.environ.get("HUB_DATASET", "")
     commit(ROOT)
     root, episodes = dataset_dir(argv, physics)
