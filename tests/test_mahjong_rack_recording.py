@@ -14,7 +14,7 @@
 
 """Run in Isaac Lab's environment: record an episode of
 Mahjong-Rack1RedFaces-SO101-v1 as record.py --task rack --detour --vary
---start-still does, one environment with its cameras, on pytest's --physics
+--skip-frames does, one environment with its cameras, on pytest's --physics
 and --device, and read the file back."""
 
 import json

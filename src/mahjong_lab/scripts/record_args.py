@@ -19,7 +19,7 @@ rent a host, and record.py to run it."""
 import argparse
 from pathlib import Path
 
-from mahjong_lab.engines import KITLESS, MIRABILIS_QUALITIES, PHYSICS
+from mahjong_lab.engines import KITLESS, MIRABILIS_QUALITIES, PHYSICS, SKIP_FRAMES
 from mahjong_lab.scripts.variation_args import add_variation_args, variation
 from mahjong_lab.tasks.common.spec import FACE_SETS
 from mahjong_lab.tasks.rack.config.so101 import TASKS as RACK_TASKS
@@ -112,8 +112,11 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
     dataset.add_argument(
         "--skip-frames",
         type=int,
-        default=0,
-        help="frames dropped at each episode's start when converting",
+        default=None,
+        help="frames dropped at each episode's start when converting, which the"
+        " scripted policy spends holding the arm still, so the dataset's first"
+        " frame shows the arm at its start with the last episode's tiles gone from"
+        " RTX's antialiasing; 10 on isaacsim_physx and ovphysx, 0 on newton_mjwarp",
     )
 
     run = parser.add_argument_group("running")
@@ -172,13 +175,6 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
         " stop between moves",
     )
     policy.add_argument(
-        "--start-still",
-        action="store_true",
-        help="tray, stand and rack: hold the arm still for --skip-frames steps before the"
-        " first move, so the dataset's first frame shows the arm at its start"
-        " with the last episode's tiles gone from RTX's antialiasing",
-    )
-    policy.add_argument(
         "--target-radius",
         type=float,
         default=None,
@@ -224,19 +220,21 @@ def parse_args(
         parser.error("the reach task needs --faces")
     elif args.target_radius is not None:
         parser.error("--target-radius is not the reach task's")
-    elif args.detour or args.vary or args.start_still or variation(args) != STILL:
+    elif args.detour or args.vary or variation(args) != STILL:
         parser.error(
-            "--detour, --vary, --start-still and the arm's, front_cam's and"
+            "--detour, --vary and the arm's, front_cam's and"
             " tray's moves are not the reach task's"
         )
     else:
         args.num_tiles = len(FACE_SETS[args.faces])
-    if args.start_still and not args.skip_frames:
-        parser.error("--start-still holds the arm for --skip-frames steps: give some")
     if args.perturb and args.detour:
         parser.error("--perturb and --detour are either-or")
     if args.perturb and args.vary:
         parser.error("--perturb and --vary are either-or")
     if args.renderer == "mirabilis" and args.physics not in KITLESS:
         parser.error(f"--renderer mirabilis renders --physics {' or '.join(KITLESS)}")
+    if args.skip_frames is None:
+        args.skip_frames = SKIP_FRAMES[args.physics]
+    elif args.skip_frames < 0:
+        parser.error(f"--skip-frames takes 0 or more, not {args.skip_frames}")
     return args

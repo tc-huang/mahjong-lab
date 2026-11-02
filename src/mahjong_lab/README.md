@@ -244,12 +244,12 @@ It is `outputs/recordings/still.png` resized to 1200 px wide as a WebP.
 
 What is accepted is a set of policy options. Locally they go to a `run_*` tool; on vast.ai they go in `RECORD_ARGS`, written as the record job's are (`--task` names the task), so acceptance and recording use the same set. The options each task has:
 
-| Task            | Local tool                         | `--perturb` | `--detour` | `--vary` | Start still                 |
+| Task            | Local tool                         | `--perturb` | `--detour` | `--vary` | Start still (`record.py`'s `--skip-frames`) |
 | --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
-| Reach           | `run_reach`                        | yes         | no         | no       | no                          |
+| Reach           | `run_reach`                        | yes         | no         | no       | yes (`--start-still-steps`) |
 | Tray            | `run_tray`                         | yes         | yes        | yes      | yes (`--start-still-steps`) |
 | Stand           | `run_stand`                        | no          | yes        | yes      | yes (`--start-still-steps`) |
-| Rack, StandRack | `run_rack --task rack\|stand_rack` | no          | yes        | yes      | yes (`--start-still`)       |
+| Rack, StandRack | `run_rack --task rack\|stand_rack` | no          | yes        | yes      | yes (`--start-still-steps`) |
 
 A flag a script lacks fails if passed. Every task has `--faces` and `--start-offset-deg`:
 

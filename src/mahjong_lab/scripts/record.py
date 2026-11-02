@@ -28,7 +28,7 @@ stand, stand_rack and rack tasks, of the registered task laying out
 repo, follows the arguments (dataset_names), e.g.
 mahjong_v1_reach07_twos_physx and mahjong_v1_tray07_twos_physx_detour above.
 Run with --help for what each option does. The stand and rack tasks take
---detour, --vary, --start-still and --target-radius, which their policy
+--detour, --vary and --target-radius, which their policy
 applies to the first pick off the pad, or, in a Rack task, to the pick of
 the standing tile (scripted.stand_policy, scripted.rack_policy).
 
@@ -224,8 +224,8 @@ def failed_path(path: Path) -> Path:
 @dataclass(frozen=True)
 class RecordOptions:
     """What the task, the scripted policy and the cameras do, as the flags
-    of the same names say; start_still_steps is --skip-frames with
-    --start-still, else 0, and mirabilis --mirabilis-quality with
+    of the same names say; start_still_steps is --skip-frames, and
+    mirabilis --mirabilis-quality with
     --renderer mirabilis, else None."""
 
     task: str = "reach"
@@ -249,7 +249,7 @@ class RecordOptions:
             target_radius=args.target_radius,
             detour=args.detour,
             vary=args.vary,
-            start_still_steps=args.skip_frames if args.start_still else 0,
+            start_still_steps=args.skip_frames,
             variation=variation(args),
             mirabilis=(
                 args.mirabilis_quality if args.renderer == "mirabilis" else None
@@ -444,7 +444,7 @@ def scripted_expert(env: ManagerBasedRLEnv, options: RecordOptions) -> Expert[An
         return rack_expert(
             env, layout, options.detour, options.vary, options.start_still_steps
         )
-    return ReachExpert(env, layout, options.perturb)
+    return ReachExpert(env, layout, options.perturb, options.start_still_steps)
 
 
 @contextmanager

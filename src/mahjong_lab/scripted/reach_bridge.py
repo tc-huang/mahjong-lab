@@ -97,10 +97,16 @@ class ReachExpert(PlannedExpert[Plan]):
     policy: ReachPolicy
 
     def __init__(
-        self, env: ManagerBasedRLEnv, layout: Layout, perturb: bool = False
+        self,
+        env: ManagerBasedRLEnv,
+        layout: Layout,
+        perturb: bool = False,
+        start_still_steps: int = 0,
     ) -> None:
         super().__init__(env, layout)
-        self.policy = ReachPolicy(layout, env.num_envs, coulomb(env), perturb)
+        self.policy = ReachPolicy(
+            layout, env.num_envs, coulomb(env), perturb, start_still_steps
+        )
 
     def reset(self, env_ids: list[int]) -> dict[int, Plan]:
         """Plan the episodes the environments env_ids have just begun, and

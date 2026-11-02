@@ -22,8 +22,8 @@ Runs in Isaac Lab's environment:
 
 Each environment runs --episodes episodes; its seeds follow from --seed as
 every reach episode's do. The cameras are left out, as the policy reads the
-env's state, not images. --faces, --start-offset-deg and --perturb vary
-the episodes as record.py's do, to try them before recording. Prints, per
+env's state, not images. --faces, --start-offset-deg, --perturb and
+--start-still-steps vary the episodes as record.py's do, to try them before recording. Prints, per
 number of tiles, how the episodes ended, how long the successful ones
 took, the waypoint and hover heights drawn, how far the tip held from its
 planned hover, in height and across, the least height of the arm's lowest
@@ -84,6 +84,7 @@ def run(
     faces: str | None = None,
     start_offset_deg: float = 0.0,
     perturb: bool = False,
+    start_still_steps: int = 0,
 ) -> Result:
     # The policy's Newton imports pxr, which must wait for the session's Kit.
     from mahjong_lab.scripted.bridge import episodes_ended
@@ -103,7 +104,7 @@ def run(
     result = Result(num_tiles)
     start = time.time()
     try:
-        expert = ReachExpert(env, layout, perturb)
+        expert = ReachExpert(env, layout, perturb, start_still_steps)
         policy = expert.policy
         solver = result.solver = SolverUse(env, physics)
         left = np.full(envs, episodes)
@@ -166,6 +167,12 @@ def main() -> None:
     parser.add_argument("--faces", choices=FACE_SETS, default=None)
     parser.add_argument("--start-offset-deg", type=float, default=0.0)
     parser.add_argument("--perturb", action="store_true")
+    parser.add_argument(
+        "--start-still-steps",
+        type=int,
+        default=0,
+        help="hold the arm still this many steps before the first move",
+    )
     args = parser.parse_args()
     print(f"{args.physics} on {args.device}")
     print(
@@ -185,6 +192,7 @@ def main() -> None:
                 args.faces,
                 args.start_offset_deg,
                 args.perturb,
+                args.start_still_steps,
             )
             results.append(r)
             ended = ",".join(f"{k} {v}" for k, v in sorted(r.ended.items()))

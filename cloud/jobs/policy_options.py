@@ -14,8 +14,8 @@
 
 """What a recording's scripted policy does, read off record.py's arguments,
 so that the accept job runs the policy as the record job is to. Standard
-library only: the jobs import it from Isaac Lab's environment and the tests
-from the repository's.
+library and mahjong_lab.engines only: the jobs import it from Isaac Lab's
+environment and the tests from the repository's.
 
 policy() keeps the arguments that change the episodes: the task, its faces
 and tiles, the start offset, the policy's options, the targets' radius and
@@ -48,21 +48,26 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--perturb", action="store_true")
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--vary", action="store_true")
-    parser.add_argument("--start-still", action="store_true")
-    parser.add_argument("--skip-frames", type=int, default=0)
+    parser.add_argument("--skip-frames", type=int, default=None)
     parser.add_argument("--target-radius", type=float, default=None)
     for move in MOVES:
         parser.add_argument(f"--{move.replace('_', '-')}", type=float, default=0.0)
     return parser
 
 
-def policy(record_args: str) -> dict:
-    """The policy record.py's arguments, as one string, record with."""
+def policy(record_args: str, physics: str) -> dict:
+    """The policy record.py's arguments, as one string, record with on
+    physics."""
+    from mahjong_lab.engines import SKIP_FRAMES
+
     args, _ = _parser().parse_known_args(shlex.split(record_args))
     out = vars(args)
-    # --skip-frames changes the episodes only as --start-still's hold.
-    skip_frames, start_still = out.pop("skip_frames"), out.pop("start_still")
-    out["start_still_steps"] = skip_frames if start_still else 0
+    # --skip-frames changes the episodes only as the policy's hold at the
+    # start, which is as many steps as the frames it drops.
+    skip_frames = out.pop("skip_frames")
+    out["start_still_steps"] = (
+        SKIP_FRAMES[physics] if skip_frames is None else skip_frames
+    )
     return out
 
 
@@ -74,8 +79,8 @@ def acceptance(p: dict, envs: int, episodes: int) -> list[str]:
     if moves and task != "tray":
         raise ValueError(f"the scene's moves are the tray task's, not {task}'s")
     if task == "reach":
-        if p["detour"] or p["vary"] or p["start_still_steps"]:
-            raise ValueError("--detour, --vary and --start-still are not reach's")
+        if p["detour"] or p["vary"]:
+            raise ValueError("--detour and --vary are not reach's")
         cmd = ["mahjong_lab.scripts.run_reach", "--num-tiles", str(p["num_tiles"])]
     elif task in RACKS:
         cmd = ["mahjong_lab.scripts.run_rack", "--task", task]
@@ -93,10 +98,7 @@ def acceptance(p: dict, envs: int, episodes: int) -> list[str]:
     if p["target_radius"] is not None:
         cmd += ["--target-radius", str(p["target_radius"])]
     if p["start_still_steps"]:
-        if task in RACKS:
-            cmd.append("--start-still")
-        else:
-            cmd += ["--start-still-steps", str(p["start_still_steps"])]
+        cmd += ["--start-still-steps", str(p["start_still_steps"])]
     for move in moves:
         cmd += [f"--{move.replace('_', '-')}", str(p[move])]
     return cmd

@@ -19,7 +19,7 @@ Runs in Isaac Lab's environment:
 
     python -m mahjong_lab.scripts.run_rack --task rack --faces red --envs 4 --episodes 2
     python -m mahjong_lab.scripts.run_rack --physics isaacsim_physx --device cuda:0 \\
-        --task rack --faces twos --envs 16 --episodes 8 --detour --vary --start-still
+        --task rack --faces twos --envs 16 --episodes 8 --detour --vary --start-still-steps 10
 
 The cameras are left out, as the policy reads the env's state, not images.
 Prints how the episodes ended and how long the successful ones took; how
@@ -60,9 +60,6 @@ motion: holds.LIMIT_STEPS, the datasets', which the tray task's best
 recordings passed, the 10 steps a learned policy runs between replans. A
 plain policy keeps the stand policy's wait for the tile to rock onto its
 end, and is not held to it."""
-START_STILL_STEPS = 10
-"""--start-still's hold, as many steps as recording drops at each
-episode's start (record.py's --skip-frames)."""
 
 
 KINDS = {"rack": "Rack", "stand_rack": "StandRack"}
@@ -152,7 +149,7 @@ def run(args) -> Result:
     env = ManagerBasedRLEnv(cfg)
     result = Result()
     start = time.time()
-    still = START_STILL_STEPS if args.start_still else 0
+    still = args.start_still_steps
     try:
         expert = rack_expert(
             env,
@@ -296,9 +293,10 @@ def main() -> None:
         help="draw the pick's hover, speed and jaw gap and blend the moves",
     )
     parser.add_argument(
-        "--start-still",
-        action="store_true",
-        help=f"hold the start pose {START_STILL_STEPS} steps first",
+        "--start-still-steps",
+        type=int,
+        default=0,
+        help="hold the start pose this many steps first",
     )
     args = parser.parse_args()
     # Inside the session: under PhysX, Kit ends the process as it closes.

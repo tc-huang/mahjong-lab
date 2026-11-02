@@ -348,14 +348,14 @@ that stopped between moves hovered and held still where they had stopped
   `--tray-turn-deg` move the tray. The scripted policy plans from each
   environment's base and tray as they stand (`TrayPolicy.set_frame`,
   `set_tray`), and the recording keeps each episode's draws under `plan/`.
-- **`--start-still`** (`record.py`) holds the arm still for `--skip-frames`
-  steps before the first move, so a dataset's first frame shows the arm at
+- **`--skip-frames`** (`record.py`) holds the arm still for that many
+  steps before the first move (and drops them at conversion), so a dataset's first frame shows the arm at
   its start, the last episode's tiles gone from RTX's antialiasing.
 - **Datasets**: [`tc-huang/mahjong_v1_tray07_twos_vary`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary),
   with the base moved up to 5 mm and 3°, passed PhysX acceptance at 128/128
   three times ([recording the vary data](../../../experiments/mahjong/v1_tray07_twos_vary_record_zh_hant.md));
   [`tc-huang/mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/datasets/tc-huang/mahjong_v1_tray07_twos_vary_nodr)
-  keeps the base still and adds `--start-still`. pi0.5 on vary_nodr
+  keeps the base still and records with the start held still (the `--start-still` of its day, now part of `--skip-frames`). pi0.5 on vary_nodr
   succeeded in 57/84 episodes, the best of the models trained on scripted
   demonstrations alone, while on vary the moving base taught it to push
   tiles ([pi0.5 on vary_nodr](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)).

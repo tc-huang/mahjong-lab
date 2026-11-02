@@ -175,12 +175,12 @@ REC_WIDTH=1600 REC_HEIGHT=1100 REC_CLICKS="288,81" docker run --rm \
 
 驗收的是一組 policy 選項。本機直接給 `run_*` 工具，在 vast.ai 上放進 `RECORD_ARGS`；`RECORD_ARGS` 和錄製 job 的寫法相同（用 `--task` 指定任務），所以驗收和錄製用的是同一組。各任務有哪些選項：
 
-| 任務            | 本機的工具                         | `--perturb` | `--detour` | `--vary` | 起始靜止                    |
+| 任務            | 本機的工具                         | `--perturb` | `--detour` | `--vary` | 起始靜止（`record.py` 的 `--skip-frames`） |
 | --------------- | ---------------------------------- | ----------- | ---------- | -------- | --------------------------- |
-| Reach           | `run_reach`                        | 有          | 無         | 無       | 無                          |
+| Reach           | `run_reach`                        | 有          | 無         | 無       | 有（`--start-still-steps`） |
 | 托盤            | `run_tray`                         | 有          | 有         | 有       | 有（`--start-still-steps`） |
 | 立牌            | `run_stand`                        | 無          | 有         | 有       | 有（`--start-still-steps`） |
-| 牌架、StandRack | `run_rack --task rack\|stand_rack` | 無          | 有         | 有       | 有（`--start-still`）       |
+| 牌架、StandRack | `run_rack --task rack\|stand_rack` | 無          | 有         | 有       | 有（`--start-still-steps`） |
 
 腳本沒有的選項加了會報錯。每個任務都有 `--faces` 和 `--start-offset-deg`：
 

@@ -42,7 +42,7 @@ record.py --detour does; --vary, --arm-shift-mm, --arm-turn-deg,
 record.py's. With --vary, each grasp's
 drawn distance of the tile from the fixed jaw and hover are printed too.
 --start-still-steps holds the arm still that long before the first move, as
-record.py --start-still does.
+record.py's --skip-frames does.
 
 With front_cam moving, the cameras render, and --frames-out saves each
 environment's first episode's front_cam frame FRAME_STEP steps in, with

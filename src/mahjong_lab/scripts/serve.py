@@ -98,7 +98,7 @@ control steps before the policy's first observation, so RTX's temporal
 antialiasing lets go of the last episode's tiles: a reset's first frames
 still show them, for about 10 steps, however often they are rendered again
 (src/mahjong_lab/docs/recording.md, "Ghosts at the start"). record.py
---start-still records the datasets' first frame likewise. The episode's time limit grows by them, so
+--skip-frames records the datasets' first frame likewise. The episode's time limit grows by them, so
 the policy has as many steps as without.
 
 --trace-every N, with --task tray, keeps, per batch, every step's joint

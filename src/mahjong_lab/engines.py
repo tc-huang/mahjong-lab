@@ -26,6 +26,11 @@ gripper_cam where it started: the links' poses only reach a camera prim
 riding them through Kit's own cameras. OvPhysX cannot share a process with
 Kit, so its cameras take OVRTX, the RTX renderer without Kit."""
 PHYSICS = tuple(RENDERER)
+SKIP_FRAMES = {"newton_mjwarp": 0, "isaacsim_physx": 10, "ovphysx": 10}
+"""Frames record.py drops at each episode's start by default, and the steps
+its policy holds the arm still then: RTX keeps the last episode's tiles for
+about 10 frames after a reset (docs/recording.md, measured under Isaac Sim's
+RTX, not OVRTX); Newton's renderer keeps no history."""
 KITLESS = tuple(p for p in PHYSICS if p != "isaacsim_physx")
 """The engines that run without Kit. A renderer that reads Newton's model,
 as Newton's and mirabilis do, follows a camera riding a link on them, and

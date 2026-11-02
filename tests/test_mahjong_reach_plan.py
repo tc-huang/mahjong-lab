@@ -185,3 +185,18 @@ def test_a_draw_with_no_descending_hover_is_drawn_again(monkeypatch):
 
     plan = policy.reset(0, policy_rng(13, 4, 0), REST, face, UP)
     assert np.isfinite(plan.q).all()
+
+
+@pytest.mark.parametrize("perturb", [False, True])
+def test_a_policy_made_to_start_still_holds_the_arm_then_plans_as_before(perturb):
+    layout = read_layout()
+    face = faces(layout)[0]
+    still = ReachPolicy(layout, 1, coulomb=True, perturb=perturb, start_still_steps=10)
+    plain = ReachPolicy(layout, 1, coulomb=True, perturb=perturb)
+    held = still.reset(0, policy_rng(0, 0, 0), REST, face, UP)
+    moved = plain.reset(0, policy_rng(0, 0, 0), REST, face, UP)
+    np.testing.assert_allclose(held.q[:10], np.repeat(REST[None], 10, 0))
+    np.testing.assert_allclose(held.qd[:10], 0.0)
+    np.testing.assert_allclose(held.qdd[:10], 0.0)
+    np.testing.assert_allclose(held.q[10:], moved.q)
+    assert held.judged_from == (moved.judged_from + 10 if perturb else 0)

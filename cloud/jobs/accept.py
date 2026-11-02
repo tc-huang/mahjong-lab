@@ -62,8 +62,8 @@ def gpu() -> str:
 
 def main() -> None:
     sha = commit(ROOT)
-    p = policy(os.environ["RECORD_ARGS"])
     physics = os.environ.get("PHYSICS") or "ovphysx"
+    p = policy(os.environ["RECORD_ARGS"], physics)
     envs = int(os.environ.get("ENVS") or 16)
     episodes = int(os.environ.get("EPISODES") or 8)
     need = envs * episodes - 3

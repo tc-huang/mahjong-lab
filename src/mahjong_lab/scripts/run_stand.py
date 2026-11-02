@@ -39,7 +39,7 @@ falls over and what the arm was doing then.
 through it, --vary draws the first pick's grasp, hover and speed and never
 stops between moves, and --start-still-steps holds the arm still that long
 before the first move, as record.py --task stand's --detour, --vary and
---start-still do (scripted.stand_policy).
+--skip-frames do (scripted.stand_policy).
 
 Still is mahjong_lab.holds', by which src/data/hover_dwell.py checks a
 recorded dataset: no goal, the gripper's included, changes by STILL_DEG

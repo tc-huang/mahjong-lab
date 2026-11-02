@@ -369,8 +369,8 @@ records. The options, the public datasets and what recording costs are in
 [Recording](src/mahjong_lab/docs/recording.md).
 
 The `record` options are given directly locally, and inside `RECORD_ARGS` on
-vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg`, `--perturb`
-and `--start-still` mean what they do in the [policy options](src/mahjong_lab/README.md#policy-options),
+vast.ai. `--faces`, `--detour`, `--vary`, `--start-offset-deg` and `--perturb`
+mean what they do in the [policy options](src/mahjong_lab/README.md#policy-options),
 whose table says which tasks have which.
 
 | Option          | Meaning                                                                                        | Can be                                                                  |
@@ -379,7 +379,7 @@ whose table says which tasks have which.
 | `--episodes`    | the successful episodes to hold (required)                                                     | any positive integer                                                    |
 | `--chunk`       | successful episodes per chunk; a chunk is one HDF5 file, and conversion and upload go by chunk | 100 by default                                                          |
 | `--envs`        | environments simulated at once                                                                 | 4 by default                                                            |
-| `--skip-frames` | frames dropped at each episode's start when converting to LeRobot                              | 0 by default; `--start-still` needs it                                  |
+| `--skip-frames` | frames dropped at each episode's start when converting to LeRobot                              | 10 by default on `isaacsim_physx` and `ovphysx`, 0 on `newton_mjwarp`; the scripted policy holds the arm still that long first, so RTX's antialiasing lets go of the last episode's tiles |
 | `--root`        | the directory for the LeRobot datasets; without it only HDF5 is written and nothing converts   | any directory                                                           |
 
 ### Locally

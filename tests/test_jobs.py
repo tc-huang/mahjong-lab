@@ -36,14 +36,19 @@ policy_options = load("policy_options")
 accept = load("accept")
 job_common = load("job_common")
 
+
+def policy_of(record_args: str, physics: str = "isaacsim_physx") -> dict:
+    return policy_options.policy(record_args, physics)
+
+
 TRAY = (
-    "--task tray --faces twos --detour --vary --start-still --skip-frames 10"
+    "--task tray --faces twos --detour --vary --skip-frames 10"
     " --start-offset-deg 5 --episodes 1000 --chunk 25 --root dataset/x --seed 400"
 )
 
 
 def test_the_policy_leaves_out_what_does_not_change_the_episodes():
-    p = policy_options.policy(TRAY)
+    p = policy_of(TRAY)
     assert (p["task"], p["faces"], p["detour"], p["vary"]) == (
         "tray",
         "twos",
@@ -52,20 +57,26 @@ def test_the_policy_leaves_out_what_does_not_change_the_episodes():
     )
     assert p["start_still_steps"] == 10 and p["start_offset_deg"] == 5
     assert "episodes" not in p and "root" not in p and "seed" not in p
-    assert policy_options.policy(TRAY.replace("--episodes 1000", "--episodes 20")) == p
+    assert policy_of(TRAY.replace("--episodes 1000", "--episodes 20")) == p
 
 
-def test_skip_frames_counts_only_as_the_start_still_hold():
-    held = policy_options.policy("--task tray --skip-frames 10")
-    assert "skip_frames" not in held and "start_still" not in held
-    assert held == policy_options.policy("--task tray --skip-frames 3")
-    assert (
-        policy_options.policy("--task tray --skip-frames 10")["start_still_steps"] == 0
-    )
+def test_skip_frames_is_the_policys_start_still_hold():
+    held = policy_of("--task tray --skip-frames 10")
+    assert "skip_frames" not in held
+    assert held["start_still_steps"] == 10
+    assert held != policy_of("--task tray --skip-frames 3")
+
+
+def test_skip_frames_defaults_by_engine_and_holds_reach_too():
+    assert policy_of("--task tray", "isaacsim_physx")["start_still_steps"] == 10
+    assert policy_of("--task tray", "ovphysx")["start_still_steps"] == 10
+    assert policy_of("--task tray", "newton_mjwarp")["start_still_steps"] == 0
+    assert policy_of("--faces red", "ovphysx")["start_still_steps"] == 10
+    assert policy_of("--task tray --skip-frames 0")["start_still_steps"] == 0
 
 
 def test_the_tray_acceptance_runs_as_record_tray_sh_ran_it():
-    cmd = policy_options.acceptance(policy_options.policy(TRAY), 16, 8)
+    cmd = policy_options.acceptance(policy_of(TRAY), 16, 8)
     assert cmd[0] == "mahjong_lab.scripts.run_tray"
     assert cmd[cmd.index("--faces") + 1] == "twos"
     assert cmd[cmd.index("--envs") + 1 :][:3] == ["16", "--episodes", "8"]
@@ -73,30 +84,27 @@ def test_the_tray_acceptance_runs_as_record_tray_sh_ran_it():
     assert cmd[cmd.index("--start-still-steps") + 1] == "10"
 
 
-def test_a_rack_acceptance_takes_start_still_as_a_switch():
-    p = policy_options.policy(
-        "--task stand_rack --faces red --vary --start-still --skip-frames 10"
-    )
+def test_a_rack_acceptance_takes_the_hold_in_steps():
+    p = policy_of("--task stand_rack --faces red --vary --skip-frames 7")
     cmd = policy_options.acceptance(p, 16, 8)
     assert cmd[:3] == ["mahjong_lab.scripts.run_rack", "--task", "stand_rack"]
-    assert "--start-still" in cmd and "--start-still-steps" not in cmd
+    assert cmd[cmd.index("--start-still-steps") + 1] == "7"
 
 
 def test_the_scene_moves_go_to_the_tray_acceptance_only():
     moved = " --arm-shift-mm 5 --arm-turn-deg 3"
-    cmd = policy_options.acceptance(policy_options.policy(TRAY + moved), 16, 8)
+    cmd = policy_options.acceptance(policy_of(TRAY + moved), 16, 8)
     assert cmd[cmd.index("--arm-shift-mm") + 1] == "5.0"
     with pytest.raises(ValueError, match="tray task's"):
-        policy_options.acceptance(policy_options.policy("--task stand" + moved), 16, 8)
+        policy_options.acceptance(policy_of("--task stand" + moved), 16, 8)
 
 
 def test_a_reach_acceptance_lays_out_its_tiles():
-    p = policy_options.policy(
-        "--num-tiles 7 --faces twos --perturb --start-offset-deg 5"
-    )
+    p = policy_of("--num-tiles 7 --faces twos --perturb --start-offset-deg 5")
     cmd = policy_options.acceptance(p, 16, 8)
     assert cmd[:3] == ["mahjong_lab.scripts.run_reach", "--num-tiles", "7"]
     assert "--perturb" in cmd
+    assert cmd[cmd.index("--start-still-steps") + 1] == "10"
 
 
 def test_the_tally_is_the_tools_last_ended_line():

@@ -60,14 +60,14 @@
 
 ## 立牌的示範選項
 
-`StandPolicy(detour=, vary=, start_still_steps=)`，`run_stand.py --detour --vary --start-still-steps N`、`record.py --task stand --detour --vary --start-still`，預設都關閉，關閉時的規劃和加入選項之前逐步相同（`test_mahjong_stand_plan.py` 釘住 8 個回合每一段的步數與總和）。托盤 task 最成功的示範用的就是這幾個機制（`record.py --task tray --detour --vary --start-still --start-offset-deg 5`，訓練的 pi0.5 模擬 57/84、實機 13 回合成功 10，見 [vary 不加 DR](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），立牌照搬，不加新的東西，也不加 domain randomization：
+`StandPolicy(detour=, vary=, start_still_steps=)`，`run_stand.py --detour --vary --start-still-steps N`、`record.py --task stand --detour --vary --skip-frames N`，預設都關閉，關閉時的規劃和加入選項之前逐步相同（`test_mahjong_stand_plan.py` 釘住 8 個回合每一段的步數與總和）。托盤 task 最成功的示範用的就是這幾個機制（`record.py --task tray --detour --vary --start-still --start-offset-deg 5`，訓練的 pi0.5 模擬 57/84、實機 13 回合成功 10，見 [vary 不加 DR](../../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），立牌照搬，不加新的東西，也不加 domain randomization：
 
 | 選項                 | 立牌 policy 的做法                                                                                                                                                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vary`：移動之間不停 | 每一段裡相鄰的移動用 `Moves.blend` 疊起來（接近和下降、搬運和平放、搬運和放下、轉到零點和回休息姿勢），放手後等牌搖回直立的時間從 `SETTLE_S` 15 步縮成 `VARY_SETTLE_S` 9 步。段落結尾的停留保留，最長 9 步：下一段要從 env 的狀態規劃。合爪後仍停 `GRIP_S` 6 步再抬起，和托盤 task 不同，見下面 |
 | `vary`：參數有變化   | 第一次從墊子上夾取、而且用立牌的夾法時，每次夾取抽牌離固定爪 5 到 10 mm、懸停 25 到 55 mm、下降平均 0.035 到 0.07 m/s，同托盤 task。用托盤夾法從墊子上夾取的回合接著要放下、重夾，和平放、翻起、重夾一樣不變：翻起要精確                                                                        |
 | `detour`             | 第一次夾取前，70 % 的回合先移到懸停點旁照 `PICK_PUSHES` 抽的位置，再一個動作經過懸停點繼續往下，用和托盤 policy 共用的 `moves.detour`、`push_path`                                                                                                                                              |
-| `start_still_steps`  | 回合開始先在起始姿勢停這麼多步，`record.py --start-still` 用 `--skip-frames` 的步數                                                                                                                                                                                                             |
+| `start_still_steps`  | 回合開始先在起始姿勢停這麼多步，`record.py` 的 `--skip-frames` 給這個步數                                                                                                                                                                                                             |
 
 - **亂數**：抽參數和繞路照托盤 policy，從回合的 policy 亂數流各 spawn 一條子流，先 vary、後 detour；只加 detour 時，沒繞路的回合和不加選項時逐步相同，繞路的回合只差到下降結束（`test_mahjong_stand_vary.py`）。
 - **夾住了沒**：抬起後牌離夾持位置超過 10 mm 就重夾，比的是合爪後牌被推到固定爪的位置（夾爪張開時牌離固定爪 4 mm 的夾持位置），不是抽到的位置：合爪會把牌推向固定爪，抽到 10 mm 時差就超過 10 mm 了。這種重夾很少發生：Newton 上 128 回合（2026-10-28，`run_stand.py --envs 8 --episodes 8 --seed 1` 與 `--seed 2`，加 `--start-offset-deg 5 --detour --vary --start-still-steps 10`）一次都沒有，而放下再重夾的有 56 回合（44 %）。示範裡幾乎看不到，先保留；PhysX 上還沒量。

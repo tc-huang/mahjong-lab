@@ -280,7 +280,7 @@ job 會寫出 `outputs/accept/<任務>_<牌面>_<引擎>.json`，記錄 policy�
 
 scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製的同時，把上一批轉成 LeRobot 資料集。各選項、公開的資料集和錄製的成本見[錄製](src/mahjong_lab/docs/recording_zh_hant.md)。
 
-`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb`、`--start-still` 的意思和 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)相同，各任務有哪些見那裡的表。
+`record` 的選項，在本機直接給，在 vast.ai 上放進 `RECORD_ARGS`。`--faces`、`--detour`、`--vary`、`--start-offset-deg`、`--perturb` 的意思和 [policy 選項](src/mahjong_lab/README_zh_hant.md#policy-選項)相同，各任務有哪些見那裡的表。
 
 | 選項            | 意思                                                                     | 可以是                                                                 |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -288,7 +288,7 @@ scripted policy 把示範錄成一批批 HDF5；uv 環境會在下一批錄製�
 | `--episodes`    | 要錄到幾個成功的回合（必填）                                             | 任意正整數                                                             |
 | `--chunk`       | 每一批（chunk）幾個成功的回合；一批寫成一個 HDF5，轉換和上傳都以批為單位 | 預設 100                                                               |
 | `--envs`        | 同時模擬的環境數                                                         | 預設 4                                                                 |
-| `--skip-frames` | 轉成 LeRobot 時，每個回合開頭丟掉的幀數                                  | 預設 0；`--start-still` 需要它                                         |
+| `--skip-frames` | 轉成 LeRobot 時，每個回合開頭丟掉的幀數                                  | `isaacsim_physx` 與 `ovphysx` 預設 10，`newton_mjwarp` 預設 0；腳本策略先靜止這麼多步，讓 RTX 反鋸齒放掉上一回合的牌 |
 | `--root`        | 放 LeRobot 資料集的目錄；沒給就只寫 HDF5、不轉換                         | 任意目錄                                                               |
 
 ### 本機

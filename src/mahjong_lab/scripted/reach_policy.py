@@ -17,6 +17,8 @@ where the arm starts, to a waypoint over the target's face, straight down to
 a hover over it, and still there until the episode ends. The first move is
 free, in joint space; the descent keeps the tip on the line, planned back
 up from the hover as MoveIt plans a grasp's approach. A policy made to
+start still holds the arm where the episode starts it for start_still_steps
+first, as many as the recording drops at each episode's start. A policy made to
 perturb pushes the arm off its hover and back (scripted.perturbation),
 labeling each step with the goals it would have sent unpushed.
 
@@ -103,12 +105,19 @@ class Plan:
 
 class ReachPolicy(PlannedPolicy[Plan]):
     def __init__(
-        self, layout: Layout, num_envs: int, coulomb: bool, perturb: bool = False
+        self,
+        layout: Layout,
+        num_envs: int,
+        coulomb: bool,
+        perturb: bool = False,
+        start_still_steps: int = 0,
     ):
         """coulomb: whether the engine running the scene has the servo's
         Coulomb friction, as Newton has and PhysX has not. perturb: whether
-        to push the arm off each hover and back."""
+        to push the arm off each hover and back. start_still_steps: how long
+        to hold the arm still where it starts before the first move."""
         super().__init__(layout, num_envs, coulomb, perturb)
+        self.start_still_steps = start_still_steps
 
     def hovers(
         self, target: np.ndarray, rng: np.random.Generator, start: np.ndarray
@@ -215,10 +224,18 @@ class ReachPolicy(PlannedPolicy[Plan]):
             min_jerk(path, steps_for(path, self.peak_speed, CONTROL_HZ), CONTROL_HZ)
             for path in paths
         ]
+        q = np.concatenate([q for q, _, _ in moves])
+        qd = np.concatenate([qd for _, qd, _ in moves])
+        qdd = np.concatenate([qdd for _, _, qdd in moves])
+        if self.start_still_steps:
+            still = np.zeros((self.start_still_steps, q.shape[1]))
+            q = np.concatenate([np.tile(start, (self.start_still_steps, 1)), q])
+            qd = np.concatenate([still, qd])
+            qdd = np.concatenate([still, qdd])
         return Plan(
-            q=np.concatenate([q for q, _, _ in moves]),
-            qd=np.concatenate([qd for _, qd, _ in moves]),
-            qdd=np.concatenate([qdd for _, _, qdd in moves]),
+            q=q,
+            qd=qd,
+            qdd=qdd,
             waypoint_height=waypoint_height,
             hover_height=hover_height,
             face=face,

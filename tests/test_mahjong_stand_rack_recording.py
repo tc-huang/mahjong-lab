@@ -14,7 +14,7 @@
 
 """Run in Isaac Lab's environment: record an episode of
 Mahjong-StandRack1RedFaces-SO101-v1 as record.py --task stand_rack --detour
---vary --start-still does, one environment with its cameras, on pytest's
+--vary --skip-frames does, one environment with its cameras, on pytest's
 --physics and --device, and read the file back. The episode is cut to 4 s,
 long before the tile stands, so it ends by time and goes to the failed
 file; its plan is the stand's first pick, as the rack's comes only once the
