@@ -31,6 +31,7 @@ A task yaml says all the launcher knows of a job. `vast.py` calls vast.ai's REST
 | vast.ai API key | `~/.config/vastai/vast_api_key`                          | a file holding only the key; the `vastai` CLI's `set api-key` writes it too, but the CLI is not a dependency here |
 | SSH key         | `~/.ssh/id_ed25519`, or `VAST_SSH_KEY`                   | its public key is attached to each new instance: the key registered on the account alone was refused              |
 | Hub token       | `HF_TOKEN_JOBS`, in the shell or the repository's `.env` | see [Hub repos and the token](#hub-repos-and-the-token)                                                           |
+| GitHub token    | `GITHUB_TOKEN_JOBS` in the shell or `.env`               | optional: the host fetches the code from GitHub; see [What gets uploaded](#what-gets-uploaded) |
 | Other secrets   | the shell, then `.env`                                   | what the yaml's `secrets` names                                                                                   |
 
 ## Launching
@@ -75,6 +76,8 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 `--reuse-host` still takes the required flags: pass the same arguments again. After a fix is committed, `launch <the same arguments> --commit <new sha> --reuse-host` reruns on the same instance, whose setup then takes seconds. `--ram` overrides the task's preflight's `MIN_RAM_GB`. Run a commit from before tasks declared `results` with `vast.py` as of that commit; here, `--follow` on one needs `--fetch`, and a `lab.yaml` of then still expects `~/sky_workdir`.
 
 ### What gets uploaded
+
+With `GITHUB_TOKEN_JOBS` set and the commit pushed, the host fetches the commit's tarball from GitHub itself, far faster than uploading from a home connection. The token is a fine-grained one reading this repository's contents alone; it reaches the host over ssh's stdin and is written to no file there, though a community host's owner could still catch it in memory, so give it a short expiry. Otherwise, or if the fetch fails, the code is uploaded as below.
 
 The code is `git archive` of the commit, whose full SHA becomes the task's `GIT_COMMIT`, and the task yaml is read as that commit has it. The arm's meshes, which `fetch_so_arm.py` fetched here and git does not hold, go with it, so setup finds them up to date and makes no GitHub API calls: hosts sharing an IP had used up the anonymous limit.
 

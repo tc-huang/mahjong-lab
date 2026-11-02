@@ -877,6 +877,8 @@ def _followed(monkeypatch, job, env, train=(), updates=None):
         lambda task, overrides, *a: seen.update(overrides) or {"env.sh": ""},
     )
     monkeypatch.setattr(package, "code_archive", lambda commit: b"")
+    monkeypatch.setattr(package, "github_token", lambda: None)
+    monkeypatch.setattr(package, "meshes_archive", lambda: None)
     monkeypatch.setattr(store, "load", lambda name: {"id": 7, "name": name})
     monkeypatch.setattr(store, "save", lambda state: None)
     monkeypatch.setattr(host, "bring_up", lambda *a, **k: None)
@@ -996,3 +998,56 @@ def test_an_old_commits_task_without_results_is_not_followed_to_its_end(monkeypa
         "hub": None,
         "missing": [],
     }
+
+
+def _bringing_up(monkeypatch, tmp_path, code):
+    monkeypatch.setattr(store, "OUT", tmp_path)
+    monkeypatch.setattr(
+        api,
+        "instance",
+        lambda i: {"actual_status": "running", "ssh_host": "h", "ssh_port": 1},
+    )
+    sent = []
+
+    def fake_ssh(state, command, data=None, check=True):
+        sent.append((command, data))
+        failed = "curl" in command and code
+        return subprocess.CompletedProcess([], code if failed else 0, b"", b"")
+
+    monkeypatch.setattr(host, "ssh", fake_ssh)
+    return sent, {"id": 7, "name": "s", "created": 0.0, "key_attached": True}
+
+
+def test_the_host_fetches_the_code_with_the_token_on_stdin_alone(monkeypatch, tmp_path):
+    sent, state = _bringing_up(monkeypatch, tmp_path, 0)
+    host.bring_up(state, {}, b"tar", reuse=True, github=("https://x/t", "secret"))
+    command, data = next(s for s in sent if "curl" in s[0])
+    assert "secret" not in command and b"secret" in data
+    assert not any("tar -x -C" in c and d == b"tar" for c, d in sent)
+    assert not any("secret" in c for c, _ in sent)
+
+
+def test_a_failed_fetch_falls_back_to_the_upload(monkeypatch, tmp_path):
+    sent, state = _bringing_up(monkeypatch, tmp_path, 22)
+    host.bring_up(state, {}, b"tar", reuse=True, github=("https://x/t", "secret"))
+    assert any(d == b"tar" for _, d in sent)
+
+
+def test_without_github_the_code_is_uploaded(monkeypatch, tmp_path):
+    sent, state = _bringing_up(monkeypatch, tmp_path, 0)
+    host.bring_up(state, {}, b"tar", reuse=True)
+    assert any(d == b"tar" for _, d in sent) and not any("curl" in c for c, _ in sent)
+
+
+def test_meshes_go_up_beside_the_code(monkeypatch, tmp_path):
+    sent, state = _bringing_up(monkeypatch, tmp_path, 0)
+    host.bring_up(state, {}, b"tar", reuse=True, meshes=b"meshes")
+    assert any(d == b"meshes" for _, d in sent)
+
+
+def test_a_commit_not_reachable_is_not_on_github(monkeypatch):
+    def refuse(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "", {}, None)
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    assert not package.on_github("abc", "t")

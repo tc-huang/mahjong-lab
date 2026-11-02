@@ -31,6 +31,7 @@ task yaml 就是啟動器對 job 所知道的全部。`vast.py` 呼叫 vast.ai �
 | vast.ai API key | `~/.config/vastai/vast_api_key`                      | 檔案內容只有 key；`vastai` CLI 的 `set api-key` 也會寫這裡，但這個專案不再安裝 CLI |
 | SSH 金鑰        | `~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`               | 公鑰會掛到每台新機器上：只靠帳號上登記的金鑰連線會被拒絕                           |
 | Hub token       | shell 或 repository 根目錄 `.env` 的 `HF_TOKEN_JOBS` | 見 [Hub repo 與 token](#hub-repo-與-token)                                         |
+| GitHub token    | shell 或 `.env` 的 `GITHUB_TOKEN_JOBS`               | 選用：讓主機從 GitHub 抓程式碼；見[會上傳什麼](#會上傳什麼) |
 | 其他 secret     | 依序從 shell、`.env` 取值                            | yaml 的 `secrets` 列出的項目                                                       |
 
 ## 啟動
@@ -75,6 +76,8 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 `--reuse-host` 一樣要帶必填的旗標，所以把同樣的參數再給一次。修好並 commit 之後，用 `launch <同樣的參數> --commit <新的 sha> --reuse-host` 在同一台機器重跑，setup 只要幾秒。`--ram` 會覆蓋 task 的 preflight 算出的 `MIN_RAM_GB`。 task 還沒宣告 `results` 之前的 commit，請用當時版本的 `vast.py` 跑；用現在的版本時，`--follow` 必須搭配 `--fetch`，當時的 `lab.yaml` 也還在找 `~/sky_workdir`。
 
 ### 會上傳什麼
+
+設定了 `GITHUB_TOKEN_JOBS` 且 commit 已 push 時，主機會自己從 GitHub 抓該 commit 的 tarball，比從家用網路上傳快很多。這是一把只能讀這個 repository 內容的 fine-grained token，透過 ssh 的 stdin 傳到主機，不會寫進主機的檔案；但 community 主機方仍可能從記憶體取得，所以請設短一點的期限。沒有 token 或抓取失敗時，才會用以下方式上傳。
 
 程式碼是該 commit 的 `git archive`，完整 SHA 會設成 task 的 `GIT_COMMIT`；task yaml 也是讀該 commit 裡的版本。手臂的 mesh 本機用 `fetch_so_arm.py` 抓好、不在 git 裡，會一起上傳，setup 看到已是最新就不呼叫 GitHub API：共用 IP 的主機曾經把匿名額度用完。
 

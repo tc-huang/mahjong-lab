@@ -187,6 +187,14 @@ def launch(args: argparse.Namespace) -> None:
     results = follow.results_of(task, envs, args.fetch)
     files = package.scripts(task, overrides, tuple(args.no_secret), commit)
     archive = package.code_archive(commit)
+    token = package.github_token()
+    github = None
+    if token and package.on_github(commit, token):
+        github = (package.tarball_url(commit), token)
+    else:
+        print(
+            f"the host gets the code by upload: no {package.GITHUB_TOKEN}, or unpushed"
+        )
 
     pushed = args.follow and not results["fetch"]
     self_stop_minutes = (
@@ -212,6 +220,8 @@ def launch(args: argparse.Namespace) -> None:
         min_down_mbps=args.min_down_mbps,
         max_hours=args.max_hours,
         self_stop_minutes=self_stop_minutes,
+        github=github,
+        meshes=package.meshes_archive(),
     )
     if args.follow:
         follow.follow(state, args.fetch)

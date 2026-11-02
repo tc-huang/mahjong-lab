@@ -221,6 +221,23 @@ def _start_run(state: dict) -> None:
     )
 
 
+def fetch_code(state: dict, url: str, token: str) -> bool:
+    """Have the host fetch the code from url; whether it did. The token goes by
+    stdin, so that it is in no command line and no file there."""
+    script = (
+        "set -o pipefail; mkdir -p ~/workdir && "
+        f"curl -fsSL --retry 3 -H @- {shlex.quote(url)} "
+        "| tar -xz --strip-components=1 -C ~/workdir"
+    )
+    header = f"Authorization: Bearer {token}\n".encode()
+    return (
+        ssh(
+            state, f"bash -c {shlex.quote(script)}", data=header, check=False
+        ).returncode
+        == 0
+    )
+
+
 def bring_up(
     state: dict,
     files: dict[str, str],
@@ -229,8 +246,12 @@ def bring_up(
     min_down_mbps: float = MIN_DOWN_MBPS,
     max_hours: float | None = None,
     self_stop_minutes: float = SELF_STOP_GRACE_MINUTES,
+    github: tuple[str, str] | None = None,
+    meshes: bytes | None = None,
 ) -> None:
-    """Take an instance from rented to running the task."""
+    """Take an instance from rented to running the task. github, a tarball's URL
+    and a token, is where the host fetches the code from; archive is uploaded
+    without it, or if that fails."""
     _wait_for_ssh(state, reuse)
     if not reuse and min_down_mbps > 0:
         _check_downloads(state, min_down_mbps)
@@ -239,7 +260,14 @@ def bring_up(
     # lost then would otherwise leave the host billing with nothing to stop it.
     if max_hours is not None:
         _start_self_stop(state, reuse, max_hours, self_stop_minutes)
-    ssh(state, "mkdir -p ~/workdir && tar -x -C ~/workdir", data=archive)
+    if github and fetch_code(state, *github):
+        print(time.strftime("%H:%M:%S"), "code fetched from GitHub")
+    else:
+        if github:
+            print("could not fetch the code from GitHub; uploading it")
+        ssh(state, "mkdir -p ~/workdir && tar -x -C ~/workdir", data=archive)
+    if meshes:
+        ssh(state, "tar -x -C ~/workdir", data=meshes)
     for name, text in files.items():
         ssh(state, f"cat > ~/{name} && chmod 600 ~/{name}", data=text.encode())
     _start_run(state)

@@ -22,6 +22,8 @@ import shlex
 import subprocess
 import sys
 import tarfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -33,6 +35,10 @@ MAIN_SH = (Path(__file__).parent / "host_scripts/main.sh").read_text()
 SECRET_SOURCES = {"HF_TOKEN": "HF_TOKEN_JOBS"}
 """The shell or .env name a secret is read from where it differs: the host
 gets the organization's token for HF_TOKEN (cloud/README.md)."""
+GITHUB_REPO = "tc-huang/mahjong-lab"
+GITHUB_TOKEN = "GITHUB_TOKEN_JOBS"
+"""The shell or .env name of a fine-grained token that reads GITHUB_REPO's
+contents alone. It goes to the host over ssh's stdin, and is not written there."""
 UPSTREAM = store.REPO / "assets/robots/so_follower/upstream"
 """fetch_so_arm.py's destinations, not in git; each it filled holds
 .source.json."""
@@ -86,17 +92,21 @@ def task_at(path: Path, commit: str) -> dict:
 
 
 def code_archive(commit: str) -> bytes:
-    """A tar of commit's files, with the arm's meshes that fetch_so_arm.py
-    fetched here added: setup then finds them up to date and makes no GitHub
-    API calls, as hosts sharing an IP had used up the anonymous limit."""
-    archive = subprocess.run(
+    """A tar of commit's files, to upload when the host cannot fetch them."""
+    return subprocess.run(
         ["git", "-C", str(store.REPO), "archive", "--format=tar", commit],
         check=True,
         capture_output=True,
     ).stdout
+
+
+def meshes_archive() -> bytes | None:
+    """A tar of the arm's meshes that fetch_so_arm.py fetched here, if any: setup
+    then finds them up to date and makes no GitHub API calls, as hosts sharing
+    an IP had used up the anonymous limit."""
     meshes = sorted(stamp.parent for stamp in UPSTREAM.glob("*/.source.json"))
     if not meshes:
-        return archive
+        return None
 
     def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
         if Path(info.name).name.startswith("._") or info.name.endswith(".DS_Store"):
@@ -106,18 +116,35 @@ def code_archive(commit: str) -> bytes:
         return info
 
     out = io.BytesIO()
-    with (
-        tarfile.open(fileobj=io.BytesIO(archive)) as src,
-        tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as dst,
-    ):
-        for member in src:
-            dst.addfile(member, src.extractfile(member) if member.isfile() else None)
+    with tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as dst:
         for directory in meshes:
             dst.add(
                 directory, arcname=str(directory.relative_to(store.REPO)), filter=keep
             )
     print("with the arm's fetched meshes:", " ".join(d.name for d in meshes))
     return out.getvalue()
+
+
+def github_token() -> str | None:
+    """The fine-grained, read-only token for the host to fetch the code with."""
+    return os.environ.get(GITHUB_TOKEN) or dotenv().get(GITHUB_TOKEN)
+
+
+def on_github(commit: str, token: str) -> bool:
+    """Whether the host can fetch commit from GitHub with token."""
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{GITHUB_REPO}/commits/{commit}",
+        headers={"Authorization": f"Bearer {token}", "User-Agent": "vast.py"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30):
+            return True
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def tarball_url(commit: str) -> str:
+    return f"https://api.github.com/repos/{GITHUB_REPO}/tarball/{commit}"
 
 
 def task_envs(task: dict, overrides: dict[str, str] | None = None) -> dict[str, str]:
