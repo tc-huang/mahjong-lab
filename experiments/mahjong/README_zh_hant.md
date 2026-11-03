@@ -37,6 +37,8 @@
 | v1 StandRack1RedFaces：平放的紅中立起再放進牌架          | ACT，500 個示範，400K                             | 200K 22/48（46 %），100K 25 %、400K 38 %；越練越常夾起牌，但更常在後面弄倒                     | [v1_act_standrack01_red](v1_act_standrack01_red_zh_hant.md)                                                        |
 | v1 StandRack7TwosFaces：7 張牌中指定的一張立起再放進牌架 | pi0.5，1,000 個示範，20K                          | 19 回合成功 0：多半在第一步就推到旁邊的牌，或靠不近目標；只看過資料 0.36 遍                    | [v1_pi05_standrack07_twos](v1_pi05_standrack07_twos_zh_hant.md)                                                    |
 | v1 StandRack7TwosFaces，只用直接立起的 500 回合          | pi0.5，從托盤模型只練 action expert，Mac 上 30K   | 14 回合成功 0（訓練範圍內 6 回合也是 0）：看不出牌的字頭朝哪邊，腕轉一半轉錯；4 種牌面上下難分 | [v1_pi05_standrack07_direct500_expert](v1_pi05_standrack07_direct500_expert_zh_hant.md)                            |
+| v1 StandRack7TwosFaces，ovphysx 重錄的 1,000 回合        | pi0.5，delta、絕對動作、續練到約 50K、每 5 步推論 | 四組都是 0/28；多半在靠近時就離目標約 100 mm                                                   |
+| v1 Tray7TwosFaces，ovphysx 重錄的 1,000 回合             | pi0.5，`front_cam` 方形分切，30K                  | 53/84（63 %），20K 9/28；新環境與流程可用                                                      |
 | VLABench `select_mahjong`（別人的 benchmark）            | 官方 pi0.5 checkpoint，不重新訓練                 | 五格合計 38/221（17.2 %），model card 21.6 %，差異不顯著（p = 0.25）                           | [experiments/vlabench](../vlabench/pi05_reproduce_zh_hant.md)                                                      |
 | VLABench `select_mahjong`                                | 在這裡只用官方麻將回合、照作者設定訓練的 pi0.5    | track 1 為 1/43（2 %），官方模型是 13/45；手腕翻轉，原因是 action 的 ±π 交界                   | [vlabench 微調](../vlabench/pi05_mahjong_finetune_zh_hant.md)                                                      |
 
@@ -163,17 +165,19 @@
 | [立牌加牌架，ACT 400K（10-22 到 10-23）](v1_act_standrack01_red_zh_hant.md)                                 | 200K 46 % 最好，200K 後持平；失敗往後段移                                 |
 | [立牌加牌架，pi0.5 練到 20K（10-23 到 10-24）](v1_pi05_standrack07_twos_zh_hant.md)                         | 19 回合成功 0，失敗在第一次靠近；只看過資料 0.36 遍                       |
 | [只用直接立起的回合，只練 action expert（10-25 到 10-26）](v1_pi05_standrack07_direct500_expert_zh_hant.md) | 14 回合成功 0；凍結的特徵看得出牌的位置，看不出字頭方向；之後改成不分上下 |
+| [ovphysx 上的 StandRack 與失敗分析（11-02 到 11-03）](v1_pi05_standrack07_ovphysx_zh_hant.md)               | 四組都是 0/28，失敗在靠近；靠近幀只佔 13 %                                |
+| [ovphysx 上的 Tray 30K（11-03）](v1_pi05_tray07_ovphysx_zh_hant.md)                                         | 53/84，和舊環境 57/84 相當                                                |
 
 **其他**
 
-| 紀錄                                                                  | 內容                                                                                    |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [ovphysx 錄製設定的量測（10-30）](v1_ovphysx_record_bench_zh_hant.md) | 各 task 的 worker 與環境數、OVRTX 當掉、streaming 轉換快一倍；10 個資料集的估算         |
-| [Tray 七張在 vast 上錄 1,000 回合（11-01）](v1_tray07_twos_record_vast_zh_hant.md) | 4090 community 主機的資源、各段速度與費用；isaacsim_physx 加 1 個 worker 約 430 回合/小時，錄製 2.3 小時，約 $1.56 |
+| 紀錄                                                                                                  | 內容                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [ovphysx 錄製設定的量測（10-30）](v1_ovphysx_record_bench_zh_hant.md)                                 | 各 task 的 worker 與環境數、OVRTX 當掉、streaming 轉換快一倍；10 個資料集的估算                                        |
+| [Tray 七張在 vast 上錄 1,000 回合（11-01）](v1_tray07_twos_record_vast_zh_hant.md)                    | 4090 community 主機的資源、各段速度與費用；isaacsim_physx 加 1 個 worker 約 430 回合/小時，錄製 2.3 小時，約 $1.56     |
 | [Tray 七張用 ovphysx 在 vast 上錄 1,000 回合（11-02）](v1_tray07_twos_record_vast_ovphysx_zh_hant.md) | community 4090 加 3 個 worker；約 450 到 550 回合/小時，錄製 2.1 小時，含失敗的主機約 $1.6；量測的 1,400 偏樂觀 2.7 倍 |
-| [實機（SO-100）](real_robot_zh_hant.md)                               | 關節校正、相機對照、實機評估的做法、夾爪摩擦；AR 預覽已移到 archive/v0                  |
-| [VLABench](../vlabench/README_zh_hant.md)                             | 別人的 benchmark：復現官方 pi0.5 的麻將成功率、它的資料集、只用其中麻將資料微調的 pi0.5 |
-| [模擬裡的摩擦](../../docs/friction_zh_hant.md)                        | 每個接觸用的摩擦值、模擬器怎麼合併它們，以及背後已發表的數據，放在 `docs/`              |
+| [實機（SO-100）](real_robot_zh_hant.md)                                                               | 關節校正、相機對照、實機評估的做法、夾爪摩擦；AR 預覽已移到 archive/v0                                                 |
+| [VLABench](../vlabench/README_zh_hant.md)                                                             | 別人的 benchmark：復現官方 pi0.5 的麻將成功率、它的資料集、只用其中麻將資料微調的 pi0.5                                |
+| [模擬裡的摩擦](../../docs/friction_zh_hant.md)                                                        | 每個接觸用的摩擦值、模擬器怎麼合併它們，以及背後已發表的數據，放在 `docs/`                                             |
 
 ## 重現
 
