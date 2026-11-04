@@ -1,0 +1,11 @@
+{
+  "records": [
+    {
+      "batch": 17,
+      "updates": 20,
+      "status": "success",
+      "peak_allocated_GiB": 129.65822410583496,
+      "peak_reserved_GiB": 133.19140625
+    }
+  ]
+}

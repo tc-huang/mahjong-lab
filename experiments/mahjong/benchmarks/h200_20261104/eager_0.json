@@ -1,0 +1,19 @@
+{
+  "records": [
+    {
+      "batch": 12,
+      "updates": 5,
+      "status": "success",
+      "peak_allocated_GiB": 104.56053733825684,
+      "peak_reserved_GiB": 108.396484375
+    },
+    {
+      "batch": 16,
+      "updates": 5,
+      "status": "success",
+      "peak_allocated_GiB": 124.58666896820068,
+      "peak_reserved_GiB": 128.48828125
+    }
+  ],
+  "oom_batch": 24
+}

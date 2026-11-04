@@ -1,0 +1,302 @@
+# Copyright 2026 HUANG TZU-CHUN
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Bounded single-GPU capacity search followed by compiled throughput measurement."""
+
+import argparse
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = Path.cwd()
+OUT = ROOT / 'outputs/h200_benchmark/remote'
+
+
+def save(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(value, indent=2))
+    temporary.replace(path)
+
+
+class Complete(BaseException):
+    pass
+
+
+def worker(args):
+    import torch
+    from torch.utils.data import BatchSampler, DataLoader
+    from lerobot.scripts import lerobot_train as trainer
+
+    spec = importlib.util.spec_from_file_location('mahjong_entry', ROOT / 'scripts/train/lerobot_train_mahjong.py')
+    entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entry)
+    trainer.make_policy = entry.with_split_images(trainer.make_policy)
+    original_loader = trainer.make_dataloaders
+    original_update = trainer.update_policy
+    sizes = args.batches
+    if args.phase == 'compiled':
+        sizes = [16]
+    sequence = [b for b in sizes for _ in range(args.probe_steps if args.phase == 'eager' else 200)]
+    records = []
+    count = 0
+    started = None
+    last_window = None
+    warmup_end = None
+    warmup_times = []
+    graph_counts = []
+    windows = []
+    peak = 0
+    reserved = 0
+    probe_started = None
+    current_batch = sizes[0]
+
+    class ScheduleSampler(BatchSampler):
+        def __iter__(self):
+            source = iter(self.sampler)
+            for size in sequence:
+                yield [next(source) for _ in range(size)]
+
+        def __len__(self):
+            return len(sequence)
+
+    def loaders(cfg, dataset, eval_dataset, step, parallel_dims):
+        loader, evaluation = original_loader(cfg, dataset, eval_dataset, step, parallel_dims)
+        if args.phase == 'eager' or len(sizes) > 1:
+            loader = DataLoader(dataset, batch_sampler=ScheduleSampler(loader.sampler, cfg.batch_size, True),
+                                num_workers=cfg.num_workers, pin_memory=True,
+                                prefetch_factor=4, persistent_workers=True)
+        return loader, evaluation
+
+    trainer.make_dataloaders = loaders
+
+    def update(*pos, **kw):
+        nonlocal count, started, last_window, warmup_end, peak, reserved, probe_started, current_batch
+        accelerator = kw['accelerator']
+        incoming_batch = pos[2]['action'].shape[0]
+        if args.phase == 'compiled' and incoming_batch != current_batch:
+            count = 0
+            warmup_end = None
+            warmup_times.clear()
+            graph_counts.clear()
+            windows.clear()
+            peak = reserved = 0
+            print(f'[progress] switching compiled batch to {incoming_batch}', flush=True)
+        current_batch = incoming_batch
+        if count == 0:
+            raw = getattr(pos[3], 'optimizer', pos[3])
+            assert raw.defaults.get('fused') is True
+            assert accelerator.mixed_precision == 'bf16'
+            assert accelerator.num_processes == 1
+            model = accelerator.unwrap_model(pos[1])
+            assert sum(p.numel() for p in model.parameters() if p.requires_grad) == 4143404816
+            cfg = model.config
+            assert cfg.gradient_checkpointing is False and cfg.freeze_vision_encoder is False
+            assert cfg.compile_model == (args.phase == 'compiled')
+            save(OUT / f'{args.tag}_runtime.json', {
+                'gpu': torch.cuda.get_device_name(), 'memory_bytes': torch.cuda.get_device_properties(0).total_memory,
+                'fused': raw.defaults['fused'], 'precision': accelerator.mixed_precision,
+                'compile': cfg.compile_model, 'trainable_parameters': 4143404816,
+                'torch': torch.__version__, 'cuda': torch.version.cuda,
+                'optimizer': {k: v for k, v in raw.defaults.items() if isinstance(v, (str, bool, float, int, list, tuple, type(None)))}})
+            probe_started = time.monotonic()
+        if args.phase == 'eager' and (time.time() >= float(os.environ['CAPACITY_DEADLINE']) or time.monotonic() - probe_started > 480):
+            raise Complete()
+        result = original_update(*pos, **kw)
+        torch.cuda.synchronize()
+        if not math.isfinite(float(pos[0].loss.avg)):
+            raise RuntimeError('Non-finite loss')
+        count += 1
+        peak = max(peak, torch.cuda.max_memory_allocated())
+        reserved = max(reserved, torch.cuda.max_memory_reserved())
+        now = time.perf_counter()
+        if args.phase == 'eager':
+            if count % args.probe_steps == 0:
+                records.append({'batch': current_batch, 'updates': args.probe_steps, 'status': 'success',
+                                'peak_allocated_GiB': peak / 2**30, 'peak_reserved_GiB': reserved / 2**30})
+                save(OUT / f'{args.tag}.json', {'records': records})
+                print('[progress] eager ' + json.dumps(records[-1]), flush=True)
+                peak = reserved = 0
+                if count == len(sequence):
+                    raise Complete()
+        else:
+            if count % 25 == 0 and warmup_end is None:
+                warmup_times.append(now)
+                graph_counts.append(torch._dynamo.utils.counters['stats']['unique_graphs'])
+                print(f'[progress] compiled warmup {count}', flush=True)
+                if count >= 100:
+                    a = warmup_times[-1] - warmup_times[-2]
+                    b = warmup_times[-2] - warmup_times[-3]
+                    stable = abs(a-b) / ((a+b)/2) <= .05 and graph_counts[-1] == graph_counts[-2] == graph_counts[-3] and graph_counts[-1] > 0
+                    if stable:
+                        warmup_end = count
+                        started = last_window = now
+                        peak = reserved = 0
+                    elif count >= 100:
+                        save(OUT / 'result.json', {'status': 'warmup_unstable', 'warmup_steps': count})
+                        raise Complete()
+            elif warmup_end is not None:
+                measured = count - warmup_end
+                if measured % 50 == 0:
+                    window_seconds = now - last_window
+                    windows.append({'steps': 50, 'seconds': window_seconds,
+                                    'samples_per_second': current_batch * 50 / window_seconds})
+                    last_window = now
+                    sps = current_batch * measured / (now-started)
+                    rates = [w['samples_per_second'] for w in windows]
+                    spread = (max(rates)-min(rates))/(sum(rates)/len(rates))
+                    report = {'status': 'complete' if measured == 100 else 'partial', 'batch': current_batch,
+                              'warmup_steps': warmup_end, 'measured_steps': measured,
+                              'measured_seconds': now-started, 'samples_per_second': sps,
+                              'samples_per_usd': sps*3600/float(os.environ['HOURLY_USD']),
+                              'windows': windows, 'window_spread_fraction': spread,
+                              'peak_allocated_GiB': peak/2**30, 'peak_reserved_GiB': reserved/2**30}
+                    save(OUT / 'result.json', report)
+                    save(OUT / f'{args.tag}_batch{current_batch}_result.json', report)
+                    print('[progress] measured ' + json.dumps(report), flush=True)
+                    if measured == 100 and current_batch == sizes[-1]:
+                        raise Complete()
+        return result
+
+    trainer.update_policy = update
+    batch = sizes[0]
+    train = [
+        '--policy.type=pi05', '--policy.pretrained_path=/root/pi05_base',
+        '--policy.text_tokenizer_name=/root/workdir/benchmark_tokenizer',
+        '--policy.freeze_vision_encoder=false', '--policy.gradient_checkpointing=false',
+        f'--policy.compile_model={str(args.phase == "compiled").lower()}', '--policy.compile_mode=default',
+        '--policy.optimizer_fused=true', '--optimizer.fused=true', '--policy.dtype=float32',
+        '--accelerator.mixed_precision=bf16', '--accelerator.gradient_accumulation.steps=1',
+        '--policy.optimizer_lr=0.000025', '--policy.optimizer_betas=[0.9,0.95]',
+        '--policy.optimizer_eps=0.00000001', '--policy.optimizer_weight_decay=0.01',
+        '--policy.optimizer_grad_clip_norm=1.0', '--policy.scheduler_warmup_steps=1000',
+        '--policy.scheduler_decay_steps=30000', '--policy.scheduler_decay_lr=0.0000025',
+        '--dataset.repo_id=' + os.environ['DATASET_REPO'],
+        '--dataset.revision=' + os.environ['DATASET_REVISION'],
+        '--dataset.root=/root/datasets/' + os.environ['DATASET_REPO'].split('/')[-1],
+        f'--batch_size={batch}', '--num_workers=4', '--seed=1000', '--steps=30000',
+        '--save_checkpoint=false', '--policy.push_to_hub=false', '--save_checkpoint_to_hub=false',
+        '--trackio.enable=false', '--log_freq=50', '--eval_steps=0', '--env_eval_freq=1000000',
+        '--output_dir=' + str(OUT / f'train_{args.tag}'),
+    ]
+    save(OUT / f'{args.tag}_command.json', train)
+    sys.argv = [sys.argv[0], *train]
+    try:
+        trainer.main()
+    except Complete:
+        pass
+    except torch.OutOfMemoryError:
+        if args.phase == 'eager':
+            current_batch = sequence[min(count, len(sequence)-1)]
+        save(OUT / f'{args.tag}.json', {'records': records, 'oom_batch': current_batch})
+        print(f'[progress] OOM phase={args.phase} batch={current_batch}', flush=True)
+        raise SystemExit(42)
+
+
+def coordinator():
+    OUT.mkdir(parents=True, exist_ok=True)
+    attempts = []
+    capacity_deadline = float(os.environ['CAPACITY_DEADLINE'])
+    all_success = set()
+    upper = None
+
+    def run(phase, batches, steps=5):
+        tag = f'{phase}_{len(attempts)}'
+        command = [sys.executable, str(Path(__file__).resolve()), '--worker', '--phase', phase,
+                   '--tag', tag, '--batches', *map(str, batches), '--probe-steps', str(steps)]
+        remaining = float(os.environ['BENCHMARK_DEADLINE']) - time.time()
+        if phase == 'eager':
+            remaining = min(remaining, capacity_deadline-time.time())
+        if remaining < 30:
+            return {'status': 'deadline'}
+        begin = time.time()
+        print(f'[progress] starting {tag}, batches={batches}', flush=True)
+        with (OUT / f'{tag}.log').open('w') as log:
+            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                code = process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+                code = 124
+        path = OUT / f'{tag}.json'
+        result = json.loads(path.read_text()) if path.exists() else {}
+        attempts.append({'tag': tag, 'phase': phase, 'batches': batches, 'code': code,
+                         'seconds': time.time()-begin, 'result': result})
+        save(OUT / 'attempts.json', attempts)
+        if code not in (0,42,124):
+            raise RuntimeError(f'Unexpected exit {code}: {tag}')
+        return result
+
+    def absorb(result):
+        nonlocal upper
+        all_success.update(r['batch'] for r in result.get('records', []) if r['status'] == 'success')
+        if result.get('oom_batch'):
+            upper = min(upper or result['oom_batch'], result['oom_batch'])
+
+    absorb(run('eager', [12,16,24,32,48,64,96,128,192,256]))
+    while time.time() < capacity_deadline-120:
+        low = max(all_success, default=0)
+        if upper is None or upper-low <= 1:
+            break
+        middle = (low+upper)//2
+        absorb(run('eager', [middle]))
+    best = max(all_success, default=0)
+    if not best:
+        raise RuntimeError('No successful eager batch')
+    verified = False
+    if time.time() < capacity_deadline-120:
+        result = run('eager', [best], 20)
+        verified = any(r['updates'] == 20 and r['batch'] == best for r in result.get('records', []))
+        if result.get('oom_batch'):
+            all_success.discard(best)
+            upper = min(upper or best, best)
+            best = max(all_success, default=0)
+    save(OUT / 'capacity.json', {'largest_successful_batch': best, 'first_oom_bound': upper,
+         'exact_bracket': upper == best+1, 'verified_20_updates': verified,
+         'success_batches': sorted(all_success)})
+    if not best:
+        raise RuntimeError('No successful batch remains')
+    result = run('compiled', [best])
+    if result.get('oom_batch'):
+        run('compiled', [max(1, int(best*.9))])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--worker', action='store_true')
+    parser.add_argument('--phase', choices=['eager','compiled'])
+    parser.add_argument('--tag')
+    parser.add_argument('--batches', type=int, nargs='+', default=[12])
+    parser.add_argument('--probe-steps', type=int, default=5)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args)
+    else:
+        coordinator()
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,11 @@
+{
+  "largest_successful_batch": 17,
+  "first_oom_bound": 18,
+  "exact_bracket": true,
+  "verified_20_updates": true,
+  "success_batches": [
+    12,
+    16,
+    17
+  ]
+}

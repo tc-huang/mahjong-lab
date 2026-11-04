@@ -1,0 +1,23 @@
+{
+  "basis": "Steady-state extrapolation; equal samples is not equal convergence quality",
+  "pro6000_30k": {
+    "batch": 12,
+    "samples": 360000,
+    "hours": 7.398109934326516,
+    "usd": 10.327761468319816
+  },
+  "h200_same_samples": {
+    "batch": 16,
+    "steps": 22500,
+    "samples": 360000,
+    "hours": 4.6252266856245114,
+    "usd": 8.961356756960743
+  },
+  "h200_30k": {
+    "batch": 16,
+    "steps": 30000,
+    "samples": 480000,
+    "hours": 6.166968914166016,
+    "usd": 11.948475675947659
+  }
+}

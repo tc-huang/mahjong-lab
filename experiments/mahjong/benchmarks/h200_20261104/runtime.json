@@ -1,0 +1,26 @@
+{
+  "gpu": "NVIDIA H200 NVL",
+  "memory_bytes": 150111715328,
+  "fused": true,
+  "precision": "bf16",
+  "compile": true,
+  "trainable_parameters": 4143404816,
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "optimizer": {
+    "lr": 2.5e-05,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.01,
+    "amsgrad": false,
+    "maximize": false,
+    "foreach": null,
+    "capturable": false,
+    "differentiable": false,
+    "fused": true,
+    "decoupled_weight_decay": true
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "queried_utc": "2026-11-04T07:12:24Z",
+  "source": "https://console.vast.ai/api/v0/bundles/",
+  "disk_gb": 220,
+  "hourly_with_disk_usd": 1.93749568746829,
+  "selected_offer_fields": {
+    "id": 35627764,
+    "machine_id": 66663,
+    "gpu_name": "H200 NVL",
+    "gpu_ram": 143771,
+    "num_gpus": 1,
+    "cpu_name": "AMD EPYC 9334 32-Core Processor",
+    "cpu_cores_effective": 16.0,
+    "cpu_ram": 515788,
+    "driver_version": "590.48.01",
+    "dph_total": 1.869185185185185,
+    "storage_cost": 0.22666666666666668,
+    "inet_up_cost": 0.0006510416666666666,
+    "inet_down_cost": 0.0006510416666666666,
+    "geolocation": "Brazil, BR",
+    "reliability2": 0.9979488
+  }
+}

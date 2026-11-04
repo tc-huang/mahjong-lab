@@ -1,0 +1,16 @@
+{
+  "source_model": "tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full",
+  "source_revision": "af81b2c7971e46a74bfb0198574133edef3a3f19",
+  "step_range": [
+    2000,
+    30000
+  ],
+  "windows": 141,
+  "batch": 12,
+  "mean_step_seconds": 0.8877731921191819,
+  "samples_per_second": 13.516965939639482,
+  "hourly_usd": 1.396,
+  "samples_per_usd": 34857.50528846858,
+  "median_window_samples_per_second": 13.650320789380192,
+  "optimizer_fused_recorded": null
+}

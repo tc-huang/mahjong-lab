@@ -1,0 +1,24 @@
+{
+  "status": "complete",
+  "batch": 16,
+  "warmup_steps": 100,
+  "measured_steps": 100,
+  "measured_seconds": 74.00362696999218,
+  "samples_per_second": 21.620561930684637,
+  "samples_per_usd": 40172.48835901658,
+  "windows": [
+    {
+      "steps": 50,
+      "seconds": 37.00168763101101,
+      "samples_per_second": 21.620635468786627
+    },
+    {
+      "steps": 50,
+      "seconds": 37.001939338981174,
+      "samples_per_second": 21.620488393082898
+    }
+  ],
+  "window_spread_fraction": 6.8025846968940385e-06,
+  "peak_allocated_GiB": 99.75004577636719,
+  "peak_reserved_GiB": 103.767578125
+}
