@@ -606,6 +606,7 @@ def test_renting_stops_at_other_errors_and_after_its_tries(monkeypatch):
 
 def test_gpus_take_only_the_listed_names():
     assert offers.gpu_name("RTX 4090") == "RTX 4090"
+    assert offers.gpu_name("H200 NVL") == "H200 NVL"
     with pytest.raises(argparse.ArgumentTypeError, match="did you mean 'RTX 4090'"):
         offers.gpu_name("RTX4090")
     # No RT cores, which RTX rendering needs.

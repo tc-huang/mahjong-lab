@@ -30,6 +30,7 @@ each Stand chunk 1.6 times (experiments/mahjong/v1_tray07_twos_record_vast_ovphy
 GPU_NAMES = (
     "A10",
     "A40",
+    "H200 NVL",
     "L40",
     "L40S",
     "Q RTX 8000",
@@ -51,13 +52,9 @@ GPU_NAMES = (
     "RTX PRO 6000 S",
     "RTX PRO 6000 WS",
 )
-"""The GPUs --gpus takes, as vast.ai's offers named them on 2026-11-01:
-those with the RT cores RTX rendering needs and 24 GB or more, as 3
-recording workers of 16 envs took 22.6 GB
-(experiments/mahjong/v1_ovphysx_record_bench_zh_hant.md). pi0.5's training
-takes an RTX PRO 6000's 96 GB: in float32 with checkpointing and fused
-AdamW it peaks at 72 GB at batch 16 (scripts/train/train_lerobot.sh); with
-split front_cam's three images, batch 12 takes 91.7 GB."""
+"""The GPUs --gpus takes, as vast.ai names them. The RTX cards support
+Isaac Lab rendering; H200 NVL is for training. The H200 pi0.5 benchmark is
+in experiments/mahjong/v1_pi05_h200_benchmark_zh_hant.md."""
 MAX_DPH = 2.1
 DISK_GB = 220
 """pi0.5's base checkpoint, the dataset, the environment and two
