@@ -17,6 +17,8 @@ launchers to name the dataset a job records (dataset_names) before they
 rent a host, and record.py to run it."""
 
 import argparse
+import json
+import math
 from pathlib import Path
 
 from mahjong_lab.engines import KITLESS, MIRABILIS_QUALITIES, PHYSICS, SKIP_FRAMES
@@ -70,6 +72,25 @@ def crashed(returncode: int) -> bool:
         or returncode > 128
         or returncode in (CRASHED, CONVERSION_CRASHED, BUILD_FAILED)
     )
+
+
+def read_material_albedo_scales(path: str) -> dict[str, float]:
+    """Read material gains from a JSON file before recording starts."""
+    try:
+        scales = json.loads(Path(path).read_text())
+    except (OSError, UnicodeError, ValueError) as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    if not isinstance(scales, dict) or any(
+        isinstance(gain, bool)
+        or not isinstance(gain, (int, float))
+        or not math.isfinite(gain)
+        or gain < 0
+        for gain in scales.values()
+    ):
+        raise argparse.ArgumentTypeError(
+            "expected a JSON object with finite nonnegative gains"
+        )
+    return {name: float(gain) for name, gain in scales.items()}
 
 
 def build_parser(description: str | None = None) -> argparse.ArgumentParser:
@@ -146,6 +167,12 @@ def build_parser(description: str | None = None) -> argparse.ArgumentParser:
     run.add_argument("--renderer", choices=("engine", "mirabilis"), default="engine")
     run.add_argument(
         "--mirabilis-quality", choices=MIRABILIS_QUALITIES, default="newton"
+    )
+    run.add_argument(
+        "--mirabilis-material-albedo-scales",
+        type=read_material_albedo_scales,
+        help="JSON file mapping USD material paths or names to linear albedo gains"
+        " (mirabilis high/mac only)",
     )
 
     policy = parser.add_argument_group("the scripted policy")
@@ -233,6 +260,10 @@ def parse_args(
         parser.error("--perturb and --vary are either-or")
     if args.renderer == "mirabilis" and args.physics not in KITLESS:
         parser.error(f"--renderer mirabilis renders --physics {' or '.join(KITLESS)}")
+    if args.mirabilis_material_albedo_scales is not None and (
+        args.renderer != "mirabilis" or args.mirabilis_quality not in ("high", "mac")
+    ):
+        parser.error("material albedo calibration requires mirabilis high or mac")
     if args.skip_frames is None:
         args.skip_frames = SKIP_FRAMES[args.physics]
     elif args.skip_frames < 0:

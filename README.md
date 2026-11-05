@@ -411,6 +411,12 @@ The parts only a local run has:
 | `--vcodec h264_videotoolbox`          | the videos' encoder                                                                 | LeRobot's default, `libsvtav1`, if not given      |
 | `--workers 2`                         | processes recording chunks at once, each with `--envs` environments; needs `--root` | 1 by default                                      |
 
+For appearance calibration with Mirabilis `high` or `mac`, add
+`--mirabilis-material-albedo-scales <json-file>`. The file maps exact USD
+material paths or names to finite, nonnegative linear albedo gains, for
+example `{"Tile": 0.75}`. It applies to untextured materials in both
+cameras; the parsed gains become part of the recording's resume identity.
+
 `src/data/push_to_hub.py` puts the dataset on the Hugging Face Hub.
 
 ### On vast.ai

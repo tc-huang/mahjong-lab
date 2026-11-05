@@ -238,6 +238,7 @@ class RecordOptions:
     start_still_steps: int = 0
     variation: TrayVariation = STILL
     mirabilis: str | None = None
+    material_albedo_scales: dict[str, float] | None = None
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> RecordOptions:
@@ -251,6 +252,7 @@ class RecordOptions:
             vary=args.vary,
             start_still_steps=args.skip_frames,
             variation=variation(args),
+            material_albedo_scales=args.mirabilis_material_albedo_scales,
             mirabilis=(
                 args.mirabilis_quality if args.renderer == "mirabilis" else None
             ),
@@ -305,17 +307,27 @@ def create_env_cfg(
             mirabilis=options.mirabilis,
         )
         cfg.target_radius_m = options.target_radius
-        return cfg
-    return reach_cfg(
-        num_tiles,
-        num_envs=envs,
-        physics=physics,
-        device=device,
-        seed=seed,
-        faces=options.faces,
-        start_offset_deg=options.start_offset_deg,
-        mirabilis=options.mirabilis,
-    )
+    else:
+        cfg = reach_cfg(
+            num_tiles,
+            num_envs=envs,
+            physics=physics,
+            device=device,
+            seed=seed,
+            faces=options.faces,
+            start_offset_deg=options.start_offset_deg,
+            mirabilis=options.mirabilis,
+        )
+    if options.material_albedo_scales is not None:
+        if options.mirabilis not in ("high", "mac"):
+            raise ValueError(
+                "material albedo calibration requires mirabilis high or mac"
+            )
+        for camera in ("front_cam", "gripper_cam"):
+            getattr(cfg.scene, camera).renderer_cfg.material_albedo_scales = dict(
+                options.material_albedo_scales
+            )
+    return cfg
 
 
 def renderer_name(physics: str, options: RecordOptions) -> str:

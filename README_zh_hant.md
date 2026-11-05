@@ -315,6 +315,11 @@ PYTHONPATH=src:<mirabilis packages> <isaaclab python> -m mahjong_lab.scripts.rec
 | `--vcodec h264_videotoolbox`          | 影片的編碼器                                            | 不給就用 LeRobot 預設的 `libsvtav1`          |
 | `--workers 2`                         | 同時錄批次的行程數，各有 `--envs` 個環境；需要 `--root` | 預設 1                                       |
 
+若要校正 Mirabilis `high` 或 `mac` 畫質的顏色，可加上
+`--mirabilis-material-albedo-scales <json-file>`。JSON 以完整 USD 材質路徑或名稱
+對應有限且非負的線性 albedo 倍率，例如 `{"Tile": 0.75}`。設定只作用於未貼圖的材質，
+套用到兩台相機；解析後的倍率也會納入資料集續錄時的身分檢查。
+
 `src/data/push_to_hub.py` 會把資料集上傳到 Hugging Face Hub。
 
 ### 在 vast.ai 上
