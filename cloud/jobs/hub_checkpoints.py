@@ -43,6 +43,7 @@ be trained further.
 
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import tempfile
@@ -225,24 +226,52 @@ def run(
     every: float = EVERY_SECONDS,
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
+    stop_after_checkpoint: int | None = None,
 ) -> int:
     """Run command from cwd with env, pushing to hub, if any, what it saves in
     checkpoints; its exit code, or 1 if it succeeded and a last push failed."""
+    if stop_after_checkpoint is not None and (
+        stop_after_checkpoint <= 0 or hub is None or not hub.resume_repo
+    ):
+        raise ValueError("stop_after_checkpoint requires a positive step and a resume repo")
     if hub is not None and card is not None:
         hub.push(card, "main", f"Card for {job}")
-    trainer = subprocess.Popen(command, cwd=cwd, env=env)
+    trainer = subprocess.Popen(
+        command,
+        cwd=cwd,
+        env=env,
+        start_new_session=stop_after_checkpoint is not None,
+    )
+    stopped_at_checkpoint = False
     try:
         while trainer.poll() is None:
             if hub is not None:
                 push_ready(hub, checkpoints, job)
                 if hub.resume_repo:
                     push_state(hub, checkpoints, job)
+                if stop_after_checkpoint is not None:
+                    last = checkpoints / "last"
+                    if last.is_symlink():
+                        step = last.resolve()
+                        if (
+                            int(step.name) >= stop_after_checkpoint
+                            and (step / PUSHED).exists()
+                            and (step / RESUMED).exists()
+                        ):
+                            os.killpg(trainer.pid, signal.SIGTERM)
+                            trainer.wait()
+                            stopped_at_checkpoint = True
+                            print(
+                                f"[hub] stopped after fully uploading checkpoint {step.name}",
+                                flush=True,
+                            )
+                            break
             time.sleep(every)
     finally:
         if trainer.poll() is None:
             trainer.terminate()
             trainer.wait()
-    code = trainer.returncode
+    code = 0 if stopped_at_checkpoint else trainer.returncode
     if hub is None:
         return code
     ok = push_ready(hub, checkpoints, job)

@@ -295,6 +295,40 @@ def test_a_finished_training_keeps_its_last_checkpoint_resumable(tmp_path):
     assert (ckpts / "000200" / hub_checkpoints.RESUMED).exists()
 
 
+def test_stops_only_after_model_and_training_state_are_uploaded(tmp_path):
+    ckpts = tmp_path / "checkpoints"
+    ckpts.mkdir()
+    script = """
+import os, sys, time
+from pathlib import Path
+ckpts = Path(sys.argv[1])
+for step in ("000100", "000200"):
+    (ckpts / step / "pretrained_model").mkdir(parents=True)
+    (ckpts / "last").unlink(missing_ok=True)
+    os.symlink(step, ckpts / "last")
+    time.sleep(2)
+"""
+    api = FakeApi()
+    hub = hub_checkpoints.Hub(
+        "user/model", private=True, notice=None, api=api, resume_repo="user/resume"
+    )
+    code = hub_checkpoints.run(
+        [sys.executable, "-c", script, str(ckpts)],
+        ckpts,
+        "job",
+        hub,
+        every=0.05,
+        stop_after_checkpoint=100,
+    )
+
+    assert code == 0
+    assert not (ckpts / "000200").exists()
+    assert (ckpts / "000100" / hub_checkpoints.PUSHED).exists()
+    assert (ckpts / "000100" / hub_checkpoints.RESUMED).exists()
+    assert api.held == ["checkpoints/000100"]
+    assert ("folder", "main") in api.calls
+
+
 def test_without_a_resume_repo_no_checkpoint_goes_whole(tmp_path):
     api = FakeApi()
     train(tmp_path, api)

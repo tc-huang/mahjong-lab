@@ -44,6 +44,9 @@ envs:
   RESUME_REPO: ""
   # 1: carry on from the newest checkpoint there, with the same arguments.
   RESUME: "0"
+  # Stop after this run-relative checkpoint is fully uploaded to both Hub repos.
+  # Requires the resume repo so the run can continue with optimizer and LR state.
+  STOP_AFTER_CHECKPOINT: ""
   # The code's commit, which vast.py sets.
   GIT_COMMIT: ""
 

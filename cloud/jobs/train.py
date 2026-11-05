@@ -131,6 +131,13 @@ def checks(env) -> None:
         sys.exit(f"HUB_REPO is to be <owner>/{model}[_<variant>]")
     if env.get("RESUME") == "1" and not resume_repo(env):
         sys.exit("RESUME=1 resumes from RESUME_REPO, or <HUB_REPO>_resume: set one")
+    if env.get("STOP_AFTER_CHECKPOINT"):
+        try:
+            stop_after = int(env["STOP_AFTER_CHECKPOINT"])
+        except ValueError:
+            sys.exit("STOP_AFTER_CHECKPOINT must be a positive checkpoint step")
+        if stop_after <= 0 or not resume_repo(env):
+            sys.exit("STOP_AFTER_CHECKPOINT requires a positive step and resume repo")
     if env.get("RELATIVE_ACTIONS") == "1":
         if env["POLICY"] != "pi05":
             sys.exit("RELATIVE_ACTIONS is pi0.5's")
@@ -298,6 +305,11 @@ def run(env) -> int:
             open_hub(env, job, notice),
             card=card_path,
             cwd=ROOT,
+            stop_after_checkpoint=(
+                int(env["STOP_AFTER_CHECKPOINT"])
+                if env.get("STOP_AFTER_CHECKPOINT")
+                else None
+            ),
             env=train_env,
         )
     finally:
