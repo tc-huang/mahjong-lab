@@ -173,6 +173,7 @@
 | 紀錄                                                                                                  | 內容                                                                                                                   |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | [ovphysx 錄製設定的量測（10-30）](v1_ovphysx_record_bench_zh_hant.md)                                 | 各 task 的 worker 與環境數、OVRTX 當掉、streaming 轉換快一倍；10 個資料集的估算                                        |
+| [Reach 七張在 vast 上錄 1,000 回合（11-01）](v1_reach07_twos_record_vast_zh_hant.md)                   | community 4090 主機的資源、各段速度與費用；首段建置後約 920 到 970 回合/小時，低於先前估算                             |
 | [Tray 七張在 vast 上錄 1,000 回合（11-01）](v1_tray07_twos_record_vast_zh_hant.md)                    | 4090 community 主機的資源、各段速度與費用；isaacsim_physx 加 1 個 worker 約 430 回合/小時，錄製 2.3 小時，約 $1.56     |
 | [Tray 七張用 ovphysx 在 vast 上錄 1,000 回合（11-02）](v1_tray07_twos_record_vast_ovphysx_zh_hant.md) | community 4090 加 3 個 worker；約 450 到 550 回合/小時，錄製 2.1 小時，含失敗的主機約 $1.6；量測的 1,400 偏樂觀 2.7 倍 |
 | [H200 與 PRO 6000 的 tray 訓練比較（11-04）](v1_pi05_h200_benchmark_zh_hant.md)                       | H200 batch16 為21.62 samples/s；吞吐量高60%、每樣本費用低13.2%；相同36萬samples約省2小時46分、US$1.37                  |
