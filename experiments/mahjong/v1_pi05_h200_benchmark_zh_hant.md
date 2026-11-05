@@ -47,6 +47,10 @@ GPU 標價 US$1.869185/h，加 220 GB 磁碟約 US$0.068311/h，整台合計 **U
 
 容量探測只代表本次資料與設定，不保證所有輸入都不會 OOM。未完成 2 的次方與非 2 的次方 batch 的正式速度對照，因此不能斷言 16 是因為 2 的次方才較快，也未搜尋 compile 的最大 batch。
 
+**容量判讀：batch 18 的 OOM 發生在未開 compile 的 eager 測試，不能據此推論開 compile 後也放不下。** 開 compile 的 batch 16 實測峰值 reserved 為 103.7676 GiB，低於 eager batch 16 的約 128.49 GiB，顯示本次 compiled 設定仍有記憶體餘裕。這裡的 reserved 是 PyTorch allocator 的統計，不等於整張卡的全部使用量，也不保證剩餘容量足以容納任意更大的 batch。
+
+因此，後續若要提高吞吐量，可優先評估 **compile 開啟、gradient checkpointing 維持關閉** 的較大 batch，再決定是否需要 checkpointing。batch 20、24 只能列為待測候選；本次未測 compiled batch 大於 16，不能把 16 或 eager 的成功值當成 compiled 最大 batch，也不能將 eager 每增加一筆約 5 GiB 的增量直接套用到 compiled 模式。
+
 ## 正式結果與 PRO 6000 對比
 
 **H200 batch 16**：100 steps 共 **74.00362697 秒**，得到 **21.62056193 samples/s**、**40,172.48836 samples/US$**。兩個 50-step 區段分別為 37.00168763、37.00193934 秒，皆約 21.62 samples/s。峰值 allocated **99.7500 GiB**、reserved **103.7676 GiB**。
