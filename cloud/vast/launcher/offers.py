@@ -107,11 +107,15 @@ def search(
     min_listed_hours: float = 0,
     cpu_exclude: str = OLD_CPUS,
     max_traffic: float | None = None,
+    min_inet_mbps: float | None = None,
 ) -> list[dict]:
     """The offers that pass the filters, cheapest first; with
     min_listed_hours, only those whose host's listing lasts that long, and
     with cpu_exclude, none whose CPU name matches it (an empty one skips none),
-    and with max_traffic, none charging more a GB [$] either way."""
+    and with max_traffic, none charging more a GB [$] either way;
+    min_inet_mbps replaces the listed download floor [Mb/s]."""
+    if min_inet_mbps is None:
+        min_inet_mbps = 400 if community else 1000
     query = {
         "gpu_name": {"in": gpus},
         "num_gpus": {"eq": 1},
@@ -123,7 +127,7 @@ def search(
         "cpu_cores_effective": {"gte": cpus},
         # Community hosts rarely have a gigabit; 400 Mb/s pulls pi0.5's
         # 17 GB in about 6 minutes.
-        "inet_down": {"gte": 400 if community else 1000},
+        "inet_down": {"gte": min_inet_mbps},
         "dph_total": {"lte": max_dph},
         "order": [["dph_total", "asc"]],
         "type": "on-demand",

@@ -67,6 +67,7 @@ uv run python cloud/vast/vast.py --state rec launch <the same arguments> --yes
 | `--ram`, `--cpus`               | see below, 8         | the host memory in GB; the CPU cores                                                                                                                                                                                                      |
 | `--cpu-exclude <regex>`         | Xeon E3, E5, E7 and X5000 | skips hosts whose CPU name matches; the default is the 2016-or-older Xeons, `''` skips none. `offers` shows each offer's CPU. A tray recording on an E5-2695 v4 ran 1.4 times slower than the bench's, a Stand one 1.6 times |
 | `--max-traffic <usd>`           | none | skips hosts charging more a GB, up or down; a whole pi0.5 checkpoint is about 40 GB |
+| `--min-inet-mbps <mbps>`       | 1000, 400 with `--community` | the listed download floor; secure hosts at 400 Mb/s need it, since `--community` also admits individuals' hosts |
 | `--community`                   | off                  | rents from hosts run by individuals: read [Community hosts](#community-hosts) first                                                                                                                                                       |
 | `--machine`                     | the cheapest         | rents this machine's offer                                                                                                                                                                                                                |
 | `--no-secret`                   |                      | leaves a task's secret off the host                                                                                                                                                                                                       |
@@ -94,7 +95,7 @@ A commit from before 2026-10-23 pins a submodule that `git archive` leaves empty
 | Driver      | no older than the task's `MIN_DRIVER`, or 580.65 without one; `cloud/jobs/setup_lab.sh` checks again on the host                                                              |
 | Price       | at most `--max-dph`, the cheapest first                                                                                                                                       |
 | Listing     | lasting `--max-hours` and an hour more: vast.ai takes the instance back when the listing ends                                                                                 |
-| Download    | listed at 1,000 Mb/s or more, 400 with `--community`                                                                                                                          |
+| Download    | listed at 1,000 Mb/s or more, 400 with `--community`, or `--min-inet-mbps`                                                                                                      |
 | Host memory | 64 GB, or more if the task's preflight asks: for the record job what `RECORD_ARGS`' `--workers` take with a fifth more: stand_rack's 3 workers peaked at 100 GB on 2026-10-30 |
 | Image       | `vastai/base-image:cuda-12.8.1-auto`, with `NVIDIA_DRIVER_CAPABILITIES=all`                                                                                                   |
 

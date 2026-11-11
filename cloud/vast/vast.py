@@ -40,6 +40,11 @@ def _add_offer_filters(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="hosts run by individuals, who can read what the instance holds",
     )
+    parser.add_argument(
+        "--min-inet-mbps",
+        type=float,
+        help="listed download floor [Mb/s]; default: 1000, 400 with --community",
+    )
     parser.add_argument("--max-dph", type=float, default=offers.MAX_DPH)
     parser.add_argument("--disk", type=int, default=offers.DISK_GB)
     parser.add_argument(
@@ -178,6 +183,7 @@ def main() -> None:
             args.disk,
             cpu_exclude=args.cpu_exclude,
             max_traffic=args.max_traffic,
+            min_inet_mbps=args.min_inet_mbps,
         )
         for offer in found:
             print(offers.describe(offer, args.disk))

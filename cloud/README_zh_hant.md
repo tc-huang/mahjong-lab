@@ -67,6 +67,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | `--ram`、`--cpus`               | 見下、8             | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
 | `--cpu-exclude <regex>`         | Xeon E3、E5、E7 與 X5000 | 略過 CPU 名稱符合的主機；預設是 2016 年或更早的 Xeon，`''` 不略過任何一台。`offers` 會列出每筆的 CPU。托盤在 E5-2695 v4 上錄製比量測慢 1.4 倍，Stand 慢 1.6 倍 |
 | `--max-traffic <usd>`           | 不限 | 略過上傳或下載每 GB 超過此價的主機；pi0.5 的完整 checkpoint 約 40 GB |
+| `--min-inet-mbps <mbps>`       | 1000，`--community` 是 400 | 標示下載速度的下限；要租 400 Mb/s 的 secure 主機就用它，因為 `--community` 也會放進個人主機 |
 | `--community`                   | 關                  | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
 | `--machine`                     | 最便宜的            | 租這台機器的 offer                                                                                                                                                                                 |
 | `--no-secret`                   |                     | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |
@@ -94,7 +95,7 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 | Driver     | 不舊於 task 的 `MIN_DRIVER`，沒有設定時是 580.65；`cloud/jobs/setup_lab.sh` 在主機上會再檢查一次                                                      |
 | 價格       | 不超過 `--max-dph`，選最便宜的                                                                                                                        |
 | 上架期限   | 至少還有 `--max-hours` 再加 1 小時：上架期限一到，vast.ai 就會收回機器                                                                                |
-| 下載速度   | 標示 1,000 Mb/s 以上，`--community` 是 400                                                                                                            |
+| 下載速度   | 標示 1,000 Mb/s 以上，`--community` 是 400，或 `--min-inet-mbps`                                                                                                            |
 | 主機記憶體 | 64 GB，task 的 preflight 要求更多時依它：record job 依 `RECORD_ARGS` 的 `--workers` 算，再多留兩成，2026-10-30 stand_rack 3 個 worker 的峰值是 100 GB |
 | Image      | `vastai/base-image:cuda-12.8.1-auto`，設定 `NVIDIA_DRIVER_CAPABILITIES=all`                                                                           |
 

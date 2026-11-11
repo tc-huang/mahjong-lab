@@ -1112,3 +1112,20 @@ def test_a_commit_not_reachable_is_not_on_github(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     assert not package.on_github("abc", "t")
+
+
+def test_min_inet_mbps_replaces_the_download_floor(monkeypatch):
+    queries = []
+
+    def call(*a, **k):
+        queries.append(k["query"]["q"])
+        return {"offers": []}
+
+    monkeypatch.setattr(offers.api, "call", call)
+    offers.search(["RTX 5090"])
+    offers.search(["RTX 5090"], True)
+    offers.search(["RTX 5090"], min_inet_mbps=400)
+    floors = [q["inet_down"]["gte"] for q in queries]
+    assert floors == [1000, 400, 400]
+    assert queries[2]["datacenter"] == {"eq": True}
+    assert queries[2]["verified"] == {"eq": True}

@@ -106,6 +106,7 @@ def _rent_instance(
         args.max_hours + LISTED_MARGIN_HOURS,
         args.cpu_exclude,
         args.max_traffic,
+        args.min_inet_mbps,
     )
     chosen = _choose(found, args.machine, args.disk)
     print("offer:", offers.describe(chosen, args.disk))
