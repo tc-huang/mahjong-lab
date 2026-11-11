@@ -134,3 +134,47 @@ def test_resume_replaces_the_presets_with_the_checkpoints_config(training_comman
     shown = {line.strip(" \\") for line in lines[1:]}
     assert {"--resume=true", "--config_path=/x/train_config.json"} <= shown
     assert "--policy.type=pi05" not in shown
+
+
+def test_freezing_the_language_model_uses_the_mahjong_entry(training_command):
+    args = training_command(
+        "--policy.device=cuda", amp="bf16", extra={"FREEZE_LANGUAGE_MODEL": "1"}
+    )
+    assert args[:5] == [
+        "MPS=0",
+        "run",
+        "--no-dev",
+        "python",
+        "scripts/train/lerobot_train_mahjong.py",
+    ]
+    assert "--accelerator.mixed_precision=bf16" in args
+
+
+def test_freezing_the_language_model_is_pi05s(tmp_path):
+    dataset = tmp_path / "dataset"
+    (dataset / "meta").mkdir(parents=True)
+    (dataset / "meta/info.json").write_text("{}")
+    env = dict(os.environ) | {
+        "DATASET_ROOT": str(dataset),
+        "FREEZE_LANGUAGE_MODEL": "1",
+        "PRINT_COMMAND": "1",
+    }
+    done = subprocess.run(
+        ["bash", str(SCRIPT), "act"],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 2
+    assert "FREEZE_LANGUAGE_MODEL is pi0.5's" in done.stderr
+    env |= {"FREEZE_LANGUAGE_MODEL": "yes"}
+    done = subprocess.run(
+        ["bash", str(SCRIPT), "pi05"],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 2
+    assert "expected 0 or 1" in done.stderr

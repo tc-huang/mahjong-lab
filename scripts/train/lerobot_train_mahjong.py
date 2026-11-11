@@ -16,7 +16,8 @@
 
 The pinned LeRobot supports bf16 autocast natively through
 --accelerator.mixed_precision=bf16. This entry point only registers the
-split-camera preprocessor and applies the measured MPS training fixes.
+split-camera preprocessor, applies the measured MPS training fixes and, with
+FREEZE_LANGUAGE_MODEL=1, freezes pi0.5's Gemma language model.
 Arguments are passed through to lerobot-train.
 """
 
@@ -109,8 +110,50 @@ def with_split_images(make):
     return wrapped
 
 
+# pi0.5's Gemma 2B: its layers and final norm, its token embeddings, and the
+# lm_head pi0.5 never calls. SigLIP (vision_tower), the multi-modal projector,
+# the action expert and the action and time projections are not matched.
+LANGUAGE_MODEL = (".paligemma.model.language_model.", ".paligemma.lm_head.")
+
+
+def freeze_language_model(policy: torch.nn.Module) -> tuple[int, int]:
+    """Stop pi0.5's language model from training; return how many parameters
+    were frozen and how many still train."""
+    frozen = trainable = 0
+    for name, param in policy.named_parameters():
+        if any(part in name for part in LANGUAGE_MODEL):
+            param.requires_grad_(False)
+            frozen += param.numel()
+        elif param.requires_grad:
+            trainable += param.numel()
+    if not frozen:
+        raise ValueError(
+            "FREEZE_LANGUAGE_MODEL=1, but the policy has no pi0.5 language model"
+        )
+    return frozen, trainable
+
+
+def with_language_model_frozen(make):
+    """Freeze the language model of each policy make returns."""
+
+    def wrapped(*args, **kwargs):
+        policy = make(*args, **kwargs)
+        frozen, trainable = freeze_language_model(policy)
+        print(
+            f"Language model frozen: {frozen:,} parameters; {trainable:,} train",
+            flush=True,
+        )
+        return policy
+
+    return wrapped
+
+
 def main() -> None:
     lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
+    if os.environ.get("FREEZE_LANGUAGE_MODEL") == "1":
+        lerobot_train.make_policy = with_language_model_frozen(
+            lerobot_train.make_policy
+        )
     if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
         Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
         lerobot_train.save_checkpoint = emptying_mps_cache(

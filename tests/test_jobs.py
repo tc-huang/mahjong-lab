@@ -744,6 +744,10 @@ def test_the_card_shows_the_arguments_the_training_runs_with():
     assert "front_cam_right" in train_card.card(
         env | {"SPLIT_FRONT_CAM": "1"}, "x", "j", "c"
     )
+    assert "language model" not in text
+    assert "language model, its token embeddings and `lm_head` were frozen" in (
+        train_card.card(env | {"FREEZE_LANGUAGE_MODEL": "1"}, "x", "j", "c")
+    )
 
 
 def test_relative_actions_turn_the_policy_on_and_keep_global_quantiles_off():

@@ -49,6 +49,10 @@
 #                    last is shown, as lerobot-train takes it.
 #   AMP              bf16: use LeRobot's native bf16 autocast and fused AdamW;
 #                    empty: use the policy's default precision.
+#   FREEZE_LANGUAGE_MODEL
+#                    PI0.5 only: 1 freezes Gemma's language model, its token
+#                    embeddings and lm_head; SigLIP, the projector and the
+#                    action expert still train (lerobot_train_mahjong.py).
 
 set -euo pipefail
 
@@ -237,10 +241,21 @@ main() {
     err "unknown AMP: ${AMP} (expected bf16 or empty)"
     exit 2
   fi
+  local freeze_language_model=0
+  if [[ "${FREEZE_LANGUAGE_MODEL:-0}" == 1 ]]; then
+    if [[ "${policy}" != pi05 ]]; then
+      err "FREEZE_LANGUAGE_MODEL is pi0.5's"
+      exit 2
+    fi
+    freeze_language_model=1
+  elif [[ "${FREEZE_LANGUAGE_MODEL:-0}" != 0 ]]; then
+    err "unknown FREEZE_LANGUAGE_MODEL: ${FREEZE_LANGUAGE_MODEL} (expected 0 or 1)"
+    exit 2
+  fi
 
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
-  if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || \
+  if ((mps_training || freeze_language_model)) || [[ -n "${RESUME_FROM:-}" ]] || \
     { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)

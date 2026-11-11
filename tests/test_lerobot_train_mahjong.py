@@ -175,3 +175,63 @@ def test_without_a_split_step_or_with_features_given_nothing_changes(
         ds_meta=fake_meta(),
     )
     assert seen == [{}, {}, given]
+
+
+def test_freezing_the_language_model_leaves_siglip_and_the_expert_training(
+    train_mahjong,
+):
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+    from lerobot.policies.pi05.modeling_pi05 import PI05Pytorch
+
+    with torch.device("meta"):
+        model = PI05Pytorch(PI05Config())
+    assert sum(p.numel() for p in model.parameters()) == 4_143_404_816
+
+    frozen, trainable = train_mahjong.freeze_language_model(model)
+
+    # Gemma 2B's layers and norm, embed_tokens and the untied lm_head.
+    assert frozen == 1_981_884_416 + 2 * 526_647_296
+    assert trainable == 1_108_225_808
+    learning = {n for n, p in model.named_parameters() if p.requires_grad}
+    assert learning
+    for name in learning:
+        assert ".language_model." not in name
+        assert ".paligemma.lm_head." not in name
+    for part in ("vision_tower", "multi_modal_projector", "gemma_expert"):
+        assert any(part in name for name in learning)
+    for part in ("action_in_proj", "action_out_proj", "time_mlp_in", "time_mlp_out"):
+        assert any(name.startswith(part) for name in learning)
+
+
+def test_freezing_needs_a_pi05_language_model(train_mahjong):
+    with pytest.raises(ValueError, match="FREEZE_LANGUAGE_MODEL"):
+        train_mahjong.freeze_language_model(torch.nn.Linear(2, 2))
+
+
+@pytest.mark.parametrize("freeze", [False, True])
+def test_the_language_model_is_frozen_only_when_asked(
+    train_mahjong, monkeypatch, freeze
+):
+    made = torch.nn.Module()
+    made.model = torch.nn.Module()
+    made.model.paligemma = torch.nn.Module()
+    made.model.paligemma.lm_head = torch.nn.Linear(2, 2)
+    made.model.expert = torch.nn.Linear(2, 2)
+    monkeypatch.setattr(train_mahjong.lerobot_train, "main", lambda: None)
+    monkeypatch.setattr(
+        train_mahjong.lerobot_train, "make_policy", lambda *a, **k: made
+    )
+    monkeypatch.setenv("MAHJONG_MPS_TRAINING", "0")
+    if freeze:
+        monkeypatch.setenv("FREEZE_LANGUAGE_MODEL", "1")
+    else:
+        monkeypatch.delenv("FREEZE_LANGUAGE_MODEL", raising=False)
+
+    train_mahjong.main()
+    policy = train_mahjong.lerobot_train.make_policy(
+        cfg=SimpleNamespace(pretrained_path=None, input_features={})
+    )
+
+    assert policy is made
+    assert made.model.paligemma.lm_head.weight.requires_grad is not freeze
+    assert made.model.expert.weight.requires_grad

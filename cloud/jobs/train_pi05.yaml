@@ -36,6 +36,10 @@ envs:
   SPLIT_STRETCH: "0"
   # 1: also shrink gripper_cam with antialiasing, not with pi0.5's own resize.
   SPLIT_FIT_GRIPPER: "0"
+  # 1: freeze Gemma's language model, its token embeddings and lm_head;
+  # SigLIP, the projector and the action expert still train
+  # (scripts/train/lerobot_train_mahjong.py).
+  FREEZE_LANGUAGE_MODEL: "0"
   # bf16: autocast over float32 weights, with fused AdamW; empty: float32. With
   # gradient checkpointing off it peaks near 90 GB and runs 1.93 times as fast
   # (docs/mahjong_pitfalls.md).

@@ -68,6 +68,12 @@ def card(env, dataset: str, job: str, command: str) -> str:
     base, revision = env["BASE_REPO"], env["BASE_REVISION"]
     repo, sha = env["DATASET_REPO"], env["GIT_COMMIT"]
     weights = "float32, with bf16 autocast" if env.get("AMP") else "float32"
+    frozen = (
+        "\nGemma's language model, its token embeddings and `lm_head` were frozen;"
+        " SigLIP, the multi-modal projector and the action expert were trained."
+        if env.get("FREEZE_LANGUAGE_MODEL") == "1"
+        else ""
+    )
     return f"""---
 library_name: lerobot
 license: gemma
@@ -90,7 +96,7 @@ with these `lerobot-train` arguments, the presets of
 {command}
 ```
 
-The weights and the optimizer state are {weights}.
+The weights and the optimizer state are {weights}.{frozen}
 {processor_note(env)}
 `main` holds the last checkpoint; the branches `step-<step>` hold each
 saved one.
