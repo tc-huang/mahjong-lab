@@ -60,7 +60,7 @@ def test_the_policy_leaves_out_what_does_not_change_the_episodes():
     assert policy_of(TRAY.replace("--episodes 1000", "--episodes 20")) == p
 
 
-def test_skip_frames_is_the_policys_start_still_hold():
+def test_skip_frames_is_the_policy_start_still_hold():
     held = policy_of("--task tray --skip-frames 10")
     assert "skip_frames" not in held
     assert held["start_still_steps"] == 10
