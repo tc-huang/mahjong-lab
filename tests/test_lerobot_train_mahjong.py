@@ -175,3 +175,13 @@ def test_without_a_split_step_or_with_features_given_nothing_changes(
         ds_meta=fake_meta(),
     )
     assert seen == [{}, {}, given]
+
+
+@pytest.mark.parametrize(
+    "kind, dtype", [("smolvla", torch.float32), ("act", torch.bfloat16)]
+)
+def test_only_a_smolvlas_weights_are_kept_in_float32(train_mahjong, kind, dtype):
+    policy = torch.nn.Linear(2, 2).to(torch.bfloat16)
+    policy.config = SimpleNamespace(type=kind)
+    make = train_mahjong.with_fp32_weights(lambda **_: policy)
+    assert make(cfg=None).weight.dtype == dtype

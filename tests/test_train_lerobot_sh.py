@@ -35,7 +35,7 @@ def training_command(tmp_path):
     )
     uv.chmod(0o755)
 
-    def run(*args, amp="", pretrained=None, extra=None):
+    def run(*args, amp="", pretrained=None, extra=None, policy="pi05"):
         env = dict(os.environ)
         env.update(
             {
@@ -48,7 +48,7 @@ def training_command(tmp_path):
             env["PI05_PATH"] = str(pretrained)
         env.update(extra or {})
         result = subprocess.run(
-            ["bash", str(SCRIPT), "pi05", *args],
+            ["bash", str(SCRIPT), policy, *args],
             env=env,
             text=True,
             capture_output=True,
@@ -79,6 +79,13 @@ def test_mps_uses_mahjong_entry_without_full_compile(training_command):
     ]
     assert "--policy.compile_model=false" in args
     assert "--accelerator.mixed_precision=bf16" in args
+
+
+def test_smolvla_uses_mahjong_entry_for_its_float32_weights(training_command):
+    args = training_command("--policy.device=cuda", amp="bf16", policy="smolvla")
+    assert args[3:5] == ["python", "scripts/train/lerobot_train_mahjong.py"]
+    assert "--accelerator.mixed_precision=bf16" in args
+    assert "--policy.train_expert_only=false" in args
 
 
 def test_split_checkpoint_uses_mahjong_entry_without_amp(training_command, tmp_path):

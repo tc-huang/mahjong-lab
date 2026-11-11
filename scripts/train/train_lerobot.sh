@@ -198,6 +198,8 @@ main() {
       # place and the third view stays empty. The checkpoint's preprocessor
       # keeps the map, and the eval and dagger jobs pass it back to
       # lerobot-eval (cloud/jobs/job_common.py policy_args).
+      # lerobot_train_mahjong.py keeps the weights, which SmolVLA loads in bf16,
+      # in float32.
       preset=(
         --policy.path="${SMOLVLA_PATH:-lerobot/smolvla_base}"
         '--rename_map={"observation.images.front_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}'
@@ -250,7 +252,7 @@ main() {
 
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
-  if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || \
+  if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || [[ "${policy}" == smolvla ]] || \
     { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)

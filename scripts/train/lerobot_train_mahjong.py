@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Mahjong-specific LeRobot training support for split images and MPS.
+"""Mahjong-specific LeRobot training support for split images, SmolVLA's
+weights and MPS.
 
 The pinned LeRobot supports bf16 autocast natively through
---accelerator.mixed_precision=bf16. This entry point only registers the
-split-camera preprocessor and applies the measured MPS training fixes.
-Arguments are passed through to lerobot-train.
+--accelerator.mixed_precision=bf16. This entry point registers the
+split-camera preprocessor, keeps SmolVLA's weights in float32 and applies
+the measured MPS training fixes. Arguments are passed through to
+lerobot-train.
 """
 
 import json
@@ -109,8 +111,28 @@ def with_split_images(make):
     return wrapped
 
 
+def with_fp32_weights(make):
+    """Keep a SmolVLA's weights, and so AdamW's state, in float32.
+
+    SmolVLA loads its VLM and action expert in bf16, which rounds away the
+    small updates of a decayed learning rate, as policy.dtype=bfloat16 does
+    to pi0.5 (docs/mahjong_pitfalls.md). bf16 autocast still runs the matmuls
+    in bf16.
+    """
+
+    def wrapped(*args, **kwargs):
+        policy = make(*args, **kwargs)
+        if policy.config.type == "smolvla":
+            policy.to(torch.float32)
+        return policy
+
+    return wrapped
+
+
 def main() -> None:
-    lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
+    lerobot_train.make_policy = with_fp32_weights(
+        with_split_images(lerobot_train.make_policy)
+    )
     if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
         Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
         lerobot_train.save_checkpoint = emptying_mps_cache(
