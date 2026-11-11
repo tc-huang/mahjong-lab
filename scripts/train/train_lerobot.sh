@@ -186,17 +186,27 @@ main() {
       )
       ;;
     smolvla)
-      # Fine-tune from smolvla_base with LeRobot's SmolVLA defaults (the VLM
-      # frozen, only the action expert trained, images padded to 512 x 512),
-      # at the batch and steps of LeRobot's SmolVLA guide. Its pretraining
+      # Fine-tune from smolvla_base, images padded to 512 x 512, at the batch
+      # of LeRobot's SmolVLA guide. LeRobot's defaults freeze the whole VLM
+      # and train only the action expert; here the vision encoder and the
+      # VLM train too, as frozen vision features could not tell the seven
+      # tiles apart (docs/mahjong_findings.md, finding 1). Its pretraining
       # named the views camera1, camera2 and camera3, top, wrist and side
-      # first (SmolVLA paper, section 3.3); side_cam, looking down on the pad,
-      # takes the top's place. Evaluate with the same --rename_map.
+      # first (SmolVLA paper, section 3.3), and --policy.path keeps those
+      # input features, which lerobot-train rejects unless the dataset's
+      # cameras are renamed to a subset of them: front_cam takes the top's
+      # place and the third view stays empty. The checkpoint's preprocessor
+      # keeps the map, and the eval and dagger jobs pass it back to
+      # lerobot-eval (cloud/jobs/job_common.py policy_args).
       preset=(
         --policy.path="${SMOLVLA_PATH:-lerobot/smolvla_base}"
-        '--rename_map={"observation.images.side_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}'
+        '--rename_map={"observation.images.front_cam": "observation.images.camera1", "observation.images.gripper_cam": "observation.images.camera2"}'
+        --policy.freeze_vision_encoder=false
+        --policy.train_expert_only=false
+        --policy.scheduler_decay_steps=30000
         --batch_size=64
-        --steps=20000
+        --steps=30000
+        --save_freq=5000
       )
       ;;
     multi_task_dit)

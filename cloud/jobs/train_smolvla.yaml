@@ -1,0 +1,41 @@
+# Fine-tune LeRobot SmolVLA on a Hub dataset, the VLM unfrozen, pushing each
+# checkpoint to the Hub (train.py; cloud/README.md):
+#   uv run python cloud/vast/vast.py --state train_smolvla launch --commit <sha> \
+#     --gpus "RTX 5090" --max-hours 8 \
+#     --task cloud/jobs/train_smolvla.yaml \
+#     --env DATASET_REPO=<owner>/<dataset> \
+#     --env HUB_REPO=<owner>/smolvla_<dataset>_<variant> \
+#     -- --steps=30000 --policy.scheduler_decay_steps=30000
+envs:
+  POLICY: smolvla
+  DATASET: ""
+  DATASET_REPO: ""
+  # lerobot-train's arguments, over train_lerobot.sh's presets, under
+  # TRAIN_ARGS.
+  TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8"
+  # More lerobot-train arguments, which vast.py launch takes after --.
+  TRAIN_ARGS: ""
+  HUB_REPO: ""
+  # 1: a new repo is private, else public.
+  HUB_PRIVATE: "0"
+  # bf16: autocast over float32 weights, with fused AdamW; empty: float32.
+  AMP: "bf16"
+  # Gets each checkpoint whole, public unless HUB_PRIVATE=1; empty: <HUB_REPO>_resume; none: off.
+  RESUME_REPO: ""
+  # 1: carry on from the newest checkpoint there, with the same arguments.
+  RESUME: "0"
+  # Stop after this run-relative checkpoint is fully uploaded to both Hub repos.
+  # Requires the resume repo so the run can continue with optimizer and LR state.
+  STOP_AFTER_CHECKPOINT: ""
+  # The code's commit, which vast.py sets.
+  GIT_COMMIT: ""
+
+secrets:
+  # Reads DATASET_REPO and writes HUB_REPO.
+  HF_TOKEN: null
+
+preflight: cloud/jobs/preflight.py train
+setup: bash cloud/jobs/setup_train.sh
+run: PATH="$HOME/.local/bin:$PATH" uv run --no-dev python cloud/jobs/train.py run
+results:
+  hub: { repo: $HUB_REPO, type: model, file: model.safetensors }
