@@ -175,3 +175,77 @@ def test_without_a_split_step_or_with_features_given_nothing_changes(
         ds_meta=fake_meta(),
     )
     assert seen == [{}, {}, given]
+
+
+LEGACY_EMA = {
+    "enable": False,
+    "decay": None,
+    "update_after_step": 0,
+    "inv_gamma": 1.0,
+    "power": 0.75,
+    "min_decay": 0.0,
+    "max_decay": 0.9999,
+    "use_for_eval": True,
+}
+
+
+def train_config(tmp_path, ema) -> Path:
+    """An ACT train_config.json as lerobot-train saves it, with the given ema."""
+    from lerobot.configs.default import DatasetConfig
+    from lerobot.configs.train import TrainPipelineConfig
+    from lerobot.policies.act.configuration_act import ACTConfig
+
+    cfg = TrainPipelineConfig(dataset=DatasetConfig(repo_id="x"), policy=ACTConfig())
+    cfg._save_pretrained(tmp_path)
+    path = tmp_path / "train_config.json"
+    config = json.loads(path.read_text())
+    config["ema"] = ema
+    path.write_text(json.dumps(config))
+    return path
+
+
+def test_a_disabled_legacy_ema_migrates_to_a_config_lerobot_parses(
+    train_mahjong, tmp_path
+):
+    from draccus.utils import DecodingError
+    from lerobot.configs.train import TrainPipelineConfig
+
+    path = train_config(tmp_path, LEGACY_EMA)
+    with pytest.raises(DecodingError):
+        TrainPipelineConfig.from_pretrained(path)
+
+    train_mahjong.migrate_legacy_ema(path)
+
+    assert json.loads(path.read_text())["ema"] is None
+    assert TrainPipelineConfig.from_pretrained(path).ema is None
+
+
+@pytest.mark.parametrize("ema", [None, {"type": "constant", "decay": 0.99}])
+def test_a_current_ema_is_left_as_saved(train_mahjong, tmp_path, ema):
+    path = train_config(tmp_path, ema)
+    saved = path.read_text()
+    train_mahjong.migrate_legacy_ema(path)
+    assert path.read_text() == saved
+
+
+def test_an_enabled_legacy_ema_is_refused(train_mahjong, tmp_path):
+    path = train_config(tmp_path, {**LEGACY_EMA, "enable": True})
+    saved = path.read_text()
+    with pytest.raises(ValueError, match="EMA"):
+        train_mahjong.migrate_legacy_ema(path)
+    assert path.read_text() == saved
+
+
+def test_main_migrates_the_config_it_is_given(train_mahjong, monkeypatch, tmp_path):
+    path = train_config(tmp_path, LEGACY_EMA)
+    lerobot_train = train_mahjong.lerobot_train
+    monkeypatch.setattr(lerobot_train, "main", lambda: None)
+    monkeypatch.setattr(lerobot_train, "make_policy", lerobot_train.make_policy)
+    monkeypatch.delenv("MAHJONG_MPS_TRAINING", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["lerobot_train_mahjong.py", "--resume=true", f"--config_path={path}"],
+    )
+    train_mahjong.main()
+    assert json.loads(path.read_text())["ema"] is None

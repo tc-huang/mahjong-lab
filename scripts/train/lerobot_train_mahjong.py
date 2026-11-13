@@ -15,8 +15,9 @@
 """Mahjong-specific LeRobot training support for split images and MPS.
 
 The pinned LeRobot supports bf16 autocast natively through
---accelerator.mixed_precision=bf16. This entry point only registers the
-split-camera preprocessor and applies the measured MPS training fixes.
+--accelerator.mixed_precision=bf16. This entry point registers the
+split-camera preprocessor, applies the measured MPS training fixes and
+migrates the train_config.json of a checkpoint saved by LeRobot before 0.7.0.
 Arguments are passed through to lerobot-train.
 """
 
@@ -26,6 +27,7 @@ from pathlib import Path
 
 import torch
 from accelerate import Accelerator
+from lerobot.configs import parser
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.scripts import lerobot_train
 from lerobot.utils.feature_utils import dataset_to_policy_features
@@ -109,7 +111,31 @@ def with_split_images(make):
     return wrapped
 
 
+def migrate_legacy_ema(config_path: Path) -> None:
+    """Rewrite the ema section of a pre-0.7.0 train_config.json in place.
+
+    LeRobot 0.7.0 selects the EMA by --ema.type and rejects the older
+    {"enable": ...} section, so such a checkpoint cannot be resumed as saved.
+    A disabled EMA becomes null. An enabled one is refused: its averages were
+    saved in the older format, which LeRobot 0.7.0 does not load.
+    """
+    config = json.loads(config_path.read_text())
+    ema = config.get("ema")
+    if not isinstance(ema, dict) or "enable" not in ema:
+        return
+    if ema["enable"]:
+        raise ValueError(
+            f"{config_path} trained with an EMA, which LeRobot 0.7.0 cannot resume"
+        )
+    config["ema"] = None
+    config_path.write_text(json.dumps(config, indent=4))
+    print(f"Migrated the legacy ema section of {config_path}", flush=True)
+
+
 def main() -> None:
+    config_path = parser.parse_arg("config_path")
+    if config_path and Path(config_path).is_file():
+        migrate_legacy_ema(Path(config_path))
     lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
     if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
         Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
