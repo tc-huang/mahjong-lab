@@ -235,3 +235,35 @@ def test_the_language_model_is_frozen_only_when_asked(
     assert policy is made
     assert made.model.paligemma.lm_head.weight.requires_grad is not freeze
     assert made.model.expert.weight.requires_grad
+
+
+def resumed_checkpoint(tmp_path, groups):
+    step = tmp_path / "checkpoints" / "008000"
+    (step / "pretrained_model").mkdir(parents=True)
+    (step / "training_state").mkdir()
+    config = step / "pretrained_model" / "train_config.json"
+    config.write_text("{}")
+    saved = step / "training_state" / "optimizer_param_groups.json"
+    saved.write_text(json.dumps(groups))
+    return config, saved
+
+
+def test_a_resume_gives_the_saved_groups_the_runs_fused(train_mahjong, tmp_path):
+    config, saved = resumed_checkpoint(tmp_path, [{"lr": 1e-5, "fused": None}])
+    argv = ["--optimizer.fused=true", "--resume=true", f"--config_path={config}"]
+    assert train_mahjong.match_saved_fused(argv)
+    assert json.loads(saved.read_text()) == [{"lr": 1e-5, "fused": True}]
+    assert not train_mahjong.match_saved_fused(argv)
+
+
+def test_fused_is_left_alone_off_a_resume_or_already_set(train_mahjong, tmp_path):
+    config, saved = resumed_checkpoint(tmp_path, [{"fused": None}])
+    fresh = ["--optimizer.fused=true", f"--config_path={config}"]
+    assert not train_mahjong.match_saved_fused(fresh)
+    unset = ["--resume=true", f"--config_path={config}"]
+    assert not train_mahjong.match_saved_fused(unset)
+    assert json.loads(saved.read_text()) == [{"fused": None}]
+    config, saved = resumed_checkpoint(tmp_path / "b", [{"fused": False}])
+    argv = ["--optimizer.fused=true", "--resume=true", f"--config_path={config}"]
+    assert not train_mahjong.match_saved_fused(argv)
+    assert json.loads(saved.read_text()) == [{"fused": False}]

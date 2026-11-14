@@ -17,12 +17,14 @@
 The pinned LeRobot supports bf16 autocast natively through
 --accelerator.mixed_precision=bf16. This entry point only registers the
 split-camera preprocessor, applies the measured MPS training fixes and, with
-FREEZE_LANGUAGE_MODEL=1, freezes pi0.5's Gemma language model.
+FREEZE_LANGUAGE_MODEL=1, freezes pi0.5's Gemma language model. On a resume
+it first gives the checkpoint's optimizer param groups the run's fused flag.
 Arguments are passed through to lerobot-train.
 """
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import torch
@@ -148,7 +150,49 @@ def with_language_model_frozen(make):
     return wrapped
 
 
+def last_value(argv: list[str], key: str) -> str | None:
+    """The value of the last --key=value in argv, as lerobot-train takes it."""
+    found = None
+    for arg in argv:
+        if arg.startswith(f"--{key}="):
+            found = arg.split("=", 1)[1]
+    return found
+
+
+def match_saved_fused(argv: list[str]) -> bool:
+    """On a resume, give the checkpoint's optimizer param groups the fused
+    flag this run builds its AdamW with; return whether they changed.
+
+    A run that took pi0.5's optimizer preset saved fused as None, while the
+    resumed run's --optimizer.fused=true makes it True, and LeRobot refuses to
+    load None into a bool. The flag picks the kernel only, not the state.
+    Sharded runs keep their optimizer state elsewhere and are left alone.
+    """
+    if last_value(argv, "resume") != "true":
+        return False
+    config, fused = last_value(argv, "config_path"), last_value(argv, "optimizer.fused")
+    if config is None or fused not in ("true", "false"):
+        return False
+    groups_path = (
+        Path(config).parent.parent / "training_state" / "optimizer_param_groups.json"
+    )
+    if not groups_path.is_file():
+        return False
+    groups = json.loads(groups_path.read_text())
+    if not any(group.get("fused", False) is None for group in groups):
+        return False
+    for group in groups:
+        if group.get("fused", False) is None:
+            group["fused"] = fused == "true"
+    temporary = groups_path.with_name(f"{groups_path.name}.{os.getpid()}")
+    temporary.write_text(json.dumps(groups))
+    os.replace(temporary, groups_path)
+    print(f"Saved optimizer param groups now fused={fused}", flush=True)
+    return True
+
+
 def main() -> None:
+    match_saved_fused(sys.argv[1:])
     lerobot_train.make_policy = with_split_images(lerobot_train.make_policy)
     if os.environ.get("FREEZE_LANGUAGE_MODEL") == "1":
         lerobot_train.make_policy = with_language_model_frozen(

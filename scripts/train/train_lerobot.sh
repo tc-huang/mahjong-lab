@@ -48,11 +48,17 @@
 #                    it to its log too. Of a --key=value given twice, the
 #                    last is shown, as lerobot-train takes it.
 #   AMP              bf16: use LeRobot's native bf16 autocast and fused AdamW;
-#                    empty: use the policy's default precision.
+#                    empty: use the policy's default precision. A policy's
+#                    own optimizer preset replaces --optimizer.* on a new run,
+#                    so its optimizer_fused is set as well.
 #   FREEZE_LANGUAGE_MODEL
 #                    PI0.5 only: 1 freezes Gemma's language model, its token
 #                    embeddings and lm_head; SigLIP, the projector and the
 #                    action expert still train (lerobot_train_mahjong.py).
+#   NUM_GPUS         processes to launch with torchrun, one a GPU (default:
+#                    1, a plain process). The data-parallel world is DDP;
+#                    --parallelism.dp_shard=<NUM_GPUS> shards it with FSDP2,
+#                    whose training state resumes only on a sharded run.
 
 set -euo pipefail
 
@@ -253,12 +259,30 @@ main() {
     exit 2
   fi
 
+  local num_gpus="${NUM_GPUS:-1}"
+  if ! [[ "${num_gpus}" =~ ^[1-9][0-9]*$ ]]; then
+    err "unknown NUM_GPUS: ${num_gpus} (expected a positive integer)"
+    exit 2
+  fi
+  if ((num_gpus > 1 && mps_training)); then
+    err "NUM_GPUS above 1 needs CUDA, not MPS"
+    exit 2
+  fi
+
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
   if ((mps_training || freeze_language_model)) || [[ -n "${RESUME_FROM:-}" ]] || \
     { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)
+  fi
+  if ((num_gpus > 1)); then
+    if [[ "${entry[0]}" == python ]]; then
+      entry=("${entry[@]:1}")
+    else
+      entry=(-m lerobot.scripts.lerobot_train)
+    fi
+    entry=(torchrun --standalone --nproc-per-node="${num_gpus}" "${entry[@]}")
   fi
   export MAHJONG_MPS_TRAINING="${mps_training}"
   export TRACKIO_DIR="${TRACKIO_DIR:-${output_dir}/trackio}"
@@ -271,6 +295,9 @@ main() {
     --trackio.project=lerobot)
   if ((use_bf16)); then
     cmd+=(--accelerator.mixed_precision=bf16 --optimizer.fused=true)
+    case "${policy}" in
+      act | pi0 | pi05 | smolvla) cmd+=(--policy.optimizer_fused=true) ;;
+    esac
   fi
   cmd+=("${preset[@]}" "$@")
   local skip=$((3 + ${#entry[@]}))

@@ -41,6 +41,12 @@ def _add_offer_filters(parser: argparse.ArgumentParser) -> None:
         help="hosts run by individuals, who can read what the instance holds",
     )
     parser.add_argument(
+        "--num-gpus",
+        type=int,
+        default=1,
+        help="GPUs an offer holds; launch sets the task's NUM_GPUS to it",
+    )
+    parser.add_argument(
         "--min-inet-mbps",
         type=float,
         help="listed download floor [Mb/s]; default: 1000, 400 with --community",
@@ -184,6 +190,7 @@ def main() -> None:
             cpu_exclude=args.cpu_exclude,
             max_traffic=args.max_traffic,
             min_inet_mbps=args.min_inet_mbps,
+            num_gpus=args.num_gpus,
         )
         for offer in found:
             print(offers.describe(offer, args.disk))

@@ -924,7 +924,7 @@ def test_state_holds_its_name(monkeypatch, tmp_path):
     assert store.load("rec") == {"name": "rec", "id": 9}
 
 
-def _followed(monkeypatch, job, env, train=(), updates=None):
+def _followed(monkeypatch, job, env, train=(), updates=None, num_gpus=1):
     """launch() with --follow on a job's task, on a stored instance; what it
     calls follow with, or with train what the scripts are given."""
     calls, seen = [], {}
@@ -950,7 +950,7 @@ def _followed(monkeypatch, job, env, train=(), updates=None):
         task=Path(f"cloud/jobs/{job}.yaml"), commit=None, env=env, yes=True,
         no_secret=[], follow=True, fetch=None, ram=None,
         reuse_host=True, state="s", min_down_mbps=0, max_hours=1,
-        train_args=list(train),
+        train_args=list(train), num_gpus=num_gpus,
     )  # fmt: skip
     launch.launch(args)
     return calls if not train else seen
@@ -1129,3 +1129,32 @@ def test_min_inet_mbps_replaces_the_download_floor(monkeypatch):
     assert floors == [1000, 400, 400]
     assert queries[2]["datacenter"] == {"eq": True}
     assert queries[2]["verified"] == {"eq": True}
+
+
+def test_num_gpus_picks_offers_of_that_many_gpus(monkeypatch):
+    queries = []
+
+    def call(*a, **k):
+        queries.append(k["query"]["q"])
+        return {"offers": []}
+
+    monkeypatch.setattr(offers.api, "call", call)
+    offers.search(["RTX 5090"])
+    offers.search(["RTX 5090"], num_gpus=4)
+    assert [q["num_gpus"] for q in queries] == [{"eq": 1}, {"eq": 4}]
+
+
+def test_num_gpus_reaches_the_tasks_env(monkeypatch):
+    seen = _followed(
+        monkeypatch, "train_pi05", ["HUB_REPO=o/x"], train=("--steps=1",), num_gpus=4
+    )
+    assert seen["NUM_GPUS"] == "4"
+    seen = _followed(monkeypatch, "train_pi05", ["HUB_REPO=o/x"], train=("--steps=1",))
+    assert "NUM_GPUS" not in seen
+
+
+def test_num_gpus_needs_a_task_that_takes_it_and_agrees(monkeypatch):
+    with pytest.raises(SystemExit, match="has no NUM_GPUS"):
+        _followed(monkeypatch, "eval", ["NAME=run"], num_gpus=4)
+    with pytest.raises(SystemExit, match="differ"):
+        _followed(monkeypatch, "train_pi05", ["HUB_REPO=o/x", "NUM_GPUS=2"], num_gpus=4)

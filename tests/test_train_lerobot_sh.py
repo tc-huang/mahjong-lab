@@ -178,3 +178,65 @@ def test_freezing_the_language_model_is_pi05s(tmp_path):
     )
     assert done.returncode == 2
     assert "expected 0 or 1" in done.stderr
+
+
+def test_bf16_sets_the_policy_preset_fused_flag(training_command):
+    args = training_command("--policy.device=cuda", amp="bf16")
+    assert "--policy.optimizer_fused=true" in args
+    assert "--policy.optimizer_fused=true" not in training_command(
+        "--policy.device=cuda"
+    )
+
+
+def test_several_gpus_launch_lerobot_train_through_torchrun(training_command):
+    args = training_command("--policy.device=cuda", amp="bf16", extra={"NUM_GPUS": "4"})
+    assert args[:8] == [
+        "MPS=0",
+        "run",
+        "--no-dev",
+        "torchrun",
+        "--standalone",
+        "--nproc-per-node=4",
+        "-m",
+        "lerobot.scripts.lerobot_train",
+    ]
+
+
+def test_several_gpus_launch_the_mahjong_entry_through_torchrun(training_command):
+    args = training_command(
+        "--policy.device=cuda",
+        amp="bf16",
+        extra={"NUM_GPUS": "4", "FREEZE_LANGUAGE_MODEL": "1"},
+    )
+    assert args[3:7] == [
+        "torchrun",
+        "--standalone",
+        "--nproc-per-node=4",
+        "scripts/train/lerobot_train_mahjong.py",
+    ]
+
+
+def test_one_gpu_keeps_a_plain_process(training_command):
+    args = training_command("--policy.device=cuda", extra={"NUM_GPUS": "1"})
+    assert args[3] == "lerobot-train"
+
+
+@pytest.mark.parametrize("bad", ["0", "two", "-1", "4.0"])
+def test_num_gpus_must_be_a_positive_integer(tmp_path, bad):
+    dataset = tmp_path / "dataset"
+    (dataset / "meta").mkdir(parents=True)
+    (dataset / "meta/info.json").write_text("{}")
+    env = dict(os.environ) | {
+        "DATASET_ROOT": str(dataset),
+        "PRINT_COMMAND": "1",
+        "NUM_GPUS": bad,
+    }
+    done = subprocess.run(
+        ["bash", str(SCRIPT), "pi05"],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 2
+    assert "unknown NUM_GPUS" in done.stderr

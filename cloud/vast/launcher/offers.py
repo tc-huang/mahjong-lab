@@ -108,17 +108,19 @@ def search(
     cpu_exclude: str = OLD_CPUS,
     max_traffic: float | None = None,
     min_inet_mbps: float | None = None,
+    num_gpus: int = 1,
 ) -> list[dict]:
     """The offers that pass the filters, cheapest first; with
     min_listed_hours, only those whose host's listing lasts that long, and
     with cpu_exclude, none whose CPU name matches it (an empty one skips none),
     and with max_traffic, none charging more a GB [$] either way;
-    min_inet_mbps replaces the listed download floor [Mb/s]."""
+    min_inet_mbps replaces the listed download floor [Mb/s]; num_gpus is how
+    many of gpus a machine's offer holds."""
     if min_inet_mbps is None:
         min_inet_mbps = 400 if community else 1000
     query = {
         "gpu_name": {"in": gpus},
-        "num_gpus": {"eq": 1},
+        "num_gpus": {"eq": num_gpus},
         "rentable": {"eq": True},
         "rented": {"eq": False},
         "reliability2": {"gte": 0.98},

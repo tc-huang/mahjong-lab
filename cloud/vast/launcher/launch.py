@@ -31,6 +31,11 @@ the instance back when the listing ends."""
 ENTRY = Path(__file__).resolve().parents[1] / "vast.py"
 MIN_RAM = "MIN_RAM_GB"
 """What a preflight prints for the host memory its task takes [GB]."""
+NUM_GPUS = "NUM_GPUS"
+"""The env a task launches that many processes from, one a GPU."""
+RAM_GB_PER_GPU = 24
+"""Host memory a training process takes [GB]: a frozen pi0.5 on one RTX 5090
+peaked at 18.8 GB, a PRO 6000 Max-Q run at 21.7 GB (2026-11-11)."""
 
 
 def watchdog(instance_id: int, hours: float, action: str) -> list[str]:
@@ -107,6 +112,7 @@ def _rent_instance(
         args.cpu_exclude,
         args.max_traffic,
         args.min_inet_mbps,
+        args.num_gpus,
     )
     chosen = _choose(found, args.machine, args.disk)
     print("offer:", offers.describe(chosen, args.disk))
@@ -168,6 +174,11 @@ def launch(args: argparse.Namespace) -> None:
     commit = package.commit_to_run(args.commit)
     task = package.task_at(args.task, commit)
     overrides = dict(pair.split("=", 1) for pair in args.env)
+    if args.num_gpus > 1:
+        if NUM_GPUS not in (task.get("envs") or {}):
+            sys.exit(f"--num-gpus {args.num_gpus}: the task has no {NUM_GPUS} env")
+        if overrides.setdefault(NUM_GPUS, str(args.num_gpus)) != str(args.num_gpus):
+            sys.exit(f"--num-gpus {args.num_gpus} and --env {NUM_GPUS} differ")
     # lerobot-train's arguments after --, as TRAIN_ARGS.
     given = args.train_args[1:] if args.train_args[:1] == ["--"] else args.train_args
     if given:
@@ -184,7 +195,11 @@ def launch(args: argparse.Namespace) -> None:
             f"a followed run's results have nowhere to go without {', '.join(missing)}"
         )
     updates = preflight(task, overrides, dry=not args.yes)
-    ram_gb = args.ram or max(offers.RAM_GB, int(updates.pop(MIN_RAM, 0)))
+    ram_gb = args.ram or max(
+        offers.RAM_GB,
+        int(updates.pop(MIN_RAM, 0)),
+        RAM_GB_PER_GPU * args.num_gpus,
+    )
     overrides.update(updates)
     envs = package.task_envs(task, overrides)
     results = follow.results_of(task, envs, args.fetch)
