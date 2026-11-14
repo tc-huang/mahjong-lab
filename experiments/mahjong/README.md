@@ -246,6 +246,7 @@ In date order; the Chinese titles are translated here.
 | [StandRack on ovphysx and its failures (11-02 to 11-03)](v1_pi05_standrack07_ovphysx_zh_hant.md)                        | 0 of 28 in all four, failing on the approach, 13 % of the frames                                               |
 | [Tray 30K on ovphysx (11-03)](v1_pi05_tray07_ovphysx_zh_hant.md)                                                        | 53 of 84, level with the old env's 57 of 84                                                                    |
 | [Stand 30K on ovphysx (11-04 to 11-12)](v1_pi05_stand07_ovphysx_zh_hant.md)                                             | 14 of 84; the tile mostly reaches the stand spot but does not stay up                                          |
+| [Tray on ovphysx, Gemma frozen, effective batch 32 (11-11 to 11-12)](v1_pi05_tray07_ovphysx_freeze_b32_zh_hant.md)      | 44 of 84 at 24K, below 30K's 53 of 84; failing at setting the tile in the tray; GPU speed probes               |
 
 **Other**
 

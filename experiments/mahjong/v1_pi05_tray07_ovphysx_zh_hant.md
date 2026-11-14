@@ -22,6 +22,9 @@
 
 和 `vary_nodr` 不同的有物理引擎、渲染、LeRobot 版本、方形切法與分位數設定。
 
+- **冒煙測試：** 11-01 在 isaacsim_physx 錄的 `tc-huang-mahjong/mahjong_v1_tray07_twos_physx_detour_vary_off5` 上，用 `RELATIVE_ACTIONS` 跑過 300 步確認流程（run `pi05_20261101_201636`，commit `f3fbc1b`），模型是 [`tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_physx_detour_vary_off5_split_delta_smoke`](https://huggingface.co/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_physx_detour_vary_off5_split_delta_smoke)，沒有評估，不是要用的模型。
+- **凍結語言模型、有效 batch 32 的版本**見[這份紀錄](v1_pi05_tray07_ovphysx_freeze_b32_zh_hant.md)：44/84。
+
 ## 評估
 
 `cloud/jobs/eval.yaml`，`PHYSICS=ovphysx`，`TASK=tray`，14 個環境，`N_ACTION_STEPS=10`，`--settle-steps 10`，seed 1,000,000 起，`commit 4fea833`。

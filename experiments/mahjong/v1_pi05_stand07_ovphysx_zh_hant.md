@@ -23,6 +23,21 @@
 
 - **沒有記錄的：** 訓練用的機器與費用、loss 曲線。訓練記錄隨機器銷毀，本機的 launcher 狀態檔也找不到這次 run。
 
+### 從 30K 續練
+
+30K 練完後，同一天又從 `step-030000` 續練了一次，也沒有評估和紀錄，同樣從 Hub 還原：
+
+| 項目 | 內容                                                                                                                                                                                                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 起點 | 上面 30K 的 `step-030000`                                                                                                                                                                                                                                               |
+| 設定 | 新 run 原定 20K 步，batch 12，峰值學習率 1e-5，warmup 500 步，cosine 在 20K 降到 2.5e-6；每 10,000 步存一次                                                                                                                                                             |
+| 程式 | run `pi05_20261105_054431`，commit `7fa45d4`（「stop after uploaded training checkpoint」）                                                                                                                                                                             |
+| 時間 | 11-05 13:44 開始（Hub 記錄 05:44 UTC），16:22 上傳 step 10,000 後停止                                                                                                                                                                                                   |
+| 模型 | [`tc-huang-mahjong/pi05_mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_split_full_from30k`](https://huggingface.co/tc-huang-mahjong/pi05_mahjong_v1_stand07_twos_ovphysx_detour_vary_off5_split_full_from30k) 的 `step-010000` 與 `main`；Hub 上有這次的 Trackio 記錄 |
+
+- 只練到原定的一半就停，最可能是用了 `7fa45d4` 加的 `STOP_AFTER_CHECKPOINT`，在 step 10,000 上傳完後停止；啟動的參數沒有留下，無法確認。學習率排程照 20K 排，停在 10K 時學習率還在半途（約 6.4e-6，終值是 2.5e-6）。
+- 總共約 40K 步、480K 樣本（約 1.25 遍），還沒有評估。
+
 ## 評估
 
 `cloud/jobs/eval.yaml`，`PHYSICS=ovphysx`，`TASK=stand`，14 個環境、84 回合，seed 1,000,000 起，起始偏移 5°，`N_ACTION_STEPS=10`，`--settle-steps 10`，每回合最多 1,350 步（45 s），`commit b9a5ebe`。vast.ai community，Maryland RTX PRO 5000（machine 155045），$0.715/h（含硬碟）；`eval_s` 2,854，每回合約 34 s。
@@ -69,3 +84,4 @@
 
 1. 用 gradient accumulation 加大有效 batch 到 24，峰值學習率照 √2 縮放到 3.5e-5，維持 30,000 次更新（60,000 個 micro-step，資料看過約 1.9 遍），和這個 30K 比較。
 2. 讓 stand 的評估留下 trace，分清立牌點附近的失敗出在哪一段。
+3. 評估續練的 `step-010000`（約 $1），看多看約 0.3 遍資料有沒有改善。
