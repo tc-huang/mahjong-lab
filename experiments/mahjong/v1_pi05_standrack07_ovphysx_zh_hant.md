@@ -47,6 +47,14 @@
 - 只走直接立起的路線、提高靠近幀的取樣比例，或放慢示範的靠近，哪一個有效：都還沒做。
 - 28 回合的誤差很大，只有差距明顯的比較才算數。
 
+## 25 步、84 回合（11-22）
+
+上面的評估都是 `n_action_steps` 10 或 5。只練 action expert 的本機實驗裡，同一類模型 10 步是 0、25 到 35 步才有成功，所以用 25 步把續練模型（`..._split_full_from30k` 的 `main`）重評一次：vast.ai community RTX PRO 5000（machine 142694），`cloud/jobs/eval.yaml`，`TASK=stand_rack`、`PHYSICS=ovphysx`、`--settle-steps 10`，seed 1,000,000 起 84 回合，commit `87e4c19`，`RECORD=1`。
+
+- **0/84：** 推牌 43、時間到 41。84 回合裡沒有一次把牌抬起超過 20 mm（`max_lift_mm` 中位數 0）。
+- 所以全參數模型的 0 不是重新規劃太頻繁造成的；失敗仍在第一次靠近與夾取。
+- 錄影：[`…_split_full_from30k_eval_chunkexec25`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_split_full_from30k_eval_chunkexec25)；逐回合結果在本機 `outputs/eval/pi05_standrack07_ovphysx_from30k_n25`，不在版控。
+
 ## 費用
 
 續練約 $7.3，續練後兩次評估約 $0.45、$0.7。delta 與 30K 的訓練費用沒有另外整理。

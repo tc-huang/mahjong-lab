@@ -35,6 +35,19 @@
 
 結果在本機 `mahjong-lab-main` checkout 的 `outputs/eval/tray_split_20k`、`tray_split_30k`，不在版控。
 
+## 重跑與 25 步（11-22）
+
+同一個 `step-030000`，在 vast.ai community 的 RTX PRO 5000（machine 149412）上用 `cloud/jobs/eval.yaml` 重評，`PHYSICS=ovphysx`、`--settle-steps 10`、seed 1,000,000 起 84 回合，程式 commit `87e4c19`，`N_ACTION_STEPS=10,25`，`RECORD=1` 把每回合錄成資料集公開上傳。
+
+| `n_action_steps` | 成功          | 掉落 | 時間到 | 錄影                                                                                                                                                                                         |
+| ---------------- | ------------- | ---- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10               | 55/84（65 %） | 18   | 11     | [`…_split_full_eval_step-030000`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full_eval_step-030000)                         |
+| 25               | 53/84（63 %） | 27   | 4      | [`…_split_full_eval_step-030000_chunkexec25`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full_eval_step-030000_chunkexec25) |
+
+- **重現了：** 10 步 55/84，原本 53/84；84 個回合編號與原本相同，76 回合結局一樣。
+- **25 步成功數相近，失敗型態不同：** 掉落從 18 增加到 27，時間到從 11 減到 4。
+- 逐回合結果在本機 `outputs/eval/pi05_tray07_ovphysx_30k/n10`、`n25`，不在版控；完整影像在上表的資料集。
+
 ## 機器與費用
 
 訓練約 $11，評估約 $0.45 與 $0.6。澳洲 machine 139338 兩次 ssh 被拒滿 5 分鐘，launcher 自動銷毀，共約 $0.2。訓練結束後主機停機但硬碟仍每小時約 $0.06，手動銷毀。
@@ -42,4 +55,4 @@
 ## 下一步
 
 - 降低掉落：17 個掉落是最大的失敗來源，還沒看是夾得不穩還是放的時候掉。
-- 沒有測實機。
+- 實機 70 回合是 45/70，見 [ovphysx 30K 的實機 70 回合](v1_pi05_tray07_ovphysx_real_zh_hant.md)。
