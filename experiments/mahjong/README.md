@@ -245,6 +245,7 @@ In date order; the Chinese titles are translated here.
 | [Straight-standing episodes, the action expert alone (10-25 to 10-26)](v1_pi05_standrack07_direct500_expert_zh_hant.md) | 0 of 14; the frozen features place the tile but not which way its glyph points; tiles then stand on either end |
 | [StandRack on ovphysx and its failures (11-02 to 11-03)](v1_pi05_standrack07_ovphysx_zh_hant.md)                        | 0 of 28 in all four, failing on the approach, 13 % of the frames                                               |
 | [Tray 30K on ovphysx (11-03)](v1_pi05_tray07_ovphysx_zh_hant.md)                                                        | 53 of 84, level with the old env's 57 of 84                                                                    |
+| [SmolVLA 6K on ovphysx (11-11)](v1_smolvla_tray07_ovphysx_6k_zh_hant.md)                                                | 0 of 84, 44 pushed and 40 timed out; the arm never neared the target; the model is off the Hub                 |
 
 **Other**
 

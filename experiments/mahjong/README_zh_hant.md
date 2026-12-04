@@ -167,6 +167,7 @@
 | [只用直接立起的回合，只練 action expert（10-25 到 10-26）](v1_pi05_standrack07_direct500_expert_zh_hant.md) | 14 回合成功 0；凍結的特徵看得出牌的位置，看不出字頭方向；之後改成不分上下 |
 | [ovphysx 上的 StandRack 與失敗分析（11-02 到 11-03）](v1_pi05_standrack07_ovphysx_zh_hant.md)               | 四組都是 0/28，失敗在靠近；靠近幀只佔 13 %                                |
 | [ovphysx 上的 Tray 30K（11-03）](v1_pi05_tray07_ovphysx_zh_hant.md)                                         | 53/84，和舊環境 57/84 相當                                                |
+| [ovphysx 上的 SmolVLA 6K（11-11）](v1_smolvla_tray07_ovphysx_6k_zh_hant.md)                                 | 0/84，推牌 44、時間到 40；手臂沒靠近目標牌，模型已從 Hub 刪除             |
 
 **其他**
 
