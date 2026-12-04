@@ -130,13 +130,30 @@ def policy_type(path: Path) -> str:
     return json.loads((path / "config.json").read_text())["type"]
 
 
+def rename_map(path: Path) -> dict[str, str]:
+    """The camera renames the checkpoint at path trained with, from its
+    preprocessor; empty if it has none."""
+    pre = path / "policy_preprocessor.json"
+    if not pre.is_file():
+        return {}
+    for step in json.loads(pre.read_text())["steps"]:
+        if step.get("registry_name") == "rename_observations_processor":
+            return step.get("config", {}).get("rename_map") or {}
+    return {}
+
+
 def policy_args(ckpt: Path, steps: str) -> list[str]:
     """serve.py's and dagger.py's arguments for lerobot-eval to run ckpt,
     steps steps of each chunk. ACT's config has no compile_model, and
-    lerobot-eval rejects a field it does not know."""
+    lerobot-eval rejects a field it does not know. A checkpoint trained
+    with --rename_map, as SmolVLA's are, gets it again: lerobot-eval
+    replaces the preprocessor's map with its own, empty by default."""
     args = [f"--eval-arg=--policy.n_action_steps={steps}"]
     if policy_type(ckpt) != "act":
         args.append("--eval-arg=--policy.compile_model=false")
+    renames = rename_map(ckpt)
+    if renames:
+        args.append(f"--eval-arg=--rename_map={json.dumps(renames)}")
     return args
 
 

@@ -31,7 +31,7 @@ task yaml 就是啟動器對 job 所知道的全部。`vast.py` 呼叫 vast.ai �
 | vast.ai API key | `~/.config/vastai/vast_api_key`                      | 檔案內容只有 key；`vastai` CLI 的 `set api-key` 也會寫這裡，但這個專案不再安裝 CLI |
 | SSH 金鑰        | `~/.ssh/id_ed25519`，或 `VAST_SSH_KEY`               | 公鑰會掛到每台新機器上：只靠帳號上登記的金鑰連線會被拒絕                           |
 | Hub token       | shell 或 repository 根目錄 `.env` 的 `HF_TOKEN_JOBS` | 見 [Hub repo 與 token](#hub-repo-與-token)                                         |
-| GitHub token    | shell 或 `.env` 的 `GITHUB_TOKEN_JOBS`               | 選用：讓主機從 GitHub 抓程式碼；見[會上傳什麼](#會上傳什麼) |
+| GitHub token    | shell 或 `.env` 的 `GITHUB_TOKEN_JOBS`               | 選用：讓主機從 GitHub 抓程式碼；見[會上傳什麼](#會上傳什麼)                        |
 | 其他 secret     | 依序從 shell、`.env` 取值                            | yaml 的 `secrets` 列出的項目                                                       |
 
 ## 啟動
@@ -56,24 +56,24 @@ uv run python cloud/vast/vast.py --state rec launch <同樣的參數> --yes
 
 `--state NAME` 寫在指令前面，把機器的狀態存在 `outputs/vast/NAME.json`，所以可以同時開好幾台：每台機器用一個名字，之後對它下的指令都帶同一個名字。
 
-| `launch` 旗標                   | 預設                | 意思                                                                                                                                                                                               |
-| ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--gpus <GPU> ...`              | 必填                | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上                                                                                                              |
-| `--max-hours <H>`               | 必填                | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                                                                                                                                         |
-| `--task <yaml>`                 | `train_pi05.yaml`   | 要跑的 job                                                                                                                                                                                         |
-| `--env KEY=VALUE`               |                     | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                                                                                                                                      |
-| `--commit <ref>`                | `HEAD`              | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動                                                                                                                       |
-| `--max-dph`、`--disk`           | 每小時 $2.1、220 GB | 機器每小時的價格上限；硬碟大小                                                                                                                                                                     |
-| `--ram`、`--cpus`               | 見下、8             | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
-| `--cpu-exclude <regex>`         | Xeon E3、E5、E7 與 X5000 | 略過 CPU 名稱符合的主機；預設是 2016 年或更早的 Xeon，`''` 不略過任何一台。`offers` 會列出每筆的 CPU。托盤在 E5-2695 v4 上錄製比量測慢 1.4 倍，Stand 慢 1.6 倍 |
-| `--max-traffic <usd>`           | 不限 | 略過上傳或下載每 GB 超過此價的主機；pi0.5 的完整 checkpoint 約 40 GB |
-| `--community`                   | 關                  | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
-| `--machine`                     | 最便宜的            | 租這台機器的 offer                                                                                                                                                                                 |
-| `--no-secret`                   |                     | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |
-| `--reuse-host`                  |                     | 在已租的機器上執行                                                                                                                                                                                 |
-| `--follow`                      | 關                  | 留到 run 結束，驗證結果後刪機器；`results` 用到的 env 是空的就拒絕啟動                                                                                                                             |
-| `-- <lerobot-train 參數>`       |                     | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會印出主機實際會跑的完整指令 |
-| `--watchdog`、`--min-down-mbps` | stop、20            | 見[安全機制](#安全機制)                                                                                                                                                                            |
+| `launch` 旗標                   | 預設                     | 意思                                                                                                                                                                                               |
+| ------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--gpus <GPU> ...`              | 必填                     | 要從哪些 GPU 裡租；只收 `GPU_NAMES` 裡、照 vast.ai 拼法的名稱：有 RT core、24 GB 以上                                                                                                              |
+| `--max-hours <H>`               | 必填                     | 時間一到就暫停機器，不論狀況如何；也是租之前印出的費用上限                                                                                                                                         |
+| `--task <yaml>`                 | `train_pi05.yaml`        | 要跑的 job                                                                                                                                                                                         |
+| `--env KEY=VALUE`               |                          | 設定 task 的 `envs`；task 沒有的 key 會被拒絕                                                                                                                                                      |
+| `--commit <ref>`                | `HEAD`                   | 要跑的程式碼；沒給時，working tree 有未 commit 或 untracked 的檔案就拒絕啟動                                                                                                                       |
+| `--max-dph`、`--disk`           | 每小時 $2.1、220 GB      | 機器每小時的價格上限；硬碟大小                                                                                                                                                                     |
+| `--ram`、`--cpus`               | 見下、8                  | 主機記憶體（GB）；CPU 核心數                                                                                                                                                                       |
+| `--cpu-exclude <regex>`         | Xeon E3、E5、E7 與 X5000 | 略過 CPU 名稱符合的主機；預設是 2016 年或更早的 Xeon，`''` 不略過任何一台。`offers` 會列出每筆的 CPU。托盤在 E5-2695 v4 上錄製比量測慢 1.4 倍，Stand 慢 1.6 倍                                     |
+| `--max-traffic <usd>`           | 不限                     | 略過上傳或下載每 GB 超過此價的主機；pi0.5 的完整 checkpoint 約 40 GB                                                                                                                               |
+| `--community`                   | 關                       | 租個人提供的主機：先讀 [community 主機](#community-主機)                                                                                                                                           |
+| `--machine`                     | 最便宜的                 | 租這台機器的 offer                                                                                                                                                                                 |
+| `--no-secret`                   |                          | 不把 task 的某個 secret 放上主機                                                                                                                                                                   |
+| `--reuse-host`                  |                          | 在已租的機器上執行                                                                                                                                                                                 |
+| `--follow`                      | 關                       | 留到 run 結束，驗證結果後刪機器；`results` 用到的 env 是空的就拒絕啟動                                                                                                                             |
+| `-- <lerobot-train 參數>`       |                          | 訓練用，放在其他旗標之後：額外的 `lerobot-train` 參數，優先於 job 的 `TRAIN_DEFAULTS` 和 `train_lerobot.sh` 的 preset；同一個 `--key=value` 給兩次取最後一個。dry run 會印出主機實際會跑的完整指令 |
+| `--watchdog`、`--min-down-mbps` | stop、20                 | 見[安全機制](#安全機制)                                                                                                                                                                            |
 
 `--reuse-host` 一樣要帶必填的旗標，所以把同樣的參數再給一次。修好並 commit 之後，用 `launch <同樣的參數> --commit <新的 sha> --reuse-host` 在同一台機器重跑，setup 只要幾秒。`--ram` 會覆蓋 task 的 preflight 算出的 `MIN_RAM_GB`。 task 還沒宣告 `results` 之前的 commit，請用當時版本的 `vast.py` 跑；用現在的版本時，`--follow` 必須搭配 `--fetch`，當時的 `lab.yaml` 也還在找 `~/sky_workdir`。
 
@@ -132,18 +132,19 @@ eval job 的 `SERVE_ARGS` 會傳給 `serve.py`，例如 `--action-ema 0.5`。
 
 各 job 是平行的，彼此不互相呼叫。job 只從自己的 `envs` 取得輸入，產出邊做邊送離主機，所以主機中途不見也損失不多：訓練 job 每存一個 checkpoint 就推上 Hub，錄製則分段上傳。
 
-| Job               | 內容                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `accept.yaml`     | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy                                                           |
-| `record.yaml`     | 錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`                                                                    |
-| `eval.yaml`       | 在 `TASK` 上評估 Hub 的 checkpoint，可依序評估多個模型或多組 `N_ACTION_STEPS`；`RECORD=1` 同時錄下評估回合並轉成資料集 |
-| `dagger.yaml`     | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程                                                               |
-| `test.yaml`       | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`                                                              |
-| `train_act.yaml`  | 用 `scripts/train/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                        |
-| `train_pi05.yaml` | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                                       |
-| `lab.yaml`        | 不是獨立的 job：在主機上裝好 Isaac Lab，執行 `CMD` 指定的腳本                                                          |
+| Job                  | 內容                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `accept.yaml`        | 在 `PHYSICS` 上驗收 `RECORD_ARGS` 錄製時用的 scripted policy                                                           |
+| `record.yaml`        | 錄 `RECORD_ARGS` 的資料集，檢查後推到 `HUB_DATASET`                                                                    |
+| `eval.yaml`          | 在 `TASK` 上評估 Hub 的 checkpoint，可依序評估多個模型或多組 `N_ACTION_STEPS`；`RECORD=1` 同時錄下評估回合並轉成資料集 |
+| `dagger.yaml`        | 托盤 task 的模擬 DAgger：錄下 scripted policy 接手的過程                                                               |
+| `test.yaml`          | 在 GPU 上以 `PHYSICS` 跑 Isaac Lab 的測試，含 `--run-sim`                                                              |
+| `train_act.yaml`     | 用 `scripts/train/train_lerobot.sh act` 在 Hub 資料集上訓練 ACT                                                        |
+| `train_pi05.yaml`    | 從 `lerobot/pi05_base` 在 Hub 資料集上微調 pi0.5                                                                       |
+| `train_smolvla.yaml` | 從 `lerobot/smolvla_base` 在 Hub 資料集上微調 SmolVLA，VLM 解凍                                                        |
+| `lab.yaml`           | 不是獨立的 job：在主機上裝好 Isaac Lab，執行 `CMD` 指定的腳本                                                          |
 
-PI0、SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../archive/cloud/skypilot/README_zh_hant.md)。
+PI0、舊版 SmolVLA 和 VLABench 的 task 已封存在 [`archive/cloud/skypilot`](../archive/cloud/skypilot/README_zh_hant.md)。
 
 | 腳本                 | 使用者                                                                                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------- |

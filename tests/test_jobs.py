@@ -60,7 +60,7 @@ def test_the_policy_leaves_out_what_does_not_change_the_episodes():
     assert policy_of(TRAY.replace("--episodes 1000", "--episodes 20")) == p
 
 
-def test_skip_frames_is_the_policys_start_still_hold():
+def test_skip_frames_is_the_policy_start_still_hold():
     held = policy_of("--task tray --skip-frames 10")
     assert "skip_frames" not in held
     assert held["start_still_steps"] == 10
@@ -452,7 +452,7 @@ def train_env(job: str, **more) -> dict[str, str]:
     return envs | {"DATASET_REPO": "u/mahjong_v1_tray07_twos_physx"} | more
 
 
-@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
+@pytest.mark.parametrize("job", ("train_pi05", "train_act", "train_smolvla"))
 @pytest.mark.parametrize(
     "hub_repo, ok",
     [
@@ -509,6 +509,7 @@ def test_a_run_of_a_model_needs_it_and_a_name(job):
     [
         ("train_act", "--policy.type=act"),
         ("train_pi05", "--policy.compile_model=true"),
+        ("train_smolvla", "--policy.train_expert_only=false"),
     ],
 )
 def test_a_preflight_shows_what_the_host_will_train_with(capsys, job, shown):
@@ -532,6 +533,28 @@ def test_a_policy_is_run_with_the_arguments_its_config_takes(
     args = job_common.policy_args(tmp_path, "5")
     assert "--eval-arg=--policy.n_action_steps=5" in args
     assert ("--eval-arg=--policy.compile_model=false" in args) == compile_arg
+    assert not any(a.startswith("--eval-arg=--rename_map") for a in args)
+
+
+def test_a_checkpoint_trained_with_renamed_cameras_is_evaluated_with_them(
+    tmp_path,
+):
+    renames = {"observation.images.front_cam": "observation.images.camera1"}
+    (tmp_path / "config.json").write_text('{"type": "smolvla"}')
+    (tmp_path / "policy_preprocessor.json").write_text(
+        json.dumps(
+            {
+                "steps": [
+                    {
+                        "registry_name": "rename_observations_processor",
+                        "config": {"rename_map": renames},
+                    }
+                ]
+            }
+        )
+    )
+    args = job_common.policy_args(tmp_path, "10")
+    assert f"--eval-arg=--rename_map={json.dumps(renames)}" in args
 
 
 def test_the_preprocessor_pads_the_prompt_to_80(tmp_path):
@@ -644,7 +667,7 @@ def test_a_collection_is_pushed_with_its_run(ran, monkeypatch):
     assert (ran / "m_dagger/meta/run.json").exists()
 
 
-@pytest.mark.parametrize("job", ("train_pi05", "train_act"))
+@pytest.mark.parametrize("job", ("train_pi05", "train_act", "train_smolvla"))
 def test_hub_training_uses_trackio_without_a_wandb_key(job):
     spec = job_yaml(job)
     assert "WANDB_API_KEY" not in (spec.get("secrets") or {})
