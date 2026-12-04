@@ -80,7 +80,7 @@ tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
 # pi0.5 fine-tuned on {dataset}
 
 Fine-tuned from [{base}](https://huggingface.co/{base})
-(revision `{revision}`) with pinned LeRobot main commit 38b975c5 on the LeRobot dataset
+(revision `{revision}`) with LeRobot v0.7.0 on the LeRobot dataset
 `{repo}` (run `{job}`, code at commit
 [`{sha}`](https://github.com/tc-huang/mahjong-lab/tree/{sha})),
 with these `lerobot-train` arguments, the presets of
