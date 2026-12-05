@@ -452,7 +452,9 @@ def train_env(job: str, **more) -> dict[str, str]:
     return envs | {"DATASET_REPO": "u/mahjong_v1_tray07_twos_physx"} | more
 
 
-@pytest.mark.parametrize("job", ("train_pi05", "train_act", "train_smolvla"))
+@pytest.mark.parametrize(
+    "job", ("train_pi05", "train_fineart_vla", "train_act", "train_smolvla")
+)
 @pytest.mark.parametrize(
     "hub_repo, ok",
     [
@@ -509,6 +511,7 @@ def test_a_run_of_a_model_needs_it_and_a_name(job):
     [
         ("train_act", "--policy.type=act"),
         ("train_pi05", "--policy.compile_model=true"),
+        ("train_fineart_vla", "--policy.type=fineart_vla"),
         ("train_smolvla", "--policy.train_expert_only=false"),
     ],
 )
@@ -780,6 +783,47 @@ def test_relative_actions_turn_the_policy_on_and_keep_global_quantiles_off():
         train.checks(env | {"GLOBAL_QUANTILES": "1"})
     assert "relative to the state" in train_card.card(
         env | {"GIT_COMMIT": "abc"}, "x", "j", "c"
+    )
+
+
+def test_fineart_vla_trains_only_on_subtasks_and_subtasks_only_it():
+    train.checks(train_env("train_fineart_vla"))
+    with pytest.raises(SystemExit, match="SUBTASKS=1"):
+        train.checks(train_env("train_fineart_vla", SUBTASKS="0"))
+    with pytest.raises(SystemExit, match="SUBTASKS is FineART-VLA's"):
+        train.checks(train_env("train_pi05", SUBTASKS="1"))
+    train.checks(train_env("train_fineart_vla", RELATIVE_ACTIONS="1"))
+    with pytest.raises(SystemExit, match="RELATIVE_ACTIONS"):
+        train.checks(train_env("train_act", RELATIVE_ACTIONS="1"))
+
+
+def test_a_fineart_vla_setup_annotates_the_dataset_it_fetched(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(train, "HOME", tmp_path)
+    monkeypatch.setattr(train, "BASE", tmp_path / "pi05_base")
+    monkeypatch.setattr(train, "fetch", lambda *a: calls.append(("fetch", a[0])))
+    monkeypatch.setattr(train, "_run", lambda *a, **k: calls.append(a[1:2]))
+    monkeypatch.setattr(train, "edit_preprocessor", lambda path: None)
+    train.setup(train_env("train_fineart_vla", GIT_COMMIT="abc"))
+    assert calls[:3] == [
+        ("fetch", "lerobot/pi05_base"),
+        ("fetch", "u/mahjong_v1_tray07_twos_physx"),
+        ("src/data/subtask_annotations.py",),
+    ]
+    assert ("src/data/training_seeds.py",) in calls
+    assert (
+        train.train_environment(train_env("train_fineart_vla"), "~", "j")["PI05_PATH"]
+        == "~/pi05_base"
+    )
+
+
+def test_a_fineart_vla_card_names_it_and_its_subtasks():
+    env = train_env("train_fineart_vla", GIT_COMMIT="abc")
+    text = train_card.card(env, "x", "j", "c")
+    assert "# FineART-VLA (pi0.5 with subtask prediction) fine-tuned on x" in text
+    assert "fineart_vla" in text and "subtask annotations" in text
+    assert "subtask" not in train_card.card(
+        train_env("train_pi05", GIT_COMMIT="abc"), "x", "j", "c"
     )
 
 

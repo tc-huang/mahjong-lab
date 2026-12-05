@@ -13,13 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# Train a LeRobot policy (ACT, PI0, PI0.5, SmolVLA or Multi-Task DiT) on a
+# Train a LeRobot policy (ACT, PI0, PI0.5, FineART-VLA, SmolVLA or Multi-Task DiT) on a
 # local LeRobot v3 dataset with lerobot-train. Arguments after the policy name
 # are passed to lerobot-train after the presets below, so they override them.
 #
 # Usage:
 #   DATASET_ROOT=dataset/mahjong_v1/reach07_twos \
-#     scripts/train/train_lerobot.sh {act|pi0|pi05|smolvla|multi_task_dit} \
+#     scripts/train/train_lerobot.sh {act|pi0|pi05|fineart_vla|smolvla|multi_task_dit} \
 #     [lerobot-train args...]
 #
 # Environment:
@@ -32,13 +32,14 @@
 #                    pretrained_model to train on from it (default:
 #                    lerobot/smolvla_base). lerobot-train reads the first
 #                    --policy.path only, so a later one cannot override it.
-#   PI05_PATH        PI0.5 only: checkpoint to fine-tune from, weights and
-#                    processors (default: lerobot/pi05_base)
+#   PI05_PATH        PI0.5 and FineART-VLA: checkpoint to fine-tune from,
+#                    weights and processors (FineART-VLA: its split_camera
+#                    step only) (default: lerobot/pi05_base)
 #   RESUME_FROM      resume a run: a checkpoint's train_config.json, or a Hub
 #                    repo of checkpoints/<step>/ (lerobot's --config_path).
 #                    The checkpoint's config replaces the preset, so repeat
 #                    the arguments of the run it continues.
-#   HF_TOKEN         PI0 and PI0.5: Hugging Face token whose account has
+#   HF_TOKEN         PI0, PI0.5 and FineART-VLA: Hugging Face token whose account has
 #                    accepted the google/paligemma-3b-pt-224 license
 #                    (tokenizer).
 #   TRAIN_UNAME      the OS to resolve the command for, e.g. Linux to see what
@@ -185,6 +186,30 @@ main() {
         --save_freq=4000
       )
       ;;
+    fineart_vla)
+      # pi0.5 plus subtask prediction (LeRobot's FineART-VLA), from the same
+      # PI05_PATH as pi05's preset. Its recipe trains on a dataset's subtask
+      # annotations (src/data/subtask_annotations.py): 30 % of samples predict
+      # the subtask from the task, the rest train the actions on the subtask.
+      # lerobot-train builds its processors from the config, not from
+      # PI05_PATH's policy_preprocessor.json, so the prompt length is given
+      # here, and lerobot_train_mahjong.py puts a split_camera step back. The
+      # text and FAST losses train the VLM, so it cannot train the expert only.
+      preset=(
+        --policy.type=fineart_vla
+        --policy.pretrained_path="${pretrained_path}"
+        --policy.train_expert_only=false
+        --policy.freeze_vision_encoder=true
+        --policy.tokenizer_max_length=80
+        --policy.gradient_checkpointing=true
+        --policy.compile_model="${compile_model}"
+        --policy.compile_mode=default
+        --policy.scheduler_decay_steps=12000
+        --batch_size=16
+        --steps=12000
+        --save_freq=4000
+      )
+      ;;
     smolvla)
       # Fine-tune from smolvla_base, images padded to 512 x 512, at the batch
       # of LeRobot's SmolVLA guide. LeRobot's defaults freeze the whole VLM
@@ -228,7 +253,7 @@ main() {
       )
       ;;
     *)
-      err "unknown policy: ${policy} (expected act, pi0, pi05, smolvla or multi_task_dit)"
+      err "unknown policy: ${policy} (expected act, pi0, pi05, fineart_vla, smolvla or multi_task_dit)"
       usage
       exit 2
       ;;
@@ -253,7 +278,7 @@ main() {
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
   if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || [[ "${policy}" == smolvla ]] || \
-    { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
+    { [[ "${policy}" == pi05 || "${policy}" == fineart_vla ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)
   fi

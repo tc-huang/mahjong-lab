@@ -177,6 +177,64 @@ def test_without_a_split_step_or_with_features_given_nothing_changes(
     assert seen == [{}, {}, given]
 
 
+def test_a_rebuilt_preprocessor_gets_the_checkpoints_split_step(
+    train_mahjong, tmp_path
+):
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+
+    from models.split_camera import NAME, SplitCameraProcessorStep
+
+    saved = SplitCameraProcessorStep(padded=["observation.images.gripper_cam"])
+    split = tmp_path / "split"
+    split.mkdir()
+    checkpoint(
+        split,
+        [
+            {"registry_name": "rename_observations_processor", "config": {}},
+            {"registry_name": NAME, "config": saved.get_config()},
+        ],
+    )
+    first, last = object(), object()
+
+    def rebuilt(policy_cfg, pretrained_path=None, **kwargs):
+        return SimpleNamespace(steps=[first, last]), "post"
+
+    make = train_mahjong.with_split_processor(rebuilt)
+    pre, post = make(policy_cfg=PI05Config(pretrained_path=str(split)))
+    assert post == "post"
+    assert pre.steps[0] is first and pre.steps[2] is last
+    assert isinstance(pre.steps[1], SplitCameraProcessorStep)
+    assert pre.steps[1].get_config() == saved.get_config()
+
+
+def test_processors_with_a_split_step_or_none_saved_are_left_alone(
+    train_mahjong, tmp_path
+):
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+
+    from models.split_camera import NAME, SplitCameraProcessorStep
+
+    split = tmp_path / "split"
+    split.mkdir()
+    checkpoint(split, [{"registry_name": NAME, "config": {}}])
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    checkpoint(
+        plain, [{"registry_name": "rename_observations_processor", "config": {}}]
+    )
+    loaded = [object(), SplitCameraProcessorStep(), object()]
+    keep = train_mahjong.with_split_processor(
+        lambda **kw: (SimpleNamespace(steps=list(loaded)), "post")
+    )
+    assert keep(policy_cfg=PI05Config(pretrained_path=str(split)))[0].steps == loaded
+    steps = [object(), object()]
+    make = train_mahjong.with_split_processor(
+        lambda **kw: (SimpleNamespace(steps=list(steps)), "post")
+    )
+    for cfg in (PI05Config(pretrained_path=str(plain)), PI05Config()):
+        assert make(policy_cfg=cfg)[0].steps == steps
+
+
 @pytest.mark.parametrize(
     "kind, dtype", [("smolvla", torch.float32), ("act", torch.bfloat16)]
 )

@@ -1,0 +1,66 @@
+# Fine-tune LeRobot's FineART-VLA, pi0.5 with subtask prediction, on a Hub
+# StandRack dataset, pushing each checkpoint to the Hub (train.py;
+# cloud/README.md). The job writes the subtask annotations into its copy of
+# the dataset (SUBTASKS=1), as train_pi05.yaml's options otherwise go:
+#   uv run python cloud/vast/vast.py --state train launch --commit <sha> \
+#     --gpus "RTX PRO 6000 S" "RTX PRO 6000 WS" --max-hours 8 \
+#     --task cloud/jobs/train_fineart_vla.yaml \
+#     --env DATASET_REPO=<owner>/<dataset> \
+#     --env HUB_REPO=<owner>/fineart_vla_<dataset>_<variant> \
+#     -- --steps=30000 --policy.scheduler_decay_steps=30000
+envs:
+  POLICY: fineart_vla
+  DATASET: ""
+  DATASET_REPO: ""
+  # lerobot-train's arguments, over train_lerobot.sh's presets, under
+  # TRAIN_ARGS. Gradient checkpointing is off: it peaks near 90 GB, so
+  # SPLIT_FRONT_CAM=1 or a card under 96 GB needs it back on, with
+  # --policy.gradient_checkpointing=true in TRAIN_ARGS.
+  TRAIN_DEFAULTS: "--trackio.enable=true --trackio.disable_artifact=true --num_workers=8 --policy.gradient_checkpointing=false"
+  # More lerobot-train arguments, which vast.py launch takes after --.
+  TRAIN_ARGS: ""
+  # The checkpoint to start from; another run's trains on from it, e.g.
+  # BASE_REVISION=step-012000.
+  BASE_REPO: lerobot/pi05_base
+  BASE_REVISION: main
+  HUB_REPO: ""
+  # 0: keep the README a repo already has, e.g. one carrying a public repo's terms.
+  HUB_CARD: "1"
+  # 1: a new repo is private, else public.
+  HUB_PRIVATE: "0"
+  # 1: q01 to q99 of all the dataset's frames, for a dataset LeRobot 0.6.1
+  # recorded or to compare with a training on one; 0: the dataset's own.
+  GLOBAL_QUANTILES: "0"
+  # 1: write the subtask annotations into the dataset fetched
+  # (src/data/subtask_annotations.py), which FineART-VLA's recipe trains on.
+  SUBTASKS: "1"
+  # 1: delta actions, with the dataset's stats rewritten for them (train.py).
+  RELATIVE_ACTIONS: "0"
+  SPLIT_FRONT_CAM: "0"
+  # 1: the older stretched halves instead of squares at each side.
+  SPLIT_STRETCH: "0"
+  # 1: also shrink gripper_cam with antialiasing, not with pi0.5's own resize.
+  SPLIT_FIT_GRIPPER: "0"
+  # bf16: autocast over float32 weights, with fused AdamW; empty: float32. With
+  # gradient checkpointing off it peaks near 90 GB and runs 1.93 times as fast
+  # (docs/mahjong_pitfalls.md).
+  AMP: "bf16"
+  # Gets each checkpoint whole, public unless HUB_PRIVATE=1; empty: <HUB_REPO>_resume; none: off.
+  RESUME_REPO: ""
+  # 1: carry on from the newest checkpoint there, with the same arguments.
+  RESUME: "0"
+  # Stop after this run-relative checkpoint is fully uploaded to both Hub repos.
+  # Requires the resume repo so the run can continue with optimizer and LR state.
+  STOP_AFTER_CHECKPOINT: ""
+  # The code's commit, which vast.py sets.
+  GIT_COMMIT: ""
+
+secrets:
+  # Reads the gated google/paligemma-3b-pt-224 tokenizer and writes HUB_REPO.
+  HF_TOKEN: null
+
+preflight: cloud/jobs/preflight.py train
+setup: bash cloud/jobs/setup_train.sh
+run: PATH="$HOME/.local/bin:$PATH" uv run --no-dev python cloud/jobs/train.py run
+results:
+  hub: { repo: $HUB_REPO, type: model, file: model.safetensors }

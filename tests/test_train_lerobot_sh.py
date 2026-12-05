@@ -141,3 +141,32 @@ def test_resume_replaces_the_presets_with_the_checkpoints_config(training_comman
     shown = {line.strip(" \\") for line in lines[1:]}
     assert {"--resume=true", "--config_path=/x/train_config.json"} <= shown
     assert "--policy.type=pi05" not in shown
+
+
+def test_fineart_vla_trains_from_pi05_base_with_a_short_prompt(training_command):
+    lines = training_command(
+        "--policy.device=cuda", extra={"PRINT_COMMAND": "1"}, policy="fineart_vla"
+    )
+    shown = {line.strip(" \\") for line in lines[1:]}
+    assert {
+        "--policy.type=fineart_vla",
+        "--policy.pretrained_path=lerobot/pi05_base",
+        "--policy.train_expert_only=false",
+        "--policy.tokenizer_max_length=80",
+    } <= shown
+
+
+def test_a_split_base_trains_fineart_vla_through_the_mahjong_entry(
+    training_command, tmp_path
+):
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.mkdir()
+    (checkpoint / "policy_preprocessor.json").write_text(
+        json.dumps(
+            {"steps": [{"registry_name": "split_camera_processor", "config": {}}]}
+        )
+    )
+    args = training_command(
+        "--policy.device=cuda", pretrained=checkpoint, policy="fineart_vla"
+    )
+    assert args[3:5] == ["python", "scripts/train/lerobot_train_mahjong.py"]

@@ -59,12 +59,21 @@ def processor_note(env) -> str:
             " overlapping views, `front_cam` and `front_cam_right`, each 224 x"
             f" 224, {fitted}{gripper} (src/models/split_camera.py)."
         )
+    if env.get("SUBTASKS") == "1":
+        note += (
+            " It trained on the dataset's subtask annotations, written by"
+            " src/data/subtask_annotations.py: its actions follow a subtask"
+            " prompt, which it can also predict from the task."
+        )
     return note
 
 
 def card(env, dataset: str, job: str, command: str) -> str:
-    """The Hub card of a pi0.5 training job on dataset, the directory's name,
-    run by command, every argument lerobot-train gets."""
+    """The Hub card of a pi0.5 or FineART-VLA training job on dataset, the
+    directory's name, run by command, every argument lerobot-train gets."""
+    fineart = env.get("POLICY") == "fineart_vla"
+    model = "FineART-VLA (pi0.5 with subtask prediction)" if fineart else "pi0.5"
+    tags = "lerobot, pi05, fineart_vla" if fineart else "lerobot, pi05"
     base, revision = env["BASE_REPO"], env["BASE_REVISION"]
     repo, sha = env["DATASET_REPO"], env["GIT_COMMIT"]
     weights = "float32, with bf16 autocast" if env.get("AMP") else "float32"
@@ -74,10 +83,10 @@ license: gemma
 pipeline_tag: robotics
 base_model: {base}
 datasets: [{repo}]
-tags: [lerobot, pi05, mahjong, so101, simulation, isaac-lab]
+tags: [{tags}, mahjong, so101, simulation, isaac-lab]
 ---
 
-# pi0.5 fine-tuned on {dataset}
+# {model} fine-tuned on {dataset}
 
 Fine-tuned from [{base}](https://huggingface.co/{base})
 (revision `{revision}`) with LeRobot v0.7.0 on the LeRobot dataset

@@ -36,6 +36,11 @@ starts from, the gripper staying absolute, and rewrites the dataset's stats as
 those of such chunks, as the policy is normalized by them; the Hub copy is left
 as it is. It takes the place of GLOBAL_QUANTILES, which would overwrite them.
 RESUME=1 fetches the newest checkpoint of the resume repo, to carry on from it.
+POLICY=fineart_vla trains LeRobot's FineART-VLA, pi0.5 with subtask
+prediction, as pi0.5 is trained, from the same base and with the same
+options; it needs SUBTASKS=1, which writes the dataset's subtask annotations
+(src/data/subtask_annotations.py) into the copy fetched, so the Hub dataset
+needs none.
 
 run trains with scripts/train/train_lerobot.sh and TRAIN_DEFAULTS and TRAIN_ARGS,
 split on spaces, pushing each checkpoint to HUB_REPO as it is saved
@@ -60,6 +65,8 @@ from job_common import ROOT
 from train_card import NOTICE, card
 
 HOME = Path.home()
+PI05_FAMILY = ("pi05", "fineart_vla")
+"""The policies that train from pi05_base, with its options."""
 BASE = HOME / "pi05_base"
 FETCH_SECONDS = 900
 DOWNLOAD = (
@@ -138,9 +145,13 @@ def checks(env) -> None:
             sys.exit("STOP_AFTER_CHECKPOINT must be a positive checkpoint step")
         if stop_after <= 0 or not resume_repo(env):
             sys.exit("STOP_AFTER_CHECKPOINT requires a positive step and resume repo")
+    if env["POLICY"] == "fineart_vla" and env.get("SUBTASKS") != "1":
+        sys.exit("FineART-VLA trains on subtask annotations: set SUBTASKS=1")
+    if env.get("SUBTASKS") == "1" and env["POLICY"] != "fineart_vla":
+        sys.exit("SUBTASKS is FineART-VLA's")
     if env.get("RELATIVE_ACTIONS") == "1":
-        if env["POLICY"] != "pi05":
-            sys.exit("RELATIVE_ACTIONS is pi0.5's")
+        if env["POLICY"] not in PI05_FAMILY:
+            sys.exit("RELATIVE_ACTIONS is pi0.5's and FineART-VLA's")
         if env.get("GLOBAL_QUANTILES") == "1":
             sys.exit(
                 "RELATIVE_ACTIONS and GLOBAL_QUANTILES both write the action stats"
@@ -183,12 +194,18 @@ def setup(env) -> None:
     if not env.get("GIT_COMMIT"):
         sys.exit("No GIT_COMMIT: launch with cloud/vast/vast.py")
     checks(env)
-    pi05 = env["POLICY"] == "pi05"
+    pi05 = env["POLICY"] in PI05_FAMILY
     root = HOME / "datasets" / dataset_of(env)
     if pi05:
         fetch(env["BASE_REPO"], "model", env["BASE_REVISION"], BASE)
     if not (root / "meta/info.json").is_file():
         fetch(env["DATASET_REPO"], "dataset", "main", root)
+    if env.get("SUBTASKS") == "1":
+        _run(
+            sys.executable, "src/data/subtask_annotations.py", root,
+            "--source-repo", env["DATASET_REPO"], "--source-revision", "main",
+            PYTHONPATH="src",
+        )  # fmt: skip
     if env.get("RELATIVE_ACTIONS") == "1":
         _run(sys.executable, "-c", RELATIVE_STATS, env["DATASET_REPO"], root)
     if pi05 and env.get("GLOBAL_QUANTILES") == "1":
@@ -252,7 +269,7 @@ def train_environment(env, home: Path | str, job: str) -> dict[str, str]:
         "DATASET_REPO_ID": env["DATASET_REPO"],
         "JOB_NAME": job,
     }
-    if env["POLICY"] == "pi05":
+    if env["POLICY"] in PI05_FAMILY:
         out["PI05_PATH"] = f"{home}/pi05_base"
     return out
 
@@ -281,7 +298,7 @@ def run(env) -> int:
         train_env["RESUME_FROM"] = (HOME / "resume_config").read_text()
     command = train_command(env)
     card_path = notice = None
-    if policy == "pi05":
+    if policy in PI05_FAMILY:
         notice = HOME / "NOTICE"
         notice.write_text(NOTICE)
         if env.get("HUB_CARD") == "1":

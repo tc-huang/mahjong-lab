@@ -17,10 +17,11 @@ weights and MPS.
 
 The pinned LeRobot supports bf16 autocast natively through
 --accelerator.mixed_precision=bf16. This entry point registers the
-split-camera preprocessor, keeps SmolVLA's weights in float32, applies the
-measured MPS training fixes and migrates the train_config.json of a
-checkpoint saved by LeRobot before 0.7.0. Arguments are passed through to
-lerobot-train.
+split-camera preprocessor, puts it back into processors that lerobot-train
+rebuilds from a policy's config (FineART-VLA's recipe), keeps SmolVLA's
+weights in float32, applies the measured MPS training fixes and migrates the
+train_config.json of a checkpoint saved by LeRobot before 0.7.0. Arguments
+are passed through to lerobot-train.
 """
 
 import json
@@ -82,33 +83,65 @@ def with_split_images(make):
     def wrapped(*args, **kwargs):
         cfg = kwargs["cfg"] if "cfg" in kwargs else args[0]
         ds_meta = kwargs.get("ds_meta")
-        pre = (
-            Path(cfg.pretrained_path) / "policy_preprocessor.json"
-            if cfg.pretrained_path
-            else None
-        )
-        if not cfg.input_features and ds_meta is not None and pre and pre.exists():
-            steps = json.loads(pre.read_text())["steps"]
-            split = [s for s in steps if s["registry_name"] == split_camera.NAME]
-            if split:
-                step = split_camera.SplitCameraProcessorStep(**split[0]["config"])
-                image = (3, *step.size)
-                features = {}
-                for key, f in dataset_to_policy_features(ds_meta.features).items():
-                    if f.type is FeatureType.ACTION:
-                        continue
-                    if key == step.source or key in step.padded:
-                        f = PolicyFeature(type=f.type, shape=image)
-                    features[key] = f
-                    if key == step.source:
-                        for region in step.regions:
-                            features[region] = PolicyFeature(FeatureType.VISUAL, image)
-                cfg.input_features = features
-                print(
-                    f"Input features with the split images: {list(features)}",
-                    flush=True,
-                )
+        saved = split_step_of(cfg.pretrained_path)
+        if not cfg.input_features and ds_meta is not None and saved is not None:
+            step = split_camera.SplitCameraProcessorStep(**saved["config"])
+            image = (3, *step.size)
+            features = {}
+            for key, f in dataset_to_policy_features(ds_meta.features).items():
+                if f.type is FeatureType.ACTION:
+                    continue
+                if key == step.source or key in step.padded:
+                    f = PolicyFeature(type=f.type, shape=image)
+                features[key] = f
+                if key == step.source:
+                    for region in step.regions:
+                        features[region] = PolicyFeature(FeatureType.VISUAL, image)
+            cfg.input_features = features
+            print(
+                f"Input features with the split images: {list(features)}",
+                flush=True,
+            )
         return make(*args, **kwargs)
+
+    return wrapped
+
+
+def split_step_of(pretrained_path) -> dict | None:
+    """The split_camera step of the checkpoint at pretrained_path's
+    preprocessor, as saved, or None."""
+    pre = (
+        Path(pretrained_path) / "policy_preprocessor.json" if pretrained_path else None
+    )
+    if pre is None or not pre.exists():
+        return None
+    steps = json.loads(pre.read_text())["steps"]
+    return next((s for s in steps if s["registry_name"] == split_camera.NAME), None)
+
+
+def with_split_processor(make):
+    """Put a checkpoint's split_camera step into processors built without it.
+
+    lerobot-train rebuilds a policy's processors from its config, not from
+    pretrained_path's policy_preprocessor.json, when the policy has a language
+    recipe, as FineART-VLA does. The split step that models.split_camera put
+    into that file would then be lost, while with_split_images still gives
+    the model the split images' inputs. The step goes where edit_checkpoint
+    puts it, after the first, so the checkpoints saved carry it too.
+    """
+
+    def wrapped(*args, **kwargs):
+        pre, post = make(*args, **kwargs)
+        cfg = kwargs["policy_cfg"] if "policy_cfg" in kwargs else args[0]
+        saved = split_step_of(cfg.pretrained_path)
+        has = any(
+            isinstance(s, split_camera.SplitCameraProcessorStep) for s in pre.steps
+        )
+        if saved is not None and not has:
+            step = split_camera.SplitCameraProcessorStep(**saved["config"])
+            pre.steps = [*pre.steps[:1], step, *pre.steps[1:]]
+            print("Put the split_camera step back into the preprocessor", flush=True)
+        return pre, post
 
     return wrapped
 
@@ -158,6 +191,9 @@ def main() -> None:
         migrate_legacy_ema(Path(config_path))
     lerobot_train.make_policy = with_fp32_weights(
         with_split_images(lerobot_train.make_policy)
+    )
+    lerobot_train.make_pre_post_processors = with_split_processor(
+        lerobot_train.make_pre_post_processors
     )
     if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
         Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
