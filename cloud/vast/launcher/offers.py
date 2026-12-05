@@ -30,6 +30,7 @@ each Stand chunk 1.6 times (experiments/mahjong/v1_tray07_twos_record_vast_ovphy
 GPU_NAMES = (
     "A10",
     "A40",
+    "H200",
     "H200 NVL",
     "L40",
     "L40S",
@@ -53,8 +54,9 @@ GPU_NAMES = (
     "RTX PRO 6000 WS",
 )
 """The GPUs --gpus takes, as vast.ai names them. The RTX cards support
-Isaac Lab rendering; H200 NVL is for training. The H200 pi0.5 benchmark is
-in experiments/mahjong/v1_pi05_h200_benchmark_zh_hant.md."""
+Isaac Lab rendering; H200 and H200 NVL, without RT cores, are for training.
+The H200 pi0.5 benchmark is in
+experiments/mahjong/v1_pi05_h200_benchmark_zh_hant.md."""
 MAX_DPH = 2.1
 DISK_GB = 220
 """pi0.5's base checkpoint, the dataset, the environment and two
