@@ -9,6 +9,9 @@
 #     --gpus "RTX PRO 5000" A40 --max-hours 2 \
 #     --task cloud/jobs/eval.yaml --env ACCEPT_EULA=Y --env REPO=<user>/<model> \
 #     --env REV=step-030000 --env NAME=<run> --env SERVE_ARGS="--settle-steps 10"
+# A FineART-VLA checkpoint on TASK=stand_rack needs SERVE_ARGS to carry
+# --subtasks oracle (the subtask read from the simulation as its prompt) or
+# --subtasks predict (the subtask it predicts itself, every chunk) (serve.py).
 envs:
   # The NVIDIA Isaac Sim Additional Software and Materials License: Y.
   ACCEPT_EULA: null

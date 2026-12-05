@@ -130,6 +130,18 @@ sat at the end against the rack's judge: its gap to the stop, its height
 off the groove's floor, its lean and its face's turn. A stand episode's says
 the same of the stand spot, and how many steps the target stood there as the
 stand task's judge has it.
+
+A StandRack episode's row also says when its subtask, as
+data.subtask_stages' SubtaskTracker reads it from the commanded gripper and
+the target's pose, first became each of the five (subtask_steps, -1 for one
+never reached) and which it ended on. --subtasks oracle gives the policy
+that subtask as each step's task, e.g. "pick up the standing tile", as a
+FineART-VLA checkpoint trained on data.subtask_annotations' subtasks takes
+it; --subtasks predict gives it the task and starts
+scripts/eval/lerobot_eval_subtasks.py in place of lerobot-eval, for the
+policy to predict each chunk's subtask itself, logged to <eval
+output>/subtasks.jsonl. A FineART-VLA checkpoint needs one of the two: it
+never trained to act on the whole task.
 """
 
 import _thread
@@ -150,6 +162,8 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from data.lerobot_format import GRIPPER, to_lerobot_units
+from data.subtask_stages import SUBTASKS, SubtaskTracker, tile_name, up_tilt_deg
 from mahjong_lab.lerobot_sim import DESCRIPTION_KEY, LeRobotSimEnv
 from mahjong_lab.remote.server import EnvServer
 from mahjong_lab.runtime import (
@@ -182,6 +196,9 @@ SETTLED_STEPS = 15
 """Steps in a row, 0.5 s, pointing at one tile that count as settling on it."""
 RACKS = {"rack": "Rack", "stand_rack": "StandRack"}
 """--task's rack tasks and the kind each is (tasks.rack.config.so101)."""
+SUBTASK_MODES = ("none", "oracle", "predict")
+"""--subtasks: the task as the prompt, the tracker's subtask, or the task
+for the policy to predict its subtask from."""
 
 
 def mm(value) -> float | None:
@@ -937,6 +954,10 @@ class RackVectorEnv(TrayVectorEnv):
         )
         slot = np.array(rack.pose.pos) + rotation(rack.pose.rot).numpy() @ slot
         self.pocket_xy = torch.tensor(slot[:2], dtype=torch.float32, device=self.device)
+        # A Rack task's target starts standing: its subtasks are not these.
+        self.tracker = None if cfg.start_standing else SubtaskTracker(self.num_envs)
+        self.subtasks = "none"
+        self.names = [""] * self.num_envs
 
     def _metrics(self) -> dict[str, np.ndarray]:
         from isaaclab.utils.math import matrix_from_quat, quat_apply
@@ -953,7 +974,10 @@ class RackVectorEnv(TrayVectorEnv):
         target = self.term.on_pad[:, 0]
         rows = torch.arange(self.num_envs, device=self.device)
         tile_pos = tiles.data.body_link_pos_w.torch[rows, target] - origins
-        tile_rot = matrix_from_quat(tiles.data.body_link_quat_w.torch[rows, target])
+        tile_quat = tiles.data.body_link_quat_w.torch[rows, target]
+        tile_rot = matrix_from_quat(tile_quat)
+        # Isaac Lab's quaternions are wxyz; up_tilt_deg takes xyzw.
+        up_tilt = up_tilt_deg(tile_quat[:, [1, 2, 3, 0]].cpu().numpy())
         start_z = self.term.start_pos[:, 2] - origins[:, 2]
         size, rack = self.layout.tile_size, self.layout.rack
         if self.rack_spec.either_end_up:
@@ -979,8 +1003,43 @@ class RackVectorEnv(TrayVectorEnv):
             "height_error_mm": at.height_error * 1000,
             "lean_error_deg": at.lean_error,
             "face_error_deg": at.face_error,
+            "tile_y_m": tile_pos[:, 1],
+            "tile_z_m": tile_pos[:, 2],
         }
-        return {k: v.cpu().numpy() for k, v in values.items()}
+        out = {k: v.cpu().numpy() for k, v in values.items()}
+        out["up_tilt_deg"] = up_tilt
+        return out
+
+    def _start_episodes(self) -> None:
+        super()._start_episodes()
+        if self.tracker is None:
+            return
+        self.tracker.reset()
+        self.names = [tile_name(i) for i in self.instructions]
+        steps = np.full((self.num_envs, len(SUBTASKS)), -1)
+        steps[:, 0] = 0
+        self.diag["subtask_steps"] = steps
+
+    def _track(self, going: np.ndarray) -> None:
+        super()._track(going)
+        if self.tracker is None or self.last_target is None:
+            return
+        commanded = self.last_target.cpu().numpy()
+        gripper = to_lerobot_units(commanded, self.joint_range[GRIPPER])[:, GRIPPER]
+        m = self.last
+        stage = self.tracker.update(
+            gripper, m["tile_z_m"], m["tile_y_m"], m["up_tilt_deg"], going
+        )
+        steps = self.diag["subtask_steps"]
+        rows = np.arange(self.num_envs)
+        first = going & (steps[rows, stage] < 0)
+        steps[first, stage[first]] = self.elapsed
+
+    def get_attr(self, name):
+        if name in ("task_description", "task") and self.subtasks == "oracle":
+            assert self.tracker is not None
+            return tuple(self.tracker.texts(self.names))
+        return super().get_attr(name)
 
     def _row(self, env_id: int, how: str) -> dict:
         row = {
@@ -996,6 +1055,10 @@ class RackVectorEnv(TrayVectorEnv):
             "face_error_deg",
         ):
             row[f"final_{key}"] = mm(self.last[key][env_id])
+        if self.tracker is not None:
+            row["subtasks"] = self.subtasks
+            row["subtask_steps"] = self.diag["subtask_steps"][env_id].tolist()
+            row["final_subtask"] = int(self.tracker.stage[env_id])
         return row
 
 
@@ -1040,12 +1103,26 @@ def lerobot_sim_server(vector: ReachVectorEnv, task: str, physics: str) -> EnvSe
     )
 
 
+def acts_on_subtasks(checkpoint: Path) -> bool:
+    """Whether the checkpoint's policy is one trained to act on a subtask
+    prompt, FineART-VLA."""
+    config = checkpoint / "config.json"
+    return config.is_file() and json.loads(config.read_text()).get("type") == (
+        "fineart_vla"
+    )
+
+
 def start_lerobot_eval(args, task: str) -> subprocess.Popen:
     """lerobot-eval of args.lerobot_eval against this server, in the
     repository's uv environment."""
     uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+    entry = (
+        ["python", "scripts/eval/lerobot_eval_subtasks.py"]
+        if args.subtasks == "predict"
+        else ["lerobot-eval"]
+    )
     command = [
-        uv, "run", "--frozen", "--no-dev", "lerobot-eval",
+        uv, "run", "--frozen", "--no-dev", *entry,
         f"--policy.path={args.lerobot_eval}",
         "--env.discover_packages_path=mahjong_lab.lerobot_plugin",
         "--env.type=mahjong",
@@ -1061,6 +1138,8 @@ def start_lerobot_eval(args, task: str) -> subprocess.Popen:
         *args.eval_arg,
     ]  # fmt: skip
     env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
+    if args.subtasks == "predict":
+        env["SUBTASK_LOG"] = str(args.eval_output_dir / "subtasks.jsonl")
     print(f"[serve] starting {' '.join(command)}")
     return subprocess.Popen(command, cwd=REPO, env=env)
 
@@ -1137,6 +1216,13 @@ def main() -> None:
         " files: DIR/episodes.hdf5 and episodes_failed.hdf5",
     )
     parser.add_argument(
+        "--subtasks",
+        choices=SUBTASK_MODES,
+        default="none",
+        help="stand_rack: prompt the policy with the task, the tracker's subtask"
+        " (oracle), or the subtask it predicts itself (predict)",
+    )
+    parser.add_argument(
         "--eval-arg",
         action="append",
         default=[],
@@ -1158,6 +1244,18 @@ def main() -> None:
         parser.error("the arm's, front_cam's and tray's moves are the tray task's")
     if args.target_radius is not None and args.task == "reach":
         parser.error("--target-radius is not the reach task's")
+    if args.subtasks != "none" and args.task != "stand_rack":
+        parser.error("--subtasks is the stand_rack task's")
+    if args.subtasks == "predict" and args.lerobot_eval is None:
+        parser.error("--subtasks predict runs its own lerobot-eval: --lerobot-eval")
+    if (
+        args.lerobot_eval
+        and args.subtasks == "none"
+        and acts_on_subtasks(args.lerobot_eval)
+    ):
+        parser.error(
+            "a FineART-VLA checkpoint acts on a subtask: --subtasks oracle or predict"
+        )
     if args.renderer == "mirabilis" and args.physics not in KITLESS:
         parser.error(f"--renderer mirabilis renders --physics {' or '.join(KITLESS)}")
     mirabilis = args.mirabilis_quality if args.renderer == "mirabilis" else None
@@ -1271,6 +1369,8 @@ def main() -> None:
                 settle_steps=args.settle_steps,
                 face_offset=args.face_offset,
             )
+            if isinstance(served, RackVectorEnv):
+                served.subtasks = args.subtasks
             if args.viz and (viewer := viser_server()) is not None:
                 from mahjong_lab.layout import read_layout
 
