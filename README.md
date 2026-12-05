@@ -17,7 +17,10 @@ testing each fix against the one before it; the
 the failed ones and their cost included.
 
 The real-arm rollouts, failures included, are public:
-[the 13 episodes of the best tray model](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10).
+[the 70 episodes of the ovphysx tray model at 30K](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang-mahjong/rollout_real_mahjong_v1_pi05_tray07_30k)
+(45 of 70) and
+[the 13 episodes of the PhysX tray model `vary_nodr`](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)
+(10 of 13).
 
 ## Results
 

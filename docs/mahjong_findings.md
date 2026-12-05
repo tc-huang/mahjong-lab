@@ -2,6 +2,8 @@
 
 English | [繁體中文](mahjong_findings_zh_hant.md)
 
+> **This page is a snapshot from 2026-11-01 and covers only the experiments on PhysX, before the move to ovphysx.** The data was later recorded again and evaluated on ovphysx, with every episode a public dataset: Tray 30K at 55 of 84 in simulation at 10 steps and 45 of 70 on the real arm, Reach 30K at 20 of 84 at 10 steps, for example; see [the experiment records' results](../experiments/mahjong/README.md#ovphysx-from-2026-11-02). Where this page says best so far, it means the PhysX results as of 2026-11-01.
+
 The original experiment records are written in time order, and their commands and paths stay as they were. This page keeps what is still useful now that the code has moved: what was learned, how strong the evidence is, and how far the numbers reach. Run-by-run details are in the [original records](https://github.com/tc-huang/mahjong-lab/blob/6486db7/experiments/mahjong/README.md) (pinned at commit `6486db7`, as are all links to them), which remain the source for each number; most are in Traditional Chinese. Debugging lessons and tool problems are in [Pitfalls of the mahjong experiments](mahjong_pitfalls.md).
 
 Statements about the current code were checked on 2026-11-01 against commit `6486db7`. Evidence comes in three grades: **shown** has an experiment or paired comparison behind it directly; **inferred** follows from shown results but was not tested alone; **unknown** could not be separated or was not measured.
@@ -10,7 +12,7 @@ Statements about the current code were checked on 2026-11-01 against commit `648
 
 Training on simulated demonstrations alone can produce a pi0.5 that puts the requested tile in the tray on the real arm (Two Dots, 10 of 13 episodes), but what got it there was mostly changing the demonstrations, not training longer. The three most useful changes: demonstrations that do not pause between moves and vary their grasp and hover; not relying on an exact start pose in training or on the arm; and splitting `front_cam` in two to enlarge the tiles. The largest counterexample: adding base domain randomization directly to the scripted demonstrations made the model push tiles almost every time in simulation. Recognition and the last few millimetres into the slot are unsolved, and standing up one of seven tiles has never succeeded.
 
-## Best result per task
+## Best result per task on PhysX (2026-11-01)
 
 Brackets are Wilson 95 % intervals computed from the counts.
 

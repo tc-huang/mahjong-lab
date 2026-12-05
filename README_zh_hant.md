@@ -9,7 +9,7 @@
 這個 repository 就是這個專案：在 Isaac Lab 裡建任務，用 scripted policy 錄示範，用 LeRobot 拿來訓練 ACT、SmolVLA 和 pi0.5，再把最好的 checkpoint 放到實體 SO-100 上跑。大部分的工作是找出 policy 為什麼失敗，再拿每個修正和前一個比；[實驗紀錄](experiments/mahjong/README_zh_hant.md)保留了每一次執行，包括失敗的和它們的費用。
 
 實機的 rollout 也公開了，包括失敗的回合：
-[最好的托盤模型的 13 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)。
+[ovphysx 托盤模型 30K 的 70 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang-mahjong/rollout_real_mahjong_v1_pi05_tray07_30k)（45/70），以及 [PhysX 托盤模型 `vary_nodr` 的 13 回合](https://huggingface.co/spaces/lerobot/visualize_dataset?path=tc-huang/eval_real_mahjong_v1_tray07_twos_vary_nodr_n10)（10/13）。
 
 ## 結果
 

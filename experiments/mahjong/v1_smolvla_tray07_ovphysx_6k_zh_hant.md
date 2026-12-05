@@ -4,8 +4,8 @@
 
 ## 結論
 
-1. **6K 是 0/84。** 推牌 44、時間到 40，沒有掉落；同一套評估下，pi0.5 30K 是 53/84。
-2. **手臂沒有靠近目標牌。** 夾爪離目標牌最近距離的中位數是 94.3 mm，pi0.5 30K 是 3.5 mm。84 回合裡只有 1 回合讓目標牌進到夾爪裡，沒有一回合抬高超過 10 mm。
+1. **6K 是 0/84。** 推牌 44、時間到 40，沒有掉落；同一套評估下，pi0.5 30K 是 55/84（11-22 錄影重評）。
+2. **手臂沒有靠近目標牌。** 夾爪離目標牌最近距離的中位數是 94.3 mm，pi0.5 30K 是 3.45 mm。84 回合裡只有 1 回合讓目標牌進到夾爪裡，沒有一回合抬高超過 10 mm。
 3. **推牌發生得很早。** 推牌回合中位數在第 67.5 步結束，夾爪離目標牌的最近距離中位數 103.3 mm，表示手臂在靠近目標之前就碰倒了別的牌。
 4. **這個結果不能代表 SmolVLA 練到 30K 的表現。** 只練了 6K 步；而且訓練設定已經無法完整確認（見[限制](#限制)）。
 5. **程式上的收穫保留下來了。** 解凍 VLM 的 preset、SmolVLA 的雲端訓練 job、評估時把 checkpoint 自己的相機對照傳回 `lerobot-eval`，以及把權重維持在 float32，都已經 commit 在 `smolvla` branch。
@@ -22,12 +22,12 @@
 
 ## 評估
 
-`mahjong_lab.scripts.serve`，`--physics ovphysx`，`--task tray`，14 個環境，84 回合，`--start-offset-deg 5`，`n_action_steps=10`，`--settle-steps 10`，seed 1,000,000 起，commit `4bd599e`。和 pi0.5 30K 的評估設定相同。
+`mahjong_lab.scripts.serve`，`--physics ovphysx`，`--task tray`，14 個環境，84 回合，`--start-offset-deg 5`，`n_action_steps=10`，`--settle-steps 10`，seed 1,000,000 起，commit `4bd599e`。和 pi0.5 30K 的評估設定相同；pi0.5 那列取自 11-22 在 commit `87e4c19` 錄影的重評 [`…_split_full_eval_step-030000`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full_eval_step-030000)。
 
 | 模型       | 成功          | 掉落 | 時間到 | 推牌 | 離目標最近的中位數 |
 | ---------- | ------------- | ---- | ------ | ---- | ------------------ |
 | SmolVLA 6K | **0/84**      | 0    | 40     | 44   | 94.3 mm            |
-| pi0.5 30K  | 53/84（63 %） | 17   | 14     | 0    | 3.5 mm             |
+| pi0.5 30K  | 55/84（65 %） | 18   | 11     | 0    | 3.45 mm            |
 
 | 結果   | 回合 | 步數中位數 | 離目標最近的中位數 |
 | ------ | ---- | ---------- | ------------------ |

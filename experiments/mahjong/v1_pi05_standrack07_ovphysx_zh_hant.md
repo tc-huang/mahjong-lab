@@ -1,6 +1,8 @@
 # v1 StandRack7TwosFaces：ovphysx 資料上的 pi0.5 與失敗分析（2026-11-02 到 11-03）
 
-在 ovphysx 重錄的 1,000 回合（不分上下）上練 pi0.5，先後試 delta action、絕對動作、從 30K 續練 20K，以及每 5 步重新推論。全部 0/28。同一套流程在 [Tray7TwosFaces](v1_pi05_tray07_ovphysx_zh_hant.md) 上是 53/84，所以問題較可能在這個 task 的資料或難度，不在流程。
+> **引用請用有錄影的 84 回合評估。** 下面 11-02 到 11-03 的四組 0/28 沒有公開逐回合結果。11-22 用續練模型（`..._split_full_from30k` 的 `main`）重評 84 回合並錄成資料集，`n_action_steps` 10 與 25 都是 0/84，見[25 步與 10 步、84 回合](#25-步與-10-步84-回合11-22)。
+
+在 ovphysx 重錄的 1,000 回合（不分上下）上練 pi0.5，先後試 delta action、絕對動作、從 30K 續練 20K，以及每 5 步重新推論。全部 0/28。同一套流程在 [Tray7TwosFaces](v1_pi05_tray07_ovphysx_zh_hant.md) 上是 53/84（11-22 錄影重評 10 步為 55/84），所以問題較可能在這個 task 的資料或難度，不在流程。
 
 ## 結論
 
@@ -47,13 +49,14 @@
 - 只走直接立起的路線、提高靠近幀的取樣比例，或放慢示範的靠近，哪一個有效：都還沒做。
 - 28 回合的誤差很大，只有差距明顯的比較才算數。
 
-## 25 步、84 回合（11-22）
+## 25 步與 10 步、84 回合（11-22）
 
 上面的評估都是 `n_action_steps` 10 或 5。只練 action expert 的本機實驗裡，同一類模型 10 步是 0、25 到 35 步才有成功，所以用 25 步把續練模型（`..._split_full_from30k` 的 `main`）重評一次：vast.ai community RTX PRO 5000（machine 142694），`cloud/jobs/eval.yaml`，`TASK=stand_rack`、`PHYSICS=ovphysx`、`--settle-steps 10`，seed 1,000,000 起 84 回合，commit `87e4c19`，`RECORD=1`。
 
 - **0/84：** 推牌 43、時間到 41。84 回合裡沒有一次把牌抬起超過 20 mm（`max_lift_mm` 中位數 0）。
 - 所以全參數模型的 0 不是重新規劃太頻繁造成的；失敗仍在第一次靠近與夾取。
 - 錄影：[`…_split_full_from30k_eval_chunkexec25`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_split_full_from30k_eval_chunkexec25)；逐回合結果在本機 `outputs/eval/pi05_standrack07_ovphysx_from30k_n25`，不在版控。
+- **10 步也是 0/84：** 同一個模型、同樣設定，只把 `n_action_steps` 改成 10（11-22 開始），推牌 37、時間到 47，`max_lift_mm` 最大 1.8 mm。錄影：[`…_split_full_from30k_eval`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_stand_rack07_twos_ovphysx_detour_vary_off5_split_full_from30k_eval)。
 
 ## 費用
 
