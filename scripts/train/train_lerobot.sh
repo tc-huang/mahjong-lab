@@ -193,8 +193,10 @@ main() {
       # the subtask from the task, the rest train the actions on the subtask.
       # lerobot-train builds its processors from the config, not from
       # PI05_PATH's policy_preprocessor.json, so the prompt length is given
-      # here, and lerobot_train_mahjong.py puts a split_camera step back. The
-      # text and FAST losses train the VLM, so it cannot train the expert only.
+      # here, and lerobot_train_mahjong.py, which it always runs through, puts
+      # a split_camera step back and spreads --max_eval_samples over the
+      # held-out episodes. The text and FAST losses train the VLM, so it
+      # cannot train the expert only.
       preset=(
         --policy.type=fineart_vla
         --policy.pretrained_path="${pretrained_path}"
@@ -278,7 +280,8 @@ main() {
   cd "${REPO_ROOT}"
   local preprocessor="${pretrained_path}/policy_preprocessor.json"
   if ((mps_training)) || [[ -n "${RESUME_FROM:-}" ]] || [[ "${policy}" == smolvla ]] || \
-    { [[ "${policy}" == pi05 || "${policy}" == fineart_vla ]] && [[ -f "${preprocessor}" ]] && \
+    [[ "${policy}" == fineart_vla ]] || \
+    { [[ "${policy}" == pi05 ]] && [[ -f "${preprocessor}" ]] && \
       grep -Eq '"registry_name"[[:space:]]*:[[:space:]]*"split_camera_processor"' "${preprocessor}"; }; then
     entry=(python scripts/train/lerobot_train_mahjong.py)
   fi

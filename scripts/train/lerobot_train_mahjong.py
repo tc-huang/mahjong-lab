@@ -19,7 +19,8 @@ The pinned LeRobot supports bf16 autocast natively through
 --accelerator.mixed_precision=bf16. This entry point registers the
 split-camera preprocessor, puts it back into processors that lerobot-train
 rebuilds from a policy's config (FineART-VLA's recipe), keeps SmolVLA's
-weights in float32, applies the measured MPS training fixes and migrates the
+weights in float32, spreads --max_eval_samples over all the held-out
+episodes, applies the measured MPS training fixes and migrates the
 train_config.json of a checkpoint saved by LeRobot before 0.7.0. Arguments
 are passed through to lerobot-train.
 """
@@ -28,6 +29,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 import torch
 from accelerate import Accelerator
 from lerobot.configs import parser
@@ -164,6 +166,59 @@ def with_fp32_weights(make):
     return wrapped
 
 
+def spread(count: int, frames: int) -> list[int]:
+    """count indices spaced evenly over frames, the first and the last
+    included; all of them when count is not less."""
+    if count >= frames:
+        return list(range(frames))
+    return np.linspace(0, frames - 1, count).round().astype(int).tolist()
+
+
+def with_spread_eval(make):
+    """Take --max_eval_samples evenly from all the held-out frames.
+
+    LeRobot 0.7.0 keeps each task's first max_eval_samples / tasks frames,
+    the start of one held-out episode per task, so its eval loss sees
+    hardly more than the approach. This builds the eval dataloader from all
+    held-out frames and keeps max_eval_samples of them spaced evenly, about
+    as many from each episode and from every part of it.
+    """
+
+    def wrapped(cfg, *args, **kwargs):
+        count = cfg.max_eval_samples
+        if count <= 0:
+            return make(cfg, *args, **kwargs)
+        cfg.max_eval_samples = 0
+        try:
+            train, evaluation = make(cfg, *args, **kwargs)
+        finally:
+            cfg.max_eval_samples = count
+        if evaluation is None:
+            return train, evaluation
+        kept = spread(count, len(evaluation.dataset))
+        print(
+            f"Eval: {len(kept)} of {len(evaluation.dataset)} held-out frames,"
+            " spaced evenly",
+            flush=True,
+        )
+        evaluation = torch.utils.data.DataLoader(
+            torch.utils.data.Subset(evaluation.dataset, kept),
+            batch_size=evaluation.batch_size,
+            shuffle=False,
+            num_workers=evaluation.num_workers,
+            collate_fn=evaluation.collate_fn,
+            pin_memory=evaluation.pin_memory,
+            drop_last=False,
+            prefetch_factor=evaluation.prefetch_factor,
+            persistent_workers=evaluation.persistent_workers,
+            multiprocessing_context=evaluation.multiprocessing_context,
+            generator=evaluation.generator,
+        )
+        return train, evaluation
+
+    return wrapped
+
+
 def migrate_legacy_ema(config_path: Path) -> None:
     """Rewrite the ema section of a pre-0.7.0 train_config.json in place.
 
@@ -195,6 +250,7 @@ def main() -> None:
     lerobot_train.make_pre_post_processors = with_split_processor(
         lerobot_train.make_pre_post_processors
     )
+    lerobot_train.make_dataloaders = with_spread_eval(lerobot_train.make_dataloaders)
     if os.environ.get("MAHJONG_MPS_TRAINING") == "1":
         Accelerator.clip_grad_norm_ = clip_on_mps  # type: ignore[method-assign]
         lerobot_train.save_checkpoint = emptying_mps_cache(

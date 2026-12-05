@@ -235,6 +235,39 @@ def test_processors_with_a_split_step_or_none_saved_are_left_alone(
         assert make(policy_cfg=cfg)[0].steps == steps
 
 
+def test_spread_keeps_both_ends_and_all_when_asked_for_more(train_mahjong):
+    assert train_mahjong.spread(5, 101) == [0, 25, 50, 75, 100]
+    assert train_mahjong.spread(10, 4) == [0, 1, 2, 3]
+
+
+def test_eval_samples_are_spread_over_all_held_out_frames(train_mahjong):
+    seen = []
+    cfg = SimpleNamespace(max_eval_samples=4)
+
+    def make(cfg, dataset, eval_dataset, step, parallel_dims):
+        seen.append(cfg.max_eval_samples)
+        return "train", torch.utils.data.DataLoader(list(range(1000)), batch_size=3)
+
+    train, evaluation = train_mahjong.with_spread_eval(make)(cfg, "d", "e", 0, None)
+    assert seen == [0] and cfg.max_eval_samples == 4
+    assert train == "train"
+    assert list(evaluation.dataset) == [0, 333, 666, 999]
+    assert evaluation.batch_size == 3
+
+
+def test_eval_without_a_cap_or_held_out_data_is_left_alone(train_mahjong):
+    calls = []
+
+    def make(cfg, *args):
+        calls.append(cfg.max_eval_samples)
+        return "train", None
+
+    wrapped = train_mahjong.with_spread_eval(make)
+    assert wrapped(SimpleNamespace(max_eval_samples=0), 1, 2, 3, 4) == ("train", None)
+    assert wrapped(SimpleNamespace(max_eval_samples=8), 1, 2, 3, 4) == ("train", None)
+    assert calls == [0, 0]
+
+
 @pytest.mark.parametrize(
     "kind, dtype", [("smolvla", torch.float32), ("act", torch.bfloat16)]
 )

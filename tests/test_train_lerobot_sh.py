@@ -156,17 +156,7 @@ def test_fineart_vla_trains_from_pi05_base_with_a_short_prompt(training_command)
     } <= shown
 
 
-def test_a_split_base_trains_fineart_vla_through_the_mahjong_entry(
-    training_command, tmp_path
-):
-    checkpoint = tmp_path / "checkpoint"
-    checkpoint.mkdir()
-    (checkpoint / "policy_preprocessor.json").write_text(
-        json.dumps(
-            {"steps": [{"registry_name": "split_camera_processor", "config": {}}]}
-        )
-    )
-    args = training_command(
-        "--policy.device=cuda", pretrained=checkpoint, policy="fineart_vla"
-    )
+def test_fineart_vla_always_trains_through_the_mahjong_entry(training_command):
+    args = training_command("--policy.device=cuda", amp="bf16", policy="fineart_vla")
     assert args[3:5] == ["python", "scripts/train/lerobot_train_mahjong.py"]
+    assert "--accelerator.mixed_precision=bf16" in args
