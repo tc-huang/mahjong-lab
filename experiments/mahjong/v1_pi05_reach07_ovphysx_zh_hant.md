@@ -6,7 +6,7 @@
 
 1. **30K：10 步 20/84（24 %，Wilson 95 % 16.0 到 33.9 %），25 步 28/84（33 %，24.2 到 43.9 %）。** 20K 是 20/84 和 17/84。
 2. **主要失敗是指錯牌：** 30K 10 步 25 回合、25 步 33 回合停在別張牌上；另有時間到 36 和 20 回合。二萬 0 與 1、東 2 與 1，紅中、白板、二筒較好。
-3. **比舊環境的 Reach 差很多：** [舊環境 twos 資料 30K](v1_pi05_reach07_twos_dart_zh_hant.md) 是 60/84。看過的資料不少（30K × 12 = 36 萬樣本，約 2.8 遍 127,271 幀），不像練得不夠。同一個新環境的 [Tray 30K](v1_pi05_tray07_ovphysx_zh_hant.md) 是 53/84，所以整套流程沒有壞；原因還沒查。
+3. **比舊環境的 Reach 差很多：** [舊環境 twos 資料 30K](v1_pi05_reach07_twos_dart_zh_hant.md) 是 60/84。看過的資料不少（30K × 12 = 36 萬樣本，約 2.8 遍 127,271 幀），不像練得不夠。同一個新環境的 [Tray 30K](v1_pi05_tray07_ovphysx_zh_hant.md) 是 55/84（10 步），所以整套流程沒有壞；原因還沒查。
 4. **續練的坑：** 20K 的 checkpoint 存的 optimizer `fused` 是 `None`，續練時 `train_lerobot.sh` 傳的 `--optimizer.fused=true` 讓型別不合而失敗（和 [freeze_b32](v1_pi05_tray07_ovphysx_zh_hant.md) 那次同一個問題）。把 resume repo 裡 `checkpoints/020000/training_state/optimizer_param_groups.json` 的 `fused` 改成 `true`（Hub commit `a1ffca58e8`）後續練成功。
 
 ## 資料與訓練

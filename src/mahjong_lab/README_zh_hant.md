@@ -101,7 +101,7 @@ Viser 是光柵化，所以用近似補上光柵化做不到的部分：
 
 ![評估時的 Viser：手臂停在用橘色外框標出的目標牌上方，側邊欄有 task、預設視角和 policy 的兩支相機畫面](../../assets/media/mahjong_viser_eval.webp)
 
-圖中是目前最好的托盤模型 [`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr) 的 `step-030000`（PhysX 上 57/84，[紀錄](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），在 CPU 映像檔上跑 Tray7TwosFaces 第一個評估回合的第 220 步左右：夾爪停在目標牌二萬上方。模型照紀錄裡的重現步驟下載；用 `HF_HUB_OFFLINE=1` 時，PaliGemma 的 tokenizer 要先在 Hub cache 裡。指令在 `mahjong/` 下執行。
+圖中是 PhysX 上的托盤模型 [`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr) 的 `step-030000`（PhysX 上 57/84，[紀錄](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)），在 CPU 映像檔上跑 Tray7TwosFaces 第一個評估回合的第 220 步左右：夾爪停在目標牌二萬上方。模型照紀錄裡的重現步驟下載；用 `HF_HUB_OFFLINE=1` 時，PaliGemma 的 tokenizer 要先在 Hub cache 裡。指令在 `mahjong/` 下執行。
 
 ```sh
 docker run --rm -p 127.0.0.1:8765:8765 -p 127.0.0.1:8080:8080 -v "$PWD":/workspace:ro \

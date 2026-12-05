@@ -1,5 +1,7 @@
 # v1 Tray7TwosFaces：ovphysx 資料上的 pi0.5 30K（2026-11-03）
 
+> **引用請用重評的數字。** 11-03 的評估（30K 53/84、20K 9/28）沒有公開逐回合結果。11-22 在 commit `87e4c19` 重評同一個 `step-030000`，每回合都錄成資料集：`n_action_steps` 10 是 55/84，25 是 53/84，見[重跑與 25 步](#重跑與-25-步11-22)。下面的結論與表格保留 11-03 當時的數字。
+
 [StandRack7TwosFaces](v1_pi05_standrack07_ovphysx_zh_hant.md) 一直是 0，舊環境的 Tray 成績又只在舊引擎上驗證過，所以用同一套流程練 Tray，確認新環境與訓練流程本身可用。
 
 ## 結論
@@ -44,7 +46,7 @@
 | 10               | 55/84（65 %） | 18   | 11     | [`…_split_full_eval_step-030000`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full_eval_step-030000)                         |
 | 25               | 53/84（63 %） | 27   | 4      | [`…_split_full_eval_step-030000_chunkexec25`](https://huggingface.co/datasets/tc-huang-mahjong/pi05_mahjong_v1_tray07_twos_ovphysx_detour_vary_off5_split_full_eval_step-030000_chunkexec25) |
 
-- **重現了：** 10 步 55/84，原本 53/84；84 個回合編號與原本相同，76 回合結局一樣。
+- **重現了：** 10 步 55/84，原本 53/84；84 個回合編號與原本相同，76 回合成功與否一樣，其中連失敗類型也一樣的有 70 回合。
 - **25 步成功數相近，失敗型態不同：** 掉落從 18 增加到 27，時間到從 11 減到 4。
 - 逐回合結果在本機 `outputs/eval/pi05_tray07_ovphysx_30k/n10`、`n25`，不在版控；完整影像在上表的資料集。
 
@@ -54,5 +56,5 @@
 
 ## 下一步
 
-- 降低掉落：17 個掉落是最大的失敗來源，還沒看是夾得不穩還是放的時候掉。
+- 降低掉落：掉落是最大的失敗來源（重評 10 步 18 回合、25 步 27 回合），還沒看是夾得不穩還是放的時候掉。
 - 實機 70 回合是 45/70，見 [ovphysx 30K 的實機 70 回合](v1_pi05_tray07_ovphysx_real_zh_hant.md)。

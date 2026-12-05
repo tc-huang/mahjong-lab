@@ -147,7 +147,7 @@ frame, and `-e VISER_FOV_DEG=` sets its vertical field of view.
 
 ![Viser during an evaluation: the arm over the outlined target tile, with the task, preset views and the policy's two camera frames in the sidebar](../../assets/media/mahjong_viser_eval.webp)
 
-The best tray model so far,
+The PhysX tray model
 [`pi05_mahjong_v1_tray07_twos_vary_nodr`](https://huggingface.co/tc-huang/pi05_mahjong_v1_tray07_twos_vary_nodr)
 at `step-030000` (57/84 on PhysX;
 [record, in Chinese](../../experiments/mahjong/v1_pi05_tray07_twos_vary_nodr_zh_hant.md)),
